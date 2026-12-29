@@ -303,34 +303,64 @@ describe('building', () => {
 });
 
 describe('helpers', () => {
-  it('move into a closed house with a bed, get out through the door, and bring wood', () => {
-    const { home, game, give, run, count } = start((s) => {
-      withTools(s);
-      s.player.stock.hasChest = true;
-      s.player.stock.upgrades = { wood: 3 };
-      s.home.pieces = [{ id: 'chest', ...snap('thing', 1, 1, 0) }];
-      s.home.felled = Array.from({ length: 75 }, (_, i) => i).filter((i) => i < 5);
-    });
-    give({ wood: 30 });
+  const cleared = (s: GameState) => {
+    withTools(s);
+    s.player.stock.hasChest = true;
+    s.player.stock.upgrades = { wood: 3 };
+    s.home.pieces = [{ id: 'chest', ...snap('thing', 1, 1, 0) }];
+    s.home.felled = [0, 1, 2, 3, 4];
+  };
+  const place = (home: Game['home'], id: PieceId, x: number, z: number, turn = 0) =>
+    expect(home.build(id, snap(PIECES[id].kind, x, z, turn)), `${id} at ${x},${z}`).toBe(true);
+
+  it('need a second house with a bed, get out through the door, and bring wood', () => {
+    const { home, game, give, run, count } = start(cleared);
+    give({ wood: 60 });
     const closed = count('roomClosed');
-    for (const [id, x, z, turn] of [...house, ['bed', -3, -3, 0] as const])
-      expect(home.build(id, snap(PIECES[id].kind, x, z, turn)), `${id} at ${x},${z}`).toBe(true);
-    run(2);
-    expect(closed).toHaveLength(1);
+    const movedIn = count('playerMovedIn');
+    for (const [id, x, z, turn] of house) place(home, id, x, z, turn);
+    run(1);
+    expect(closed).toMatchObject([{ state: 'empty' }]);
+    // The first bed is always the player's.
+    place(home, 'bed', -3, -3);
+    run(1);
+    expect(movedIn).toHaveLength(1);
+    expect(home.helpers).toHaveLength(0);
+
+    for (const [id, x, z, turn] of house) place(home, id, x + 6, z, turn);
+    place(home, 'bed', 3, -3);
+    run(1);
     expect(home.helpers).toHaveLength(1);
+    expect(home.pieces.homes.map((bed) => bed.owner)).toEqual([0, 1]);
     const [helper] = home.helpers;
-    const [room] = home.pieces.rooms;
-    expect(inRoom(room!, helper!.body.position)).toBe(true);
+    const theirs = home.pieces.rooms.find((room) => inRoom(room, helper!.bed))!;
+    expect(inRoom(theirs, helper!.body.position)).toBe(true);
 
     const before = game.player.stock.count('wood');
     let wentOut = false;
     run(150, () => {
-      wentOut ||= !inRoom(room!, helper!.body.position);
+      wentOut ||= !inRoom(theirs, helper!.body.position);
     });
     expect(wentOut).toBe(true);
     expect(game.player.stock.count('wood')).toBeGreaterThan(before);
     // They never fell a tree: only the player changes the world.
     expect(count('treeFalls')).toHaveLength(0);
+  });
+
+  it('gather only near their own bed, and say so when nothing grows there', () => {
+    const { home, game, run, count } = start((s) => {
+      cleared(s);
+      s.home.helpers = 1;
+      s.home.felled = Array.from({ length: 75 }, (_, i) => i);
+      s.home.pieces.push({ id: 'bed', owner: 1, ...snap('thing', -3, -3, 0) });
+    });
+    const lost = count('helperLost');
+    run(60);
+    expect(lost).toHaveLength(1);
+    expect(game.player.stock.count('wood')).toBe(0);
+    home.plants.plant({ x: 1, z: -3 }, new Rng(2)).left = 0.1;
+    run(100);
+    expect(game.player.stock.count('wood')).toBeGreaterThan(0);
   });
 
   it('keep working while the game is closed, until there is plenty of wood', () => {

@@ -41,8 +41,8 @@ export function decor(stage: Stage): View {
         HOME_ISLAND.contains(x, z, 0.885) &&
         HOME_RIVER.fords.every((f) => Math.hypot(f.x - x, f.z - z) > FORD_LENGTH / 2 + f.half * 0.8),
     );
-  scatter(models.parts('grass'), spots(230, 0.55, 1.05));
-  scatter(models.parts('grassTall'), [...spots(80, 0.45, 0.8), ...banks(70, 0.5, 0.5, 0.95)]);
+  scatter(models.parts('grass'), spots(180, 0.55, 1.05));
+  scatter(models.parts('grassTall'), [...spots(56, 0.45, 0.8), ...banks(56, 0.5, 0.5, 0.95)]);
   scatter(models.parts('bush'), spots(16, 1, 1.7), true);
   scatter(models.parts('pebble'), [...spots(18, 0.4, 0.9), ...banks(46, 0.35, 0.3, 0.75)], true);
   scatter(toadstool(), spots(16, 0.7, 1.3));

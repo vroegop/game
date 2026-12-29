@@ -24,11 +24,30 @@ export class Helper {
   /** The ground the path was made for. Building or felling something makes a new one. */
   private ground: Ground | null = null;
 
-  constructor(home: HomeSim, index: number, bed: Vec2) {
+  /** Their number among the owners of beds. */
+  readonly owner: number;
+  private near: { key: string; trees: Tree[] } = { key: '', trees: [] };
+  private lost = false;
+
+  constructor(home: HomeSim, index: number) {
     this.home = home;
+    this.owner = index + 1;
     this.name = HELPER_NAMES[index] ?? HELPER_NAMES[0];
     this.wait = 1 + index;
-    this.body = new Body(home.freeSpot(bed));
+    this.body = new Body(home.freeSpot(this.bed));
+  }
+
+  /** Where they live. Without a bed they camp by the fire. */
+  get bed(): Vec2 {
+    return this.home.pieces.bedOf(this.owner) ?? CAMP;
+  }
+  /** The trees they gather beneath. */
+  get trees(): readonly Tree[] {
+    const { plants } = this.home;
+    const { x, z } = this.bed;
+    const key = `${plants.version},${x},${z}`;
+    if (key !== this.near.key) this.near = { key, trees: this.home.treesNear({ x, z }) };
+    return this.near.trees;
   }
 
   /** Says hello to the player before starting to work. */
@@ -70,11 +89,17 @@ export class Helper {
   private chooseTree(): void {
     const { home } = this;
     const { rng } = home;
-    const trees = home.plants.trees.filter((t) => Math.hypot(t.x, t.z) < 20);
-    this.tree = trees.length ? rng.pick(trees) : null;
-    const around = this.tree ?? { x: rng.range(-8, 8), z: rng.range(-8, 8) };
+    if (!this.trees.length) {
+      this.wait = 6;
+      if (!this.lost) home.events.emit('helperLost', { helper: this });
+      this.lost = true;
+      return;
+    }
+    this.lost = false;
+    this.tree = rng.pick(this.trees);
+    const { x, z } = this.tree;
     const angle = rng.range(0, Math.PI * 2);
-    this.goal = home.freeSpot({ x: around.x + Math.cos(angle) * 1.4, z: around.z + Math.sin(angle) * 1.4 });
+    this.goal = home.freeSpot({ x: x + Math.cos(angle) * 1.4, z: z + Math.sin(angle) * 1.4 });
     this.start('toTree');
   }
 

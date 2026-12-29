@@ -1,11 +1,14 @@
 import { pieceInfo, type PieceId } from '../data';
 import { distance, type Vec2 } from '../math';
 import type { Furnace } from '../rules/furnace';
+import { stateOf } from '../rules/houses';
 import { findRooms, inRoom, type Placed, type Room, type Spot } from '../rules/grid';
 
 /** Something the player built. */
 export interface Piece extends Placed {
   furnace?: Furnace;
+  /** Whose bed it is: 0 is the player, 1 the first helper. */
+  owner?: number;
 }
 
 /** Everything that was built, and the closed rooms it forms. */
@@ -35,9 +38,14 @@ export class Pieces {
   get keys(): Set<string> {
     return new Set(this.list.map((p) => p.key));
   }
-  /** Beds under a roof. Each one brings a helper. */
+  /** Beds in a house where someone can live. */
   get homes(): Piece[] {
-    return this.list.filter((p) => p.id === 'bed' && this.rooms.some((r) => inRoom(r, p)));
+    return this.rooms
+      .filter((room) => stateOf(room, this.list) === 'house')
+      .map((room) => this.list.find((p) => p.id === 'bed' && inRoom(room, p))!);
+  }
+  bedOf(owner: number): Piece | undefined {
+    return this.list.find((p) => p.id === 'bed' && p.owner === owner);
   }
   at(key: string): Piece | undefined {
     return this.list.find((p) => p.key === key);

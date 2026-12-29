@@ -154,8 +154,9 @@ describe('game save', () => {
         goals: { index, count: 0, early: {} },
       },
     });
-    const goalOf = (data: unknown) => new Goals(parseSave(migrations[3]!(data)).player.goals);
-    const fresh = parseSave(migrations[3]!(old(0, {})));
+    const latest = (data: unknown) => parseSave(migrations[4]!(migrations[3]!(data)));
+    const goalOf = (data: unknown) => new Goals(latest(data).player.goals);
+    const fresh = latest(old(0, {}));
     expect(fresh.player.stock.pack).toEqual({ wood: 3 });
     expect(fresh.home).toMatchObject({ felled: [], loose: [] });
     expect(goalOf(old(0, {})).current.id).toBe('flint');
@@ -163,9 +164,13 @@ describe('game save', () => {
     // Halfway: the house comes first now, and everything after it was done before.
     const goals = goalOf(old(9, { axe: 1, pick: 1 }, true));
     expect(goals.current.id).toBe('room');
-    goals.index = 7;
-    goals.next();
-    expect(goals.index).toBe(8);
+    // Gate, wave 2, helper, furnace and anvil.
+    const done = [7, 8, 9, 10, 12].map((before) => {
+      goals.index = before - 1;
+      goals.next();
+      return goals.done;
+    });
+    expect(done).toEqual([true, false, false, true, false]);
     expect(goalOf(old(14, { axe: 2, pick: 2 }, true)).current.id).toBe('wave');
   });
 });

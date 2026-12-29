@@ -16,11 +16,12 @@ import {
   mergeDocuments,
   prune,
   resample,
+  simplify,
   textureCompress,
   unpartition,
   weld,
 } from '@gltf-transform/functions';
-import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
+import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
 import { characters, kits, rigs } from './manifest.ts';
 import { requireSource, ROOT, SOURCE_DIR } from './source.ts';
@@ -92,10 +93,13 @@ async function write(doc: Document, name: string, extra: Transform[] = []): Prom
   return file;
 }
 
+/** Characters are small on the screen, and each one is drawn twice because of its shadow. */
+const CHARACTER_DETAIL = { simplifier: MeshoptSimplifier, ratio: 0.5, error: 0.004 };
+
 async function buildCharacter(name: string, src: string): Promise<string> {
   const doc = await read(src);
   doc.getRoot().listAnimations().forEach(removeAnimation);
-  return write(doc, `character-${name}`, [mergeSkinnedMeshes(), weld()]);
+  return write(doc, `character-${name}`, [mergeSkinnedMeshes(), weld(), simplify(CHARACTER_DETAIL)]);
 }
 
 /** Collects clips from several files onto one mesh-less skeleton. */

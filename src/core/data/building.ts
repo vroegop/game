@@ -4,6 +4,8 @@ import type { Goods } from './goods';
 export const CELL = 2;
 /** Largest closed room, in squares. */
 export const MAX_ROOM = 24;
+/** Smallest room that someone can live in, in squares. */
+export const MIN_HOUSE = 4;
 
 /**
  * edge: along the side of a square. floor: lies in a square. thing: stands in a square.
@@ -24,7 +26,7 @@ export const PIECES = {
   anvil: { name: 'Anvil', kind: 'thing', cost: { stone: 4, wood: 2 }, note: 'Forges tools' },
   wall: { name: 'Wall', kind: 'edge', cost: { wood: 2 }, note: 'Closed rooms get a roof' },
   door: { name: 'Doorway', kind: 'edge', cost: { wood: 2 }, note: 'A room needs one' },
-  bed: { name: 'Bed', kind: 'thing', cost: { wood: 6 }, note: 'Brings a helper, under a roof' },
+  bed: { name: 'Bed', kind: 'thing', cost: { wood: 6 }, note: 'For you first, then one for each helper' },
   floor: { name: 'Floor', kind: 'floor', cost: { wood: 1 }, note: 'Looks good under a roof' },
   seed: { name: 'Seed', kind: 'seed', cost: {}, note: 'Grows into a tree' },
   fence: { name: 'Fence', kind: 'edge', cost: { wood: 1 }, note: 'Keeps things tidy' },

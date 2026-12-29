@@ -7,7 +7,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -54,6 +54,7 @@ const home = z.object({
       x: place,
       z: place,
       turn: count,
+      owner: z.optional(count),
       furnace: z.optional(
         z.object({ queue: z.array(z.enum(['ore', 'iron'])), left: amount, out: z.array(good) }),
       ),
@@ -91,6 +92,10 @@ export const migrations: Migrations = {
   }),
   3: forGames((save) => {
     riverIsland(save as unknown as SaveV3);
+    return save;
+  }),
+  4: forGames((save) => {
+    houseForTwo(save as unknown as SaveV4);
     return save;
   }),
 };
@@ -162,4 +167,16 @@ function riverIsland({ player, home }: SaveV3): void {
   const now = !gear.axe ? 'flint' : !past ? 'tree' : !gear.pick ? 'pick' : past < 5 ? 'stone' : 'room';
   goals.index = ['flint', 'tree', 'pick', 'stone', 'chest', 'room'].indexOf(now);
   goals.count = goals.early[now] ?? 0;
+}
+
+/** Until version 4 the first bed brought a helper. Now it is the player's own, and a helper needs a second house. */
+interface SaveV4 {
+  player: { goals: { index: number; count: number; early: Record<string, number> } };
+  home: { helpers: number };
+}
+function houseForTwo({ player: { goals }, home }: SaveV4): void {
+  if (home.helpers) Object.assign(goals.early, { bed: 1, helper: 1 });
+  if (goals.index === 6) goals.count = home.helpers ? 1 : 0;
+  // The goal of a second house comes before the furnace.
+  if (goals.index >= 9) goals.index += 1;
 }

@@ -10,4 +10,6 @@ export const HELPER = {
   /** Most logs that wait for a helper to bring them in. */
   mostWaiting: 40,
   speed: 2.5,
+  /** They gather beneath trees this close to their own bed. */
+  reach: 14,
 };
