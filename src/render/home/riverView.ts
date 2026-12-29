@@ -37,10 +37,13 @@ export class RiverView implements View {
       new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }),
     );
     banks.receiveShadow = true;
-    const level = (p: RiverPoint) => WATER + (SEA - WATER) * Math.min(1, Math.max(0, (5 - inland(p)) / 5));
-    const water = new Mesh(waterShape(river, shown, level), stream(stage));
+    const level = (p: RiverPoint) =>
+      WATER + (SEA - WATER) * Math.min(1, Math.max(0, (4.5 - inland(p)) / 4.5));
+    const water = new Mesh(waterShape(island, river, shown, level), stream(stage));
     this.meshes = [banks, water];
 
+    // Before the ripples of the fish.
+    water.renderOrder = -1;
     stage.root.add(banks, water);
     const rng = new Rng(21);
     // One mesh per ford, so that only what is in view gets drawn.
@@ -108,12 +111,14 @@ function bankShape(island: Island, river: River, sections: readonly RiverPoint[]
 
 const ACROSS = [-1, 0, 1];
 function waterShape(
+  island: Island,
   river: River,
   sections: readonly RiverPoint[],
   level: (p: RiverPoint) => number,
 ): BufferGeometry {
   const positions: number[] = [];
   const flow: number[] = [];
+  const inland: number[] = [];
   const crossing = (p: RiverPoint) =>
     Math.max(0, ...river.fords.map((f) => 1 - Math.max(0, Math.abs(f.along - p.along) - 1.2) / 1.6));
   for (const p of sections)
@@ -121,10 +126,12 @@ function waterShape(
       const { x, z } = river.bank(p, across, across ? 0.04 : -p.half);
       positions.push(x, level(p), z);
       flow.push(across * p.half, p.along, p.half, crossing(p));
+      inland.push(island.inland(p.x, p.z));
     }
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
   geometry.setAttribute('flow', new Float32BufferAttribute(flow, 4));
+  geometry.setAttribute('inland', new Float32BufferAttribute(inland, 1));
   geometry.setIndex(ribbon(sections.length, ACROSS.length));
   return geometry;
 }
@@ -133,6 +140,7 @@ function stream(stage: Stage): ShaderMaterial {
   const { shallow, deep, foam } = palette.river;
   return new ShaderMaterial({
     side: DoubleSide,
+    transparent: true,
     uniforms: {
       ...stage.land?.uniforms,
       uTime: shaderTime,
@@ -142,10 +150,14 @@ function stream(stage: Stage): ShaderMaterial {
     },
     vertexShader: `
       attribute vec4 flow;
+      attribute float inland;
+      varying float vEnd;
       varying vec4 vFlow;
       varying float vFar;
       void main() {
         vFlow = flow;
+        // It runs out into the sea without a border.
+        vEnd = smoothstep(.8, 5.5, inland);
         vec4 p = modelViewMatrix * vec4(position, 1.);
         vFar = -p.z;
         gl_Position = projectionMatrix * p;
@@ -156,6 +168,7 @@ function stream(stage: Stage): ShaderMaterial {
       uniform vec2 fogRange;
       varying vec4 vFlow;
       varying float vFar;
+      varying float vEnd;
       ${NOISE}
       void main() {
         float shore = vFlow.z - abs(vFlow.x), ford = vFlow.w;
@@ -167,7 +180,7 @@ function stream(stage: Stage): ShaderMaterial {
         float edge = 1. - smoothstep(.05, .16, shore - .12 * fast);
         float ripples = ford * smoothstep(.6, .72, noise(vec2(vFlow.x * 2.6, vFlow.y * 2.6 - uTime * 1.6)));
         c = mix(c, foam, max(edge * .8, ripples * .55)) * light;
-        gl_FragColor = vec4(mix(c, fogColor, smoothstep(fogRange.x, fogRange.y, vFar)), 1.);
+        gl_FragColor = vec4(mix(c, fogColor, smoothstep(fogRange.x, fogRange.y, vFar)), vEnd);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,

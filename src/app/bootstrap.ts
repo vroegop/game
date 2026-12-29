@@ -36,7 +36,9 @@ export async function bootstrap(): Promise<void> {
   const game = new Game(state, new Rng(Date.now()));
   const seconds = savedAt ? (Date.now() - savedAt) / 1000 : 0;
   const away = seconds > AWAY_SECONDS ? game.away(seconds) : null;
-  useGame.getState().begin({ game, settings, away, returning: status === 'ok' });
+  // After an update the save is a converted one. It still belongs to a returning player.
+  const returning = status === 'ok' || (status === 'migrated' && game.player.quests.isDone('flint'));
+  useGame.getState().begin({ game, settings, away, returning });
 
   if (debugEnabled) Object.assign(window, { __game: game });
   // After the time away, which should not play a sound for every log.

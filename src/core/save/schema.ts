@@ -1,6 +1,7 @@
 import * as z from 'zod/mini';
 import {
   GOOD_IDS,
+  ISLET_IDS,
   LANDMARK_IDS,
   PIECE_IDS,
   QUEST_IDS,
@@ -8,6 +9,7 @@ import {
   SKILL_IDS,
   type GoodId,
   type Goods,
+  type IsletId,
   type LandmarkId,
   type QuestId,
   type RegionId,
@@ -21,7 +23,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 9;
+export const SAVE_VERSION = 10;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -59,13 +61,17 @@ const player = z.object({
   }),
 });
 
+const islet = z.object({ round: count, known: z.boolean(), felled: z.array(count), mined: z.array(count) });
 const home = z.object({
   felled: z.array(count),
   mined: z.array(count),
   planted: z.array(
     z.object({ x: place, z: place, kind: treeKind, size: amount, turn: z.number(), left: amount }),
   ),
+  islets: z.partialRecord(z.enum(ISLET_IDS as [IsletId, ...IsletId[]]), islet),
   gate: goods,
+  dock: goods,
+  raft: z.boolean(),
   pieces: z.array(
     z.object({
       id: z.enum(PIECE_IDS),
@@ -138,6 +144,10 @@ export const migrations: Migrations = {
   }),
   8: forGames((save) => {
     largeIsland(save as unknown as SaveV8);
+    return save;
+  }),
+  9: forGames((save) => {
+    Object.assign(save.home, { dock: { wood: 40, stone: 20, bar: 6 }, raft: false, islets: {} });
     return save;
   }),
 };

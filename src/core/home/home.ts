@@ -1,6 +1,9 @@
 import {
   CELL,
+  DOCK_COST,
   entries,
+  ISLET_IDS,
+  RAFT_COST,
   FLINT_PICK_COST,
   FLINT_POWER,
   FORGE,
@@ -29,6 +32,7 @@ import {
   type GearId,
   type GoodId,
   type Goods,
+  type IsletId,
   type LooseId,
   type PieceId,
   type PieceKind,
@@ -68,6 +72,8 @@ import { stepLoose, type Loose } from './loose';
 import { Kitchen } from './kitchen';
 import { Night } from './night';
 import { Pieces, type Piece } from './pieces';
+import { Raft, RAFT_DECK } from './raft';
+import { atDockEnd, DOCK, dockHeight, inlandAt, isletAt, isOnDock, onDock } from './sea';
 import { settle } from './settle';
 import {
   isOwn,
@@ -91,6 +97,9 @@ export interface HomeState extends PlantsState {
   logsWaiting: number;
   /** Wood that helpers brought in since the morning. */
   brought: number;
+  /** What the dock still needs. */
+  dock: Goods;
+  raft: boolean;
   /** Fish left at each fishing spot. */
   fish: number[];
   map: ExploreState;
@@ -99,17 +108,22 @@ export const newHome = (): HomeState => ({
   felled: [],
   mined: [],
   planted: [],
+  islets: {},
   gate: { ...GATE.cost },
   pieces: [],
   loose: [{ what: 'flint', ...FIRST_FLINT }],
   helpers: 0,
   logsWaiting: 0,
   brought: 0,
+  dock: { ...DOCK_COST },
+  raft: false,
   fish: newFish(),
   map: newExploration(),
 });
 
-export interface Gate extends Vec2 {
+/** Something large that takes its material bit by bit. */
+export interface Site extends Vec2 {
+  readonly cost: Goods;
   left: Goods;
   open: boolean;
 }
@@ -120,6 +134,10 @@ export interface Offer {
     | 'make'
     | 'rod'
     | 'pull'
+    | 'cast'
+    | 'raft'
+    | 'board'
+    | 'land'
     | 'cook'
     | 'eat'
     | 'sleep'
@@ -139,7 +157,17 @@ export interface Offer {
   run: () => void;
 }
 /** At these the hero waits for the player instead of wandering off to a tree. */
-const WAITS_AT: readonly Offer['id'][] = ['cook', 'sleep', 'rest', 'enter', 'rush', 'forge', 'grow'];
+const WAITS_AT: readonly Offer['id'][] = [
+  'cook',
+  'sleep',
+  'rest',
+  'enter',
+  'rush',
+  'forge',
+  'grow',
+  'raft',
+  'cast',
+];
 
 export interface AwayReport {
   logs: number;
@@ -180,7 +208,10 @@ export class HomeSim {
   readonly hero = new Body(START, 2.4);
   readonly helpers: Helper[] = [];
   readonly loose: Loose[] = [];
-  readonly gate: Gate;
+  readonly gate: Site;
+  /** The dock in the harbor bay. It is walked on once it is open. */
+  readonly dock: Site;
+  readonly raft: Raft;
   readonly builder: Builder;
   readonly guide: Guide;
   readonly night: Night;
@@ -241,7 +272,8 @@ export class HomeSim {
     this.timers = world.timers;
     this.plants = new Plants(state);
     this.pieces = new Pieces(state.pieces);
-    this.gate = { x: GATE.x, z: GATE.z, left: { ...state.gate }, open: total(state.gate) === 0 };
+    this.gate = site(GATE, GATE.cost, state.gate);
+    this.dock = site(onDock(1), DOCK_COST, state.dock);
     this.logsWaiting = state.logsWaiting;
     this.brought = state.brought;
     for (const l of state.loose) this.lay(l.what, l);
@@ -252,6 +284,7 @@ export class HomeSim {
       ...HOME_RIVER.deep,
       ...this.plants.scenery.flatMap(footprint),
     ]);
+    this.raft = new Raft(this, state.raft);
     this.builder = new Builder(this);
     this.guide = new Guide(this);
     this.night = new Night(this);
@@ -276,6 +309,8 @@ export class HomeSim {
       helpers: this.helpers.length,
       logsWaiting: this.logsWaiting,
       brought: this.brought,
+      dock: { ...this.dock.left },
+      raft: this.raft.built,
       fish: this.fishing.save(),
       map: this.explorer.save(),
     };
@@ -295,6 +330,7 @@ export class HomeSim {
       return this.updateOffer();
     }
     if (this.controllable) this.tire(dt);
+    if (this.raft.hopping || this.raft.aboard) return this.stepAtSea(dt);
 
     const amount = this.controllable && this.still > -2 ? this.input.amount : 0;
     this.walking = amount;
@@ -308,6 +344,7 @@ export class HomeSim {
     else if (this.walking) hero.move('walk', 1.3);
     else if (!this.fishing.phase) hero.move('idle');
     if (this.controllable) this.fishing.step(dt);
+    hero.lift = this.floorAt(hero.position);
     this.survey();
     pushOut(hero.position, HERO_RADIUS, this.obstacles(hero.position, HERO_RADIUS));
     blockWalls(hero.position, 0.3, this.pieces.walls);
@@ -316,8 +353,34 @@ export class HomeSim {
 
     this.stepLoose(dt);
     this.stowInChest(dt);
-    this.feedGate(dt);
+    this.feedSites(dt);
     this.tendFurnaces(dt);
+    for (const helper of this.helpers) helper.step(dt);
+    this.updateOffer();
+  }
+
+  /** On the raft, and on the way to it and back. */
+  private stepAtSea(dt: number): void {
+    const { hero, raft, fishing } = this;
+    this.target = this.spared = null;
+    this.walking = 0;
+    if (raft.stepHop(dt)) {
+      this.stopWork();
+      this.still = -0.4;
+    } else {
+      const amount = this.controllable ? this.input.amount : 0;
+      if (amount) fishing.stop();
+      raft.sail(dt, amount);
+      if (raft.aboard && this.controllable) {
+        if (!amount && fishing.tryAgain()) this.holding = 'rod';
+        fishing.step(dt);
+      }
+      if (raft.aboard && !fishing.phase) hero.move('idle');
+      hero.lift = RAFT_DECK;
+    }
+    hero.step(dt);
+    if (this.playing) this.explorer.step(dt);
+    this.stepLoose(dt);
     for (const helper of this.helpers) helper.step(dt);
     this.updateOffer();
   }
@@ -410,6 +473,18 @@ export class HomeSim {
     this.groundCache = { key, ground: new Ground(0.28, this.obstacles, pieces.walls, inside) };
     return this.groundCache;
   }
+  /** Whether something round stands here, such as a tree or a rock. */
+  isBlocked(at: Vec2, radius: number): boolean {
+    return this.obstacles(at, radius).length > 0;
+  }
+  /** Height of what the hero stands on. */
+  floorAt(p: Vec2): number {
+    return this.dock.open ? dockHeight(p) : 0;
+  }
+  /** Whether two places are on the same island. */
+  sameLand(a: Vec2, b: Vec2): boolean {
+    return isletAt(a) === isletAt(b);
+  }
   /** The nearest place where someone can stand. */
   freeSpot(near: Vec2): Vec2 {
     return this.ground.freeSpot(near, 4) ?? { x: CAMP.x + 1.5, z: CAMP.z + 1.5 };
@@ -436,7 +511,7 @@ export class HomeSim {
     for (const side of [0, 0.6, -0.6, 1.2, -1.2]) {
       const x = position.x + Math.sin(heading + side) * length * Math.cos(side);
       const z = position.z + Math.cos(heading + side) * length * Math.cos(side);
-      if (HOME_ISLAND.inland(x, z) < WALKABLE) continue;
+      if (inlandAt(x, z) < WALKABLE && !(this.dock.open && isOnDock({ x, z }))) continue;
       position.x = x;
       position.z = z;
       return;
@@ -465,6 +540,11 @@ export class HomeSim {
     if (this.target && !this.plants.has(this.target)) this.target = null;
     if (hero.busy || this.still < SETTLE || this.sheetOpen) return;
     this.spared = null;
+    if (this.fishing.tryAgain()) {
+      this.target = null;
+      this.holding = 'rod';
+      return;
+    }
     const waits = this.offer && WAITS_AT.includes(this.offer.id);
     if (waits || distance(this.gate, hero.position) < 3.6) {
       this.target = null;
@@ -599,7 +679,7 @@ export class HomeSim {
       player.gain('woodcutting', XP.tree);
       player.reach('tree');
       if (!player.gear.axe) this.makeAxe();
-      const lastOne = plants.trees.length + plants.saplings.length === 0;
+      const lastOne = !plants.trees.some((t) => !t.islet) && !plants.saplings.length;
       const stranded = lastOne && !player.stock.seeds && !this.lying('seed');
       if (this.rng.chance(TREE.seedChance) || stranded) this.lay('seed', target, 1);
     });
@@ -644,7 +724,8 @@ export class HomeSim {
         x: at.x + away.x * along + this.rng.range(-wide, wide),
         z: at.z + away.z * along + this.rng.range(-wide, wide),
       };
-      this.lay(what, onLand(spot.x, spot.z, 1.9, 0.2) ? spot : at, 0.8, true);
+      const dry = inlandAt(spot.x, spot.z) > 1.9 && HOME_RIVER.edge(spot.x, spot.z) > 0.2;
+      this.lay(what, dry ? spot : at, 0.8, true);
     }
   }
 
@@ -760,34 +841,69 @@ export class HomeSim {
     return 0;
   }
 
-  // ---------- The gate ----------
+  // ---------- The gate and the dock ----------
 
-  /** The gate takes what it needs, a piece at a time. */
-  private feedGate(dt: number): void {
-    const { gate, player } = this;
+  /** They take what they need, a piece at a time. */
+  private feedSites(dt: number): void {
     this.cooldown.gate -= dt;
-    if (gate.open || !this.playing || this.cooldown.gate > 0) return;
-    if (!player.gear.axe || !player.quests.reached('room') || distance(gate, this.hero.position) >= 3.6)
-      return;
-    const next = entries(gate.left).find(([good, n]) => n > 0 && player.stock.count(good) > 0);
-    if (!next) return;
-    const [good, n] = next;
-    this.cooldown.gate = 0.16;
-    gate.left[good] = n - 1;
-    player.stock.use(good);
-    this.toss(good, gate, 1.2, 1.8);
-    const delivered = this.gateDelivered;
-    this.timers.after(0.32, () => this.events.emit('gateFed', { delivered }));
-    if (delivered < 1) return;
-    gate.open = true;
-    this.timers.after(1.1, () => {
-      this.events.emit('gateOpened', undefined);
-      player.reach('gate');
-    });
+    const { gate, dock, player, hero } = this;
+    if (!this.playing || !player.gear.axe || this.cooldown.gate > 0) return;
+    if (!gate.open && player.quests.reached('room') && distance(gate, hero.position) < 3.6) {
+      if (!this.feed(gate, 'gateFed', 0.16)) return;
+      this.timers.after(1.1, () => {
+        this.events.emit('gateOpened', undefined);
+        player.reach('gate');
+      });
+    }
+    if (!dock.open && player.quests.reached('dock') && distance(dock, hero.position) < 4) {
+      if (!this.feed(dock, 'dockFed', 0.1)) return;
+      this.timers.after(0.9, () => {
+        this.events.emit('dockBuilt', undefined);
+        player.gain('building', XP.dock);
+        player.reach('dock');
+      });
+    }
   }
-  /** 0 to 1. */
-  get gateDelivered(): number {
-    return 1 - total(this.gate.left) / total(GATE.cost);
+  /** One piece flies from the hero to a site. Returns whether it was the last. */
+  private feed(site: Site, event: 'gateFed' | 'dockFed', every: number): boolean {
+    const { stock } = this.player;
+    const next = entries(site.left).find(([good, n]) => n > 0 && stock.count(good) > 0);
+    if (!next) return false;
+    const [good, n] = next;
+    this.cooldown.gate = every;
+    site.left[good] = n - 1;
+    stock.use(good);
+    this.toss(good, site, 1.2, 1.8);
+    const part = delivered(site);
+    this.timers.after(0.32, () => this.events.emit(event, { delivered: part }));
+    site.open = part >= 1;
+    return site.open;
+  }
+
+  // ---------- The sea ----------
+
+  private buildRaft(): void {
+    const { player, hero, events, raft } = this;
+    if (!player.stock.pay(RAFT_COST)) return;
+    raft.build();
+    hero.look(raft.body.position);
+    hero.perform('cheer', { speed: 1.2 });
+    this.still = -1;
+    events.emit('raftBuilt', undefined);
+    player.gain('building', XP.dock / 2);
+  }
+  /** The first step on an islet. */
+  reachIslet(id: IsletId): void {
+    const { islets } = this.plants;
+    const isNew = !islets[id].known;
+    islets[id].known = true;
+    this.events.emit('isletReached', { id, isNew });
+    this.player.reach('islet', ISLET_IDS.filter((i) => islets[i].known).length);
+  }
+  /** In the night the tide brings new rocks to islets without any. */
+  highTide(): IsletId[] {
+    const here = isletAt(this.hero.position);
+    return ISLET_IDS.filter((id) => id !== here && this.plants.renewIslet(id));
   }
 
   // ---------- Building ----------
@@ -806,6 +922,7 @@ export class HomeSim {
   /** Why a piece cannot stand somewhere, or an empty string. */
   problemWith(id: PieceId, at: Spot, moving: Piece | null = null): string {
     const { kind } = pieceInfo(id);
+    if (isletAt(at)) return 'The tide washes over islets. Build at home';
     if (HOME_ISLAND.inland(at.x, at.z) < BUILDABLE) return 'Too close to the sea';
     if (this.wet(kind, at)) return 'Too close to the river';
     const same = this.pieces.at(at.key);
@@ -825,6 +942,7 @@ export class HomeSim {
     if (plant?.type === 'sapling') return 'A tree is growing here';
     if (plant) return kind === 'seed' ? 'Too close to a tree' : 'Fell this tree first';
     if (distance(this.gate, at) < 2 + size) return 'Too close to the gate';
+    if (distance(DOCK, at) < 3 + size) return 'Too close to the dock';
     if (CAMP_OBSTACLES.some((o) => distance(o, at) < o.r + size - 0.15)) return 'Too close to your camp';
     const fixed = this.fixed.around(at, size - 0.1);
     if (fixed.some((o) => FIRES.some((f) => f.x === o.x && f.z === o.z))) return 'Too close to the fire';
@@ -1018,7 +1136,8 @@ export class HomeSim {
   private findOffer(): Offer | null {
     const { player, hero, gate } = this;
     const { stock, gear } = player;
-    if (!this.controllable) return null;
+    if (!this.controllable || this.raft.hopping) return null;
+    if (this.raft.aboard) return this.fishing.offer ?? this.raft.offer ?? this.offerMeal();
     if (gear.axe && !gear.pick && stock.has(FLINT_PICK_COST)) {
       const run = () => this.makePickaxe();
       return { id: 'make', label: 'Make a pickaxe', cost: FLINT_PICK_COST, ready: true, run };
@@ -1030,10 +1149,19 @@ export class HomeSim {
     if (this.night.canSleep)
       return { id: 'sleep', label: 'Sleep', ready: true, run: () => this.night.sleep() };
     const { fishing, kitchen } = this;
-    if (fishing.phase) {
-      const biting = fishing.phase === 'bite';
-      const label = biting ? 'Pull!' : fishing.phase === 'reel' ? 'Got it!' : 'Wait for a bite';
-      return { id: 'pull', label, ready: biting, run: () => fishing.pull() };
+    if (fishing.phase) return fishing.offer;
+    const { raft, dock } = this;
+    if (raft.inReach) return { id: 'board', label: 'Board the raft', ready: true, run: () => raft.board() };
+    if (dock.open && isOnDock(hero.position)) {
+      if (!raft.built)
+        return {
+          id: 'raft',
+          label: 'Build a raft',
+          cost: RAFT_COST,
+          ready: stock.has(RAFT_COST),
+          run: () => this.buildRaft(),
+        };
+      if (player.rod && atDockEnd(hero.position)) return fishing.seaOffer;
     }
     if (kitchen.cooking) return null;
     if (!player.rod && player.quests.reached('fish') && fishing.near)
@@ -1061,18 +1189,19 @@ export class HomeSim {
       const offer = 'type' in place ? this.offerAtPlant(place) : this.offerAtPiece(place);
       if (offer) return offer;
     }
-    const meal = kitchen.best;
-    if (meal && (player.energy.stage > 0 || player.quests.pinned === 'meal'))
-      return {
-        id: 'eat',
-        label: `Eat ${GOODS[meal].name.toLowerCase()}`,
-        ready: true,
-        run: () => kitchen.eat(meal),
-      };
+    const meal = this.offerMeal();
+    if (meal) return meal;
     if (!this.spared) return null;
     const { spared } = this;
     const label = spared.type === 'tree' ? 'Fell anyway' : 'Break anyway';
     return { id: 'clear', label, ready: true, run: () => this.askFor(spared) };
+  }
+  private offerMeal(): Offer | null {
+    const { player, kitchen } = this;
+    const meal = kitchen.best;
+    if (!meal || !(player.energy.stage > 0 || player.quests.pinned === 'meal')) return null;
+    const label = `Eat ${GOODS[meal].name.toLowerCase()}`;
+    return { id: 'eat', label, ready: true, run: () => kitchen.eat(meal) };
   }
   private makeRod(): void {
     const { player, hero, events } = this;
@@ -1204,6 +1333,14 @@ export class HomeSim {
   }
 }
 
+export const delivered = ({ left, cost }: Site) => 1 - total(left) / total(cost);
+const site = ({ x, z }: Vec2, cost: Goods, left: Goods): Site => ({
+  x,
+  z,
+  cost,
+  left: { ...left },
+  open: total(left) === 0,
+});
 const goodsOf = (plant: Target): GoodId => (plant.type === 'tree' ? 'wood' : plant.kind);
 
 /** From the last blow until the trunk hits the ground. */

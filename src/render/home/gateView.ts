@@ -1,5 +1,6 @@
 import { Group } from 'three';
 import { GATE } from '../../core/data';
+import { delivered } from '../../core/home/home';
 import { arch, portal } from '../craft/gate';
 import { ease, now, random } from '../engine/frame';
 import { bake, build, isSolidMesh } from '../engine/geometry';
@@ -26,14 +27,15 @@ export class GateView implements View {
     this.gate.rotation.y = Math.PI / 4;
     this.gate.add(object, this.portal);
     stage.root.add(this.gate);
-    const { gate, gateDelivered } = stage.game.home;
+    const { gate } = stage.game.home;
+    const gateDelivered = delivered(gate);
     for (const stone of loose.slice(0, this.stonesAt(gateDelivered))) this.lift(stone, 1);
     this.placed = this.stonesAt(gateDelivered);
     this.settle();
     this.portal.visible = gate.open;
     if (gate.open) this.glow();
-    stage.on('gateFed', ({ delivered }) => {
-      const count = this.stonesAt(delivered);
+    stage.on('gateFed', ({ delivered: part }) => {
+      const count = this.stonesAt(part);
       for (const stone of loose.slice(this.placed, count)) {
         this.moving += 1;
         this.unsettle();

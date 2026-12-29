@@ -95,7 +95,9 @@ export class HomeCamera implements View, GroundPointer {
       goal.yaw = HOME_YAW;
       goal.tilt = 0.82;
       // Closer while the hero sleeps.
-      goal.far = (now === 'bed' ? 34 : now ? 42 : 53) * wide;
+      // On the water there is more to look out for.
+      const far = stage.game.home.raft.aboard ? 66 : 53;
+      goal.far = (now === 'bed' ? 34 : now ? 42 : far) * wide;
       goal.up = 0.6;
       goal.ahead = 0;
     }

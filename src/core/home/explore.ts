@@ -2,6 +2,7 @@ import { FIND_REACH, LANDMARK_IDS, type LandmarkId, type RegionId } from '../dat
 import { distance, type Vec2 } from '../math';
 import type { HomeSim } from './home';
 import { LANDMARK_SPOTS, regionAt } from './layout';
+import { isletAt } from './sea';
 
 /** The part of the sea that the map shows, with the island in the middle. */
 export const CHART = { x: -170, z: -230, size: 400 } as const;
@@ -10,6 +11,8 @@ export const CHART_CELL = 8;
 export const CHART_CELLS = CHART.size / CHART_CELL;
 /** How far the player sees. */
 const SIGHT = 19;
+/** On the water nothing stands in the way. */
+const SIGHT_AT_SEA = 30;
 /** A region says its name again after this many seconds elsewhere. */
 const NAME_AGAIN = 90;
 
@@ -62,20 +65,22 @@ export class Explorer {
 
   step(dt: number): void {
     const { position } = this.home.hero;
-    this.look(position);
+    const { aboard } = this.home.raft;
+    this.look(position, aboard ? SIGHT_AT_SEA : SIGHT);
+    if (aboard || isletAt(position)) return;
     this.find(position);
     this.name(regionAt(position.x, position.z), dt);
   }
 
-  private look({ x, z }: Vec2): void {
+  private look({ x, z }: Vec2, sight = SIGHT): void {
     const [a, b] = [Math.floor((x - CHART.x) / CHART_CELL), Math.floor((z - CHART.z) / CHART_CELL)];
     const here = b * CHART_CELLS + a;
     if (here === this.last) return;
     this.last = here;
-    const n = Math.ceil(SIGHT / CHART_CELL);
+    const n = Math.ceil(sight / CHART_CELL);
     for (let j = Math.max(0, b - n); j <= Math.min(CHART_CELLS - 1, b + n); j++)
       for (let i = Math.max(0, a - n); i <= Math.min(CHART_CELLS - 1, a + n); i++) {
-        if (Math.hypot(i - a, j - b) * CHART_CELL > SIGHT || this.seen[j * CHART_CELLS + i]) continue;
+        if (Math.hypot(i - a, j - b) * CHART_CELL > sight || this.seen[j * CHART_CELLS + i]) continue;
         this.seen[j * CHART_CELLS + i] = 1;
         this.version += 1;
       }

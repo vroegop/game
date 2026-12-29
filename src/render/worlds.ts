@@ -3,6 +3,7 @@ import type { WorldId } from '../app/screens';
 import { controls } from '../app/controls';
 import type { Game } from '../core/game';
 import { HOME_ISLAND, HOME_RIVER } from '../core/home/island';
+import { LANDS } from '../core/home/sea';
 import { ARENA } from '../core/wild/arena';
 import { Land } from './engine/land';
 import type { Models } from './engine/models';
@@ -22,6 +23,7 @@ import { PlantsView } from './home/plantsView';
 import { RiverView } from './home/riverView';
 import { SceneryView } from './home/sceneryView';
 import { meadow } from './home/meadow';
+import { SeaView } from './home/seaView';
 import { StorageView } from './home/storageView';
 import { palette } from './palette';
 import { ArenaView } from './wild/arenaView';
@@ -48,7 +50,7 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
   home(setting) {
     const { home } = setting.game;
     const stage = new Stage({ ...setting, fov: HOME_FOV, shadow: 23 });
-    stage.land = new Land([HOME_ISLAND], meadow, palette.homeSea, HOME_RIVER);
+    stage.land = new Land(LANDS, meadow, palette.homeSea, HOME_RIVER);
     stage.root.add(stage.land.object);
     const pieces = new PiecesView(stage);
     const ghost = new GhostView(stage);
@@ -62,6 +64,7 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
         new RiverView(stage, HOME_ISLAND, HOME_RIVER),
         new PlantsView(stage),
         new SceneryView(stage),
+        new SeaView(stage),
         pieces,
         new StorageView(stage),
         new LooseView(stage),

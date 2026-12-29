@@ -127,7 +127,9 @@ export class Night {
     const { brought } = home;
     home.brought = 0;
     player.reach('sleep');
-    events.emit('morning', { day: energy.nights + 1, brought, washedUp, furnishings: this.furnishings });
+    const tide = home.highTide();
+    const day = energy.nights + 1;
+    events.emit('morning', { day, brought, washedUp, furnishings: this.furnishings, tide });
   }
 
   /** The river leaves driftwood, and nuggets of metals that the player has mined before. */

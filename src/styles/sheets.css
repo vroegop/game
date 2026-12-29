@@ -517,6 +517,13 @@
   -webkit-text-stroke: 3px rgb(255 244 220 / 0.75);
   paint-order: stroke fill;
 }
+.map--wide .map__region {
+  width: 76px;
+  font-size: 12px;
+}
+.map--wide .map__sign {
+  scale: 0.85;
+}
 .map__sign {
   display: grid;
   place-items: center;

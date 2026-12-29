@@ -21,6 +21,7 @@ import { palette } from '../palette';
 import type { HeroView } from './heroView';
 
 const WATER = -0.22;
+const SEA = -0.52;
 /** Points along the line, which hangs a little. */
 const KNOTS = 9;
 const SPLASH = [palette.river.foam, palette.river.shallow];
@@ -35,6 +36,8 @@ export class FishingView implements View {
   private readonly catch = fish();
   /** The height of the float, which goes under at a bite. */
   private sunk = 0;
+  /** Height of the water that the hero fishes in. */
+  private water = WATER;
 
   constructor(stage: Stage, hero: HeroView) {
     this.stage = stage;
@@ -61,7 +64,7 @@ export class FishingView implements View {
     stage.on('floatLands', ({ at }) => this.splash(at, 8));
     stage.on('fishBites', ({ at }) => this.splash(at, 14));
     stage.on('fishGone', ({ at }) => this.splash(at, 5));
-    stage.on('fishCaught', ({ at, to }) => this.fly(at, to));
+    stage.on('fishCaught', ({ at, to, atSea }) => this.fly(at, to, atSea ? 1.8 : 1.25));
   }
 
   update(): void {
@@ -88,13 +91,14 @@ export class FishingView implements View {
     const inWater = phase === 'wait' || phase === 'bite';
     this.float.visible = this.line.visible = inWater;
     if (!inWater) return;
+    this.water = this.stage.game.home.fishing.spot?.sea ? SEA : WATER;
     const { time } = frame;
     const biting = phase === 'bite';
     this.sunk += ((biting ? 0.17 : 0) - this.sunk) * smooth(biting ? 22 : 8);
     const wobble = biting ? 0.1 : 0.03;
     this.float.position.set(
       at.x + Math.sin(time * 19) * (biting ? 0.06 : 0),
-      WATER + 0.07 - this.sunk + Math.sin(time * (biting ? 17 : 2.6)) * wobble * 0.6,
+      this.water + 0.07 - this.sunk + Math.sin(time * (biting ? 17 : 2.6)) * wobble * 0.6,
       at.z,
     );
     this.float.rotation.z = Math.sin(time * (biting ? 21 : 2)) * wobble * 2;
@@ -115,7 +119,7 @@ export class FishingView implements View {
     place.needsUpdate = true;
   }
   /** Out of the water in a bow, into the hero's arms. */
-  private fly(from: Vec2, to: Vec2): void {
+  private fly(from: Vec2, to: Vec2, size: number): void {
     const { stage, catch: caught } = this;
     this.splash(from, 22);
     caught.visible = true;
@@ -124,17 +128,17 @@ export class FishingView implements View {
       (k) => {
         caught.position.set(
           from.x + (to.x - from.x) * k,
-          WATER + (1.3 - WATER) * k + Math.sin(k * Math.PI) * 1.7,
+          this.water + (1.3 - this.water) * k + Math.sin(k * Math.PI) * 1.7,
           from.z + (to.z - from.z) * k,
         );
         caught.rotation.set(Math.PI / 2, k * 9, Math.sin(k * 26) * 0.4);
-        caught.scale.setScalar(1.25 * (k > 0.8 ? 1 - ease.inOut((k - 0.8) / 0.2) * 0.9 : 1));
+        caught.scale.setScalar(size * (k > 0.8 ? 1 - ease.inOut((k - 0.8) / 0.2) * 0.9 : 1));
       },
       () => (caught.visible = false),
     );
   }
   private splash({ x, z }: Vec2, n: number): void {
-    this.stage.chips.burst({ x, y: WATER + 0.05, z }, SPLASH, n, {
+    this.stage.chips.burst({ x, y: this.water + 0.05, z }, SPLASH, n, {
       speed: 1.2,
       up: 2.4,
       size: 0.1,

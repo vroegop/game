@@ -8,6 +8,7 @@ export * from './quests';
 export * from './regions';
 export * from './goods';
 export * from './helpers';
+export * from './sailing';
 export * from './skills';
 export * from './time';
 export * from './wildlands';

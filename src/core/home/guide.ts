@@ -3,6 +3,7 @@ import {
   FLINT_PICK_COST,
   FORGE,
   PIECES,
+  RAFT_COST,
   ROCKS,
   ROD_COST,
   SMELT,
@@ -14,21 +15,24 @@ import {
   type PieceId,
   type RockKind,
 } from '../data';
-import { PLAYER, type Gate, type HomeSim } from './home';
+import { PLAYER, type HomeSim, type Site } from './home';
 import type { Vec2 } from '../math';
 import { stateOf } from '../rules/houses';
 import { HOME_RIVER } from './island';
 import { LANDMARK_SPOTS } from './layout';
 import type { Loose } from './loose';
 import type { Piece } from './pieces';
-import type { Rock, Tree } from './plants';
+import type { Plant, Rock, Tree } from './plants';
 
 /** Something in the world that the arrow can point at. */
 export type Landmark =
   | { type: 'plant'; plant: Tree | Rock }
   | { type: 'loose'; loose: Loose }
   | { type: 'piece'; piece: Piece }
-  | { type: 'gate'; gate: Gate }
+  | { type: 'gate'; gate: Site }
+  | { type: 'dock'; at: Vec2 }
+  | { type: 'raft'; at: Vec2 }
+  | { type: 'islet'; at: Vec2 }
   | { type: 'water'; at: Vec2 }
   | { type: 'fire'; at: Vec2 }
   | { type: 'place'; id: LandmarkId; at: Vec2 };
@@ -45,6 +49,9 @@ export function placeOf(landmark: Landmark): Vec2 {
       return landmark.gate;
     case 'water':
     case 'fire':
+    case 'dock':
+    case 'raft':
+    case 'islet':
     case 'place':
       return landmark.at;
   }
@@ -142,6 +149,13 @@ export class Guide {
         const id = this.home.explorer.missing[0];
         return id ? { type: 'place', id, at: LANDMARK_SPOTS[id] } : null;
       }
+      case 'dock':
+        return this.sourceOf(this.home.dock.left) ?? { type: 'dock', at: this.home.dock };
+      case 'sail':
+      case 'islets':
+        return this.atSea() ?? { type: 'islet', at: this.home.raft.destination };
+      case 'seafish':
+        return this.atSea();
       case 'furnish':
         return this.toBuild(this.wantedFurniture());
       case 'upgrade':
@@ -181,6 +195,13 @@ export class Guide {
     }
     return null;
   }
+  /** The way to the open sea: a raft first, and then on board. Null when the player is there. */
+  private atSea(): Landmark | null {
+    const { raft, dock } = this.home;
+    if (raft.aboard) return null;
+    if (raft.built) return { type: 'raft', at: raft.body.position };
+    return this.sourceOf(RAFT_COST) ?? { type: 'dock', at: dock };
+  }
   private smelting(bar: 'bar' | 'ironbar'): Landmark | null {
     const { pieces, hero, player } = this.home;
     const furnace = pieces.nearest('furnace', hero.position);
@@ -200,14 +221,22 @@ export class Guide {
     const { plants, hero } = this.home;
     const plant = plants.nearest(
       hero.position,
-      (p) => p.type === 'tree' && p.index !== null && !HOME_RIVER.between(hero.position, p),
+      (p) =>
+        p.type === 'tree' &&
+        p.index !== null &&
+        this.home.sameLand(p, hero.position) &&
+        !HOME_RIVER.between(hero.position, p),
     );
     return plant?.type === 'tree' ? { type: 'plant', plant } : null;
   }
   private rock(kind: RockKind): Landmark | null {
     const { plants, hero } = this.home;
-    const plant = plants.nearest(hero.position, (p) => p.type === 'rock' && p.kind === kind);
-    return plant?.type === 'rock' ? { type: 'plant', plant } : null;
+    const wanted = (p: Plant) => p.type === 'rock' && p.kind === kind;
+    const plant = plants.nearest(hero.position, (p) => wanted(p) && this.home.sameLand(p, hero.position));
+    if (plant?.type === 'rock') return { type: 'plant', plant };
+    // Nothing left here, so the next ones are across the water.
+    const far = this.home.raft.built && plants.nearest(hero.position, wanted);
+    return far ? (this.atSea() ?? { type: 'islet', at: far }) : null;
   }
   private lying(what: LooseId): Landmark | null {
     const loose = this.home.lying(what);
