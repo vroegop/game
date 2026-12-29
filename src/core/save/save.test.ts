@@ -182,4 +182,13 @@ describe('game save', () => {
     expect(far.isDone('forge')).toBe(true);
     expect(far.open).toEqual(expect.arrayContaining(['helper2', 'furnish', 'iron', 'wave5']));
   });
+
+  it('moves a home from the small island of version 8 to the large one', () => {
+    const { player, home, settings } = defaultSave();
+    const small: Partial<typeof home> = { ...home, felled: [1, 2], mined: [4] };
+    delete small.map;
+    const now = parseSave(migrations[8]!({ player, settings, home: small }));
+    expect(now.home).toMatchObject({ felled: [], mined: [], map: { seen: '', found: [], regions: [] } });
+    expect(now.home.pieces).toEqual(home.pieces);
+  });
 });

@@ -21,15 +21,17 @@ export type DeedId =
   | 'fish'
   | 'eat'
   | 'cooking'
+  | 'landmark'
   | 'wave';
 /** For these the highest number counts, and not the sum. */
-export const BEST_DEEDS: readonly DeedId[] = ['wave', 'helper', 'furnish', 'cooking'];
+export const BEST_DEEDS: readonly DeedId[] = ['wave', 'helper', 'furnish', 'cooking', 'landmark'];
 
 export const QUEST_GROUPS = {
   start: 'The first day',
   home: 'Home',
   craft: 'Craft',
   river: 'River and kitchen',
+  explore: 'Explore',
   wild: 'Wildlands',
 } as const;
 export type QuestGroup = keyof typeof QUEST_GROUPS;
@@ -196,6 +198,16 @@ export const QUESTS = {
     deed: 'cooking',
     of: 10,
     gives: 'Fish stew',
+  },
+  landmarks: {
+    group: 'explore',
+    after: 'sleep',
+    icon: 'map',
+    text: 'Find the five landmarks',
+    hint: 'Your map shows where to look',
+    deed: 'landmark',
+    of: 5,
+    gems: 10,
   },
   furnish: {
     group: 'home',

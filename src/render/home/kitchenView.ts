@@ -1,5 +1,4 @@
 import type { Group } from 'three';
-import { CAMP } from '../../core/home/island';
 import { fish } from '../craft/food';
 import { frame, now, random } from '../engine/frame';
 import type { Stage, View } from '../engine/stage';
@@ -15,8 +14,6 @@ export class KitchenView implements View {
   constructor(stage: Stage) {
     this.stage = stage;
     this.pot = stage.models.make('cauldron', 0.8);
-    this.pot.position.set(CAMP.x, 0.42, CAMP.z);
-    this.raw.position.set(CAMP.x, 1.5, CAMP.z);
     this.raw.scale.setScalar(1.25);
     this.pot.visible = this.raw.visible = false;
     stage.root.add(this.pot, this.raw);
@@ -34,10 +31,13 @@ export class KitchenView implements View {
     this.raw.visible = this.shown === this.raw;
     this.pot.visible = this.shown === this.pot;
     if (!this.shown) return;
+    const { x, z } = this.stage.game.home.kitchen.fire;
+    this.pot.position.set(x, 0.42, z);
+    this.raw.position.set(x, 1.5, z);
     this.raw.rotation.set(Math.PI / 2 + Math.sin(frame.time * 2) * 0.7, 0, 0);
     this.pot.rotation.z = Math.sin(frame.time * 9) * 0.02;
     if (!now(9)) return;
-    const at = { x: CAMP.x + random(-0.25, 0.25), y: 1.3, z: CAMP.z + random(-0.25, 0.25) };
+    const at = { x: x + random(-0.25, 0.25), y: 1.3, z: z + random(-0.25, 0.25) };
     this.stage.chips.burst(at, palette.smoke, 1, { speed: 0.3, up: 1.6, size: 0.2, gravity: -1, life: 1.1 });
   }
 }

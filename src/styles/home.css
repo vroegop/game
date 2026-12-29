@@ -314,3 +314,24 @@
     box-shadow: 0 0 0 26px transparent;
   }
 }
+
+/* The map, under the day. */
+.map-button {
+  position: absolute;
+  top: calc(var(--top) + 106px);
+  left: var(--side);
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 44px;
+  color: var(--cream);
+  animation: slide 0.4s var(--bounce);
+}
+.map-button .round {
+  width: 36px;
+  height: 36px;
+}
+.map-button .icon {
+  width: 20px;
+  height: 20px;
+}

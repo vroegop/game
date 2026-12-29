@@ -40,7 +40,8 @@ import { distance, headingTo, type Vec2 } from '../math';
 import type { Player } from '../player';
 import type { Rng } from '../rng';
 import { feedFurnace, furnaceTime, gemsFor, newFurnace, runFurnace } from '../rules/furnace';
-import { blockWalls, type Room, type Spot } from '../rules/grid';
+import { blockWalls, inRoom, snap, type Room, type Spot } from '../rules/grid';
+import { Near } from '../rules/near';
 import { helpersRest } from '../rules/helpers';
 import { spoilsHouse, stateOf } from '../rules/houses';
 import { Ground, type Circle } from '../rules/path';
@@ -61,12 +62,23 @@ import {
   START,
   WALKABLE,
 } from './island';
+import { Explorer, newExploration, type ExploreState } from './explore';
+import { FIRES, footprint } from './layout';
 import { stepLoose, type Loose } from './loose';
 import { Kitchen } from './kitchen';
 import { Night } from './night';
 import { Pieces, type Piece } from './pieces';
 import { settle } from './settle';
-import { isOwn, Plants, type Plant, type PlantsState, type Sapling, type Target, type Tree } from './plants';
+import {
+  isOwn,
+  Plants,
+  yieldOf,
+  type Plant,
+  type PlantsState,
+  type Sapling,
+  type Target,
+  type Tree,
+} from './plants';
 
 export interface HomeState extends PlantsState {
   /** What the gate still needs. */
@@ -81,6 +93,7 @@ export interface HomeState extends PlantsState {
   brought: number;
   /** Fish left at each fishing spot. */
   fish: number[];
+  map: ExploreState;
 }
 export const newHome = (): HomeState => ({
   felled: [],
@@ -93,6 +106,7 @@ export const newHome = (): HomeState => ({
   logsWaiting: 0,
   brought: 0,
   fish: newFish(),
+  map: newExploration(),
 });
 
 export interface Gate extends Vec2 {
@@ -146,6 +160,8 @@ const HERO_RADIUS = 0.32;
 /** How far from the water flint lies. */
 const FLINT_OFF = 0.7;
 const WALK_SPEED = 6;
+/** Floor laid outdoors is a path. */
+const PATH_SPEED = 1.25;
 const APPROACH_SPEED = 5;
 /** The two stones of the gate, seen from its middle. */
 const GATE_POST = 1.5 * Math.SQRT1_2;
@@ -170,6 +186,7 @@ export class HomeSim {
   readonly night: Night;
   readonly fishing: Fishing;
   readonly kitchen: Kitchen;
+  readonly explorer: Explorer;
   brought: number;
 
   /** From the thumb stick: where to walk, and how fast (0 to 1). */
@@ -212,7 +229,10 @@ export class HomeSim {
   /** What the hero leaves standing, because its goods have no room. */
   private spared: Target | null = null;
   private readonly cooldown = { stow: 0, gate: 0, furnace: 0, seed: 15, flint: 0 };
-  private groundCache: { key: string; ground: Ground; circles: Circle[] } | null = null;
+  private groundCache: { key: string; ground: Ground } | null = null;
+  /** What never moves: water, hills, landmarks and fires. */
+  private readonly fixed: Near<Circle>;
+  private built = new Near<Circle>();
 
   constructor(world: World, state: HomeState) {
     this.events = world.events;
@@ -225,6 +245,13 @@ export class HomeSim {
     this.logsWaiting = state.logsWaiting;
     this.brought = state.brought;
     for (const l of state.loose) this.lay(l.what, l);
+    this.fixed = new Near<Circle>([
+      ...CAMP_OBSTACLES,
+      ...FIRES.slice(1).map((fire) => ({ ...fire, r: 0.95 })),
+      ...GATE_POSTS,
+      ...HOME_RIVER.deep,
+      ...this.plants.scenery.flatMap(footprint),
+    ]);
     this.builder = new Builder(this);
     this.guide = new Guide(this);
     this.night = new Night(this);
@@ -232,6 +259,7 @@ export class HomeSim {
     this.kitchen = new Kitchen(this);
     settle(this);
     this.hero.place(this.freeSpot(START));
+    this.explorer = new Explorer(this, state.map);
     for (let i = 0; i < state.helpers; i++) this.helpers.push(new Helper(this, i));
     this.shareBeds();
     this.housed = this.isHoused;
@@ -249,6 +277,7 @@ export class HomeSim {
       logsWaiting: this.logsWaiting,
       brought: this.brought,
       fish: this.fishing.save(),
+      map: this.explorer.save(),
     };
   }
 
@@ -279,9 +308,11 @@ export class HomeSim {
     else if (this.walking) hero.move('walk', 1.3);
     else if (!this.fishing.phase) hero.move('idle');
     if (this.controllable) this.fishing.step(dt);
-    pushOut(hero.position, HERO_RADIUS, this.obstacles);
+    this.survey();
+    pushOut(hero.position, HERO_RADIUS, this.obstacles(hero.position, HERO_RADIUS));
     blockWalls(hero.position, 0.3, this.pieces.walls);
     hero.step(dt);
+    if (this.playing) this.explorer.step(dt);
 
     this.stepLoose(dt);
     this.stowInChest(dt);
@@ -355,9 +386,11 @@ export class HomeSim {
   }
 
   /** Everything round that stands in the way. */
-  private get obstacles(): Circle[] {
-    return this.survey().circles;
-  }
+  private readonly obstacles = (p: Vec2, reach: number): Circle[] => [
+    ...this.plants.near.around(p, reach),
+    ...this.fixed.around(p, reach),
+    ...this.built.around(p, reach),
+  ];
   /** The ground as a helper sees it. It is a new object whenever something changed. */
   get ground(): Ground {
     return this.survey().ground;
@@ -367,13 +400,14 @@ export class HomeSim {
     const { moving } = this.builder;
     const key = `${plants.version},${pieces.version},${gate.open},${moving?.key ?? ''}`;
     if (this.groundCache?.key === key) return this.groundCache;
-    const circles: Circle[] = [...plants.list, ...CAMP_OBSTACLES, ...GATE_POSTS, ...HOME_RIVER.deep];
-    if (!gate.open) circles.push({ x: gate.x, z: gate.z, r: 0.9 });
+    const built = new Near<Circle>();
+    if (!gate.open) built.add({ x: gate.x, z: gate.z, r: 0.9 });
     for (const p of pieces.list)
       if (pieceInfo(p.id).kind === 'thing' && p !== moving)
-        circles.push({ x: p.x, z: p.z, r: pieceRadius(p.id), soft: true });
-    const inside = (x: number, z: number) => HOME_ISLAND.contains(x, z, 0.93);
-    this.groundCache = { key, circles, ground: new Ground(0.28, circles, pieces.walls, inside) };
+        built.add({ x: p.x, z: p.z, r: pieceRadius(p.id), soft: true });
+    this.built = built;
+    const inside = (x: number, z: number) => HOME_ISLAND.inland(x, z) > 1.9;
+    this.groundCache = { key, ground: new Ground(0.28, this.obstacles, pieces.walls, inside) };
     return this.groundCache;
   }
   /** The nearest place where someone can stand. */
@@ -385,10 +419,16 @@ export class HomeSim {
 
   private walk(amount: number, dt: number): void {
     this.hero.heading = this.input.heading;
-    this.advance(WALK_SPEED * amount * dt);
+    this.advance(WALK_SPEED * (this.onPath ? PATH_SPEED : 1) * amount * dt);
     if (this.hasWalked) return;
     this.hasWalked = true;
     this.events.emit('walked', undefined);
+  }
+  /** Whether the hero runs over floor that lies outdoors. */
+  get onPath(): boolean {
+    const { pieces, hero } = this;
+    const { x, z } = hero.position;
+    return !!pieces.at(snap('floor', x, z, 0).key) && !pieces.rooms.some((room) => inRoom(room, { x, z }));
   }
   /** Goes forward, or along the coast when the sea is in the way. */
   private advance(length: number): void {
@@ -396,7 +436,7 @@ export class HomeSim {
     for (const side of [0, 0.6, -0.6, 1.2, -1.2]) {
       const x = position.x + Math.sin(heading + side) * length * Math.cos(side);
       const z = position.z + Math.cos(heading + side) * length * Math.cos(side);
-      if (!HOME_ISLAND.contains(x, z, WALKABLE)) continue;
+      if (HOME_ISLAND.inland(x, z) < WALKABLE) continue;
       position.x = x;
       position.z = z;
       return;
@@ -488,7 +528,7 @@ export class HomeSim {
     const { anchor, hero } = this;
     let best: Target | null = null;
     let lowest = Infinity;
-    for (const plant of this.plants.list) {
+    for (const plant of this.plants.near.around(anchor, REACH + 0.01)) {
       if (!this.canWorkOn(plant) || this.unreachable.has(plant)) continue;
       if (this.hasRoomFor(plant) === full) continue;
       const away = distance(plant, anchor);
@@ -503,7 +543,7 @@ export class HomeSim {
   }
   /** Something close by that needs a tool the player does not have. */
   private beyondTools(): Target | null {
-    for (const p of this.plants.list)
+    for (const p of this.plants.near.around(this.hero.position, 1.4))
       if (p.type !== 'sapling' && !isOwn(p) && this.gap(p) < 1.4 && !this.canWorkOn(p)) return p;
     return null;
   }
@@ -541,8 +581,9 @@ export class HomeSim {
       if (target.hits > 0) return events.emit('rockHit', { rock: target });
       plants.remove(target);
       events.emit('rockBreaks', { rock: target });
-      this.scatter(target.kind, ROCKS[target.kind].yields, target);
-      player.gain('mining', XP.rock);
+      const yields = yieldOf(target);
+      this.scatter(target.kind, yields, target);
+      player.gain('mining', (XP.rock * yields) / ROCKS[target.kind].yields);
       if (target.kind !== 'ore') player.reach(target.kind);
       return;
     }
@@ -598,11 +639,12 @@ export class HomeSim {
     if (this.player.stock.isFull(what)) return;
     for (let i = 0; i < count; i++) {
       const along = 0.8 + i * 0.8;
+      const wide = away.x || away.z ? 0.4 : 0.35 + count * 0.05;
       const spot = {
-        x: at.x + away.x * along + this.rng.range(-0.4, 0.4),
-        z: at.z + away.z * along + this.rng.range(-0.4, 0.4),
+        x: at.x + away.x * along + this.rng.range(-wide, wide),
+        z: at.z + away.z * along + this.rng.range(-wide, wide),
       };
-      this.lay(what, onLand(spot.x, spot.z, 0.93, 0.2) ? spot : at, 0.8, true);
+      this.lay(what, onLand(spot.x, spot.z, 1.9, 0.2) ? spot : at, 0.8, true);
     }
   }
 
@@ -671,13 +713,16 @@ export class HomeSim {
     this.cooldown.seed -= dt;
     if (this.cooldown.seed > 0) return;
     this.cooldown.seed = SEED_FALL.every;
-    const { trees } = this.plants;
+    // Close enough for the player to come across.
+    const trees = this.plants.near
+      .around(this.hero.position, SEED_FALL.reach)
+      .filter((p): p is Tree => p.type === 'tree');
     const lying = this.loose.filter((l) => l.what === 'seed').length;
     if (!trees.length || !this.player.quests.reached('pick') || lying >= SEED_FALL.most) return;
     const tree = this.rng.pick(trees);
     const angle = this.rng.range(0, Math.PI * 2);
     const at = { x: tree.x + Math.cos(angle) * 1.5, z: tree.z + Math.sin(angle) * 1.5 };
-    if (onLand(at.x, at.z, 0.88, 0.3)) this.lay('seed', at);
+    if (this.isOpen(at, 0.3)) this.lay('seed', at);
   }
   /** While the player still needs flint, there is always some on the river bank. */
   private dropFlint(dt: number): void {
@@ -687,20 +732,26 @@ export class HomeSim {
     this.cooldown.flint = 3;
     if (stock.count('flint') < toolsToMake) this.washUp('flint', 1);
   }
+  private isOpen(at: Vec2, bank: number): boolean {
+    return onLand(at.x, at.z, BUILDABLE, bank) && !this.fixed.around(at, 0.3).length;
+  }
   /** Something lies on a bank, not too far from the hero. Returns how many, 0 when there are `most` already. */
   washUp(what: GoodId, most: number): number {
     if (this.loose.filter((l) => l.what === what && !l.own).length >= most) return 0;
     const { hero, rng } = this;
-    for (let tries = 0; tries < 60; tries++) {
-      const point = rng.pick(HOME_RIVER.points);
-      const away = distance(point, hero.position);
-      if (away > 9 + tries / 4 || away < 3) continue;
+    const closest = distance(HOME_RIVER.nearest(hero.position), hero.position);
+    const banks = HOME_RIVER.points.filter((p) => {
+      const away = distance(p, hero.position);
+      return away > 3 && away < closest + 12;
+    });
+    for (let tries = 0; tries < 40 && banks.length; tries++) {
+      const point = rng.pick(banks);
       const at = HOME_RIVER.bank(point, rng.chance(0.5) ? 1 : -1, FLINT_OFF);
       const clear =
         onLand(at.x, at.z, BUILDABLE, FLINT_OFF * 0.8) &&
-        !HOME_RIVER.between(hero.position, at) &&
-        this.plants.list.every((p) => distance(p, at) >= p.r + 0.6) &&
-        CAMP_OBSTACLES.every((o) => distance(o, at) >= o.r + 0.5) &&
+        (closest > 9 || !HOME_RIVER.between(hero.position, at)) &&
+        !this.plants.near.around(at, 0.6).length &&
+        this.fixed.around(at, 0.5).every((o) => HOME_RIVER.deep.includes(o)) &&
         this.pieces.list.every((p) => distance(p, at) >= 1.2);
       if (!clear) continue;
       this.lay(what, at);
@@ -755,7 +806,7 @@ export class HomeSim {
   /** Why a piece cannot stand somewhere, or an empty string. */
   problemWith(id: PieceId, at: Spot, moving: Piece | null = null): string {
     const { kind } = pieceInfo(id);
-    if (!HOME_ISLAND.contains(at.x, at.z, BUILDABLE)) return 'Too close to the sea';
+    if (HOME_ISLAND.inland(at.x, at.z) < BUILDABLE) return 'Too close to the sea';
     if (this.wet(kind, at)) return 'Too close to the river';
     const same = this.pieces.at(at.key);
     if (same && same !== moving) return 'Already built here';
@@ -766,8 +817,8 @@ export class HomeSim {
       if (crowded) return 'Too close to a building';
     }
     const size = kind === 'seed' ? 0.5 : kind === 'edge' ? 0.35 : 0.75;
-    const plant = this.plants.list.find((p) => {
-      const room = kind === 'seed' ? 0.8 : p.type === 'rock' ? 1.15 : 0.55;
+    const plant = this.plants.near.around(at, 3).find((p) => {
+      const room = kind === 'seed' ? 0.8 : p.type === 'rock' ? 1.15 * p.size : 0.55;
       return distance(p, at) < room + size;
     });
     if (plant?.type === 'rock') return 'Mine this rock first';
@@ -775,6 +826,9 @@ export class HomeSim {
     if (plant) return kind === 'seed' ? 'Too close to a tree' : 'Fell this tree first';
     if (distance(this.gate, at) < 2 + size) return 'Too close to the gate';
     if (CAMP_OBSTACLES.some((o) => distance(o, at) < o.r + size - 0.15)) return 'Too close to your camp';
+    const fixed = this.fixed.around(at, size - 0.1);
+    if (fixed.some((o) => FIRES.some((f) => f.x === o.x && f.z === o.z))) return 'Too close to the fire';
+    if (fixed.some((o) => !HOME_RIVER.deep.includes(o))) return 'No room here';
     const others = this.pieces.list.filter((p) => p !== moving);
     return spoilsHouse({ ...at, id }, others, this.pieces.rooms);
   }
@@ -891,7 +945,9 @@ export class HomeSim {
   }
   /** Trees that a helper with a bed here would gather beneath. */
   treesNear(bed: Vec2): Tree[] {
-    return this.plants.trees.filter((tree) => distance(tree, bed) < HELPER.reach);
+    return this.plants.near
+      .around(bed, HELPER.reach)
+      .filter((p): p is Tree => p.type === 'tree' && distance(p, bed) < HELPER.reach);
   }
   /** Brings in the logs that were gathered, as long as there is room. Returns how many. */
   collectLogs(): number {
@@ -998,7 +1054,7 @@ export class HomeSim {
     const stations: (Piece | Plant)[] = (['furnace', 'anvil', 'chest'] as const)
       .map((id) => this.pieces.nearest(id, hero.position))
       .filter((p): p is Piece => p !== null && near(p) < 2.7);
-    const own = this.plants.list.find((p) => isOwn(p) && near(p) < 2.4);
+    const own = this.plants.near.around(hero.position, 2.4).find((p) => isOwn(p) && near(p) < 2.4);
     if (own) stations.push(own);
     stations.sort((a, b) => near(a) - near(b));
     for (const place of stations) {

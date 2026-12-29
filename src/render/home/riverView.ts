@@ -8,7 +8,7 @@ import {
   MeshLambertMaterial,
   ShaderMaterial,
 } from 'three';
-import type { Island } from '../../core/home/island';
+import type { Island } from '../../core/home/coast';
 import { FORD_LENGTH, type River, type RiverPoint } from '../../core/home/river';
 import { Rng } from '../../core/rng';
 import { block, shapes } from '../craft/block';
@@ -29,16 +29,15 @@ export class RiverView implements View {
 
   constructor(stage: Stage, island: Island, river: River) {
     const sections = [...source(river.points[0]!), ...river.points];
-    const share = ({ x, z }: RiverPoint) => Math.hypot(x, z) / island.coast(Math.atan2(z, x));
-    const shown = sections.filter((p) => share(p) < 1.1);
+    const inland = ({ x, z }: RiverPoint) => island.inland(x, z);
+    const shown = sections.filter((p) => inland(p) > -4);
 
     const banks = new Mesh(
       bankShape(island, river, shown),
       new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }),
     );
     banks.receiveShadow = true;
-    const level = (p: RiverPoint) =>
-      WATER + (SEA - WATER) * Math.min(1, Math.max(0, (share(p) - 0.86) / 0.14));
+    const level = (p: RiverPoint) => WATER + (SEA - WATER) * Math.min(1, Math.max(0, (5 - inland(p)) / 5));
     const water = new Mesh(waterShape(river, shown, level), stream(stage));
     this.meshes = [banks, water];
 
@@ -203,8 +202,8 @@ function stones(river: River, ford: RiverPoint, rng: Rng): Part[] {
 function lilies(river: River, rng: Rng): Part[] {
   const group = new Group();
   const [dark, light] = palette.river.lily;
-  for (let i = 0; i < 16; i++) {
-    const p = rng.pick(river.points.slice(6, 72));
+  for (let i = 0; i < 44; i++) {
+    const p = rng.pick(river.points.slice(6, -24));
     if (river.fords.some((f) => Math.abs(f.along - p.along) < FORD_LENGTH)) continue;
     const { x, z } = river.bank(p, rng.chance(0.5) ? 1 : -1, -rng.range(0.35, 0.6));
     const size = rng.range(0.16, 0.27);

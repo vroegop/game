@@ -1,0 +1,102 @@
+import { describe, expect, it } from 'vitest';
+import { LANDMARK_IDS, REGION_IDS, ROCKS, VEIN } from '../data';
+import { Emitter } from '../events';
+import { Game, newGame, type GameState } from '../game';
+import type { GameEvents } from '../gameEvents';
+import { distance, type Vec2 } from '../math';
+import { Rng } from '../rng';
+import { findPath } from '../rules/path';
+import { HOME_ISLAND, HOME_RIVER, START } from './island';
+import { FIRES, footprint, homeLayout, LANDMARK_SPOTS, regionAt } from './layout';
+
+const layout = homeLayout();
+function start(state: GameState = newGame()) {
+  const events = new Emitter<GameEvents>();
+  const game = new Game(state, new Rng(1), events);
+  game.home.playing = true;
+  const run = (seconds: number) => {
+    for (let i = 0; i < seconds * 60; i++) game.step(1 / 60);
+  };
+  const go = (to: Vec2, seconds = 0.1) => {
+    game.home.hero.place(to);
+    run(seconds);
+  };
+  return { game, home: game.home, events, run, go };
+}
+
+describe('Homestead Isle', () => {
+  it('is the same every time', () => {
+    expect(homeLayout()).toEqual(layout);
+  });
+
+  it('has trees and rocks on dry land, and nothing inside a hill', () => {
+    const { trees, rocks, scenery } = layout;
+    const hills = scenery.flatMap(footprint);
+    for (const thing of [...trees, ...rocks]) {
+      expect(HOME_ISLAND.inland(thing.x, thing.z)).toBeGreaterThan(2);
+      expect(HOME_RIVER.edge(thing.x, thing.z)).toBeGreaterThan(0);
+      expect(hills.every((hill) => distance(hill, thing) > hill.r)).toBe(true);
+    }
+  });
+
+  it('holds enough ore for everything there is to forge, and more', () => {
+    const { trees, rocks } = layout;
+    const holds = (kind: keyof typeof ROCKS) =>
+      rocks
+        .filter((r) => r.kind === kind)
+        .reduce((sum, r) => sum + ROCKS[kind].yields * (r.size > 1 ? VEIN.yields : 1), 0);
+    expect(trees.length).toBeGreaterThan(800);
+    expect(holds('ore')).toBeGreaterThan(200);
+    expect(holds('iron')).toBeGreaterThan(200);
+    const regions = new Set(rocks.map((r) => regionAt(r.x, r.z)));
+    expect([...regions].sort()).toEqual([...REGION_IDS].sort());
+  });
+
+  it('lets the player walk to every landmark', () => {
+    const { ground } = start().home;
+    for (const fire of FIRES.slice(1)) {
+      const to = ground.freeSpot({ x: fire.x, z: fire.z + 1.6 }, 4)!;
+      expect(findPath(ground, START, to, 400_000), `to ${fire.x}, ${fire.z}`).not.toBeNull();
+    }
+  });
+});
+
+describe('exploring', () => {
+  it('fills in the map around the player, and saves it', () => {
+    const { game, home, go } = start();
+    const count = () => home.explorer.seen.reduce((sum, seen) => sum + seen, 0);
+    const before = count();
+    expect(before).toBeGreaterThan(5);
+    go(LANDMARK_SPOTS.oak.fire);
+    expect(count()).toBeGreaterThan(before * 1.7);
+
+    const { map } = game.save().home;
+    expect(map.seen).toHaveLength(home.explorer.seen.length / 4);
+    const again = start({ ...newGame(), home: { ...newGame().home, map } });
+    expect([...again.home.explorer.seen]).toEqual([...home.explorer.seen]);
+  });
+
+  it('counts every landmark once, and pays for all of them', () => {
+    const { game, home, events, go } = start();
+    const found: string[] = [];
+    events.on('landmarkFound', ({ id }) => found.push(id));
+    expect(home.explorer.missing[0]).toBe('lighthouse');
+    for (const id of [...LANDMARK_IDS, 'mill', 'oak'] as const) go(LANDMARK_SPOTS[id].fire);
+    expect(found).toEqual(LANDMARK_IDS);
+    expect(home.explorer.missing).toEqual([]);
+    expect(game.player.quests.quest('landmarks').count).toBe(5);
+  });
+
+  it('names a new region once, after a few steps in it', () => {
+    const { events, go } = start();
+    const names: [string, boolean][] = [];
+    events.on('regionEntered', ({ region, isNew }) => names.push([region, isNew]));
+    go({ x: -14, z: -64 }, 0.5);
+    expect(names).toEqual([]);
+    go({ x: -14, z: -64 }, 2);
+    expect(names).toEqual([['pines', true]]);
+    go(START, 3);
+    go({ x: -14, z: -64 }, 3);
+    expect(names.filter(([region]) => region === 'pines')).toHaveLength(1);
+  });
+});

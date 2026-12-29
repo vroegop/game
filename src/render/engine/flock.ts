@@ -21,6 +21,12 @@ const SIZE = 16;
 /** Something this far outside the picture may still throw its shadow into it. */
 const SHADOW_REACH = 5;
 
+/** The world in squares, so that a view only looks at what is close to it. */
+export const SQUARE = 12;
+export const squareKey = (i: number, j: number) => (i + 512) * 1024 + j + 512;
+const squareAt = (x: number, z: number) => squareKey(Math.floor(x / SQUARE), Math.floor(z / SQUARE));
+const NOWHERE = -1;
+
 export interface FlockOptions {
   /** Copies there is room for at first. It grows by itself. */
   room?: number;
@@ -36,6 +42,9 @@ export interface FlockOptions {
  */
 export class Flock {
   readonly object = new Group();
+  /** Copies by the square of the world they stand in. */
+  private readonly squares = new Map<number, number[]>();
+  private squareOf: Int32Array;
   private readonly meshes: InstancedMesh[];
   private room: number;
   private count = 0;
@@ -54,6 +63,7 @@ export class Flock {
     this.room = room;
     this.all = new Float32Array(room * SIZE);
     this.shown = new Int32Array(room);
+    this.squareOf = new Int32Array(room).fill(NOWHERE);
     this.drawn = this.buffer();
     this.margin = cast ? SHADOW_REACH : 1;
     let radius = 0;
@@ -88,28 +98,49 @@ export class Flock {
   }
   /** For copies that lean over. */
   setMatrix(slot: number, value: Matrix4): void {
+    const { elements } = value;
     value.toArray(this.all, slot * SIZE);
     this.changed = true;
+    this.moveTo(slot, elements[15] && elements[5] ? squareAt(elements[12], elements[14]) : NOWHERE);
   }
   hide(slot: number): void {
     this.setMatrix(slot, HIDDEN);
+    this.moveTo(slot, NOWHERE);
+  }
+  private moveTo(slot: number, square: number): void {
+    const before = this.squareOf[slot]!;
+    if (before === square) return;
+    const old = this.squares.get(before);
+    if (old) old.splice(old.indexOf(slot), 1);
+    this.squareOf[slot] = square;
+    if (square === NOWHERE) return;
+    const there = this.squares.get(square);
+    if (there) there.push(slot);
+    else this.squares.set(square, [slot]);
   }
   remove(slot: number): void {
     this.hide(slot);
     this.free.push(slot);
   }
 
-  /** Picks the copies in view. The stage calls this every frame, when the camera is in place. */
-  cull(view: Frustum): void {
+  /**
+   * Picks the copies in view. The stage calls this every frame, when the camera is in place, with
+   * the squares of the world that can be seen.
+   */
+  cull(view: Frustum, squares: readonly number[]): void {
     const { all, shown } = this;
     let n = 0;
-    for (let slot = 0; slot < this.count; slot++) {
-      if (!this.inView(view, slot * SIZE)) continue;
-      if (shown[n] !== slot) {
-        shown[n] = slot;
-        this.changed = true;
+    for (const square of squares) {
+      const there = this.squares.get(square);
+      if (!there) continue;
+      for (const slot of there) {
+        if (!this.inView(view, slot * SIZE)) continue;
+        if (shown[n] !== slot) {
+          shown[n] = slot;
+          this.changed = true;
+        }
+        n += 1;
       }
-      n += 1;
     }
     for (const mesh of this.meshes) {
       if (mesh.count !== n) this.changed = true;
@@ -154,6 +185,9 @@ export class Flock {
     this.all.set(all);
     this.shown = new Int32Array(this.room);
     this.shown.set(shown);
+    const squareOf = new Int32Array(this.room).fill(NOWHERE);
+    squareOf.set(this.squareOf);
+    this.squareOf = squareOf;
     // The graphics chip frees the old buffer when its owner says so.
     for (const mesh of this.meshes) mesh.dispose();
     this.drawn = this.buffer();

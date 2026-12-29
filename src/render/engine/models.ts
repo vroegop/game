@@ -209,3 +209,33 @@ export function tint<T extends Object3D>(object: T, color: Tint, solid = false):
   });
   return object;
 }
+
+/** The same model, but the hero behind it can be seen. */
+export const seeThrough = (parts: readonly Part[]): Part[] =>
+  parts.map(([geometry, source]) => {
+    const material = copyMaterial(source);
+    material.transparent = true;
+    material.opacity = 0.32;
+    material.depthWrite = false;
+    return [geometry, material] as const;
+  });
+
+/** The same model with other grass: everything green takes this color, and keeps its light and dark. */
+export const regrass = (parts: readonly Part[], grass: string): Part[] =>
+  parts.map(([geometry, source]) => {
+    const material = copyMaterial(source);
+    const color = new Color(grass);
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.uGrass = { value: color };
+      shader.fragmentShader =
+        'uniform vec3 uGrass;\n' +
+        shader.fragmentShader.replace(
+          '#include <map_fragment>',
+          `#include <map_fragment>
+          float green = smoothstep(.04, .14, diffuseColor.g - max(diffuseColor.r, diffuseColor.b));
+          diffuseColor.rgb = mix(diffuseColor.rgb, uGrass * (.62 + diffuseColor.g * .8), green);`,
+        );
+    };
+    material.customProgramCacheKey = () => 'regrass';
+    return [geometry, material] as const;
+  });

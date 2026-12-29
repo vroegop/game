@@ -47,23 +47,25 @@ overshoots a little and settles fast.
 
 ## Decisions
 
-| Decision                                              | Reason                                                                                                                   |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| TypeScript, React, React Three Fiber, Vite, Capacitor | Randy knows React, and one codebase serves web and Android.                                                              |
-| Worlds are plain Three.js views, not JSX              | One loop in a fixed order, and no reconciler work while hundreds of things move. React keeps the canvas, loading and UI. |
-| No drei                                               | The few helpers needed are small, and owning them keeps the bundle and upgrades simple.                                  |
-| TypeScript 6, not 7                                   | typescript-eslint does not support 7 yet.                                                                                |
-| Fixed 60 Hz simulation                                | Same game on 60, 90 and 120 Hz screens, and tests need no timers.                                                        |
-| Own thumb stick and gesture recognizer                | The stick appears where the thumb lands, and a tap is told from a drag. No library does both this small.                 |
-| Characters merged to one mesh                         | One draw call instead of 6 to 13, doubled by shadows. Swappable gear will need a merge per part.                         |
-| Shared animation file per rig                         | All 53 medium characters use the same skeleton, so a clip ships once.                                                    |
-| Tools turn half a circle in the hand                  | In every KayKit swing the +x side of the item hits, and KayKit's own axes have their edge at -x.                         |
-| Helpers find paths on a grid                          | Straight walking got them stuck in houses. A helper that is locked in anyway is set free.                                |
-| Energy is the time of day                             | The light shows how tired the player is without another bar, and only play at home uses it.                              |
-| Quests only read counted deeds                        | Whatever the player does counts from the start, so quests can open in any order and nothing is done twice.               |
-| Cooking keeps the player awake longer                 | There is no energy skill: it would grow by waiting. Meals a day are limited, so sleep stays part of the game.            |
-| Lambert instead of PBR materials                      | KayKit surfaces are matte, so it looks the same and costs less.                                                          |
-| Resolution adapts to frame time                       | Holds the frame rate on slow phones without a device list.                                                               |
-| Capacitor Preferences for saves                       | Android may clear WebView storage. A large world will need a file or database behind `KeyValueStorage`.                  |
-| Synthesized sounds                                    | KayKit has no audio. Cues have names, so recordings can replace them without touching callers.                           |
-| `com.vroegop.ember` and "Ember" are placeholders      | The app ID is permanent after the first Play Store upload.                                                               |
+| Decision                                              | Reason                                                                                                                                       |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| TypeScript, React, React Three Fiber, Vite, Capacitor | Randy knows React, and one codebase serves web and Android.                                                                                  |
+| Worlds are plain Three.js views, not JSX              | One loop in a fixed order, and no reconciler work while hundreds of things move. React keeps the canvas, loading and UI.                     |
+| No drei                                               | The few helpers needed are small, and owning them keeps the bundle and upgrades simple.                                                      |
+| TypeScript 6, not 7                                   | typescript-eslint does not support 7 yet.                                                                                                    |
+| Fixed 60 Hz simulation                                | Same game on 60, 90 and 120 Hz screens, and tests need no timers.                                                                            |
+| Own thumb stick and gesture recognizer                | The stick appears where the thumb lands, and a tap is told from a drag. No library does both this small.                                     |
+| Characters merged to one mesh                         | One draw call instead of 6 to 13, doubled by shadows. Swappable gear will need a merge per part.                                             |
+| Shared animation file per rig                         | All 53 medium characters use the same skeleton, so a clip ships once.                                                                        |
+| Tools turn half a circle in the hand                  | In every KayKit swing the +x side of the item hits, and KayKit's own axes have their edge at -x.                                             |
+| Helpers find paths on a grid                          | Straight walking got them stuck in houses. A helper that is locked in anyway is set free.                                                    |
+| Energy is the time of day                             | The light shows how tired the player is without another bar, and only play at home uses it.                                                  |
+| Quests only read counted deeds                        | Whatever the player does counts from the start, so quests can open in any order and nothing is done twice.                                   |
+| Cooking keeps the player awake longer                 | There is no energy skill: it would grow by waiting. Meals a day are limited, so sleep stays part of the game.                                |
+| The island is the same for everyone                   | It is made from one seed, so a save lists only what the player changed. Changing `layout.ts` moves trees in old saves and needs a migration. |
+| The map is turned like the camera                     | Up on the map is up on the thumb stick.                                                                                                      |
+| Lambert instead of PBR materials                      | KayKit surfaces are matte, so it looks the same and costs less.                                                                              |
+| Resolution adapts to frame time                       | Holds the frame rate on slow phones without a device list.                                                                                   |
+| Capacitor Preferences for saves                       | Android may clear WebView storage. A large world will need a file or database behind `KeyValueStorage`.                                      |
+| Synthesized sounds                                    | KayKit has no audio. Cues have names, so recordings can replace them without touching callers.                                               |
+| `com.vroegop.ember` and "Ember" are placeholders      | The app ID is permanent after the first Play Store upload.                                                                                   |

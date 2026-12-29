@@ -20,6 +20,8 @@ import { LooseView } from './home/looseView';
 import { PiecesView } from './home/piecesView';
 import { PlantsView } from './home/plantsView';
 import { RiverView } from './home/riverView';
+import { SceneryView } from './home/sceneryView';
+import { meadow } from './home/meadow';
 import { StorageView } from './home/storageView';
 import { palette } from './palette';
 import { ArenaView } from './wild/arenaView';
@@ -46,7 +48,7 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
   home(setting) {
     const { home } = setting.game;
     const stage = new Stage({ ...setting, fov: HOME_FOV, shadow: 23 });
-    stage.land = new Land(HOME_ISLAND, palette.homeLand, palette.homeSea, HOME_RIVER);
+    stage.land = new Land([HOME_ISLAND], meadow, palette.homeSea, HOME_RIVER);
     stage.root.add(stage.land.object);
     const pieces = new PiecesView(stage);
     const ghost = new GhostView(stage);
@@ -59,6 +61,7 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
         decor(stage),
         new RiverView(stage, HOME_ISLAND, HOME_RIVER),
         new PlantsView(stage),
+        new SceneryView(stage),
         pieces,
         new StorageView(stage),
         new LooseView(stage),
@@ -82,7 +85,7 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
     const { trip } = setting.game;
     if (!trip) throw new Error('There is no trip to show');
     const stage = new Stage({ ...setting, fov: WILD_FOV, shadow: 17, fog: [15, 52] });
-    stage.land = new Land(ARENA, palette.wildLand, palette.wildSea);
+    stage.land = new Land([ARENA], () => palette.wildLand, palette.wildSea);
     stage.root.add(stage.land.object);
     stage.blend('wild', 'wild', 0);
     const arena = new ArenaView(stage);

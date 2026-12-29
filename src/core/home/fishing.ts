@@ -15,6 +15,9 @@ const PLACES: readonly Vec2[] = [
   { x: 1.8, z: 7.6 },
   { x: 7.2, z: 3.2 },
   { x: -12.2, z: 16.5 },
+  { x: -24, z: 29 },
+  { x: 37, z: -31.5 },
+  { x: 70, z: -66 },
 ];
 export const newFish = () => PLACES.map(() => FISHING.perSpot);
 

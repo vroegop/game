@@ -9,6 +9,7 @@ import {
   SMELT_ORDER,
   type GoodId,
   type Goods,
+  type LandmarkId,
   type LooseId,
   type PieceId,
   type RockKind,
@@ -16,7 +17,8 @@ import {
 import { PLAYER, type Gate, type HomeSim } from './home';
 import type { Vec2 } from '../math';
 import { stateOf } from '../rules/houses';
-import { CAMP, HOME_RIVER } from './island';
+import { HOME_RIVER } from './island';
+import { LANDMARK_SPOTS } from './layout';
 import type { Loose } from './loose';
 import type { Piece } from './pieces';
 import type { Rock, Tree } from './plants';
@@ -28,7 +30,25 @@ export type Landmark =
   | { type: 'piece'; piece: Piece }
   | { type: 'gate'; gate: Gate }
   | { type: 'water'; at: Vec2 }
-  | { type: 'fire'; at: Vec2 };
+  | { type: 'fire'; at: Vec2 }
+  | { type: 'place'; id: LandmarkId; at: Vec2 };
+
+export function placeOf(landmark: Landmark): Vec2 {
+  switch (landmark.type) {
+    case 'plant':
+      return landmark.plant;
+    case 'loose':
+      return landmark.loose;
+    case 'piece':
+      return landmark.piece;
+    case 'gate':
+      return landmark.gate;
+    case 'water':
+    case 'fire':
+    case 'place':
+      return landmark.at;
+  }
+}
 
 const isRock = (good: GoodId): good is RockKind => good in ROCKS;
 
@@ -115,9 +135,13 @@ export class Guide {
         return this.fish();
       case 'meal':
         if (kitchen.best) return null;
-        return kitchen.hasFood ? { type: 'fire', at: CAMP } : this.fish();
+        return kitchen.hasFood ? { type: 'fire', at: kitchen.fire } : this.fish();
       case 'chef':
-        return kitchen.hasFood ? { type: 'fire', at: CAMP } : this.fish();
+        return kitchen.hasFood ? { type: 'fire', at: kitchen.fire } : this.fish();
+      case 'landmarks': {
+        const id = this.home.explorer.missing[0];
+        return id ? { type: 'place', id, at: LANDMARK_SPOTS[id] } : null;
+      }
       case 'furnish':
         return this.toBuild(this.wantedFurniture());
       case 'upgrade':

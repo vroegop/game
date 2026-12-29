@@ -1,52 +1,72 @@
-import { CAMP, HOME_ISLAND, HOME_RIVER, onLand, SEAT } from '../../core/home/island';
+import { GATE, type RegionId } from '../../core/data';
+import { HOME_ISLAND, HOME_RIVER, onLand, SEAT } from '../../core/home/island';
+import { FIRES, footprint, regionAt } from '../../core/home/layout';
 import { FORD_LENGTH } from '../../core/home/river';
-import { GATE } from '../../core/data';
+import { distance } from '../../core/math';
 import { Rng } from '../../core/rng';
 import { inRoom, snap } from '../../core/rules/grid';
+import { Near, type Round } from '../../core/rules/near';
 import { flower, hearth, toadstool, Flame } from '../craft/nature';
 import type { Flock } from '../engine/flock';
 import { frame, now, random } from '../engine/frame';
-import { build, type Part } from '../engine/geometry';
+import type { Part } from '../engine/geometry';
 import type { Stage, View } from '../engine/stage';
 import { palette } from '../palette';
 
 type Spot = [x: number, y: number, z: number, turn: number, size: number];
+/** How much of something grows in a region, 0 to 1. */
+type Share = Partial<Record<RegionId, number>>;
+interface Sprig extends Round {
+  flock: Flock;
+  spot: Spot;
+  slot: number;
+}
 
-/** Grass, flowers, the camp and the boat: everything that is only there to look nice. */
+/** Grass, flowers, the fires and the boat: everything that is only there to look nice. */
 export function decor(stage: Stage): View {
   const { models, root } = stage;
+  const { plants } = stage.game.home;
   const rng = new Rng(77);
-  const spots = (count: number, smallest: number, largest: number): Spot[] => {
+  const rocky = new Near<Round>(plants.scenery.flatMap(footprint));
+  const isOpen = (x: number, z: number) =>
+    onLand(x, z, HOME_ISLAND.beach + 0.1, 0.4) &&
+    !rocky.around({ x, z }, 0.2).length &&
+    FIRES.every((fire) => Math.hypot(x - fire.x, z - fire.z) > 1.6) &&
+    Math.hypot(x - GATE.x, z - GATE.z) > 2;
+  const reach = HOME_ISLAND.radius * 1.15;
+  const spots = (count: number, smallest: number, largest: number, share?: Share): Spot[] => {
     const list: Spot[] = [];
     for (let i = 0; i < count * 6 && list.length < count; i++) {
-      const [x, z] = [rng.range(-28, 28), rng.range(-28, 28)];
-      const open =
-        onLand(x, z, 0.885, 0.4) &&
-        Math.hypot(x - CAMP.x, z - CAMP.z) > 1.6 &&
-        Math.hypot(x - GATE.x, z - GATE.z) > 2;
-      if (open) list.push([x, 0, z, rng.range(0, Math.PI * 2), rng.range(smallest, largest)]);
+      const x = HOME_ISLAND.x + rng.range(-reach, reach);
+      const z = HOME_ISLAND.z + rng.range(-reach, reach);
+      if (share && !rng.chance(share[regionAt(x, z)] ?? 0)) continue;
+      if (isOpen(x, z)) list.push([x, 0, z, rng.range(0, Math.PI * 2), rng.range(smallest, largest)]);
     }
     return list;
   };
-  const plants: { flock: Flock; spot: Spot; slot: number }[] = [];
+  const sprigs = new Near<Sprig>();
   const scatter = (parts: readonly Part[], list: Spot[], cast = false) => {
     const flock = stage.flock(parts, { room: list.length, cast });
-    for (const spot of list) plants.push({ flock, spot, slot: flock.add(...spot) });
+    for (const spot of list)
+      sprigs.add({ flock, spot, slot: flock.add(...spot), x: spot[0], z: spot[2], r: 0 });
   };
   /** Nothing grows through a floor or a bed. */
   let mown = -1;
+  let cut = new Set<Sprig>();
   const mow = () => {
     const { pieces } = stage.game.home;
     if (pieces.version === mown) return;
     mown = pieces.version;
-    for (const { flock, spot, slot } of plants) {
-      const [x, , z] = spot;
-      const covered =
-        (['floor', 'thing'] as const).some((kind) => pieces.at(snap(kind, x, z, 0).key)) ||
-        pieces.rooms.some((room) => inRoom(room, { x, z }));
-      if (covered) flock.hide(slot);
-      else flock.set(slot, ...spot);
-    }
+    const covered = new Set<Sprig>();
+    for (const piece of pieces.list)
+      for (const sprig of sprigs.around(piece, 3)) {
+        const { x, z } = sprig;
+        const under = (['floor', 'thing'] as const).some((kind) => pieces.at(snap(kind, x, z, 0).key));
+        if (under || pieces.rooms.some((room) => inRoom(room, sprig))) covered.add(sprig);
+      }
+    for (const sprig of cut) if (!covered.has(sprig)) sprig.flock.set(sprig.slot, ...sprig.spot);
+    for (const { flock, slot } of covered) flock.hide(slot);
+    cut = covered;
   };
   /** Along the water, where more grows. */
   const banks = (count: number, off: number, smallest: number, largest: number): Spot[] =>
@@ -56,56 +76,96 @@ export function decor(stage: Stage): View {
       return [x, 0, z, rng.range(0, Math.PI * 2), rng.range(smallest, largest)] satisfies Spot;
     }).filter(
       ([x, , z]) =>
-        HOME_ISLAND.contains(x, z, 0.885) &&
+        HOME_ISLAND.inland(x, z) > HOME_ISLAND.beach &&
+        !rocky.around({ x, z }, 0.1).length &&
         HOME_RIVER.fords.every((f) => Math.hypot(f.x - x, f.z - z) > FORD_LENGTH / 2 + f.half * 0.8),
     );
-  scatter(models.parts('grass'), spots(180, 0.55, 1.05));
-  scatter(models.parts('grassTall'), [...spots(56, 0.45, 0.8), ...banks(56, 0.5, 0.5, 0.95)]);
-  scatter(models.parts('bush'), spots(16, 1, 1.7), true);
-  scatter(models.parts('pebble'), [...spots(18, 0.4, 0.9), ...banks(46, 0.35, 0.3, 0.75)], true);
-  scatter(toadstool(), spots(16, 0.7, 1.3));
+  /** On top of the hills, so they belong to the land around them. */
+  const heights = (perHill: number, smallest: number, largest: number): Spot[] =>
+    plants.scenery
+      .filter((thing) => thing.id.startsWith('hill'))
+      .flatMap((hill) =>
+        footprint(hill)
+          .slice(0, 3)
+          .flatMap((c) =>
+            Array.from({ length: perHill }, () => {
+              const [angle, d] = [rng.range(0, Math.PI * 2), rng.range(0, 0.6) * c.r];
+              const spot: Spot = [
+                c.x + Math.cos(angle) * d,
+                3.98 * hill.size,
+                c.z + Math.sin(angle) * d,
+                rng.range(0, 6),
+                rng.range(smallest, largest),
+              ];
+              return spot;
+            }),
+          ),
+      );
+  scatter(models.parts('grass'), [...spots(2700, 0.55, 1.05), ...heights(2, 0.6, 1)]);
+  scatter(models.parts('grassTall'), [
+    ...spots(850, 0.45, 0.8, { vale: 0.7, meadows: 1, pines: 0.5, woods: 0.5, highlands: 0.3 }),
+    ...banks(230, 0.5, 0.5, 0.95),
+  ]);
+  scatter(models.parts('bush'), [...spots(230, 1, 1.7), ...heights(1, 0.9, 1.6)], true);
+  scatter(
+    models.parts('pebble'),
+    [
+      ...spots(330, 0.4, 0.9, { highlands: 1, pines: 0.3, vale: 0.3, meadows: 0.2, woods: 0.3 }),
+      ...banks(190, 0.35, 0.3, 0.75),
+    ],
+    true,
+  );
+  scatter(toadstool(), spots(260, 0.7, 1.3, { pines: 0.7, woods: 1, vale: 0.4 }));
   // Flowers grow in patches.
   for (const petal of palette.petals) {
     const list: Spot[] = [];
-    for (const [x, , z] of spots(6, 1, 1))
+    const patches = spots(62, 1, 1, { meadows: 1, vale: 0.5, highlands: 0.12, pines: 0.12, woods: 0.1 });
+    for (const [x, , z] of patches)
       for (let i = 0; i < 7; i++) {
         const [angle, d] = [rng.range(0, Math.PI * 2), rng.range(0, 1.6)];
         const [u, v] = [x + Math.cos(angle) * d, z + Math.sin(angle) * d];
-        if (onLand(u, v, 0.88, 0.3)) list.push([u, 0, v, rng.range(0, 6.28), rng.range(0.8, 1.3)]);
+        if (isOpen(u, v)) list.push([u, 0, v, rng.range(0, 6.28), rng.range(0.8, 1.3)]);
       }
     scatter(flower(petal), list);
   }
 
-  const fire = build(hearth());
-  fire.position.set(CAMP.x, 0, CAMP.z);
-  const flame = new Flame();
-  flame.object.position.set(CAMP.x, 0.25, CAMP.z);
-  flame.object.scale.setScalar(1.05);
-  stage.halo({ x: CAMP.x, y: 0.8, z: CAMP.z }, palette.fire, 5.5, true);
+  const hearths = stage.flock(hearth(), { room: FIRES.length });
+  const flames = FIRES.map((at) => {
+    hearths.add(at.x, 0, at.z);
+    const flame = new Flame();
+    flame.object.position.set(at.x, 0.25, at.z);
+    flame.object.scale.setScalar(1.05);
+    root.add(flame.object);
+    stage.halo({ x: at.x, y: 0.8, z: at.z }, palette.fire, 5.5, true);
+    return { flame, at };
+  });
   const seat = models.make('woodLog', 1.05);
   seat.position.set(SEAT.x, 0, SEAT.z);
   seat.rotation.y = 0.2;
   const boat = models.make('boat', 6);
-  const off = HOME_ISLAND.coast(0.82) + 1.6;
-  boat.position.set(Math.cos(0.82) * off, -0.6, Math.sin(0.82) * off);
+  const mooring = 2.16;
+  const off = HOME_ISLAND.coast(mooring) + 1.6;
+  boat.position.set(HOME_ISLAND.x + Math.cos(mooring) * off, -0.6, HOME_ISLAND.z + Math.sin(mooring) * off);
   boat.rotation.y = 0.6;
-  root.add(fire, flame.object, seat, boat);
+  root.add(seat, boat);
 
   return {
     update() {
       const { time } = frame;
-      flame.update();
+      const hero = stage.game.home.hero.position;
+      const near = flames.find(({ at }) => distance(at, hero) < 30);
+      near?.flame.update();
       mow();
       boat.position.y = -0.62 + Math.sin(time * 1.2) * 0.06;
       boat.rotation.z = Math.sin(time * 0.9) * 0.03;
-      if (now(9)) {
-        const at = { x: CAMP.x + random(-0.2, 0.2), y: 0.9, z: CAMP.z + random(-0.2, 0.2) };
+      if (near && now(9)) {
+        const at = { x: near.at.x + random(-0.2, 0.2), y: 0.9, z: near.at.z + random(-0.2, 0.2) };
         const velocity = [random(-0.3, 0.3), random(1, 2.2), random(-0.3, 0.3)] as const;
         stage.sparks.add(at, palette.embers, { velocity, size: 0.15, life: 1.5, wander: 0.4 });
       }
       // Pollen by day, fireflies when it gets dark.
       if (now(5)) {
-        const { x, z } = stage.game.home.hero.position;
+        const { x, z } = hero;
         const at = { x: x + random(-9, 9), y: random(0.4, 2.6), z: z + random(-9, 9) };
         const life = random(3, 6);
         if (stage.glow > 0.6) stage.sparks.add(at, palette.firefly, { size: 0.34, life, wander: 0.9 });

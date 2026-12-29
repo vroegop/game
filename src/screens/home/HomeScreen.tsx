@@ -9,6 +9,7 @@ import { StickZone } from '../../ui/StickZone';
 import { Bag } from './Bag';
 import { BuilderPanel } from './BuilderPanel';
 import { Dock } from './Dock';
+import { MapButton } from './MapButton';
 import { Quest } from './Quest';
 import { Sun } from './Sun';
 import { Signs } from './Signs';
@@ -31,6 +32,7 @@ export function HomeScreen() {
       <div className={`home ${busy ? 'home--away' : ''}`} inert={busy}>
         <Quest />
         <Sun />
+        <MapButton />
         <Bag />
         <Feed low={hasGems} />
         <Dock />

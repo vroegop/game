@@ -2,14 +2,20 @@ import {
   BufferGeometry,
   CircleGeometry,
   Color,
+  DataTexture,
+  DataUtils,
   Float32BufferAttribute,
   Group,
+  HalfFloatType,
+  LinearFilter,
   Mesh,
   MeshLambertMaterial,
+  RedFormat,
   ShaderMaterial,
   Vector2,
+  Vector4,
 } from 'three';
-import type { Island } from '../../core/home/island';
+import type { Island } from '../../core/home/coast';
 import type { River } from '../../core/home/river';
 import { carve, type Corner } from './carve';
 import { shaderTime } from './frame';
@@ -26,7 +32,7 @@ export const NOISE = `
     );
   }`;
 
-interface LandColors {
+export interface LandColors {
   grass: readonly [string, string];
   dry: string;
   sand: string;
@@ -37,66 +43,91 @@ interface SeaColors {
   foam: string;
 }
 
-const AROUND = 96;
-/** Rings from the middle to under water, as shares of the way to the coast. */
-const RINGS = [
-  ...Array.from({ length: 17 }, (_, i) => i * 0.05),
-  ...[0.84, 0.87, 0.895, 0.915, 0.955, 1, 1.05, 1.14],
+/** Height of the ground by paces from the water, on a beach that is one pace wide. */
+const SLOPE: readonly (readonly [inland: number, height: number])[] = [
+  [-3.8, -2.5],
+  [-1.35, -0.85],
+  [0, -0.36],
+  [0.4, -0.16],
+  [0.75, -0.05],
+  [0.93, 0],
 ];
-const GRASS_ENDS = 0.895;
-function heightAt(ring: number): number {
-  if (ring <= GRASS_ENDS) return 0;
-  if (ring <= 0.915) return -0.05;
-  if (ring <= 0.955) return -0.16;
-  if (ring <= 1) return -0.36;
-  return ring <= 1.05 ? -0.85 : -2.5;
-}
-
-/** Height of the land, also between the rings. */
+/** Height of the land. */
 export function landHeight(island: Island, x: number, z: number): number {
-  const share = Math.hypot(x, z) / island.coast(Math.atan2(z, x));
-  const i = RINGS.findIndex((ring) => ring >= share);
-  if (i < 1) return i ? heightAt(2) : 0;
-  const [a, b] = [RINGS[i - 1]!, RINGS[i]!];
-  return heightAt(a) + ((heightAt(b) - heightAt(a)) * (share - a)) / (b - a);
+  const inland = island.inland(x, z);
+  const at = inland > 0 ? inland / island.beach : inland;
+  const i = SLOPE.findIndex(([d]) => d >= at);
+  if (i < 1) return i ? 0 : SLOPE[0]![1];
+  const [[a, low], [b, high]] = [SLOPE[i - 1]!, SLOPE[i]!];
+  return low + ((high - low) * (at - a)) / (b - a);
 }
 
-function ground(island: Island, { grass, dry, sand }: LandColors, river?: River): BufferGeometry {
+/** The land is drawn in squares of this size, so only those in view cost anything. */
+const TILE = 48;
+const CELL = 2;
+/** Cells on the beach are split into this many, each way. */
+const FINER = 3;
+const FINE = CELL / FINER;
+/** The land goes on this far under water. */
+const UNDER = -4.6;
+
+/** The colors of the grass at a place. */
+export type Meadow = (x: number, z: number) => LandColors;
+
+function tile(
+  island: Island,
+  left: number,
+  top: number,
+  meadow: Meadow,
+  river?: River,
+): BufferGeometry | null {
   const positions: number[] = [];
   const colors: number[] = [];
   const index: number[] = [];
-  const [grassA, grassB] = [new Color(grass[0]), new Color(grass[1])];
-  const dryGrass = new Color(dry);
-  const [beach, seabed] = [new Color(sand), new Color(sand).multiplyScalar(0.8)];
+  const known = new Map<number, number>();
   const color = new Color();
+  const other = new Color();
   const patches = (x: number, z: number, f: number) =>
     Math.sin(x * f + 2 * Math.sin(z * f * 0.6 + island.seed)) * Math.cos(z * f * 0.9 + island.seed * 2);
-  for (const ring of RINGS)
-    for (let i = 0; i <= AROUND; i++) {
-      const angle = ((i % AROUND) / AROUND) * Math.PI * 2;
-      const d = island.coast(angle) * ring;
-      const x = Math.cos(angle) * d;
-      const z = Math.sin(angle) * d;
-      positions.push(x, heightAt(ring), z);
-      if (ring <= GRASS_ENDS) {
-        color.copy(grassA).lerp(grassB, 0.5 + 0.5 * patches(x, z, 0.3));
-        const worn = patches(x + 9, z - 4, 0.17);
-        if (worn > 0.35) color.lerp(dryGrass, Math.min(1, (worn - 0.35) * 2) * 0.6);
-      } else color.copy(ring <= 1 ? beach : seabed);
-      colors.push(color.r, color.g, color.b);
+  /** Counted in fine steps from the corner of the tile. */
+  const vertex = (i: number, j: number): number => {
+    const key = i * 1000 + j;
+    const before = known.get(key);
+    if (before !== undefined) return before;
+    const [x, z] = [left + i * FINE, top + j * FINE];
+    const { grass, dry } = meadow(x, z);
+    color.set(grass[0]).lerp(other.set(grass[1]), 0.5 + 0.5 * patches(x, z, 0.3));
+    const worn = patches(x + 9, z - 4, 0.17);
+    if (worn > 0.35) color.lerp(other.set(dry), Math.min(1, (worn - 0.35) * 2) * 0.6);
+    const n = positions.length / 3;
+    positions.push(x, landHeight(island, x, z), z);
+    colors.push(color.r, color.g, color.b);
+    known.set(key, n);
+    return n;
+  };
+  const cells = TILE / CELL;
+  for (let i = 0; i < cells; i++)
+    for (let j = 0; j < cells; j++) {
+      const corners = [0, 1, 2, 3].map((k) =>
+        island.inland(left + (i + (k & 1)) * CELL, top + (j + (k >> 1)) * CELL),
+      );
+      if (corners.every((d) => d < UNDER)) continue;
+      const step = corners.some((d) => d < island.beach + 1) ? 1 : FINER;
+      for (let u = i * FINER; u < (i + 1) * FINER; u += step)
+        for (let v = j * FINER; v < (j + 1) * FINER; v += step) {
+          const [a, b] = [vertex(u, v), vertex(u + step, v)];
+          const [c, d] = [vertex(u, v + step), vertex(u + step, v + step)];
+          index.push(a, c, b, b, c, d);
+        }
     }
-  for (let j = 0; j < RINGS.length - 1; j++)
-    for (let i = 0; i < AROUND; i++) {
-      const a = j * (AROUND + 1) + i;
-      const b = a + AROUND + 1;
-      index.push(a, a + 1, b, b, a + 1, b + 1);
-    }
-  if (river) {
+  if (!index.length) return null;
+  if (river && river.edge(left + TILE / 2, top + TILE / 2) < TILE) {
     const corner = (i: number): Corner => ({
       at: [positions[i * 3]!, positions[i * 3 + 1]!, positions[i * 3 + 2]!],
       color: [colors[i * 3]!, colors[i * 3 + 1]!, colors[i * 3 + 2]!],
     });
-    const cut = carve(index, corner, river, new Color(sand).lerp(dryGrass, 0.35));
+    const { sand, dry } = meadow(left + TILE / 2, top + TILE / 2);
+    const cut = carve(index, corner, river, new Color(sand).lerp(other.set(dry), 0.35));
     index.length = 0;
     for (const i of cut.kept) index.push(i);
     for (const { at, color } of cut.added) {
@@ -105,19 +136,79 @@ function ground(island: Island, { grass, dry, sand }: LandColors, river?: River)
       colors.push(...color);
     }
   }
+  if (!index.length) return null;
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
   geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
+  geometry.setAttribute('normal', new Float32BufferAttribute(slopes(island, positions), 3));
   geometry.setIndex(index);
-  geometry.computeVertexNormals();
   return geometry;
 }
+/** Measured on the land itself, so that light runs on from one tile to the next. */
+function slopes(island: Island, positions: readonly number[]): number[] {
+  const normals: number[] = [];
+  const e = 0.3;
+  for (let i = 0; i < positions.length; i += 3) {
+    const [x, z] = [positions[i]!, positions[i + 2]!];
+    if (island.inland(x, z) > island.beach + e) {
+      normals.push(0, 1, 0);
+      continue;
+    }
+    const dx = landHeight(island, x - e, z) - landHeight(island, x + e, z);
+    const dz = landHeight(island, x, z - e) - landHeight(island, x, z + e);
+    const length = Math.hypot(dx, dz, 2 * e);
+    normals.push(dx / length, (2 * e) / length, dz / length);
+  }
+  return normals;
+}
+
+/** Paces per dot of the picture with the distance to the coast. */
+const DOT = 0.5;
+const DEEPEST = -17;
+interface Coast {
+  picture: DataTexture;
+  /** Corner and size of the part of the world that it shows. */
+  area: Vector4;
+}
+/** The distance to the closest coast as a picture, so the water and the beach know where they are. */
+function coastPicture(islands: readonly Island[]): Coast {
+  const reach = (island: Island) => island.radius * 1.35 + 20;
+  const left = Math.min(...islands.map((o) => o.x - reach(o)));
+  const top = Math.min(...islands.map((o) => o.z - reach(o)));
+  const size = Math.max(
+    ...islands.map((o) => o.x + reach(o) - left),
+    ...islands.map((o) => o.z + reach(o) - top),
+  );
+  const dots = Math.ceil(size / DOT);
+  const data = new Uint16Array(dots * dots).fill(DataUtils.toHalfFloat(DEEPEST));
+  for (const island of islands) {
+    const from = (at: number, start: number) => Math.max(0, Math.floor((at - reach(island) - start) / DOT));
+    const to = (at: number, start: number) => Math.min(dots, Math.ceil((at + reach(island) - start) / DOT));
+    for (let j = from(island.z, top); j < to(island.z, top); j++)
+      for (let i = from(island.x, left); i < to(island.x, left); i++) {
+        const d = island.inland(left + (i + 0.5) * DOT, top + (j + 0.5) * DOT);
+        if (d <= DEEPEST) continue;
+        const at = j * dots + i;
+        const value = Math.min(9, d);
+        if (islands.length > 1 && DataUtils.fromHalfFloat(data[at]!) > value) continue;
+        data[at] = DataUtils.toHalfFloat(value);
+      }
+  }
+  const picture = new DataTexture(data, dots, dots, RedFormat, HalfFloatType);
+  picture.minFilter = picture.magFilter = LinearFilter;
+  picture.needsUpdate = true;
+  return { picture, area: new Vector4(left, top, dots * DOT, dots * DOT) };
+}
+const INLAND = `
+  uniform sampler2D uCoast;
+  uniform vec4 uArea;
+  float inland(vec2 p) { return texture2D(uCoast, (p - uArea.xy) / uArea.zw).r; }`;
 
 /** Grass with a fine grain, and shadows of clouds that drift over it. */
-function soil(): MeshLambertMaterial {
+function soil(coast: ShaderMaterial['uniforms'], sand: string, beach: number): MeshLambertMaterial {
   const material = new MeshLambertMaterial({ vertexColors: true });
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.uTime = shaderTime;
+    Object.assign(shader.uniforms, coast, { uTime: shaderTime, uSand: { value: new Color(sand) } });
     shader.vertexShader =
       'varying vec2 vLand;\n' +
       shader.vertexShader.replace(
@@ -125,11 +216,14 @@ function soil(): MeshLambertMaterial {
         '#include <begin_vertex>\n vLand = position.xz;',
       );
     shader.fragmentShader =
-      `uniform float uTime; varying vec2 vLand; ${NOISE}\n` +
+      `uniform float uTime; uniform vec3 uSand; varying vec2 vLand; ${NOISE} ${INLAND}\n` +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
         `#include <color_fragment>
         float grain = noise(vLand * 1.6) * .6 + noise(vLand * 5.) * .4;
+        float shore = inland(vLand) + (noise(vLand * .5) - .5) * .7 + (grain - .5) * .25;
+        vec3 sand = uSand * (.82 + .18 * smoothstep(-1.2, .3, shore));
+        diffuseColor.rgb = mix(sand, diffuseColor.rgb, smoothstep(${(beach - 0.3).toFixed(2)}, ${beach.toFixed(2)}, shore));
         diffuseColor.rgb *= .94 + .1 * grain;
         float cloud = noise(vLand * .07 + uTime * vec2(.035, .02)) * .7
           + noise(vLand * .17 + uTime * vec2(.05, .03)) * .3;
@@ -139,8 +233,8 @@ function soil(): MeshLambertMaterial {
   return material;
 }
 
-/** The sea, with waves that roll to the coast. The coast is the same formula as in core/home/island. */
-function water(island: Island, colors: SeaColors, uniforms: ShaderMaterial['uniforms']): ShaderMaterial {
+/** The sea, with waves that roll to the coast. */
+function water(colors: SeaColors, uniforms: ShaderMaterial['uniforms']): ShaderMaterial {
   return new ShaderMaterial({
     uniforms: {
       ...uniforms,
@@ -166,17 +260,14 @@ function water(island: Island, colors: SeaColors, uniforms: ShaderMaterial['unif
       varying vec3 vWorld;
       varying float vFar;
       ${NOISE}
-      float coast(float a) {
-        return ${island.radius.toFixed(2)} * (1. + .07 * sin(3. * a + ${island.seed.toFixed(3)})
-          + .05 * sin(5. * a + ${(island.seed * 2).toFixed(3)}) + .025 * sin(9. * a));
-      }
+      ${INLAND}
       void main() {
         vec2 p = vWorld.xz;
-        float a = atan(p.y, p.x), d = length(p) - coast(a) * 1.012;
+        float d = -inland(p) - .3;
         float n = noise(p * .55 + uTime * .22), m = noise(p * 1.7 - uTime * .3);
         vec3 c = mix(shallow, deep, smoothstep(0., 13., d + n * 2.5));
         c += foam * .1 * smoothstep(.62, .8, noise(p * .9 + vec2(uTime * .4, -uTime * .25)) * .6 + m * .4);
-        float swell = d - .28 - .22 * sin(uTime * 1.1 + a * 7.);
+        float swell = d - .28 - .22 * sin(uTime * 1.1 + noise(p * .06) * 14.);
         float edge = 1. - smoothstep(0., .16 + .3 * m, swell);
         for (int i = 0; i < 2; i++) {
           float k = fract(uTime * .11 + float(i) * .5), at = .6 + k * 3.4;
@@ -191,7 +282,7 @@ function water(island: Island, colors: SeaColors, uniforms: ShaderMaterial['unif
   });
 }
 
-/** An island with a beach, and the sea around it. */
+/** Islands with beaches, and the sea around them. */
 export class Land {
   readonly object = new Group();
   readonly light = new Color(1, 1, 1);
@@ -200,23 +291,38 @@ export class Land {
   readonly fogRange = new Vector2(60, 140);
   /** What all water shares: the light on it, and the horizon. */
   readonly uniforms: ShaderMaterial['uniforms'];
-  private readonly parts: Mesh[];
+  private readonly parts: Mesh[] = [];
+  private readonly coast: Coast;
 
-  constructor(island: Island, land: LandColors, sea: SeaColors, river?: River) {
-    const soilMesh = new Mesh(ground(island, land, river), soil());
-    soilMesh.receiveShadow = true;
+  constructor(islands: readonly Island[], meadow: Meadow, sea: SeaColors, river?: River) {
+    this.coast = coastPicture(islands);
+    const coast = { uCoast: { value: this.coast.picture }, uArea: { value: this.coast.area } };
     this.uniforms = {
       light: { value: this.light },
       fogColor: { value: this.fogColor },
       fogRange: { value: this.fogRange },
     };
-    const seaMesh = new Mesh(new CircleGeometry(240, 64), water(island, sea, this.uniforms));
+    for (const island of islands) {
+      const material = soil(coast, meadow(island.x, island.z).sand, island.beach);
+      const reach = island.radius * 1.35;
+      const start = (at: number) => Math.floor((at - reach) / TILE) * TILE;
+      for (let x = start(island.x); x < island.x + reach; x += TILE)
+        for (let z = start(island.z); z < island.z + reach; z += TILE) {
+          const geometry = tile(island, x, z, meadow, river);
+          if (!geometry) continue;
+          const mesh = new Mesh(geometry, material);
+          mesh.receiveShadow = true;
+          this.parts.push(mesh);
+        }
+    }
+    const seaMesh = new Mesh(new CircleGeometry(900, 48), water(sea, { ...this.uniforms, ...coast }));
     seaMesh.rotation.x = -Math.PI / 2;
     seaMesh.position.y = -0.55;
-    this.parts = [soilMesh, seaMesh];
+    this.parts.push(seaMesh);
     this.object.add(...this.parts);
   }
   dispose(): void {
+    this.coast.picture.dispose();
     for (const { geometry, material } of this.parts) {
       geometry.dispose();
       (material as ShaderMaterial).dispose();

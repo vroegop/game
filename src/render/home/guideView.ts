@@ -7,9 +7,10 @@ import { pointer } from '../craft/marks';
 import { frame } from '../engine/frame';
 import type { Stage, View } from '../engine/stage';
 import { TREE_HEIGHT } from './plantsView';
+import { LOOKS } from './sceneryView';
 
 /** The part of the page where a landmark counts as visible. */
-const MARGIN = { side: 40, top: 150, bottom: 170 };
+const MARGIN = { side: 40, top: 188, bottom: 170 };
 
 function spotOf(landmark: Landmark): { x: number; z: number; height: number; small: boolean } {
   switch (landmark.type) {
@@ -26,6 +27,8 @@ function spotOf(landmark: Landmark): { x: number; z: number; height: number; sma
       return { ...landmark.at, height: 1.1, small: true };
     case 'fire':
       return { ...landmark.at, height: 2, small: true };
+    case 'place':
+      return { ...landmark.at, height: LOOKS[landmark.id].height + 1, small: false };
     case 'gate':
       return { x: landmark.gate.x, z: landmark.gate.z, height: 5.2, small: false };
   }
@@ -43,6 +46,8 @@ function pictureOf(landmark: Landmark): PictureId {
       return 'fish';
     case 'fire':
       return 'grilled';
+    case 'place':
+      return 'map';
     case 'gate':
       return 'gate';
   }
@@ -100,7 +105,7 @@ export class GuideView implements View {
   }
   private offScreen({ x, y }: { x: number; y: number }): boolean {
     const { innerWidth, innerHeight } = window;
-    return x < 6 || x > innerWidth - 6 || y < MARGIN.top - 70 || y > innerHeight - MARGIN.bottom + 90;
+    return x < 6 || x > innerWidth - 6 || y < MARGIN.top - 108 || y > innerHeight - MARGIN.bottom + 90;
   }
   private pointFromEdge(to: { x: number; y: number }): void {
     const middle = { x: window.innerWidth / 2, y: window.innerHeight / 2 };

@@ -64,6 +64,23 @@ const icons = {
       <path d="M4 4.500 21 12 4 19.500 8 12z" fill="currentColor" />
     </>
   ),
+  map: (
+    <>
+      <path
+        d="M3 6.300 8.800 4v13.800L3 20.100zM10.200 4l3.600 2.300v13.800l-3.600-2.300zM15.200 6.300 21 4v13.800l-5.800 2.300z"
+        fill="currentColor"
+      />
+    </>
+  ),
+  here: (
+    <path
+      d="M12 2.500 20 20.500 12 16.500 4 20.500z"
+      fill="var(--gold)"
+      stroke="var(--ink-deep)"
+      strokeWidth="2.600"
+      strokeLinejoin="round"
+    />
+  ),
   bag: (
     <>
       <path

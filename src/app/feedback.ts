@@ -1,6 +1,9 @@
 import type { PictureId } from '../assets/pictures';
 import {
   GOODS,
+  LANDMARK_IDS,
+  LANDMARKS,
+  REGIONS,
   ENERGY,
   MEALS,
   SKILLS,
@@ -170,6 +173,18 @@ function connectHome(events: Emitter<GameEvents>): void {
   events.on('playerMovedIn', () =>
     proud('bed', 'Your own house', 'A second one, with a bed, brings a helper'),
   );
+  events.on('regionEntered', ({ region, isNew }) => {
+    say(REGIONS[region].name, isNew ? 'A new part of your map' : '', { picture: 'map' });
+    if (isNew) audio.play('perfect');
+  });
+  events.on('landmarkFound', ({ id, found }) => {
+    const left = LANDMARK_IDS.length - found;
+    proud(
+      id,
+      LANDMARKS[id].name,
+      left ? `${left} more to find. There is a fire to rest at` : 'You found them all',
+    );
+  });
   events.on('questDone', ({ quest: { icon, text, gems }, pinned }) => {
     // In the Wildlands the news of the wave goes first.
     if (useGame.getState().game.trip)

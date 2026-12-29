@@ -1,4 +1,5 @@
 import type { Vec2 } from '../math';
+import { Near, type Round } from '../rules/near';
 
 interface Bend extends Vec2 {
   /** From the middle to the water's edge. */
@@ -30,6 +31,9 @@ export class River {
   readonly fords: readonly RiverPoint[];
   /** What nobody can walk through: the river as a row of round ponds, without the fords. */
   readonly deep: (Vec2 & { r: number })[];
+  /** Circles around pieces of the river, to skip the ones that are far away. */
+  private readonly reaches: (Vec2 & { r: number; from: number; to: number })[] = [];
+  private readonly ponds: Near<Round>;
 
   constructor({ bends, fords }: RiverPlan) {
     const at = (i: number) => bends[Math.max(0, Math.min(bends.length - 1, i))]!;
@@ -51,6 +55,14 @@ export class River {
     this.deep = this.points
       .filter((p) => this.fords.every((f) => Math.abs(f.along - p.along) > FORD_LENGTH / 2 + p.half * 0.6))
       .map(({ x, z, half }) => ({ x, z, r: half }));
+    this.ponds = new Near(this.deep);
+    for (let from = 0; from < this.points.length - 1; from += PER_BEND) {
+      const to = Math.min(this.points.length - 1, from + PER_BEND);
+      const part = this.points.slice(from, to + 1);
+      const { x, z } = part[part.length >> 1]!;
+      const r = Math.max(...part.map((p) => Math.hypot(p.x - x, p.z - z) + p.half));
+      this.reaches.push({ x, z, r, from, to });
+    }
   }
 
   /** The point in the middle of the river that is closest to a place. */
@@ -69,13 +81,16 @@ export class River {
   /** Distance to the water's edge. Below 0 is in the river. */
   edge(x: number, z: number): number {
     let least = Infinity;
-    for (let i = 0; i < this.points.length - 1; i++) {
-      const a = this.points[i]!;
-      const b = this.points[i + 1]!;
-      const [dx, dz] = [b.x - a.x, b.z - a.z];
-      const k = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz)));
-      const d = Math.hypot(a.x + dx * k - x, a.z + dz * k - z) - (a.half + (b.half - a.half) * k);
-      if (d < least) least = d;
+    for (const reach of this.reaches) {
+      if (Math.hypot(reach.x - x, reach.z - z) - reach.r >= least) continue;
+      for (let i = reach.from; i < reach.to; i++) {
+        const a = this.points[i]!;
+        const b = this.points[i + 1]!;
+        const [dx, dz] = [b.x - a.x, b.z - a.z];
+        const k = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz)));
+        const d = Math.hypot(a.x + dx * k - x, a.z + dz * k - z) - (a.half + (b.half - a.half) * k);
+        if (d < least) least = d;
+      }
     }
     return least;
   }
@@ -90,7 +105,8 @@ export class River {
   between(a: Vec2, b: Vec2): boolean {
     const [dx, dz] = [b.x - a.x, b.z - a.z];
     const square = dx * dx + dz * dz || 1;
-    return this.deep.some(({ x, z, r }) => {
+    const middle = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
+    return this.ponds.around(middle, Math.sqrt(square) / 2).some(({ x, z, r }) => {
       const k = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / square));
       return Math.hypot(a.x + dx * k - x, a.z + dz * k - z) < r * 0.7;
     });

@@ -9,6 +9,8 @@ import { DOOR_HALF, WALL_GAP, type Placed } from './grid';
 const STEP = 0.5;
 const at = (v: number) => Math.round(v / STEP);
 const keyOf = (i: number, j: number) => (i + 2048) * 4096 + j + 2048;
+/** The raster is worked out in squares of this many points. */
+const PATCH = 16;
 const DIAGONAL = Math.SQRT2;
 const AROUND = [
   [1, 0, 1],
@@ -34,21 +36,21 @@ export interface Circle extends Vec2 {
 /** What stands in the way of a round body. */
 export class Ground {
   private readonly cost = new Map<number, number>();
+  private readonly surveyed = new Set<number>();
+  private readonly radius: number;
+  private readonly around: (p: Vec2, reach: number) => readonly Circle[];
   private readonly inside: (x: number, z: number) => boolean;
 
+  /** `around` finds what stands near a place. Only the parts someone asks about are worked out. */
   constructor(
     radius: number,
-    circles: readonly Circle[],
+    around: (p: Vec2, reach: number) => readonly Circle[],
     walls: readonly Placed[],
     inside: (x: number, z: number) => boolean = () => true,
   ) {
+    this.radius = radius;
+    this.around = around;
     this.inside = inside;
-    for (const c of circles) {
-      const reach = c.r + radius;
-      this.each(c, reach, (i, j) => {
-        if (Math.hypot(i * STEP - c.x, j * STEP - c.z) < reach) this.mark(i, j, c.soft ? SQUEEZE : Infinity);
-      });
-    }
     for (const w of walls) {
       this.each(w, 1.5, (i, j) => {
         const dx = Math.abs(i * STEP - w.x);
@@ -60,8 +62,28 @@ export class Ground {
     }
   }
 
+  /** Works out one square of the raster. */
+  private survey(a: number, b: number): void {
+    const half = (PATCH * STEP) / 2;
+    const middle = { x: a * PATCH * STEP + half, z: b * PATCH * STEP + half };
+    const mine = (i: number) => Math.floor(i / PATCH);
+    for (const c of this.around(middle, half * Math.SQRT2 + this.radius)) {
+      const reach = c.r + this.radius;
+      this.each(c, reach, (i, j) => {
+        if (mine(i) !== a || mine(j) !== b) return;
+        if (Math.hypot(i * STEP - c.x, j * STEP - c.z) < reach) this.mark(i, j, c.soft ? SQUEEZE : Infinity);
+      });
+    }
+  }
+
   /** Extra cost of a raster point: 0 is free, Infinity is blocked. */
   extra(i: number, j: number): number {
+    const [a, b] = [Math.floor(i / PATCH), Math.floor(j / PATCH)];
+    const patch = keyOf(a, b);
+    if (!this.surveyed.has(patch)) {
+      this.surveyed.add(patch);
+      this.survey(a, b);
+    }
     return this.inside(i * STEP, j * STEP) ? (this.cost.get(keyOf(i, j)) ?? 0) : Infinity;
   }
 
