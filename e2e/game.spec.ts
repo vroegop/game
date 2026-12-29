@@ -39,10 +39,16 @@ async function start(page: Page, change: (save: SaveData) => void, minutesAgo = 
   await page.getByRole('button', { name: 'Continue' }).tap();
 }
 
-/** Presses, slides and holds, like a thumb. */
-async function drag(page: Page, from: [number, number], to: [number, number], holdMs = 0): Promise<void> {
+/** Presses, slides and holds, like a thumb. A thumb may also rest before it slides. */
+async function drag(
+  page: Page,
+  from: [number, number],
+  to: [number, number],
+  { restMs = 0, holdMs = 0 } = {},
+): Promise<void> {
   await page.mouse.move(...from);
   await page.mouse.down();
+  await page.waitForTimeout(restMs);
   await page.mouse.move(...to, { steps: 5 });
   await page.waitForTimeout(holdMs);
   await page.mouse.up();
@@ -55,7 +61,7 @@ test('a new player walks with the thumb, and comes back to the same game', async
   await expect(page.getByText('Drag to walk')).toBeVisible();
   const before = await ask(page, (g) => ({ ...g.home.hero.position }));
 
-  await drag(page, [180, 560], [180, 660], 900);
+  await drag(page, [180, 560], [180, 660], { holdMs: 900 });
   await expect(page.getByText('Drag to walk')).toHaveCount(0);
   const after = await ask(page, (g) => ({ ...g.home.hero.position }));
   // Down on the page is south-east on the island.
@@ -81,7 +87,7 @@ test('builds a wall where the finger puts it', async ({ page }) => {
   const spot = () => ask(page, (g) => g.home.builder.spot.key);
   const first = await spot();
   await page.waitForTimeout(800);
-  await drag(page, [200, 200], [260, 330]);
+  await drag(page, [200, 200], [260, 330], { restMs: 600 });
   expect(await spot()).not.toBe(first);
 
   // Find open ground, whatever grows here.

@@ -45,7 +45,7 @@ export class GestureRecognizer {
 
   move(p: PointerSample): void {
     if (!this.start || !this.last || p.id !== this.start.id) return;
-    if (this.mode === 'pending' && this.distance(p) > TAP_SLOP) {
+    if (this.mode !== 'drag' && this.distance(p) > TAP_SLOP) {
       this.mode = 'drag';
       this.emit({ type: 'dragStart', x: this.start.x, y: this.start.y });
     }

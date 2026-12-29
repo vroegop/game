@@ -41,6 +41,14 @@ describe('GestureRecognizer', () => {
     expect(types()).toEqual(['hold']);
   });
 
+  it('still drags after the finger rested first', () => {
+    g.down(at(10, 10, 0));
+    g.tick(0.6);
+    g.move(at(60, 10, 0.7));
+    g.up(at(60, 10, 1.7));
+    expect(types()).toEqual(['hold', 'dragStart', 'drag', 'drag', 'dragEnd']);
+  });
+
   it('ignores a second finger', () => {
     g.down(at(10, 10, 0, 1));
     g.down(at(300, 300, 0.01, 2));
