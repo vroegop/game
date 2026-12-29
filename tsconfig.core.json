@@ -1,0 +1,11 @@
+{
+  // The game logic must compile without the DOM. This is what keeps it testable and portable.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023"],
+    "types": [],
+    "tsBuildInfoFile": "node_modules/.tmp/core.tsbuildinfo"
+  },
+  "include": ["src/core"],
+  "exclude": ["src/core/**/*.test.ts"]
+}

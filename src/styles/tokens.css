@@ -1,0 +1,26 @@
+/* Design tokens. The 3D side of the palette is in src/render/palette.ts. */
+:root {
+  --ink: #2a1747;
+  --ink-deep: #1d1238;
+  --plum: #4a2f7c;
+  --plum-dark: #2f1c55;
+  --cream: #fff4dc;
+  --sand: #f0d9b0;
+  --sand-dark: #c49a6c;
+  --gold: #ffc83d;
+  --gold-dark: #d9822b;
+  --coral: #ff6b4a;
+  --mint: #4fd1b5;
+  --mint-dark: #2a8f7e;
+
+  --font-display: 'Lilita One', 'Arial Black', sans-serif;
+  --font-body: 'Nunito Variable', system-ui, sans-serif;
+
+  --radius: 20px;
+  --edge: 6px;
+  --gutter: 16px;
+  --bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  --safe-top: max(env(safe-area-inset-top), 12px);
+  --safe-bottom: max(env(safe-area-inset-bottom), 16px);
+}

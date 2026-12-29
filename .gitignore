@@ -1,0 +1,31 @@
+# KayKit source: never commit. Only the optimized output in src/assets/models is tracked.
+*.zip
+.assets-src
+/.kaykit-transfer/
+/KayKit*/
+/The Complete KayKit Collection*/
+
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+test-results/
+playwright-report/
+.vite/
+.DS_Store
+*.log
+.env*
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Android build output (the android/ project itself is committed)
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/app/src/main/assets/public/
+*.apk
+*.aab
+*.keystore
+*.jks

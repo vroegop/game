@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The flame from public/icon.svg, inside the adaptive icon safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:translateX="22" android:translateY="22">
+        <path
+            android:fillColor="#FF7A3D"
+            android:pathData="M33,8c2,10 14,16 14,30a15,15 0,0 1,-30 0c0,-7 4,-11 7,-15 1,4 3,6 5,6 1,-8 -1,-14 4,-21z" />
+        <path
+            android:fillColor="#FFD45E"
+            android:pathData="M33,30c1,5 6,7 6,13a7,7 0,0 1,-14 0c0,-5 5,-7 8,-13z" />
+    </group>
+</vector>

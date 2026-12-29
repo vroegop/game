@@ -1,0 +1,79 @@
+import { Canvas, useFrame } from '@react-three/fiber';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { NeutralToneMapping, PCFShadowMap } from 'three';
+import { debugEnabled, debugInfo } from '../app/debug';
+import { screenDefs } from '../app/screens';
+import { useGame } from '../app/store';
+import { AdaptiveResolution } from '../core/quality';
+import type { Quality } from '../core/save/schema';
+import { worlds } from './worlds';
+
+/** Above 2, phones spend a lot of fill rate on a difference nobody sees. */
+const MAX_PIXEL_RATIO = 2;
+
+export function GameCanvas() {
+  const screen = useGame((s) => s.screen.current);
+  const quality = useGame((s) => s.save.settings.quality);
+  const id = screenDefs[screen].world;
+  const World = worlds[id];
+  // Canvas applies its dpr on every render, so the live value has to be the prop itself.
+  const [pixelRatio, setPixelRatio] = useState(() => Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
+  return (
+    <Canvas
+      className="game-canvas"
+      shadows={quality === 'low' ? false : { type: PCFShadowMap }}
+      dpr={pixelRatio}
+      gl={{ antialias: true, powerPreference: 'high-performance', toneMapping: NeutralToneMapping }}
+    >
+      <Suspense fallback={null}>
+        <World key={id} />
+        <ReadySignal key={`${id}-ready`} />
+      </Suspense>
+      <Resolution quality={quality} onChange={setPixelRatio} />
+      {debugEnabled && <DebugProbe />}
+    </Canvas>
+  );
+}
+
+/** Mounts when all assets of a world have loaded, then waits for the first frames to compile shaders. */
+function ReadySignal() {
+  const dispatch = useGame((s) => s.dispatchScreen);
+  const frames = useRef(0);
+  useFrame(() => {
+    frames.current += 1;
+    if (frames.current === 3) dispatch({ type: 'ready' });
+  });
+  return null;
+}
+
+function Resolution({ quality, onChange }: { quality: Quality; onChange: (ratio: number) => void }) {
+  const max = Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO);
+  const adaptive = useMemo(() => new AdaptiveResolution({ min: Math.min(1, max), max }), [max]);
+  useEffect(() => {
+    onChange(quality === 'auto' ? adaptive.value : quality === 'high' ? max : adaptive.min);
+  }, [quality, adaptive, max, onChange]);
+  useFrame((_, delta) => {
+    if (quality !== 'auto') return;
+    const next = adaptive.sample(delta);
+    if (next !== undefined) onChange(next);
+  });
+  return null;
+}
+
+function DebugProbe() {
+  const window_ = useRef({ frames: 0, time: 0, worst: 0 });
+  useFrame(({ gl }, delta) => {
+    const w = window_.current;
+    w.frames += 1;
+    w.time += delta;
+    w.worst = Math.max(w.worst, delta);
+    if (w.time < 0.5) return;
+    debugInfo.fps = Math.round(w.frames / w.time);
+    debugInfo.worstMs = Math.round(w.worst * 1000);
+    debugInfo.drawCalls = gl.info.render.calls;
+    debugInfo.triangles = gl.info.render.triangles;
+    debugInfo.pixelRatio = gl.getPixelRatio();
+    window_.current = { frames: 0, time: 0, worst: 0 };
+  });
+  return null;
+}
