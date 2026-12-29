@@ -63,7 +63,7 @@
 /* The day, under the goal: a ring that empties, and turns orange in the evening. */
 .sun {
   position: absolute;
-  top: calc(var(--top) + 54px);
+  top: calc(var(--top) + 60px);
   left: var(--side);
   display: grid;
   place-items: center;

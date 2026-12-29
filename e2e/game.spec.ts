@@ -126,7 +126,7 @@ test('goes to the Wildlands, strikes, and comes home through the gate', async ({
   });
   await expect(page.getByRole('heading', { name: 'Safely home' })).toBeVisible({ timeout: 20_000 });
   await page.getByRole('button', { name: 'Back to my island' }).tap();
-  await expect(page.getByRole('button', { name: /^Current goal/ })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('button', { name: /^Current quest/ })).toBeVisible({ timeout: 20_000 });
   expect(await ask(page, (g) => g.player.stock.gems)).toBe(4);
 });
 

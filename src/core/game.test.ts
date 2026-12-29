@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GATE, PIECES, TREE, type GoodId, type PieceId } from './data';
+import { GATE, PIECES, QUEST_IDS, TREE, type GoodId, type PieceId, type QuestId } from './data';
 import { Emitter } from './events';
 import { Game, newGame, type GameState } from './game';
 import type { GameEvents } from './gameEvents';
@@ -7,6 +7,7 @@ import { CAMP, FIRST_FLINT, HOME_RIVER } from './home/island';
 import { distance, headingTo, type Vec2 } from './math';
 import { Rng } from './rng';
 import { inRoom, snap } from './rules/grid';
+import type { QuestState } from './rules/quests';
 import { parseSave } from './save/schema';
 
 const DT = 1 / 60;
@@ -47,6 +48,11 @@ function start(change: (state: GameState) => void = () => undefined, seed = 1) {
 const withTools = (state: GameState) => {
   state.player.gear = { axe: 1, pick: 1, sword: 0, armor: 0 };
 };
+const upTo = (pinned: QuestId): QuestState => ({
+  counts: {},
+  done: QUEST_IDS.slice(0, QUEST_IDS.indexOf(pinned)),
+  pinned,
+});
 const house: [PieceId, number, number, number][] = [
   ['wall', -3, -4, 0],
   ['wall', -1, -4, 0],
@@ -61,12 +67,12 @@ const house: [PieceId, number, number, number][] = [
 describe('the first minutes', () => {
   it('leads from a flint on the bank to an axe, a pickaxe and a chest', () => {
     const { game, home, walkTo, run, count } = start();
-    const { stock, gear, goals } = game.player;
+    const { stock, gear, quests } = game.player;
     expect(home.guide.landmark()).toMatchObject({ type: 'loose', loose: { what: 'flint' } });
     walkTo(FIRST_FLINT);
     run(3);
     expect(stock.count('flint')).toBe(1);
-    expect(goals.current.id).toBe('tree');
+    expect(quests.pinned).toBe('tree');
 
     // Hands off the screen beside a tree: the hero fells it with the bare flint, and it becomes an axe.
     const felled = count('treeFalls');
@@ -378,13 +384,36 @@ describe('helpers', () => {
   });
 });
 
+describe('quests', () => {
+  it('pay when they are done, also when another one is pinned', () => {
+    const { home, game, give, run, count } = start((s) => {
+      withTools(s);
+      s.player.quests = upTo('helper');
+      s.player.stock.hasChest = true;
+      s.home.pieces = [
+        { id: 'furnace', ...snap('thing', 1, 1, 0), furnace: { queue: [], left: 0, out: [] } },
+      ];
+    });
+    const done = count('questDone');
+    give({ ore: 6, wood: 3 });
+    home.hero.place({ x: 1, z: 2.5 });
+    run(30);
+    expect(done).toMatchObject([{ pinned: false, quest: { id: 'smelt' } }]);
+    expect(game.player.stock.gems).toBe(3);
+    expect(game.player.quests.pinned).toBe('helper');
+    expect(game.player.quests.isOpen('forge')).toBe(true);
+    game.player.pin('forge');
+    expect(home.guide.wantedPiece()).toBe('anvil');
+  });
+});
+
 describe('energy', () => {
   const HOUSED = (left: number, more: [PieceId, number, number][] = []) => {
     return (s: GameState) => {
       withTools(s);
       s.player.energy.left = left;
       s.player.stock.hasChest = true;
-      s.player.goals.index = 7;
+      s.player.quests = upTo('sleep');
       const pieces: [PieceId, number, number, number][] = [...house, ['bed', -3, -3, 0]];
       s.home.pieces = [...pieces, ...more.map(([id, x, z]) => [id, x, z, 0] as const)].map(
         ([id, x, z, turn]) => ({ id, owner: 0, ...snap(PIECES[id].kind, x, z, turn) }),
@@ -407,10 +436,10 @@ describe('energy', () => {
 
   it('comes back in the own bed, and the morning brings something to the river', () => {
     const { game, home, run, count } = start(HOUSED(20, [['table', -1, -3]]));
-    const { energy, goals } = game.player;
+    const { energy, quests } = game.player;
     const morning = count('morning');
     expect(energy.pace).toBeLessThan(1);
-    expect(goals.current.id).toBe('sleep');
+    expect(quests.pinned).toBe('sleep');
     home.hero.place({ x: -2, z: -1.4 });
     run(0.1);
     expect(home.offer).toMatchObject({ id: 'sleep' });
@@ -430,7 +459,7 @@ describe('energy', () => {
     expect(lying).not.toContain('iron');
     expect(home.loose.every((l) => HOME_RIVER.deep.every((d) => distance(d, l) > d.r))).toBe(true);
     run(4);
-    expect(goals.current.id).toBe('gate');
+    expect(quests.pinned).toBe('helper');
   });
 
   it('comes back halfway by the fire', () => {
@@ -509,7 +538,7 @@ describe('stations', () => {
   it('repairs the gate from the stock, and the gate leads to the Wildlands and back', () => {
     const { home, game, give, run, count } = start((s) => {
       withTools(s);
-      s.player.goals.index = 5;
+      s.player.quests = upTo('room');
       s.player.stock.hasChest = true;
     });
     const entered = count('gateEntered');
@@ -583,7 +612,7 @@ describe('the Wildlands', () => {
     expect(trip.result!.safe).toBe(false);
     expect(trip.result!.kept).toBe(Math.ceil(trip.gemCount / 2));
     expect(game.player.stock.gems).toBe(trip.result!.kept);
-    expect(game.player.goals.best).toBe(trip.result!.waves);
+    expect(game.player.quests.best).toBe(trip.result!.waves);
   });
 });
 

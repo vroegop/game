@@ -1,6 +1,6 @@
-import { GOOD_IDS, PIECE_IDS, type GoalIcon, type GoodId, type PieceId } from '../core/data';
+import { GOOD_IDS, PIECE_IDS, type QuestIcon, type GoodId, type PieceId } from '../core/data';
 
-/** Things without an own place in the data: tools per tier, and signs for goals and boosts. */
+/** Things without an own place in the data: tools per tier, and signs for quests and boosts. */
 const EXTRA = [
   'axe1',
   'axe2',
@@ -21,7 +21,7 @@ const EXTRA = [
   'gem',
 ] as const;
 
-export type PictureId = GoodId | PieceId | GoalIcon | (typeof EXTRA)[number];
+export type PictureId = GoodId | PieceId | QuestIcon | (typeof EXTRA)[number];
 /** Drawn from the game's own models by `npm run assets:pictures`. */
 export const PICTURE_IDS = [...new Set<PictureId>([...GOOD_IDS, ...PIECE_IDS, ...EXTRA])];
 

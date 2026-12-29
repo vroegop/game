@@ -98,7 +98,7 @@ function Hurt() {
 
 /** On the first trip ever: how to strike, until one was perfect. */
 function Coach() {
-  const [waiting, setWaiting] = useState(() => !useGame.getState().game.player.goals.best);
+  const [waiting, setWaiting] = useState(() => !useGame.getState().game.player.quests.best);
   useGameEvent('perfectStrike', () => setWaiting(false));
   const { shown, leaving } = useLinger(waiting ? true : null, 400);
   if (!shown) return null;

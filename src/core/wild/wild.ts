@@ -94,7 +94,7 @@ export class WildSim {
     this.player = world.player;
     this.events = world.events;
     this.rng = world.rng;
-    this.bestBefore = world.player.goals.best;
+    this.bestBefore = world.player.quests.best;
     this.hearts = this.player.hearts;
   }
 
@@ -487,7 +487,7 @@ export class WildSim {
     if (safe) this.gemCount += this.gems.length;
     const kept = gemsKept(this.gemCount, safe);
     const waves = this.foesLeft ? this.wave - 1 : this.wave;
-    const { best } = this.player.goals;
+    const { best } = this.player.quests;
     this.result = {
       safe,
       waves,

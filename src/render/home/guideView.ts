@@ -8,8 +8,6 @@ import { frame } from '../engine/frame';
 import type { Stage, View } from '../engine/stage';
 import { TREE_HEIGHT } from './plantsView';
 
-/** The arrow helps with the first goals. After that it shows when the player opens the goal. */
-const GUIDED_GOALS = 7;
 /** The part of the page where a landmark counts as visible. */
 const MARGIN = { side: 40, top: 150, bottom: 170 };
 
@@ -42,7 +40,7 @@ function pictureOf(landmark: Landmark): PictureId {
   }
 }
 
-/** Points to where the current goal goes on: an arrow above it, or a sign at the edge of the screen. */
+/** Points to where the pinned quest goes on: an arrow above it, or a sign at the edge of the screen. */
 export class GuideView implements View {
   private readonly stage: Stage;
   private readonly arrow = pointer();
@@ -63,7 +61,8 @@ export class GuideView implements View {
     if (hungry) overlay.place('furnace-need', stage.toScreen(hungry.x, 3.1, hungry.z));
 
     const { questOpen } = useGame.getState();
-    const wanted = player.goals.index < GUIDED_GOALS || questOpen;
+    // The arrow always helps on the first day. After that it shows while the quest is open.
+    const wanted = player.quests.firstDay || questOpen;
     const free = home.playing && !home.builder.active && !home.sheetOpen && !home.offer && !home.night.now;
     const landmark = wanted && free ? home.guide.landmark() : null;
     const working = landmark?.type === 'plant' && landmark.plant === home.target;

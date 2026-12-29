@@ -5,6 +5,7 @@ import type { Rock, Tree } from './home/plants';
 import type { Vec2 } from './math';
 import type { Room } from './rules/grid';
 import type { RoomState } from './rules/houses';
+import type { Quest } from './rules/quests';
 import type { Foe } from './wild/foe';
 
 export type HintId = 'needs-axe' | 'needs-pickaxe' | 'needs-better-pickaxe';
@@ -19,9 +20,14 @@ export interface GameEvents {
 
   // The player
   levelUp: { skill: SkillId; level: number };
-  goalCounted: undefined;
-  goalDone: undefined;
-  goalNext: undefined;
+  /** The pinned quest came a step closer. */
+  questCounted: undefined;
+  /** `pinned` when it was the one on the screen. */
+  questDone: { quest: Quest; pinned: boolean };
+  /** Another quest is pinned now. */
+  questNext: undefined;
+  /** The first day is over: from now on the player chooses. */
+  questsOpened: undefined;
   /** The first steps ever: the coach mark can go. */
   walked: undefined;
 

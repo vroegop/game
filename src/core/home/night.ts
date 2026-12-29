@@ -1,4 +1,4 @@
-import { ENERGY, FURNISHINGS, MORNING } from '../data';
+import { ENERGY, FURNISHINGS, MORNING, type PieceId } from '../data';
 import { distance, type Vec2 } from '../math';
 import { inRoom } from '../rules/grid';
 import type { Body } from '../sim/body';
@@ -35,12 +35,15 @@ export class Night {
   }
 
   /** Kinds of furniture in the player's own house. Each one makes the day longer. */
-  get furnishings(): number {
+  get furniture(): PieceId[] {
     const { pieces } = this.home;
     const bed = pieces.bedOf(PLAYER);
     const room = bed && pieces.rooms.find((r) => inRoom(r, bed));
-    if (!room) return 0;
-    return FURNISHINGS.filter((id) => pieces.list.some((p) => p.id === id && inRoom(room, p))).length;
+    if (!room) return [];
+    return FURNISHINGS.filter((id) => pieces.list.some((p) => p.id === id && inRoom(room, p)));
+  }
+  get furnishings(): number {
+    return this.furniture.length;
   }
   readonly mostFurnishings = FURNISHINGS.length;
   get fullDay(): number {
@@ -129,8 +132,8 @@ export class Night {
   /** The river leaves driftwood, and nuggets of metals that the player has mined before. */
   private washUp(): number {
     const { home } = this;
-    const { gear, goals } = home.player;
-    if (!goals.reached('chest')) return 0;
+    const { gear, quests } = home.player;
+    if (!quests.reached('chest')) return 0;
     const nuggets = gear.pick > 1 ? (['ore', 'iron'] as const) : (['ore'] as const);
     let n = 0;
     for (let i = 0; i < MORNING.driftwood; i++) n += home.washUp('wood', MORNING.most);

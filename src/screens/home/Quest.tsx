@@ -5,38 +5,44 @@ import { Button } from '../../ui/Button';
 import { Picture } from '../../ui/Picture';
 import { Ring } from '../../ui/Ring';
 
-/** New players need longer to read what to do. */
-const EARLY_GOALS = 3;
-const openMs = (index: number) => (index < EARLY_GOALS ? 16_000 : 8_000);
+/** The words stay longer on the first day, when they teach the game. */
+const TEACHING_MS = 16_000;
+const OPEN_MS = 9_000;
 
-/** The current goal. The words fold away after a while and the round picture stays. */
+/** The pinned quest. The words fold away after a while and the round picture stays. A tap opens the list. */
 export function Quest() {
-  const { goals } = useLive((g) => g.player);
+  const { quests } = useLive((g) => g.player);
   const open = useGame((s) => s.questOpen);
-  const { index, count, current, done } = goals;
-  useEffect(() => useGame.setState({ questOpen: true }), [index, count]);
+  const openSheet = useGame((s) => s.openSheet);
+  const news = useGame((s) => s.questNews);
+  const { current, firstDay } = quests;
+  const { id, icon, text, count, of } = current;
+  useEffect(() => useGame.setState({ questOpen: true }), [id, count]);
   useEffect(() => {
     if (!open) return;
-    const timer = window.setTimeout(() => useGame.setState({ questOpen: false }), openMs(index));
+    const ms = firstDay ? TEACHING_MS : OPEN_MS;
+    const timer = window.setTimeout(() => useGame.setState({ questOpen: false }), ms);
     return () => window.clearTimeout(timer);
-  }, [open, index, count]);
-  const counted = current.of > 1 && current.id !== 'wave';
+  }, [open, id, count, firstDay]);
+  const counted = of > 1 && !id.startsWith('wave') && id !== 'beyond';
   return (
     <Button
-      key={index}
+      key={id}
       look="plain"
-      className={`quest ${open ? 'quest--open' : ''} ${done ? 'quest--done' : ''}`}
-      aria-label={`Current goal: ${current.text}`}
-      onClick={() => useGame.setState({ questOpen: true })}
+      cue="open"
+      className={`quest ${open ? 'quest--open' : ''} ${count >= of ? 'quest--done' : ''}`}
+      aria-label={`Current quest: ${text}`}
+      onClick={() => openSheet('quests')}
     >
-      <Ring part={count / current.of}>
-        <Picture id={current.icon} />
+      <Ring part={count / of}>
+        <Picture id={icon} />
+        {news && <i className="dot" />}
       </Ring>
       <span className="quest__text">
-        <b>{current.text}</b>
+        <b>{text}</b>
         {counted && (
           <small>
-            {Math.min(count, current.of)} of {current.of}
+            {count} of {of}
           </small>
         )}
       </span>

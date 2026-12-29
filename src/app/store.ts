@@ -6,7 +6,7 @@ import { defaultSave, type SaveData, type Settings } from '../core/save/schema';
 import { initialScreen, screenReducer, type ScreenAction, type ScreenState } from '../core/screens';
 import { screenDefs, type ScreenId } from './screens';
 
-export type SheetId = 'menu' | 'anvil' | 'away';
+export type SheetId = 'menu' | 'quests' | 'anvil' | 'away';
 
 interface GameStore {
   /** The simulation. Read it in the interface with `useLive`. */
@@ -14,8 +14,10 @@ interface GameStore {
   settings: Settings;
   screen: ScreenState<ScreenId>;
   sheet: SheetId | null;
-  /** The words beside the goal picture are open. */
+  /** The words beside the quest picture are open. */
   questOpen: boolean;
+  /** Quests opened that the player has not looked at. */
+  questNews: boolean;
   /** Goes up with every trip to the Wildlands. */
   trips: number;
   /** What happened while the game was closed. */
@@ -39,6 +41,7 @@ export const useGame = create<GameStore>((set, get) => ({
   screen: initialScreen<ScreenId>('title'),
   sheet: null,
   questOpen: false,
+  questNews: false,
   trips: 0,
   away: null,
   returning: false,

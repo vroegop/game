@@ -5,7 +5,7 @@ import { Button } from '../ui/Button';
 export function TitleScreen({ leaving }: { leaving: boolean }) {
   const play = useGame((s) => s.play);
   const returning = useGame((s) => s.returning);
-  const best = useGame((s) => s.game.player.goals.best);
+  const best = useGame((s) => s.game.player.quests.best);
   return (
     <div className={`title ${leaving ? 'title--leaving' : ''}`} inert={leaving}>
       <div>
