@@ -7,7 +7,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -89,6 +89,10 @@ export const migrations: Migrations = {
     storagePerGood(stock);
     return save;
   }),
+  3: forGames((save) => {
+    riverIsland(save as unknown as SaveV3);
+    return save;
+  }),
 };
 
 type AnyGame = { player: object; home: object };
@@ -125,4 +129,37 @@ function storagePerGood(stock: SaveV2['player']['stock']): void {
     while (20 * 2 ** upgrades < owned) upgrades += 1;
     if (upgrades) stock.upgrades[good] = upgrades;
   }
+}
+
+/** Until version 3 the first tools were made of sticks, and the island had no river. */
+interface SaveV3 {
+  player: {
+    stock: { pack: Record<string, number>; chest: Record<string, number>; hasChest: boolean };
+    gear: { axe: number; pick: number };
+    best: number;
+    goals: { index: number; count: number; early: Record<string, number> };
+  };
+  home: { felled: number[]; mined: number[]; loose: { what: string }[] };
+}
+const GOALS_V3 =
+  'axe tree chest pick stone gate wave furnace bar anvil forge room helper plant wave iron armor wave'.split(
+    ' ',
+  );
+/** Wild trees and rocks stand elsewhere now, so the old lists of what is gone mean nothing. */
+function riverIsland({ player, home }: SaveV3): void {
+  const { stock, gear, goals } = player;
+  delete stock.pack.stick;
+  delete stock.chest.stick;
+  home.loose = home.loose.filter((l) => l.what !== 'stick');
+  home.felled = [];
+  home.mined = [];
+  // The house now comes before the gate. What was done already counts when its goal comes up.
+  const past = goals.index;
+  if (past > 12) return;
+  for (const id of GOALS_V3.slice(0, past)) goals.early[id] = id === 'bar' ? 3 : 1;
+  goals.early.wave = player.best;
+  if (stock.hasChest) goals.early.chest = 1;
+  const now = !gear.axe ? 'flint' : !past ? 'tree' : !gear.pick ? 'pick' : past < 5 ? 'stone' : 'room';
+  goals.index = ['flint', 'tree', 'pick', 'stone', 'chest', 'room'].indexOf(now);
+  goals.count = goals.early[now] ?? 0;
 }

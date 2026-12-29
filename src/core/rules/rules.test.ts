@@ -79,15 +79,14 @@ describe('Goals', () => {
   it('counts what was done before its turn', () => {
     const goals = new Goals();
     goals.hit('chest');
-    expect(goals.hit('axe')).toBe(true);
-    goals.next();
-    expect(goals.current.id).toBe('tree');
-    goals.hit('tree');
-    expect(goals.done).toBe(false);
-    goals.hit('tree');
-    goals.next();
+    for (const id of ['flint', 'tree', 'pick', 'stone'] as const) {
+      expect(goals.done).toBe(false);
+      expect(goals.hit(id)).toBe(true);
+      goals.next();
+    }
     expect(goals.current.id).toBe('chest');
     expect(goals.done).toBe(true);
+    expect([goals.reached('stone'), goals.reached('gate')]).toEqual([true, false]);
   });
   it('counts waves by the highest one, and never runs out of goals', () => {
     const goals = new Goals({ index: GOALS.length }, 12);

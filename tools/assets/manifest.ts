@@ -90,7 +90,6 @@ export const kits = {
     woodstove: 'KayKit Mixed Bag 1/Assets/gltf/woodstove.gltf',
     anvil: `${TOOLS}/anvil.gltf`,
     lantern: `${HALLOWEEN}/post_lantern.gltf`,
-    tent: `${HEXAGON}/decoration/props/tent.gltf`,
     boat: `${HEXAGON}/decoration/props/boat.gltf`,
 
     axe: `${TOOLS}/axe.gltf`,

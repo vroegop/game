@@ -1,4 +1,5 @@
-import { CAMP, HOME_ISLAND, SEAT, TENT } from '../../core/home/island';
+import { CAMP, HOME_ISLAND, HOME_RIVER, onLand, SEAT } from '../../core/home/island';
+import { FORD_LENGTH } from '../../core/home/river';
 import { GATE } from '../../core/data';
 import { Rng } from '../../core/rng';
 import { flower, hearth, toadstool, Flame } from '../craft/nature';
@@ -18,7 +19,7 @@ export function decor(stage: Stage): View {
     for (let i = 0; i < count * 6 && list.length < count; i++) {
       const [x, z] = [rng.range(-28, 28), rng.range(-28, 28)];
       const open =
-        HOME_ISLAND.contains(x, z, 0.885) &&
+        onLand(x, z, 0.885, 0.4) &&
         Math.hypot(x - CAMP.x, z - CAMP.z) > 1.6 &&
         Math.hypot(x - GATE.x, z - GATE.z) > 2;
       if (open) list.push([x, 0, z, rng.range(0, Math.PI * 2), rng.range(smallest, largest)]);
@@ -29,10 +30,21 @@ export function decor(stage: Stage): View {
     const flock = stage.flock(parts, { room: list.length, cast });
     for (const spot of list) flock.add(...spot);
   };
+  /** Along the water, where more grows. */
+  const banks = (count: number, off: number, smallest: number, largest: number): Spot[] =>
+    Array.from({ length: count }, () => {
+      const point = rng.pick(HOME_RIVER.points);
+      const { x, z } = HOME_RIVER.bank(point, rng.chance(0.5) ? 1 : -1, rng.range(0.08, off));
+      return [x, 0, z, rng.range(0, Math.PI * 2), rng.range(smallest, largest)] satisfies Spot;
+    }).filter(
+      ([x, , z]) =>
+        HOME_ISLAND.contains(x, z, 0.885) &&
+        HOME_RIVER.fords.every((f) => Math.hypot(f.x - x, f.z - z) > FORD_LENGTH / 2 + f.half * 0.8),
+    );
   scatter(models.parts('grass'), spots(230, 0.55, 1.05));
-  scatter(models.parts('grassTall'), spots(80, 0.45, 0.8));
+  scatter(models.parts('grassTall'), [...spots(80, 0.45, 0.8), ...banks(70, 0.5, 0.5, 0.95)]);
   scatter(models.parts('bush'), spots(16, 1, 1.7), true);
-  scatter(models.parts('pebble'), spots(18, 0.4, 0.9), true);
+  scatter(models.parts('pebble'), [...spots(18, 0.4, 0.9), ...banks(46, 0.35, 0.3, 0.75)], true);
   scatter(toadstool(), spots(16, 0.7, 1.3));
   // Flowers grow in patches.
   for (const petal of palette.petals) {
@@ -41,7 +53,7 @@ export function decor(stage: Stage): View {
       for (let i = 0; i < 7; i++) {
         const [angle, d] = [rng.range(0, Math.PI * 2), rng.range(0, 1.6)];
         const [u, v] = [x + Math.cos(angle) * d, z + Math.sin(angle) * d];
-        if (HOME_ISLAND.contains(u, v, 0.88)) list.push([u, 0, v, rng.range(0, 6.28), rng.range(0.8, 1.3)]);
+        if (onLand(u, v, 0.88, 0.3)) list.push([u, 0, v, rng.range(0, 6.28), rng.range(0.8, 1.3)]);
       }
     scatter(flower(petal), list);
   }
@@ -52,17 +64,14 @@ export function decor(stage: Stage): View {
   flame.object.position.set(CAMP.x, 0.25, CAMP.z);
   flame.object.scale.setScalar(1.05);
   stage.halo({ x: CAMP.x, y: 0.8, z: CAMP.z }, palette.fire, 5.5, true);
-  const tent = models.make('tent', 5.4);
-  tent.position.set(TENT.x, 0, TENT.z);
-  tent.rotation.y = 0.9;
   const seat = models.make('woodLog', 1.05);
   seat.position.set(SEAT.x, 0, SEAT.z);
-  seat.rotation.y = 1.4;
+  seat.rotation.y = 0.2;
   const boat = models.make('boat', 6);
   const off = HOME_ISLAND.coast(0.82) + 1.6;
   boat.position.set(Math.cos(0.82) * off, -0.6, Math.sin(0.82) * off);
   boat.rotation.y = 0.6;
-  root.add(fire, flame.object, tent, seat, boat);
+  root.add(fire, flame.object, seat, boat);
 
   return {
     update() {

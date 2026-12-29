@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { Goals } from '../rules/goals';
 import { Stock } from '../rules/stock';
 import { defaultSave, migrations, parseSave, SAVE_VERSION } from './schema';
 import { SaveStore, type KeyValueStorage, type SaveOptions } from './store';
@@ -139,5 +140,32 @@ describe('game save', () => {
     expect(loaded.player.stock).toMatchObject({ hasChest: true, gems: 7, chest: { wood: 45, stone: 10 } });
     const now = new Stock(loaded.player.stock);
     expect([now.limit('wood'), now.limit('stone'), now.count('wood')]).toEqual([80, 40, 50]);
+  });
+
+  it('takes the sticks out of version 3, and keeps what the player reached', () => {
+    const { player, home, settings } = defaultSave();
+    const old = (index: number, gear: object, chest = false) => ({
+      settings,
+      home: { ...home, felled: [3], loose: [{ what: 'stick', x: 1, z: 1 }] },
+      player: {
+        ...player,
+        gear: { ...player.gear, ...gear },
+        stock: { ...player.stock, pack: { stick: 1, wood: 3 }, hasChest: chest },
+        goals: { index, count: 0, early: {} },
+      },
+    });
+    const goalOf = (data: unknown) => new Goals(parseSave(migrations[3]!(data)).player.goals);
+    const fresh = parseSave(migrations[3]!(old(0, {})));
+    expect(fresh.player.stock.pack).toEqual({ wood: 3 });
+    expect(fresh.home).toMatchObject({ felled: [], loose: [] });
+    expect(goalOf(old(0, {})).current.id).toBe('flint');
+    expect(goalOf(old(2, { axe: 1 })).current.id).toBe('pick');
+    // Halfway: the house comes first now, and everything after it was done before.
+    const goals = goalOf(old(9, { axe: 1, pick: 1 }, true));
+    expect(goals.current.id).toBe('room');
+    goals.index = 7;
+    goals.next();
+    expect(goals.index).toBe(8);
+    expect(goalOf(old(14, { axe: 2, pick: 2 }, true)).current.id).toBe('wave');
   });
 });

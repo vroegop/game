@@ -4,7 +4,8 @@ import type { Goods, GoodId } from './goods';
 export const TIERS = ['', 'Flint', 'Copper', 'Iron'] as const;
 export type Tier = 0 | 1 | 2 | 3;
 export const TOOL_POWER = [0, 2, 4, 7] as const;
-export const FLINT_TOOL_COST: Goods = { stick: 1, flint: 1 };
+/** The first axe is a flint that gets its handle from the first tree. The pickaxe is made from these. */
+export const FLINT_PICK_COST: Goods = { flint: 1, wood: 2 };
 
 interface Smelting {
   gives: GoodId;

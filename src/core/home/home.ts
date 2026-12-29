@@ -1,6 +1,8 @@
 import {
+  CELL,
   entries,
-  FLINT_TOOL_COST,
+  FLINT_PICK_COST,
+  FLINT_POWER,
   FORGE,
   FORGE_BLOWS,
   GOOD_IDS,
@@ -28,6 +30,7 @@ import {
   type Goods,
   type LooseId,
   type PieceId,
+  type PieceKind,
   type Tier,
 } from '../data';
 import type { Emitter } from '../events';
@@ -44,9 +47,20 @@ import type { Timers } from '../sim/timers';
 import { Builder } from './builder';
 import { Guide } from './guide';
 import { Helper, logsGathered } from './helpers';
-import { BUILDABLE, CAMP, CAMP_OBSTACLES, HOME_ISLAND, START, WALKABLE } from './island';
+import {
+  BUILDABLE,
+  CAMP,
+  CAMP_OBSTACLES,
+  FIRST_FLINT,
+  HOME_ISLAND,
+  HOME_RIVER,
+  onLand,
+  START,
+  WALKABLE,
+} from './island';
 import { stepLoose, type Loose } from './loose';
 import { Pieces, type Piece } from './pieces';
+import { settle } from './settle';
 import { isOwn, Plants, type Plant, type PlantsState, type Sapling, type Target } from './plants';
 
 export interface HomeState extends PlantsState {
@@ -65,12 +79,7 @@ export const newHome = (): HomeState => ({
   planted: [],
   gate: { ...GATE.cost },
   pieces: [],
-  loose: [
-    { what: 'stick', x: 1.8, z: 2.4 },
-    { what: 'flint', x: 3.3, z: 0.3 },
-    { what: 'stick', x: -4.9, z: 3.2 },
-    { what: 'flint', x: 0.6, z: 4.9 },
-  ],
+  loose: [{ what: 'flint', ...FIRST_FLINT }],
   helpers: 0,
   logsWaiting: 0,
 });
@@ -107,6 +116,8 @@ export interface World {
 }
 
 const HERO_RADIUS = 0.32;
+/** How far from the water flint lies. */
+const FLINT_OFF = 0.7;
 const WALK_SPEED = 6;
 const APPROACH_SPEED = 5;
 /** The two stones of the gate, seen from its middle. */
@@ -123,7 +134,7 @@ export class HomeSim {
   readonly rng: Rng;
   readonly plants: Plants;
   readonly pieces: Pieces;
-  readonly hero = new Body(START, 0.8);
+  readonly hero = new Body(START, 2.4);
   readonly helpers: Helper[] = [];
   readonly loose: Loose[] = [];
   readonly gate: Gate;
@@ -142,7 +153,7 @@ export class HomeSim {
   /** 0 to 1. For dust, the bouncing backpack, and picking up. */
   walking = 0;
   /** In the hero's right hand. */
-  holding: GearId | 'hammer' | null = null;
+  holding: GearId | 'hammer' | 'flint' | null = null;
   /** A furnace the hero stands at with nothing to put in, so the renderer can show what it needs. */
   hungryFurnace: Piece | null = null;
 
@@ -182,6 +193,8 @@ export class HomeSim {
     for (const l of state.loose) this.lay(l.what, l);
     this.builder = new Builder(this);
     this.guide = new Guide(this);
+    settle(this);
+    this.hero.place(this.freeSpot(START));
     const beds = this.pieces.list.filter((p) => p.id === 'bed');
     for (let i = 0; i < state.helpers; i++) this.helpers.push(new Helper(this, i, beds[i] ?? CAMP));
     this.takeTool('axe');
@@ -296,7 +309,7 @@ export class HomeSim {
     const { moving } = this.builder;
     const key = `${plants.version},${pieces.version},${gate.open},${moving?.key ?? ''}`;
     if (this.groundCache?.key === key) return this.groundCache;
-    const circles: Circle[] = [...plants.list, ...CAMP_OBSTACLES, ...GATE_POSTS];
+    const circles: Circle[] = [...plants.list, ...CAMP_OBSTACLES, ...GATE_POSTS, ...HOME_RIVER.deep];
     if (!gate.open) circles.push({ x: gate.x, z: gate.z, r: 0.9 });
     for (const p of pieces.list)
       if (pieceInfo(p.id).kind === 'thing' && p !== moving)
@@ -391,8 +404,12 @@ export class HomeSim {
   }
   private canWorkOn(plant: Plant): plant is Target {
     const { gear } = this.player;
-    if (plant.type === 'tree') return gear.axe > 0 && (!isOwn(plant) || plant === this.asked);
+    if (plant.type === 'tree') return this.canFell && (!isOwn(plant) || plant === this.asked);
     return plant.type === 'rock' && gear.pick >= ROCKS[plant.kind].tier;
+  }
+  /** With an axe, or with the first flint in the hand. */
+  private get canFell(): boolean {
+    return this.player.gear.axe > 0 || this.player.stock.count('flint') > 0;
   }
   /** Whether there is room for what comes out of it. */
   private hasRoomFor(plant: Target): boolean {
@@ -410,7 +427,7 @@ export class HomeSim {
       if (!this.canWorkOn(plant) || this.unreachable.has(plant)) continue;
       if (this.hasRoomFor(plant) === full) continue;
       const away = distance(plant, anchor);
-      if (away - plant.r > REACH) continue;
+      if (away - plant.r > REACH || HOME_RIVER.between(anchor, plant)) continue;
       const ahead = away ? Math.cos(headingTo(anchor, plant) - hero.heading) : 0;
       const score = plant === this.target ? -9 : this.gap(plant) - ahead * 1.6;
       if (score >= lowest) continue;
@@ -428,7 +445,7 @@ export class HomeSim {
   private explain(plant: Target): void {
     const { gear } = this.player;
     if (plant.type === 'tree') this.hint('needs-axe');
-    else if (!gear.pick) this.hint(gear.axe ? 'needs-pickaxe' : 'needs-axe-first');
+    else if (!gear.pick) this.hint('needs-pickaxe');
     else this.hint('needs-better-pickaxe', ROCKS[plant.kind].tier);
   }
   private hint(id: HintId, tier: Tier = 1): void {
@@ -442,11 +459,13 @@ export class HomeSim {
     const isTree = target.type === 'tree';
     const tool = isTree ? 'axe' : 'pick';
     this.takeTool(tool);
+    const bareFlint = isTree && !player.gear.axe;
     hero.look(target);
     hero.perform(isTree ? 'chop' : 'mine', {
       speed: player.speed(isTree ? 'woodcutting' : 'mining') * 1.7,
       onImpact: () => {
-        if (this.plants.has(target)) this.hit(target, TOOL_POWER[player.gear[tool]]);
+        if (this.plants.has(target))
+          this.hit(target, bareFlint ? FLINT_POWER : TOOL_POWER[player.gear[tool]]);
       },
     });
   }
@@ -473,6 +492,7 @@ export class HomeSim {
       this.scatter('wood', TREE.wood, target, away);
       player.gain('woodcutting', XP.tree);
       player.reach('tree');
+      if (!player.gear.axe) this.makeAxe();
       const lastOne = plants.trees.length + plants.saplings.length === 0;
       const stranded = lastOne && !player.stock.seeds && !this.lying('seed');
       if (this.rng.chance(TREE.seedChance) || stranded) this.lay('seed', target, 1);
@@ -480,7 +500,8 @@ export class HomeSim {
   }
 
   private takeTool(tool: GearId | null): void {
-    this.holding = tool && this.player.gear[tool] ? tool : null;
+    const { gear, stock } = this.player;
+    this.holding = tool && gear[tool] ? tool : tool === 'axe' && stock.count('flint') ? 'flint' : null;
   }
 
   // ---------- Loose things ----------
@@ -516,7 +537,7 @@ export class HomeSim {
         x: at.x + away.x * along + this.rng.range(-0.4, 0.4),
         z: at.z + away.z * along + this.rng.range(-0.4, 0.4),
       };
-      this.lay(what, HOME_ISLAND.contains(spot.x, spot.z, 0.93) ? spot : at, 0.8, true);
+      this.lay(what, onLand(spot.x, spot.z, 0.93, 0.2) ? spot : at, 0.8, true);
     }
   }
 
@@ -531,7 +552,7 @@ export class HomeSim {
         continue;
       }
       if (l.taken !== null || !mayPick || l.age < 0.55) continue;
-      const small = l.what === 'stick' || l.what === 'flint';
+      const small = l.what === 'flint';
       const reach = small ? PICKUP_SMALL : l.own && !this.walking ? PICKUP_OWN : PICKUP;
       if (distance(l, hero.position) > reach) continue;
       if (this.take(l)) l.taken = 0;
@@ -541,12 +562,14 @@ export class HomeSim {
   private take({ what }: Loose): boolean {
     const { stock, toolsToMake } = this.player;
     if (what === 'seed') stock.addSeed();
-    else if ((what === 'stick' || what === 'flint') && stock.count(what) >= toolsToMake) return false;
+    else if (what === 'flint' && stock.count(what) >= toolsToMake) return false;
     else if (!stock.pick(what)) {
       this.refuse(what);
       return false;
     }
     this.events.emit('gained', { what, n: 1 });
+    if (what === 'flint') this.player.reach('flint');
+    if (!this.holding) this.takeTool('axe');
     return true;
   }
   private refuse(good: GoodId): void {
@@ -583,34 +606,35 @@ export class HomeSim {
     this.cooldown.seed = SEED_FALL.every;
     const { trees } = this.plants;
     const lying = this.loose.filter((l) => l.what === 'seed').length;
-    if (!trees.length || this.player.goals.index < 2 || lying >= SEED_FALL.most) return;
+    if (!trees.length || !this.player.goals.reached('pick') || lying >= SEED_FALL.most) return;
     const tree = this.rng.pick(trees);
     const angle = this.rng.range(0, Math.PI * 2);
     const at = { x: tree.x + Math.cos(angle) * 1.5, z: tree.z + Math.sin(angle) * 1.5 };
-    if (HOME_ISLAND.contains(at.x, at.z, 0.88)) this.lay('seed', at);
+    if (onLand(at.x, at.z, 0.88, 0.3)) this.lay('seed', at);
   }
-  /** There is always a stick and a flint nearby until both flint tools are made. */
+  /** While the player still needs flint, there is always some on the river bank. */
   private dropFlint(dt: number): void {
     const { stock, toolsToMake } = this.player;
     this.cooldown.flint -= dt;
-    if (!toolsToMake || this.cooldown.flint > 0) return;
-    this.cooldown.flint = 4;
-    for (const what of ['stick', 'flint'] as const) {
-      if (this.lying(what) || stock.count(what) >= toolsToMake) continue;
-      for (let tries = 0; tries < 30; tries++) {
-        const at = {
-          x: this.hero.position.x + this.rng.range(-5, 5),
-          z: this.hero.position.z + this.rng.range(-5, 5),
-        };
-        const clear =
-          HOME_ISLAND.contains(at.x, at.z, 0.85) &&
-          this.plants.list.every((p) => distance(p, at) >= 1.8) &&
-          CAMP_OBSTACLES.every((o) => distance(o, at) >= o.r + 0.5) &&
-          this.pieces.list.every((p) => distance(p, at) >= 1.2);
-        if (!clear) continue;
-        this.lay(what, at);
-        break;
-      }
+    if (this.cooldown.flint > 0) return;
+    this.cooldown.flint = 3;
+    if (stock.count('flint') < toolsToMake && !this.lying('flint')) this.washUpFlint();
+  }
+  /** Flint lies on a bank, not too far from the hero. */
+  private washUpFlint(): void {
+    const { hero, rng } = this;
+    for (let tries = 0; tries < 60; tries++) {
+      const point = rng.pick(HOME_RIVER.points);
+      const away = distance(point, hero.position);
+      if (away > 9 + tries / 4 || away < 3) continue;
+      const at = HOME_RIVER.bank(point, rng.chance(0.5) ? 1 : -1, FLINT_OFF);
+      const clear =
+        onLand(at.x, at.z, BUILDABLE, FLINT_OFF * 0.8) &&
+        !HOME_RIVER.between(hero.position, at) &&
+        this.plants.list.every((p) => distance(p, at) >= p.r + 0.6) &&
+        CAMP_OBSTACLES.every((o) => distance(o, at) >= o.r + 0.5) &&
+        this.pieces.list.every((p) => distance(p, at) >= 1.2);
+      if (clear) return this.lay('flint', at);
     }
   }
 
@@ -621,7 +645,8 @@ export class HomeSim {
     const { gate, player } = this;
     this.cooldown.gate -= dt;
     if (gate.open || !this.playing || this.cooldown.gate > 0) return;
-    if (!player.gear.axe || player.goals.index < 3 || distance(gate, this.hero.position) >= 3.6) return;
+    if (!player.gear.axe || !player.goals.reached('room') || distance(gate, this.hero.position) >= 3.6)
+      return;
     const next = entries(gate.left).find(([good, n]) => n > 0 && player.stock.count(good) > 0);
     if (!next) return;
     const [good, n] = next;
@@ -660,6 +685,7 @@ export class HomeSim {
   problemWith(id: PieceId, at: Spot, moving: Piece | null = null): string {
     const { kind } = pieceInfo(id);
     if (!HOME_ISLAND.contains(at.x, at.z, BUILDABLE)) return 'Too close to the sea';
+    if (this.wet(kind, at)) return 'Too close to the river';
     const same = this.pieces.at(at.key);
     if (same && same !== moving) return 'Already built here';
     if (kind === 'seed') {
@@ -679,6 +705,14 @@ export class HomeSim {
     if (distance(this.gate, at) < 2 + size) return 'Too close to the gate';
     if (CAMP_OBSTACLES.some((o) => distance(o, at) < o.r + size - 0.15)) return 'Too close to your camp';
     return '';
+  }
+
+  /** Whether any part of a piece would hang over the water. */
+  private wet(kind: PieceKind, at: Spot): boolean {
+    if (kind === 'seed') return HOME_RIVER.edge(at.x, at.z) < 0.6;
+    if (kind !== 'edge') return HOME_RIVER.edge(at.x, at.z) < 1.25;
+    const [dx, dz] = at.turn % 2 ? [0, CELL / 2] : [CELL / 2, 0];
+    return [-1, 0, 1].some((k) => HOME_RIVER.edge(at.x + dx * k, at.z + dz * k) < 0.35);
   }
 
   build(id: PieceId, at: Spot): boolean {
@@ -815,9 +849,9 @@ export class HomeSim {
     const { player, hero, gate } = this;
     const { stock, gear } = player;
     if (!this.controllable) return null;
-    if (player.toolsToMake && stock.has(FLINT_TOOL_COST)) {
-      const label = gear.axe ? 'Make a pickaxe' : 'Make an axe';
-      return { id: 'make', label, ready: true, run: () => this.makeFlintTool() };
+    if (gear.axe && !gear.pick && stock.has(FLINT_PICK_COST)) {
+      const run = () => this.makePickaxe();
+      return { id: 'make', label: 'Make a pickaxe', cost: FLINT_PICK_COST, ready: true, run };
     }
     if (gate.open && distance(gate, hero.position) < 3.3) {
       const run = () => this.events.emit('gateEntered', undefined);
@@ -902,16 +936,21 @@ export class HomeSim {
     return { id: 'fell', label: 'Fell your tree', ready: true, run: () => this.askFor(plant) };
   }
 
-  private makeFlintTool(): void {
+  /** The first tree gives the flint its handle. */
+  private makeAxe(): void {
+    if (this.player.stock.use('flint')) this.toolMade('axe');
+  }
+  private makePickaxe(): void {
+    if (this.player.stock.pay(FLINT_PICK_COST)) this.toolMade('pick');
+  }
+  private toolMade(gear: 'axe' | 'pick'): void {
     const { player, hero } = this;
-    const gear = player.gear.axe ? 'pick' : 'axe';
-    if (!player.stock.pay(FLINT_TOOL_COST)) return;
     player.gear[gear] = 1;
     this.takeTool(gear);
     hero.perform('cheer', { speed: 1.4 });
     this.still = -1.2;
     this.events.emit('toolMade', { gear, tier: 1 });
-    player.reach(gear);
+    if (gear === 'pick') player.reach('pick');
   }
 
   /** The next tier for a tool at the anvil, with its price. Null when it is the best there is. */

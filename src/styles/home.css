@@ -14,7 +14,7 @@
   left: var(--side);
   display: flex;
   align-items: center;
-  max-width: calc(100% - 2 * var(--side) - 122px);
+  max-width: calc(100% - 2 * var(--side) - 172px);
   text-align: left;
   animation: quest-in 0.52s var(--bounce);
 }

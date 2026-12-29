@@ -9,7 +9,7 @@ import type { Stage, View } from '../engine/stage';
 import { TREE_HEIGHT } from './plantsView';
 
 /** The arrow helps with the first goals. After that it shows when the player opens the goal. */
-const GUIDED_GOALS = 6;
+const GUIDED_GOALS = 7;
 /** The part of the page where a landmark counts as visible. */
 const MARGIN = { side: 40, top: 150, bottom: 170 };
 

@@ -82,8 +82,8 @@ export class HomeCamera implements View, GroundPointer {
     const wide = window.innerWidth > window.innerHeight ? 0.72 : 1;
     if (!playing) {
       const sway = calm ? 0 : Math.sin(frame.time * 0.12) * 0.2;
-      const at = { x: CAMP.x + 0.6, z: CAMP.z + 0.4 };
-      Object.assign(goal, at, { yaw: 0.34 + sway, tilt: 0.33, far: 30, up: 2, ahead: 0 });
+      const at = { x: CAMP.x + 1, z: CAMP.z };
+      Object.assign(goal, at, { yaw: 2.7 + sway, tilt: 0.33, far: 30, up: 2, ahead: 0 });
     } else if (builder.active) {
       // The piece stands above the menu, not in the middle of the screen.
       Object.assign(goal, this.ghost.at, { yaw: HOME_YAW, tilt: 0.98, far: 50 * wide, up: 0, ahead: 3.4 });

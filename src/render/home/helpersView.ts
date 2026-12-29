@@ -1,6 +1,6 @@
 import type { Helper } from '../../core/home/helpers';
 import { pops } from '../../app/pops';
-import { goods } from '../craft/goods';
+import { fallenBranch } from '../craft/goods';
 import { Figure } from '../engine/figure';
 import type { Stage, View } from '../engine/stage';
 
@@ -30,7 +30,7 @@ export class HelpersView implements View {
       }
       if (helper.carrying !== shown.carrying) {
         shown.carrying = helper.carrying;
-        shown.figure.hold('right', helper.carrying ? goods(models, 'stick') : null);
+        shown.figure.hold('right', helper.carrying ? fallenBranch(models) : null);
       }
       shown.figure.update();
     });

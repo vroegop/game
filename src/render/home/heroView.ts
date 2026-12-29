@@ -68,7 +68,7 @@ export class HeroView implements View {
   private takeInHand(): void {
     const { home, player } = this.stage.game;
     const { holding } = home;
-    const tier = holding && holding !== 'hammer' ? player.gear[holding] : 1;
+    const tier = holding && holding !== 'hammer' && holding !== 'flint' ? player.gear[holding] : 1;
     const key = holding ? `${holding}${tier}` : '';
     if (key === this.held) return;
     this.held = key;

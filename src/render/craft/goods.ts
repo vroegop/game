@@ -9,12 +9,6 @@ import { timber } from './timber';
 /** A piece of goods as it lies on the ground. */
 export function goods(models: Models, what: LooseId): Group {
   switch (what) {
-    case 'stick': {
-      const stick = models.make('branch', 0.3);
-      stick.rotation.z = Math.PI / 2;
-      stick.position.y = 0.12;
-      return stick;
-    }
     case 'flint':
       return tint(models.make('rockSharp', 0.42), palette.flintGoodTint);
     case 'wood':
@@ -35,6 +29,14 @@ export function goods(models: Models, what: LooseId): Group {
       return seed;
     }
   }
+}
+
+/** What helpers gather under the trees. */
+export function fallenBranch(models: Models): Group {
+  const branch = models.make('branch', 0.3);
+  branch.rotation.z = Math.PI / 2;
+  branch.position.y = 0.12;
+  return branch;
 }
 
 const NUGGETS: readonly (readonly [number, number, number])[] = [

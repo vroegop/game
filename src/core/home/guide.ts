@@ -1,5 +1,6 @@
 import {
   entries,
+  FLINT_PICK_COST,
   FORGE,
   PIECES,
   ROCKS,
@@ -12,6 +13,7 @@ import {
   type RockKind,
 } from '../data';
 import type { Gate, HomeSim } from './home';
+import { HOME_RIVER } from './island';
 import type { Loose } from './loose';
 import type { Piece } from './pieces';
 import type { Rock, Tree } from './plants';
@@ -58,13 +60,10 @@ export class Guide {
     const { player, gate } = this.home;
     const { stock, gear } = player;
     switch (player.goals.current.id) {
-      case 'axe':
+      case 'flint':
+        return this.lying('flint');
       case 'pick':
-        return !stock.count('stick')
-          ? this.lying('stick')
-          : !stock.count('flint')
-            ? this.lying('flint')
-            : null;
+        return this.sourceOf(FLINT_PICK_COST);
       case 'tree':
         return this.tree();
       case 'chest':
@@ -122,7 +121,10 @@ export class Guide {
 
   private tree(): Landmark | null {
     const { plants, hero } = this.home;
-    const plant = plants.nearest(hero.position, (p) => p.type === 'tree' && p.index !== null);
+    const plant = plants.nearest(
+      hero.position,
+      (p) => p.type === 'tree' && p.index !== null && !HOME_RIVER.between(hero.position, p),
+    );
     return plant?.type === 'tree' ? { type: 'plant', plant } : null;
   }
   private rock(kind: RockKind): Landmark | null {

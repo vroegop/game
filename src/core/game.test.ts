@@ -3,7 +3,7 @@ import { GATE, PIECES, TREE, type GoodId, type PieceId } from './data';
 import { Emitter } from './events';
 import { Game, newGame, type GameState } from './game';
 import type { GameEvents } from './gameEvents';
-import { CAMP } from './home/island';
+import { CAMP, FIRST_FLINT, HOME_RIVER } from './home/island';
 import { distance, headingTo, type Vec2 } from './math';
 import { Rng } from './rng';
 import { inRoom, snap } from './rules/grid';
@@ -48,54 +48,120 @@ const withTools = (state: GameState) => {
   state.player.gear = { axe: 1, pick: 1, sword: 0, armor: 0 };
 };
 const house: [PieceId, number, number, number][] = [
-  ['wall', -11, 2, 0],
-  ['wall', -9, 2, 0],
-  ['wall', -11, 6, 0],
-  ['door', -9, 6, 0],
-  ['wall', -12, 3, 1],
-  ['wall', -12, 5, 1],
-  ['wall', -8, 3, 1],
-  ['wall', -8, 5, 1],
+  ['wall', -3, -4, 0],
+  ['wall', -1, -4, 0],
+  ['wall', -3, 0, 0],
+  ['door', -1, 0, 0],
+  ['wall', -4, -3, 1],
+  ['wall', -4, -1, 1],
+  ['wall', 0, -3, 1],
+  ['wall', 0, -1, 1],
 ];
 
 describe('the first minutes', () => {
-  it('leads from bare hands to a felled tree, a chest and a pickaxe', () => {
+  it('leads from a flint on the bank to an axe, a pickaxe and a chest', () => {
     const { game, home, walkTo, run, count } = start();
     const { stock, gear, goals } = game.player;
-    expect(home.guide.landmark()).toMatchObject({ type: 'loose', loose: { what: 'stick' } });
-    walkTo({ x: 1.8, z: 2.4 });
-    walkTo({ x: 3.3, z: 0.3 });
-    run(1);
-    expect(home.offer?.id).toBe('make');
-    home.accept();
-    expect(gear.axe).toBe(1);
+    expect(home.guide.landmark()).toMatchObject({ type: 'loose', loose: { what: 'flint' } });
+    walkTo(FIRST_FLINT);
+    run(3);
+    expect(stock.count('flint')).toBe(1);
+    expect(goals.current.id).toBe('tree');
 
+    // Hands off the screen beside a tree: the hero fells it with the bare flint, and it becomes an axe.
     const felled = count('treeFalls');
-    walkTo({ x: 3.2, z: -0.4 });
-    run(25);
-    // Hands off the screen: the hero fells a tree within reach and picks up the wood.
+    const { plant } = home.guide.landmark() as { plant: Vec2 };
+    walkTo(plant, 1.6);
+    run(12);
     expect(felled.length).toBeGreaterThanOrEqual(1);
+    expect([gear.axe, stock.count('flint')]).toEqual([1, 0]);
     expect(stock.count('wood')).toBeGreaterThanOrEqual(TREE.wood);
+
+    // The second flint has washed up in the meantime.
+    const { loose } = home.guide.landmark() as { loose: Vec2 };
+    walkTo(loose);
+    run(1);
+    expect(home.offer).toMatchObject({ id: 'make', cost: { flint: 1, wood: 2 } });
+    home.accept();
+    expect(gear.pick).toBe(1);
 
     stock.pack.wood = 8;
     home.openBuilder();
     expect(home.builder.active).toBe(true);
     home.builder.choose('chest');
-    home.builder.tap({ x: -1, z: 5 });
+    home.builder.tap({ x: -1, z: 1 });
     expect(home.builder.problem).toBe('');
     home.builder.confirm();
     // Building a station ends build mode.
     expect(home.builder.active).toBe(false);
     expect(stock.limit('stone')).toBe(20);
     expect(stock.count('wood')).toBe(0);
-    expect(goals.index).toBeGreaterThanOrEqual(1);
   });
 
-  it('keeps flint and sticks coming until both tools are made', () => {
-    const { home, run } = start((s) => (s.home.loose = []));
+  it('keeps flint coming, only on the river banks, until both tools are made', () => {
+    for (let seed = 1; seed < 12; seed++) {
+      const { home, run } = start((s) => (s.home.loose = []), seed);
+      run(10);
+      const flint = home.lying('flint');
+      expect(flint).not.toBeNull();
+      const edge = HOME_RIVER.edge(flint!.x, flint!.z);
+      expect(edge).toBeGreaterThan(0.4);
+      expect(edge).toBeLessThan(1);
+    }
+    const { home, run } = start((s) => {
+      withTools(s);
+      s.home.loose = [];
+    });
     run(10);
-    expect(home.lying('stick')).not.toBeNull();
-    expect(home.lying('flint')).not.toBeNull();
+    expect(home.lying('flint')).toBeNull();
+  });
+});
+
+describe('the river', () => {
+  it('stops the hero, except at the fords', () => {
+    const cross = (from: Vec2, heading: number) => {
+      const { home, run } = start();
+      home.hero.place(from);
+      home.input.heading = heading;
+      home.input.amount = 1;
+      run(2.5);
+      return home.hero.position;
+    };
+    const side = (p: Vec2) => {
+      const { x, z, heading } = HOME_RIVER.nearest(p);
+      return Math.sign((p.x - x) * Math.cos(heading) - (p.z - z) * Math.sin(heading));
+    };
+    for (const ford of HOME_RIVER.fords) {
+      const from = HOME_RIVER.bank(ford, -1, 1.2);
+      const to = HOME_RIVER.bank(ford, 1, 1.2);
+      expect(side(cross(from, headingTo(from, to)))).toBe(side(to));
+      expect(HOME_RIVER.between(from, to)).toBe(false);
+    }
+    const deep = HOME_RIVER.nearest({ x: 4.4, z: 6 });
+    const from = HOME_RIVER.bank(deep, -1, 1.2);
+    const to = HOME_RIVER.bank(deep, 1, 1.2);
+    expect(side(cross(from, headingTo(from, to)))).toBe(side(from));
+    expect(HOME_RIVER.between(from, to)).toBe(true);
+  });
+  it('has nothing standing in it', () => {
+    const { home } = start();
+    for (const p of home.plants.list) expect(HOME_RIVER.edge(p.x, p.z)).toBeGreaterThan(p.r * 0.5);
+    const { x, z } = HOME_RIVER.nearest({ x: 4, z: 6 });
+    expect(home.problemWith('wall', snap('edge', x, z, 0))).toMatch(/river/);
+  });
+  it('makes room for a home from before the river', () => {
+    const { x, z } = HOME_RIVER.nearest({ x: 4, z: 6 });
+    const { home, game } = start((s) => {
+      s.player.stock.hasChest = true;
+      s.home.pieces = [
+        { id: 'chest', ...snap('thing', x, z, 0) },
+        { id: 'table', ...snap('thing', x - 2, z + 2, 0) },
+        { id: 'barrel', ...snap('thing', -3, -1, 0) },
+      ];
+    });
+    expect(home.pieces.list.map((p) => p.id)).toEqual(['chest', 'barrel']);
+    for (const p of home.pieces.list) expect(home.problemWith(p.id, p, p)).toBe('');
+    expect(game.player.stock.count('wood')).toBe(3);
   });
 });
 
@@ -142,10 +208,10 @@ describe('gathering', () => {
     const { home, game, give, run, count } = start((s) => {
       s.player.stock.hasChest = true;
       s.player.stock.gems = 5;
-      s.home.pieces = [{ id: 'chest', ...snap('thing', -1, 5, 0) }];
+      s.home.pieces = [{ id: 'chest', ...snap('thing', 1, 1, 0) }];
     });
     const grown = count('storageGrown');
-    home.hero.place({ x: -1, z: 6.5 });
+    home.hero.place({ x: 1, z: 2.5 });
     give({ wood: 12 });
     run(0.5);
     expect(home.offer).toBeNull();
@@ -163,9 +229,9 @@ describe('gathering', () => {
     const { home, game, run } = start((s) => {
       withTools(s);
       s.home.felled = Array.from({ length: 75 }, (_, i) => i);
-      s.home.planted = [{ x: 4, z: 4, kind: 'pine', size: 1, turn: 0, left: 0 }];
+      s.home.planted = [{ x: 4, z: 1, kind: 'pine', size: 1, turn: 0, left: 0 }];
     });
-    home.hero.place({ x: 4, z: 5.5 });
+    home.hero.place({ x: 4, z: 2.5 });
     run(6);
     expect(home.plants.trees).toHaveLength(1);
     expect(home.offer?.id).toBe('fell');
@@ -205,14 +271,14 @@ describe('building', () => {
     expect(why('chest', 40, 0)).toMatch(/sea/);
     expect(why('chest', CAMP.x, CAMP.z)).toMatch(/camp/);
     expect(why('chest', GATE.x, GATE.z)).toMatch(/gate/);
-    build(home, 'barrel', -1, 5);
-    expect(why('barrel', -1, 5)).toMatch(/Already/);
+    build(home, 'barrel', 1, 1);
+    expect(why('barrel', 1, 1)).toMatch(/Already/);
   });
 
   it('gives back the full price, but not without room', () => {
     const { home, give, game } = start((s) => (s.player.stock.hasChest = true));
     give({ wood: 6 });
-    build(home, 'bed', -1, 5);
+    build(home, 'bed', 1, 1);
     expect(game.player.stock.count('wood')).toBe(0);
     const [bed] = home.pieces.list;
     give({ wood: 15, stone: 20 });
@@ -225,14 +291,14 @@ describe('building', () => {
   it('puts a moved piece back when the player cancels', () => {
     const { home, give } = start();
     give({ wood: 6 });
-    build(home, 'barrel', -1, 5);
+    build(home, 'barrel', 1, 1);
     const [barrel] = home.pieces.list;
     home.openBuilder();
-    home.builder.tap({ x: -1, z: 5 });
+    home.builder.tap({ x: 1, z: 1 });
     expect(home.builder.moving).toBe(barrel);
     home.builder.drag(4, 0);
     home.builder.cancel();
-    expect(barrel).toMatchObject({ x: -1, z: 5 });
+    expect(barrel).toMatchObject({ x: 1, z: 1 });
   });
 });
 
@@ -242,12 +308,12 @@ describe('helpers', () => {
       withTools(s);
       s.player.stock.hasChest = true;
       s.player.stock.upgrades = { wood: 3 };
-      s.home.pieces = [{ id: 'chest', ...snap('thing', -1, 5, 0) }];
+      s.home.pieces = [{ id: 'chest', ...snap('thing', 1, 1, 0) }];
       s.home.felled = Array.from({ length: 75 }, (_, i) => i).filter((i) => i < 5);
     });
     give({ wood: 30 });
     const closed = count('roomClosed');
-    for (const [id, x, z, turn] of [...house, ['bed', -11, 3, 0] as const])
+    for (const [id, x, z, turn] of [...house, ['bed', -3, -3, 0] as const])
       expect(home.build(id, snap(PIECES[id].kind, x, z, turn)), `${id} at ${x},${z}`).toBe(true);
     run(2);
     expect(closed).toHaveLength(1);
@@ -271,9 +337,9 @@ describe('helpers', () => {
     const { game } = start((s) => {
       s.player.stock.hasChest = true;
       s.home.helpers = 2;
-      s.home.planted = [{ x: 4, z: 4, kind: 'pine', size: 1, turn: 0, left: 50 }];
+      s.home.planted = [{ x: 4, z: 1, kind: 'pine', size: 1, turn: 0, left: 50 }];
       s.home.pieces = [
-        { id: 'furnace', ...snap('thing', 1, 5, 0), furnace: { queue: ['ore'], left: 8, out: [] } },
+        { id: 'furnace', ...snap('thing', 1, 1, 0), furnace: { queue: ['ore'], left: 8, out: [] } },
       ];
     });
     expect(game.away(36 * 5)).toEqual({ logs: 10, bars: 1, trees: 1 });
@@ -288,12 +354,12 @@ describe('stations', () => {
       withTools(s);
       s.player.stock = { pack: {}, chest: {}, hasChest: true, upgrades: {}, seeds: 0, gems: 5 };
       s.home.pieces = [
-        { id: 'furnace', ...snap('thing', -1, 5, 0), furnace: { queue: [], left: 0, out: [] } },
-        { id: 'anvil', ...snap('thing', 7, 11, 0) },
+        { id: 'furnace', ...snap('thing', 1, 1, 0), furnace: { queue: [], left: 0, out: [] } },
+        { id: 'anvil', ...snap('thing', -3, 1, 0) },
       ];
     });
     give({ ore: 6, wood: 3 });
-    home.hero.place({ x: -1, z: 6.5 });
+    home.hero.place({ x: 1, z: 2.5 });
     run(3);
     expect(game.player.stock.count('ore')).toBe(0);
     expect(home.offer).toMatchObject({ id: 'rush', gems: 3 });
@@ -301,7 +367,7 @@ describe('stations', () => {
     expect(game.player.stock.count('bar')).toBe(3);
     expect(game.player.stock.gems).toBe(2);
 
-    home.hero.place({ x: 7, z: 12.6 });
+    home.hero.place({ x: -3, z: 2.6 });
     run(0.5);
     expect(home.offer?.id).toBe('forge');
     expect(home.forge('armor')).toBe(false);
@@ -381,7 +447,10 @@ describe('the Wildlands', () => {
   });
 
   it('takes half the gems home after a fall, and remembers the best wave', () => {
-    const { trip, game } = play(4, 2, false);
+    // Now and then someone who only taps stands still in the gate, and gets home that way.
+    const { trip, game } = [1, 2, 3, 4]
+      .map((seed) => play(seed, 2, false))
+      .find((p) => !p.trip.result!.safe)!;
     expect(trip.result!.safe).toBe(false);
     expect(trip.result!.kept).toBe(Math.ceil(trip.gemCount / 2));
     expect(game.player.stock.gems).toBe(trip.result!.kept);
@@ -397,7 +466,7 @@ describe('saving', () => {
       s.player.stock.upgrades = { wood: 1 };
     });
     give({ wood: 40, stone: 10, ore: 4 });
-    for (const [id, x, z, turn] of [...house, ['furnace', -1, 5, 0] as const])
+    for (const [id, x, z, turn] of [...house, ['furnace', 1, 1, 0] as const])
       expect(home.build(id, snap(PIECES[id].kind, x, z, turn)), `${id} at ${x},${z}`).toBe(true);
     walkTo({ x: 3, z: 3 });
     run(20);
