@@ -10,6 +10,8 @@ export const HELPER = {
   /** Most logs that wait for a helper to bring them in. */
   mostWaiting: 40,
   speed: 2.5,
+  /** While the game is closed they take turns to rest, so they bring in this much of the usual. */
+  awayPace: 0.5,
   /** They gather beneath trees this close to their own bed. */
   reach: 14,
 };

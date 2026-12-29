@@ -147,6 +147,10 @@
   font-size: 27px;
   color: var(--gold);
 }
+.float--sleep {
+  font-size: 24px;
+  animation-duration: 2.2s;
+}
 .fly {
   position: absolute;
   width: 40px;

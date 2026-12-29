@@ -62,6 +62,7 @@ export class Figure {
     const { position, previous, action, gait } = body;
     object.position.x = lerp(previous.x, position.x, frame.alpha);
     object.position.z = lerp(previous.z, position.z, frame.alpha);
+    object.position.y = body.lift;
     object.rotation.y = previous.yaw + angleDelta(previous.yaw, body.yaw) * frame.alpha;
     if (action) {
       if (action !== this.action) this.start(action);

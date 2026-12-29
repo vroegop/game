@@ -12,7 +12,7 @@ import {
   type PieceId,
   type RockKind,
 } from '../data';
-import type { Gate, HomeSim } from './home';
+import { PLAYER, type Gate, type HomeSim } from './home';
 import { stateOf } from '../rules/houses';
 import { HOME_RIVER } from './island';
 import type { Loose } from './loose';
@@ -96,6 +96,10 @@ export class Guide {
         return this.sourceOf(PIECES.wall.cost);
       case 'bed':
         return this.sourceOf(PIECES.bed.cost);
+      case 'sleep': {
+        const bed = this.home.pieces.bedOf(PLAYER);
+        return bed ? { type: 'piece', piece: bed } : null;
+      }
       case 'helper':
         return this.sourceOf(PIECES[this.wantedForHouse()].cost);
       case 'plant':

@@ -7,6 +7,7 @@ export const GOALS = [
   { id: 'chest', icon: 'chest', text: 'Build a chest' },
   { id: 'room', icon: 'house', text: 'Build walls and a doorway' },
   { id: 'bed', icon: 'bed', text: 'Put your bed inside' },
+  { id: 'sleep', icon: 'bed', text: 'Sleep in your bed' },
   { id: 'gate', icon: 'gate', text: 'Repair the old gate' },
   { id: 'wave', of: 2, icon: 'sabre', text: 'Beat wave 2 in the Wildlands' },
   { id: 'helper', icon: 'house', text: "Build a helper's house" },

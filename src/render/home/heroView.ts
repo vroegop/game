@@ -4,6 +4,7 @@ import { hitsNeeded } from '../../core/home/plants';
 import { goods } from '../craft/goods';
 import { dial } from '../craft/marks';
 import { tool } from '../craft/tools';
+import { snore } from './snore';
 import { Figure } from '../engine/figure';
 import { frame, now, smooth } from '../engine/frame';
 import { bake, build, isSolidMesh } from '../engine/geometry';
@@ -43,6 +44,8 @@ export class HeroView implements View {
 
   update(): void {
     const { home } = this.stage.game;
+    if (home.night.now === 'bed') snore(this.stage, home.hero);
+    this.pack.visible = !home.night.now;
     this.takeInHand();
     this.figure.update();
     this.carry();
@@ -67,7 +70,7 @@ export class HeroView implements View {
   }
   private takeInHand(): void {
     const { home, player } = this.stage.game;
-    const { holding } = home;
+    const holding = home.night.now ? null : home.holding;
     const tier = holding && holding !== 'hammer' && holding !== 'flint' ? player.gear[holding] : 1;
     const key = holding ? `${holding}${tier}` : '';
     if (key === this.held) return;

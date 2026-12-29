@@ -1,0 +1,140 @@
+import { ENERGY, FURNISHINGS, MORNING } from '../data';
+import { distance, type Vec2 } from '../math';
+import { inRoom } from '../rules/grid';
+import type { Body } from '../sim/body';
+import { PLAYER, type HomeSim } from './home';
+import { CAMP } from './island';
+
+/** Height of a mattress, and how far from the middle of the bed someone's feet are. */
+const BED_HEIGHT = 0.42;
+const TO_FOOT_END = 0.5;
+
+/** Someone goes to bed, with the head on the pillow. */
+export function lieDown(body: Body, bed: Vec2 & { turn: number }): void {
+  const heading = (bed.turn * Math.PI) / 2;
+  body.place(bed, heading);
+  body.advance(TO_FOOT_END);
+  body.place(body.position);
+  body.lift = BED_HEIGHT;
+  body.perform('lieDown', { speed: 2.4, onDone: () => body.move('lie') });
+}
+
+/** The hero in bed, or sitting by the fire. Nothing else can be done until it is over. */
+export class Night {
+  /** What the hero is doing. */
+  now: 'bed' | 'fire' | null = null;
+  private time = 0;
+  private readonly home: HomeSim;
+
+  constructor(home: HomeSim) {
+    this.home = home;
+  }
+
+  private get length(): number {
+    return this.now === 'bed' ? ENERGY.nightSeconds : ENERGY.restSeconds;
+  }
+
+  /** Kinds of furniture in the player's own house. Each one makes the day longer. */
+  get furnishings(): number {
+    const { pieces } = this.home;
+    const bed = pieces.bedOf(PLAYER);
+    const room = bed && pieces.rooms.find((r) => inRoom(r, bed));
+    if (!room) return 0;
+    return FURNISHINGS.filter((id) => pieces.list.some((p) => p.id === id && inRoom(room, p))).length;
+  }
+  readonly mostFurnishings = FURNISHINGS.length;
+  get fullDay(): number {
+    return ENERGY.day + this.furnishings * ENERGY.perFurnishing;
+  }
+
+  /** Whether the hero can go to bed here and now. */
+  get canSleep(): boolean {
+    const { home } = this;
+    const { energy } = home.player;
+    const bed = home.pieces.bedOf(PLAYER);
+    return (
+      !!bed &&
+      home.isHoused &&
+      distance(bed, home.hero.position) < 2.4 &&
+      energy.left <= energy.full - ENERGY.sleepAfter
+    );
+  }
+  get canRest(): boolean {
+    const { hero, player } = this.home;
+    const { left, fireGives } = player.energy;
+    return distance(CAMP, hero.position) < 2.8 && left < fireGives - ENERGY.sleepAfter;
+  }
+
+  sleep(): void {
+    const { home } = this;
+    const bed = home.pieces.bedOf(PLAYER)!;
+    this.begin('bed');
+    home.player.energy.startRest(this.fullDay);
+    lieDown(home.hero, bed);
+    for (const helper of home.helpers) helper.sleep(true);
+    home.events.emit('fellAsleep', undefined);
+  }
+  restByFire(): void {
+    const { home } = this;
+    const { hero } = home;
+    this.begin('fire');
+    home.player.energy.startRest(home.player.energy.fireGives);
+    hero.look(CAMP);
+    hero.perform('sitDown', { onDone: () => hero.move('sit') });
+    home.events.emit('satDown', undefined);
+  }
+
+  /** Returns false when the hero is awake. */
+  step(dt: number): boolean {
+    if (!this.now) return false;
+    this.time += dt;
+    this.home.player.energy.resting(Math.min(1, this.time / this.length));
+    if (this.time >= this.length) this.wake();
+    return true;
+  }
+
+  private begin(what: 'bed' | 'fire'): void {
+    this.now = what;
+    this.time = 0;
+    this.home.events.emit('changed', undefined);
+  }
+  private wake(): void {
+    const { home } = this;
+    const { hero, player, events } = home;
+    const { energy } = player;
+    const slept = this.now === 'bed';
+    this.now = null;
+    hero.stop();
+    hero.move('idle');
+    if (!slept) {
+      energy.endRest();
+      hero.perform('sitUp', { speed: 1.3 });
+      events.emit('changed', undefined);
+      return;
+    }
+    energy.full = this.fullDay;
+    energy.endRest();
+    energy.nights += 1;
+    hero.lift = 0;
+    hero.place(home.freeSpot(hero.position), hero.heading);
+    hero.perform('cheer', { speed: 1.2 });
+    for (const helper of home.helpers) helper.wake();
+    const washedUp = this.washUp();
+    const { brought } = home;
+    home.brought = 0;
+    player.reach('sleep');
+    events.emit('morning', { day: energy.nights + 1, brought, washedUp, furnishings: this.furnishings });
+  }
+
+  /** The river leaves driftwood, and nuggets of metals that the player has mined before. */
+  private washUp(): number {
+    const { home } = this;
+    const { gear, goals } = home.player;
+    if (!goals.reached('chest')) return 0;
+    const nuggets = gear.pick > 1 ? (['ore', 'iron'] as const) : (['ore'] as const);
+    let n = 0;
+    for (let i = 0; i < MORNING.driftwood; i++) n += home.washUp('wood', MORNING.most);
+    for (let i = 0; i < MORNING.nuggets; i++) n += home.washUp(home.rng.pick(nuggets), MORNING.most);
+    return n;
+  }
+}

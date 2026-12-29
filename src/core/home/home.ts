@@ -60,6 +60,7 @@ import {
   WALKABLE,
 } from './island';
 import { stepLoose, type Loose } from './loose';
+import { Night } from './night';
 import { Pieces, type Piece } from './pieces';
 import { settle } from './settle';
 import { isOwn, Plants, type Plant, type PlantsState, type Sapling, type Target, type Tree } from './plants';
@@ -73,6 +74,8 @@ export interface HomeState extends PlantsState {
   helpers: number;
   /** Logs that helpers gathered but did not bring in yet. */
   logsWaiting: number;
+  /** Wood that helpers brought in since the morning. */
+  brought: number;
 }
 export const newHome = (): HomeState => ({
   felled: [],
@@ -83,6 +86,7 @@ export const newHome = (): HomeState => ({
   loose: [{ what: 'flint', ...FIRST_FLINT }],
   helpers: 0,
   logsWaiting: 0,
+  brought: 0,
 });
 
 export interface Gate extends Vec2 {
@@ -92,7 +96,7 @@ export interface Gate extends Vec2 {
 
 /** What the button beside the thumb does right now. */
 export interface Offer {
-  id: 'make' | 'enter' | 'rush' | 'forge' | 'store' | 'grow' | 'fell' | 'clear';
+  id: 'make' | 'sleep' | 'rest' | 'enter' | 'rush' | 'forge' | 'store' | 'grow' | 'fell' | 'clear';
   label: string;
   cost?: Goods;
   gems?: number;
@@ -101,7 +105,7 @@ export interface Offer {
   run: () => void;
 }
 /** At these the hero waits for the player instead of wandering off to a tree. */
-const WAITS_AT: readonly Offer['id'][] = ['enter', 'rush', 'forge', 'grow'];
+const WAITS_AT: readonly Offer['id'][] = ['sleep', 'rest', 'enter', 'rush', 'forge', 'grow'];
 
 export interface AwayReport {
   logs: number;
@@ -143,6 +147,8 @@ export class HomeSim {
   readonly gate: Gate;
   readonly builder: Builder;
   readonly guide: Guide;
+  readonly night: Night;
+  brought: number;
 
   /** From the thumb stick: where to walk, and how fast (0 to 1). */
   readonly input = { heading: 0, amount: 0 };
@@ -195,14 +201,17 @@ export class HomeSim {
     this.pieces = new Pieces(state.pieces);
     this.gate = { x: GATE.x, z: GATE.z, left: { ...state.gate }, open: total(state.gate) === 0 };
     this.logsWaiting = state.logsWaiting;
+    this.brought = state.brought;
     for (const l of state.loose) this.lay(l.what, l);
     this.builder = new Builder(this);
     this.guide = new Guide(this);
+    this.night = new Night(this);
     settle(this);
     this.hero.place(this.freeSpot(START));
     for (let i = 0; i < state.helpers; i++) this.helpers.push(new Helper(this, i));
     this.shareBeds();
     this.housed = this.isHoused;
+    this.player.energy.full = Math.max(this.night.fullDay, this.player.energy.left);
     this.takeTool('axe');
   }
 
@@ -214,6 +223,7 @@ export class HomeSim {
       loose: this.loose.filter((l) => l.taken === null).map(({ what, x, z }) => ({ what, x, z })),
       helpers: this.helpers.length,
       logsWaiting: this.logsWaiting,
+      brought: this.brought,
     };
   }
 
@@ -224,6 +234,13 @@ export class HomeSim {
     this.time += dt;
     hero.begin();
     this.pass(dt);
+    if (this.night.step(dt)) {
+      this.walking = 0;
+      hero.step(dt);
+      for (const helper of this.helpers) helper.step(dt);
+      return this.updateOffer();
+    }
+    if (this.controllable) this.tire(dt);
 
     const amount = this.controllable && this.still > -2 ? this.input.amount : 0;
     this.walking = amount;
@@ -247,6 +264,13 @@ export class HomeSim {
     this.updateOffer();
   }
 
+  private tire(dt: number): void {
+    const { energy } = this.player;
+    const before = energy.stage;
+    energy.use(dt);
+    if (energy.stage !== before) this.events.emit('tired', { stage: energy.stage });
+  }
+
   /** What goes on by itself, also while the player is in the Wildlands. */
   pass(dt: number): void {
     for (const p of this.pieces.furnaces) {
@@ -260,7 +284,7 @@ export class HomeSim {
       this.growUp(sapling);
     }
     const gatherers = this.gatherers;
-    if (gatherers && !helpersRest(this.player.stock)) {
+    if (gatherers && !this.helpersSleep && !helpersRest(this.player.stock)) {
       const logs = logsGathered(gatherers, this.player.levels, dt);
       this.logsWaiting = Math.min(HELPER.mostWaiting, this.logsWaiting + logs);
     }
@@ -281,7 +305,7 @@ export class HomeSim {
       sapling.left -= seconds;
       if (this.growUp(sapling)) trees += 1;
     }
-    this.logsWaiting += logsGathered(this.gatherers, this.player.levels, seconds);
+    this.logsWaiting += logsGathered(this.gatherers, this.player.levels, seconds) * HELPER.awayPace;
     const logs = this.collectLogs();
     this.logsWaiting = Math.min(HELPER.mostWaiting, this.logsWaiting);
     return { logs, bars: stock.count('bar') + stock.count('ironbar') - barsBefore, trees };
@@ -300,7 +324,7 @@ export class HomeSim {
   // ---------- The ground ----------
 
   private get controllable(): boolean {
-    return this.playing && !this.builder.active && !this.sheetOpen;
+    return this.playing && !this.builder.active && !this.sheetOpen && !this.night.now;
   }
 
   /** Everything round that stands in the way. */
@@ -625,10 +649,11 @@ export class HomeSim {
     this.cooldown.flint -= dt;
     if (this.cooldown.flint > 0) return;
     this.cooldown.flint = 3;
-    if (stock.count('flint') < toolsToMake && !this.lying('flint')) this.washUpFlint();
+    if (stock.count('flint') < toolsToMake) this.washUp('flint', 1);
   }
-  /** Flint lies on a bank, not too far from the hero. */
-  private washUpFlint(): void {
+  /** Something lies on a bank, not too far from the hero. Returns how many, 0 when there are `most` already. */
+  washUp(what: GoodId, most: number): number {
+    if (this.loose.filter((l) => l.what === what && !l.own).length >= most) return 0;
     const { hero, rng } = this;
     for (let tries = 0; tries < 60; tries++) {
       const point = rng.pick(HOME_RIVER.points);
@@ -641,8 +666,11 @@ export class HomeSim {
         this.plants.list.every((p) => distance(p, at) >= p.r + 0.6) &&
         CAMP_OBSTACLES.every((o) => distance(o, at) >= o.r + 0.5) &&
         this.pieces.list.every((p) => distance(p, at) >= 1.2);
-      if (clear) return this.lay('flint', at);
+      if (!clear) continue;
+      this.lay(what, at);
+      return 1;
     }
+    return 0;
   }
 
   // ---------- The gate ----------
@@ -816,6 +844,10 @@ export class HomeSim {
       this.timers.after(0.5, () => events.emit('helperMovedIn', { helper }));
     }
   }
+  /** Helpers are awake for as long as the player is. */
+  get helpersSleep(): boolean {
+    return this.night.now === 'bed' || this.player.energy.exhausted;
+  }
   /** Helpers who have trees to gather beneath. */
   private get gatherers(): number {
     return this.helpers.filter((helper) => helper.trees.length).length;
@@ -831,6 +863,7 @@ export class HomeSim {
     let logs = 0;
     while (logs < waiting && !helpersRest(stock) && stock.receive('wood')) logs += 1;
     this.logsWaiting -= waiting;
+    this.brought += logs;
     return logs;
   }
 
@@ -901,6 +934,10 @@ export class HomeSim {
       const run = () => this.events.emit('gateEntered', undefined);
       return { id: 'enter', label: 'Enter the Wildlands', ready: true, run };
     }
+    if (this.night.canSleep)
+      return { id: 'sleep', label: 'Sleep', ready: true, run: () => this.night.sleep() };
+    if (this.night.canRest)
+      return { id: 'rest', label: 'Rest by the fire', ready: true, run: () => this.night.restByFire() };
     const near = (p: Vec2) => distance(p, hero.position);
     const stations: (Piece | Plant)[] = (['furnace', 'anvil', 'chest'] as const)
       .map((id) => this.pieces.nearest(id, hero.position))

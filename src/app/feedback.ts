@@ -1,7 +1,7 @@
 import type { PictureId } from '../assets/pictures';
 import {
-  DAY,
   GOODS,
+  ENERGY,
   SKILLS,
   TIERS,
   FORGE,
@@ -39,6 +39,8 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   gateFed: ['thud', 'light'],
   gateOpened: ['portal', 'success'],
   gateEntered: ['portal', 'medium'],
+  fellAsleep: ['lullaby'],
+  morning: ['morning', 'light'],
   goalDone: ['perfect'],
   levelUp: ['level', 'success'],
   boostTaken: ['level'],
@@ -148,6 +150,21 @@ function connectHome(events: Emitter<GameEvents>): void {
   events.on('playerMovedIn', () =>
     proud('bed', 'Your own house', 'A second one, with a bed, brings a helper'),
   );
+  events.on('tired', ({ stage }) => {
+    const { home } = useGame.getState().game;
+    const where = home.isHoused ? 'Your bed is waiting' : 'Rest by the fire, or build a house with a bed';
+    if (stage === 1) say('Getting sleepy', where, { picture: 'bed' });
+    if (stage === ENERGY.steps)
+      say('Worn out', 'You work at half speed until you sleep', { bad: true, picture: 'bed' });
+  });
+  events.on('morning', ({ day, brought, washedUp, furnishings }) => {
+    const news = [
+      brought && `Your helpers brought ${brought} wood.`,
+      washedUp && 'The river left something on its banks.',
+      day > 1 && !furnishings && 'Furniture in your house makes your days longer.',
+    ].filter(Boolean);
+    cheer('bed', `Day ${day}`, news.slice(0, 2).join(' ') || 'You feel fresh again');
+  });
   events.on('helperLost', ({ helper }) =>
     say(`${helper.name} finds no branches`, 'Plant trees close to the house', { bad: true, picture: 'seed' }),
   );
@@ -206,6 +223,6 @@ function connectWild(events: Emitter<GameEvents>): void {
 
 /** Whether crickets sing instead of birds. */
 export const isNight = () => {
-  const hour = (useGame.getState().game.player.clock / DAY) % 1;
+  const { hour } = useGame.getState().game.player.energy;
   return hour > 0.7 && hour < 0.95;
 };

@@ -103,6 +103,12 @@ const CUES = {
     [523, 659, 784, 1047].forEach((f, i) =>
       s.tone(f, 0.32, { type: 'triangle', gain: 0.22, delay: i * 0.08 }),
     ),
+  lullaby: (s) =>
+    [659, 523, 440, 330].forEach((f, i) => s.tone(f, 1.1, { gain: 0.14, delay: i * 0.42, attack: 0.05 })),
+  morning: (s) =>
+    [523, 659, 784, 1047, 784].forEach((f, i) =>
+      s.tone(f, 0.45, { type: 'triangle', gain: 0.16, delay: i * 0.16, attack: 0.02 }),
+    ),
   fanfare: (s) => {
     [392, 523, 659, 784].forEach((f, i) => s.tone(f, 0.22, { type: 'triangle', gain: 0.2, delay: i * 0.12 }));
     for (const f of [1047, 784, 659]) s.tone(f, 0.9, { type: 'triangle', gain: 0.2, delay: 0.52 });

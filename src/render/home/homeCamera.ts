@@ -1,7 +1,6 @@
 import { Vector3 } from 'three';
 import type { GroundPointer } from '../../app/controls';
 import { CAMP } from '../../core/home/island';
-import { DAY } from '../../core/data';
 import { distance, type Vec2 } from '../../core/math';
 import { calm, ease, frame, smooth } from '../engine/frame';
 import type { Stage, View } from '../engine/stage';
@@ -90,11 +89,13 @@ export class HomeCamera implements View, GroundPointer {
       const [far, ahead] = builder.helperBed ? [76, 5.2] : [50, 3.4];
       Object.assign(goal, this.ghost.at, { yaw: HOME_YAW, tilt: 0.98, far: far * wide, up: 0, ahead });
     } else {
+      const { now } = stage.game.home.night;
       goal.x = hero.previous.x + (hero.position.x - hero.previous.x) * frame.alpha;
       goal.z = hero.previous.z + (hero.position.z - hero.previous.z) * frame.alpha;
       goal.yaw = HOME_YAW;
       goal.tilt = 0.82;
-      goal.far = 53 * wide;
+      // Closer while the hero sleeps.
+      goal.far = (now === 'bed' ? 34 : now ? 42 : 53) * wide;
       goal.up = 0.6;
       goal.ahead = 0;
     }
@@ -102,7 +103,7 @@ export class HomeCamera implements View, GroundPointer {
 
   private light(): void {
     const { stage, view } = this;
-    const hour = (stage.game.player.clock / DAY) % 1;
+    const { hour } = stage.game.player.energy;
     this.evening = stage.game.home.playing ? Math.max(0, this.evening - frame.delta / 2.4) : 1;
     // From the evening back to daylight without passing through the night.
     const k = ease.inOut(this.evening);

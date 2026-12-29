@@ -59,6 +59,7 @@ overshoots a little and settles fast.
 | Shared animation file per rig                         | All 53 medium characters use the same skeleton, so a clip ships once.                                                    |
 | Tools turn half a circle in the hand                  | In every KayKit swing the +x side of the item hits, and KayKit's own axes have their edge at -x.                         |
 | Helpers find paths on a grid                          | Straight walking got them stuck in houses. A helper that is locked in anyway is set free.                                |
+| Energy is the time of day                             | The light shows how tired the player is without another bar, and only play at home uses it.                              |
 | Lambert instead of PBR materials                      | KayKit surfaces are matte, so it looks the same and costs less.                                                          |
 | Resolution adapts to frame time                       | Holds the frame rate on slow phones without a device list.                                                               |
 | Capacitor Preferences for saves                       | Android may clear WebView storage. A large world will need a file or database behind `KeyValueStorage`.                  |

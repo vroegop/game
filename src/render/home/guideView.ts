@@ -64,7 +64,7 @@ export class GuideView implements View {
 
     const { questOpen } = useGame.getState();
     const wanted = player.goals.index < GUIDED_GOALS || questOpen;
-    const free = home.playing && !home.builder.active && !home.sheetOpen && !home.offer;
+    const free = home.playing && !home.builder.active && !home.sheetOpen && !home.offer && !home.night.now;
     const landmark = wanted && free ? home.guide.landmark() : null;
     const working = landmark?.type === 'plant' && landmark.plant === home.target;
     arrow.visible = false;

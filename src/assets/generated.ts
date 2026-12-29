@@ -30,7 +30,7 @@ export type RigId = keyof typeof rigUrls;
 export type KitId = keyof typeof kitUrls;
 
 export interface RigClips {
-  medium: 'idle' | 'walk' | 'run' | 'chopping' | 'pickaxing' | 'hammering' | 'pickUp' | 'interact' | 'hit' | 'cheer' | 'wave' | 'sliceDiagonal' | 'sliceHorizontal' | 'chopAttack' | 'slam' | 'skeletonIdle' | 'skeletonWalk' | 'skeletonRise' | 'skeletonFall';
+  medium: 'idle' | 'walk' | 'run' | 'chopping' | 'pickaxing' | 'hammering' | 'pickUp' | 'interact' | 'hit' | 'cheer' | 'lieDown' | 'lie' | 'getUp' | 'sitDown' | 'sit' | 'sitUp' | 'wave' | 'sliceDiagonal' | 'sliceHorizontal' | 'chopAttack' | 'slam' | 'skeletonIdle' | 'skeletonWalk' | 'skeletonRise' | 'skeletonFall';
 }
 
 export interface KitItems {

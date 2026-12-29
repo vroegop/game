@@ -372,9 +372,108 @@ describe('helpers', () => {
         { id: 'furnace', ...snap('thing', 1, 1, 0), furnace: { queue: ['ore'], left: 8, out: [] } },
       ];
     });
-    expect(game.away(36 * 5)).toEqual({ logs: 10, bars: 1, trees: 1 });
+    expect(game.away(36 * 5)).toEqual({ logs: 5, bars: 1, trees: 1 });
     game.away(1e6);
     expect(game.player.stock.count('wood')).toBe(16);
+  });
+});
+
+describe('energy', () => {
+  const HOUSED = (left: number, more: [PieceId, number, number][] = []) => {
+    return (s: GameState) => {
+      withTools(s);
+      s.player.energy.left = left;
+      s.player.stock.hasChest = true;
+      s.player.goals.index = 7;
+      const pieces: [PieceId, number, number, number][] = [...house, ['bed', -3, -3, 0]];
+      s.home.pieces = [...pieces, ...more.map(([id, x, z]) => [id, x, z, 0] as const)].map(
+        ([id, x, z, turn]) => ({ id, owner: 0, ...snap(PIECES[id].kind, x, z, turn) }),
+      );
+    };
+  };
+
+  it('is used up by playing at home, and not in a menu or while building', () => {
+    const { game, home, run } = start();
+    const { energy } = game.player;
+    run(10);
+    expect(energy.left).toBeCloseTo(590, 0);
+    home.sheetOpen = true;
+    run(10);
+    home.sheetOpen = false;
+    home.openBuilder();
+    run(10);
+    expect(energy.left).toBeCloseTo(590, 0);
+  });
+
+  it('comes back in the own bed, and the morning brings something to the river', () => {
+    const { game, home, run, count } = start(HOUSED(20, [['table', -1, -3]]));
+    const { energy, goals } = game.player;
+    const morning = count('morning');
+    expect(energy.pace).toBeLessThan(1);
+    expect(goals.current.id).toBe('sleep');
+    home.hero.place({ x: -2, z: -1.4 });
+    run(0.1);
+    expect(home.offer).toMatchObject({ id: 'sleep' });
+    home.accept();
+    run(3);
+    expect(home.offer).toBeNull();
+    expect(home.hero.lift).toBeGreaterThan(0);
+    run(6);
+    // One kind of furniture makes the next day longer.
+    expect(energy.left).toBeGreaterThan(625);
+    expect(energy.pace).toBe(1);
+    expect(home.hero.lift).toBe(0);
+    expect(morning).toMatchObject([{ day: 2, furnishings: 1, washedUp: 6 }]);
+    const lying = home.loose.map((l) => l.what);
+    expect(lying).toContain('wood');
+    expect(lying).toContain('ore');
+    expect(lying).not.toContain('iron');
+    expect(home.loose.every((l) => HOME_RIVER.deep.every((d) => distance(d, l) > d.r))).toBe(true);
+    run(4);
+    expect(goals.current.id).toBe('gate');
+  });
+
+  it('comes back halfway by the fire', () => {
+    const { game, home, run } = start((s) => {
+      s.player.energy.left = 100;
+    });
+    home.hero.place({ x: CAMP.x + 1.8, z: CAMP.z });
+    run(0.1);
+    expect(home.offer).toMatchObject({ id: 'rest' });
+    home.accept();
+    run(6);
+    expect(game.player.energy.left).toBeGreaterThan(290);
+    expect(game.player.energy.nights).toBe(0);
+    expect(home.offer).toBeNull();
+  });
+
+  it('sends the helpers to bed too, and wakes them in the morning', () => {
+    const { game, home, run } = start((s) => {
+      HOUSED(30)(s);
+      s.home.helpers = 1;
+      for (const [id, x, z, turn] of house)
+        s.home.pieces.push({ id, owner: 0, ...snap(PIECES[id].kind, x + 6, z, turn) });
+      s.home.pieces.push({ id: 'bed', owner: 1, ...snap('thing', 3, -3, 0) });
+    });
+    const helper = home.helpers[0]!;
+    run(25);
+    expect(helper.asleep).toBe(false);
+    // Worn out: they walk home, and nothing is gathered any more.
+    run(45);
+    expect(game.player.energy.exhausted).toBe(true);
+    expect(helper.asleep).toBe(true);
+    expect(distance(helper.body.position, helper.bed)).toBeLessThan(0.6);
+    const wood = game.player.stock.count('wood');
+    run(40);
+    expect(game.player.stock.count('wood')).toBe(wood);
+
+    home.hero.place({ x: -2, z: -1.4 });
+    run(0.1);
+    home.accept();
+    run(9);
+    expect(helper.asleep).toBe(false);
+    run(20);
+    expect(distance(helper.body.position, helper.bed)).toBeGreaterThan(1.5);
   });
 });
 

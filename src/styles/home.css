@@ -60,6 +60,35 @@
   animation: halo 0.7s 0.15s ease-out both;
 }
 
+/* The day, under the goal: a ring that empties, and turns orange in the evening. */
+.sun {
+  position: absolute;
+  top: calc(var(--top) + 54px);
+  left: var(--side);
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 44px;
+  color: var(--gold);
+}
+.sun .round {
+  width: 36px;
+  height: 36px;
+}
+.sun .icon {
+  width: 20px;
+  height: 20px;
+}
+.sun--tired {
+  color: var(--warn);
+}
+.sun--tired .ring__part {
+  stroke: var(--coral);
+}
+.sun--tired .round {
+  animation: breathe 2.2s ease-in-out infinite;
+}
+
 .bag-place {
   position: absolute;
   top: var(--top);
