@@ -3,6 +3,8 @@ export const SKILLS = {
   mining: { name: 'Mining', gives: 'Mine faster' },
   smithing: { name: 'Smithing', gives: 'Helpers work faster' },
   building: { name: 'Building', gives: 'Helpers work faster' },
+  fishing: { name: 'Fishing', gives: 'Fish bite sooner' },
+  cooking: { name: 'Cooking', gives: 'Better meals, and more a day' },
   combat: { name: 'Combat', gives: 'Hit harder, more hearts' },
 } as const;
 export type SkillId = keyof typeof SKILLS;
@@ -22,6 +24,7 @@ export const XP = {
   room: 40,
   storage: 20,
   plant: 10,
+  fish: 40,
   kill: 10,
   boss: 60,
 };

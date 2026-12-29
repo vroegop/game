@@ -76,6 +76,8 @@ function subject(models: Models, id: PictureId): readonly [Object3D, Direction] 
       return [models.make('hammer'), USUAL];
     case 'sabre':
       return [models.make('sabre'), USUAL];
+    case 'rod':
+      return [tilted(models.make('rod')), [1.5, 0.3, 0.2]];
     case 'shieldLong':
       return [models.make('shieldLong'), USUAL];
     case 'gem':
@@ -87,6 +89,7 @@ function subject(models: Models, id: PictureId): readonly [Object3D, Direction] 
     case 'fence':
       return [build(timber(id)), FLAT];
   }
+  if (id === 'fish' || id === 'grilled') return [goods(models, id), [0.3, 1.4, 1.2]];
   if ((GOOD_IDS as string[]).includes(id)) return [goods(models, id as GoodId), USUAL];
   if ((PIECE_IDS as string[]).includes(id)) return [build(pieceLook(models, id as PieceId).parts), USUAL];
   throw new Error(`No model for picture ${id}`);

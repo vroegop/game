@@ -431,3 +431,46 @@
   height: 18px;
   color: var(--mint-dark);
 }
+
+/* The campfire */
+.kitchen__note {
+  margin-bottom: 12px;
+}
+.dishes {
+  display: grid;
+  gap: 8px;
+}
+.dish {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 80px;
+  padding: 8px 12px;
+  border-radius: 20px;
+  background: var(--card);
+}
+.dish > img {
+  flex: none;
+  width: 64px;
+  height: 64px;
+}
+.dish > span {
+  flex: 1;
+  min-width: 0;
+}
+.dish b {
+  display: block;
+  font: 400 19px/1.15 var(--font-display);
+}
+.dish small {
+  font-size: 14px;
+  line-height: 1.25;
+  color: var(--muted);
+}
+.dish--locked > img {
+  opacity: 0.45;
+  filter: grayscale(1);
+}
+.kitchen__rest {
+  margin-top: 14px;
+}

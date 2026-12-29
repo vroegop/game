@@ -22,6 +22,10 @@ function spotOf(landmark: Landmark): { x: number; z: number; height: number; sma
       return { x: landmark.loose.x, z: landmark.loose.z, height: 1.2, small: true };
     case 'piece':
       return { x: landmark.piece.x, z: landmark.piece.z, height: 3.4, small: false };
+    case 'water':
+      return { ...landmark.at, height: 1.1, small: true };
+    case 'fire':
+      return { ...landmark.at, height: 2, small: true };
     case 'gate':
       return { x: landmark.gate.x, z: landmark.gate.z, height: 5.2, small: false };
   }
@@ -35,6 +39,10 @@ function pictureOf(landmark: Landmark): PictureId {
       return landmark.loose.what;
     case 'piece':
       return landmark.piece.id;
+    case 'water':
+      return 'fish';
+    case 'fire':
+      return 'grilled';
     case 'gate':
       return 'gate';
   }

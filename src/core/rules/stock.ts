@@ -1,4 +1,4 @@
-import { entries, GOOD_IDS, STORAGE, total, UPGRADE_GEMS, type GoodId, type Goods } from '../data';
+import { entries, GOOD_IDS, isMeal, STORAGE, total, UPGRADE_GEMS, type GoodId, type Goods } from '../data';
 
 export interface StockState {
   pack: Goods;
@@ -126,11 +126,11 @@ export class Stock {
     return true;
   }
 
-  /** The price for more room, or null without a chest and at the last step. */
+  /** The price for more room, or null without a chest and at the last step. Meals always have enough. */
   nextUpgrade(good: GoodId): Upgrade | null {
     const gems = UPGRADE_GEMS[this.upgrades[good] ?? 0];
     const limit = STORAGE[this.level(good) + 1];
-    if (!this.hasChest || !gems || !limit) return null;
+    if (!this.hasChest || !gems || !limit || isMeal(good)) return null;
     return { cost: { [good]: this.limit(good) }, gems, limit };
   }
   canUpgrade(good: GoodId): boolean {

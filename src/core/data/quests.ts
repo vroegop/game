@@ -18,14 +18,18 @@ export type DeedId =
   | 'upgrade'
   | 'helper'
   | 'furnish'
+  | 'fish'
+  | 'eat'
+  | 'cooking'
   | 'wave';
 /** For these the highest number counts, and not the sum. */
-export const BEST_DEEDS: readonly DeedId[] = ['wave', 'helper', 'furnish'];
+export const BEST_DEEDS: readonly DeedId[] = ['wave', 'helper', 'furnish', 'cooking'];
 
 export const QUEST_GROUPS = {
   start: 'The first day',
   home: 'Home',
   craft: 'Craft',
+  river: 'River and kitchen',
   wild: 'Wildlands',
 } as const;
 export type QuestGroup = keyof typeof QUEST_GROUPS;
@@ -162,6 +166,36 @@ export const QUESTS = {
     hint: 'Build an anvil and choose what to make',
     deed: 'forge',
     gems: 5,
+  },
+  fish: {
+    group: 'river',
+    after: 'sleep',
+    icon: 'fish',
+    text: 'Catch three fish',
+    hint: 'Make a rod where the river ripples',
+    deed: 'fish',
+    of: 3,
+    gems: 3,
+  },
+  meal: {
+    group: 'river',
+    after: 'fish',
+    icon: 'grilled',
+    text: 'Cook a fish and eat it',
+    hint: 'Grill it at the campfire',
+    deed: 'eat',
+    gems: 3,
+    gives: 'Extra energy',
+  },
+  chef: {
+    group: 'river',
+    after: 'meal',
+    icon: 'stew',
+    text: 'Reach cooking level 10',
+    hint: 'Everything you cook helps',
+    deed: 'cooking',
+    of: 10,
+    gives: 'Fish stew',
   },
   furnish: {
     group: 'home',

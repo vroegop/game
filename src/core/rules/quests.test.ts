@@ -20,7 +20,7 @@ describe('Quests', () => {
     }
     expect(quests.firstDay).toBe(false);
     expect(quests.pinned).toBe('helper');
-    expect(new Set(quests.open.map((id) => questInfo(id).group)).size).toBe(3);
+    expect(new Set(quests.open.map((id) => questInfo(id).group)).size).toBe(4);
   });
 
   it('count what was done before they opened', () => {

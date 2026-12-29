@@ -7,6 +7,10 @@ export const GOODS = {
   iron: { name: 'Iron ore' },
   ironbar: { name: 'Iron bar' },
   flint: { name: 'Flint' },
+  fish: { name: 'Fish' },
+  grilled: { name: 'Grilled fish' },
+  stew: { name: 'Fish stew' },
+  feast: { name: 'Feast' },
 } as const;
 
 export type GoodId = keyof typeof GOODS;

@@ -6,8 +6,10 @@ export interface EnergyState {
   left: number;
   /** Nights slept. */
   nights: number;
+  /** Eaten since the last night. */
+  meals: number;
 }
-export const newEnergy = (): EnergyState => ({ left: ENERGY.day, nights: 0 });
+export const newEnergy = (): EnergyState => ({ left: ENERGY.day, nights: 0, meals: 0 });
 
 /** Where the light turns from day to dusk, and where it is night. Parts of a day, 0 to 1. */
 const DUSK = 0.5;
@@ -17,6 +19,7 @@ const NIGHT = 0.8;
 export class Energy {
   left: number;
   nights: number;
+  meals: number;
   /** How far a rest is, 0 to 1, with the hour it began and how much energy it gives. */
   private rest: { part: number; from: number; to: number } | null = null;
   /** Length of a day, which depends on the furniture. */
@@ -25,13 +28,19 @@ export class Energy {
   constructor(from: EnergyState = newEnergy()) {
     this.left = from.left;
     this.nights = from.nights;
+    this.meals = from.meals;
   }
   save(): EnergyState {
-    return { left: this.left, nights: this.nights };
+    return { left: this.left, nights: this.nights, meals: this.meals };
   }
 
   use(dt: number): void {
     this.left = Math.max(0, this.left - dt);
+  }
+  /** A meal can take the player past a full day. */
+  eat(seconds: number): void {
+    this.left += seconds;
+    this.meals += 1;
   }
   /** 0 is wide awake. Goes up one by one while the player gets tired. */
   get stage(): number {

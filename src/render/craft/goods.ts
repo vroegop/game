@@ -4,6 +4,7 @@ import { Rng } from '../../core/rng';
 import { bake, build, type Part } from '../engine/geometry';
 import { tint, type Models } from '../engine/models';
 import { palette } from '../palette';
+import { fish, grilledFish } from './food';
 import { timber } from './timber';
 
 /** A piece of goods as it lies on the ground. */
@@ -23,6 +24,14 @@ export function goods(models: Models, what: LooseId): Group {
       return models.make('bar');
     case 'ironbar':
       return tint(models.make('bar'), palette.ironBarTint, true);
+    case 'fish':
+      return fish();
+    case 'grilled':
+      return grilledFish();
+    case 'stew':
+      return models.make('stew', 0.85);
+    case 'feast':
+      return models.make('feast', 0.8);
     case 'seed': {
       const seed = build(timber('seed'));
       seed.scale.setScalar(0.75);

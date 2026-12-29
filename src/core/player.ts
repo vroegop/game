@@ -10,6 +10,8 @@ import type { Timers } from './sim/timers';
 export interface PlayerState {
   stock: StockState;
   gear: Gear;
+  /** Has a fishing rod. */
+  rod: boolean;
   xp: Xp;
   energy: EnergyState;
   quests: QuestState;
@@ -17,6 +19,7 @@ export interface PlayerState {
 export const newPlayer = (): PlayerState => ({
   stock: { pack: {}, chest: {}, hasChest: false, upgrades: {}, seeds: 0, gems: 0 },
   gear: { axe: 0, pick: 0, sword: 0, armor: 0 },
+  rod: false,
   xp: noXp(),
   energy: newEnergy(),
   quests: newQuests(),
@@ -26,6 +29,7 @@ export const newPlayer = (): PlayerState => ({
 export class Player {
   readonly stock: Stock;
   readonly gear: Gear;
+  rod: boolean;
   readonly xp: Xp;
   readonly quests: Quests;
   readonly energy: Energy;
@@ -38,6 +42,7 @@ export class Player {
     this.timers = timers;
     this.stock = new Stock(state.stock);
     this.gear = { ...state.gear };
+    this.rod = state.rod;
     this.xp = { ...state.xp };
     this.quests = new Quests(state.quests);
     this.energy = new Energy(state.energy);
@@ -50,6 +55,7 @@ export class Player {
     return {
       stock: this.stock.save(),
       gear: { ...this.gear },
+      rod: this.rod,
       xp: { ...this.xp },
       energy: this.energy.save(),
       quests: this.quests.save(),

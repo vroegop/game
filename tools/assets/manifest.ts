@@ -9,6 +9,8 @@ const WEAPONS = 'KayKit Fantasy Weapons Bits 1.0/Assets/gltf';
 const HALLOWEEN = 'KayKit Halloween Bits 1.0/Assets/gltf';
 const HEXAGON = 'KayKit Medieval Hexagon Pack 1.0.1/Assets/gltf';
 const RESOURCES = 'KayKit Resource Bits 1.0/Assets/gltf';
+const RESTAURANT = 'KayKit Restaurant Bits 1.0/Assets/gltf';
+const WITCH = 'KayKit Mystery Monthly Series 5 (1.1)/5 - November 2024 - Witch/assets/gltf';
 const TOOLS = 'KayKit RPG Tools Bits 1.0/Assets/gltf';
 const FARMERS = 'KayKit Mystery Monthly Series 6 (1.1)/12 - June 2026 - Farmers/characters';
 
@@ -45,6 +47,11 @@ export const rigs = {
       getUp: ['Rig_Medium_Simulation.glb', 'Lie_StandUp'],
       sitDown: ['Rig_Medium_Simulation.glb', 'Sit_Floor_Down'],
       sit: ['Rig_Medium_Simulation.glb', 'Sit_Floor_Idle'],
+      fishCast: ['Rig_Medium_Tools.glb', 'Fishing_Cast'],
+      fishIdle: ['Rig_Medium_Tools.glb', 'Fishing_Idle'],
+      fishStruggle: ['Rig_Medium_Tools.glb', 'Fishing_Struggling'],
+      fishCatch: ['Rig_Medium_Tools.glb', 'Fishing_Catch'],
+      working: ['Rig_Medium_Tools.glb', 'Working_B'],
       sitUp: ['Rig_Medium_Simulation.glb', 'Sit_Floor_StandUp'],
       wave: ['Rig_Medium_Simulation.glb', 'Waving'],
       sliceDiagonal: ['Rig_Medium_CombatMelee.glb', 'Melee_1H_Attack_Slice_Diagonal'],
@@ -87,6 +94,10 @@ export const kits = {
     bar: `${RESOURCES}/Copper_Bar.gltf`,
     gem: `${RESOURCES}/Gem_Large.gltf`,
 
+    stew: `${RESTAURANT}/food_stew.gltf`,
+    feast: `${RESTAURANT}/food_dinner.gltf`,
+    cauldron: `${WITCH}/Cauldron.gltf`,
+
     chest: `${DUNGEON}/chest.gltf`,
     bed: `${DUNGEON}/bed_A_single.gltf`,
     floor: `${DUNGEON}/floor_wood_small.gltf`,
@@ -96,10 +107,13 @@ export const kits = {
     woodstove: 'KayKit Mixed Bag 1/Assets/gltf/woodstove.gltf',
     anvil: `${TOOLS}/anvil.gltf`,
     lantern: `${HALLOWEEN}/post_lantern.gltf`,
+    reeds: `${HEXAGON}/decoration/nature/waterplant_C.gltf`,
     boat: `${HEXAGON}/decoration/props/boat.gltf`,
 
     axe: `${TOOLS}/axe.gltf`,
     pickaxe: `${TOOLS}/pickaxe.gltf`,
+    rod: `${TOOLS}/fishing_rod_base.gltf`,
+    float: `${TOOLS}/fishing_floater.gltf`,
     hammer: `${TOOLS}/hammer.gltf`,
     battleAxe: `${WEAPONS}/axe_B.gltf`,
     sword: `${WEAPONS}/sword_A.gltf`,
@@ -112,3 +126,12 @@ export const kits = {
     gravestone: `${HALLOWEEN}/gravestone.gltf`,
   },
 } satisfies Record<string, Record<string, string>>;
+
+/** Small things with more triangles than anyone can see. The number is the part that is kept. */
+export const simplified: Record<string, number> = {
+  rod: 0.22,
+  float: 0.35,
+  cauldron: 0.3,
+  reeds: 0.5,
+  feast: 0.5,
+};

@@ -4,6 +4,7 @@ import {
   FORGE,
   PIECES,
   ROCKS,
+  ROD_COST,
   SMELT,
   SMELT_ORDER,
   type GoodId,
@@ -13,8 +14,9 @@ import {
   type RockKind,
 } from '../data';
 import { PLAYER, type Gate, type HomeSim } from './home';
+import type { Vec2 } from '../math';
 import { stateOf } from '../rules/houses';
-import { HOME_RIVER } from './island';
+import { CAMP, HOME_RIVER } from './island';
 import type { Loose } from './loose';
 import type { Piece } from './pieces';
 import type { Rock, Tree } from './plants';
@@ -24,7 +26,9 @@ export type Landmark =
   | { type: 'plant'; plant: Tree | Rock }
   | { type: 'loose'; loose: Loose }
   | { type: 'piece'; piece: Piece }
-  | { type: 'gate'; gate: Gate };
+  | { type: 'gate'; gate: Gate }
+  | { type: 'water'; at: Vec2 }
+  | { type: 'fire'; at: Vec2 };
 
 const isRock = (good: GoodId): good is RockKind => good in ROCKS;
 
@@ -82,7 +86,7 @@ export class Guide {
   }
 
   landmark(): Landmark | null {
-    const { player, gate } = this.home;
+    const { player, gate, kitchen } = this.home;
     const { stock, gear } = player;
     switch (player.quests.pinned) {
       case 'flint':
@@ -107,6 +111,13 @@ export class Guide {
       case 'forge':
         if (!this.piece('anvil')) return this.toBuild('anvil');
         return this.sourceOf(FORGE.axe.cost[2]) ?? this.piece('anvil');
+      case 'fish':
+        return this.fish();
+      case 'meal':
+        if (kitchen.best) return null;
+        return kitchen.hasFood ? { type: 'fire', at: CAMP } : this.fish();
+      case 'chef':
+        return kitchen.hasFood ? { type: 'fire', at: CAMP } : this.fish();
       case 'furnish':
         return this.toBuild(this.wantedFurniture());
       case 'upgrade':
@@ -155,6 +166,12 @@ export class Guide {
     return this.sourceOf(needs);
   }
 
+  /** Where to fish, and before that what the rod is made of. */
+  private fish(): Landmark | null {
+    const { player, fishing } = this.home;
+    const at = fishing.next;
+    return (player.rod ? null : this.sourceOf(ROD_COST)) ?? (at && { type: 'water', at });
+  }
   private tree(): Landmark | null {
     const { plants, hero } = this.home;
     const plant = plants.nearest(

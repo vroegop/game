@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useLive } from '../../app/live';
 import { useGame } from '../../app/store';
-import { GOOD_IDS, GOODS, type GoodId } from '../../core/data';
+import { GOOD_IDS, GOODS, isMeal, type GoodId, type MealId } from '../../core/data';
+import { MealsLeft } from './KitchenSheet';
 import type { Stock } from '../../core/rules/stock';
 import { Button } from '../../ui/Button';
 import { Cost } from '../../ui/Cost';
@@ -94,7 +95,7 @@ function Details({ good, stock }: { good: GoodId; stock: Stock }) {
     <div className="picked">
       <p>
         <b>{GOODS[good].name}</b>
-        <small>{about(stock, good)}</small>
+        <small>{isMeal(good) ? <MealsLeft /> : about(stock, good)}</small>
       </p>
       {next && (
         <Button
@@ -107,12 +108,22 @@ function Details({ good, stock }: { good: GoodId; stock: Stock }) {
           <Cost goods={next.cost} gems={next.gems} />
         </Button>
       )}
+      {isMeal(good) && <EatButton meal={good} />}
       {stock.count(good) > 0 && (
         <Button look="sand" cue="back" onClick={() => stock.use(good)}>
           Throw one away
         </Button>
       )}
     </div>
+  );
+}
+function EatButton({ meal }: { meal: MealId }) {
+  const { kitchen } = useGame((s) => s.game.home);
+  const ready = useLive(() => kitchen.canEat(meal));
+  return (
+    <Button cue={null} disabled={!ready} onClick={() => kitchen.eat(meal)}>
+      Eat
+    </Button>
   );
 }
 function about(stock: Stock, good: GoodId): string {

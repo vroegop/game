@@ -1,9 +1,9 @@
-import { Group, type Object3D } from 'three';
+import { Group, type Object3D, Vector3 } from 'three';
 import { entries, GOOD_IDS } from '../../core/data';
 import { hitsNeeded } from '../../core/home/plants';
 import { goods } from '../craft/goods';
 import { dial } from '../craft/marks';
-import { tool } from '../craft/tools';
+import { ROD_TIP, tool } from '../craft/tools';
 import { snore } from './snore';
 import { Figure } from '../engine/figure';
 import { frame, now, smooth } from '../engine/frame';
@@ -13,6 +13,7 @@ import { palette } from '../palette';
 
 /** A higher stack would cover the hero. */
 const MOST_ON_BACK = 10;
+const tip = new Vector3();
 
 /** The hero on the island, with the backpack, the tool in hand and the ring under what they work on. */
 export class HeroView implements View {
@@ -22,6 +23,7 @@ export class HeroView implements View {
   private readonly ring = dial();
   private packed = '';
   private held = '';
+  private item: Group | null = null;
 
   constructor(stage: Stage) {
     this.stage = stage;
@@ -71,12 +73,19 @@ export class HeroView implements View {
   private takeInHand(): void {
     const { home, player } = this.stage.game;
     const holding = home.night.now ? null : home.holding;
-    const tier = holding && holding !== 'hammer' && holding !== 'flint' ? player.gear[holding] : 1;
+    const tier =
+      holding && holding !== 'hammer' && holding !== 'flint' && holding !== 'rod' ? player.gear[holding] : 1;
     const key = holding ? `${holding}${tier}` : '';
     if (key === this.held) return;
     this.held = key;
     const item = holding && holding !== 'armor' ? tool(this.stage.models, holding, tier) : null;
     this.figure.hold('right', item);
+    this.item = item;
+  }
+  /** Where the line leaves the rod. */
+  rodTip(): Vector3 {
+    tip.set(...ROD_TIP);
+    return this.item ? this.item.localToWorld(tip) : tip;
   }
 
   /** What is in the backpack shows on the hero's back. It is merged, so ten logs are one mesh. */

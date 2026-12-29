@@ -10,7 +10,15 @@ import {
 } from '../data';
 
 export type Xp = Record<SkillId, number>;
-export const noXp = (): Xp => ({ woodcutting: 0, mining: 0, smithing: 0, building: 0, combat: 0 });
+export const noXp = (): Xp => ({
+  woodcutting: 0,
+  mining: 0,
+  smithing: 0,
+  building: 0,
+  fishing: 0,
+  cooking: 0,
+  combat: 0,
+});
 
 /** The level for an amount of XP, and how far along the next one is (0 to 1). */
 export function levelOf(xp: number): { level: number; progress: number } {

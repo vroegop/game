@@ -17,7 +17,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -45,8 +45,9 @@ const player = z.object({
     gems: count,
   }),
   gear: z.object({ axe: tier, pick: tier, sword: tier, armor: tier }),
+  rod: z.boolean(),
   xp: z.record(z.enum(SKILL_IDS), amount),
-  energy: z.object({ left: amount, nights: count }),
+  energy: z.object({ left: amount, nights: count, meals: count }),
   quests: z.object({
     counts: z.record(z.string(), count) as unknown as z.ZodMiniType<QuestState['counts']>,
     done: z.array(quest),
@@ -78,6 +79,7 @@ const home = z.object({
   helpers: count,
   logsWaiting: amount,
   brought: count,
+  fish: z.array(count),
 });
 
 const saveSchema = z.object({ settings, player, home });
@@ -119,6 +121,10 @@ export const migrations: Migrations = {
   }),
   6: forGames((save) => {
     goalsToQuests(save as unknown as SaveV6);
+    return save;
+  }),
+  7: forGames((save) => {
+    riverAndKitchen(save as unknown as SaveV7);
     return save;
   }),
 };
@@ -269,4 +275,16 @@ function goalsToQuests({ player, home }: SaveV6): void {
   delete counts.anvil;
   const done = past.map(([quest]) => quest).filter(Boolean);
   player.quests = { counts, done, pinned: now?.[0] || 'beyond' };
+}
+
+/** Until version 7 there were no fish. */
+interface SaveV7 {
+  player: { rod?: boolean; xp: Record<string, number>; energy: { meals?: number } };
+  home: { fish?: number[] };
+}
+function riverAndKitchen({ player, home }: SaveV7): void {
+  player.rod = false;
+  Object.assign(player.xp, { fishing: 0, cooking: 0 });
+  player.energy.meals = 0;
+  home.fish = [5, 5, 5];
 }

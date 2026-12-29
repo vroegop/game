@@ -3,6 +3,7 @@ import { type SheetId, useGame } from '../../app/store';
 import { useLinger } from '../../ui/hooks';
 import { AnvilSheet } from './AnvilSheet';
 import { AwaySheet } from './AwaySheet';
+import { KitchenSheet } from './KitchenSheet';
 import { MenuSheet } from './MenuSheet';
 import { QuestSheet } from './QuestSheet';
 
@@ -14,6 +15,7 @@ const sheets: Record<SheetId, ComponentType<SheetProps>> = {
   menu: MenuSheet,
   quests: QuestSheet,
   anvil: AnvilSheet,
+  kitchen: KitchenSheet,
   away: AwaySheet,
 };
 

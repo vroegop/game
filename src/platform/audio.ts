@@ -67,6 +67,18 @@ const CUES = {
     s.noise(0.2, 2400, { gain: 0.12, delay: 0.05 });
   },
 
+  plop: (s, j) => {
+    s.tone(420 * j, 0.12, { gain: 0.3, to: 180 });
+    s.noise(0.12, 1500, { gain: 0.12 });
+  },
+  splash: (s, j) => {
+    s.noise(0.32, 1700 * j, { q: 0.7, gain: 0.45 });
+    s.tone(300 * j, 0.16, { gain: 0.3, to: 620 });
+  },
+  eat: (s) => {
+    for (const delay of [0, 0.16, 0.32]) s.noise(0.07, 900, { q: 1.4, gain: 0.4, delay });
+    s.tone(523, 0.3, { type: 'triangle', gain: 0.16, to: 784, delay: 0.45 });
+  },
   swing: (s) => s.noise(0.14, 1100, { q: 0.7, gain: 0.16 }),
   hit: (s) => {
     s.noise(0.1, 700, { q: 0.8, gain: 0.8 });

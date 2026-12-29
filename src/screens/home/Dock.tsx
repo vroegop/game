@@ -20,7 +20,7 @@ export function Dock() {
         <Button
           key={offer.id}
           look={offer.gems ? 'gem' : 'gold'}
-          className="action"
+          className={`action action--${offer.id}`}
           disabled={!offer.ready}
           onClick={() => home.accept()}
         >

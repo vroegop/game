@@ -1,0 +1,76 @@
+import { useLive } from '../../app/live';
+import { useGame } from '../../app/store';
+import { MEAL_IDS, MEALS, type MealId } from '../../core/data';
+import { Button } from '../../ui/Button';
+import { Cost } from '../../ui/Cost';
+import { Picture } from '../../ui/Picture';
+import { Sheet } from '../../ui/Sheet';
+import type { SheetProps } from './SheetLayer';
+
+/** What the player can make at the campfire. */
+export function KitchenSheet({ leaving, onClose }: SheetProps) {
+  const { night } = useGame((s) => s.game.home);
+  const canRest = useLive(() => night.canRest);
+  const rest = () => {
+    onClose();
+    night.restByFire();
+  };
+  return (
+    <Sheet title="Campfire" leaving={leaving} onClose={onClose}>
+      <p className="note kitchen__note">
+        A meal keeps you awake longer. <MealsLeft />
+      </p>
+      <div className="dishes">
+        {MEAL_IDS.map((meal) => (
+          <Dish key={meal} meal={meal} />
+        ))}
+      </div>
+      {canRest && (
+        <Button look="sand" className="btn--wide kitchen__rest" onClick={rest}>
+          Rest by the fire instead
+        </Button>
+      )}
+    </Sheet>
+  );
+}
+
+/** How many more meals the player can eat today. */
+export function MealsLeft() {
+  const left = useLive((g) => g.home.kitchen.mealsLeft);
+  if (!left) return <>You ate enough for today.</>;
+  return (
+    <>
+      You can eat {left} more {left === 1 ? 'meal' : 'meals'} today.
+    </>
+  );
+}
+
+function Dish({ meal }: { meal: MealId }) {
+  const { home, player } = useGame((s) => s.game);
+  const { name, level, cost, energy } = MEALS[meal];
+  const knows = useLive(() => home.kitchen.knows(meal));
+  const ready = useLive(() => home.kitchen.canCook(meal));
+  const count = useLive(() => player.stock.count(meal));
+  const cook = () => {
+    // Close first: an open sheet would stop the hero.
+    useGame.getState().openSheet(null);
+    home.kitchen.cook(meal);
+  };
+  return (
+    <div className={`dish ${knows ? '' : 'dish--locked'}`}>
+      <Picture id={meal} />
+      <span>
+        <b>{name}</b>
+        <small>
+          {knows ? `${energy / 60} minutes longer awake` : `Opens at cooking level ${level}`}
+          {count > 0 && `. You have ${count}`}
+        </small>
+      </span>
+      {knows && (
+        <Button disabled={!ready} aria-label={`Cook ${name.toLowerCase()}`} onClick={cook}>
+          <Cost goods={cost} />
+        </Button>
+      )}
+    </div>
+  );
+}
