@@ -1,0 +1,110 @@
+import { useEffect, useRef, useState } from 'react';
+import { controls } from '../../app/controls';
+import { useLive } from '../../app/live';
+import { overlay, THREATS } from '../../app/overlay';
+import { useGame } from '../../app/store';
+import { gearPicture } from '../../app/feedback';
+import type { WildSim } from '../../core/wild/wild';
+import { useGestures } from '../../platform/useGestures';
+import { Button } from '../../ui/Button';
+import { useGameEvent, useLinger } from '../../ui/hooks';
+import { Icon } from '../../ui/Icon';
+import { Picture } from '../../ui/Picture';
+import { StickZone } from '../../ui/StickZone';
+import { BoostChoice } from './BoostChoice';
+import { Result } from './Result';
+import { Status } from './Status';
+
+export function WildScreen() {
+  // The trip ends while this screen still stands behind the wipe, so it keeps its own.
+  const [trip] = useState(() => useGame.getState().game.trip);
+  return trip && <Trip trip={trip} />;
+}
+
+function Trip({ trip }: { trip: WildSim }) {
+  const { choice, result } = useLive(() => trip);
+  const fighting = !choice && !result;
+  return (
+    <>
+      <StickZone enabled={fighting} half />
+      <LookZone trip={trip} />
+      <div className="signs">
+        <div ref={overlay.ref('aim')} className="aim">
+          <i className="aim__inner" />
+          <i className="aim__outer" />
+        </div>
+      </div>
+      {Array.from({ length: THREATS }, (_, i) => (
+        <i key={i} ref={overlay.ref(`threat-${i}`)} className="threat" hidden />
+      ))}
+      <Status trip={trip} />
+      <div ref={overlay.ref('way-home')} className="way-home" hidden>
+        <Icon name="arrow" />
+        Way home
+      </div>
+      <div ref={overlay.ref('leaving')} className="going-home" hidden>
+        Going home
+        <div className="bar" />
+      </div>
+      <Strike trip={trip} />
+      <Hurt />
+      {fighting && <Coach />}
+      {choice && <BoostChoice trip={trip} choice={choice} />}
+      {result && <Result result={result} />}
+    </>
+  );
+}
+
+/** The right half of the screen: tap to strike, drag to look around. */
+function LookZone({ trip }: { trip: WildSim }) {
+  const zone = useRef<HTMLDivElement>(null);
+  useGestures(zone, true, (g) => {
+    if (g.type === 'tap') trip.strike();
+    if (g.type !== 'drag') return;
+    controls.look.x += g.dx;
+    controls.look.y += g.dy;
+  });
+  return <div ref={zone} className="zone zone--right" />;
+}
+
+function Strike({ trip }: { trip: WildSim }) {
+  const { gear } = useGame((s) => s.game.player);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' || e.repeat) return;
+      e.preventDefault();
+      trip.strike();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [trip]);
+  // Timing is everything here, so this button acts on touch down. It is out of the tab order,
+  // because Space already strikes.
+  return (
+    <span ref={overlay.ref('strike')} className="strike">
+      <Button cue={null} tabIndex={-1} aria-label="Strike" onPointerDown={() => trip.strike()}>
+        <Picture id={gear.sword > 1 ? gearPicture('sword', gear.sword) : gearPicture('axe', gear.axe)} />
+      </Button>
+    </span>
+  );
+}
+
+/** A red edge for a moment. */
+function Hurt() {
+  const [times, setTimes] = useState(0);
+  useGameEvent('heroHurt', () => setTimes((n) => n + 1));
+  return times > 0 && <div key={times} className="hurt" />;
+}
+
+/** On the first trip ever: how to strike, until one was perfect. */
+function Coach() {
+  const [waiting, setWaiting] = useState(() => !useGame.getState().game.player.goals.best);
+  useGameEvent('perfectStrike', () => setWaiting(false));
+  const { shown, leaving } = useLinger(waiting ? true : null, 400);
+  if (!shown) return null;
+  return (
+    <div className={`coach ${leaving ? 'leaving' : ''}`}>
+      <p>Strike when the rings meet</p>
+    </div>
+  );
+}

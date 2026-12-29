@@ -1,19 +1,76 @@
-const paths = {
-  spark: 'M12 1c1 7 4 10 11 11-7 1-10 4-11 11-1-7-4-10-11-11 7-1 10-4 11-11z',
-  gear: 'M10.2 1.5h3.6l.6 2.9 1.6.7 2.5-1.7 2.5 2.6-1.6 2.5.6 1.5 3 .6v3.6l-3 .6-.6 1.6 1.6 2.4-2.5 2.6-2.5-1.7-1.6.7-.6 2.9h-3.6l-.6-2.9-1.6-.7-2.4 1.7L3 18.8l1.6-2.4-.6-1.6-3-.6v-3.6l3-.6.6-1.5L3 6l2.6-2.6L8 5.1l1.6-.7zM12 8.4a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6z',
-  close: 'M5.3 2.6 12 9.3l6.7-6.7 2.7 2.7L14.7 12l6.7 6.7-2.7 2.7L12 14.7l-6.7 6.7-2.7-2.7L9.3 12 2.6 5.3z',
-  back: 'M14.6 3 17.4 5.8 11.2 12l6.2 6.2-2.8 2.8L5.6 12z',
-  jump: 'M12 2 20.5 10.5h-5V16h-7v-5.5h-5zM5 18.5h14V22H5z',
-  cheer: 'M12 2.2l2.7 6 6.5.7-4.9 4.3 1.4 6.4L12 16.3l-5.7 3.3 1.4-6.4-4.9-4.3 6.5-.7z',
-  wave: 'M7 11V5.2a1.6 1.6 0 0 1 3.1 0V10h.6V3.2a1.6 1.6 0 0 1 3.2 0V10h.6V4.8a1.6 1.6 0 0 1 3.1 0v7.4l.9-1.6a1.6 1.6 0 0 1 2.8 1.6l-3.2 7A6.4 6.4 0 0 1 12.300 22.800 6 6 0 0 1 7 17z',
-} as const;
+import type { ReactNode } from 'react';
 
-export type IconName = keyof typeof paths;
+const line = (d: string) => (
+  <path
+    d={d}
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="3.2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  />
+);
 
-export function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
+const icons = {
+  check: line('M5 12.8 10 18 19.500 7'),
+  close: line('M6.500 6.500 17.500 17.500M17.500 6.500 6.500 17.500'),
+  turn: line('M19 12a7 7 0 1 1-2.300-5.200M17.600 2.800V7.200H13.200'),
+  move: line(
+    'M12 4v16M4 12h16M9.500 6.200 12 3.700l2.500 2.500M9.500 17.800 12 20.300l2.500-2.500M6.200 9.500 3.700 12l2.500 2.500M17.800 9.500 20.300 12l-2.500 2.500',
+  ),
+  trash: (
+    <>
+      <path
+        d="M9 4.500h6l.8 1.800H20v2.700H4V6.300h4.200zM5.500 10.500h13l-1 9.200a1.800 1.800 0 0 1-1.800 1.600H8.300a1.800 1.800 0 0 1-1.800-1.600z"
+        fill="currentColor"
+      />
+    </>
+  ),
+  heart: (
+    <>
+      <path
+        d="M12 21C5 15.500 2.500 12 2.500 8.300 2.500 5.300 4.700 3.500 7 3.500c2 0 3.700 1 5 3 1.300-2 3-3 5-3 2.300 0 4.500 1.800 4.500 4.800C21.500 12 19 15.500 12 21z"
+        fill="currentColor"
+      />
+      <path
+        d="M6.300 6.300c-1 .3-1.500 1.100-1.500 2.100"
+        fill="none"
+        stroke="var(--white)"
+        strokeOpacity=".7"
+        strokeWidth="1.600"
+        strokeLinecap="round"
+      />
+    </>
+  ),
+  arrow: (
+    <>
+      <path d="M4 4.500 21 12 4 19.500 8 12z" fill="currentColor" />
+    </>
+  ),
+  bag: (
+    <>
+      <path
+        d="M8.500 6.500V6a3.500 3.500 0 0 1 7 0v.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.200"
+      />
+      <path
+        d="M5 11c0-3 2-5 5-5h4c3 0 5 2 5 5v7.500a2.500 2.500 0 0 1-2.500 2.500h-9A2.500 2.500 0 0 1 5 18.500z"
+        fill="currentColor"
+      />
+      <path d="M8 13.200h8v4.300H8z" fill="var(--ink-deep)" opacity=".55" />
+      <path d="M11 12.300h2v3h-2z" fill="currentColor" />
+    </>
+  ),
+} satisfies Record<string, ReactNode>;
+
+export type IconName = keyof typeof icons;
+
+export function Icon({ name, className = '' }: { name: IconName; className?: string }) {
   return (
-    <svg className="icon" viewBox="0 0 24 24" width={size} height={size} aria-hidden>
-      <path d={paths[name]} fill="currentColor" fillRule="evenodd" />
+    <svg className={`icon ${className}`} viewBox="0 0 24 24" aria-hidden>
+      {icons[name]}
     </svg>
   );
 }

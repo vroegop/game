@@ -1,137 +1,181 @@
 /**
- * Audio engine with two buses. The game asks for named cues and never touches Web Audio itself.
- * KayKit has no sound, so every cue is synthesized for now. To use a recording instead, load it
- * into a buffer and play it from the same cue name; no caller has to change.
+ * All sound is made here, because KayKit has none: short effects by name, a quiet melody that never
+ * repeats exactly, and birds or crickets. To use a recording instead, play it from the same cue name;
+ * no caller has to change.
  */
-export type SoundCue = 'tap' | 'back' | 'toggle' | 'step' | 'spark' | 'cast' | 'cheer' | 'pop' | 'combo';
+import { Music, type Mood } from './music';
+import { Synth } from './synth';
 
-interface Tone {
-  type: OscillatorType;
-  /** Start and end frequency in Hz. */
-  from: number;
-  to: number;
-  length: number;
-  gain: number;
-  delay?: number;
-}
+const pick = (min: number, max: number) => min + Math.random() * (max - min);
 
-const tone = (
-  type: OscillatorType,
-  from: number,
-  to: number,
-  length: number,
-  gain: number,
-  delay = 0,
-): Tone => ({ type, from, to, length, gain, delay });
+/** `j` is a small random pitch, so a repeated sound does not feel like a machine. */
+const CUES = {
+  tap: (s) => s.tone(440, 0.07, { type: 'triangle', gain: 0.28, to: 660 }),
+  back: (s) => s.tone(520, 0.08, { type: 'triangle', gain: 0.22, to: 320 }),
+  toggle: (s) => {
+    s.tone(500, 0.05, { type: 'triangle', gain: 0.2 });
+    s.tone(750, 0.07, { type: 'triangle', gain: 0.2, delay: 0.05 });
+  },
+  open: (s) => {
+    s.tone(330, 0.1, { type: 'triangle', gain: 0.18, to: 495 });
+    s.tone(495, 0.12, { gain: 0.12, to: 660, delay: 0.05 });
+  },
+  no: (s) => {
+    s.tone(230, 0.1, { type: 'triangle', gain: 0.24, to: 190 });
+    s.tone(190, 0.14, { type: 'triangle', gain: 0.24, to: 150, delay: 0.09 });
+  },
 
-const CUES: Record<SoundCue, Tone[]> = {
-  tap: [tone('triangle', 420, 640, 0.07, 0.3)],
-  back: [tone('triangle', 520, 320, 0.08, 0.25)],
-  toggle: [tone('triangle', 500, 500, 0.04, 0.22), tone('triangle', 750, 750, 0.06, 0.22, 0.05)],
-  step: [tone('sine', 190, 120, 0.09, 0.3)],
-  spark: [tone('sine', 880, 1320, 0.12, 0.2), tone('triangle', 1760, 1760, 0.16, 0.06, 0.03)],
-  cast: [
-    tone('sine', 523, 523, 0.3, 0.14),
-    tone('sine', 784, 784, 0.35, 0.12, 0.06),
-    tone('sine', 1047, 1568, 0.5, 0.12, 0.12),
-  ],
-  cheer: [
-    tone('triangle', 523, 523, 0.12, 0.2),
-    tone('triangle', 659, 659, 0.12, 0.2, 0.1),
-    tone('triangle', 784, 784, 0.28, 0.2, 0.2),
-  ],
-  pop: [tone('sine', 300, 700, 0.09, 0.3)],
-  combo: [tone('triangle', 659, 659, 0.1, 0.2), tone('triangle', 988, 988, 0.3, 0.2, 0.08)],
-};
+  chop: (s, j) => {
+    s.noise(0.09, 900 * j, { q: 1.2, gain: 0.8 });
+    s.tone(170 * j, 0.12, { type: 'triangle', gain: 0.6, to: 80 });
+  },
+  rock: (s, j) => {
+    s.tone(1500 * j, 0.09, { type: 'square', gain: 0.05, to: 1100 });
+    s.noise(0.1, 3000 * j, { q: 2, gain: 0.5 });
+    s.tone(230 * j, 0.08, { type: 'triangle', gain: 0.3, to: 120 });
+  },
+  creak: (s) => {
+    s.tone(150, 0.6, { type: 'sawtooth', gain: 0.05, to: 72 });
+    s.noise(0.45, 600, { q: 4, gain: 0.15 });
+  },
+  crash: (s) => {
+    s.noise(0.7, 380, { q: 0.6, gain: 1, type: 'lowpass' });
+    s.tone(90, 0.45, { gain: 0.8, to: 38 });
+    s.noise(0.3, 1800, { q: 0.8, gain: 0.3, delay: 0.05 });
+  },
+  crumble: (s) => {
+    for (let i = 0; i < 5; i++) s.noise(0.12, pick(500, 1600), { gain: 0.5, delay: i * 0.05 });
+    s.tone(110, 0.3, { gain: 0.6, to: 45 });
+  },
+  snap: (s, j) => s.tone(880 * j, 0.035, { type: 'triangle', gain: 0.1 }),
+  build: (s, j) => {
+    s.tone(190 * j, 0.1, { type: 'triangle', gain: 0.5, to: 120 });
+    s.noise(0.06, 1400, { gain: 0.4 });
+    s.tone(520, 0.16, { gain: 0.15, to: 780, delay: 0.07 });
+  },
+  thud: (s, j) => {
+    s.tone(130 * j, 0.14, { gain: 0.6, to: 60 });
+    s.noise(0.08, 500, { gain: 0.4 });
+  },
+  forge: (s) => {
+    s.tone(1900, 0.35, { type: 'triangle', gain: 0.16, to: 1700 });
+    s.tone(2600, 0.5, { gain: 0.08 });
+    s.noise(0.05, 4000, { gain: 0.4 });
+  },
+  fire: (s) => {
+    s.noise(0.35, 700, { q: 0.6, gain: 0.3 });
+    s.noise(0.2, 2400, { gain: 0.12, delay: 0.05 });
+  },
+
+  swing: (s) => s.noise(0.14, 1100, { q: 0.7, gain: 0.16 }),
+  hit: (s) => {
+    s.noise(0.1, 700, { q: 0.8, gain: 0.8 });
+    s.tone(120, 0.14, { gain: 0.6, to: 60 });
+  },
+  bones: (s, j) => {
+    for (let i = 0; i < 4; i++)
+      s.tone(pick(500, 900) * j, 0.05, { type: 'square', gain: 0.05, to: 300, delay: i * 0.045 });
+    s.noise(0.15, 1400, { gain: 0.3 });
+  },
+  hurt: (s) => {
+    s.tone(260, 0.25, { type: 'sawtooth', gain: 0.12, to: 90 });
+    s.noise(0.12, 400, { gain: 0.4 });
+  },
+  warn: (s) => s.tone(620, 0.12, { type: 'square', gain: 0.035, to: 560 }),
+  horn: (s) => {
+    s.tone(147, 1.1, { type: 'sawtooth', gain: 0.08, to: 139, attack: 0.12 });
+    s.tone(220, 1.1, { type: 'triangle', gain: 0.2, to: 208, attack: 0.12 });
+  },
+  roar: (s) => {
+    s.tone(95, 1.1, { type: 'sawtooth', gain: 0.22, to: 48, attack: 0.08 });
+    s.noise(1, 240, { q: 0.8, gain: 0.9, type: 'lowpass' });
+  },
+
+  perfect: (s) => {
+    s.tone(880, 0.13, { type: 'triangle', gain: 0.25 });
+    s.tone(1320, 0.22, { type: 'triangle', gain: 0.22, delay: 0.05 });
+  },
+  gem: (s) => {
+    s.tone(1175, 0.12, { gain: 0.18 });
+    s.tone(1760, 0.25, { gain: 0.16, delay: 0.06 });
+  },
+  level: (s) =>
+    [523, 659, 784, 1047].forEach((f, i) =>
+      s.tone(f, 0.32, { type: 'triangle', gain: 0.22, delay: i * 0.08 }),
+    ),
+  fanfare: (s) => {
+    [392, 523, 659, 784].forEach((f, i) => s.tone(f, 0.22, { type: 'triangle', gain: 0.2, delay: i * 0.12 }));
+    for (const f of [1047, 784, 659]) s.tone(f, 0.9, { type: 'triangle', gain: 0.2, delay: 0.52 });
+  },
+  portal: (s) => {
+    s.tone(196, 1.2, { gain: 0.3, to: 784, attack: 0.2 });
+    s.tone(294, 1.2, { type: 'triangle', gain: 0.1, to: 1175, delay: 0.08, attack: 0.2 });
+  },
+} satisfies Record<string, (synth: Synth, j: number) => void>;
+export type SoundCue = keyof typeof CUES;
+
+/** A pentatonic scale: whatever is played after each other sounds good. */
+const SCALE = [0, 2, 4, 7, 9];
 
 export class AudioEngine {
-  private context: AudioContext | null = null;
-  private sound: GainNode | null = null;
-  private music: GainNode | null = null;
-  private volumes = { sound: 1, music: 1 };
-  private lastPlayed = new Map<SoundCue, number>();
+  private synth: Synth | null = null;
+  private music: Music | null = null;
+  private enabled = { sound: true, music: true };
+  private mood: Mood = 'home';
+  private readonly lastPlayed = new Map<SoundCue, number>();
+  private streak = { length: 0, at: -1 };
 
   /** Browsers only start audio inside a user gesture. Safe to call on every tap. */
   unlock(): void {
-    if (!this.context) {
-      const context = new AudioContext({ latencyHint: 'interactive' });
-      const limiter = context.createDynamicsCompressor();
-      limiter.connect(context.destination);
-      this.sound = context.createGain();
-      this.music = context.createGain();
-      this.sound.connect(limiter);
-      this.music.connect(limiter);
-      this.context = context;
-      this.applyVolumes(0);
-      this.startCampfire(context, this.music);
+    if (!this.synth) {
+      this.synth = new Synth();
+      this.music = new Music(this.synth);
+      this.music.play(this.mood);
+      this.synth.setLevels(this.enabled);
     }
-    if (this.context.state !== 'running') void this.context.resume();
+    this.synth.resume();
   }
-
   suspend(): void {
-    void this.context?.suspend();
+    this.synth?.suspend();
   }
-
   resume(): void {
-    void this.context?.resume();
+    this.synth?.resume();
   }
-
   setEnabled(options: { sound: boolean; music: boolean }): void {
-    this.volumes = { sound: options.sound ? 1 : 0, music: options.music ? 1 : 0 };
-    this.applyVolumes(0.05);
+    this.enabled = options;
+    this.synth?.setLevels(options);
   }
 
-  /** `pitch` shifts a cue, for example to climb with a combo. */
-  play(cue: SoundCue, pitch = 1): void {
-    const { context, sound } = this;
-    if (!context || !sound || context.state !== 'running' || this.volumes.sound === 0) return;
-    const now = context.currentTime;
+  play(cue: SoundCue): void {
+    const { synth } = this;
+    if (!synth?.running) return;
     // Two of the same cue in one frame only add up to a louder click.
-    if (now - (this.lastPlayed.get(cue) ?? -1) < 0.03) return;
-    this.lastPlayed.set(cue, now);
-    for (const t of CUES[cue]) {
-      const start = now + (t.delay ?? 0);
-      const osc = context.createOscillator();
-      const gain = context.createGain();
-      osc.type = t.type;
-      osc.frequency.setValueAtTime(t.from * pitch, start);
-      osc.frequency.exponentialRampToValueAtTime(t.to * pitch, start + t.length);
-      gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.exponentialRampToValueAtTime(t.gain, start + 0.008);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + t.length);
-      osc.connect(gain).connect(sound);
-      osc.start(start);
-      osc.stop(start + t.length + 0.02);
-    }
+    if (synth.time - (this.lastPlayed.get(cue) ?? -1) < 0.03) return;
+    this.lastPlayed.set(cue, synth.time);
+    CUES[cue](synth, pick(0.93, 1.07));
+  }
+  /** Picking up many things in a row climbs a scale. */
+  playPickup(): void {
+    const { synth, streak } = this;
+    if (!synth?.running) return;
+    streak.length = synth.time - streak.at < 0.7 ? Math.min(streak.length + 1, 14) : 0;
+    streak.at = synth.time;
+    const step = SCALE[streak.length % SCALE.length]! / 12 + Math.floor(streak.length / SCALE.length);
+    synth.tone(523 * 2 ** step, 0.12, { type: 'triangle', gain: 0.2 });
+    synth.tone(1046 * 2 ** step, 0.08, { gain: 0.06 });
   }
 
-  private applyVolumes(fade: number): void {
-    if (!this.context) return;
-    const now = this.context.currentTime;
-    this.sound?.gain.setTargetAtTime(this.volumes.sound * 0.7, now, fade || 0.001);
-    this.music?.gain.setTargetAtTime(this.volumes.music * 0.5, now, fade || 0.001);
+  setMood(mood: Mood): void {
+    this.mood = mood;
+    this.music?.play(mood);
   }
-
-  /** A looped campfire: low rumble plus random crackles. Placeholder for real music. */
-  private startCampfire(context: AudioContext, bus: GainNode): void {
-    const seconds = 6;
-    const rate = context.sampleRate;
-    const buffer = context.createBuffer(1, rate * seconds, rate);
-    const data = buffer.getChannelData(0);
-    let low = 0;
-    let crackle = 0;
-    for (let i = 0; i < data.length; i++) {
-      const noise = Math.random() * 2 - 1;
-      low += (noise - low) * 0.02;
-      if (Math.random() < 14 / rate) crackle = 0.2 + Math.random() * 0.5;
-      crackle *= 0.996;
-      data[i] = low * 0.7 + noise * crackle * 0.35;
-    }
-    const source = context.createBufferSource();
-    source.buffer = buffer;
-    source.loop = true;
-    source.connect(bus);
-    source.start();
+  /** 0 is calm, 1 is a hard fight. */
+  setHeat(heat: number): void {
+    if (this.music) this.music.heat = heat;
+  }
+  /** Call often: it writes the music for the coming moment. */
+  update(night: boolean): void {
+    if (this.enabled.music) this.music?.update(night);
   }
 }
 

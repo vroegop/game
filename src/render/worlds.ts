@@ -1,0 +1,92 @@
+import type { PerspectiveCamera, Scene } from 'three';
+import type { WorldId } from '../app/screens';
+import { controls } from '../app/controls';
+import type { Game } from '../core/game';
+import { HOME_ISLAND } from '../core/home/island';
+import { ARENA } from '../core/wild/arena';
+import { Land } from './engine/land';
+import type { Models } from './engine/models';
+import { Stage, type View } from './engine/stage';
+import { decor } from './home/decor';
+import { GateView } from './home/gateView';
+import { GhostView } from './home/ghostView';
+import { GuideView } from './home/guideView';
+import { HelpersView } from './home/helpersView';
+import { HeroView } from './home/heroView';
+import { HOME_FOV, HOME_YAW, HomeCamera } from './home/homeCamera';
+import { LooseView } from './home/looseView';
+import { PiecesView } from './home/piecesView';
+import { PlantsView } from './home/plantsView';
+import { palette } from './palette';
+import { ArenaView } from './wild/arenaView';
+import { FighterView } from './wild/fighterView';
+import { FoesView } from './wild/foesView';
+import { GemsView } from './wild/gemsView';
+import { WILD_FOV, WildCamera } from './wild/wildCamera';
+
+/** A world is a stage with views on it, in the order in which they update. */
+export interface World {
+  stage: Stage;
+  views: View[];
+  /** Turns the thumb stick into a direction in the world. Runs before the simulation. */
+  steer: () => void;
+}
+interface Setting {
+  scene: Scene;
+  camera: PerspectiveCamera;
+  models: Models;
+  game: Game;
+}
+
+export const worlds: Record<WorldId, (setting: Setting) => World> = {
+  home(setting) {
+    const { home } = setting.game;
+    const stage = new Stage({ ...setting, fov: HOME_FOV, shadow: 23 });
+    stage.land = new Land(HOME_ISLAND, palette.homeLand, palette.homeSea);
+    stage.root.add(stage.land.object);
+    const pieces = new PiecesView(stage);
+    const ghost = new GhostView(stage);
+    const camera = new HomeCamera(stage, ghost, pieces);
+    controls.ground = camera;
+    return {
+      stage,
+      views: [
+        decor(stage),
+        new PlantsView(stage),
+        pieces,
+        new LooseView(stage),
+        new HeroView(stage),
+        new HelpersView(stage),
+        new GateView(stage),
+        ghost,
+        camera,
+        new GuideView(stage),
+      ],
+      steer() {
+        const { x, y, amount } = controls.stick;
+        home.input.heading = Math.atan2(x, y) + HOME_YAW;
+        home.input.amount = amount;
+      },
+    };
+  },
+  wild(setting) {
+    const { trip } = setting.game;
+    if (!trip) throw new Error('There is no trip to show');
+    const stage = new Stage({ ...setting, fov: WILD_FOV, shadow: 17, fog: [15, 52] });
+    stage.land = new Land(ARENA, palette.wildLand, palette.wildSea);
+    stage.root.add(stage.land.object);
+    stage.blend('wild', 'wild', 0);
+    const arena = new ArenaView(stage);
+    const fighter = new FighterView(stage, trip);
+    const camera = new WildCamera(stage, trip, arena, fighter);
+    return {
+      stage,
+      views: [arena, fighter, new FoesView(stage), new GemsView(stage), camera],
+      steer() {
+        const { x, y, amount } = controls.stick;
+        trip.input.heading = camera.yaw + Math.atan2(-x, -y);
+        trip.input.amount = amount;
+      },
+    };
+  },
+};

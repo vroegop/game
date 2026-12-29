@@ -1,8 +1,9 @@
 import { Capacitor } from '@capacitor/core';
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 
-export type HapticCue = 'light' | 'medium' | 'success';
+export type HapticCue = 'light' | 'medium' | 'heavy' | 'success';
 
+const IMPACTS = { light: ImpactStyle.Light, medium: ImpactStyle.Medium, heavy: ImpactStyle.Heavy };
 let enabled = true;
 export const setHapticsEnabled = (value: boolean): void => void (enabled = value);
 
@@ -14,6 +15,6 @@ export function haptic(cue: HapticCue): void {
   const done =
     cue === 'success'
       ? Haptics.notification({ type: NotificationType.Success })
-      : Haptics.impact({ style: cue === 'light' ? ImpactStyle.Light : ImpactStyle.Medium });
+      : Haptics.impact({ style: IMPACTS[cue] });
   done.catch(() => undefined);
 }

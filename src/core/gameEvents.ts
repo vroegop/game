@@ -1,0 +1,95 @@
+import type { GearId, GoodId, LooseId, OreId, SkillId, Tier } from './data';
+import type { Helper } from './home/helpers';
+import type { Piece } from './home/pieces';
+import type { Rock, Tree } from './home/plants';
+import type { Vec2 } from './math';
+import type { Room } from './rules/grid';
+import type { Foe } from './wild/foe';
+
+export type Refusal = 'chest-full' | 'pack-full' | 'nothing-holds-more';
+export type HintId = 'needs-axe' | 'needs-pickaxe' | 'needs-axe-first' | 'needs-better-pickaxe';
+
+/**
+ * Everything the simulation reports. Rendering, sound, vibration, messages and saving hang on these,
+ * so the rules never have to know about them. Payloads are for reading only.
+ */
+export interface GameEvents {
+  /** Something the HUD shows or the save holds may be different. */
+  changed: undefined;
+
+  // The player
+  levelUp: { skill: SkillId; level: number };
+  goalCounted: undefined;
+  goalDone: undefined;
+  goalNext: undefined;
+  /** The first steps ever: the coach mark can go. */
+  walked: undefined;
+
+  // Gathering
+  treeHit: { tree: Tree; away: Vec2 };
+  /** The last blow. The tree starts to fall and lands when `treeDown` comes. */
+  treeFalls: { tree: Tree; away: Vec2 };
+  treeDown: { tree: Tree; away: Vec2 };
+  rockHit: { rock: Rock };
+  rockBreaks: { rock: Rock };
+  /** Goods start to fly to the hero; `pickedUp` comes when they arrive. */
+  gained: { what: LooseId; n: number };
+  pickedUp: { what: LooseId };
+  refused: { why: Refusal };
+  hint: { id: HintId; tier: Tier };
+  /** Goods fly from one place to another. For the eye only: the stock has already changed. */
+  tossed: {
+    good: GoodId;
+    from: Vec2 & { y: number };
+    to: Vec2 & { y: number };
+    height: number;
+    delay: number;
+  };
+
+  // Making things
+  toolMade: { gear: GearId; tier: Tier };
+  forgeBlow: { at: Vec2 };
+  forged: { gear: GearId; tier: Tier };
+  anvilOpened: undefined;
+  furnaceFed: { furnace: Piece; ore: OreId };
+  barsDone: { furnace: Piece };
+  barStored: { furnace: Piece; bar: GoodId };
+  gemsSpent: { at: Vec2; n: number };
+
+  // Building
+  ghostMoved: undefined;
+  built: { piece: Piece };
+  pieceMoved: { piece: Piece };
+  pieceTaken: { piece: Piece };
+  chestGrown: { chest: Piece; capacity: number };
+  roomClosed: { room: Room };
+  seedPlanted: { at: Vec2 };
+  treeGrown: { tree: Tree; from: number };
+  gateFed: { delivered: number };
+  gateOpened: undefined;
+  gateEntered: undefined;
+
+  // Helpers
+  helperMovedIn: { helper: Helper };
+  helperBrought: { helper: Helper; logs: number };
+  /** A helper with no way out was set free on the nearest open spot. */
+  helperFreed: { from: Vec2; to: Vec2 };
+
+  // The Wildlands
+  waveStarted: { wave: number };
+  waveBeaten: { wave: number };
+  boostsOffered: { wave: number };
+  boostTaken: undefined;
+  swung: { perfect: boolean };
+  struck: { foe: Foe; damage: number; perfect: boolean };
+  perfectStrike: { combo: number };
+  shockwave: undefined;
+  foeRises: { foe: Foe };
+  foeWarns: { foe: Foe };
+  foeStrikes: { foe: Foe };
+  foeFalls: { foe: Foe };
+  gemPicked: undefined;
+  heroHurt: undefined;
+  heartGained: undefined;
+  tripEnded: { safe: boolean };
+}

@@ -1,0 +1,116 @@
+import { useEffect, useRef } from 'react';
+import { useLive } from '../../app/live';
+import { say } from '../../app/messages';
+import { useGame } from '../../app/store';
+import { PIECE_IDS, pieceInfo, type PieceId } from '../../core/data';
+import { audio } from '../../platform/audio';
+import { Button } from '../../ui/Button';
+import { Cost } from '../../ui/Cost';
+import { Icon } from '../../ui/Icon';
+import { Picture } from '../../ui/Picture';
+
+/** Choose a piece, turn it, and confirm. Dragging happens on the rest of the screen. */
+export function BuilderPanel() {
+  const builder = useLive((g) => g.home.builder);
+  const { active, moving, id } = builder;
+  const pieces = useLive((g) => g.home.pieces.list.length);
+  const { note } = pieceInfo(id);
+  const about = moving
+    ? 'Drag it somewhere else, turn it, or take it back'
+    : pieces > 2
+      ? `${note}. Tap a piece to change it`
+      : note;
+  const takeBack = () => {
+    const problem = builder.takeBack();
+    if (!problem) return;
+    audio.play('no');
+    say(problem, '', { bad: true });
+  };
+  return (
+    <div className={`builder ${active ? 'builder--open' : ''}`} inert={!active}>
+      <div className="builder__controls">
+        <Button
+          look="cream"
+          cue="back"
+          aria-label={moving ? 'Put it back' : 'Stop building'}
+          onClick={() => (moving ? builder.cancel() : builder.close())}
+        >
+          <Icon name="close" />
+        </Button>
+        {moving && (
+          <Button look="cream" aria-label="Take back" onClick={takeBack}>
+            <Icon name="trash" />
+          </Button>
+        )}
+        {builder.canTurn && (
+          <Button look="cream" aria-label="Turn" onClick={() => builder.rotate()}>
+            <Icon name="turn" />
+          </Button>
+        )}
+        <Confirm />
+      </div>
+      <div className="palette">
+        <Pieces />
+        <p className="palette__about">{about}</p>
+      </div>
+    </div>
+  );
+}
+
+function Confirm() {
+  const builder = useLive((g) => g.home.builder);
+  const { problem, shortage, moving, id, canPlace } = builder;
+  const label = problem || shortage || (moving ? 'Done' : id === 'seed' ? 'Plant' : 'Place');
+  return (
+    <Button cue="snap" className="builder__confirm" disabled={!canPlace} onClick={() => builder.confirm()}>
+      {canPlace && <Icon name="check" />}
+      {label}
+    </Button>
+  );
+}
+
+function Pieces() {
+  const { builder, guide } = useLive((g) => g.home);
+  const { id, active } = builder;
+  const wanted = guide.wantedPiece();
+  const row = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const card = row.current?.querySelector<HTMLElement>(`[data-piece="${id}"]`);
+    if (!active || !card || !row.current) return;
+    const left = card.offsetLeft - row.current.clientWidth / 2 + card.clientWidth / 2;
+    row.current.scrollTo({ left, behavior: 'smooth' });
+  }, [id, active]);
+  return (
+    <div ref={row} className="palette__row">
+      {PIECE_IDS.filter((piece) => builder.offers(piece)).map((piece) => (
+        <PieceCard key={piece} id={piece} chosen={piece === id} wanted={piece === wanted} />
+      ))}
+    </div>
+  );
+}
+
+function PieceCard({ id, chosen, wanted }: { id: PieceId; chosen: boolean; wanted: boolean }) {
+  const { home, player } = useGame((s) => s.game);
+  const { name, cost } = pieceInfo(id);
+  const { seeds } = useLive(() => player.stock);
+  const affordable = id === 'seed' ? seeds > 0 : player.stock.has(cost);
+  return (
+    <Button
+      look="plain"
+      className={`piece ${affordable ? '' : 'piece--poor'} ${wanted ? 'piece--wanted' : ''}`}
+      data-piece={id}
+      aria-pressed={chosen}
+      onClick={() => home.builder.choose(id)}
+    >
+      <Picture id={id} />
+      <b>{name}</b>
+      {id === 'seed' ? (
+        <span className="cost">
+          <i className={seeds ? '' : 'short'}>{seeds} left</i>
+        </span>
+      ) : (
+        <Cost goods={cost} />
+      )}
+    </Button>
+  );
+}

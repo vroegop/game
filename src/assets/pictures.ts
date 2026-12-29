@@ -1,0 +1,33 @@
+import { GOOD_IDS, PIECE_IDS, type GoalIcon, type GoodId, type PieceId } from '../core/data';
+
+/** Things without an own place in the data: tools per tier, and signs for goals and boosts. */
+const EXTRA = [
+  'axe1',
+  'axe2',
+  'axe3',
+  'pick1',
+  'pick2',
+  'pick3',
+  'sword1',
+  'sword2',
+  'sword3',
+  'armor3',
+  'gate',
+  'house',
+  'tree',
+  'hammer',
+  'sabre',
+  'shieldLong',
+  'gem',
+] as const;
+
+export type PictureId = GoodId | PieceId | GoalIcon | (typeof EXTRA)[number];
+/** Drawn from the game's own models by `npm run assets:pictures`. */
+export const PICTURE_IDS = [...new Set<PictureId>([...GOOD_IDS, ...PIECE_IDS, ...EXTRA])];
+
+const files = import.meta.glob<string>('./pictures/*.webp', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+});
+export const pictureUrl = (id: PictureId): string => files[`./pictures/${id}.webp`] ?? '';

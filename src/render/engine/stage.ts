@@ -1,0 +1,270 @@
+import {
+  Color,
+  DirectionalLight,
+  Fog,
+  Frustum,
+  Group,
+  HemisphereLight,
+  Matrix4,
+  type Object3D,
+  type PerspectiveCamera,
+  PointLight,
+  type Scene,
+  Vector3,
+} from 'three';
+import type { Game } from '../../core/game';
+import type { GameEvents } from '../../core/gameEvents';
+import { clamp, lerp } from '../../core/math';
+import { HOURS, looks, palette, type Look, type LookId } from '../palette';
+import { calm, ease, frame, random } from './frame';
+import { Flock, type FlockOptions } from './flock';
+import type { Part } from './geometry';
+import type { Land } from './land';
+import type { Models } from './models';
+import { Chips, Sparks, type Halo, type Point } from './particles';
+
+/** Something that draws a part of the simulation. It reads the simulation and never changes it. */
+export interface View {
+  update?: () => void;
+  dispose?: () => void;
+}
+export interface Tween {
+  age: number;
+  readonly length: number;
+  readonly step: (k: number) => void;
+  readonly done: (() => void) | undefined;
+}
+
+interface Options {
+  scene: Scene;
+  camera: PerspectiveCamera;
+  models: Models;
+  game: Game;
+  fov: number;
+  /** Half the width of the area with shadows. */
+  shadow: number;
+  fog?: readonly [near: number, far: number];
+}
+
+const mixed = new Color();
+const angleA = new Vector3();
+const projected = new Vector3();
+const inView = new Frustum();
+const lens = new Matrix4();
+
+/**
+ * What the views of one world share: light, particles, small animations and the camera shake. A
+ * world makes its own stage and throws it away when it closes, so nothing carries over.
+ */
+export class Stage {
+  readonly root = new Group();
+  readonly models: Models;
+  readonly game: Game;
+  readonly camera: PerspectiveCamera;
+  readonly chips = new Chips();
+  readonly sparks = new Sparks();
+  /** The one real lamp. It moves to the lamp or fire that is nearest to the hero. */
+  readonly lamp = new PointLight(palette.pointLight, 0, 11, 1.5);
+  /** How dark it is, 0 to 1. */
+  glow = 0;
+  /** Set by the world, because the water takes on the color of the light. */
+  land: Land | null = null;
+
+  private readonly scene: Scene;
+  private readonly sky = new Color();
+  private readonly fog: Fog | null;
+  private readonly sun = new DirectionalLight();
+  private readonly rim = new DirectionalLight();
+  private readonly fill = new HemisphereLight();
+  private readonly sunAngle = new Vector3(0, 1, 0);
+  private readonly flocks: Flock[] = [];
+  private readonly tweens = new Set<Tween>();
+  private readonly offs: (() => void)[] = [];
+  private shaking = 0;
+
+  constructor({ scene, camera, models, game, fov, shadow, fog }: Options) {
+    this.scene = scene;
+    this.camera = camera;
+    this.models = models;
+    this.game = game;
+    this.fog = fog ? new Fog(palette.white, ...fog) : null;
+    scene.background = this.sky;
+    scene.fog = this.fog;
+    camera.fov = fov;
+    camera.near = 0.5;
+    camera.far = 320;
+    camera.updateProjectionMatrix();
+    const { sun, rim, root } = this;
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.bias = -0.0006;
+    sun.shadow.normalBias = 0.05;
+    sun.shadow.radius = 3;
+    Object.assign(sun.shadow.camera, {
+      left: -shadow,
+      right: shadow,
+      top: shadow,
+      bottom: -shadow,
+      near: 1,
+      far: 130,
+    });
+    root.add(this.fill, sun, sun.target, rim, rim.target, this.lamp, this.chips.object, this.sparks.object);
+    scene.add(root);
+  }
+
+  /** Many copies of one model, for as long as this world is open. */
+  flock(parts: readonly Part[], options?: FlockOptions): Flock {
+    const flock = new Flock(parts, options);
+    this.flocks.push(flock);
+    this.root.add(flock.object);
+    return flock;
+  }
+
+  /** Listens to the simulation for as long as this world is open. */
+  on<K extends keyof GameEvents>(type: K, handler: (event: GameEvents[K]) => void): void {
+    this.offs.push(this.game.events.on(type, handler));
+  }
+
+  // ---------- Light ----------
+
+  /** The light between two looks. */
+  blend(from: LookId, to: LookId, k: number): void {
+    const a: Look = looks[from];
+    const b: Look = looks[to];
+    const mix = (target: Color, key: 'sky' | 'sun' | 'up' | 'down' | 'rim' | 'sea') =>
+      target.set(a[key]).lerp(mixed.set(b[key]), k);
+    mix(this.sky, 'sky');
+    this.fog?.color.copy(this.sky);
+    mix(this.sun.color, 'sun');
+    mix(this.fill.color, 'up');
+    mix(this.fill.groundColor, 'down');
+    mix(this.rim.color, 'rim');
+    this.sun.intensity = lerp(a.sunPower, b.sunPower, k);
+    this.fill.intensity = lerp(a.fill, b.fill, k);
+    this.rim.intensity = lerp(a.rimPower, b.rimPower, k);
+    this.glow = lerp(a.glow, b.glow, k);
+    angleA.set(...a.angle).normalize();
+    this.sunAngle
+      .set(...b.angle)
+      .normalize()
+      .lerp(angleA, 1 - k)
+      .normalize();
+    if (!this.land) return;
+    mix(this.land.light, 'sea');
+    this.land.fogColor.copy(this.sky);
+    if (this.fog) this.land.fogRange.set(this.fog.near, this.fog.far);
+  }
+  /** The light at a part of the day, 0 to 1. */
+  daylight(part: number): void {
+    let i = HOURS.length - 2;
+    while (HOURS[i]![0] > part) i -= 1;
+    const [start, from] = HOURS[i]!;
+    const [end, to] = HOURS[i + 1]!;
+    this.blend(from, to, ease.inOut((part - start) / (end - start)));
+  }
+  /** Puts the area with shadows around a place. It moves in whole steps, so shadow edges stay still. */
+  lightAt(x: number, z: number): void {
+    const { sun, rim, sunAngle } = this;
+    sun.target.position.set(Math.round(x * 2) / 2, 0, Math.round(z * 2) / 2);
+    sun.position.copy(sun.target.position).addScaledVector(sunAngle, 60);
+    rim.target.position.copy(sun.target.position);
+    rim.position.copy(sun.target.position).add(mixedOffset.set(-sunAngle.x * 40, 22, -sunAngle.z * 40 - 12));
+  }
+  /** A soft light round something. Returns how to remove it. */
+  halo(at: Point, color: string, size: number, always = false): () => void {
+    const { halos } = this.sparks;
+    const halo: Halo = {
+      x: at.x,
+      y: at.y,
+      z: at.z,
+      color: new Color(color),
+      size,
+      always,
+      phase: random(0, 9),
+    };
+    halos.push(halo);
+    return () => {
+      const i = halos.indexOf(halo);
+      if (i >= 0) halos.splice(i, 1);
+    };
+  }
+
+  // ---------- Movement ----------
+
+  /** Runs `step` from 0 to 1 in some seconds of game time. */
+  tween(length: number, step: (k: number) => void, done?: () => void): Tween {
+    const tween = { age: 0, length, step, done };
+    this.tweens.add(tween);
+    return tween;
+  }
+  stop(tween: Tween | null | undefined): void {
+    if (tween) this.tweens.delete(tween);
+  }
+  after(seconds: number, run: () => void): Tween {
+    return this.tween(seconds, () => undefined, run);
+  }
+  /** Something appears with a little bounce. */
+  pop(object: Object3D, size = 1): void {
+    object.scale.setScalar(0.01);
+    this.tween(0.45, (k) => object.scale.setScalar(Math.max(0.01, size * ease.back(k))));
+  }
+  shake(amount: number): void {
+    if (!calm) this.shaking = Math.min(0.55, this.shaking + amount);
+  }
+  dust(at: Point, n = 12, size = 0.35): void {
+    this.chips.burst(at, palette.dust, n, { speed: 3.5, up: 1.6, size, life: 0.7, gravity: 1, spread: 0.5 });
+  }
+
+  /** Where a place in the world is on the page, in CSS pixels. Null when it is behind the camera. */
+  toScreen(x: number, y: number, z: number): { x: number; y: number } | null {
+    const v = projected.set(x, y, z).project(this.camera);
+    if (v.z >= 1) return null;
+    return { x: ((v.x + 1) / 2) * window.innerWidth, y: ((1 - v.y) / 2) * window.innerHeight };
+  }
+
+  // ---------- Every frame ----------
+
+  /** Runs before the views, so they can overrule a tween. */
+  animate(): void {
+    for (const tween of [...this.tweens]) {
+      if (!this.tweens.has(tween)) continue;
+      tween.age += frame.delta;
+      const k = clamp(tween.age / tween.length, 0, 1);
+      tween.step(k);
+      if (k < 1) continue;
+      this.tweens.delete(tween);
+      tween.done?.();
+    }
+  }
+  /** Runs after the views, when the camera is in place. */
+  finish(pixels: number): void {
+    this.chips.update();
+    this.sparks.update(this.glow, pixels);
+    this.cull();
+    this.shaking *= Math.exp(-7 * frame.delta);
+    if (this.shaking < 0.002) return;
+    const { position } = this.camera;
+    position.x += random(-this.shaking, this.shaking);
+    position.y += random(-this.shaking, this.shaking);
+  }
+  private cull(): void {
+    const { camera, fog } = this;
+    lens.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    inView.setFromProjectionMatrix(lens);
+    // Nothing can be seen behind the fog.
+    if (fog) inView.planes[4]!.constant -= camera.far - fog.far;
+    for (const flock of this.flocks) flock.cull(inView);
+  }
+  dispose(): void {
+    for (const off of this.offs) off();
+    for (const flock of this.flocks) flock.dispose();
+    this.scene.remove(this.root);
+    this.scene.background = null;
+    this.scene.fog = null;
+    this.sun.dispose();
+    this.chips.dispose();
+    this.sparks.dispose();
+    this.land?.dispose();
+  }
+}
+const mixedOffset = new Vector3();

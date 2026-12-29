@@ -1,0 +1,211 @@
+import {
+  AnimationUtils,
+  type AnimationClip,
+  Color,
+  type Group,
+  type Material,
+  MeshLambertMaterial,
+  type MeshStandardMaterial,
+  type Object3D,
+  SkinnedMesh,
+} from 'three';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { type GLTF, GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import {
+  characterUrls,
+  kitUrls,
+  rigUrls,
+  type CharacterId,
+  type KitItems,
+  type RigClips,
+} from '../../assets/generated';
+import { MOVES, type MoveId } from '../../core/sim/body';
+import { bake, build, isSolidMesh, type Part } from './geometry';
+import { calm, shaderTime } from './frame';
+
+export type ModelId = KitItems['world'];
+export type ClipId = RigClips['medium'];
+
+const lamberts = new Map<Material, MeshLambertMaterial>();
+/**
+ * KayKit surfaces are matte, so the cheaper Lambert model looks the same as the PBR material in the
+ * file and saves a lot of shader work on phones.
+ */
+function toLambert(source: Material): MeshLambertMaterial {
+  let material = lamberts.get(source);
+  if (material) return material;
+  const { map, color, emissive, emissiveMap, emissiveIntensity, transparent, opacity } =
+    source as MeshStandardMaterial;
+  if (map) map.anisotropy = 4;
+  material = new MeshLambertMaterial({
+    map,
+    color,
+    emissive,
+    emissiveMap,
+    emissiveIntensity,
+    transparent,
+    opacity,
+  });
+  lamberts.set(source, material);
+  return material;
+}
+
+/** Copies a material with its shader changes, which three.js leaves out. */
+export function copyMaterial<M extends Material>(source: M): M {
+  const copy = source.clone();
+  copy.onBeforeCompile = (...args) => source.onBeforeCompile(...args);
+  copy.customProgramCacheKey = () => source.customProgramCacheKey();
+  return copy;
+}
+
+/** The same material, but it moves in the wind: more at the top than at the foot. */
+function inWind(source: MeshLambertMaterial, amount: number): MeshLambertMaterial {
+  const material = source.clone();
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = shaderTime;
+    shader.vertexShader =
+      'uniform float uTime;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+          vec3 root = instanceMatrix[3].xyz;
+        #else
+          vec3 root = modelMatrix[3].xyz;
+        #endif
+        float bend = max(0., position.y) * ${amount.toFixed(3)};
+        float gust = .65 + .35 * sin(uTime * .35 + root.x * .06);
+        transformed.x += sin(uTime * 1.7 + root.x * .35 + root.z * .2) * bend * gust;
+        transformed.z += cos(uTime * 1.3 + root.z * .4) * bend * .6 * gust;`,
+      );
+  };
+  material.customProgramCacheKey = () => `wind${amount}`;
+  return material;
+}
+function windOn(id: string): number {
+  if (id.startsWith('tree')) return 0.012;
+  return id.startsWith('grass') || id === 'bush' ? 0.09 : 0;
+}
+
+/** Corners. */
+const SMALL_PART = 900;
+
+/** A KayKit character is 6 to 13 skinned parts on one skeleton. Merged, it takes one draw call. */
+function mergeCharacter(scene: Group): Group {
+  const byMaterial = new Map<Material, SkinnedMesh[]>();
+  scene.traverse((node) => {
+    if (!isSolidMesh(node)) return;
+    const material = toLambert(node.material);
+    node.material = material;
+    node.castShadow = true;
+    node.frustumCulled = false;
+    if (node instanceof SkinnedMesh)
+      byMaterial.set(material, [...(byMaterial.get(material) ?? []), node as SkinnedMesh]);
+  });
+  for (const [material, parts] of byMaterial) {
+    // Glowing eyes and other small parts: their shadow falls inside the one of the body.
+    const small = parts.reduce((n, p) => n + (p.geometry.index?.count ?? 0), 0) < SMALL_PART;
+    if (small) for (const part of parts) part.castShadow = false;
+    const [first] = parts;
+    if (!first || parts.length < 2) continue;
+    const bones = (m: SkinnedMesh) => m.skeleton.bones.map((b) => b.name).join();
+    if (parts.some((p) => bones(p) !== bones(first))) continue;
+    const merged = new SkinnedMesh(mergeGeometries(parts.map((p) => p.geometry)), material);
+    merged.castShadow = !small;
+    merged.frustumCulled = false;
+    first.parent!.add(merged);
+    merged.bind(first.skeleton, first.bindMatrix);
+    for (const part of parts) part.removeFromParent();
+  }
+  return scene;
+}
+
+/** All models and animations, ready to use. */
+export class Models {
+  private readonly kit: Record<string, Part[]> = {};
+  private readonly characters: Record<CharacterId, Group>;
+  private readonly clips: Record<string, AnimationClip> = {};
+  private readonly moves = new Map<MoveId, AnimationClip>();
+
+  constructor(kit: GLTF, rig: GLTF, characters: Record<CharacterId, Group>) {
+    const windy = new Map<string, MeshLambertMaterial>();
+    for (const item of [...kit.scene.children]) {
+      const wind = calm ? 0 : windOn(item.name);
+      this.kit[item.name] = bake(item, (source) => {
+        const material = toLambert(source);
+        if (!wind) return material;
+        const key = `${material.uuid}${wind}`;
+        const known = windy.get(key) ?? inWind(material, wind);
+        windy.set(key, known);
+        return known;
+      });
+    }
+    for (const clip of rig.animations) this.clips[clip.name] = clip;
+    this.characters = characters;
+  }
+
+  parts(id: ModelId): readonly Part[] {
+    return this.kit[id]!;
+  }
+  make(id: ModelId, scale = 1, shadow = true): Group {
+    const group = build(this.parts(id), shadow);
+    group.scale.setScalar(scale);
+    return group;
+  }
+  character(id: CharacterId): Object3D {
+    return cloneSkinned(this.characters[id]);
+  }
+  clip(id: ClipId): AnimationClip {
+    return this.clips[id]!;
+  }
+  /** The part of a clip that a move uses. */
+  move(id: MoveId): AnimationClip {
+    let cut = this.moves.get(id);
+    if (!cut) {
+      const { clip, from, to } = MOVES[id];
+      const source = this.clip(clip);
+      const last = Math.round(Math.min(to, source.duration) * 30) + 1;
+      cut = AnimationUtils.subclip(source, id, Math.round(from * 30), last, 30);
+      this.moves.set(id, cut);
+    }
+    return cut;
+  }
+}
+
+let loading: Promise<Models> | undefined;
+/** Loads everything once. The whole game is under 2 MB, so there is nothing to gain from loading per world. */
+export function loadModels(): Promise<Models> {
+  loading ??= (async () => {
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    const ids = Object.keys(characterUrls) as CharacterId[];
+    const [kit, rig, ...people] = await Promise.all(
+      [kitUrls.world, rigUrls.medium, ...ids.map((id) => characterUrls[id])].map((url) =>
+        loader.loadAsync(url),
+      ),
+    );
+    const characters = Object.fromEntries(ids.map((id, i) => [id, mergeCharacter(people[i]!.scene)]));
+    return new Models(kit!, rig!, characters as Record<CharacterId, Group>);
+  })();
+  return loading;
+}
+
+const tinted = new Map<string, MeshLambertMaterial>();
+type Tint = string | readonly [number, number, number];
+/** Multiplies the colors of a model. `solid` drops the texture, so the model gets exactly this color. */
+export function tint<T extends Object3D>(object: T, color: Tint, solid = false): T {
+  object.traverse((node) => {
+    if (!isSolidMesh(node)) return;
+    const key = `${node.material.uuid}${String(color)}${solid}`;
+    let material = tinted.get(key);
+    if (!material) {
+      material = (node.material as MeshLambertMaterial).clone();
+      if (solid) material.map = null;
+      material.color = typeof color === 'string' ? new Color(color) : new Color(...color);
+      tinted.set(key, material);
+    }
+    node.material = material;
+  });
+  return object;
+}

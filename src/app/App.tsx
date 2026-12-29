@@ -1,7 +1,8 @@
 import { GameCanvas } from '../render/GameCanvas';
 import { ScreenLayer } from '../screens/ScreenLayer';
 import { DebugStats } from '../ui/DebugStats';
-import { Floaters } from '../ui/Floaters';
+import { Messages } from '../ui/Messages';
+import { Pops } from '../ui/Pops';
 import { Wipe } from '../ui/Wipe';
 import { debugEnabled } from './debug';
 
@@ -10,8 +11,9 @@ export function App() {
     <div className="app">
       <GameCanvas />
       <div className="vignette" />
-      <Floaters />
+      <Pops />
       <ScreenLayer />
+      <Messages />
       <Wipe />
       {debugEnabled && <DebugStats />}
     </div>

@@ -1,0 +1,87 @@
+import { Color, Group, type Material, type MeshLambertMaterial, type Vector2 } from 'three';
+import type { PieceId } from '../../core/data';
+import { angleDelta } from '../../core/math';
+import { buildingGrid, disc } from '../craft/marks';
+import { pieceLook } from '../craft/pieces';
+import { frame, smooth } from '../engine/frame';
+import { build, isSolidMesh } from '../engine/geometry';
+import { copyMaterial } from '../engine/models';
+import type { Stage, View } from '../engine/stage';
+import { palette } from '../palette';
+
+const ghosts = new Map<string, Material>();
+/** The see-through version of a material, green where the piece fits and red where it does not. */
+function ghostly(source: Material, fits: boolean): Material {
+  const key = `${source.uuid}${fits}`;
+  let ghost = ghosts.get(key) as MeshLambertMaterial | undefined;
+  if (!ghost) {
+    ghost = copyMaterial(source as MeshLambertMaterial);
+    ghost.transparent = true;
+    ghost.opacity = 0.82;
+    ghost.emissive = new Color(fits ? palette.fitsGlow : palette.blockedGlow);
+    ghost.emissiveIntensity = fits ? 0.5 : 0.75;
+    ghosts.set(key, ghost);
+  }
+  return ghost;
+}
+
+/** The piece in build mode that follows the finger, with the grid around it. */
+export class GhostView implements View {
+  /** Where the ghost is on the way to its spot. The camera follows this. */
+  readonly at = { x: 0, z: 0 };
+  private readonly stage: Stage;
+  private readonly object = new Group();
+  private readonly grid = buildingGrid();
+  private readonly spot = disc(palette.ring, 0.35, 1.25);
+  private shown: PieceId | null = null;
+  private fits: boolean | null = null;
+
+  constructor(stage: Stage) {
+    this.stage = stage;
+    this.grid.visible = this.object.visible = this.spot.visible = false;
+    stage.root.add(this.object, this.grid, this.spot);
+  }
+
+  update(): void {
+    const { builder } = this.stage.game.home;
+    const { show, middle } = this.grid.material.uniforms;
+    show!.value += ((builder.active ? 1 : 0) - show!.value) * smooth(8);
+    this.grid.visible = show!.value > 0.02;
+    this.object.visible = this.spot.visible = builder.active;
+    if (!builder.active) {
+      this.shown = null;
+      return;
+    }
+    this.dress(builder.id, !builder.problem);
+    const { spot } = builder;
+    const { position, rotation } = this.object;
+    const k = smooth(20);
+    position.x += (spot.x - position.x) * k;
+    position.z += (spot.z - position.z) * k;
+    position.y += (0.14 + Math.sin(frame.time * 4) * 0.05 - position.y) * k;
+    rotation.y += angleDelta(rotation.y, (spot.turn * Math.PI) / 2) * k;
+    this.at.x = position.x;
+    this.at.z = position.z;
+    (middle!.value as Vector2).set(position.x, position.z);
+    this.grid.position.set(Math.round(position.x / 2) * 2, 0.035, Math.round(position.z / 2) * 2);
+    this.spot.position.set(position.x, 0.04, position.z);
+  }
+
+  private dress(id: PieceId, fits: boolean): void {
+    if (id === this.shown && fits === this.fits) return;
+    const { spot } = this.stage.game.home.builder;
+    if (!this.shown) this.object.position.set(spot.x, 0.7, spot.z);
+    if (id !== this.shown) this.object.rotation.y = (spot.turn * Math.PI) / 2;
+    this.shown = id;
+    this.fits = fits;
+    const { parts, size } = pieceLook(this.stage.models, id);
+    const model = build(parts);
+    model.scale.setScalar(size);
+    model.traverse((node) => {
+      if (isSolidMesh(node)) node.material = ghostly(node.material, fits);
+    });
+    this.object.clear();
+    this.object.add(model);
+    this.spot.material.color.set(fits ? palette.fits : palette.blocked);
+  }
+}

@@ -1,0 +1,52 @@
+import { tool } from '../craft/tools';
+import { Figure } from '../engine/figure';
+import { frame, now } from '../engine/frame';
+import type { Stage, View } from '../engine/stage';
+import type { WildSim } from '../../core/wild/wild';
+import { palette } from '../palette';
+import { pops } from '../../app/pops';
+
+/** The hero in the Wildlands, with weapon and shield. */
+export class FighterView implements View {
+  readonly figure: Figure;
+  private readonly stage: Stage;
+  private readonly trip: WildSim;
+
+  constructor(stage: Stage, trip: WildSim) {
+    this.stage = stage;
+    this.trip = trip;
+    const { models, game } = stage;
+    const { gear } = game.player;
+    this.figure = new Figure(models, trip.hero, gear.armor ? 'knight' : 'barbarian');
+    this.figure.hold(
+      'right',
+      gear.sword > 1 ? tool(models, 'sword', gear.sword) : tool(models, 'axe', gear.axe),
+    );
+    this.figure.hold('left', models.make(gear.armor ? 'shieldLong' : 'shieldRound', 0.8));
+    stage.root.add(this.figure.object);
+
+    const gold = [palette.gold, palette.goldLight];
+    const { position } = this.figure.object;
+    const at = (y: number) => ({ x: position.x, y, z: position.z });
+    stage.on('levelUp', () => stage.sparks.burst(at(1.6), gold, 22, { up: 6 }));
+    stage.on('boostTaken', () => stage.sparks.burst(at(1.6), gold, 26, { speed: 5, up: 6 }));
+    stage.on('heroHurt', () => stage.shake(0.4));
+    stage.on('shockwave', () =>
+      stage.sparks.burst(at(0.5), palette.shockwave, 30, { speed: 11, up: 1, life: 0.5 }),
+    );
+    stage.on('perfectStrike', ({ combo }) => {
+      if (combo !== 1 && combo % 3) return;
+      const screen = stage.toScreen(position.x, 3.2, position.z);
+      const text = combo > 1 ? `Perfect ×${combo}` : 'Perfect!';
+      if (screen) pops.emit('float', { ...screen, text, tone: 'gold' });
+    });
+  }
+  update(): void {
+    const { figure, trip } = this;
+    figure.update();
+    // Blinks for as long as nothing can hurt them.
+    figure.object.visible = !(trip.safe > 0 && !trip.result && Math.floor(frame.time * 12) % 2);
+    const { x, z } = figure.object.position;
+    if (trip.hero.gait === 'run' && !trip.hero.busy && now(5)) this.stage.dust({ x, y: 0.1, z }, 1, 0.16);
+  }
+}

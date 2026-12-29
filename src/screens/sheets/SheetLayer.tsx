@@ -1,0 +1,28 @@
+import type { ComponentType } from 'react';
+import { type SheetId, useGame } from '../../app/store';
+import { useLinger } from '../../ui/hooks';
+import { AnvilSheet } from './AnvilSheet';
+import { AwaySheet } from './AwaySheet';
+import { MenuSheet } from './MenuSheet';
+
+export interface SheetProps {
+  leaving: boolean;
+  onClose: () => void;
+}
+const sheets: Record<SheetId, ComponentType<SheetProps>> = {
+  menu: MenuSheet,
+  anvil: AnvilSheet,
+  away: AwaySheet,
+};
+
+/** As long as the way out in CSS. */
+const LEAVE_MS = 260;
+
+export function SheetLayer() {
+  const sheet = useGame((s) => s.sheet);
+  const openSheet = useGame((s) => s.openSheet);
+  const { shown, leaving } = useLinger(sheet, LEAVE_MS);
+  if (!shown) return null;
+  const Content = sheets[shown];
+  return <Content key={shown} leaving={leaving} onClose={() => openSheet(null)} />;
+}

@@ -1,0 +1,25 @@
+/**
+ * Labels in the interface that belong to a place in the world. React makes the element and gives it
+ * a name; the view that knows the place moves it every frame, without a React render.
+ */
+const elements = new Map<string, HTMLElement>();
+
+/** Marks at the edge of the screen for foes that come from behind. */
+export const THREATS = 5;
+
+export const overlay = {
+  /** Use as a React ref: `ref={overlay.ref('aim')}`. */
+  ref: (name: string) => (element: HTMLElement | null) => {
+    if (!element) return;
+    elements.set(name, element);
+    return () => void elements.delete(name);
+  },
+  get: (name: string): HTMLElement | undefined => elements.get(name),
+  /** Puts it at a point of the page. Without a point it is hidden. */
+  place(name: string, at: { x: number; y: number } | null): void {
+    const element = elements.get(name);
+    if (!element) return;
+    element.style.visibility = at ? 'visible' : 'hidden';
+    if (at) element.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px)`;
+  },
+};

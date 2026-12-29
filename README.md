@@ -1,11 +1,12 @@
 # Ember (working title)
 
-A mobile-first 3D game built with the KayKit collection. Web first, Android after that. This repository
-holds the foundation: a technical base and a small demo scene that sets the visual quality bar.
+A mobile-first 3D game built with the KayKit collection. Web first, Android after that. Gather wood and ore on
+your own island, build a home that brings helpers, forge better tools, and go through the gate to the Wildlands
+to fight for gems.
 
-| Title                                   | Camp                                 | Settings                               |
-| --------------------------------------- | ------------------------------------ | -------------------------------------- |
-| ![Title screen](docs/images/title.webp) | ![Camp scene](docs/images/camp.webp) | ![Settings](docs/images/settings.webp) |
+| Title                                   | Your island                          | Building                              | The Wildlands                                |
+| --------------------------------------- | ------------------------------------ | ------------------------------------- | -------------------------------------------- |
+| ![Title screen](docs/images/title.webp) | ![The island](docs/images/home.webp) | ![Build mode](docs/images/build.webp) | ![The Wildlands](docs/images/wildlands.webp) |
 
 ## Run it
 
@@ -16,8 +17,11 @@ npm install
 npm run dev        # prints a URL for your phone too, on the same Wi-Fi
 ```
 
+Walk with a thumb anywhere on the screen, or with WASD or the arrow keys. Stand still near something to work
+on it. In the Wildlands the left half walks, and a tap on the right half or the space bar strikes.
+
 Add `?debug` to the URL for frame rate, draw calls and render resolution. This also works in a
-production build on a real phone.
+production build on a real phone. It also puts the running game on `window.__game`.
 
 | Command                | What it does                                                  |
 | ---------------------- | ------------------------------------------------------------- |
@@ -38,6 +42,9 @@ and the Android SDK. CI also builds a debug APK, which you can download from the
 3. Find a model with `npm run assets:sheet -- "Forest.*Tree_5" sheet.png`. It renders every match to one image.
 4. Name it in `tools/assets/manifest.ts` and run `npm run assets:build`.
 
+If the interface shows it too, add it to `src/assets/pictures.ts` and to `tools/pictures/pictures-page.ts`, and
+run `npm run assets:pictures`. Pictures are drawn from the game's own models.
+
 The build merges, compresses and copies only the listed models, then generates typed IDs. A wrong asset
 or animation name is a compile error. See [docs/ASSETS.md](docs/ASSETS.md) for what the collection holds.
 
@@ -45,12 +52,19 @@ or animation name is a compile error. See [docs/ASSETS.md](docs/ASSETS.md) for w
 
 ```
 src/core/       Game logic. Plain TypeScript: no React, Three.js or browser. All unit tests are here.
+  data/         Every number and name the game is tuned with
+  rules/        Small pure rules: storage, building grid, paths, skills, waves
+  home/ wild/   The two simulations. game.ts holds them together with the player
+src/render/     Draws the simulation with Three.js
+  engine/       Stage, light, water, particles, characters, many copies of one model
+  craft/        Models made in code: walls, roofs, tools, the gate
+  home/ wild/   The views of each world
+src/screens/    One component per screen, and the sheets
+src/ui/         Buttons, pictures and other shared UI
+src/app/        Store, startup and feedback, which connect the layers
 src/platform/   Storage, sound, vibration, touch and app lifecycle
-src/render/     The 3D worlds, in React Three Fiber
-src/ui/         Buttons, sheets and other shared UI
-src/screens/    One component per screen
-src/app/        Store and startup, which connect the layers
-tools/assets/   The asset pipeline
+tools/          The asset pipeline and the picture maker
+e2e/            Browser tests at phone size
 android/        The Capacitor Android project
 ```
 

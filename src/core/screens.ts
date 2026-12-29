@@ -17,7 +17,7 @@ export interface ScreenState<Id extends string> {
 }
 
 export type ScreenAction<Id extends string> =
-  { type: 'go'; to: Id } | { type: 'covered' } | { type: 'ready' } | { type: 'revealed' };
+  { type: 'go'; to: Id } | { type: 'again' } | { type: 'covered' } | { type: 'ready' } | { type: 'revealed' };
 
 export function initialScreen<Id extends string>(id: Id): ScreenState<Id> {
   return { current: id, next: null, phase: 'loading' };
@@ -34,6 +34,9 @@ export function screenReducer<Id extends string>(
       if (state.phase !== 'idle' || action.to === state.current) return state;
       if (defs[action.to].world === defs[state.current].world) return { ...state, current: action.to };
       return { ...state, next: action.to, phase: 'covering' };
+    case 'again':
+      // The same screen from the start, such as another trip.
+      return state.phase === 'idle' ? { ...state, next: state.current, phase: 'covering' } : state;
     case 'covered':
       if (state.phase !== 'covering' || state.next === null) return state;
       return { current: state.next, next: null, phase: 'loading' };

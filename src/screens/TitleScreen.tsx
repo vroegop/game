@@ -1,17 +1,22 @@
 import { useGame } from '../app/store';
 import { Button } from '../ui/Button';
 
-export function TitleScreen() {
-  const go = useGame((s) => s.go);
-  const openSettings = useGame((s) => s.openSettings);
+/** Lies over the home island, so Play only has to move the camera. */
+export function TitleScreen({ leaving }: { leaving: boolean }) {
+  const play = useGame((s) => s.play);
+  const returning = useGame((s) => s.returning);
+  const best = useGame((s) => s.game.player.goals.best);
   return (
-    <div className="screen title">
-      <h1 className="logo">Ember</h1>
-      <div className="title__actions">
-        <Button onClick={() => go('camp')}>Play</Button>
-        <Button look="secondary" onClick={() => openSettings(true)}>
-          Settings
+    <div className={`title ${leaving ? 'title--leaving' : ''}`} inert={leaving}>
+      <div>
+        <h1>Ember</h1>
+        <p className="title__line">Build a home. Brave the Wildlands.</p>
+      </div>
+      <div className="title__go">
+        <Button cue="level" className="btn--play" onClick={play}>
+          {returning ? 'Continue' : 'Play'}
         </Button>
+        <small>{best ? `Best trip: wave ${best}` : 'Sound on is nicer'}</small>
       </div>
     </div>
   );

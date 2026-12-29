@@ -1,4 +1,4 @@
-import { Canvas, useFrame } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { NeutralToneMapping, PCFShadowMap } from 'three';
 import { debugEnabled, debugInfo } from '../app/debug';
@@ -6,16 +6,17 @@ import { screenDefs } from '../app/screens';
 import { useGame } from '../app/store';
 import { AdaptiveResolution } from '../core/quality';
 import type { Quality } from '../core/save/schema';
-import { worlds } from './worlds';
+import { WorldRunner } from './WorldRunner';
 
 /** Above 2, phones spend a lot of fill rate on a difference nobody sees. */
 const MAX_PIXEL_RATIO = 2;
 
 export function GameCanvas() {
   const screen = useGame((s) => s.screen.current);
-  const quality = useGame((s) => s.save.settings.quality);
+  const quality = useGame((s) => s.settings.quality);
   const id = screenDefs[screen].world;
-  const World = worlds[id];
+  // A new trip is a new world, also when the last one was the Wildlands too.
+  const key = `${id}-${useGame((s) => s.trips)}`;
   // Canvas applies its dpr on every render, so the live value has to be the prop itself.
   const [pixelRatio, setPixelRatio] = useState(() => Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
   return (
@@ -26,8 +27,8 @@ export function GameCanvas() {
       gl={{ antialias: true, powerPreference: 'high-performance', toneMapping: NeutralToneMapping }}
     >
       <Suspense fallback={null}>
-        <World key={id} />
-        <ReadySignal key={`${id}-ready`} />
+        <WorldRunner key={key} id={id} />
+        <ReadySignal key={`${key}-ready`} />
       </Suspense>
       <Resolution quality={quality} onChange={setPixelRatio} />
       {debugEnabled && <DebugProbe />}
@@ -62,6 +63,8 @@ function Resolution({ quality, onChange }: { quality: Quality; onChange: (ratio:
 
 function DebugProbe() {
   const window_ = useRef({ frames: 0, time: 0, worst: 0 });
+  const scene = useThree((s) => s.scene);
+  useEffect(() => void Object.assign(window, { __scene: scene }), [scene]);
   useFrame(({ gl }, delta) => {
     const w = window_.current;
     w.frames += 1;

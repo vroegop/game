@@ -1,0 +1,68 @@
+/* Iris wipe: one gradient with a growing hole. */
+@property --hole {
+  syntax: '<length-percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+
+.wipe {
+  position: fixed;
+  inset: 0;
+  background: var(--ink-deep);
+}
+
+.wipe--covering,
+.wipe--revealing {
+  background: radial-gradient(
+    circle at 50% 55%,
+    transparent var(--hole),
+    var(--ink-deep) calc(var(--hole) + 1px)
+  );
+}
+
+.wipe--revealing {
+  animation: iris 520ms ease-in both;
+}
+
+.wipe--covering {
+  animation: iris 520ms ease-in reverse both;
+}
+
+.wipe__loader {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.wipe__loader i {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--gold);
+  animation: hop 700ms ease-in-out infinite alternate;
+}
+
+.wipe__loader i:nth-child(2) {
+  animation-delay: 140ms;
+}
+
+.wipe__loader i:nth-child(3) {
+  animation-delay: 280ms;
+}
+
+@keyframes iris {
+  from {
+    --hole: 0%;
+  }
+  to {
+    --hole: 102%;
+  }
+}
+@keyframes hop {
+  to {
+    transform: translateY(-14px);
+  }
+}

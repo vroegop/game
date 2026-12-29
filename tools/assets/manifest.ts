@@ -4,12 +4,22 @@
  */
 const ANIMATIONS = 'KayKit Character Animations 1.1/Animations/gltf';
 const FOREST = 'KayKit Forest Nature Pack 1.0/Assets/gltf';
-const ADVENTURERS = 'KayKit Adventurers 2.0';
-const SERIES_5 = 'KayKit Mystery Monthly Series 5 (1.1)';
+const DUNGEON = 'KayKit Dungeon Pack 1.1/Assets/gltf';
+const WEAPONS = 'KayKit Fantasy Weapons Bits 1.0/Assets/gltf';
+const HALLOWEEN = 'KayKit Halloween Bits 1.0/Assets/gltf';
+const HEXAGON = 'KayKit Medieval Hexagon Pack 1.0.1/Assets/gltf';
+const RESOURCES = 'KayKit Resource Bits 1.0/Assets/gltf';
+const TOOLS = 'KayKit RPG Tools Bits 1.0/Assets/gltf';
+const FARMERS = 'KayKit Mystery Monthly Series 6 (1.1)/12 - June 2026 - Farmers/characters';
 
 /** Skinned characters. One file each, merged to one draw call per material. */
 export const characters = {
-  mage: `${ADVENTURERS}/Characters/gltf/Mage.glb`,
+  barbarian: 'KayKit Adventurers 2.0/Characters/gltf/Barbarian.glb',
+  knight: 'KayKit Adventurers 2.0/Characters/gltf/Knight.glb',
+  farmerA: `${FARMERS}/Farmer_A.glb`,
+  farmerB: `${FARMERS}/Farmer_B.glb`,
+  skeletonMinion: 'KayKit Skeletons 1.1/characters/gltf/Skeleton_Minion.glb',
+  skeletonWarrior: 'KayKit Skeletons 1.1/characters/gltf/Skeleton_Warrior.glb',
 } satisfies Record<string, string>;
 
 /**
@@ -21,29 +31,79 @@ export const rigs = {
     dir: `${ANIMATIONS}/Rig_Medium`,
     clips: {
       idle: ['Rig_Medium_General.glb', 'Idle_A'],
+      walk: ['Rig_Medium_MovementBasic.glb', 'Walking_A'],
       run: ['Rig_Medium_MovementBasic.glb', 'Running_A'],
-      cast: ['Rig_Medium_CombatRanged.glb', 'Ranged_Magic_Raise'],
+      chopping: ['Rig_Medium_Tools.glb', 'Chopping'],
+      pickaxing: ['Rig_Medium_Tools.glb', 'Pickaxing'],
+      hammering: ['Rig_Medium_Tools.glb', 'Hammering'],
+      pickUp: ['Rig_Medium_General.glb', 'PickUp'],
+      interact: ['Rig_Medium_General.glb', 'Interact'],
+      hit: ['Rig_Medium_General.glb', 'Hit_A'],
       cheer: ['Rig_Medium_Simulation.glb', 'Cheering'],
       wave: ['Rig_Medium_Simulation.glb', 'Waving'],
-      jump: ['Rig_Medium_MovementBasic.glb', 'Jump_Full_Short'],
+      sliceDiagonal: ['Rig_Medium_CombatMelee.glb', 'Melee_1H_Attack_Slice_Diagonal'],
+      sliceHorizontal: ['Rig_Medium_CombatMelee.glb', 'Melee_1H_Attack_Slice_Horizontal'],
+      chopAttack: ['Rig_Medium_CombatMelee.glb', 'Melee_1H_Attack_Chop'],
+      slam: ['Rig_Medium_CombatMelee.glb', 'Melee_2H_Attack_Chop'],
+      skeletonIdle: ['Rig_Medium_Special.glb', 'Skeletons_Idle'],
+      skeletonWalk: ['Rig_Medium_Special.glb', 'Skeletons_Walking'],
+      skeletonRise: ['Rig_Medium_Special.glb', 'Skeletons_Spawn_Ground'],
+      skeletonFall: ['Rig_Medium_Special.glb', 'Skeletons_Death'],
     },
   },
 } satisfies Record<string, { dir: string; clips: Record<string, [file: string, clip: string]> }>;
 
 /** Static models, grouped by what loads together. A kit shares its textures, so it costs one upload. */
 export const kits = {
-  camp: {
-    staff: `${ADVENTURERS}/Assets/gltf/staff.gltf`,
-    island: `${FOREST}/Color2/Hill_12x12x4_Color2.gltf`,
-    pine: `${FOREST}/Color4/Tree_5_C_Color4.gltf`,
-    pineGreen: `${FOREST}/Color2/Tree_5_B_Color2.gltf`,
-    treeAutumn: `${FOREST}/Color6/Tree_1_B_Color6.gltf`,
-    bush: `${FOREST}/Color2/Bush_1_A_Color2.gltf`,
-    grass: `${FOREST}/Color2/Grass_1_C_Color2.gltf`,
-    rockLarge: `${FOREST}/Color1/Rock_6_F_Color1.gltf`,
-    rockSmall: `${FOREST}/Color1/Rock_5_G_Color1.gltf`,
-    campfireBase: `${SERIES_5}/8 - February 2025 - Caveman/assets/gltf/Campfire_Base.gltf`,
-    campfireLogs: `${SERIES_5}/8 - February 2025 - Caveman/assets/gltf/Campfire_Logs.gltf`,
-    tent: `${SERIES_5}/11 - May 2025 - Hiker/assets/gltf/Tent.gltf`,
+  world: {
+    treePine: `${FOREST}/Color1/Tree_4_A_Color1.gltf`,
+    treePineTall: `${FOREST}/Color1/Tree_4_B_Color1.gltf`,
+    treeRound: `${FOREST}/Color1/Tree_1_A_Color1.gltf`,
+    treeBlock: `${FOREST}/Color1/Tree_2_A_Color1.gltf`,
+    treeCone: `${FOREST}/Color1/Tree_5_A_Color1.gltf`,
+    treeRoundAutumn: `${FOREST}/Color5/Tree_1_A_Color5.gltf`,
+    treeBlockAutumn: `${FOREST}/Color5/Tree_2_A_Color5.gltf`,
+    treeBare: `${FOREST}/Color1/Tree_Bare_1_A_Color1.gltf`,
+    branch: `${FOREST}/Color1/Tree_Bare_2_A_Color1.gltf`,
+    stump: `${HEXAGON}/decoration/nature/tree_single_A_cut.gltf`,
+    bush: `${FOREST}/Color1/Bush_4_A_Color1.gltf`,
+    grass: `${FOREST}/Color1/Grass_1_B_Color1.gltf`,
+    grassTall: `${FOREST}/Color1/Grass_2_B_Color1.gltf`,
+    pebble: `${FOREST}/Color1/Rock_1_A_Color1.gltf`,
+    rockStack: `${FOREST}/Color1/Rock_1_J_Color1.gltf`,
+    rockSharp: `${FOREST}/Color1/Rock_3_A_Color1.gltf`,
+    rockRound: `${FOREST}/Color1/Rock_3_K_Color1.gltf`,
+
+    woodLog: `${RESOURCES}/Wood_Log_A.gltf`,
+    stoneChunks: `${RESOURCES}/Stone_Chunks_Small.gltf`,
+    copperNugget: `${RESOURCES}/Copper_Nugget_Large.gltf`,
+    ironNugget: `${RESOURCES}/Iron_Nugget_Large.gltf`,
+    bar: `${RESOURCES}/Copper_Bar.gltf`,
+    gem: `${RESOURCES}/Gem_Large.gltf`,
+
+    chest: `${DUNGEON}/chest.gltf`,
+    bed: `${DUNGEON}/bed_A_single.gltf`,
+    floor: `${DUNGEON}/floor_wood_small.gltf`,
+    table: `${DUNGEON}/table_medium.gltf`,
+    barrel: `${DUNGEON}/barrel_large.gltf`,
+    banner: `${DUNGEON}/banner_red.gltf`,
+    woodstove: 'KayKit Mixed Bag 1/Assets/gltf/woodstove.gltf',
+    anvil: `${TOOLS}/anvil.gltf`,
+    lantern: `${HALLOWEEN}/post_lantern.gltf`,
+    tent: `${HEXAGON}/decoration/props/tent.gltf`,
+    boat: `${HEXAGON}/decoration/props/boat.gltf`,
+
+    axe: `${TOOLS}/axe.gltf`,
+    pickaxe: `${TOOLS}/pickaxe.gltf`,
+    hammer: `${TOOLS}/hammer.gltf`,
+    battleAxe: `${WEAPONS}/axe_B.gltf`,
+    sword: `${WEAPONS}/sword_A.gltf`,
+    sabre: `${WEAPONS}/sword_C.gltf`,
+    shieldRound: `${WEAPONS}/shield_A.gltf`,
+    shieldLong: `${WEAPONS}/shield_B.gltf`,
+
+    crypt: `${HALLOWEEN}/crypt.gltf`,
+    grave: `${HALLOWEEN}/grave_A.gltf`,
+    gravestone: `${HALLOWEEN}/gravestone.gltf`,
   },
 } satisfies Record<string, Record<string, string>>;

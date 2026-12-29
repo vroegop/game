@@ -1,15 +1,20 @@
-import { useEffect, useRef } from 'react';
+import { type RefObject, useEffect, useRef } from 'react';
 import { GestureRecognizer, type Gesture } from '../core/input/gestures';
 
 /** Feeds pointer events of an element to the gesture recognizer. Works for touch, pen and mouse. */
-export function useGestures(element: HTMLElement, enabled: boolean, onGesture: (g: Gesture) => void): void {
+export function useGestures(
+  target: RefObject<HTMLElement | null>,
+  enabled: boolean,
+  onGesture: (g: Gesture) => void,
+): void {
   const handler = useRef(onGesture);
   useEffect(() => {
     handler.current = onGesture;
   });
 
   useEffect(() => {
-    if (!enabled) return;
+    const element = target.current;
+    if (!enabled || !element) return;
     const recognizer = new GestureRecognizer((g) => handler.current(g));
     const sample = (e: PointerEvent) => ({
       id: e.pointerId,
@@ -38,5 +43,5 @@ export function useGestures(element: HTMLElement, enabled: boolean, onGesture: (
       element.removeEventListener('pointerup', up);
       element.removeEventListener('pointercancel', cancel);
     };
-  }, [element, enabled]);
+  }, [target, enabled]);
 }

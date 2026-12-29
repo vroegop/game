@@ -1,0 +1,364 @@
+import { describe, expect, it } from 'vitest';
+import { GATE, PIECES, TREE, type GoodId, type PieceId } from './data';
+import { Emitter } from './events';
+import { Game, newGame, type GameState } from './game';
+import type { GameEvents } from './gameEvents';
+import { CAMP } from './home/island';
+import { distance, headingTo, type Vec2 } from './math';
+import { Rng } from './rng';
+import { inRoom, snap } from './rules/grid';
+import { parseSave } from './save/schema';
+
+const DT = 1 / 60;
+
+function start(change: (state: GameState) => void = () => undefined, seed = 1) {
+  const state = newGame();
+  change(state);
+  const events = new Emitter<GameEvents>();
+  const game = new Game(state, new Rng(seed), events);
+  game.home.playing = true;
+  const run = (seconds: number, each?: () => boolean | void) => {
+    for (let t = 0; t < seconds; t += DT) {
+      if (each?.()) return true;
+      game.step(DT);
+    }
+    return false;
+  };
+  const { home } = game;
+  /** Steers like a thumb, and lets go close to the goal. */
+  const walkTo = (to: Vec2, near = 0.4, seconds = 20) => {
+    const arrived = run(seconds, () => {
+      home.input.heading = headingTo(home.hero.position, to);
+      home.input.amount = 1;
+      return distance(home.hero.position, to) < near;
+    });
+    home.input.amount = 0;
+    game.step(DT);
+    return arrived;
+  };
+  const give = (goods: Partial<Record<GoodId, number>>) => Object.assign(home.player.stock.chest, goods);
+  const count = <K extends keyof GameEvents>(type: K) => {
+    const seen: GameEvents[K][] = [];
+    events.on(type, (e) => void seen.push(e));
+    return seen;
+  };
+  return { game, home, events, run, walkTo, give, count };
+}
+const withTools = (state: GameState) => {
+  state.player.gear = { axe: 1, pick: 1, sword: 0, armor: 0 };
+};
+const house: [PieceId, number, number, number][] = [
+  ['wall', -11, 2, 0],
+  ['wall', -9, 2, 0],
+  ['wall', -11, 6, 0],
+  ['door', -9, 6, 0],
+  ['wall', -12, 3, 1],
+  ['wall', -12, 5, 1],
+  ['wall', -8, 3, 1],
+  ['wall', -8, 5, 1],
+];
+
+describe('the first minutes', () => {
+  it('leads from bare hands to a felled tree, a chest and a pickaxe', () => {
+    const { game, home, walkTo, run, count } = start();
+    const { stock, gear, goals } = game.player;
+    expect(home.guide.landmark()).toMatchObject({ type: 'loose', loose: { what: 'stick' } });
+    walkTo({ x: 1.8, z: 2.4 });
+    walkTo({ x: 3.3, z: 0.3 });
+    run(1);
+    expect(home.offer?.id).toBe('make');
+    home.accept();
+    expect(gear.axe).toBe(1);
+
+    const felled = count('treeFalls');
+    walkTo({ x: 3.2, z: -0.4 });
+    run(25);
+    // Hands off the screen: the hero fells a tree within reach and picks up the wood.
+    expect(felled.length).toBeGreaterThanOrEqual(1);
+    expect(stock.count('wood')).toBeGreaterThanOrEqual(TREE.wood);
+
+    stock.pack.wood = 8;
+    home.openBuilder();
+    expect(home.builder.active).toBe(true);
+    home.builder.choose('chest');
+    home.builder.tap({ x: -1, z: 5 });
+    expect(home.builder.problem).toBe('');
+    home.builder.confirm();
+    // Building a station ends build mode.
+    expect(home.builder.active).toBe(false);
+    expect(stock.capacity).toBe(30);
+    expect(stock.count('wood')).toBe(0);
+    expect(goals.index).toBeGreaterThanOrEqual(1);
+  });
+
+  it('keeps flint and sticks coming until both tools are made', () => {
+    const { home, run } = start((s) => (s.home.loose = []));
+    run(10);
+    expect(home.lying('stick')).not.toBeNull();
+    expect(home.lying('flint')).not.toBeNull();
+  });
+});
+
+describe('gathering', () => {
+  it('starts 3 units away and refuses when the backpack is full', () => {
+    const { home, game, run, count } = start((s) => {
+      withTools(s);
+      s.player.stock.pack = { stone: 10 };
+    });
+    const refused = count('refused');
+    home.hero.place({ x: 3.6, z: 1.1 });
+    home.input.amount = 0.2;
+    game.step(DT);
+    home.input.amount = 0;
+    run(2);
+    expect(refused).toEqual([{ why: 'nothing-holds-more' }]);
+  });
+
+  it('fells own trees only on request', () => {
+    const { home, game, run } = start((s) => {
+      withTools(s);
+      s.home.felled = Array.from({ length: 75 }, (_, i) => i);
+      s.home.planted = [{ x: 4, z: 4, kind: 'pine', size: 1, turn: 0, left: 0 }];
+    });
+    home.hero.place({ x: 4, z: 5.5 });
+    run(6);
+    expect(home.plants.trees).toHaveLength(1);
+    expect(home.offer?.id).toBe('fell');
+    home.accept();
+    run(8);
+    expect(home.plants.trees).toHaveLength(0);
+    // The last tree always leaves a seed, so nobody can run out of wood for good.
+    expect(game.player.stock.seeds).toBe(1);
+  });
+
+  it('never leaves the island or walks through trees', () => {
+    const { home, run } = start(withTools);
+    const rng = new Rng(5);
+    let left = 0;
+    run(120, () => {
+      if ((left -= DT) <= 0) {
+        left = rng.range(1, 4);
+        home.input.heading = rng.range(0, 6.28);
+        home.input.amount = 1;
+      }
+      const { x, z } = home.hero.position;
+      if (Math.hypot(x, z) > 32) throw new Error('in the sea');
+    });
+    for (const p of home.plants.list) expect(distance(p, home.hero.position)).toBeGreaterThan(p.r);
+  });
+});
+
+describe('building', () => {
+  const build = (home: Game['home'], id: PieceId, x: number, z: number, turn = 0) =>
+    home.build(id, snap(PIECES[id].kind, x, z, turn));
+
+  it('refuses trees, the sea, the camp, the gate and taken places', () => {
+    const { home, give } = start();
+    give({ wood: 100 });
+    const why = (id: PieceId, x: number, z: number) => home.problemWith(id, snap(PIECES[id].kind, x, z, 0));
+    expect(why('chest', 5.6, 0.6)).toMatch(/tree/);
+    expect(why('chest', 40, 0)).toMatch(/sea/);
+    expect(why('chest', CAMP.x, CAMP.z)).toMatch(/camp/);
+    expect(why('chest', GATE.x, GATE.z)).toMatch(/gate/);
+    build(home, 'barrel', -1, 5);
+    expect(why('barrel', -1, 5)).toMatch(/Already/);
+  });
+
+  it('gives back the full price, but not without room', () => {
+    const { home, give, game } = start((s) => (s.player.stock.chestLevel = 1));
+    give({ wood: 6 });
+    build(home, 'bed', -1, 5);
+    expect(game.player.stock.total).toBe(0);
+    const [bed] = home.pieces.list;
+    give({ stone: 28 });
+    expect(home.takePiece(bed!)).toMatch(/capacity/);
+    give({ stone: 0 });
+    expect(home.takePiece(bed!)).toBe('');
+    expect(game.player.stock.count('wood')).toBe(6);
+  });
+
+  it('puts a moved piece back when the player cancels', () => {
+    const { home, give } = start();
+    give({ wood: 6 });
+    build(home, 'barrel', -1, 5);
+    const [barrel] = home.pieces.list;
+    home.openBuilder();
+    home.builder.tap({ x: -1, z: 5 });
+    expect(home.builder.moving).toBe(barrel);
+    home.builder.drag(4, 0);
+    home.builder.cancel();
+    expect(barrel).toMatchObject({ x: -1, z: 5 });
+  });
+});
+
+describe('helpers', () => {
+  it('move into a closed house with a bed, get out through the door, and bring wood', () => {
+    const { home, game, give, run, count } = start((s) => {
+      withTools(s);
+      s.player.stock.chestLevel = 4;
+      s.home.pieces = [{ id: 'chest', ...snap('thing', -1, 5, 0) }];
+      s.home.felled = Array.from({ length: 75 }, (_, i) => i).filter((i) => i < 5);
+    });
+    give({ wood: 30 });
+    const closed = count('roomClosed');
+    for (const [id, x, z, turn] of [...house, ['bed', -11, 3, 0] as const])
+      expect(home.build(id, snap(PIECES[id].kind, x, z, turn)), `${id} at ${x},${z}`).toBe(true);
+    run(2);
+    expect(closed).toHaveLength(1);
+    expect(home.helpers).toHaveLength(1);
+    const [helper] = home.helpers;
+    const [room] = home.pieces.rooms;
+    expect(inRoom(room!, helper!.body.position)).toBe(true);
+
+    const before = game.player.stock.count('wood');
+    let wentOut = false;
+    run(150, () => {
+      wentOut ||= !inRoom(room!, helper!.body.position);
+    });
+    expect(wentOut).toBe(true);
+    expect(game.player.stock.count('wood')).toBeGreaterThan(before);
+    // They never fell a tree: only the player changes the world.
+    expect(count('treeFalls')).toHaveLength(0);
+  });
+
+  it('keep working while the game is closed, until the chest is 80% full', () => {
+    const { game } = start((s) => {
+      s.player.stock.chestLevel = 1;
+      s.home.helpers = 2;
+      s.home.planted = [{ x: 4, z: 4, kind: 'pine', size: 1, turn: 0, left: 50 }];
+      s.home.pieces = [
+        { id: 'furnace', ...snap('thing', 1, 5, 0), furnace: { queue: ['ore'], left: 8, out: [] } },
+      ];
+    });
+    expect(game.away(36 * 5)).toEqual({ logs: 10, bars: 1, trees: 1 });
+    game.away(1e6);
+    expect(game.player.stock.total).toBe(24);
+  });
+});
+
+describe('stations', () => {
+  it('feeds the furnace, finishes with gems, and forges', () => {
+    const { home, game, give, run } = start((s) => {
+      withTools(s);
+      s.player.stock = { pack: {}, chest: {}, chestLevel: 2, seeds: 0, gems: 5 };
+      s.home.pieces = [
+        { id: 'furnace', ...snap('thing', -1, 5, 0), furnace: { queue: [], left: 0, out: [] } },
+        { id: 'anvil', ...snap('thing', 7, 11, 0) },
+      ];
+    });
+    give({ ore: 6, wood: 3 });
+    home.hero.place({ x: -1, z: 6.5 });
+    run(3);
+    expect(game.player.stock.count('ore')).toBe(0);
+    expect(home.offer).toMatchObject({ id: 'rush', gems: 3 });
+    home.accept();
+    expect(game.player.stock.count('bar')).toBe(3);
+    expect(game.player.stock.gems).toBe(2);
+
+    home.hero.place({ x: 7, z: 12.6 });
+    run(0.5);
+    expect(home.offer?.id).toBe('forge');
+    expect(home.forge('armor')).toBe(false);
+    expect(home.forge('pick')).toBe(true);
+    run(5);
+    expect(game.player.gear.pick).toBe(2);
+    expect(home.nextTier('pick')?.tier).toBe(3);
+  });
+
+  it('repairs the gate from the stock, and the gate leads to the Wildlands and back', () => {
+    const { home, game, give, run, count } = start((s) => {
+      withTools(s);
+      s.player.goals.index = 5;
+      s.player.stock.chestLevel = 1;
+    });
+    const entered = count('gateEntered');
+    give({ wood: 6, stone: 4 });
+    home.hero.place({ x: GATE.x - 2, z: GATE.z + 2 });
+    run(6);
+    expect(home.gate.open).toBe(true);
+    expect(home.offer?.id).toBe('enter');
+    home.accept();
+    expect(entered).toHaveLength(1);
+    game.startTrip();
+    const trip = game.trip!;
+    trip.hero.place({ x: 0, z: 0 });
+    run(2.5);
+    expect(trip.result).toMatchObject({ safe: true, waves: 0 });
+    game.endTrip();
+    expect(distance(home.hero.position, GATE)).toBeLessThan(4);
+  });
+});
+
+describe('the Wildlands', () => {
+  /** Walks to the nearest foe. Skilled players step out of the red and wait for the ring, others just tap. */
+  const play = (seed: number, sword: 0 | 2 | 3, skilled: boolean) => {
+    const { game, run } = start((s) => {
+      withTools(s);
+      s.player.gear.sword = sword;
+    }, seed);
+    game.startTrip();
+    const trip = game.trip!;
+    const { hero, input } = trip;
+    run(300, () => {
+      if (trip.result) return true;
+      if (trip.choice) trip.takeBoost(trip.choice[0]!);
+      const danger = trip.foes.find(
+        (f) =>
+          f.warning && f.warning.filled > 0.2 && distance(f.warning, hero.position) < f.warning.radius + 0.4,
+      );
+      const foe = trip.foes
+        .filter((f) => f.ready && !f.dead)
+        .sort(
+          (a, b) => distance(a.body.position, hero.position) - distance(b.body.position, hero.position),
+        )[0];
+      input.amount = 0;
+      if (skilled && danger) {
+        input.heading = headingTo(danger.body.position, hero.position);
+        input.amount = 1;
+      } else if (foe && !trip.target) {
+        input.heading = headingTo(hero.position, foe.body.position);
+        input.amount = 1;
+      }
+      if (skilled ? trip.perfect : trip.target) trip.strike();
+    });
+    return { trip, game };
+  };
+
+  it('ends soon for someone who only taps, and rewards skill and a better sword', () => {
+    const waves = (sword: 0 | 2 | 3, skilled: boolean) =>
+      [1, 2, 3].reduce((sum, seed) => sum + play(seed, sword, skilled).trip.wave, 0) / 3;
+    const careless = waves(0, false);
+    expect(careless).toBeGreaterThanOrEqual(1);
+    expect(careless).toBeLessThan(8);
+    expect(waves(3, false)).toBeGreaterThan(careless);
+    expect(waves(0, true)).toBeGreaterThan(careless);
+  });
+
+  it('takes half the gems home after a fall, and remembers the best wave', () => {
+    const { trip, game } = play(4, 2, false);
+    expect(trip.result!.safe).toBe(false);
+    expect(trip.result!.kept).toBe(Math.ceil(trip.gemCount / 2));
+    expect(game.player.stock.gems).toBe(trip.result!.kept);
+    expect(game.player.goals.best).toBe(trip.result!.waves);
+  });
+});
+
+describe('saving', () => {
+  it('brings back the same game', () => {
+    const { game, home, run, walkTo, give } = start((s) => {
+      withTools(s);
+      s.player.stock.chestLevel = 2;
+    });
+    give({ wood: 40, stone: 10, ore: 4 });
+    for (const [id, x, z, turn] of [...house, ['furnace', -1, 5, 0] as const])
+      expect(home.build(id, snap(PIECES[id].kind, x, z, turn)), `${id} at ${x},${z}`).toBe(true);
+    walkTo({ x: 3, z: 3 });
+    run(20);
+    const saved = JSON.parse(JSON.stringify({ settings: settings(), ...game.save() })) as unknown;
+    const { player, home: homeState } = parseSave(saved);
+    const again = new Game({ player, home: homeState }, new Rng(9));
+    expect(again.save()).toEqual(game.save());
+    expect(again.home.pieces.rooms).toHaveLength(1);
+  });
+});
+const settings = () => ({ music: true, sound: true, haptics: true, quality: 'auto' });

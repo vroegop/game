@@ -1,0 +1,932 @@
+import {
+  CAPACITY,
+  CHEST_COST,
+  entries,
+  FLINT_TOOL_COST,
+  FORGE,
+  FORGE_BLOWS,
+  GATE,
+  HELPER,
+  HELPER_NAMES,
+  PICKUP,
+  PICKUP_OWN,
+  PICKUP_SMALL,
+  pieceInfo,
+  pieceRadius,
+  REACH,
+  ROCKS,
+  SEED_FALL,
+  SETTLE,
+  SMELT,
+  total,
+  TOOL_POWER,
+  TREE,
+  WORK_DISTANCE,
+  XP,
+  type GearId,
+  type GoodId,
+  type Goods,
+  type LooseId,
+  type PieceId,
+  type Tier,
+} from '../data';
+import type { Emitter } from '../events';
+import type { GameEvents, HintId } from '../gameEvents';
+import { distance, headingTo, type Vec2 } from '../math';
+import type { Player } from '../player';
+import type { Rng } from '../rng';
+import { feedFurnace, furnaceTime, gemsFor, newFurnace, runFurnace } from '../rules/furnace';
+import { blockWalls, type Room, type Spot } from '../rules/grid';
+import { helpersRest } from '../rules/helpers';
+import { Ground, type Circle } from '../rules/path';
+import { Body, pushOut } from '../sim/body';
+import type { Timers } from '../sim/timers';
+import { Builder } from './builder';
+import { Guide } from './guide';
+import { Helper, logsGathered } from './helpers';
+import { BUILDABLE, CAMP, CAMP_OBSTACLES, HOME_ISLAND, START, WALKABLE } from './island';
+import { stepLoose, type Loose } from './loose';
+import { Pieces, type Piece } from './pieces';
+import { isOwn, Plants, type Plant, type PlantsState, type Sapling, type Target } from './plants';
+
+export interface HomeState extends PlantsState {
+  /** What the gate still needs. */
+  gate: Goods;
+  pieces: Piece[];
+  /** Things on the ground. */
+  loose: { what: LooseId; x: number; z: number }[];
+  helpers: number;
+  /** Logs that helpers gathered but did not bring in yet. */
+  logsWaiting: number;
+}
+export const newHome = (): HomeState => ({
+  felled: [],
+  mined: [],
+  planted: [],
+  gate: { ...GATE.cost },
+  pieces: [],
+  loose: [
+    { what: 'stick', x: 1.8, z: 2.4 },
+    { what: 'flint', x: 3.3, z: 0.3 },
+    { what: 'stick', x: -4.9, z: 3.2 },
+    { what: 'flint', x: 0.6, z: 4.9 },
+  ],
+  helpers: 0,
+  logsWaiting: 0,
+});
+
+export interface Gate extends Vec2 {
+  left: Goods;
+  open: boolean;
+}
+
+/** What the button beside the thumb does right now. */
+export interface Offer {
+  id: 'make' | 'enter' | 'rush' | 'forge' | 'chest' | 'grow' | 'fell';
+  label: string;
+  cost?: Goods;
+  gems?: number;
+  /** False shows the button greyed out, with its price. */
+  ready: boolean;
+  run: () => void;
+}
+/** At these the hero waits for the player instead of wandering off to a tree. */
+const WAITS_AT: readonly Offer['id'][] = ['enter', 'rush', 'forge', 'grow'];
+
+export interface AwayReport {
+  logs: number;
+  bars: number;
+  trees: number;
+}
+
+export interface World {
+  events: Emitter<GameEvents>;
+  player: Player;
+  rng: Rng;
+  timers: Timers;
+}
+
+const HERO_RADIUS = 0.32;
+const WALK_SPEED = 6;
+const APPROACH_SPEED = 5;
+/** The two stones of the gate, seen from its middle. */
+const GATE_POST = 1.5 * Math.SQRT1_2;
+const GATE_POSTS: Circle[] = [
+  { x: GATE.x - GATE_POST, z: GATE.z + GATE_POST, r: 0.6 },
+  { x: GATE.x + GATE_POST, z: GATE.z - GATE_POST, r: 0.6 },
+];
+
+/** The home island: walk, stop near something to work on it, build, and let time do the rest. */
+export class HomeSim {
+  readonly events: Emitter<GameEvents>;
+  readonly player: Player;
+  readonly rng: Rng;
+  readonly plants: Plants;
+  readonly pieces: Pieces;
+  readonly hero = new Body(START, 0.8);
+  readonly helpers: Helper[] = [];
+  readonly loose: Loose[] = [];
+  readonly gate: Gate;
+  readonly builder: Builder;
+  readonly guide: Guide;
+
+  /** From the thumb stick: where to walk, and how fast (0 to 1). */
+  readonly input = { heading: 0, amount: 0 };
+  /** False on the title screen, where the hero only stands by the fire. */
+  playing = false;
+  /** An open sheet pauses the hero, not the world. */
+  sheetOpen = false;
+  /** What the hero works on or walks to. */
+  target: Target | null = null;
+  offer: Offer | null = null;
+  /** 0 to 1. For dust, the bouncing backpack, and picking up. */
+  walking = 0;
+  /** In the hero's right hand. */
+  holding: GearId | 'hammer' | null = null;
+  /** A furnace the hero stands at with nothing to put in, so the renderer can show what it needs. */
+  hungryFurnace: Piece | null = null;
+
+  /** Since the game was opened. A new player gets a hint until then. */
+  hasWalked = false;
+
+  private readonly timers: Timers;
+  private logsWaiting: number;
+  /** Seconds since the thumb left the screen. Negative while the hero needs a moment for something else. */
+  private still = -0.3;
+  /** Where the thumb let go. Work starts from trees around this place. */
+  private readonly anchor: Vec2 = { ...START };
+  /** Goes up with every stop, so a hint is given once per stop. */
+  private stops = 0;
+  private readonly hinted = new Map<HintId, number>();
+  private refusedAt = -Infinity;
+  private time = 0;
+  /** Seconds spent walking to a target. After a few, the hero gives up on it. */
+  private walkingTo = 0;
+  private readonly unreachable = new Set<Target>();
+  /** An own tree that the player asked to fell. */
+  private asked: Target | null = null;
+  private readonly cooldown = { stow: 0, gate: 0, furnace: 0, seed: 15, flint: 0 };
+  private groundCache: { key: string; ground: Ground; circles: Circle[] } | null = null;
+
+  constructor(world: World, state: HomeState) {
+    this.events = world.events;
+    this.player = world.player;
+    this.rng = world.rng;
+    this.timers = world.timers;
+    this.plants = new Plants(state);
+    this.pieces = new Pieces(state.pieces);
+    this.gate = { x: GATE.x, z: GATE.z, left: { ...state.gate }, open: total(state.gate) === 0 };
+    this.logsWaiting = state.logsWaiting;
+    for (const l of state.loose) this.lay(l.what, l);
+    this.builder = new Builder(this);
+    this.guide = new Guide(this);
+    const beds = this.pieces.list.filter((p) => p.id === 'bed');
+    for (let i = 0; i < state.helpers; i++) this.helpers.push(new Helper(this, i, beds[i] ?? CAMP));
+    this.takeTool('axe');
+  }
+
+  save(): HomeState {
+    return {
+      ...this.plants.save(),
+      gate: { ...this.gate.left },
+      pieces: this.pieces.save(),
+      loose: this.loose.filter((l) => l.taken === null).map(({ what, x, z }) => ({ what, x, z })),
+      helpers: this.helpers.length,
+      logsWaiting: this.logsWaiting,
+    };
+  }
+
+  // ---------- Every step ----------
+
+  step(dt: number): void {
+    const { hero } = this;
+    this.time += dt;
+    hero.begin();
+    this.pass(dt);
+
+    const amount = this.controllable && this.still > -2 ? this.input.amount : 0;
+    this.walking = amount;
+    if (amount) this.walk(amount, dt);
+    if (this.playing && !this.builder.active) {
+      if (amount) this.stopWork();
+      else this.work(dt);
+    }
+    if (this.walking > 0.5) hero.move('run', 0.75 + this.walking * 0.5);
+    else if (this.walking) hero.move('walk', 1.3);
+    else hero.move('idle');
+    pushOut(hero.position, HERO_RADIUS, this.obstacles);
+    blockWalls(hero.position, 0.3, this.pieces.walls);
+    hero.step(dt);
+
+    this.stepLoose(dt);
+    this.stowInChest(dt);
+    this.feedGate(dt);
+    this.tendFurnaces(dt);
+    for (const helper of this.helpers) helper.step(dt);
+    this.updateOffer();
+  }
+
+  /** What goes on by itself, also while the player is in the Wildlands. */
+  pass(dt: number): void {
+    for (const p of this.pieces.furnaces) {
+      const bars = runFurnace(p.furnace, dt);
+      if (bars.length) this.events.emit('barsDone', { furnace: p });
+      this.player.barsMade(bars);
+      this.emptyFurnace(p);
+    }
+    for (const sapling of this.plants.saplings) {
+      sapling.left -= dt;
+      this.growUp(sapling);
+    }
+    if (this.helpers.length && !helpersRest(this.player.stock)) {
+      const logs = logsGathered(this.helpers.length, this.player.levels, dt);
+      this.logsWaiting = Math.min(HELPER.mostWaiting, this.logsWaiting + logs);
+    }
+    this.dropSeeds(dt);
+    this.dropFlint(dt);
+  }
+
+  /** One big step for the time the game was closed. */
+  away(seconds: number): AwayReport {
+    const { stock } = this.player;
+    const barsBefore = stock.count('bar') + stock.count('ironbar');
+    let trees = 0;
+    for (const p of this.pieces.furnaces) {
+      this.player.barsMade(runFurnace(p.furnace, seconds));
+      this.emptyFurnace(p);
+    }
+    for (const sapling of this.plants.saplings) {
+      sapling.left -= seconds;
+      if (this.growUp(sapling)) trees += 1;
+    }
+    this.logsWaiting += logsGathered(this.helpers.length, this.player.levels, seconds);
+    const logs = this.collectLogs();
+    this.logsWaiting = Math.min(HELPER.mostWaiting, this.logsWaiting);
+    return { logs, bars: stock.count('bar') + stock.count('ironbar') - barsBefore, trees };
+  }
+
+  /** Back from the Wildlands, in front of the gate. */
+  comeHome(): void {
+    this.hero.stop();
+    this.hero.place({ x: GATE.x + 2.4, z: GATE.z + 2.4 }, 0.8);
+    this.takeTool(this.player.gear.sword > 1 ? 'sword' : 'axe');
+    this.stopWork();
+    this.still = -1;
+    this.updateOffer();
+  }
+
+  // ---------- The ground ----------
+
+  private get controllable(): boolean {
+    return this.playing && !this.builder.active && !this.sheetOpen;
+  }
+
+  /** Everything round that stands in the way. */
+  private get obstacles(): Circle[] {
+    return this.survey().circles;
+  }
+  /** The ground as a helper sees it. It is a new object whenever something changed. */
+  get ground(): Ground {
+    return this.survey().ground;
+  }
+  private survey() {
+    const { plants, pieces, gate } = this;
+    const { moving } = this.builder;
+    const key = `${plants.version},${pieces.version},${gate.open},${moving?.key ?? ''}`;
+    if (this.groundCache?.key === key) return this.groundCache;
+    const circles: Circle[] = [...plants.list, ...CAMP_OBSTACLES, ...GATE_POSTS];
+    if (!gate.open) circles.push({ x: gate.x, z: gate.z, r: 0.9 });
+    for (const p of pieces.list)
+      if (pieceInfo(p.id).kind === 'thing' && p !== moving)
+        circles.push({ x: p.x, z: p.z, r: pieceRadius(p.id), soft: true });
+    const inside = (x: number, z: number) => HOME_ISLAND.contains(x, z, 0.93);
+    this.groundCache = { key, circles, ground: new Ground(0.28, circles, pieces.walls, inside) };
+    return this.groundCache;
+  }
+  /** The nearest place where someone can stand. */
+  freeSpot(near: Vec2): Vec2 {
+    return this.ground.freeSpot(near, 4) ?? { x: CAMP.x + 1.5, z: CAMP.z + 1.5 };
+  }
+
+  // ---------- Walking and working ----------
+
+  private walk(amount: number, dt: number): void {
+    this.hero.heading = this.input.heading;
+    this.advance(WALK_SPEED * amount * dt);
+    if (this.hasWalked) return;
+    this.hasWalked = true;
+    this.events.emit('walked', undefined);
+  }
+  /** Goes forward, or along the coast when the sea is in the way. */
+  private advance(length: number): void {
+    const { position, heading } = this.hero;
+    for (const side of [0, 0.6, -0.6, 1.2, -1.2]) {
+      const x = position.x + Math.sin(heading + side) * length * Math.cos(side);
+      const z = position.z + Math.cos(heading + side) * length * Math.cos(side);
+      if (!HOME_ISLAND.contains(x, z, WALKABLE)) continue;
+      position.x = x;
+      position.z = z;
+      return;
+    }
+  }
+
+  private stopWork(): void {
+    this.still = 0;
+    if (this.hero.busy) this.hero.stop();
+    Object.assign(this.anchor, this.hero.position);
+    this.unreachable.clear();
+    this.asked = null;
+    this.stops += 1;
+    this.walkingTo = 0;
+    this.target = null;
+    // Shows what the hero would work on if the thumb let go here.
+    this.target = this.findTarget();
+  }
+
+  private work(dt: number): void {
+    const { hero } = this;
+    this.still += dt;
+    if (this.target && !this.plants.has(this.target)) this.target = null;
+    if (hero.busy || this.still < SETTLE || this.sheetOpen) return;
+    const waits = this.offer && WAITS_AT.includes(this.offer.id);
+    if (waits || distance(this.gate, hero.position) < 3.6) {
+      this.target = null;
+      return;
+    }
+    this.target = this.findTarget();
+    const beyond = !this.offer && this.still > 0.7 ? this.beyondTools() : null;
+    if (beyond && (!this.target || this.gap(beyond) < this.gap(this.target))) {
+      this.target = null;
+      this.explain(beyond);
+      return;
+    }
+    const { target } = this;
+    if (!target) return;
+    if (!this.player.stock.canPick) return this.refuse();
+    if (this.gap(target) < WORK_DISTANCE + 0.12) {
+      this.walkingTo = 0;
+      this.strike(target);
+      return;
+    }
+    // The hero walks the last bit alone.
+    this.walkingTo += dt;
+    if (this.walkingTo > 2.6) {
+      this.unreachable.add(target);
+      this.walkingTo = 0;
+      return;
+    }
+    hero.look(target);
+    this.advance(APPROACH_SPEED * dt);
+    this.walking = 0.8;
+  }
+
+  /** Distance from the hero to the edge of something. */
+  private gap(plant: Plant): number {
+    return distance(plant, this.hero.position) - plant.r;
+  }
+  private canWorkOn(plant: Plant): plant is Target {
+    const { gear } = this.player;
+    if (plant.type === 'tree') return gear.axe > 0 && (!isOwn(plant) || plant === this.asked);
+    return plant.type === 'rock' && gear.pick >= ROCKS[plant.kind].tier;
+  }
+  /** The best tree or rock around the place where the thumb let go: near, and in the walking direction. */
+  private findTarget(): Target | null {
+    const { anchor, hero } = this;
+    let best: Target | null = null;
+    let lowest = Infinity;
+    for (const plant of this.plants.list) {
+      if (!this.canWorkOn(plant) || this.unreachable.has(plant)) continue;
+      const away = distance(plant, anchor);
+      if (away - plant.r > REACH) continue;
+      const ahead = away ? Math.cos(headingTo(anchor, plant) - hero.heading) : 0;
+      const score = plant === this.target ? -9 : this.gap(plant) - ahead * 1.6;
+      if (score >= lowest) continue;
+      lowest = score;
+      best = plant;
+    }
+    return best;
+  }
+  /** Something close by that needs a tool the player does not have. */
+  private beyondTools(): Target | null {
+    for (const p of this.plants.list)
+      if (p.type !== 'sapling' && !isOwn(p) && this.gap(p) < 1.4 && !this.canWorkOn(p)) return p;
+    return null;
+  }
+  private explain(plant: Target): void {
+    const { gear } = this.player;
+    if (plant.type === 'tree') this.hint('needs-axe');
+    else if (!gear.pick) this.hint(gear.axe ? 'needs-pickaxe' : 'needs-axe-first');
+    else this.hint('needs-better-pickaxe', ROCKS[plant.kind].tier);
+  }
+  private hint(id: HintId, tier: Tier = 1): void {
+    if (this.hinted.get(id) === this.stops) return;
+    this.hinted.set(id, this.stops);
+    this.events.emit('hint', { id, tier });
+  }
+
+  private strike(target: Target): void {
+    const { hero, player } = this;
+    const isTree = target.type === 'tree';
+    const tool = isTree ? 'axe' : 'pick';
+    this.takeTool(tool);
+    hero.look(target);
+    hero.perform(isTree ? 'chop' : 'mine', {
+      speed: player.speed(isTree ? 'woodcutting' : 'mining') * 1.7,
+      onImpact: () => {
+        if (this.plants.has(target)) this.hit(target, TOOL_POWER[player.gear[tool]]);
+      },
+    });
+  }
+  private hit(target: Target, power: number): void {
+    const { events, hero, player, plants } = this;
+    target.hits -= power;
+    if (target.type === 'rock') {
+      if (target.hits > 0) return events.emit('rockHit', { rock: target });
+      plants.remove(target);
+      events.emit('rockBreaks', { rock: target });
+      this.scatter(target.kind, ROCKS[target.kind].yields, target);
+      player.gain('mining', XP.rock);
+      if (target.kind !== 'ore') player.reach(target.kind);
+      return;
+    }
+    const angle = headingTo(hero.position, target);
+    const away = { x: Math.sin(angle), z: Math.cos(angle) };
+    events.emit('treeHit', { tree: target, away });
+    if (target.hits > 0) return;
+    plants.remove(target);
+    events.emit('treeFalls', { tree: target, away });
+    this.timers.after(TREE_FALL_SECONDS, () => {
+      events.emit('treeDown', { tree: target, away });
+      this.scatter('wood', TREE.wood, target, away);
+      player.gain('woodcutting', XP.tree);
+      player.reach('tree');
+      const lastOne = plants.trees.length + plants.saplings.length === 0;
+      const stranded = lastOne && !player.stock.seeds && !this.lying('seed');
+      if (this.rng.chance(TREE.seedChance) || stranded) this.lay('seed', target, 1);
+    });
+  }
+
+  private takeTool(tool: GearId | null): void {
+    this.holding = tool && this.player.gear[tool] ? tool : null;
+  }
+
+  // ---------- Loose things ----------
+
+  lying(what: LooseId): Loose | null {
+    let best: Loose | null = null;
+    for (const l of this.loose) {
+      if (l.what !== what || l.taken !== null) continue;
+      if (!best || distance(l, this.hero.position) < distance(best, this.hero.position)) best = l;
+    }
+    return best;
+  }
+  private lay(what: LooseId, at: Vec2, up = 0, own = false): void {
+    this.loose.push({
+      what,
+      x: at.x,
+      z: at.z,
+      y: up,
+      fall: up ? this.rng.range(2, 4) : 0,
+      turn: this.rng.range(0, Math.PI * 2),
+      age: 0,
+      own,
+      taken: null,
+    });
+  }
+  /** Goods fall around a rock, or along a tree in the direction it fell. */
+  private scatter(what: GoodId, count: number, at: Vec2, away: Vec2 = { x: 0, z: 0 }): void {
+    for (let i = 0; i < count; i++) {
+      const along = 0.8 + i * 0.8;
+      const spot = {
+        x: at.x + away.x * along + this.rng.range(-0.4, 0.4),
+        z: at.z + away.z * along + this.rng.range(-0.4, 0.4),
+      };
+      this.lay(what, HOME_ISLAND.contains(spot.x, spot.z, 0.93) ? spot : at, 0.8, true);
+    }
+  }
+
+  private stepLoose(dt: number): void {
+    const { hero, loose } = this;
+    const mayPick = this.playing && !this.builder.active;
+    for (let i = loose.length - 1; i >= 0; i--) {
+      const l = loose[i]!;
+      if (stepLoose(l, hero.position, dt)) {
+        loose.splice(i, 1);
+        this.events.emit('pickedUp', { what: l.what });
+        continue;
+      }
+      if (l.taken !== null || !mayPick || l.age < 0.55) continue;
+      const small = l.what === 'stick' || l.what === 'flint';
+      const reach = small ? PICKUP_SMALL : l.own && !this.walking ? PICKUP_OWN : PICKUP;
+      if (distance(l, hero.position) > reach) continue;
+      if (this.take(l)) l.taken = 0;
+      else if (small && !this.player.toolsToMake) loose.splice(i, 1);
+    }
+  }
+  private take({ what }: Loose): boolean {
+    const { stock, toolsToMake } = this.player;
+    if (what === 'seed') stock.addSeed();
+    else if ((what === 'stick' || what === 'flint') && stock.count(what) >= toolsToMake) return false;
+    else if (!stock.pick(what)) {
+      this.refuse();
+      return false;
+    }
+    this.events.emit('gained', { what, n: 1 });
+    return true;
+  }
+  private refuse(): void {
+    if (this.time - this.refusedAt < 3.5) return;
+    this.refusedAt = this.time;
+    const { stock } = this.player;
+    const why = !stock.full ? 'pack-full' : stock.chestLevel ? 'chest-full' : 'nothing-holds-more';
+    this.events.emit('refused', { why });
+  }
+
+  /** Walking past the chest empties the backpack. */
+  private stowInChest(dt: number): void {
+    const { stock } = this.player;
+    this.cooldown.stow -= dt;
+    if (!this.playing || !stock.inPack || !stock.chestLevel || this.cooldown.stow > 0) return;
+    const chest = this.pieces.nearest('chest', this.hero.position);
+    if (!chest || distance(chest, this.hero.position) >= 3) return;
+    const good = stock.stow();
+    if (!good) return;
+    this.cooldown.stow = 0.06;
+    this.toss(good, chest, 0.7, 1.2);
+  }
+  private toss(good: GoodId, to: Vec2, y: number, height: number, delay = 0): void {
+    this.events.emit('tossed', {
+      good,
+      from: { ...this.hero.position, y: 1.4 },
+      to: { x: to.x, y, z: to.z },
+      height,
+      delay,
+    });
+  }
+
+  private dropSeeds(dt: number): void {
+    this.cooldown.seed -= dt;
+    if (this.cooldown.seed > 0) return;
+    this.cooldown.seed = SEED_FALL.every;
+    const { trees } = this.plants;
+    const lying = this.loose.filter((l) => l.what === 'seed').length;
+    if (!trees.length || this.player.goals.index < 2 || lying >= SEED_FALL.most) return;
+    const tree = this.rng.pick(trees);
+    const angle = this.rng.range(0, Math.PI * 2);
+    const at = { x: tree.x + Math.cos(angle) * 1.5, z: tree.z + Math.sin(angle) * 1.5 };
+    if (HOME_ISLAND.contains(at.x, at.z, 0.88)) this.lay('seed', at);
+  }
+  /** There is always a stick and a flint nearby until both flint tools are made. */
+  private dropFlint(dt: number): void {
+    const { stock, toolsToMake } = this.player;
+    this.cooldown.flint -= dt;
+    if (!toolsToMake || this.cooldown.flint > 0) return;
+    this.cooldown.flint = 4;
+    for (const what of ['stick', 'flint'] as const) {
+      if (this.lying(what) || stock.count(what) >= toolsToMake) continue;
+      for (let tries = 0; tries < 30; tries++) {
+        const at = {
+          x: this.hero.position.x + this.rng.range(-5, 5),
+          z: this.hero.position.z + this.rng.range(-5, 5),
+        };
+        const clear =
+          HOME_ISLAND.contains(at.x, at.z, 0.85) &&
+          this.plants.list.every((p) => distance(p, at) >= 1.8) &&
+          CAMP_OBSTACLES.every((o) => distance(o, at) >= o.r + 0.5) &&
+          this.pieces.list.every((p) => distance(p, at) >= 1.2);
+        if (!clear) continue;
+        this.lay(what, at);
+        break;
+      }
+    }
+  }
+
+  // ---------- The gate ----------
+
+  /** The gate takes what it needs, a piece at a time. */
+  private feedGate(dt: number): void {
+    const { gate, player } = this;
+    this.cooldown.gate -= dt;
+    if (gate.open || !this.playing || this.cooldown.gate > 0) return;
+    if (!player.gear.axe || player.goals.index < 3 || distance(gate, this.hero.position) >= 3.6) return;
+    const next = entries(gate.left).find(([good, n]) => n > 0 && player.stock.count(good) > 0);
+    if (!next) return;
+    const [good, n] = next;
+    this.cooldown.gate = 0.16;
+    gate.left[good] = n - 1;
+    player.stock.use(good);
+    this.toss(good, gate, 1.2, 1.8);
+    const delivered = this.gateDelivered;
+    this.timers.after(0.32, () => this.events.emit('gateFed', { delivered }));
+    if (delivered < 1) return;
+    gate.open = true;
+    this.timers.after(1.1, () => {
+      this.events.emit('gateOpened', undefined);
+      player.reach('gate');
+    });
+  }
+  /** 0 to 1. */
+  get gateDelivered(): number {
+    return 1 - total(this.gate.left) / total(GATE.cost);
+  }
+
+  // ---------- Building ----------
+
+  openBuilder(): void {
+    this.hero.stop();
+    this.input.amount = 0;
+    this.target = null;
+    this.builder.open(this.guide.wantedPiece());
+  }
+  /** The hero waits a moment, so that closing the menu does not start a chop. */
+  builderClosed(): void {
+    this.still = -0.4;
+  }
+
+  /** Why a piece cannot stand somewhere, or an empty string. */
+  problemWith(id: PieceId, at: Spot, moving: Piece | null = null): string {
+    const { kind } = pieceInfo(id);
+    if (!HOME_ISLAND.contains(at.x, at.z, BUILDABLE)) return 'Too close to the sea';
+    const same = this.pieces.at(at.key);
+    if (same && same !== moving) return 'Already built here';
+    if (kind === 'seed') {
+      const crowded = this.pieces.list.some(
+        (p) => distance(p, at) < (pieceInfo(p.id).kind === 'edge' ? 0.8 : 1.3),
+      );
+      if (crowded) return 'Too close to a building';
+    }
+    const size = kind === 'seed' ? 0.5 : kind === 'edge' ? 0.35 : 0.75;
+    const plant = this.plants.list.find((p) => {
+      const room = kind === 'seed' ? 0.8 : p.type === 'rock' ? 1.15 : 0.55;
+      return distance(p, at) < room + size;
+    });
+    if (plant?.type === 'rock') return 'Mine this rock first';
+    if (plant?.type === 'sapling') return 'A tree is growing here';
+    if (plant) return kind === 'seed' ? 'Too close to a tree' : 'Fell this tree first';
+    if (distance(this.gate, at) < 2 + size) return 'Too close to the gate';
+    if (CAMP_OBSTACLES.some((o) => distance(o, at) < o.r + size - 0.15)) return 'Too close to your camp';
+    return '';
+  }
+
+  build(id: PieceId, at: Spot): boolean {
+    const { player, events } = this;
+    const { stock } = player;
+    if (this.problemWith(id, at)) return false;
+    if (id === 'seed') {
+      if (!stock.useSeed()) return false;
+      this.plants.plant(at, this.rng);
+      events.emit('seedPlanted', { at });
+      player.gain('woodcutting', XP.plant);
+      player.reach('plant');
+      return true;
+    }
+    if (!stock.pay(pieceInfo(id).cost)) return false;
+    const piece: Piece = { id, key: at.key, x: at.x, z: at.z, turn: at.turn };
+    if (id === 'furnace') piece.furnace = newFurnace();
+    if (id === 'chest') stock.chestLevel = 1;
+    const closed = this.pieces.add(piece);
+    events.emit('built', { piece });
+    player.gain('building', XP.build);
+    if (id === 'chest' || id === 'furnace' || id === 'anvil') player.reach(id);
+    this.roomsClosed(closed);
+    return true;
+  }
+  movePiece(piece: Piece, to: Spot): void {
+    const closed = this.pieces.move(piece, to);
+    this.events.emit('pieceMoved', { piece });
+    this.roomsClosed(closed);
+  }
+  /** Takes something apart and gives back what it cost. Returns why not, or an empty string. */
+  takePiece(piece: Piece): string {
+    const { stock } = this.player;
+    const { cost } = pieceInfo(piece.id);
+    if (piece.id === 'chest') return 'Your storage has to stay somewhere';
+    if (piece.furnace?.queue.length || piece.furnace?.out.length) return 'The furnace is still working';
+    if (!stock.fits(cost)) return 'Storage capacity reached';
+    this.pieces.remove(piece);
+    stock.refund(cost);
+    this.events.emit('pieceTaken', { piece });
+    return '';
+  }
+  private roomsClosed(rooms: readonly Room[]): void {
+    for (const room of rooms) {
+      this.timers.after(0.7, () => {
+        this.events.emit('roomClosed', { room });
+        this.player.gain('building', XP.room);
+        this.player.reach('room');
+      });
+    }
+    this.timers.after(rooms.length ? 0.7 : 0, () => this.welcomeHelpers());
+  }
+
+  // ---------- Helpers ----------
+
+  private welcomeHelpers(): void {
+    const { homes } = this.pieces;
+    while (this.helpers.length < Math.min(HELPER_NAMES.length, homes.length)) {
+      const index = this.helpers.length;
+      const helper = new Helper(this, index, homes[index]!);
+      helper.greet(this.hero.position);
+      this.helpers.push(helper);
+      this.player.reach('helper');
+      this.timers.after(0.5, () => this.events.emit('helperMovedIn', { helper }));
+    }
+  }
+  /** Brings in the logs that were gathered, as long as there is room. Returns how many. */
+  collectLogs(): number {
+    const { stock } = this.player;
+    const waiting = Math.floor(this.logsWaiting);
+    let logs = 0;
+    while (logs < waiting && !helpersRest(stock) && stock.receive('wood')) logs += 1;
+    this.logsWaiting -= waiting;
+    return logs;
+  }
+
+  private growUp(sapling: Sapling): boolean {
+    if (sapling.left > 0) return false;
+    const tree = this.plants.grownUp(sapling);
+    this.events.emit('treeGrown', { tree, from: sapling.size * 0.76 });
+    return true;
+  }
+
+  // ---------- Furnaces, the anvil and the action button ----------
+
+  /** A furnace feeds itself while the hero stands next to it. */
+  private tendFurnaces(dt: number): void {
+    const { stock } = this.player;
+    this.cooldown.furnace -= dt;
+    this.hungryFurnace = null;
+    if (!this.playing || this.builder.active) return;
+    for (const p of this.pieces.furnaces) {
+      const { furnace } = p;
+      if (distance(p, this.hero.position) >= 2.9) continue;
+      if (this.still > 0.1 && this.cooldown.furnace <= 0) {
+        const ore = feedFurnace(furnace, stock);
+        if (ore) {
+          this.cooldown.furnace = 0.45;
+          this.events.emit('furnaceFed', { furnace: p, ore });
+          const goods = entries(SMELT[ore].needs).flatMap(([good, n]) =>
+            Array.from({ length: n }, (_, i) => ({ good, delay: i * 0.09 })),
+          );
+          for (const { good, delay } of goods) this.toss(good, p, 0.9, 1, delay);
+        }
+      }
+      if (!furnace.queue.length && !furnace.out.length) this.hungryFurnace = p;
+    }
+  }
+  private emptyFurnace(p: Piece): void {
+    const out = p.furnace?.out ?? [];
+    while (out.length && this.player.stock.receive(out[0]!)) {
+      const bar = out.shift()!;
+      this.events.emit('barStored', { furnace: p, bar });
+    }
+  }
+
+  /** Runs what the action button offers. */
+  accept(): void {
+    if (this.offer?.ready) this.offer.run();
+    this.updateOffer();
+  }
+  private updateOffer(): void {
+    const before = this.offer;
+    this.offer = this.findOffer();
+    const same =
+      before?.id === this.offer?.id &&
+      before?.label === this.offer?.label &&
+      before?.gems === this.offer?.gems &&
+      before?.ready === this.offer?.ready;
+    if (!same) this.events.emit('changed', undefined);
+  }
+  private findOffer(): Offer | null {
+    const { player, hero, gate } = this;
+    const { stock, gear } = player;
+    if (!this.controllable) return null;
+    if (player.toolsToMake && stock.has(FLINT_TOOL_COST)) {
+      const label = gear.axe ? 'Make a pickaxe' : 'Make an axe';
+      return { id: 'make', label, ready: true, run: () => this.makeFlintTool() };
+    }
+    if (gate.open && distance(gate, hero.position) < 3.3) {
+      const run = () => this.events.emit('gateEntered', undefined);
+      return { id: 'enter', label: 'Enter the Wildlands', ready: true, run };
+    }
+    const near = (p: Vec2) => distance(p, hero.position);
+    const stations: (Piece | Plant)[] = (['furnace', 'anvil', 'chest'] as const)
+      .map((id) => this.pieces.nearest(id, hero.position))
+      .filter((p): p is Piece => p !== null && near(p) < 2.7);
+    const own = this.plants.list.find((p) => isOwn(p) && near(p) < 2.4);
+    if (own) stations.push(own);
+    stations.sort((a, b) => near(a) - near(b));
+    for (const place of stations) {
+      const offer = 'type' in place ? this.offerAtPlant(place) : this.offerAtPiece(place);
+      if (offer) return offer;
+    }
+    return null;
+  }
+  private offerAtPiece(p: Piece): Offer | null {
+    const { stock } = this.player;
+    if (p.furnace) {
+      const { furnace } = p;
+      const gems = gemsFor(furnaceTime(furnace));
+      if (!gems || stock.gems < gems) return null;
+      const run = () => {
+        stock.payGems(gems);
+        this.events.emit('gemsSpent', { at: p, n: gems });
+        this.player.barsMade(runFurnace(furnace, Infinity));
+        this.emptyFurnace(p);
+      };
+      return { id: 'rush', label: 'Finish now', gems, ready: true, run };
+    }
+    if (p.id === 'anvil') {
+      const run = () => this.events.emit('anvilOpened', undefined);
+      return { id: 'forge', label: 'Forge', ready: true, run };
+    }
+    const price = CHEST_COST[stock.chestLevel];
+    if (!price) return null;
+    const cost = { wood: price };
+    const ready = stock.has(cost);
+    if (!ready && stock.total <= stock.capacity * 0.6) return null;
+    const run = () => {
+      if (!stock.pay(cost)) return;
+      stock.chestLevel += 1;
+      this.events.emit('chestGrown', { chest: p, capacity: stock.capacity });
+      this.player.gain('building', XP.chest);
+    };
+    return { id: 'chest', label: `Room for ${CAPACITY[stock.chestLevel + 1]}`, cost, ready, run };
+  }
+  private offerAtPlant(plant: Plant): Offer | null {
+    const { stock, gear } = this.player;
+    if (plant.type === 'sapling') {
+      const gems = gemsFor(plant.left);
+      if (!gems || stock.gems < gems) return null;
+      const run = () => {
+        stock.payGems(gems);
+        plant.left = 0;
+        this.events.emit('gemsSpent', { at: plant, n: gems });
+      };
+      return { id: 'grow', label: 'Grow now', gems, ready: true, run };
+    }
+    if (plant.type !== 'tree' || !gear.axe || plant === this.asked || this.hero.busy) return null;
+    const run = () => {
+      this.asked = plant;
+      this.target = plant;
+      this.still = 1;
+      Object.assign(this.anchor, this.hero.position);
+    };
+    return { id: 'fell', label: 'Fell your tree', ready: true, run };
+  }
+
+  private makeFlintTool(): void {
+    const { player, hero } = this;
+    const gear = player.gear.axe ? 'pick' : 'axe';
+    if (!player.stock.pay(FLINT_TOOL_COST)) return;
+    player.gear[gear] = 1;
+    this.takeTool(gear);
+    hero.perform('cheer', { speed: 1.4 });
+    this.still = -1.2;
+    this.events.emit('toolMade', { gear, tier: 1 });
+    player.reach(gear);
+  }
+
+  /** The next tier for a tool at the anvil, with its price. Null when it is the best there is. */
+  nextTier(gear: GearId): { tier: Tier; cost: Goods } | null {
+    const { cost } = FORGE[gear] as { cost: Partial<Record<Tier, Goods>> };
+    for (const tier of [1, 2, 3] as const) {
+      const price = cost[tier];
+      if (tier > this.player.gear[gear] && price) return { tier, cost: price };
+    }
+    return null;
+  }
+  forge(gear: GearId): boolean {
+    const { hero, player, events } = this;
+    const next = this.nextTier(gear);
+    const anvil = this.pieces.nearest('anvil', hero.position);
+    if (!next || !anvil || !player.stock.pay(next.cost)) return false;
+    hero.look(anvil);
+    this.holding = 'hammer';
+    // Below -2 the stick is off, so the work at the anvil is always finished.
+    this.still = -9;
+    const blow = (n: number): void => {
+      hero.perform('hammer', {
+        speed: 1.5,
+        onImpact: () => events.emit('forgeBlow', { at: anvil }),
+        onDone: () => (n < FORGE_BLOWS ? blow(n + 1) : this.finishForging(gear, next.tier)),
+      });
+    };
+    blow(1);
+    return true;
+  }
+  private finishForging(gear: GearId, tier: Tier): void {
+    const { player, hero } = this;
+    player.gear[gear] = tier;
+    this.still = 0;
+    this.takeTool(gear === 'armor' ? 'axe' : gear);
+    this.events.emit('forged', { gear, tier });
+    player.gain('smithing', XP.forge);
+    player.reach('forge');
+    if (gear === 'armor') player.reach('armor');
+    hero.perform('cheer', { speed: 1.2 });
+  }
+}
+
+/** From the last blow until the trunk hits the ground. */
+export const TREE_FALL_SECONDS = 0.85;

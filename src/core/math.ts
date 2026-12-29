@@ -3,6 +3,10 @@ export interface Vec2 {
   z: number;
 }
 
+export const distance = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.z - b.z);
+/** Heading from a to b: 0 looks along +z. */
+export const headingTo = (a: Vec2, b: Vec2) => Math.atan2(b.x - a.x, b.z - a.z);
+
 export const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 

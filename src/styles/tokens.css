@@ -12,15 +12,37 @@
   --coral: #ff6b4a;
   --mint: #4fd1b5;
   --mint-dark: #2a8f7e;
+  --rose: #ff3d68;
+  --rose-dark: #b3234a;
+  --white: #ffffff;
+
+  /* Text and small signs */
+  --muted: #6b5480;
+  --short: #c22f1c;
+  --warn: #ff9a7d;
+  --homeward: #b7ffd8;
+  --homeward-bar: #8ff0b8;
+
+  /* Things on cream */
+  --card: #f8e6c4;
+  --card-edge: #ecd2a3;
+  --card-chosen: #ffeebb;
+  --off: #cdbfae;
+  --off-edge: #a08f80;
+  --off-text: #6f6277;
+
+  /* See-through layers over the 3D world */
+  --glass: rgb(29 18 56 / 0.8);
+  --shade: rgb(20 13 46 / 0.6);
+  --light: rgb(255 244 220 / 0.2);
 
   --font-display: 'Lilita One', 'Arial Black', sans-serif;
   --font-body: 'Nunito Variable', system-ui, sans-serif;
 
-  --radius: 20px;
-  --edge: 6px;
-  --gutter: 16px;
   --bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
 
-  --safe-top: max(env(safe-area-inset-top), 12px);
-  --safe-bottom: max(env(safe-area-inset-bottom), 16px);
+  --top: max(env(safe-area-inset-top), 12px);
+  --bottom: max(env(safe-area-inset-bottom), 16px);
+  /* Keeps the interface within reach on tablets and desktop. */
+  --side: max(14px, calc(50vw - 300px));
 }

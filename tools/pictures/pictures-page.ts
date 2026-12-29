@@ -1,0 +1,119 @@
+/** Browser side of the interface pictures. Runs in headless Chromium, started by build.ts. */
+import {
+  Box3,
+  DirectionalLight,
+  Group,
+  HemisphereLight,
+  type Object3D,
+  OrthographicCamera,
+  Scene,
+  Vector3,
+  WebGLRenderer,
+} from 'three';
+import { PICTURE_IDS, type PictureId } from '../../src/assets/pictures';
+import { GOOD_IDS, PIECE_IDS, type GoodId, type PieceId, type Tier } from '../../src/core/data';
+import { arch, portal } from '../../src/render/craft/gate';
+import { goods } from '../../src/render/craft/goods';
+import { pieceLook } from '../../src/render/craft/pieces';
+import { roof } from '../../src/render/craft/roof';
+import { timber } from '../../src/render/craft/timber';
+import { tool } from '../../src/render/craft/tools';
+import { build } from '../../src/render/engine/geometry';
+import { loadModels, type Models, tint } from '../../src/render/engine/models';
+import { palette } from '../../src/render/palette';
+
+type Direction = readonly [number, number, number];
+const USUAL: Direction = [1, 0.9, 1.5];
+const FLAT: Direction = [0.7, 0.5, 1.5];
+
+function house(): Group {
+  const group = new Group();
+  const put = (id: 'wall' | 'door', x: number, z: number, turned: boolean) => {
+    const piece = build(timber(id));
+    piece.position.set(x, 0, z);
+    piece.rotation.y = turned ? Math.PI / 2 : 0;
+    group.add(piece);
+  };
+  for (const k of [1, 3]) {
+    put('wall', k, 0, false);
+    put('wall', 0, k, true);
+    put('wall', 4, k, true);
+  }
+  put('door', 1, 4, false);
+  put('wall', 3, 4, false);
+  group.add(
+    roof([
+      [1, 1],
+      [3, 1],
+      [1, 3],
+      [3, 3],
+    ]),
+  );
+  return group;
+}
+
+const tilted = (object: Object3D) => {
+  object.rotation.z = -0.6;
+  return new Group().add(object);
+};
+
+function subject(models: Models, id: PictureId): readonly [Object3D, Direction] {
+  const handTool = /^(axe|pick|sword)([123])$/.exec(id);
+  if (handTool) {
+    const made = tool(models, handTool[1] as 'axe' | 'pick' | 'sword', Number(handTool[2]) as Tier);
+    return [tilted(made), [0.2, 0.25, 1.5]];
+  }
+  switch (id) {
+    case 'armor3':
+      return [models.character('knight'), [0.45, 0.12, 1.5]];
+    case 'gate':
+      return [new Group().add(arch(true).object, portal(palette.portalHome, 1.2)), [0.5, 0.35, 1.5]];
+    case 'house':
+      return [house(), [1, 0.8, 1.5]];
+    case 'tree':
+      return [models.make('treeRound'), USUAL];
+    case 'hammer':
+      return [models.make('hammer'), USUAL];
+    case 'sabre':
+      return [models.make('sabre'), USUAL];
+    case 'shieldLong':
+      return [models.make('shieldLong'), USUAL];
+    case 'gem':
+      return [tint(models.make('gem'), palette.gem, true), USUAL];
+    case 'seed':
+      return [build(timber('seed')), [0.25, 0.35, 1.5]];
+    case 'wall':
+    case 'door':
+    case 'fence':
+      return [build(timber(id)), FLAT];
+  }
+  if ((GOOD_IDS as string[]).includes(id)) return [goods(models, id as GoodId), USUAL];
+  if ((PIECE_IDS as string[]).includes(id)) return [build(pieceLook(models, id as PieceId).parts), USUAL];
+  throw new Error(`No model for picture ${id}`);
+}
+
+async function renderPictures(size: number): Promise<Record<string, string>> {
+  const models = await loadModels();
+  const renderer = new WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  renderer.setSize(size, size);
+  document.body.append(renderer.domElement);
+  const pictures: Record<string, string> = {};
+  for (const id of PICTURE_IDS) {
+    const [object, direction] = subject(models, id);
+    const sun = new DirectionalLight('#fff3dc', 2.6);
+    sun.position.set(-2, 4, 3);
+    const scene = new Scene().add(object, new HemisphereLight('#ffffff', '#c7a4a0', 2.3), sun);
+    scene.updateMatrixWorld(true);
+    const box = new Box3().setFromObject(object, true);
+    const center = box.getCenter(new Vector3());
+    const r = (box.getSize(new Vector3()).length() / 2) * 0.96;
+    const camera = new OrthographicCamera(-r, r, r, -r, 0.01, 60);
+    camera.position.copy(center).add(new Vector3(...direction).setLength(20));
+    camera.lookAt(center);
+    renderer.render(scene, camera);
+    pictures[id] = renderer.domElement.toDataURL('image/png');
+  }
+  return pictures;
+}
+
+Object.assign(window, { renderPictures });

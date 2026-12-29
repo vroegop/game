@@ -27,4 +27,18 @@ export class Rng {
     if (items.length === 0) throw new Error('Cannot pick from an empty list');
     return items[this.int(0, items.length - 1)] as T;
   }
+
+  chance(probability: number): boolean {
+    return this.next() < probability;
+  }
+
+  /** A shuffled copy. */
+  shuffle<T>(items: readonly T[]): T[] {
+    const out = [...items];
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = this.int(0, i);
+      [out[i], out[j]] = [out[j]!, out[i]!];
+    }
+    return out;
+  }
 }

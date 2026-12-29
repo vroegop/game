@@ -8,23 +8,36 @@ rendering, UI or startup.
 
 - **Logic stays in `src/core`.** Plain state, commands in, events out. No React, Three.js, DOM, `Date.now`
   or `Math.random`. ESLint and `tsconfig.core.json` enforce this. Put tests next to the code.
-- **Rendering reads the simulation and never changes it.** Interpolate between fixed steps, as `Hero.tsx` does.
-- **No React state per frame.** Mutate refs in `useFrame`. React state is for things that change on user action.
+- **Balance is data.** Costs, times and names live in `src/core/data`, never in a rule, view or component.
+- **The simulation reports with events** (`core/gameEvents.ts`). Sound, vibration and messages for an event go in
+  `app/feedback.ts`, its particles and movement in a view. Commands are methods, such as `home.accept()`.
+- **Rendering reads the simulation and never changes it.** Interpolate between fixed steps, as `Figure` does.
+- **Randomness and waiting** in the core use the given `Rng` and `Timers`, so tests can replay everything.
+- **No React state per frame.** Components read the game with `useLive`, which runs again only after an event.
+  Signs that follow something in the world register with `overlay.ref(name)` and a view moves them.
 - **Never commit KayKit source files.** Use the asset pipeline. Do not edit `src/assets/generated.ts` by hand.
 - **Save format changes** need a higher `SAVE_VERSION` and a migration. Never edit a shipped migration.
 - **All buttons use `ui/Button`**, so every tap has sound, vibration and movement. Touch targets are at least 44 px.
 - **Colors come from** `styles/tokens.css` (UI) and `render/palette.ts` (3D). Do not add loose hex values.
-- Things that repeat use `<Props>`, which instances them. Avoid allocating objects inside `useFrame`.
+- Things that repeat use `stage.flock`: one draw call, and only copies in view are drawn. Things that never move
+  apart are baked into one mesh (`bake`). Avoid allocating objects in `update`.
+- **Pictures of items** come from `npm run assets:pictures`, never from loose image files.
 
 ## Budgets
 
 For a mid-range Android phone at 60 fps: under 80 draw calls, under 150k triangles including the shadow pass,
-one shadow-casting light, and at most one point light. Check with `?debug`. The demo uses about 35 calls and 55k.
+one shadow-casting light, and at most one point light. Check with `?debug`. Home
+uses about 45 to 65 calls and 100k to 130k triangles. The worst case, nine foes in wave 10, is right at the limit.
 
-## Add a screen
+## Add something
 
-Add it to `app/screens.ts` and `screens/ScreenLayer.tsx`. Screens that share a `world` glide between camera
-poses. A new world goes in `render/worlds.tsx` and gets a wipe with loading for free.
+- **A thing to build:** `core/data/building.ts`, then its model in `render/craft/pieces.ts`, then the pictures.
+- **A material:** `core/data/goods.ts`, then how it lies on the ground in `render/craft/goods.ts`, then the pictures.
+- **A view:** a class with `update()` and maybe `dispose()`, added to its world in `render/worlds.ts`. Listen with
+  `stage.on`, animate with `stage.tween`. The stage cleans both up.
+- **A screen or world:** `app/screens.ts` and `screens/ScreenLayer.tsx`. Screens that share a `world` glide between
+  camera poses. A new world goes in `render/worlds.ts` and gets a wipe with loading for free.
+- **A sheet:** `screens/sheets/SheetLayer.tsx`. The Android back button closes it without extra work.
 
 ## Art direction
 
@@ -34,17 +47,20 @@ overshoots a little and settles fast.
 
 ## Decisions
 
-| Decision                                              | Reason                                                                                                  |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| TypeScript, React, React Three Fiber, Vite, Capacitor | Randy knows React, and one codebase serves web and Android.                                             |
-| No drei                                               | The few helpers needed are small, and owning them keeps the bundle and upgrades simple.                 |
-| TypeScript 6, not 7                                   | typescript-eslint does not support 7 yet.                                                               |
-| Fixed 60 Hz simulation                                | Same game on 60, 90 and 120 Hz screens, and tests need no timers.                                       |
-| Own gesture recognizer and tap targets                | Tells a tap from a drag, and generous capsules are easier to hit than exact meshes.                     |
-| Characters merged to one mesh                         | One draw call instead of 6 to 13, doubled by shadows. Swappable gear will need a merge per part.        |
-| Shared animation file per rig                         | All 53 medium characters use the same skeleton, so a clip ships once.                                   |
-| Lambert instead of PBR materials                      | KayKit surfaces are matte, so it looks the same and costs less.                                         |
-| Resolution adapts to frame time                       | Holds the frame rate on slow phones without a device list.                                              |
-| Capacitor Preferences for saves                       | Android may clear WebView storage. A large world will need a file or database behind `KeyValueStorage`. |
-| Synthesized sounds                                    | KayKit has no audio. Cues have names, so recordings can replace them without touching callers.          |
-| `com.vroegop.ember` and "Ember" are placeholders      | The app ID is permanent after the first Play Store upload.                                              |
+| Decision                                              | Reason                                                                                                                   |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| TypeScript, React, React Three Fiber, Vite, Capacitor | Randy knows React, and one codebase serves web and Android.                                                              |
+| Worlds are plain Three.js views, not JSX              | One loop in a fixed order, and no reconciler work while hundreds of things move. React keeps the canvas, loading and UI. |
+| No drei                                               | The few helpers needed are small, and owning them keeps the bundle and upgrades simple.                                  |
+| TypeScript 6, not 7                                   | typescript-eslint does not support 7 yet.                                                                                |
+| Fixed 60 Hz simulation                                | Same game on 60, 90 and 120 Hz screens, and tests need no timers.                                                        |
+| Own thumb stick and gesture recognizer                | The stick appears where the thumb lands, and a tap is told from a drag. No library does both this small.                 |
+| Characters merged to one mesh                         | One draw call instead of 6 to 13, doubled by shadows. Swappable gear will need a merge per part.                         |
+| Shared animation file per rig                         | All 53 medium characters use the same skeleton, so a clip ships once.                                                    |
+| Tools turn half a circle in the hand                  | In every KayKit swing the +x side of the item hits, and KayKit's own axes have their edge at -x.                         |
+| Helpers find paths on a grid                          | Straight walking got them stuck in houses. A helper that is locked in anyway is set free.                                |
+| Lambert instead of PBR materials                      | KayKit surfaces are matte, so it looks the same and costs less.                                                          |
+| Resolution adapts to frame time                       | Holds the frame rate on slow phones without a device list.                                                               |
+| Capacitor Preferences for saves                       | Android may clear WebView storage. A large world will need a file or database behind `KeyValueStorage`.                  |
+| Synthesized sounds                                    | KayKit has no audio. Cues have names, so recordings can replace them without touching callers.                           |
+| `com.vroegop.ember` and "Ember" are placeholders      | The app ID is permanent after the first Play Store upload.                                                               |

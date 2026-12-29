@@ -102,6 +102,25 @@ describe('game save', () => {
   });
 
   it('rejects impossible values', () => {
-    expect(() => parseSave({ ...defaultSave(), camp: { sparks: -1, bestCombo: 0 } })).toThrow();
+    const save = defaultSave();
+    save.player.stock.gems = -1;
+    expect(() => parseSave(save)).toThrow();
+  });
+  it('keeps the settings of the campfire demo', async () => {
+    const settings = { music: false, sound: true, haptics: false, quality: 'low' };
+    const data = { settings, camp: { sparks: 9, bestCombo: 2 } };
+    const { storage } = memory({ save: JSON.stringify({ version: 1, savedAt: 0, data }) });
+    const store = new SaveStore({
+      storage,
+      key: 'save',
+      version: SAVE_VERSION,
+      migrations,
+      parse: parseSave,
+      defaults: defaultSave,
+      now: () => 0,
+    });
+    const loaded = await store.load();
+    expect(loaded.status).toBe('migrated');
+    expect(loaded.data).toEqual({ ...defaultSave(), settings });
   });
 });

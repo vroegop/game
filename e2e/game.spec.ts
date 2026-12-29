@@ -1,0 +1,153 @@
+import { expect, test, type Page } from '@playwright/test';
+import type { DebugInfo } from '../src/app/debug';
+import { GATE } from '../src/core/data';
+import type { Game } from '../src/core/game';
+import { defaultSave, SAVE_VERSION, type SaveData } from '../src/core/save/schema';
+
+interface DebugWindow {
+  __debug: DebugInfo;
+  __game: Game;
+}
+const debug = (page: Page) => page.evaluate(() => (window as unknown as DebugWindow).__debug);
+/** Asks the running game something. The function runs in the page. */
+const ask = <T>(page: Page, question: (game: Game) => T) =>
+  page.evaluate<T>(`(${question.toString()})(window.__game)`);
+
+const errors: string[] = [];
+test.beforeEach(({ page }) => {
+  errors.length = 0;
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+});
+test.afterEach(() => expect(errors).toEqual([]));
+
+const loaded = (page: Page) =>
+  expect(page.getByRole('status', { name: 'Loading' })).toHaveCount(0, { timeout: 40_000 });
+
+/** Opens the game with a save, and presses Continue. */
+async function start(page: Page, change: (save: SaveData) => void, minutesAgo = 0): Promise<void> {
+  const data = defaultSave();
+  // The low setting keeps software rendering on CI fast enough. It does not change the rules.
+  data.settings.quality = 'low';
+  change(data);
+  const save = JSON.stringify({ version: SAVE_VERSION, savedAt: Date.now() - minutesAgo * 60_000, data });
+  await page.addInitScript((text) => {
+    if (!localStorage.getItem('CapacitorStorage.save')) localStorage.setItem('CapacitorStorage.save', text);
+  }, save);
+  await page.goto('/?debug');
+  await loaded(page);
+  await page.getByRole('button', { name: 'Continue' }).tap();
+}
+
+/** Presses, slides and holds, like a thumb. */
+async function drag(page: Page, from: [number, number], to: [number, number], holdMs = 0): Promise<void> {
+  await page.mouse.move(...from);
+  await page.mouse.down();
+  await page.mouse.move(...to, { steps: 5 });
+  await page.waitForTimeout(holdMs);
+  await page.mouse.up();
+}
+
+test('a new player walks with the thumb, and comes back to the same game', async ({ page }) => {
+  await page.goto('/?debug');
+  await loaded(page);
+  await page.getByRole('button', { name: 'Play' }).tap();
+  await expect(page.getByText('Drag to walk')).toBeVisible();
+  const before = await ask(page, (g) => ({ ...g.home.hero.position }));
+
+  await drag(page, [180, 560], [180, 660], 900);
+  await expect(page.getByText('Drag to walk')).toHaveCount(0);
+  const after = await ask(page, (g) => ({ ...g.home.hero.position }));
+  // Down on the page is south-east on the island.
+  expect(after.x + after.z).toBeGreaterThan(before.x + before.z + 1);
+
+  // It may also have walked over a stick.
+  const carried = await ask(page, (g) => {
+    g.player.stock.pick('wood');
+    return g.player.stock.inPack;
+  });
+  await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  await page.reload();
+  await page.getByRole('button', { name: 'Continue' }).tap({ timeout: 40_000 });
+  await expect(page.getByRole('button', { name: `. ${carried} of 10` })).toBeVisible();
+});
+
+test('builds a wall where the finger puts it', async ({ page }) => {
+  await start(page, ({ player }) => {
+    player.stock = { ...player.stock, chestLevel: 1, chest: { wood: 10 } };
+  });
+  await page.getByRole('button', { name: 'Build', exact: true }).tap();
+  await page.locator('[data-piece="wall"]').tap();
+  const spot = () => ask(page, (g) => g.home.builder.spot.key);
+  const first = await spot();
+  await page.waitForTimeout(800);
+  await drag(page, [200, 200], [260, 330]);
+  expect(await spot()).not.toBe(first);
+
+  // Find open ground, whatever grows here.
+  await ask(page, (g) => {
+    const { builder } = g.home;
+    for (let i = 0; i < 40 && builder.problem; i++) builder.drag(i % 2 ? 2 : 0, i % 2 ? 0 : -2);
+  });
+  await page.getByRole('button', { name: 'Place' }).tap();
+  await expect.poll(() => ask(page, (g) => g.home.pieces.list.length)).toBe(1);
+  expect(await ask(page, (g) => g.player.stock.count('wood'))).toBe(8);
+
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Build', exact: true })).toBeVisible();
+});
+
+test('goes to the Wildlands, strikes, and comes home through the gate', async ({ page }) => {
+  await start(page, ({ player, home }) => {
+    player.gear = { axe: 1, pick: 1, sword: 0, armor: 0 };
+    home.gate = {};
+  });
+  await page.evaluate(({ x, z }) => {
+    const { position } = (window as unknown as DebugWindow).__game.home.hero;
+    position.x = x + 2;
+    position.z = z + 2;
+  }, GATE);
+  // The button breathes, which counts as moving.
+  await page.getByRole('button', { name: 'Enter the Wildlands' }).tap({ force: true });
+  await expect(page.getByRole('img', { name: '5 of 5 hearts' })).toBeVisible({ timeout: 20_000 });
+  await loaded(page);
+
+  await page.getByRole('button', { name: 'Strike' }).tap();
+  await expect.poll(() => ask(page, (g) => g.trip!.hero.busy)).toBe(true);
+  expect((await debug(page)).drawCalls).toBeLessThan(80);
+
+  await ask(page, (g) => {
+    g.trip!.gemCount = 4;
+    g.trip!.hero.position.x = 0;
+    g.trip!.hero.position.z = 0;
+  });
+  await expect(page.getByRole('heading', { name: 'Safely home' })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Back to my island' }).tap();
+  await expect(page.getByRole('button', { name: /^Current goal/ })).toBeVisible({ timeout: 20_000 });
+  expect(await ask(page, (g) => g.player.stock.gems)).toBe(4);
+});
+
+test('tells what helpers did in the meantime, and settings stick', async ({ page }) => {
+  const report = page.getByRole('dialog', { name: 'Welcome back' });
+  await start(
+    page,
+    ({ player, home }) => {
+      player.stock = { ...player.stock, chestLevel: 1 };
+      home.helpers = 1;
+    },
+    60,
+  );
+  await expect(report).toContainText('Your helpers brought');
+  await report.getByRole('button', { name: 'Good' }).tap();
+  await expect(report).toHaveCount(0);
+
+  await page.getByRole('button', { name: /^Backpack/ }).tap();
+  await page.getByRole('tab', { name: 'Settings' }).tap();
+  const music = page.getByRole('switch', { name: 'Music' });
+  await expect(music).toHaveAttribute('aria-checked', 'true');
+  await music.tap();
+  await expect(music).toHaveAttribute('aria-checked', 'false');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Settings' })).toHaveCount(0);
+  expect((await debug(page)).drawCalls).toBeLessThan(80);
+});

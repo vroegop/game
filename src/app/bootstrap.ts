@@ -1,43 +1,52 @@
+import { PICTURE_IDS, pictureUrl } from '../assets/pictures';
+import { AWAY_SECONDS } from '../core/data';
+import { Game } from '../core/game';
+import { Rng } from '../core/rng';
 import { defaultSave, migrations, parseSave, SAVE_VERSION } from '../core/save/schema';
 import { SaveStore } from '../core/save/store';
 import { audio } from '../platform/audio';
-import { haptic, setHapticsEnabled } from '../platform/haptics';
+import { setHapticsEnabled } from '../platform/haptics';
 import { bindLifecycle } from '../platform/lifecycle';
 import { storage } from '../platform/storage';
-import { useGame } from './store';
+import { debugEnabled } from './debug';
+import { connectFeedback, isNight } from './feedback';
+import { live } from './live';
+import { currentSave, useGame } from './store';
 
-const AUTOSAVE_MS = 800;
+const AUTOSAVE_MS = 10_000;
+const MUSIC_MS = 100;
+
+/** Set by "Start over", so that nothing writes the old game back. */
+let erased = false;
+const store = new SaveStore({
+  storage,
+  key: 'save',
+  version: SAVE_VERSION,
+  migrations,
+  parse: parseSave,
+  defaults: defaultSave,
+  now: Date.now,
+});
 
 /** Wires storage, sound and system events to the game. This is the only place that knows them all. */
 export async function bootstrap(): Promise<void> {
-  const store = new SaveStore({
-    storage,
-    key: 'save',
-    version: SAVE_VERSION,
-    migrations,
-    parse: parseSave,
-    defaults: defaultSave,
-    now: Date.now,
-  });
-  const { data, status } = await store.load();
+  const { data, status, savedAt } = await store.load();
   if (status !== 'ok' && status !== 'new') console.warn(`Save loaded with status: ${status}`);
-  useGame.getState().begin(data);
+  const { settings, ...state } = data;
+  const game = new Game(state, new Rng(Date.now()));
+  const seconds = savedAt ? (Date.now() - savedAt) / 1000 : 0;
+  const away = seconds > AWAY_SECONDS ? game.away(seconds) : null;
+  useGame.getState().begin({ game, settings, away, returning: status === 'ok' });
 
-  connectFeedback();
+  if (debugEnabled) Object.assign(window, { __game: game });
+  // After the time away, which should not play a sound for every log.
+  game.events.onAny(() => live.touch());
+  connectFeedback(game.events);
   connectSettings();
+  connectMusic();
+  connectSaving(game);
 
-  let timer: number | undefined;
-  const saveNow = () => {
-    if (timer === undefined) return;
-    window.clearTimeout(timer);
-    timer = undefined;
-    store.save(useGame.getState().save).catch((e: unknown) => console.error('Could not save', e));
-  };
-  useGame.subscribe((state, previous) => {
-    if (state.save === previous.save) return;
-    timer ??= window.setTimeout(saveNow, AUTOSAVE_MS);
-  });
-
+  for (const id of PICTURE_IDS) new Image().src = pictureUrl(id);
   bindLifecycle({
     onPause: () => {
       saveNow();
@@ -53,41 +62,41 @@ export async function bootstrap(): Promise<void> {
   window.addEventListener('pointerdown', () => audio.unlock(), { capture: true });
 }
 
-/** Simulation events in, sound, vibration and saved progress out. */
-function connectFeedback(): void {
-  const { events } = useGame.getState().sim;
-  events.on('walk', () => audio.play('step'));
-  events.on('emote', ({ emote }) => {
-    if (emote === 'cheer' || emote === 'wave') audio.play('cheer', emote === 'wave' ? 1.2 : 1);
-    if (emote === 'jump') audio.play('pop');
-  });
-  events.on('impact', ({ emote }) => {
-    if (emote === 'cast') audio.play('cast');
-    if (emote === 'jump') {
-      audio.play('step', 0.8);
-      haptic('medium');
-    }
-  });
-  events.on('sparks', ({ total, combo }) => {
-    audio.play('spark', 2 ** (Math.min(combo - 1, 12) / 12));
-    haptic(combo % 5 === 0 ? 'medium' : 'light');
-    if (combo % 5 === 0) audio.play('combo');
-    useGame.setState((s) => ({
-      combo,
-      save: { ...s.save, camp: { sparks: total, bestCombo: Math.max(s.save.camp.bestCombo, combo) } },
-    }));
-  });
-  events.on('comboEnd', () => useGame.setState({ combo: 0 }));
+function saveNow(): void {
+  // Before Play there is nothing new, and saving would hide how long the player was away.
+  if (erased || !useGame.getState().game.home.playing) return;
+  store.save(currentSave()).catch((e: unknown) => console.error('Could not save', e));
+}
+/** Saves every few seconds, and at once after something the player would hate to lose. */
+function connectSaving(game: Game): void {
+  window.setInterval(saveNow, AUTOSAVE_MS);
+  for (const type of ['goalNext', 'forged', 'gateEntered', 'tripEnded'] as const)
+    game.events.on(type, saveNow);
+}
+export async function startOver(): Promise<void> {
+  erased = true;
+  const { settings } = useGame.getState();
+  await store.save({ ...defaultSave(), settings });
+  window.location.reload();
 }
 
+function connectMusic(): void {
+  window.setInterval(() => audio.update(isNight()), MUSIC_MS);
+  useGame.subscribe((s, before) => {
+    if (s.screen.current !== before.screen.current)
+      audio.setMood(s.screen.current === 'wild' ? 'wild' : 'home');
+  });
+}
 function connectSettings(): void {
   const apply = () => {
-    const { settings } = useGame.getState().save;
+    const { settings } = useGame.getState();
     audio.setEnabled(settings);
     setHapticsEnabled(settings.haptics);
   };
   apply();
-  useGame.subscribe((s, p) => {
-    if (s.save.settings !== p.save.settings) apply();
+  useGame.subscribe((s, before) => {
+    if (s.settings === before.settings) return;
+    apply();
+    saveNow();
   });
 }

@@ -1,50 +1,85 @@
 import { create } from 'zustand';
-import { CampSim } from '../core/camp/camp';
-import { initialScreen, screenReducer, type ScreenAction, type ScreenState } from '../core/screens';
+import { Game, newGame } from '../core/game';
+import type { AwayReport } from '../core/home/home';
+import { Rng } from '../core/rng';
 import { defaultSave, type SaveData, type Settings } from '../core/save/schema';
-import { campLayout } from './campLayout';
+import { initialScreen, screenReducer, type ScreenAction, type ScreenState } from '../core/screens';
 import { screenDefs, type ScreenId } from './screens';
 
+export type SheetId = 'menu' | 'anvil' | 'away';
+
 interface GameStore {
+  /** The simulation. Read it in the interface with `useLive`. */
+  game: Game;
+  settings: Settings;
   screen: ScreenState<ScreenId>;
-  settingsOpen: boolean;
-  save: SaveData;
-  sim: CampSim;
-  combo: number;
-  /** Called once, before the first render, with the loaded save. */
-  begin: (save: SaveData) => void;
+  sheet: SheetId | null;
+  /** The words beside the goal picture are open. */
+  questOpen: boolean;
+  /** Goes up with every trip to the Wildlands. */
+  trips: number;
+  /** What happened while the game was closed. */
+  away: AwayReport | null;
+  /** False the first time someone plays. */
+  returning: boolean;
+
+  /** Called once, before the first render. */
+  begin: (start: { game: Game; settings: Settings; away: AwayReport | null; returning: boolean }) => void;
   dispatchScreen: (action: ScreenAction<ScreenId>) => void;
-  go: (to: ScreenId) => void;
-  /** Closes the top layer or goes one screen back. False when there is nothing left to close. */
+  play: () => void;
+  openSheet: (sheet: SheetId | null) => void;
+  /** Closes the top layer. False when there is nothing left to close. */
   back: () => boolean;
-  openSettings: (open: boolean) => void;
   changeSettings: (patch: Partial<Settings>) => void;
 }
 
-const newSim = (sparks: number) =>
-  new CampSim({ sparks, start: campLayout.heroStart, obstacles: campLayout.obstacles });
-
 export const useGame = create<GameStore>((set, get) => ({
+  game: new Game(newGame(), new Rng(1)),
+  settings: defaultSave().settings,
   screen: initialScreen<ScreenId>('title'),
-  settingsOpen: false,
-  save: defaultSave(),
-  sim: newSim(0),
-  combo: 0,
-  begin: (save) => set({ save, sim: newSim(save.camp.sparks) }),
-  dispatchScreen: (action) => set((s) => ({ screen: screenReducer(screenDefs, s.screen, action) })),
-  go: (to) => get().dispatchScreen({ type: 'go', to }),
-  back: () => {
-    const { settingsOpen, screen, go } = get();
-    if (settingsOpen) {
-      set({ settingsOpen: false });
-      return true;
+  sheet: null,
+  questOpen: false,
+  trips: 0,
+  away: null,
+  returning: false,
+
+  begin: (start) => set(start),
+  dispatchScreen: (action) => {
+    const { screen, game, trips } = get();
+    const next = screenReducer(screenDefs, screen, action);
+    if (next === screen) return;
+    // Behind the closed wipe is the moment to change worlds.
+    if (action.type === 'covered') {
+      if (next.current === 'wild') {
+        game.startTrip();
+        set({ trips: trips + 1 });
+      } else game.endTrip();
     }
-    const def = screenDefs[screen.current];
-    if (!('back' in def)) return false;
-    go(def.back);
+    set({ screen: next });
+  },
+  play: () => {
+    get().game.home.playing = true;
+    get().dispatchScreen({ type: 'go', to: 'home' });
+  },
+  openSheet: (sheet) => {
+    // An open sheet stops the hero, but the furnace burns on.
+    get().game.home.sheetOpen = sheet !== null;
+    // The report is told once.
+    set(get().sheet === 'away' ? { sheet, away: null } : { sheet });
+  },
+  back: () => {
+    const { sheet, openSheet, game } = get();
+    const { builder } = game.home;
+    if (sheet) openSheet(null);
+    else if (builder.moving) builder.cancel();
+    else if (builder.active) builder.close();
+    else return false;
     return true;
   },
-  openSettings: (settingsOpen) => set({ settingsOpen }),
-  changeSettings: (patch) =>
-    set((s) => ({ save: { ...s.save, settings: { ...s.save.settings, ...patch } } })),
+  changeSettings: (patch) => set((s) => ({ settings: { ...s.settings, ...patch } })),
 }));
+
+export const currentSave = (): SaveData => {
+  const { game, settings } = useGame.getState();
+  return { settings, ...game.save() };
+};

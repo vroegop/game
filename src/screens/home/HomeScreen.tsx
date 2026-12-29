@@ -1,0 +1,81 @@
+import { useEffect, useRef } from 'react';
+import { controls } from '../../app/controls';
+import { useLive } from '../../app/live';
+import { useGame } from '../../app/store';
+import { useGestures } from '../../platform/useGestures';
+import { useLinger } from '../../ui/hooks';
+import { Feed } from '../../ui/Messages';
+import { StickZone } from '../../ui/StickZone';
+import { Bag } from './Bag';
+import { BuilderPanel } from './BuilderPanel';
+import { Dock } from './Dock';
+import { Quest } from './Quest';
+import { Signs } from './Signs';
+
+/** The camera first swoops down to the hero. */
+const WELCOME_MS = 900;
+
+export function HomeScreen() {
+  const building = useLive((g) => g.home.builder.active);
+  const hasGems = useLive((g) => g.player.stock.gems > 0);
+  const sheet = useGame((s) => s.sheet);
+  const busy = building || sheet !== null;
+  useWelcome();
+  return (
+    <>
+      <StickZone enabled={!busy} />
+      {building && <GhostZone />}
+      <Signs hidden={busy} />
+      <div className={`home ${busy ? 'home--away' : ''}`} inert={busy}>
+        <Quest />
+        <Bag />
+        <Feed low={hasGems} />
+        <Dock />
+      </div>
+      <BuilderPanel />
+      {!busy && <Coach />}
+    </>
+  );
+}
+
+/** Tells a returning player once what happened in the meantime. */
+function useWelcome(): void {
+  const away = useGame((s) => s.away);
+  const openSheet = useGame((s) => s.openSheet);
+  useEffect(() => {
+    if (!away || away.logs + away.bars + away.trees === 0) return;
+    const timer = window.setTimeout(() => openSheet('away'), WELCOME_MS);
+    return () => window.clearTimeout(timer);
+  }, [away, openSheet]);
+}
+
+/** In build mode the whole screen moves the see-through piece. */
+function GhostZone() {
+  const zone = useRef<HTMLDivElement>(null);
+  const builder = useGame((s) => s.game.home.builder);
+  useGestures(zone, true, (g) => {
+    const { ground } = controls;
+    if (!ground) return;
+    if (g.type === 'tap') builder.tap(ground.under(g.x, g.y));
+    if (g.type !== 'drag') return;
+    const { x, z } = ground.drag(g.dx, g.dy);
+    builder.drag(x, z);
+  });
+  return <div ref={zone} className="zone" data-testid="ghost" />;
+}
+
+/** Shows a new player how to walk, until they do. */
+function Coach() {
+  const returning = useGame((s) => s.returning);
+  const trips = useGame((s) => s.trips);
+  const walked = useLive((g) => g.home.hasWalked);
+  const waiting = !returning && trips === 0 && !walked;
+  const { shown, leaving } = useLinger(waiting ? true : null, 400);
+  if (!shown) return null;
+  return (
+    <div className={`coach ${leaving ? 'leaving' : ''}`}>
+      <p>Drag to walk</p>
+      <div className="coach__hand" />
+    </div>
+  );
+}

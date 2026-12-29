@@ -1,0 +1,255 @@
+/* At home: what to do in one corner, what you carry in the other, and two buttons near the thumb. */
+.home {
+  position: absolute;
+  inset: 0;
+  transition: opacity 0.25s;
+}
+.home--away {
+  opacity: 0;
+}
+
+.quest {
+  position: absolute;
+  top: var(--top);
+  left: var(--side);
+  display: flex;
+  align-items: center;
+  max-width: calc(100% - 2 * var(--side) - 122px);
+  text-align: left;
+  animation: quest-in 0.52s var(--bounce);
+}
+.quest .round {
+  z-index: 1;
+}
+.quest__text {
+  display: grid;
+  gap: 1px;
+  align-content: center;
+  min-height: 40px;
+  margin-left: -24px;
+  padding: 6px 16px 6px 32px;
+  border-radius: 0 20px 20px 0;
+  background: var(--glass);
+  font-size: 15px;
+  line-height: 1.15;
+  clip-path: inset(0 100% 0 0 round 20px);
+  opacity: 0;
+  transition:
+    clip-path 0.4s cubic-bezier(0.3, 0, 0.1, 1),
+    opacity 0.25s;
+}
+.quest__text b {
+  text-wrap: balance;
+}
+.quest__text small {
+  font-size: 13px;
+  color: var(--gold);
+}
+.quest--open .quest__text {
+  clip-path: inset(0 0 0 0 round 20px);
+  opacity: 1;
+}
+.quest--done .ring__part {
+  stroke: var(--mint);
+}
+.quest--done .round::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  animation: halo 0.7s 0.15s ease-out both;
+}
+
+.bag-place {
+  position: absolute;
+  top: var(--top);
+  right: var(--side);
+}
+.bag {
+  display: flex;
+  align-items: center;
+  height: 48px;
+  padding-left: 14px;
+  border-radius: 24px;
+  background: var(--glass);
+  font: 400 21px/1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+.bag .round {
+  margin-left: 9px;
+  background: none;
+}
+.bag small {
+  font-size: 15px;
+  opacity: 0.65;
+}
+.bag--full .bag__count {
+  color: var(--warn);
+}
+.bag--full .ring__part {
+  stroke: var(--coral);
+}
+.bag__gems {
+  position: absolute;
+  right: 0;
+  top: 54px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 32px;
+  padding: 0 12px 0 6px;
+  border-radius: 16px;
+  background: var(--glass);
+  font: 400 17px/1 var(--font-display);
+}
+.bag__gems img {
+  width: 24px;
+  height: 24px;
+}
+
+.dock {
+  position: absolute;
+  inset: auto var(--side) calc(var(--bottom) + 6px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 12px;
+}
+.build {
+  flex: none;
+  flex-direction: column;
+  gap: 0;
+  width: 76px;
+  height: 76px;
+  padding: 0;
+  border-radius: 24px;
+  font-size: 15px;
+}
+.build img {
+  width: 46px;
+  height: 46px;
+  margin: -6px 0 -2px;
+}
+.build--now {
+  animation: breathe 1.6s ease-in-out infinite;
+}
+.action {
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  min-width: 0;
+  min-height: 60px;
+  margin: 0 auto;
+  padding: 8px 20px;
+  font-size: 20px;
+  animation: action-in 0.32s var(--bounce);
+}
+.action:not(:disabled) {
+  animation:
+    action-in 0.32s var(--bounce),
+    breathe 2.2s 0.32s ease-in-out infinite;
+}
+.action .cost {
+  padding: 5px 9px;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.35);
+}
+.action.btn--gem .cost {
+  background: rgb(0 0 0 / 0.22);
+}
+
+/* Signs that hang in the world. The views put them in place, and until then they stay hidden. */
+.signs {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  transition: opacity 0.3s;
+}
+.signs--hidden {
+  opacity: 0;
+}
+.signs > * {
+  position: absolute;
+  left: 0;
+  top: 0;
+  visibility: hidden;
+}
+.sign > .cost {
+  translate: -50% -100%;
+  gap: 9px;
+  padding: 6px 12px;
+  border-radius: 15px;
+  background: var(--glass);
+  font-size: 17px;
+}
+.sign img {
+  width: 27px;
+  height: 27px;
+}
+.furnace-sign .round {
+  translate: -50% -100%;
+  width: 44px;
+  height: 44px;
+}
+.furnace-sign img {
+  width: 30px;
+  height: 30px;
+}
+.furnace-sign small {
+  position: absolute;
+  left: 9px;
+  top: -14px;
+  min-width: 20px;
+  padding: 2px 5px;
+  border-radius: 10px;
+  background: var(--ink-deep);
+  font-size: 13px;
+  line-height: 1.1;
+  text-align: center;
+}
+.edge .round {
+  position: absolute;
+  left: -23px;
+  top: -23px;
+  width: 46px;
+  height: 46px;
+}
+.edge img {
+  width: 32px;
+  height: 32px;
+}
+.edge > i {
+  position: absolute;
+  inset: -34px;
+  width: 68px;
+  height: 68px;
+  display: grid;
+  place-items: center end;
+  color: var(--gold);
+  rotate: var(--angle, 0);
+}
+.edge > i .icon {
+  width: 17px;
+  height: 17px;
+}
+
+@keyframes quest-in {
+  from {
+    translate: 0 -90px;
+    opacity: 0;
+  }
+}
+@keyframes action-in {
+  from {
+    translate: 0 30px;
+    scale: 0.8;
+    opacity: 0;
+  }
+}
+@keyframes halo {
+  from {
+    box-shadow: 0 0 0 0 var(--mint);
+  }
+  to {
+    box-shadow: 0 0 0 26px transparent;
+  }
+}

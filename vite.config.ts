@@ -7,8 +7,8 @@ export default defineConfig({
   plugins: [react()],
   build: {
     target: 'es2022',
-    // Models stay separate files, so the loading screen can report progress.
-    assetsInlineLimit: (file) => (file.endsWith('.glb') ? false : undefined),
+    // Models and pictures stay separate files, so the code starts sooner.
+    assetsInlineLimit: (file) => (/\.(glb|webp)$/.test(file) ? false : undefined),
     chunkSizeWarningLimit: 900,
     rolldownOptions: {
       output: {

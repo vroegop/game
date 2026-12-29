@@ -1,19 +1,26 @@
 import type { ComponentType } from 'react';
 import type { ScreenId } from '../app/screens';
 import { useGame } from '../app/store';
-import { Settings } from '../ui/Settings';
-import { CampScreen } from './CampScreen';
+import { useLinger } from '../ui/hooks';
+import { HomeScreen } from './home/HomeScreen';
+import { SheetLayer } from './sheets/SheetLayer';
 import { TitleScreen } from './TitleScreen';
+import { WildScreen } from './wild/WildScreen';
 
-const screens: Record<ScreenId, ComponentType> = { title: TitleScreen, camp: CampScreen };
+const screens: Record<Exclude<ScreenId, 'title'>, ComponentType> = { home: HomeScreen, wild: WildScreen };
+/** As long as the way out in CSS. */
+const TITLE_LEAVE_MS = 400;
 
 export function ScreenLayer() {
   const current = useGame((s) => s.screen.current);
-  const Screen = screens[current];
+  const trips = useGame((s) => s.trips);
+  const title = useLinger(current === 'title' ? true : null, TITLE_LEAVE_MS);
+  const Screen = current === 'title' ? null : screens[current];
   return (
     <main className="ui">
-      <Screen key={current} />
-      <Settings />
+      {Screen && <Screen key={`${current}-${trips}`} />}
+      {title.shown && <TitleScreen leaving={title.leaving} />}
+      <SheetLayer />
     </main>
   );
 }

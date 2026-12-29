@@ -1,0 +1,66 @@
+import { useState } from 'react';
+import { startOver } from '../../app/bootstrap';
+import { useGame } from '../../app/store';
+import type { Quality } from '../../core/save/schema';
+import { Button } from '../../ui/Button';
+
+const TOGGLES = [
+  { key: 'sound', label: 'Sound' },
+  { key: 'music', label: 'Music' },
+  { key: 'haptics', label: 'Vibration' },
+] as const;
+const QUALITIES: { value: Quality; label: string }[] = [
+  { value: 'auto', label: 'Auto' },
+  { value: 'high', label: 'High' },
+  { value: 'low', label: 'Low' },
+];
+
+export function Settings() {
+  const settings = useGame((s) => s.settings);
+  const change = useGame((s) => s.changeSettings);
+  const [sure, setSure] = useState(false);
+  return (
+    <>
+      {TOGGLES.map(({ key, label }) => (
+        <Button
+          key={key}
+          look="plain"
+          cue="toggle"
+          className="row"
+          role="switch"
+          aria-checked={settings[key]}
+          onClick={() => change({ [key]: !settings[key] })}
+        >
+          {label}
+          <span className="switch" />
+        </Button>
+      ))}
+      <div className="row">
+        <span id="quality-label">Graphics</span>
+        <div className="tabs tabs--small" role="radiogroup" aria-labelledby="quality-label">
+          {QUALITIES.map(({ value, label }) => (
+            <Button
+              key={value}
+              look="plain"
+              cue="toggle"
+              role="radio"
+              aria-checked={settings.quality === value}
+              onClick={() => change({ quality: value })}
+            >
+              {label}
+            </Button>
+          ))}
+        </div>
+      </div>
+      <div className="row">
+        <span>{sure ? 'Everything will be gone' : 'Start over'}</span>
+        <Button look={sure ? 'gem' : 'sand'} onClick={() => (sure ? void startOver() : setSure(true))}>
+          {sure ? 'Yes, start over' : 'Start over'}
+        </Button>
+      </div>
+      <p className="note">
+        Your progress is kept on this device. 3D models by Kay Lousberg, kaylousberg.com.
+      </p>
+    </>
+  );
+}

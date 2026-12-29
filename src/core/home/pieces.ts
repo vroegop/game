@@ -1,0 +1,73 @@
+import { pieceInfo, type PieceId } from '../data';
+import { distance, type Vec2 } from '../math';
+import type { Furnace } from '../rules/furnace';
+import { findRooms, inRoom, type Placed, type Room, type Spot } from '../rules/grid';
+
+/** Something the player built. */
+export interface Piece extends Placed {
+  furnace?: Furnace;
+}
+
+/** Everything that was built, and the closed rooms it forms. */
+export class Pieces {
+  readonly list: Piece[];
+  /** Goes up with every change. */
+  version = 0;
+  rooms: Room[] = [];
+  walls: Piece[] = [];
+
+  constructor(list: readonly Piece[]) {
+    this.list = list.map((p) => ({ ...p }));
+    this.refresh();
+  }
+
+  save(): Piece[] {
+    return this.list.map((p) =>
+      p.furnace
+        ? { ...p, furnace: { ...p.furnace, queue: [...p.furnace.queue], out: [...p.furnace.out] } }
+        : { ...p },
+    );
+  }
+
+  get furnaces(): (Piece & { furnace: Furnace })[] {
+    return this.list.filter((p): p is Piece & { furnace: Furnace } => p.furnace !== undefined);
+  }
+  get keys(): Set<string> {
+    return new Set(this.list.map((p) => p.key));
+  }
+  /** Beds under a roof. Each one brings a helper. */
+  get homes(): Piece[] {
+    return this.list.filter((p) => p.id === 'bed' && this.rooms.some((r) => inRoom(r, p)));
+  }
+  at(key: string): Piece | undefined {
+    return this.list.find((p) => p.key === key);
+  }
+  nearest(id: PieceId, from: Vec2): Piece | null {
+    let best: Piece | null = null;
+    for (const p of this.list)
+      if (p.id === id && (!best || distance(p, from) < distance(best, from))) best = p;
+    return best;
+  }
+
+  /** Returns the rooms that this closed. */
+  add(piece: Piece): Room[] {
+    this.list.push(piece);
+    return this.refresh();
+  }
+  move(piece: Piece, to: Spot): Room[] {
+    Object.assign(piece, { x: to.x, z: to.z, turn: to.turn, key: to.key });
+    return this.refresh();
+  }
+  remove(piece: Piece): void {
+    this.list.splice(this.list.indexOf(piece), 1);
+    this.refresh();
+  }
+
+  private refresh(): Room[] {
+    const before = new Set(this.rooms.map((r) => r.key));
+    this.version += 1;
+    this.walls = this.list.filter((p) => pieceInfo(p.id).kind === 'edge');
+    this.rooms = findRooms(this.list);
+    return this.rooms.filter((r) => !before.has(r.key));
+  }
+}

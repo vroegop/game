@@ -1,0 +1,106 @@
+import { Group, type Object3D } from 'three';
+import { entries, GOOD_IDS } from '../../core/data';
+import { hitsNeeded } from '../../core/home/plants';
+import { goods } from '../craft/goods';
+import { dial } from '../craft/marks';
+import { tool } from '../craft/tools';
+import { Figure } from '../engine/figure';
+import { frame, now, smooth } from '../engine/frame';
+import { bake, build, isSolidMesh } from '../engine/geometry';
+import type { Stage, View } from '../engine/stage';
+import { palette } from '../palette';
+
+/** The hero on the island, with the backpack, the tool in hand and the ring under what they work on. */
+export class HeroView implements View {
+  private readonly stage: Stage;
+  private readonly figure: Figure;
+  private readonly pack = new Group();
+  private readonly ring = dial();
+  private packed = '';
+  private held = '';
+
+  constructor(stage: Stage) {
+    this.stage = stage;
+    const { game, models, root } = stage;
+    const { hero } = game.home;
+    this.figure = new Figure(models, hero, game.player.gear.armor ? 'knight' : 'barbarian');
+    root.add(this.figure.object, this.pack, this.ring);
+    const celebrate = () =>
+      stage.sparks.burst(this.chest(), [palette.gold, palette.goldLight], 24, { up: 5 });
+    stage.on('levelUp', () =>
+      stage.sparks.burst(this.chest(), [palette.gold, palette.goldLight, palette.goldDeep], 22, { up: 6 }),
+    );
+    stage.on('toolMade', celebrate);
+    stage.on('forged', ({ gear }) => {
+      if (gear !== 'armor') return;
+      this.figure.wear('knight');
+      stage.sparks.burst(this.chest(), palette.armor, 30, { speed: 6, up: 6 });
+    });
+  }
+
+  update(): void {
+    const { home } = this.stage.game;
+    this.takeInHand();
+    this.figure.update();
+    this.carry();
+    if (home.walking && now(6 * home.walking)) {
+      const { x, z } = this.figure.object.position;
+      this.stage.dust({ x, y: 0.1, z }, 1, 0.15);
+    }
+    const { show, part } = this.ring.material.uniforms;
+    const target = home.builder.active || !home.playing ? null : home.target;
+    if (target) {
+      this.ring.position.set(target.x, 0.05, target.z);
+      this.ring.scale.setScalar(target.r + 0.42);
+      part!.value += (target.hits / hitsNeeded(target) - part!.value) * smooth(14);
+    }
+    show!.value += ((target ? 1 : 0) - show!.value) * smooth(14);
+    this.ring.visible = show!.value > 0.01;
+  }
+
+  private chest() {
+    const { x, z } = this.figure.object.position;
+    return { x, y: 1.6, z };
+  }
+  private takeInHand(): void {
+    const { home, player } = this.stage.game;
+    const { holding } = home;
+    const tier = holding && holding !== 'hammer' ? player.gear[holding] : 1;
+    const key = holding ? `${holding}${tier}` : '';
+    if (key === this.held) return;
+    this.held = key;
+    const item = holding && holding !== 'armor' ? tool(this.stage.models, holding, tier) : null;
+    this.figure.hold('right', item);
+  }
+
+  /** Everything in the backpack shows on the hero's back. It is merged, so ten logs are one mesh. */
+  private carry(): void {
+    const { game, models } = this.stage;
+    const { pack } = game.player.stock;
+    const key = entries(pack).join();
+    if (key !== this.packed) {
+      this.packed = key;
+      this.pack.traverse((node: Object3D) => isSolidMesh(node) && node.geometry.dispose());
+      this.pack.clear();
+      const stack = new Group();
+      const list = GOOD_IDS.flatMap((good) => Array<typeof good>(pack[good] ?? 0).fill(good));
+      list.forEach((good, i) => {
+        const item = goods(models, good);
+        const log = good === 'wood';
+        item.scale.multiplyScalar(log ? 0.92 : 0.6);
+        const slot = new Group().add(item);
+        if (log) slot.rotation.y = Math.PI / 2;
+        slot.position.set(log ? 0 : ((i % 2) - 0.5) * 0.1, Math.floor(i / 2) * 0.34, -(i % 2) * 0.38);
+        stack.add(slot);
+      });
+      this.pack.add(build(bake(stack)));
+    }
+    const { position, rotation } = this.figure.object;
+    this.pack.position.set(
+      position.x - Math.sin(rotation.y) * 0.55,
+      0.95,
+      position.z - Math.cos(rotation.y) * 0.55,
+    );
+    this.pack.rotation.set(0, rotation.y, Math.sin(frame.time * 9) * 0.03 * game.home.walking);
+  }
+}

@@ -1,0 +1,37 @@
+import { useState } from 'react';
+import { useGame } from '../../app/store';
+import type { PictureId } from '../../assets/pictures';
+import { Button } from '../../ui/Button';
+import { Picture } from '../../ui/Picture';
+import { Sheet } from '../../ui/Sheet';
+import type { SheetProps } from './SheetLayer';
+
+const plural = (n: number, one: string, more: string) => `${n} ${n > 1 ? more : one}`;
+
+/** What helpers, furnaces and saplings did while the game was closed. */
+export function AwaySheet({ leaving, onClose }: SheetProps) {
+  // Closing the sheet clears the report, and the sheet still has to leave the screen.
+  const [report] = useState(() => useGame.getState().away);
+  if (!report) return null;
+  const { logs, bars, trees } = report;
+  const lines: [PictureId, string][] = [];
+  if (logs) lines.push(['wood', `Your helpers brought ${logs} wood`]);
+  if (bars) lines.push(['bar', `The furnace finished ${plural(bars, 'bar', 'bars')}`]);
+  if (trees) lines.push(['tree', `${plural(trees, 'tree', 'trees')} grew up`]);
+  return (
+    <Sheet title="Welcome back" leaving={leaving} onClose={onClose}>
+      <p className="note">While you were away:</p>
+      <ul className="gains">
+        {lines.map(([picture, text]) => (
+          <li key={picture}>
+            <Picture id={picture} />
+            {text}
+          </li>
+        ))}
+      </ul>
+      <Button className="btn--wide" onClick={onClose}>
+        Good
+      </Button>
+    </Sheet>
+  );
+}

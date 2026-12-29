@@ -1,9 +1,10 @@
 import type { ScreenDef } from '../core/screens';
 
-/** Add a screen here, give it a UI in screens/index.tsx, and a world in render/worlds.tsx if it is new. */
+/** Add a screen here, give it a UI in screens/ScreenLayer.tsx, and a world in render/worlds.ts if it is new. */
 export const screenDefs = {
-  title: { world: 'camp' },
-  camp: { world: 'camp', back: 'title' },
+  title: { world: 'home' },
+  home: { world: 'home' },
+  wild: { world: 'wild' },
 } as const satisfies Record<string, ScreenDef<string>>;
 
 export type ScreenId = keyof typeof screenDefs;

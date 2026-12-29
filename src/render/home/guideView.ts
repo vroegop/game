@@ -1,0 +1,108 @@
+import { pictureUrl, type PictureId } from '../../assets/pictures';
+import type { Landmark } from '../../core/home/guide';
+import { clamp } from '../../core/math';
+import { overlay } from '../../app/overlay';
+import { useGame } from '../../app/store';
+import { pointer } from '../craft/marks';
+import { frame } from '../engine/frame';
+import type { Stage, View } from '../engine/stage';
+import { TREE_HEIGHT } from './plantsView';
+
+/** The arrow helps with the first goals. After that it shows when the player opens the goal. */
+const GUIDED_GOALS = 6;
+/** The part of the page where a landmark counts as visible. */
+const MARGIN = { side: 40, top: 150, bottom: 170 };
+
+function spotOf(landmark: Landmark): { x: number; z: number; height: number; small: boolean } {
+  switch (landmark.type) {
+    case 'plant': {
+      const { plant } = landmark;
+      const height = plant.type === 'tree' ? TREE_HEIGHT * plant.size : 2.7;
+      return { x: plant.x, z: plant.z, height, small: false };
+    }
+    case 'loose':
+      return { x: landmark.loose.x, z: landmark.loose.z, height: 1.2, small: true };
+    case 'piece':
+      return { x: landmark.piece.x, z: landmark.piece.z, height: 3.4, small: false };
+    case 'gate':
+      return { x: landmark.gate.x, z: landmark.gate.z, height: 5.2, small: false };
+  }
+}
+
+function pictureOf(landmark: Landmark): PictureId {
+  switch (landmark.type) {
+    case 'plant':
+      return landmark.plant.type === 'tree' ? 'tree' : landmark.plant.kind;
+    case 'loose':
+      return landmark.loose.what;
+    case 'piece':
+      return landmark.piece.id;
+    case 'gate':
+      return 'gate';
+  }
+}
+
+/** Points to where the current goal goes on: an arrow above it, or a sign at the edge of the screen. */
+export class GuideView implements View {
+  private readonly stage: Stage;
+  private readonly arrow = pointer();
+  private shown: PictureId | null = null;
+
+  constructor(stage: Stage) {
+    this.stage = stage;
+    this.arrow.visible = false;
+    stage.root.add(this.arrow);
+  }
+
+  update(): void {
+    const { stage, arrow } = this;
+    const { home, player } = stage.game;
+    const { gate } = home;
+    overlay.place('gate-price', stage.toScreen(gate.x, 4.4, gate.z));
+    const hungry = home.hungryFurnace;
+    if (hungry) overlay.place('furnace-need', stage.toScreen(hungry.x, 3.1, hungry.z));
+
+    const { questOpen } = useGame.getState();
+    const wanted = player.goals.index < GUIDED_GOALS || questOpen || player.stock.packFull;
+    const free = home.playing && !home.builder.active && !home.sheetOpen && !home.offer;
+    const landmark = wanted && free ? home.guide.landmark() : null;
+    const working = landmark?.type === 'plant' && landmark.plant === home.target;
+    arrow.visible = false;
+    if (!landmark || working) return overlay.place('edge', null);
+
+    const { x, z, height, small } = spotOf(landmark);
+    const screen = stage.toScreen(x, height * 0.5, z);
+    if (screen && !this.offScreen(screen)) {
+      arrow.visible = true;
+      const hop = Math.abs(Math.sin(frame.time * 3.2)) * 0.45;
+      const size = small ? 0.62 : 0.95;
+      arrow.position.set(x, height + (small ? 0 : 0.3) + hop * size, z);
+      arrow.scale.setScalar(size);
+      arrow.rotation.y = frame.time * 1.8;
+      return overlay.place('edge', null);
+    }
+    if (!screen) return overlay.place('edge', null);
+    this.pointFromEdge(screen);
+    this.show(pictureOf(landmark));
+  }
+
+  private show(picture: PictureId): void {
+    if (picture === this.shown) return;
+    this.shown = picture;
+    overlay.get('edge')?.querySelector('img')?.setAttribute('src', pictureUrl(picture));
+  }
+  private offScreen({ x, y }: { x: number; y: number }): boolean {
+    const { innerWidth, innerHeight } = window;
+    return x < 6 || x > innerWidth - 6 || y < MARGIN.top - 70 || y > innerHeight - MARGIN.bottom + 90;
+  }
+  private pointFromEdge(to: { x: number; y: number }): void {
+    const middle = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+    const dx = to.x - middle.x;
+    const dy = to.y - middle.y;
+    const roomX = middle.x - MARGIN.side;
+    const roomY = middle.y - (dy < 0 ? MARGIN.top : MARGIN.bottom);
+    const k = clamp(Math.min(roomX / Math.abs(dx || 1), roomY / Math.abs(dy || 1)), 0, 1);
+    overlay.place('edge', { x: middle.x + dx * k, y: middle.y + dy * k });
+    overlay.get('edge')?.style.setProperty('--angle', `${Math.atan2(dy, dx)}rad`);
+  }
+}

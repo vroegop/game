@@ -1,0 +1,18 @@
+import type { Vec2 } from '../core/math';
+
+/** Turns places on the page into places on the ground. */
+export interface GroundPointer {
+  under: (x: number, y: number) => Vec2;
+  /** The distance on the ground for a distance on the page. */
+  drag: (dx: number, dy: number) => Vec2;
+}
+
+/** Written by the thumb stick and read once per frame by the world, which knows where the camera looks. */
+export const controls = {
+  /** x to the right and y down, together at most 1 long. `amount` is that length, or 0 near the middle. */
+  stick: { x: 0, y: 0, amount: 0 },
+  /** Pixels that a finger dragged to look around, since the last frame. */
+  look: { x: 0, y: 0 },
+  /** Set by the home world, for build mode. */
+  ground: null as GroundPointer | null,
+};
