@@ -57,7 +57,6 @@ export class Guide {
   landmark(): Landmark | null {
     const { player, gate } = this.home;
     const { stock, gear } = player;
-    if (stock.packFull && stock.chestLevel) return this.piece('chest');
     switch (player.goals.current.id) {
       case 'axe':
       case 'pick':

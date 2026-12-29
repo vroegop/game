@@ -67,20 +67,17 @@ test('a new player walks with the thumb, and comes back to the same game', async
   // Down on the page is south-east on the island.
   expect(after.x + after.z).toBeGreaterThan(before.x + before.z + 1);
 
-  // It may also have walked over a stick.
-  const carried = await ask(page, (g) => {
-    g.player.stock.pick('wood');
-    return g.player.stock.inPack;
-  });
+  await ask(page, (g) => g.player.stock.pick('wood'));
   await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
   await page.reload();
   await page.getByRole('button', { name: 'Continue' }).tap({ timeout: 40_000 });
-  await expect(page.getByRole('button', { name: `. ${carried} of 10` })).toBeVisible();
+  await page.getByRole('button', { name: /^Backpack/ }).tap();
+  await expect(page.getByRole('button', { name: 'Wood, 1 of 10' })).toBeVisible();
 });
 
 test('builds a wall where the finger puts it', async ({ page }) => {
   await start(page, ({ player }) => {
-    player.stock = { ...player.stock, chestLevel: 1, chest: { wood: 10 } };
+    player.stock = { ...player.stock, hasChest: true, chest: { wood: 10 } };
   });
   await page.getByRole('button', { name: 'Build', exact: true }).tap();
   await page.locator('[data-piece="wall"]').tap();
@@ -138,7 +135,7 @@ test('tells what helpers did in the meantime, and settings stick', async ({ page
   await start(
     page,
     ({ player, home }) => {
-      player.stock = { ...player.stock, chestLevel: 1 };
+      player.stock = { ...player.stock, hasChest: true };
       home.helpers = 1;
     },
     60,

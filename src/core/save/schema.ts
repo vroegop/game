@@ -7,7 +7,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -25,7 +25,14 @@ const settings = z.object({
 });
 
 const player = z.object({
-  stock: z.object({ pack: goods, chest: goods, chestLevel: count, seeds: count, gems: count }),
+  stock: z.object({
+    pack: goods,
+    chest: goods,
+    hasChest: z.boolean(),
+    upgrades: goods,
+    seeds: count,
+    gems: count,
+  }),
   gear: z.object({ axe: tier, pick: tier, sword: tier, armor: tier }),
   xp: z.record(z.enum(SKILL_IDS), amount),
   best: count,
@@ -65,7 +72,9 @@ export interface SaveData extends GameState {
   settings: Settings;
 }
 
-export const parseSave = (data: unknown): SaveData => saveSchema.parse(data);
+/** A save with settings only gets a new game. */
+export const parseSave = (data: unknown): SaveData =>
+  saveSchema.parse(hasGame(data) ? data : { ...newGame(), ...(data as object) });
 
 export const defaultSave = (): SaveData => ({
   settings: { music: true, sound: true, haptics: true, quality: 'auto' },
@@ -74,5 +83,46 @@ export const defaultSave = (): SaveData => ({
 
 export const migrations: Migrations = {
   // Version 1 was the campfire demo. Its settings still make sense; the game itself is new.
-  1: (data) => ({ ...newGame(), settings: (data as { settings: Settings }).settings }),
+  1: (data) => ({ settings: (data as { settings: Settings }).settings }),
+  2: forGames((save) => {
+    const { stock } = (save as unknown as SaveV2).player;
+    storagePerGood(stock);
+    return save;
+  }),
 };
+
+type AnyGame = { player: object; home: object };
+function hasGame(data: unknown): data is AnyGame {
+  return typeof data === 'object' && data !== null && 'player' in data;
+}
+/** For changes to the game itself. Saves without one pass through. */
+function forGames(change: (save: AnyGame) => unknown): (data: unknown) => unknown {
+  return (data) => (hasGame(data) ? change(data) : data);
+}
+
+/** Until version 2, one limit was shared by all goods: 10, 30, 60, 120 or 240. */
+interface SaveV2 {
+  player: {
+    stock: {
+      pack: Partial<Record<string, number>>;
+      chest: Partial<Record<string, number>>;
+      chestLevel?: number;
+      hasChest?: boolean;
+      upgrades?: Record<string, number>;
+    };
+  };
+}
+/** Every bought chest level becomes an upgrade for all goods, and nothing the player owns gets lost. */
+function storagePerGood(stock: SaveV2['player']['stock']): void {
+  const { chestLevel = 0, pack, chest } = stock;
+  delete stock.chestLevel;
+  stock.hasChest = chestLevel > 0;
+  stock.upgrades = {};
+  if (!chestLevel) return;
+  for (const good of ['wood', 'stone', 'ore', 'bar', 'iron', 'ironbar']) {
+    const owned = (pack[good] ?? 0) + (chest[good] ?? 0);
+    let upgrades = chestLevel - 1;
+    while (20 * 2 ** upgrades < owned) upgrades += 1;
+    if (upgrades) stock.upgrades[good] = upgrades;
+  }
+}

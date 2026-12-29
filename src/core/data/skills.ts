@@ -20,7 +20,7 @@ export const XP = {
   forge: 40,
   build: 10,
   room: 40,
-  chest: 20,
+  storage: 20,
   plant: 10,
   kill: 10,
   boss: 60,

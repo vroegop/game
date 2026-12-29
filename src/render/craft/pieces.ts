@@ -4,7 +4,7 @@ import type { ModelId, Models } from '../engine/models';
 import { timber, type TimberId } from './timber';
 
 const LOOKS: Record<PieceId, { model: ModelId; size: number } | { timber: TimberId }> = {
-  chest: { model: 'chest', size: 1 },
+  chest: { model: 'chest', size: 0.78 },
   furnace: { model: 'woodstove', size: 1 },
   anvil: { model: 'anvil', size: 1 },
   wall: { timber: 'wall' },

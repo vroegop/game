@@ -9,25 +9,47 @@ import { Stock } from './stock';
 import { foeWindup, gemsKept, isBossWave, newWave, offerBoosts } from './waves';
 
 describe('Stock', () => {
-  it('fills the backpack up to 10 and then refuses', () => {
+  it('holds 10 of everything, and one full kind never blocks another', () => {
     const stock = new Stock();
     for (let i = 0; i < 12; i++) stock.pick('wood');
-    expect(stock.total).toBe(10);
-    expect(stock.canPick).toBe(false);
+    expect(stock.count('wood')).toBe(10);
+    expect(stock.isFull('wood')).toBe(true);
+    expect(stock.pick('stone')).toBe(true);
+    stock.use('stone');
     expect(stock.missing({ wood: 12, stone: 1 })).toEqual({ wood: 2, stone: 1 });
   });
 
-  it('shares one limit between backpack and chest, and spends the backpack first', () => {
-    const stock = new Stock({ chestLevel: 1, pack: { wood: 2 } });
+  it('counts backpack and chest together, and spends the backpack first', () => {
+    const stock = new Stock({ hasChest: true, pack: { wood: 2 } });
     expect(stock.stow()).toBe('wood');
     expect(stock.pack.wood).toBe(1);
     stock.use('wood', 2);
-    expect(stock.total).toBe(0);
-    stock.pick('wood');
+    expect(stock.count('wood')).toBe(0);
+    stock.pick('ore');
     for (let i = 0; i < 40; i++) stock.receive('ore');
-    expect(stock.total).toBe(30);
-    expect(stock.pick('wood')).toBe(false);
-    expect(stock.fits({ wood: 1 })).toBe(false);
+    expect(stock.count('ore')).toBe(20);
+    expect(stock.pick('ore')).toBe(false);
+    expect(stock.tooMuch({ wood: 20, ore: 1 })).toBe('ore');
+    expect(stock.tooMuch({ wood: 20 })).toBeNull();
+  });
+
+  it('makes more room for one kind in exchange for all of it and gems', () => {
+    const stock = new Stock({ hasChest: true, chest: { wood: 19, stone: 20 }, gems: 6 });
+    expect(stock.nextUpgrade('wood')).toEqual({ cost: { wood: 20 }, gems: 5, limit: 40 });
+    expect(stock.upgrade('wood')).toBe(false);
+    stock.pick('wood');
+    expect(stock.upgrade('wood')).toBe(true);
+    expect([stock.count('wood'), stock.gems, stock.limit('wood'), stock.limit('stone')]).toEqual([
+      0, 1, 40, 20,
+    ]);
+    // Not enough gems any more.
+    expect(stock.upgrade('stone')).toBe(false);
+    expect(stock.count('stone')).toBe(20);
+  });
+  it('has no upgrades without a chest or after the last one', () => {
+    expect(new Stock({ pack: { wood: 10 }, gems: 99 }).nextUpgrade('wood')).toBeNull();
+    const last = new Stock({ hasChest: true, upgrades: { wood: 4 } });
+    expect([last.limit('wood'), last.nextUpgrade('wood')]).toEqual([320, null]);
   });
 
   it('never takes part of a price', () => {
@@ -77,7 +99,7 @@ describe('Goals', () => {
 
 describe('furnace', () => {
   it('takes the best ore, works through its queue, and keeps bars without room', () => {
-    const stock = new Stock({ chestLevel: 1, chest: { ore: 4, wood: 3, iron: 2 } });
+    const stock = new Stock({ hasChest: true, chest: { ore: 4, wood: 3, iron: 2 } });
     const furnace = newFurnace();
     expect(feedFurnace(furnace, stock)).toBe('iron');
     expect(feedFurnace(furnace, stock)).toBe('ore');
@@ -114,8 +136,8 @@ describe('waves', () => {
   });
 });
 
-it('helpers rest without a chest and when it is nearly full', () => {
+it('helpers rest without a chest and when there is plenty of wood', () => {
   expect(helpersRest(new Stock())).toBe(true);
-  expect(helpersRest(new Stock({ chestLevel: 1 }))).toBe(false);
-  expect(helpersRest(new Stock({ chestLevel: 1, chest: { wood: 24 } }))).toBe(true);
+  expect(helpersRest(new Stock({ hasChest: true, chest: { stone: 20 } }))).toBe(false);
+  expect(helpersRest(new Stock({ hasChest: true, chest: { wood: 16 } }))).toBe(true);
 });

@@ -31,7 +31,7 @@ interface Roof {
   seen: number;
 }
 const LOW_WALL = 0.28;
-const FLOOR_THICKNESS = 0.13;
+export const FLOOR_THICKNESS = 0.13;
 
 /** What the player built, with a roof on every closed room. */
 export class PiecesView implements View {
@@ -48,7 +48,9 @@ export class PiecesView implements View {
     stage.on('built', ({ piece }) => this.drop(piece));
     stage.on('pieceMoved', ({ piece }) => this.drop(piece));
     stage.on('pieceTaken', ({ piece: { x, z } }) => stage.dust({ x, y: 0.3, z }, 10));
-    stage.on('chestGrown', ({ chest }) => {
+    stage.on('storageGrown', () => {
+      const chest = stage.game.home.pieces.list.find((p) => p.id === 'chest');
+      if (!chest) return;
       this.wobble(chest, 0.4, (k) => 1 + 0.25 * Math.sin(k * Math.PI));
       stage.sparks.burst({ x: chest.x, y: 1.2, z: chest.z }, [palette.gold, palette.goldLight], 20);
     });

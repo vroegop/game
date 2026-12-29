@@ -96,61 +96,41 @@
   text-align: center;
 }
 
-.gauge {
-  display: grid;
-  gap: 7px;
-  margin-bottom: 14px;
-}
-.gauge p {
-  display: flex;
-  justify-content: space-between;
-  font-size: 15px;
-}
-.gauge .bar {
-  height: 16px;
-}
-.gauge__key {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.gauge__key::before {
-  content: '';
-  width: 12px;
-  height: 12px;
-  border-radius: 4px;
-  background: var(--gold);
-}
-.gauge__key--chest::before,
-.bar .bar__chest {
-  background: var(--mint);
-}
-
 .slots {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
   gap: 9px;
 }
 .slot {
   position: relative;
   display: grid;
-  place-items: center;
-  aspect-ratio: 1;
-  border-radius: 18px;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  min-height: 108px;
+  padding: 8px 10px 10px;
+  border-radius: 20px;
   background: var(--card);
   box-shadow: inset 0 0 0 2px var(--card-edge);
 }
 .slot img {
-  width: 74%;
-  height: 74%;
+  width: 58px;
+  height: 58px;
 }
 .slot b {
-  position: absolute;
-  right: 7px;
-  bottom: 4px;
-  font: 400 19px/1 var(--font-display);
-  paint-order: stroke fill;
-  -webkit-text-stroke: 4px var(--card);
+  font: 400 20px/1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+.slot b small {
+  font-size: 14px;
+  color: var(--muted);
+}
+.slot .bar {
+  width: 100%;
+  height: 7px;
+}
+.slot--full .bar i {
+  background: var(--coral);
 }
 .slot[aria-pressed='true'] {
   background: var(--card-chosen);
@@ -159,14 +139,33 @@
 .slot--empty {
   opacity: 0.5;
 }
+/* Something is ready for the player. */
+.dot {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--coral);
+  box-shadow: 0 0 0 3px var(--cream);
+  animation: breathe 1.6s ease-in-out infinite;
+}
 .picked {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   min-height: 58px;
-  margin-top: 12px;
+  margin-top: 14px;
   font-size: 15px;
+}
+.picked p {
+  flex: 1 0 100%;
+}
+.picked p b {
+  font: 400 20px/1.2 var(--font-display);
 }
 .picked small {
   display: block;
@@ -174,8 +173,12 @@
   color: var(--muted);
 }
 .picked .btn {
-  flex: none;
+  flex: 0 1 auto;
+  padding: 0 14px;
   font-size: 16px;
+}
+.picked .picked__grow {
+  flex: 1 0 auto;
 }
 
 .skill {

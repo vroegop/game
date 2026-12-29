@@ -1,10 +1,10 @@
 import {
-  CAPACITY,
-  CHEST_COST,
   entries,
   FLINT_TOOL_COST,
   FORGE,
   FORGE_BLOWS,
+  GOOD_IDS,
+  GOODS,
   GATE,
   HELPER,
   HELPER_NAMES,
@@ -82,7 +82,7 @@ export interface Gate extends Vec2 {
 
 /** What the button beside the thumb does right now. */
 export interface Offer {
-  id: 'make' | 'enter' | 'rush' | 'forge' | 'chest' | 'grow' | 'fell';
+  id: 'make' | 'enter' | 'rush' | 'forge' | 'store' | 'grow' | 'fell' | 'clear';
   label: string;
   cost?: Goods;
   gems?: number;
@@ -163,8 +163,10 @@ export class HomeSim {
   /** Seconds spent walking to a target. After a few, the hero gives up on it. */
   private walkingTo = 0;
   private readonly unreachable = new Set<Target>();
-  /** An own tree that the player asked to fell. */
+  /** What the player asked for with the button: an own tree, or something there is no room for. */
   private asked: Target | null = null;
+  /** What the hero leaves standing, because its goods have no room. */
+  private spared: Target | null = null;
   private readonly cooldown = { stow: 0, gate: 0, furnace: 0, seed: 15, flint: 0 };
   private groundCache: { key: string; ground: Ground; circles: Circle[] } | null = null;
 
@@ -336,6 +338,7 @@ export class HomeSim {
     Object.assign(this.anchor, this.hero.position);
     this.unreachable.clear();
     this.asked = null;
+    this.spared = null;
     this.stops += 1;
     this.walkingTo = 0;
     this.target = null;
@@ -348,6 +351,7 @@ export class HomeSim {
     this.still += dt;
     if (this.target && !this.plants.has(this.target)) this.target = null;
     if (hero.busy || this.still < SETTLE || this.sheetOpen) return;
+    this.spared = null;
     const waits = this.offer && WAITS_AT.includes(this.offer.id);
     if (waits || distance(this.gate, hero.position) < 3.6) {
       this.target = null;
@@ -361,8 +365,9 @@ export class HomeSim {
       return;
     }
     const { target } = this;
+    this.spared = target ? null : this.findTarget(true);
+    if (this.spared) return this.refuse(goodsOf(this.spared));
     if (!target) return;
-    if (!this.player.stock.canPick) return this.refuse();
     if (this.gap(target) < WORK_DISTANCE + 0.12) {
       this.walkingTo = 0;
       this.strike(target);
@@ -389,13 +394,21 @@ export class HomeSim {
     if (plant.type === 'tree') return gear.axe > 0 && (!isOwn(plant) || plant === this.asked);
     return plant.type === 'rock' && gear.pick >= ROCKS[plant.kind].tier;
   }
-  /** The best tree or rock around the place where the thumb let go: near, and in the walking direction. */
-  private findTarget(): Target | null {
+  /** Whether there is room for what comes out of it. */
+  private hasRoomFor(plant: Target): boolean {
+    return plant === this.asked || !this.player.stock.isFull(goodsOf(plant));
+  }
+  /**
+   * The best tree or rock around the place where the thumb let go: near, and in the walking direction.
+   * `full` looks for the ones that are left standing because their goods have no room.
+   */
+  private findTarget(full = false): Target | null {
     const { anchor, hero } = this;
     let best: Target | null = null;
     let lowest = Infinity;
     for (const plant of this.plants.list) {
       if (!this.canWorkOn(plant) || this.unreachable.has(plant)) continue;
+      if (this.hasRoomFor(plant) === full) continue;
       const away = distance(plant, anchor);
       if (away - plant.r > REACH) continue;
       const ahead = away ? Math.cos(headingTo(anchor, plant) - hero.heading) : 0;
@@ -495,6 +508,8 @@ export class HomeSim {
   }
   /** Goods fall around a rock, or along a tree in the direction it fell. */
   private scatter(what: GoodId, count: number, at: Vec2, away: Vec2 = { x: 0, z: 0 }): void {
+    // The player cleared the ground without room for this, and knew it.
+    if (this.player.stock.isFull(what)) return;
     for (let i = 0; i < count; i++) {
       const along = 0.8 + i * 0.8;
       const spot = {
@@ -528,25 +543,23 @@ export class HomeSim {
     if (what === 'seed') stock.addSeed();
     else if ((what === 'stick' || what === 'flint') && stock.count(what) >= toolsToMake) return false;
     else if (!stock.pick(what)) {
-      this.refuse();
+      this.refuse(what);
       return false;
     }
     this.events.emit('gained', { what, n: 1 });
     return true;
   }
-  private refuse(): void {
+  private refuse(good: GoodId): void {
     if (this.time - this.refusedAt < 3.5) return;
     this.refusedAt = this.time;
-    const { stock } = this.player;
-    const why = !stock.full ? 'pack-full' : stock.chestLevel ? 'chest-full' : 'nothing-holds-more';
-    this.events.emit('refused', { why });
+    this.events.emit('refused', { good });
   }
 
   /** Walking past the chest empties the backpack. */
   private stowInChest(dt: number): void {
     const { stock } = this.player;
     this.cooldown.stow -= dt;
-    if (!this.playing || !stock.inPack || !stock.chestLevel || this.cooldown.stow > 0) return;
+    if (!this.playing || !stock.inPack || !stock.hasChest || this.cooldown.stow > 0) return;
     const chest = this.pieces.nearest('chest', this.hero.position);
     if (!chest || distance(chest, this.hero.position) >= 3) return;
     const good = stock.stow();
@@ -683,7 +696,7 @@ export class HomeSim {
     if (!stock.pay(pieceInfo(id).cost)) return false;
     const piece: Piece = { id, key: at.key, x: at.x, z: at.z, turn: at.turn };
     if (id === 'furnace') piece.furnace = newFurnace();
-    if (id === 'chest') stock.chestLevel = 1;
+    if (id === 'chest') stock.hasChest = true;
     const closed = this.pieces.add(piece);
     events.emit('built', { piece });
     player.gain('building', XP.build);
@@ -702,7 +715,8 @@ export class HomeSim {
     const { cost } = pieceInfo(piece.id);
     if (piece.id === 'chest') return 'Your storage has to stay somewhere';
     if (piece.furnace?.queue.length || piece.furnace?.out.length) return 'The furnace is still working';
-    if (!stock.fits(cost)) return 'Storage capacity reached';
+    const tooMuch = stock.tooMuch(cost);
+    if (tooMuch) return `No room for the ${GOODS[tooMuch].name.toLowerCase()}`;
     this.pieces.remove(piece);
     stock.refund(cost);
     this.events.emit('pieceTaken', { piece });
@@ -820,7 +834,18 @@ export class HomeSim {
       const offer = 'type' in place ? this.offerAtPlant(place) : this.offerAtPiece(place);
       if (offer) return offer;
     }
-    return null;
+    if (!this.spared) return null;
+    const { spared } = this;
+    const label = spared.type === 'tree' ? 'Fell anyway' : 'Break anyway';
+    return { id: 'clear', label, ready: true, run: () => this.askFor(spared) };
+  }
+  /** Works on something that is left alone otherwise. */
+  private askFor(target: Target): void {
+    this.asked = target;
+    this.target = target;
+    this.spared = null;
+    this.still = 1;
+    Object.assign(this.anchor, this.hero.position);
   }
   private offerAtPiece(p: Piece): Offer | null {
     const { stock } = this.player;
@@ -840,18 +865,26 @@ export class HomeSim {
       const run = () => this.events.emit('anvilOpened', undefined);
       return { id: 'forge', label: 'Forge', ready: true, run };
     }
-    const price = CHEST_COST[stock.chestLevel];
-    if (!price) return null;
-    const cost = { wood: price };
-    const ready = stock.has(cost);
-    if (!ready && stock.total <= stock.capacity * 0.6) return null;
-    const run = () => {
-      if (!stock.pay(cost)) return;
-      stock.chestLevel += 1;
-      this.events.emit('chestGrown', { chest: p, capacity: stock.capacity });
-      this.player.gain('building', XP.chest);
-    };
-    return { id: 'chest', label: `Room for ${CAPACITY[stock.chestLevel + 1]}`, cost, ready, run };
+    return this.offerAtChest();
+  }
+  /** More room for something that is full, best of all something the player can pay for. */
+  private offerAtChest(): Offer | null {
+    const { stock } = this.player;
+    const full = GOOD_IDS.filter((good) => stock.isFull(good) && stock.nextUpgrade(good));
+    const good = full.find((g) => stock.canUpgrade(g)) ?? full[0];
+    const next = good && stock.nextUpgrade(good);
+    if (!next) return null;
+    const label = `${GOODS[good].name}: room for ${next.limit}`;
+    const ready = stock.canUpgrade(good);
+    return { id: 'store', label, cost: next.cost, gems: next.gems, ready, run: () => this.expand(good) };
+  }
+  /** Gives up a full stock of something, and gems, for more room. */
+  expand(good: GoodId): boolean {
+    const { stock } = this.player;
+    if (!stock.upgrade(good)) return false;
+    this.events.emit('storageGrown', { good, limit: stock.limit(good) });
+    this.player.gain('building', XP.storage);
+    return true;
   }
   private offerAtPlant(plant: Plant): Offer | null {
     const { stock, gear } = this.player;
@@ -866,13 +899,7 @@ export class HomeSim {
       return { id: 'grow', label: 'Grow now', gems, ready: true, run };
     }
     if (plant.type !== 'tree' || !gear.axe || plant === this.asked || this.hero.busy) return null;
-    const run = () => {
-      this.asked = plant;
-      this.target = plant;
-      this.still = 1;
-      Object.assign(this.anchor, this.hero.position);
-    };
-    return { id: 'fell', label: 'Fell your tree', ready: true, run };
+    return { id: 'fell', label: 'Fell your tree', ready: true, run: () => this.askFor(plant) };
   }
 
   private makeFlintTool(): void {
@@ -927,6 +954,8 @@ export class HomeSim {
     hero.perform('cheer', { speed: 1.2 });
   }
 }
+
+const goodsOf = (plant: Target): GoodId => (plant.type === 'tree' ? 'wood' : plant.kind);
 
 /** From the last blow until the trunk hits the ground. */
 export const TREE_FALL_SECONDS = 0.85;

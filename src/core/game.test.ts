@@ -86,7 +86,7 @@ describe('the first minutes', () => {
     home.builder.confirm();
     // Building a station ends build mode.
     expect(home.builder.active).toBe(false);
-    expect(stock.capacity).toBe(30);
+    expect(stock.limit('stone')).toBe(20);
     expect(stock.count('wood')).toBe(0);
     expect(goals.index).toBeGreaterThanOrEqual(1);
   });
@@ -100,18 +100,63 @@ describe('the first minutes', () => {
 });
 
 describe('gathering', () => {
-  it('starts 3 units away and refuses when the backpack is full', () => {
-    const { home, game, run, count } = start((s) => {
-      withTools(s);
-      s.player.stock.pack = { stone: 10 };
-    });
-    const refused = count('refused');
-    home.hero.place({ x: 3.6, z: 1.1 });
+  /** The hero has just walked up, with the thumb off the screen. */
+  const stopAt = (game: Game, x: number, z: number) => {
+    const { home } = game;
+    home.hero.place({ x, z });
     home.input.amount = 0.2;
     game.step(DT);
     home.input.amount = 0;
+  };
+  it('leaves trees standing without room for the wood, unless the player insists', () => {
+    const { home, game, run, count } = start((s) => {
+      withTools(s);
+      s.player.stock.pack = { wood: 10 };
+    });
+    const refused = count('refused');
+    const felled = count('treeFalls');
+    stopAt(game, 3.6, 1.1);
     run(2);
-    expect(refused).toEqual([{ why: 'nothing-holds-more' }]);
+    expect(refused).toEqual([{ good: 'wood' }]);
+    expect(home.offer).toMatchObject({ id: 'clear', label: 'Fell anyway' });
+    run(5);
+    expect(felled).toHaveLength(0);
+    home.accept();
+    run(5);
+    expect(felled).toHaveLength(1);
+    // The logs are given up, so nothing is left lying around.
+    expect(home.loose.filter((l) => l.what === 'wood')).toHaveLength(0);
+    expect(home.offer?.id).toBe('clear');
+  });
+  it('still mines with a full stock of wood', () => {
+    const { home, game, run } = start((s) => {
+      withTools(s);
+      s.player.stock.pack = { wood: 10 };
+    });
+    const rock = home.plants.list.find((p) => p.type === 'rock' && p.kind === 'stone')!;
+    stopAt(game, rock.x, rock.z + rock.r + 0.6);
+    run(12);
+    expect(game.player.stock.count('stone')).toBeGreaterThan(0);
+  });
+  it('makes room at the chest', () => {
+    const { home, game, give, run, count } = start((s) => {
+      s.player.stock.hasChest = true;
+      s.player.stock.gems = 5;
+      s.home.pieces = [{ id: 'chest', ...snap('thing', -1, 5, 0) }];
+    });
+    const grown = count('storageGrown');
+    home.hero.place({ x: -1, z: 6.5 });
+    give({ wood: 12 });
+    run(0.5);
+    expect(home.offer).toBeNull();
+    give({ wood: 20, stone: 20 });
+    run(0.5);
+    expect(home.offer).toMatchObject({ id: 'store', label: 'Wood: room for 40', gems: 5, ready: true });
+    home.accept();
+    expect(grown).toEqual([{ good: 'wood', limit: 40 }]);
+    expect(game.player.stock.count('wood')).toBe(0);
+    // Stone is full too, but there are no gems left.
+    expect(home.offer).toMatchObject({ label: 'Stone: room for 40', ready: false });
   });
 
   it('fells own trees only on request', () => {
@@ -165,14 +210,14 @@ describe('building', () => {
   });
 
   it('gives back the full price, but not without room', () => {
-    const { home, give, game } = start((s) => (s.player.stock.chestLevel = 1));
+    const { home, give, game } = start((s) => (s.player.stock.hasChest = true));
     give({ wood: 6 });
     build(home, 'bed', -1, 5);
-    expect(game.player.stock.total).toBe(0);
+    expect(game.player.stock.count('wood')).toBe(0);
     const [bed] = home.pieces.list;
-    give({ stone: 28 });
-    expect(home.takePiece(bed!)).toMatch(/capacity/);
-    give({ stone: 0 });
+    give({ wood: 15, stone: 20 });
+    expect(home.takePiece(bed!)).toBe('No room for the wood');
+    give({ wood: 0 });
     expect(home.takePiece(bed!)).toBe('');
     expect(game.player.stock.count('wood')).toBe(6);
   });
@@ -195,7 +240,8 @@ describe('helpers', () => {
   it('move into a closed house with a bed, get out through the door, and bring wood', () => {
     const { home, game, give, run, count } = start((s) => {
       withTools(s);
-      s.player.stock.chestLevel = 4;
+      s.player.stock.hasChest = true;
+      s.player.stock.upgrades = { wood: 3 };
       s.home.pieces = [{ id: 'chest', ...snap('thing', -1, 5, 0) }];
       s.home.felled = Array.from({ length: 75 }, (_, i) => i).filter((i) => i < 5);
     });
@@ -221,9 +267,9 @@ describe('helpers', () => {
     expect(count('treeFalls')).toHaveLength(0);
   });
 
-  it('keep working while the game is closed, until the chest is 80% full', () => {
+  it('keep working while the game is closed, until there is plenty of wood', () => {
     const { game } = start((s) => {
-      s.player.stock.chestLevel = 1;
+      s.player.stock.hasChest = true;
       s.home.helpers = 2;
       s.home.planted = [{ x: 4, z: 4, kind: 'pine', size: 1, turn: 0, left: 50 }];
       s.home.pieces = [
@@ -232,7 +278,7 @@ describe('helpers', () => {
     });
     expect(game.away(36 * 5)).toEqual({ logs: 10, bars: 1, trees: 1 });
     game.away(1e6);
-    expect(game.player.stock.total).toBe(24);
+    expect(game.player.stock.count('wood')).toBe(16);
   });
 });
 
@@ -240,7 +286,7 @@ describe('stations', () => {
   it('feeds the furnace, finishes with gems, and forges', () => {
     const { home, game, give, run } = start((s) => {
       withTools(s);
-      s.player.stock = { pack: {}, chest: {}, chestLevel: 2, seeds: 0, gems: 5 };
+      s.player.stock = { pack: {}, chest: {}, hasChest: true, upgrades: {}, seeds: 0, gems: 5 };
       s.home.pieces = [
         { id: 'furnace', ...snap('thing', -1, 5, 0), furnace: { queue: [], left: 0, out: [] } },
         { id: 'anvil', ...snap('thing', 7, 11, 0) },
@@ -269,7 +315,7 @@ describe('stations', () => {
     const { home, game, give, run, count } = start((s) => {
       withTools(s);
       s.player.goals.index = 5;
-      s.player.stock.chestLevel = 1;
+      s.player.stock.hasChest = true;
     });
     const entered = count('gateEntered');
     give({ wood: 6, stone: 4 });
@@ -347,7 +393,8 @@ describe('saving', () => {
   it('brings back the same game', () => {
     const { game, home, run, walkTo, give } = start((s) => {
       withTools(s);
-      s.player.stock.chestLevel = 2;
+      s.player.stock.hasChest = true;
+      s.player.stock.upgrades = { wood: 1 };
     });
     give({ wood: 40, stone: 10, ore: 4 });
     for (const [id, x, z, turn] of [...house, ['furnace', -1, 5, 0] as const])

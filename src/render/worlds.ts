@@ -17,6 +17,7 @@ import { HOME_FOV, HOME_YAW, HomeCamera } from './home/homeCamera';
 import { LooseView } from './home/looseView';
 import { PiecesView } from './home/piecesView';
 import { PlantsView } from './home/plantsView';
+import { StorageView } from './home/storageView';
 import { palette } from './palette';
 import { ArenaView } from './wild/arenaView';
 import { FighterView } from './wild/fighterView';
@@ -54,6 +55,7 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
         decor(stage),
         new PlantsView(stage),
         pieces,
+        new StorageView(stage),
         new LooseView(stage),
         new HeroView(stage),
         new HelpersView(stage),
