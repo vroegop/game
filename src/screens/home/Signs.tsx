@@ -38,6 +38,12 @@ export function Signs({ hidden }: { hidden: boolean }) {
         <FurnaceSign key={piece.key} piece={piece} />
       ))}
       {overview && <FarSigns />}
+      <div ref={overlay.ref('cast-ring')} className="cast-ring">
+        <svg viewBox="-160 -160 320 320" aria-hidden>
+          <circle className="cast-ring__closing" />
+          <circle className="cast-ring__band" />
+        </svg>
+      </div>
       <div ref={overlay.ref('edge')} className="edge">
         <span className="round">
           <img alt="" />

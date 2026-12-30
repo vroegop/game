@@ -1,16 +1,16 @@
-import { FISHING, SEA_FISHING, XP } from '../data';
+import { fishInfo, FISHING, RARITIES, SEA_LEVEL, type FishId } from '../data';
 import { distance, type Vec2 } from '../math';
+import { Rng } from '../rng';
+import { challengeOf, gemsFished, pickFish, richness, sizeOf } from '../rules/fishing';
 import { levelOf } from '../rules/skills';
 import type { HomeSim, Offer } from './home';
-import { HOME_RIVER } from './island';
+import { CAMP, HOME_RIVER } from './island';
 
 export interface FishingSpot extends Vec2 {
   /** From the middle to the bank. */
   half: number;
   /** Fish that are left today. */
   fish: number;
-  /** Out at sea fish never run out, and they are larger. */
-  sea?: boolean;
 }
 /** How far the hero casts at sea. */
 const CAST = 4.4;
@@ -25,17 +25,27 @@ const PLACES: readonly Vec2[] = [
 ];
 export const newFish = () => PLACES.map(() => FISHING.perSpot);
 
-/** The hero with the rod: casts beside rippling water, waits for a bite, and the player pulls. */
+/**
+ * The hero with the rod. The player casts, a ring closes slowly around the float, and only a pull at the
+ * right moment catches the fish. Too early or too late, and the ring starts again.
+ */
 export class Fishing {
   readonly spots: FishingSpot[];
   /** What the line does. Null when it is not in the water. */
-  phase: 'cast' | 'wait' | 'bite' | 'reel' | null = null;
-  spot: FishingSpot | null = null;
+  phase: 'cast' | 'ring' | 'lost' | 'reel' | null = null;
+  /** The kind on the line. */
+  fish: FishId = 'perch';
+  /** Seconds that the ring takes, and seconds at its end in which a pull is perfect. */
+  ring = 1;
+  window = 1;
+  /** Seconds until the ring is closed, or until something else is over. */
+  left = 0;
   /** Where the float lies. */
   readonly float: Vec2 = { x: 0, z: 0 };
-  private left = 0;
-  /** The player chose to fish at sea, until they move. */
-  private atSea = false;
+  /** Null at sea, where fish never run out. */
+  private spot: FishingSpot | null = null;
+  private rich = 0;
+  private warned = false;
   private readonly home: HomeSim;
 
   constructor(home: HomeSim, fish: readonly number[]) {
@@ -52,6 +62,17 @@ export class Fishing {
     for (const spot of this.spots) spot.fish = FISHING.perSpot;
   }
 
+  get atSea(): boolean {
+    return this.phase !== null && !this.spot;
+  }
+  /** The float dips: in a moment a pull is perfect. */
+  get warning(): boolean {
+    return this.phase === 'ring' && this.left <= this.window + FISHING.warning;
+  }
+  /** A pull right now would catch the fish. */
+  get perfect(): boolean {
+    return this.phase === 'ring' && this.left <= this.window;
+  }
   /** The spot whose bank the hero stands on. */
   get near(): FishingSpot | null {
     const { position } = this.home.hero;
@@ -63,122 +84,141 @@ export class Fishing {
     const full = this.spots.filter((s) => s.fish > 0);
     return full.sort((a, b) => distance(a, position) - distance(b, position))[0] ?? null;
   }
-  /** Casts when there is something to catch here. Returns whether the hero is busy with it. */
-  tryHere(): boolean {
-    if (this.phase) return true;
-    const { player } = this.home;
-    const spot = this.near;
-    if (!spot?.fish || !player.rod || player.stock.isFull('fish')) return false;
-    this.cast(spot);
-    return true;
+  private get level(): number {
+    return levelOf(this.home.player.xp.fishing).level;
   }
-  /** What the button does while the line is out. */
+
+  /** What the button does while the line is out. It does not tell when to pull: the ring does. */
   get offer(): Offer | null {
     if (!this.phase) return null;
-    const biting = this.phase === 'bite';
-    const label = biting ? 'Pull!' : this.phase === 'reel' ? 'Got it!' : 'Wait for a bite';
-    return { id: 'pull', label, ready: biting, run: () => this.pull() };
+    const label = { cast: 'Wait…', ring: 'Pull!', lost: 'It got away', reel: 'Got it!' }[this.phase];
+    return { id: 'pull', label, ready: this.phase === 'ring', run: () => this.pull() };
   }
-  /** Fishing at sea starts with the button, because it is possible everywhere. */
-  get seaOffer(): Offer {
+  /** On the bank of a spot with fish in it. */
+  get riverOffer(): Offer | null {
     const { player } = this.home;
-    const able = levelOf(player.xp.fishing).level >= SEA_FISHING.level;
-    const label = able ? 'Fish here' : `Fish here at fishing level ${SEA_FISHING.level}`;
-    const run = () => {
-      this.atSea = true;
+    const spot = this.near;
+    if (!spot?.fish || !player.rod || player.stock.isFull('fish')) return null;
+    return this.castOffer(spot);
+  }
+  /** At sea it is possible everywhere. */
+  get seaOffer(): Offer {
+    if (this.level >= SEA_LEVEL) return this.castOffer(null);
+    const label = `Fish here at fishing level ${SEA_LEVEL}`;
+    return { id: 'cast', label, ready: false, run: () => undefined };
+  }
+  /** Says what swims here, so the player can choose whether to try. */
+  private castOffer(spot: FishingSpot | null): Offer {
+    const { player, hero } = this.home;
+    const rich = richness(distance(spot ?? hero.position, CAMP));
+    // The same fish until something is caught, so looking again or closing the game brings no other.
+    const place = spot ? this.spots.indexOf(spot) : PLACES.length;
+    const rng = new Rng(player.xp.fishing * 7919 + player.energy.nights * 104729 + place);
+    const fish = pickFish(spot ? 'river' : 'sea', rich, rng);
+    const { window } = challengeOf(fish, rich, this.level);
+    return {
+      id: 'cast',
+      label: `Cast for ${fishInfo(fish).name.toLowerCase()}`,
+      fish: { id: fish, window },
+      ready: !player.stock.isFull('fish'),
+      run: () => this.cast(spot, fish, rich),
     };
-    return { id: 'cast', label, ready: able && !player.stock.isFull('fish'), run };
   }
-  /** Casts again at sea, for as long as the player stays. */
-  tryAgain(): boolean {
-    if (this.phase) return true;
-    if (!this.atSea || this.home.player.stock.isFull('fish')) return (this.atSea = false);
-    const { position, heading } = this.home.hero;
-    const [x, z] = [position.x + Math.sin(heading) * CAST, position.z + Math.cos(heading) * CAST];
-    this.cast({ x, z, half: 0, fish: 1, sea: true });
-    return true;
-  }
+
   /** Walking away takes the line out of the water. */
   stop(): void {
-    this.atSea = false;
-    this.quit();
-  }
-  private quit(): void {
     if (!this.phase) return;
     this.phase = null;
-    this.spot = null;
     this.home.events.emit('changed', undefined);
   }
 
   step(dt: number): void {
+    if (this.phase !== 'ring' && this.phase !== 'lost') return;
     this.left -= dt;
-    if (this.left > 0) return;
-    if (this.phase === 'wait') {
-      this.phase = 'bite';
-      this.left = FISHING.bite;
+    if (this.phase === 'lost') {
+      if (this.left <= 0) this.startRing();
+      return;
+    }
+    if (this.warning && !this.warned) {
+      this.warned = true;
       this.home.hero.move('fishStruggle', 1.6);
       this.home.events.emit('fishBites', { at: this.float });
-    } else if (this.phase === 'bite') {
-      this.home.events.emit('fishGone', { at: this.float });
-      this.waitForBite();
     }
+    if (this.left <= 0) this.lose(false);
   }
-  /** The player pulls. Before a bite nothing happens. */
+  /** The player pulls. Only a perfect pull catches something. */
   pull(): void {
-    if (this.phase !== 'bite') return;
-    const { hero } = this.home;
+    if (this.phase !== 'ring') return;
+    if (!this.perfect) return this.lose(true);
     this.phase = 'reel';
-    hero.perform('reel', {
+    this.home.events.emit('changed', undefined);
+    this.home.hero.perform('reel', {
       speed: 1.7,
       onImpact: () => this.land(),
       onDone: () => {
-        if (this.phase === 'reel') this.quit();
+        if (this.phase === 'reel') this.stop();
       },
     });
   }
+  private lose(early: boolean): void {
+    const { hero, events } = this.home;
+    this.phase = 'lost';
+    this.left = FISHING.again;
+    hero.move('fishIdle');
+    events.emit('fishGone', { at: this.float, early });
+  }
 
-  private cast(spot: FishingSpot): void {
+  private cast(spot: FishingSpot | null, fish: FishId, rich: number): void {
     const { hero, rng, events } = this.home;
-    this.spot = spot;
-    this.phase = 'cast';
-    // The hero looks across the water, and the float lands past the middle.
-    const away = distance(hero.position, spot) || 1;
-    const beyond = spot.half * 0.3;
-    this.float.x = spot.x + ((spot.x - hero.position.x) / away) * beyond + rng.range(-0.25, 0.25);
-    this.float.z = spot.z + ((spot.z - hero.position.z) / away) * beyond + rng.range(-0.25, 0.25);
+    Object.assign(this, { spot, fish, rich, phase: 'cast' });
+    this.home.holding = 'rod';
+    const { position, heading } = hero;
+    if (spot) {
+      // The hero looks across the water, and the float lands past the middle.
+      const away = distance(position, spot) || 1;
+      const beyond = spot.half * 0.3;
+      this.float.x = spot.x + ((spot.x - position.x) / away) * beyond + rng.range(-0.25, 0.25);
+      this.float.z = spot.z + ((spot.z - position.z) / away) * beyond + rng.range(-0.25, 0.25);
+    } else {
+      this.float.x = position.x + Math.sin(heading) * CAST;
+      this.float.z = position.z + Math.cos(heading) * CAST;
+    }
     hero.look(this.float);
     hero.perform('cast', {
       speed: 1.5,
       onImpact: () => events.emit('floatLands', { at: this.float }),
-      onDone: () => this.waitForBite(),
+      onDone: () => this.startRing(),
     });
     events.emit('changed', undefined);
   }
-  private waitForBite(): void {
-    const { hero, player, rng } = this.home;
-    const { level } = levelOf(player.xp.fishing);
-    const quicker = Math.max(0.4, 1 - (level - 1) * FISHING.quicker);
-    this.phase = 'wait';
-    const [least, most] = (this.spot?.sea ? SEA_FISHING : FISHING).wait;
-    this.left = rng.range(least, most) * quicker;
-    hero.move('fishIdle');
+  private startRing(): void {
+    const { ring, window } = challengeOf(this.fish, this.rich, this.level);
+    Object.assign(this, { phase: 'ring', ring, window, left: ring, warned: false });
+    this.home.hero.move('fishIdle');
+    this.home.events.emit('changed', undefined);
   }
   private land(): void {
-    const { player, events, hero } = this.home;
-    const { spot, float } = this;
-    if (!spot) return;
-    const most = spot.sea
-      ? SEA_FISHING.catch
-      : player.meets({ skill: 'fishing', level: FISHING.pair })
-        ? 2
-        : 1;
-    if (!spot.sea) spot.fish -= 1;
+    const { player, events, hero, rng } = this.home;
+    const { spot, fish, rich, float: at } = this;
+    if (spot) spot.fish -= 1;
+    const { gives, xp } = RARITIES[fishInfo(fish).rarity];
+    const left = spot?.fish ?? Infinity;
+    const gems = gemsFished(rich, rng);
+    if (gems) {
+      player.stock.gems += gems;
+      events.emit('gemsFished', { at, to: hero.position, n: gems, left });
+      player.gain('fishing', xp);
+      return;
+    }
+    const most = gives + (player.meets({ skill: 'fishing', level: FISHING.more }) ? 1 : 0);
     let n = 0;
     while (n < most && player.stock.pick('fish')) n += 1;
-    events.emit('fishCaught', { at: float, to: hero.position, left: spot.fish, atSea: !!spot.sea });
+    const size = sizeOf(fish, rich, rng);
+    const news = player.noteFish(fish, size);
+    events.emit('fishCaught', { at, to: hero.position, fish, size, news, left });
     events.emit('gained', { what: 'fish', n });
-    player.gain('fishing', XP.fish * n);
+    player.gain('fishing', xp);
     player.reach('fish');
-    if (spot.sea) player.reach('seafish');
+    if (!spot) player.reach('seafish');
   }
 }

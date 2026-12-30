@@ -16,6 +16,7 @@ import {
   TIERS,
   unlocksOf,
   FORGE,
+  fishInfo,
   type GearId,
   type Goods,
   type LooseId,
@@ -61,6 +62,7 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   fishBites: ['splash', 'heavy'],
   fishGone: ['no'],
   fishCaught: ['splash', 'success'],
+  gemsFished: ['gem', 'success'],
   cookingStarted: ['fire'],
   dockFed: ['thud', 'light'],
   boatBuilt: ['build', 'medium'],
@@ -149,7 +151,11 @@ export function connectFeedback(events: Emitter<GameEvents>): void {
 
 function connectHome(events: Emitter<GameEvents>): void {
   // The backpack itself tells how much there is of everything else.
-  events.on('gained', ({ what, n }) => what === 'seed' && got(what, looseName(what), n));
+  events.on('gained', ({ what, n }) => {
+    if (what === 'seed') got(what, looseName(what), n);
+    if (what === 'string')
+      proud('string', 'A piece of string', 'With three wood it makes a fishing rod, by the river');
+  });
   events.on('pickedUp', () => {
     audio.playPickup();
     haptic('light');
@@ -191,11 +197,24 @@ function connectHome(events: Emitter<GameEvents>): void {
   events.on('forged', ({ gear, tier }) =>
     proud(gearPicture(gear, tier), gearName(gear, tier), FORGE[gear].gives),
   );
-  events.on('rodMade', () => proud('rod', 'Fishing rod', 'Stand by the ripples, and pull when it bites'));
+  events.on('rodMade', () =>
+    proud('rod', 'Fishing rod', 'Cast where the river ripples, and pull when the ring closes'),
+  );
   events.on('kitchenOpened', () => useGame.getState().openSheet('kitchen'));
-  events.on('fishCaught', ({ left }) => {
-    if (!left) say('That was the last one here', 'New fish come with the morning', { picture: 'fish' });
+  events.on('fishCaught', ({ fish, size, news, left }) => {
+    const { name } = fishInfo(fish);
+    audio.play('perfect');
+    if (news === 'new') say(name, `${size} cm, the first in your fish book`, { picture: fish });
+    else note(fish, news ? `${name}, ${size} cm. Your biggest!` : `${name}, ${size} cm`);
+    lastOne(left);
   });
+  events.on('gemsFished', ({ n, left }) => {
+    say(n > 1 ? 'Two gems!' : 'A gem!', 'On the line instead of a fish', { picture: 'gem' });
+    lastOne(left);
+  });
+  const lastOne = (left: number) => {
+    if (!left) note('fish', 'No more fish here today');
+  };
   events.on('ate', ({ meal }) =>
     say(`You work ${percent(MEALS[meal].boost)} faster`, 'Until you sleep', { picture: meal }),
   );

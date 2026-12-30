@@ -1,4 +1,5 @@
 import { ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry } from 'three';
+import type { FishId } from '../../core/data';
 import { bake, build } from '../engine/geometry';
 import { palette } from '../palette';
 import { block, shapes } from './block';
@@ -7,9 +8,15 @@ const round = new IcosahedronGeometry(1, 1);
 const disc = new CylinderGeometry(1, 0.8, 1, 14);
 const point = new ConeGeometry(1, 1, 4);
 
+interface FishColors {
+  back: string;
+  belly: string;
+  fin: string;
+}
 /** KayKit has fish in a barrel, but no loose one. This one lies on its side, as long as a log is wide. */
-export function fish(cooked = false): Group {
-  const { back, belly, fin, eye } = cooked ? palette.grilled : palette.fish;
+export function fish(cooked = false, colors: FishColors = cooked ? palette.grilled : palette.fish): Group {
+  const { back, belly, fin } = colors;
+  const { eye } = palette.fish;
   const g = new Group();
   block(g, round, { color: back, at: [0, 0.13, 0], size: [0.4, 0.12, 0.19] });
   block(g, round, { color: belly, at: [0.03, 0.115, 0.06], size: [0.33, 0.105, 0.16] });
@@ -36,6 +43,27 @@ export function fish(cooked = false): Group {
         turn: [0, 0.4, 0],
       });
   return build(bake(g));
+}
+
+/** How long and how high each kind is, next to the usual fish. */
+const SHAPES: Record<FishId, readonly [length: number, height: number]> = {
+  perch: [0.85, 1.05],
+  bream: [0.85, 1.5],
+  trout: [1, 1],
+  pike: [1.4, 0.8],
+  goldenCarp: [1, 1.35],
+  herring: [0.9, 0.7],
+  mackerel: [1.05, 0.8],
+  seaBass: [1.1, 1.15],
+  tuna: [1.35, 1.35],
+  moonfish: [0.9, 1.9],
+};
+/** One kind of fish, in its own colors and shape. */
+export function fishOf(id: FishId): Group {
+  const one = fish(false, palette.fishes[id]);
+  const [length, height] = SHAPES[id];
+  one.scale.set(length, 1, height);
+  return new Group().add(one);
 }
 
 /** Grilled fish on a wooden board. */

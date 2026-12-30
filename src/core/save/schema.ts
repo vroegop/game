@@ -5,6 +5,7 @@ import {
   HELPER_IDS,
   GOOD_IDS,
   BOAT_IDS,
+  FISH_IDS,
   LANDMARK_IDS,
   MEAL_IDS,
   ORE_IDS,
@@ -15,6 +16,7 @@ import {
   SKILL_IDS,
   TREE_KINDS,
   type DutyId,
+  type FishId,
   type GoodId,
   type Goods,
   type HelperId,
@@ -33,7 +35,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 18;
+export const SAVE_VERSION = 19;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -64,6 +66,7 @@ const player = z.object({
   }),
   gear: z.object({ axe: tier, pick: tier, sword: tier, armor: tier }),
   rod: z.boolean(),
+  fish: z.partialRecord(z.enum(FISH_IDS as [FishId, ...FishId[]]), z.object({ n: count, best: count })),
   xp: z.record(z.enum(SKILL_IDS), amount),
   energy: z.object({
     left: amount,
@@ -200,6 +203,10 @@ export const migrations: Migrations = {
   16: (data) => data,
   17: forGames((save) => {
     Object.assign(save.home, { plan: null });
+    return save;
+  }),
+  18: forGames((save) => {
+    fishBook(save as unknown as SaveV18);
     return save;
   }),
 };
@@ -452,4 +459,21 @@ function strangers({ player: { quests }, home }: SaveV13): void {
     quests.done.push('meet', 'helper');
   } else delete quests.counts.helper;
   if (quests.pinned === 'helper' || quests.pinned === 'helper2') quests.pinned = 'meet';
+}
+
+/** Until version 18 a rod took only wood, and all fish were the same. Whoever has a rod keeps it. */
+interface SaveV18 {
+  player: {
+    rod: boolean;
+    fish?: object;
+    quests: { counts: Record<string, number>; done: string[]; pinned: string };
+  };
+}
+function fishBook({ player }: SaveV18): void {
+  const { rod, quests } = player;
+  player.fish = {};
+  if (rod) {
+    quests.counts.string = 1;
+    if (quests.done.includes('sleep')) quests.done.push('string');
+  } else if (quests.pinned === 'fish') quests.pinned = 'string';
 }

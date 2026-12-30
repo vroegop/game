@@ -294,4 +294,18 @@ describe('game save', () => {
     const old = { settings, home, player: { ...player, energy: { left: 700, nights: 4, meals: 2 } } };
     expect(parseSave(migrations[15]!(old)).player.energy).toEqual({ left: 240, nights: 4, meals: [] });
   });
+
+  it('lets whoever had a rod in version 18 keep it, and sends the others out for string', () => {
+    const old = (rod: boolean) => {
+      const { player, home, settings } = defaultSave();
+      const quests = { counts: {}, done: ['sleep'], pinned: 'fish' };
+      return { settings, home, player: { ...player, rod, fish: undefined, quests } };
+    };
+    const angler = fromVersion(18, old(true)).player;
+    expect([angler.rod, angler.fish]).toEqual([true, {}]);
+    expect(new Quests(angler.quests).pinned).toBe('fish');
+    const other = fromVersion(18, old(false)).player;
+    expect(other.rod).toBe(false);
+    expect(new Quests(other.quests).pinned).toBe('string');
+  });
 });

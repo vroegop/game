@@ -45,15 +45,6 @@ export type BoatId = keyof typeof BOATS;
 export const BOAT_IDS = Object.keys(BOATS) as BoatId[];
 export const boatInfo = (id: BoatId): BoatInfo => BOATS[id];
 
-export const SEA_FISHING = {
-  /** Fishing level that opens it. */
-  level: 10,
-  /** Fish in one catch. */
-  catch: 2,
-  /** Seconds until a bite. Longer than in the river. */
-  wait: [2.4, 5.4],
-} as const;
-
 interface IsletInfo {
   name: string;
   /** The middle. */

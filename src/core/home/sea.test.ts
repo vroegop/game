@@ -7,7 +7,7 @@ import {
   ISLET_IDS,
   isletInfo,
   QUEST_IDS,
-  SEA_FISHING,
+  SEA_LEVEL,
   WORLD,
   type BoatId,
   type IsleId,
@@ -308,7 +308,7 @@ describe('the far islands', () => {
 describe('fishing at sea', () => {
   const master = (s: GameState) => {
     withRaft(s);
-    while (levelOf(s.player.xp.fishing).level < SEA_FISHING.level) s.player.xp.fishing += 40;
+    while (levelOf(s.player.xp.fishing).level < SEA_LEVEL) s.player.xp.fishing += 40;
   };
   it('needs a skilled fisher, and goes on until the player sails away', () => {
     const beginner = start(withRaft);
@@ -322,9 +322,11 @@ describe('fishing at sea', () => {
     steer(middle('copper'), () => distance(home.boat.body.position, MOORING) > 12);
     run(3);
     accept('cast');
-    run(60, () => home.offer?.id === 'pull' && home.offer.ready && home.accept());
-    expect(player.stock.count('fish')).toBeGreaterThanOrEqual(SEA_FISHING.catch * 3);
+    run(60, () => (home.fishing.perfect || home.offer?.id === 'cast') && home.accept());
+    expect(player.stock.count('fish')).toBeGreaterThanOrEqual(3);
     expect(player.quests.isDone('seafish')).toBe(true);
+    run(5, () => home.offer?.id === 'cast' && home.accept());
+    expect(home.fishing.phase).not.toBeNull();
     steer(middle('copper'), () => home.boat.speed > 5);
     expect(home.fishing.phase).toBeNull();
   });

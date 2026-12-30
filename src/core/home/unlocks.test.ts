@@ -149,24 +149,6 @@ describe('what skills open', () => {
     expect(seen(4)).toContain('guard');
     expect(seen(16).size).toBe(BOOST_IDS.length);
   });
-  it('catches two fish at a time in the river with enough skill', () => {
-    for (const [level, n] of [
-      [14, 1],
-      [15, 2],
-    ] as const) {
-      const { home, player, run } = start((s) => {
-        skilled(s, { fishing: level });
-        s.player.rod = true;
-      });
-      const [spot] = home.fishing.spots;
-      home.hero.place({ x: spot!.x + spot!.half + 0.8, z: spot!.z });
-      run(60, () => {
-        if (home.offer?.id === 'pull' && home.offer.ready) home.accept();
-        return player.stock.count('fish') > 0;
-      });
-      expect(player.stock.count('fish')).toBe(n);
-    }
-  });
 });
 
 describe('the materials of the far islands', () => {

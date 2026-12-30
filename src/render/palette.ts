@@ -102,6 +102,19 @@ export const palette = {
   grip: '#6b3f2a',
 
   fish: { back: '#5b8fb0', belly: '#cfe3ea', fin: '#3f6f92', eye: '#1d1238' },
+  fishes: {
+    perch: { back: '#7f9a4a', belly: '#e6e2b0', fin: '#e2703a' },
+    bream: { back: '#9c8a6a', belly: '#eadfc4', fin: '#6e5a48' },
+    trout: { back: '#a8794f', belly: '#ffc2a8', fin: '#c9574a' },
+    pike: { back: '#4f7d52', belly: '#d9e6a8', fin: '#b8622f' },
+    goldenCarp: { back: '#ffb52e', belly: '#ffe9a3', fin: '#ff7a3d' },
+    herring: { back: '#6f8fb8', belly: '#eef4fa', fin: '#54719c' },
+    mackerel: { back: '#2f8f94', belly: '#d8f0ee', fin: '#1f5f6e' },
+    seaBass: { back: '#6d7894', belly: '#dfe3ef', fin: '#454f6e' },
+    tuna: { back: '#2d4a8a', belly: '#cbd6ea', fin: '#f2c53d' },
+    moonfish: { back: '#8c6bff', belly: '#ffd6f2', fin: '#ff5f9e' },
+  },
+  string: ['#e8cf9c', '#d1ab6c'],
   grilled: { back: '#b8672f', belly: '#d98f4a', fin: '#8a4a22', eye: '#1d1238', stripe: '#6b3a1d' },
 
   plate: ['#fdf6ea', '#e3d5c4'],

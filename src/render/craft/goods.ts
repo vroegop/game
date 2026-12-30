@@ -6,6 +6,7 @@ import { tint, type Models } from '../engine/models';
 import { palette } from '../palette';
 import { crystal, crystalRock } from './crystal';
 import { blossomRoast, fish, fishPlatter, grilledFish } from './food';
+import { coil } from './string';
 import { timber } from './timber';
 
 /** A piece of goods as it lies on the ground. */
@@ -13,6 +14,8 @@ export function goods(models: Models, what: LooseId): Group {
   switch (what) {
     case 'flint':
       return tint(models.make('rockSharp', 0.42), palette.flintGoodTint);
+    case 'string':
+      return coil();
     case 'wood':
       return models.make('woodLog', 0.62);
     case 'stone':

@@ -52,6 +52,7 @@ export function HomeScreen() {
       </div>
       <BuilderPanel />
       {!busy && <Coach />}
+      {!busy && <FishingCoach />}
     </>
   );
 }
@@ -94,6 +95,18 @@ function Coach() {
     <div className={`coach ${leaving ? 'leaving' : ''}`}>
       <p>Drag to walk</p>
       <div className="coach__hand" />
+    </div>
+  );
+}
+
+/** Explains the ring until the first fish. */
+function FishingCoach() {
+  const waiting = useLive(({ home, player }) => home.fishing.phase === 'ring' && !player.quests.did('fish'));
+  const { shown, leaving } = useLinger(waiting ? true : null, 400);
+  if (!shown) return null;
+  return (
+    <div className={`coach ${leaving ? 'leaving' : ''}`}>
+      <p>Pull when the ring is on the gold</p>
     </div>
   );
 }

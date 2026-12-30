@@ -12,10 +12,12 @@ import {
 } from 'three';
 import { PICTURE_IDS, type PictureId } from '../../src/assets/pictures';
 import {
+  FISH_IDS,
   GOOD_IDS,
   PIECE_IDS,
   pieceInfo,
   STYLED,
+  type FishId,
   type GoodId,
   type PieceId,
   type Tier,
@@ -23,6 +25,7 @@ import {
 import { arch, portal } from '../../src/render/craft/gate';
 import { chart } from '../../src/render/craft/chart';
 import { dock } from '../../src/render/craft/dock';
+import { fishOf } from '../../src/render/craft/food';
 import { goods } from '../../src/render/craft/goods';
 import { pieceLook } from '../../src/render/craft/pieces';
 import { raft } from '../../src/render/craft/raft';
@@ -132,6 +135,7 @@ function subject(models: Models, id: PictureId): readonly [Object3D, Direction] 
   if (STYLED.includes(id as PieceId) && pieceInfo(id as PieceId).kind === 'edge')
     return [build(pieceLook(models, id as PieceId).parts), FLAT];
   if (id === 'fish' || id === 'grilled') return [goods(models, id), [0.3, 1.4, 1.2]];
+  if ((FISH_IDS as string[]).includes(id)) return [fishOf(id as FishId), [0.3, 1.4, 1.2]];
   if ((GOOD_IDS as string[]).includes(id)) return [goods(models, id as GoodId), USUAL];
   if ((PIECE_IDS as string[]).includes(id)) return [build(pieceLook(models, id as PieceId).parts), USUAL];
   throw new Error(`No model for picture ${id}`);

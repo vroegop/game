@@ -3,7 +3,7 @@ export const SKILLS = {
   mining: { name: 'Mining', gives: 'Mine faster' },
   smithing: { name: 'Smithing', gives: 'Helpers work faster' },
   building: { name: 'Building', gives: 'Helpers work faster' },
-  fishing: { name: 'Fishing', gives: 'Fish bite sooner' },
+  fishing: { name: 'Fishing', gives: 'More time for a perfect pull' },
   cooking: { name: 'Cooking', gives: 'Better meals, and more a day' },
   combat: { name: 'Combat', gives: 'Hit harder, more hearts' },
 } as const;
@@ -20,7 +20,7 @@ export const LEVEL_XP = { base: 50, growth: 1.1 };
 export const SPEED_PER_LEVEL = 0.04;
 export const COMBAT_PER_LEVEL = 0.1;
 
-/** What trees and rocks give stands with them, in gathering.ts. */
+/** What trees, rocks and fish give stands with them, in gathering.ts and fishing.ts. */
 export const XP = {
   smelt: { bar: 10, ironbar: 15, goldbar: 40 },
   /** By tier. */
@@ -32,7 +32,6 @@ export const XP = {
   dock: 120,
   repairStep: 30,
   repair: 120,
-  fish: 40,
   kill: 10,
   boss: 60,
 };

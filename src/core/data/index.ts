@@ -2,6 +2,7 @@
 export * from './building';
 export * from './crafting';
 export * from './energy';
+export * from './fishing';
 export * from './food';
 export * from './gathering';
 export * from './quests';

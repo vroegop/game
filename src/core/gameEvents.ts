@@ -2,6 +2,7 @@ import type {
   BoatId,
   GearId,
   DutyId,
+  FishId,
   GoodId,
   Goods,
   IsletId,
@@ -101,11 +102,23 @@ export interface GameEvents {
   // River and kitchen
   rodMade: undefined;
   floatLands: { at: Vec2 };
+  /** A warning: in a moment a pull is perfect. */
   fishBites: { at: Vec2 };
-  /** The player was too late. */
-  fishGone: { at: Vec2 };
+  /** The player pulled too early, or not in time. */
+  fishGone: { at: Vec2; early: boolean };
   /** `left` is how many are still in this spot. */
-  fishCaught: { at: Vec2; to: Vec2; left: number; atSea: boolean };
+  fishCaught: {
+    at: Vec2;
+    to: Vec2;
+    fish: FishId;
+    /** In centimeters. */
+    size: number;
+    /** The first of its kind, or the biggest so far. */
+    news: 'new' | 'record' | null;
+    left: number;
+  };
+  /** Gems came up instead of a fish. */
+  gemsFished: { at: Vec2; to: Vec2; n: number; left: number };
   kitchenOpened: undefined;
   cookingStarted: { meal: MealId };
   cooked: { meal: MealId; at: Vec2 };

@@ -190,6 +190,8 @@ export class Guide {
       case 'forge':
         if (!this.piece('anvil')) return this.toBuild('anvil');
         return this.sourceOf(FORGE.axe.tiers[2].cost) ?? this.piece('anvil');
+      case 'string':
+        return this.lying('string');
       case 'fish':
         return this.fish();
       case 'meal':
@@ -225,7 +227,7 @@ export class Guide {
       case 'isles':
         return this.atSea() ?? { type: 'islet', at: this.home.boat.destination((id) => !isIslet(id)) };
       case 'seafish':
-        return this.atSea();
+        return this.home.player.rod ? this.atSea() : this.fish();
       case 'furnish':
         return this.toBuild(this.wantedFurniture());
       case 'upgrade':
