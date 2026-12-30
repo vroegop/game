@@ -5,7 +5,7 @@ import { Game, newGame, type GameState } from '../game';
 import type { GameEvents } from '../gameEvents';
 import { distance } from '../math';
 import { Rng } from '../rng';
-import { challengeOf, gemsFished, pickFish, richness, sizeOf } from '../rules/fishing';
+import { challengeOf, chancesOf, gemsFished, pickFish, richness, sizeOf } from '../rules/fishing';
 import { levelOf } from '../rules/skills';
 import { HOME_RIVER } from './island';
 import { LANDMARK_SPOTS } from './layout';
@@ -83,18 +83,46 @@ describe('the rod', () => {
 });
 
 describe('fishing', () => {
-  it('says what swims here before the cast, and keeps to it', () => {
-    const { home, run, toWater } = start(withRod);
+  it('shows every fish that may bite, and leaves to chance which one does', () => {
+    const { home, toWater } = start(withRod);
     toWater();
     const { offer } = home;
-    expect(offer).toMatchObject({ id: 'cast', ready: true });
-    const { id } = offer!.fish!;
-    expect(offer!.label).toContain(fishInfo(id).name.toLowerCase());
-    run(2);
-    expect(home.fishing.phase).toBeNull();
-    home.accept();
-    run(2);
-    expect(home.fishing.fish).toBe(id);
+    expect(offer).toMatchObject({ id: 'cast', label: 'Cast', ready: true });
+    expect(offer!.fishes!.map((f) => f.id)).toEqual(['perch', 'bream', 'trout', 'pike']);
+
+    const firsts = new Set<string>();
+    for (let seed = 1; seed <= 40; seed++) {
+      const other = start(withRod, seed);
+      other.toWater();
+      other.home.accept();
+      other.run(2);
+      firsts.add(other.home.fishing.fish);
+    }
+    expect(firsts.size).toBeGreaterThan(2);
+  });
+
+  it('keeps the same fish after an early pull or a new cast, and brings another after a late one', () => {
+    let changed = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const { home, run, toWater } = start(withRod, seed);
+      toWater();
+      home.accept();
+      run(2);
+      const first = home.fishing.fish;
+      home.accept();
+      expect(home.fishing.phase).toBe('lost');
+      run(2);
+      expect(home.fishing.fish).toBe(first);
+      home.fishing.stop();
+      run(0.1);
+      home.accept();
+      run(2);
+      expect(home.fishing.phase).toBe('ring');
+      expect(home.fishing.fish).toBe(first);
+      run(12);
+      if (home.fishing.fish !== first) changed += 1;
+    }
+    expect(changed).toBeGreaterThan(5);
   });
 
   it('catches a fish in about ten seconds with a perfect pull, after a warning', () => {
@@ -209,6 +237,17 @@ describe('the water', () => {
     expect(gems(0, 1)).toBeCloseTo(0.02, 2);
     expect(gems(0, 2)).toBeCloseTo(0.01, 2);
     expect(gems(1, 1)).toBeCloseTo(0.06, 2);
+  });
+  it('gives every fish the chance that the button shows, and rarer fish less close to home', () => {
+    for (const water of ['river', 'sea'] as const)
+      for (const rich of [0, 0.3, 1]) {
+        const chances = chancesOf(water, rich);
+        expect(chances.reduce((sum, f) => sum + f.chance, 0)).toBeCloseTo(1);
+        for (const { id, chance } of chances)
+          expect(share((rng) => pickFish(water, rich, rng) === id)).toBeCloseTo(chance, 1);
+      }
+    expect(chancesOf('river', 0).map((f) => Math.round(f.chance * 100))).toEqual([40, 40, 18, 2]);
+    expect(chancesOf('sea', 0.3).at(-1)!.id).toBe('moonfish');
   });
   it('is the same around the first camp, and better with every step from there', () => {
     expect(richness(5)).toBe(0);

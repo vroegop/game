@@ -519,25 +519,31 @@
   rotate: var(--turn, 0);
 }
 
-/* What swims here, on the button to cast. */
-.action > img {
-  width: 46px;
-  height: 46px;
-  margin: -4px 0 -4px -8px;
+/* What may bite here, on the button to cast. */
+.catch {
+  display: grid;
+  gap: 5px;
+}
+.catch__fishes {
+  display: flex;
+  gap: 5px;
+}
+.catch__fishes > span {
+  display: grid;
+  justify-items: center;
+}
+.catch__fishes img {
+  width: 40px;
+  height: 40px;
   padding: 3px;
   border-radius: 50%;
   background: var(--plate);
 }
-.catch {
-  display: grid;
-  gap: 3px;
-  text-align: left;
-}
-.catch small {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font: 700 13px/1.1 var(--font-body);
+.catch__fishes .rarity {
+  position: relative;
+  margin-top: -7px;
+  padding: 3px 5px;
+  font-style: normal;
 }
 
 /* The ring closes on the gold band. */

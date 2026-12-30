@@ -23,7 +23,6 @@ import {
   LANDMARK_IDS,
   type DeedId,
   type DutyId,
-  type FishId,
   FAVORS,
   folkInfo,
   PICKUP,
@@ -82,6 +81,7 @@ import {
   runFurnace,
   takeBack,
 } from '../rules/furnace';
+import type { FishChance } from '../rules/fishing';
 import { blockWalls, inRoom, snap, type Room, type Spot } from '../rules/grid';
 import { Near } from '../rules/near';
 import { helpersWant } from '../rules/helpers';
@@ -235,8 +235,8 @@ export interface Offer {
   label: string;
   cost?: Goods;
   gems?: number;
-  /** What swims here, and the seconds in which a pull will be perfect. */
-  fish?: { id: FishId; window: number };
+  /** What may bite here, the most likely first. */
+  fishes?: FishChance[];
   /** Instead of a button: what stands here opens a small menu, and walking on closes it. */
   menu?: QuickMenu;
   /** False shows the button greyed out, with its price. */
