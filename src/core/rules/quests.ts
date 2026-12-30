@@ -1,4 +1,12 @@
-import { BEST_DEEDS, QUEST_IDS, questInfo, type DeedId, type QuestIcon, type QuestId } from '../data';
+import {
+  BEST_DEEDS,
+  QUEST_IDS,
+  QUEST_PATH,
+  questInfo,
+  type DeedId,
+  type QuestIcon,
+  type QuestId,
+} from '../data';
 
 export interface QuestState {
   counts: Partial<Record<DeedId, number>>;
@@ -103,7 +111,8 @@ export class Quests {
     this.finished.add(id);
     if (id === this.pinned) this.pinNext();
   }
+  /** Progression first, and then whatever else is open. */
   private pinNext(): void {
-    this.pinned = this.open[0] ?? 'beyond';
+    this.pinned = QUEST_PATH.find((id) => this.isOpen(id)) ?? this.open[0] ?? 'beyond';
   }
 }

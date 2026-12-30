@@ -514,7 +514,7 @@ describe('energy', () => {
     expect(lying).not.toContain('iron');
     expect(home.loose.every((l) => HOME_RIVER.deep.every((d) => distance(d, l) > d.r))).toBe(true);
     run(4);
-    expect(quests.pinned).toBe('helper');
+    expect(quests.pinned).toBe('smelt');
   });
 
   it('comes back halfway by the fire', () => {
