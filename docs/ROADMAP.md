@@ -18,6 +18,8 @@ Valheim. The game design lives in its own document; this file is about building 
      catch streaks, better rods and bait, fish that bite only at night or around one island.
    - Mornings bring surprises: storms that leave a wreck with crates and a chest, a trader with swaps and plans for
      furniture, and maps to buried treasure (done). Ideas for later: a caravan of visitors, a whale, a shooting star.
+   - The Great Fire of Homestead Isle: six steps, three neighbours with a home of their own, and a board with requests
+     (done). Next in the plan: fires on the far islands, mastery and a collection book, slower levels, a fifth island.
    - A pinch, the wheel or a button looks from above, with signs for home, helpers, landmarks and the quest (done).
    - saves stay under a few KB because only changes are saved. Beyond 1 MB, put a database behind `KeyValueStorage`.
 4. **On real phones.** Test on 3 phones, including a cheap one: frame rate, heat, vibration, sound. Recorded music

@@ -21,8 +21,11 @@ import {
   unlocksOf,
   fishInfo,
   RARITIES,
+  FAVORS,
+  folkInfo,
   gearGives,
   TRADER,
+  type FolkId,
   type GearId,
   type Goods,
   type LooseId,
@@ -35,7 +38,6 @@ import type { Emitter } from '../core/events';
 import type { GameEvents, HintId } from '../core/gameEvents';
 import type { WhyNot } from '../core/home/helpers';
 import { outerAt } from '../core/home/sea';
-import { awakeWith } from '../core/rules/energy';
 import { captainAt, givesBoost, isBossWave, rankAt, stageOf } from '../core/rules/waves';
 import { audio, type SoundCue } from '../platform/audio';
 import { haptic, type HapticCue } from '../platform/haptics';
@@ -77,6 +79,8 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   boatBuilt: ['build', 'medium'],
   boatFetched: ['plop', 'light'],
   repairFed: ['thud', 'light'],
+  fireFed: ['thud', 'light'],
+  favorDone: ['perfect', 'success'],
   boarded: ['splash', 'light'],
   landed: ['thud', 'light'],
   cooked: ['perfect', 'light'],
@@ -396,13 +400,16 @@ function connectHome(events: Emitter<GameEvents>): void {
   events.on('comfortChanged', ({ comfort, up }) => {
     if (!up) return note('house', `Comfort ${comfort}`);
     audio.play('perfect');
-    say(`Comfort ${comfort}`, `You stay awake for ${duration(awakeWith(comfort))}`, { picture: 'house' });
+    say(`Comfort ${comfort}`, `You stay awake for ${duration(useGame.getState().game.home.night.awake)}`, {
+      picture: 'house',
+    });
   });
-  events.on('morning', ({ day, brought, washedUp, comfort, tide, ore, surprise }) => {
+  events.on('morning', ({ day, brought, washedUp, comfort, tide, ore, surprise, gifts }) => {
     const abroad = !!outerAt(useGame.getState().game.home.hero.position);
     const news = [
       surprise && aboutSurprise(surprise),
       tide[0] && `The tide brought new rocks to ${ISLETS[tide[0]].name}.`,
+      gifts.length > 0 && aboutGifts(gifts),
       ore && `The mine sent ${ore} pieces of ore.`,
       entries(brought).length > 0 && `Your helpers brought ${listOf(brought)}.`,
       washedUp > 0 &&
@@ -425,6 +432,53 @@ function connectHome(events: Emitter<GameEvents>): void {
   events.on('helperMovedIn', ({ helper }) =>
     proud(helper.id, `${helper.name} moves in`, 'Choose what they gather first with the button on the left'),
   );
+  events.on('fireBlow', ({ move }) => {
+    audio.play(move === 'mine' ? 'rock' : 'fire');
+    haptic('light');
+  });
+  events.on('fireStep', ({ step, of }) => {
+    audio.play('build');
+    haptic('medium');
+    const about = FIRE_NEWS[step];
+    if (step < of && about) proud('greatfire', ...about);
+  });
+  events.on('fireWaits', ({ folk }) =>
+    say(
+      'Everything is here',
+      `It takes ${folk} more ${folk === 1 ? 'neighbour' : 'neighbours'} to finish it`,
+      {
+        picture: 'greatfire',
+      },
+    ),
+  );
+  events.on('fireLit', () => {
+    audio.play('portal');
+    proud('greatfire', 'The Great Fire burns!', 'The mist leaves the isle, and every day is a minute longer');
+  });
+  events.on('folkCame', ({ id }) => proud(id, 'Someone came back!', `New smoke rises ${FOLK_PLACES[id]}`));
+  events.on('folkTalks', ({ id }) => {
+    useGame.setState({ talkingTo: id });
+    useGame.getState().openSheet('folk');
+  });
+  events.on('folkMovedIn', ({ neighbor: { id, name } }) =>
+    proud(id, `${name} lives here now`, folkInfo(id).gives),
+  );
+  events.on('boardOpened', () => useGame.getState().openSheet('board'));
+  events.on('favorDone', ({ id, gems, hearts, up }) => {
+    got('gem', 'Gems', gems);
+    if (!up) return;
+    const { name, gift } = folkInfo(id);
+    const news =
+      hearts === FAVORS.gift
+        ? `Now you can build: ${pieceInfo(gift).name.toLowerCase()}`
+        : hearts === FAVORS.more
+          ? 'You get more from them every morning'
+          : hearts === FAVORS.hearts.length
+            ? 'Best friends for life'
+            : 'You are getting to know each other';
+    // The sheet covers messages, so this waits until it is closed.
+    onceClosed(() => proud(id, `${hearts} ${hearts === 1 ? 'heart' : 'hearts'} with ${name}`, news));
+  });
   events.on('gateOpened', () =>
     say('The gate is open', 'Your island stays safe while you fight', { picture: 'gate' }),
   );
@@ -432,6 +486,30 @@ function connectHome(events: Emitter<GameEvents>): void {
   events.on('huntOpened', () => useGame.getState().openSheet('hunt'));
   events.on('gateEntered', () => useGame.getState().dispatchScreen({ type: 'go', to: 'wild' }));
 }
+/** What each step of the Great Fire means. */
+const FIRE_NEWS: Record<number, [title: string, text: string]> = {
+  1: ['The old stones are gone', 'Now the hearth can come back'],
+  2: ['The hearth is warm again', 'And the notice board stands. Who will see the smoke?'],
+  3: ['A bowl of copper', 'It shines all the way to the highlands'],
+  4: ['Four proud pillars', 'It looks like a village again'],
+  5: ['Wood for a hundred nights', 'All it needs now is you'],
+};
+const FOLK_PLACES: Record<FolkId, string> = {
+  poppy: 'from the meadows near the mill',
+  torben: 'from the highlands',
+  wren: 'from the woods in the east',
+};
+/** For example "Poppy brought 1 grilled fish. Wren brought 2 seeds." */
+const aboutGifts = (gifts: GameEvents['morning']['gifts']) =>
+  gifts
+    .map(({ id, loot }) => {
+      const what = loot.seeds
+        ? `${loot.seeds} ${loot.seeds === 1 ? 'seed' : 'seeds'}`
+        : listOf(loot.goods ?? {});
+      return `${folkInfo(id).name} brought ${what}.`;
+    })
+    .join(' ');
+
 /** A big moment, with music. */
 function proud(picture: PictureId, title: string, text: string): void {
   cheer(picture, title, text);

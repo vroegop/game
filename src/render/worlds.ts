@@ -33,6 +33,8 @@ import { meadow } from './home/meadow';
 import { SeaView } from './home/seaView';
 import { ShoreView } from './home/shoreView';
 import { StorageView } from './home/storageView';
+import { GreatFireView } from './home/greatFireView';
+import { NeighborsView } from './home/neighborsView';
 import { StrangersView } from './home/strangersView';
 import { TraderView } from './home/traderView';
 import { TreasureView } from './home/treasureView';
@@ -91,6 +93,8 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
         new KitchenView(stage),
         new HelpersView(stage),
         new StrangersView(stage),
+        new GreatFireView(stage),
+        new NeighborsView(stage),
         new ShoreView(stage),
         new TraderView(stage),
         new TreasureView(stage),

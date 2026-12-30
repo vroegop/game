@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PIECES, type Goods, type PieceId } from '../data';
+import { GREAT_FIRE, PIECES, type FolkId, type Goods, type PieceId, type QuestId } from '../data';
 import { Game, newGame, type GameState } from '../game';
 import type { Vec2 } from '../math';
 import { Rng } from '../rng';
@@ -144,5 +144,39 @@ describe('build mode', () => {
       expect(home.builder).toMatchObject({ id: 'chest', canPlace: true });
       home.builder.close();
     }
+  });
+});
+
+describe('the way to a village', () => {
+  const village = (step: number, chest: Goods, pinned: QuestId, living: FolkId[] = []) =>
+    start(chest, [], ({ player, home }) => {
+      const { x, z } = GREAT_FIRE.spots[0]!;
+      const now = GREAT_FIRE.steps[step]!;
+      home.greatFire = { x, z, step, left: 'bring' in now ? { ...now.bring } : {}, blows: 0 };
+      home.folk.living = living.map((id) => ({ id, done: 0, favor: null, last: null }));
+      if (!living.length) home.folk.promised = ['poppy'];
+      const done = [...FIRST_DAY, 'smelt', 'forge', 'embers', 'hearth'] as QuestId[];
+      if (step > 2) done.push('homePoppy', 'favor', 'bowl', 'meetTorben', 'homeTorben');
+      player.quests = {
+        counts: { forge: 1, fire: step, 'met:poppy': 1 },
+        done: [...done, 'meetPoppy'],
+        pinned,
+      };
+    });
+
+  it('says what the Great Fire needs as far as there is room, and then to bring it there', () => {
+    expect(village(3, { bronzebar: 6 }, 'pillars', ['poppy', 'torben']).home.guide.next().step).toEqual({
+      do: 'get',
+      goods: { stone: 20 },
+    });
+    const { at } = village(3, { stone: 60, bronzebar: 6 }, 'pillars', ['poppy', 'torben']);
+    expect(at(FAR)).toMatchObject({
+      step: { do: 'bring', to: 'greatfire' },
+      landmark: { type: 'greatfire' },
+    });
+  });
+  it('names each thing that a neighbour wishes for', () => {
+    const { home, at } = village(2, { wood: 40 }, 'homePoppy');
+    expect(at(home.camps.used[0]!).step).toMatchObject({ do: 'build', piece: 'house' });
   });
 });

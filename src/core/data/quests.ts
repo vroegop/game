@@ -1,3 +1,4 @@
+import type { FolkId } from './folk';
 import type { LandmarkId } from './regions';
 
 /** Things the player does that quests count. They count from the start, also when no quest asks for them yet. */
@@ -42,6 +43,14 @@ export type DeedId =
   | `mend:${LandmarkId}`
   /** Landmarks that work again. */
   | 'repaired'
+  /** Steps of the Great Fire, neighbours that the player met and gave a home, and requests from the board. */
+  | 'fire'
+  | `met:${FolkId}`
+  | `home:${FolkId}`
+  | 'favor'
+  /** The most hearts of one neighbour, and neighbours with all of them. */
+  | 'hearts'
+  | 'bestfriends'
   | 'dock'
   | 'islet'
   | 'sailboat'
@@ -77,6 +86,9 @@ export const BEST_DEEDS: readonly DeedId[] = [
   'mend:mine',
   'mend:wreck',
   'repaired',
+  'fire',
+  'hearts',
+  'bestfriends',
   'islet',
   'isle',
 ];
@@ -85,6 +97,7 @@ export const BEST_DEEDS: readonly DeedId[] = [
 export const QUEST_GROUPS = {
   start: 'The first day',
   craft: 'Craft',
+  fire: 'The Great Fire',
   explore: 'Explore',
   mend: 'Landmarks to repair',
   home: 'Home',
@@ -234,6 +247,163 @@ export const QUESTS = {
     hint: 'Build an anvil and choose what to make',
     deed: 'forge',
     gems: 5,
+  },
+  embers: {
+    group: 'fire',
+    after: 'forge',
+    icon: 'greatfire',
+    text: 'Clear the old Great Fire',
+    hint: 'A village stood around it once. The ruin is just south of your camp',
+    deed: 'fire',
+    gems: 3,
+  },
+  hearth: {
+    group: 'fire',
+    after: 'embers',
+    icon: 'greatfire',
+    text: 'Rebuild the hearth',
+    hint: 'Bring stone and wood, as much as you can carry at a time',
+    deed: 'fire',
+    of: 2,
+    gems: 5,
+    gives: 'The first neighbour',
+  },
+  meetPoppy: {
+    group: 'fire',
+    after: 'hearth',
+    icon: 'poppy',
+    text: 'See who came back',
+    hint: 'New smoke rises from the meadows near the mill',
+    deed: 'met:poppy',
+  },
+  homePoppy: {
+    group: 'fire',
+    after: 'meetPoppy',
+    icon: 'poppy',
+    text: 'Give Poppy a home',
+    hint: 'A house with a bed, a table and a stool',
+    deed: 'home:poppy',
+    gems: 5,
+    gives: 'A meal every morning',
+  },
+  favor: {
+    group: 'fire',
+    after: 'homePoppy',
+    icon: 'board',
+    text: 'Fill a request on the board',
+    hint: 'It stands beside the Great Fire. Requests wait as long as you like',
+    deed: 'favor',
+    gems: 3,
+  },
+  bowl: {
+    group: 'fire',
+    after: 'homePoppy',
+    icon: 'greatfire',
+    text: 'Forge a bowl for the fire',
+    hint: 'Bring stone and copper bars to the Great Fire',
+    deed: 'fire',
+    of: 3,
+    gems: 5,
+    gives: 'The second neighbour',
+  },
+  meetTorben: {
+    group: 'fire',
+    after: 'bowl',
+    icon: 'torben',
+    text: 'Meet the smith of old',
+    hint: 'New smoke rises from the highlands in the northeast',
+    deed: 'met:torben',
+  },
+  homeTorben: {
+    group: 'fire',
+    after: 'meetTorben',
+    icon: 'torben',
+    text: 'Give Torben a home',
+    hint: 'A house with stone walls, a bed and a grindstone',
+    deed: 'home:torben',
+    gems: 5,
+    gives: 'Bars every morning',
+  },
+  pillars: {
+    group: 'fire',
+    after: 'homeTorben',
+    icon: 'greatfire',
+    text: 'Raise the four pillars',
+    hint: 'Bring stone and bronze bars to the Great Fire',
+    deed: 'fire',
+    of: 4,
+    gems: 10,
+    gives: 'The third neighbour',
+  },
+  meetWren: {
+    group: 'fire',
+    after: 'pillars',
+    icon: 'wren',
+    text: 'Find the gardener',
+    hint: 'New smoke rises from the woods in the east',
+    deed: 'met:wren',
+  },
+  homeWren: {
+    group: 'fire',
+    after: 'meetWren',
+    icon: 'wren',
+    text: 'Give Wren a home',
+    hint: 'A house close to water, with a bed, a cactus and a rug',
+    deed: 'home:wren',
+    gems: 5,
+    gives: 'Seeds every morning',
+  },
+  pyre: {
+    group: 'fire',
+    after: 'homeWren',
+    icon: 'greatfire',
+    text: 'Stack wood for the Great Fire',
+    hint: 'A lot of wood, and iron bars to hold it',
+    deed: 'fire',
+    of: 5,
+    gems: 10,
+  },
+  light: {
+    group: 'fire',
+    after: 'pyre',
+    icon: 'greatfire',
+    text: 'Light the Great Fire',
+    hint: 'The whole village is waiting for you',
+    deed: 'fire',
+    of: 6,
+    gems: 30,
+    gives: 'Longer days, and an isle without mist',
+  },
+  favors: {
+    group: 'fire',
+    after: 'favor',
+    icon: 'board',
+    text: 'Fill twenty requests',
+    hint: 'Each neighbour pins a new one to the board in the morning',
+    deed: 'favor',
+    of: 20,
+    gems: 15,
+  },
+  friend: {
+    group: 'fire',
+    after: 'favor',
+    icon: 'heart',
+    text: 'Win a best friend',
+    hint: 'Five hearts with one neighbour. Requests from the board bring you closer',
+    deed: 'hearts',
+    of: 5,
+    gems: 10,
+  },
+  friends: {
+    group: 'fire',
+    after: 'friend',
+    needs: 'home:wren',
+    icon: 'heart',
+    text: 'Be best friends with all three',
+    hint: 'Five hearts with Poppy, Torben and Wren',
+    deed: 'bestfriends',
+    of: 3,
+    gems: 50,
   },
   string: {
     group: 'river',
@@ -628,25 +798,39 @@ export const QUEST_IDS = Object.keys(QUESTS) as QuestId[];
 
 /**
  * What the game suggests after the first day: the first open quest of this path. These open new materials,
- * tools and places, or bring something on the island back to life. The Wildlands are a side road, so they never
+ * tools and places, or bring something on the island back to life. The steps of the Great Fire come in between, so
+ * there is always one large goal to go on with. The Wildlands are a side road, so they never
  * stand between the player and the next place. Quests that are not here, such as fishing, are only suggested when
  * nothing on the path is open.
  */
 export const QUEST_PATH: readonly QuestId[] = [
   'smelt',
   'forge',
+  'embers',
+  'hearth',
+  'meetPoppy',
+  'homePoppy',
+  'favor',
   'mendLighthouse',
+  'bowl',
   'bronze',
   'meet',
   'helper',
   'mendMill',
   'iron',
   'furnish',
+  'meetTorben',
+  'homeTorben',
   'dock',
   'sail',
+  'pillars',
+  'armor',
+  'meetWren',
+  'homeWren',
+  'pyre',
+  'light',
   'gate',
   'wave2',
-  'armor',
   'sailboat',
   'blossom',
   'gold',
@@ -659,6 +843,9 @@ export const QUEST_PATH: readonly QuestId[] = [
   'mendMine',
   'mendWreck',
   'restored',
+  'friend',
+  'favors',
+  'friends',
   'wave5',
   'hang',
   'rare',

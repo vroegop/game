@@ -23,6 +23,8 @@ import {
   LANDMARK_IDS,
   type DeedId,
   type DutyId,
+  FAVORS,
+  folkInfo,
   PICKUP,
   PICKUP_OWN,
   PICKUP_SMALL,
@@ -90,6 +92,8 @@ import type { Timers } from '../sim/timers';
 import { Builder } from './builder';
 import { Camps } from './camps';
 import { Fishing, newFish } from './fishing';
+import { Folk, newFolk, type FolkState } from './folk';
+import { GreatFire, type GreatFireState } from './greatFire';
 import { Guide } from './guide';
 import { Helper, newHelper, type HelperState } from './helpers';
 import {
@@ -151,6 +155,10 @@ export interface HomeState extends PlantsState {
   map: ExploreState;
   /** Landmarks that the player began to repair. */
   repairs: RepairsState;
+  /** Null until it has a place. */
+  greatFire: GreatFireState | null;
+  /** The neighbours of the old village. */
+  folk: FolkState;
   /** Storms, the trader and buried treasure. */
   surprises: SurprisesState;
   /** Whether the hero starts on trees and rocks by themselves. */
@@ -176,6 +184,8 @@ export const newHome = (): HomeState => ({
   fish: newFish(),
   map: newExploration(),
   repairs: {},
+  greatFire: null,
+  folk: newFolk(),
   surprises: newSurprises(),
   autoWork: true,
 });
@@ -197,6 +207,8 @@ export interface QuickMenu {
 export interface Offer {
   id:
     | 'talk'
+    | 'greet'
+    | 'requests'
     | 'make'
     | 'rod'
     | 'pull'
@@ -234,6 +246,7 @@ export interface Offer {
 /** At these the hero waits for the player instead of wandering off to a tree. */
 const WAITS_AT: readonly Offer['id'][] = [
   'talk',
+  'requests',
   'cook',
   'sleep',
   'rest',
@@ -275,6 +288,8 @@ export interface World {
 const HERO_RADIUS = 0.32;
 /** From this close the hero uses a furnace, an anvil or a chest. */
 const STATION_REACH = 2.5;
+/** And from this close they read the notice board. */
+const BOARD_REACH = 2.1;
 /** Seconds of standing still before a menu opens. Less than `SETTLE`, or the hero would start to chop first. */
 const MENU_AFTER = 0.08;
 /** From this close the player sees someone leave their camp. */
@@ -319,6 +334,8 @@ export class HomeSim {
   readonly explorer: Explorer;
   readonly repairs: Repairs;
   readonly surprises: Surprises;
+  readonly greatFire: GreatFire;
+  readonly folk: Folk;
   /** The house that the player is building. */
   readonly plan: HousePlan;
   /** What helpers brought in since the morning. */
@@ -385,6 +402,7 @@ export class HomeSim {
     this.gate = site(GATE, GATE.cost, state.gate);
     this.dock = site(onDock(1), DOCK_COST, state.dock);
     this.brought = { ...state.brought };
+    this.greatFire = new GreatFire(this, state.greatFire);
     for (const l of state.loose) this.lay(l.what, l);
     this.fixed = new Near<Circle>([
       ...CAMP_OBSTACLES,
@@ -400,6 +418,8 @@ export class HomeSim {
     );
     this.repairs = new Repairs(this, state.repairs);
     this.surprises = new Surprises(this, state.surprises);
+    this.kitchen = new Kitchen(this);
+    this.folk = new Folk(this, state.folk);
     this.boat = new Boat(this, state.boat);
     this.left = state.hero;
     this.autoWork = state.autoWork;
@@ -407,12 +427,12 @@ export class HomeSim {
     this.guide = new Guide(this);
     this.night = new Night(this);
     this.fishing = new Fishing(this, state.fish);
-    this.kitchen = new Kitchen(this);
     settle(this);
     this.layString();
     this.hero.place(this.freeSpot(START));
     this.explorer = new Explorer(this, state.map);
     for (const helper of state.helpers) this.helpers.push(new Helper(this, helper));
+    this.folk.load(state.folk);
     this.shareBeds();
     if (state.needsCamps) settleCamps(this);
     this.housed = this.isHoused;
@@ -424,7 +444,7 @@ export class HomeSim {
     this.openCamps = this.countOpenCamps();
     this.takeTool('axe');
     // The game may have been closed just before someone moved in.
-    if (state.promised.length) this.timers.after(1, () => this.moveIn());
+    if (state.promised.length || state.folk.promised.length) this.timers.after(1, () => this.moveIn());
   }
 
   save(): HomeState {
@@ -443,6 +463,8 @@ export class HomeSim {
       fish: this.fishing.save(),
       map: this.explorer.save(),
       repairs: this.repairs.save(),
+      greatFire: this.greatFire.save(),
+      folk: this.folk.save(),
       surprises: this.surprises.save(),
       autoWork: this.autoWork,
     };
@@ -508,7 +530,10 @@ export class HomeSim {
     this.stowInChest(dt);
     this.feedSites(dt);
     this.plan.update(dt);
-    if (this.controllable) this.repairs.step(dt);
+    if (this.controllable) {
+      this.repairs.step(dt);
+      this.greatFire.update(dt);
+    }
     this.stepOthers(dt);
     this.updateOffer();
   }
@@ -516,6 +541,7 @@ export class HomeSim {
   private stepOthers(dt: number): void {
     for (const helper of this.helpers) helper.step(dt);
     this.strangers.step(dt);
+    this.folk.step(dt);
     this.surprises.step(dt);
   }
 
@@ -619,7 +645,7 @@ export class HomeSim {
   private survey() {
     const { plants, pieces, gate } = this;
     const { moving } = this.builder;
-    const key = `${plants.version},${pieces.version},${this.repairs.version},${gate.open},${this.strangers.version},${this.surprises.version},${moving?.key ?? ''}`;
+    const key = `${plants.version},${pieces.version},${this.repairs.version},${gate.open},${this.strangers.version},${this.folk.version},${this.greatFire.version},${this.surprises.version},${moving?.key ?? ''}`;
     if (this.groundCache?.key === key) return this.groundCache;
     const built = new Near<Circle>();
     if (!gate.open) built.add({ x: gate.x, z: gate.z, r: 0.9 });
@@ -629,6 +655,8 @@ export class HomeSim {
       if (pieceInfo(p.id).kind === 'thing' && pieceRadius(p.id) && p !== moving)
         built.add({ x: p.x, z: p.z, r: pieceRadius(p.id), soft: true });
     for (const circle of this.strangers.obstacles) built.add(circle);
+    for (const circle of this.folk.obstacles) built.add(circle);
+    for (const circle of this.greatFire.obstacles) built.add(circle);
     for (const circle of this.surprises.obstacles) built.add(circle);
     this.built = built;
     const inside = (x: number, z: number) => settledInland(x, z) > 1.9;
@@ -688,6 +716,7 @@ export class HomeSim {
     this.fishing.stop();
     this.kitchen.stop();
     this.repairs.stop();
+    this.greatFire.stop();
     this.surprises.stop();
     this.still = 0;
     this.menuShut = false;
@@ -1193,8 +1222,10 @@ export class HomeSim {
   }
   /** What a piece still waits for, or an empty string. */
   lockOn(id: PieceId): string {
-    const { needs, plan } = pieceInfo(id);
+    const { needs, plan, giftOf } = pieceInfo(id);
     if (plan && !this.surprises.hasPlan(id)) return `${TRADER.name} the trader has the plan for this`;
+    if (giftOf && (this.folk.neighbor(giftOf)?.hearts ?? 0) < FAVORS.gift)
+      return `${folkInfo(giftOf).name} shows you at ${FAVORS.gift} hearts`;
     if (!needs || this.player.meets(needs)) return '';
     return `Opens at ${SKILLS[needs.skill].name.toLowerCase()} level ${needs.level}`;
   }
@@ -1242,7 +1273,9 @@ export class HomeSim {
       if (crowded) return 'Too close to a building';
     }
     // What the player built there before anyone came may stay.
-    if (moving?.key !== at.key && this.strangers.isCamp(at)) return 'Someone camps here';
+    if (moving?.key !== at.key && (this.strangers.isCamp(at) || this.folk.isCamp(at)))
+      return 'Someone camps here';
+    if (this.greatFire.covers(at)) return 'Keep room around the Great Fire';
     const size = kind === 'seed' ? 0.5 : kind === 'edge' ? 0.35 : 0.75;
     const plant = this.plants.near.around(at, 3).find((p) => {
       const room = kind === 'seed' ? 0.8 : p.type === 'rock' ? 1.15 * p.size : 0.55;
@@ -1320,14 +1353,17 @@ export class HomeSim {
     events.emit('built', { piece });
     player.gain('building', XP.build);
     player.reach(roleOf(id) ? 'restyle' : 'rare');
+    this.roomsClosed([]);
     return true;
   }
   /** Helpers put things in a chest. The player hears so with the first bed for a helper at every campfire. */
   private adviseChest(bed: Piece): void {
     this.timers.after(CHEST_ADVICE_AFTER, () => {
       const camp = this.camps.of(bed);
-      if (!camp || camp.chest) return;
-      const forHelpers = camp.items.filter((p) => p.id === 'bed' && p.owner !== PLAYER);
+      if (!camp || camp.chest || this.folk.owns(bed.owner)) return;
+      const forHelpers = camp.items.filter(
+        (p) => p.id === 'bed' && p.owner !== PLAYER && !this.folk.owns(p.owner),
+      );
       if (forHelpers.length === 1) this.events.emit('chestAdvised', { bed });
     });
   }
@@ -1441,6 +1477,8 @@ export class HomeSim {
     this.openCamps = open;
     this.housed = isHoused;
     this.feelComfort();
+    // Neighbours want their own kind of house, and helpers are happy with any.
+    this.folk.moveIn();
     for (const stranger of strangers.promised) {
       const bed = this.vacantHome;
       if (!bed) break;
@@ -1626,6 +1664,11 @@ export class HomeSim {
       const label = stranger.promised ? `Talk to ${stranger.name}` : 'Say hello';
       return { id: 'talk', label, ready: true, run: () => this.strangers.talk(stranger) };
     }
+    const camper = this.folk.nearCamper;
+    if (camper) {
+      const label = camper.promised ? `Talk to ${camper.name}` : 'Say hello';
+      return { id: 'talk', label, ready: true, run: () => this.folk.talk(camper.id) };
+    }
     const surprise = this.surprises.offer;
     if (surprise) return surprise;
     const { fishing, kitchen } = this;
@@ -1645,8 +1688,13 @@ export class HomeSim {
     if (cast) return cast;
     const rod = this.offerRod();
     if (rod?.ready) return rod;
-    const repair = this.repairs.offer;
+    const repair = this.repairs.offer ?? this.greatFire.offer;
     if (repair) return repair;
+    const { greatFire } = this;
+    if (greatFire.hasBoard && distance(greatFire.board, hero.position) < BOARD_REACH) {
+      const run = () => this.events.emit('boardOpened', undefined);
+      return { id: 'requests', label: 'Read the board', ready: true, run };
+    }
     if (kitchen.atFire && kitchen.hasFood) {
       const label = this.night.canRest ? 'Cook or rest' : 'Cook';
       return { id: 'cook', label, ready: true, run: () => this.events.emit('kitchenOpened', undefined) };
@@ -1660,6 +1708,11 @@ export class HomeSim {
     if (!this.autoWork && this.target && !this.asked && !hero.busy) {
       const label = this.target.type === 'tree' ? 'Chop' : 'Mine';
       return { id: 'work', label, ready: true, run: () => this.target && this.askFor(this.target) };
+    }
+    const neighbor = this.folk.near;
+    if (neighbor && !hero.busy && !this.spared) {
+      const run = () => this.folk.talk(neighbor.id);
+      return { id: 'greet', label: `Talk to ${neighbor.name}`, ready: true, run };
     }
     if (!this.spared) return this.offerMeal() ?? rod;
     const { spared } = this;

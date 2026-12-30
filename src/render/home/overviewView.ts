@@ -47,6 +47,9 @@ export class OverviewView implements View {
     this.place('far-wreck', goal?.type === 'wreck' || !hasSalvage ? null : wreck, 3);
     this.place('far-trader', goal?.type === 'trader' || !trader.today ? null : trader.body.position, 3.4);
     this.place('far-treasure', goal?.type === 'treasure' ? null : treasure.at, 1.4);
+    const { greatFire } = stage.game.home;
+    const atFire = goal?.type === 'greatfire' || goal?.type === 'board';
+    this.place('far-greatfire', atFire ? null : greatFire, greatFire.isLit ? 6 : 3);
     for (const id of LANDMARK_IDS) {
       const spot = LANDMARK_SPOTS[id];
       const taken = next && next.x === spot.x && next.z === spot.z;

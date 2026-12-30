@@ -1,4 +1,4 @@
-import { SKILLS, TRADER, type Needs } from '../core/data';
+import { FAVORS, folkInfo, SKILLS, TRADER, type FolkId, type Needs } from '../core/data';
 import { Icon } from './Icon';
 
 /** What a skill still has to be before this opens. */
@@ -10,8 +10,15 @@ export function Lock({ skill, level }: Needs) {
     </span>
   );
 }
-/** The trader has the plan for this. */
-export function PlanLock() {
+/** A neighbour shows it to a friend, or else the trader has the plan for this. */
+export function PlanLock({ from }: { from?: FolkId | undefined }) {
+  if (from)
+    return (
+      <span className="lock" aria-label={`${folkInfo(from).name} shows you at ${FAVORS.gift} hearts`}>
+        <Icon name="heart" />
+        {FAVORS.gift} with {folkInfo(from).name}
+      </span>
+    );
   return (
     <span className="lock">
       <Icon name="lock" />
