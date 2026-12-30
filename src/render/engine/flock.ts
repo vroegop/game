@@ -1,4 +1,5 @@
 import {
+  type BufferGeometry,
   DynamicDrawUsage,
   Euler,
   type Frustum,
@@ -9,7 +10,7 @@ import {
   Quaternion,
   Vector3,
 } from 'three';
-import type { Part } from './geometry';
+import { coarse, type Part } from './geometry';
 
 const matrix = new Matrix4();
 const position = new Vector3();
@@ -26,6 +27,12 @@ export const SQUARE = 12;
 export const squareKey = (i: number, j: number) => (i + 512) * 1024 + j + 512;
 const squareAt = (x: number, z: number) => squareKey(Math.floor(x / SQUARE), Math.floor(z / SQUARE));
 const NOWHERE = -1;
+const NONE: readonly number[] = [];
+/** From this far out, small things are gone and others have their coarse shape. */
+const FAR = 0.6;
+/** Things that reach no further than this are low on the ground. */
+const SHORT = 1.7;
+const GOLDEN = 0.618034;
 
 export interface FlockOptions {
   /** Copies there is room for at first. It grows by itself. */
@@ -33,6 +40,10 @@ export interface FlockOptions {
   /** 'always' also for see-through materials. */
   cast?: boolean | 'always';
   receive?: boolean;
+  /** Too small to see from high up, so it thins out when the camera rises. */
+  small?: boolean;
+  /** Has so many copies that they get a coarse shape when the camera is high up. */
+  many?: boolean;
 }
 
 /** Copies of one model that stand, move, hide and go. */
@@ -66,8 +77,19 @@ export class Flock implements Copies {
   /** From the foot of the model to its furthest point. */
   private readonly radius: number;
   private readonly margin: number;
+  private readonly small: boolean;
+  /** The meshes that throw a shadow, and the size of the largest copy. */
+  private readonly casting: readonly InstancedMesh[];
+  private largest = 0;
+  /** The shape from close by and from far away, for each mesh. */
+  private readonly shapes: readonly (readonly [near: BufferGeometry, far: BufferGeometry])[];
 
-  constructor(parts: readonly Part[], { room = 16, cast = true, receive = true }: FlockOptions = {}) {
+  constructor(
+    parts: readonly Part[],
+    { room = 16, cast = true, receive = true, small = false, many = false }: FlockOptions = {},
+  ) {
+    this.small = small;
+    this.shapes = parts.map(([geometry]) => [geometry, many ? coarse(geometry) : geometry]);
     this.room = room;
     this.all = new Float32Array(room * SIZE);
     this.shown = new Int32Array(room);
@@ -88,6 +110,7 @@ export class Flock implements Copies {
       return mesh;
     });
     this.radius = radius;
+    this.casting = this.meshes.filter((mesh) => mesh.castShadow);
   }
 
   add(x: number, y: number, z: number, turn = 0, size = 1): number {
@@ -109,6 +132,7 @@ export class Flock implements Copies {
     const { elements } = value;
     value.toArray(this.all, slot * SIZE);
     this.changed = true;
+    this.largest = Math.max(this.largest, this.radius * Math.hypot(elements[4], elements[5], elements[6]));
     this.moveTo(slot, elements[15] && elements[5] ? squareAt(elements[12], elements[14]) : NOWHERE);
   }
   hide(slot: number): void {
@@ -133,15 +157,22 @@ export class Flock implements Copies {
 
   /**
    * Picks the copies in view. The stage calls this every frame, when the camera is in place, with
-   * the squares of the world that can be seen.
+   * the squares of the world that can be seen. `out` is how far it is zoomed out, 0 to 1.
    */
-  cull(view: Frustum, squares: readonly number[]): void {
+  cull(view: Frustum, squares: readonly number[], out: number): void {
+    const far = out > FAR;
+    this.meshes.forEach((mesh, i) => (mesh.geometry = this.shapes[i]![far ? 1 : 0]));
+    // From high up nobody misses the shadow of a barrel, and it takes a draw call.
+    for (const mesh of this.casting) mesh.castShadow = !far || this.largest > SHORT;
+    const share = this.small ? 1 - out / FAR : 1;
     const { all, shown } = this;
     let n = 0;
-    for (const square of squares) {
+    for (const square of share > 0 ? squares : NONE) {
       const there = this.squares.get(square);
       if (!there) continue;
       for (const slot of there) {
+        // Spread evenly, so grass gets thinner everywhere at once.
+        if (share < 1 && (slot * GOLDEN) % 1 > share) continue;
         if (!this.inView(view, slot * SIZE)) continue;
         if (shown[n] !== slot) {
           shown[n] = slot;

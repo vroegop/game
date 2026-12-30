@@ -58,6 +58,11 @@ export class Camps {
     this.known = { version, list: fires.map((fire) => campAround(fire, near.get(fire)!, homes)) };
     return this.known.list;
   }
+  /** The camps where the player built something. Before that, the fire where the game starts. */
+  get used(): readonly Camp[] {
+    const used = this.list.filter((camp, i) => camp.items.length > 0 || i >= FIRES.length);
+    return used.length ? used : this.list.slice(0, 1);
+  }
   /** The camp with the nearest fire, however far away. */
   nearest(p: Vec2): Camp {
     return closest(this.list, p);

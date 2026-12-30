@@ -8,9 +8,12 @@ import { build } from '../engine/geometry';
 import type { Stage, View } from '../engine/stage';
 import { palette } from '../palette';
 import { HELPER_LOOKS } from './helpersView';
+import { SIGNS_FROM } from './overviewView';
 
 /** Paces between the hero and a camp that is drawn. The smoke reaches the screen first. */
 const DRAWN = 45;
+/** From high up more of the land is in the picture. */
+const DRAWN_ABOVE = 90;
 const SIGN_DISTANCE = 14;
 
 interface Camp {
@@ -51,7 +54,10 @@ export class StrangersView implements View {
 
   update(): void {
     const { stage } = this;
-    const { strangers, hero } = stage.game.home;
+    const { strangers, hero, explorer, guide } = stage.game.home;
+    const above = stage.overview > SIGNS_FROM;
+    // The quest has a sign of its own above whoever it leads to.
+    const goal = above ? guide.landmark() : null;
     for (const [stranger, camp] of this.camps) {
       const { fire, body, id } = stranger;
       if (!strangers.list.includes(stranger)) {
@@ -64,10 +70,11 @@ export class StrangersView implements View {
         continue;
       }
       const away = distance(fire, hero.position);
-      const drawn = away < DRAWN;
+      const drawn = away < (stage.overview ? DRAWN_ABOVE : DRAWN);
       for (const thing of camp.things) thing.visible = drawn;
       const { x, z } = body.position;
-      const calls = !stranger.promised && away < SIGN_DISTANCE;
+      const isNear = above ? explorer.knows(fire) : away < SIGN_DISTANCE;
+      const calls = !stranger.promised && isNear && !(goal?.type === 'person' && goal.id === id);
       overlay.place(`stranger-${id}`, calls ? stage.toScreen(x, 2.75, z) : null);
       if (!drawn) continue;
       camp.figure.update();

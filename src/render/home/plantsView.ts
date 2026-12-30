@@ -72,7 +72,7 @@ export class PlantsView implements View {
   private flock(key: string, parts: () => readonly Part[], cast: true | 'always' = true): Flock {
     let flock = this.flocks.get(key);
     if (!flock) {
-      flock = this.stage.flock(parts(), { cast });
+      flock = this.stage.flock(parts(), { cast, many: cast === true });
       this.flocks.set(key, flock);
     }
     return flock;

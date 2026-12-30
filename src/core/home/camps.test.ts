@@ -98,10 +98,12 @@ describe('a campfire', () => {
       s.home.pieces = [...standing(HOUSE), { id: 'chest', ...snap('thing', 1, 1, 0) }];
     });
     const opened = seen('campOpened');
+    expect(home.camps.used).toHaveLength(1);
     expect(why('campfire', 5, -3)).toMatch(/another campfire/);
     build([FIRE], AWAY);
     const camp = home.camps.at(AWAY)!;
     expect(camp).toMatchObject({ open: false, bed: null, chest: null });
+    expect(home.camps.used).toEqual([home.camps.list[0], camp]);
     expect(why('barrel', AWAY.x - 5, AWAY.z + 3)).toMatch(/First a house/);
     build(HOUSE, AWAY);
     expect(opened).toHaveLength(1);

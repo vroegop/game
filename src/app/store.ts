@@ -16,6 +16,8 @@ interface GameStore {
   sheet: SheetId | null;
   /** The words beside the quest picture are open. */
   questOpen: boolean;
+  /** The camera is up high, to look around. */
+  overview: boolean;
   /** Quests opened that the player has not looked at. */
   questNews: boolean;
   /** Goes up with every trip to the Wildlands. */
@@ -41,6 +43,7 @@ export const useGame = create<GameStore>((set, get) => ({
   screen: initialScreen<ScreenId>('title'),
   sheet: null,
   questOpen: false,
+  overview: false,
   questNews: false,
   trips: 0,
   away: null,
@@ -58,7 +61,8 @@ export const useGame = create<GameStore>((set, get) => ({
         set({ trips: trips + 1 });
       } else game.endTrip();
     }
-    set({ screen: next });
+    // Every world opens from close by.
+    set(action.type === 'covered' ? { screen: next, overview: false } : { screen: next });
   },
   play: () => {
     get().game.home.play();
@@ -76,6 +80,7 @@ export const useGame = create<GameStore>((set, get) => ({
     if (sheet) openSheet(null);
     else if (builder.moving) builder.cancel();
     else if (builder.active) builder.close();
+    else if (get().overview) set({ overview: false });
     else return false;
     return true;
   },

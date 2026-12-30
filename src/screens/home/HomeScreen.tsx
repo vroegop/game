@@ -4,6 +4,7 @@ import { useLive } from '../../app/live';
 import { useGame } from '../../app/store';
 import { total } from '../../core/data';
 import { useGestures } from '../../platform/useGestures';
+import type { Zoom } from '../../platform/useStick';
 import { useLinger } from '../../ui/hooks';
 import { Feed } from '../../ui/Messages';
 import { StickZone } from '../../ui/StickZone';
@@ -15,6 +16,14 @@ import { MapButton } from './MapButton';
 import { Quest } from './Quest';
 import { Sun } from './Sun';
 import { Signs } from './Signs';
+import { ZoomButton } from './ZoomButton';
+
+const zoom: Zoom = {
+  isOut: () => useGame.getState().overview,
+  set: (overview) => {
+    if (overview !== useGame.getState().overview) useGame.setState({ overview });
+  },
+};
 
 /** The camera first swoops down to the hero. */
 const WELCOME_MS = 900;
@@ -28,7 +37,7 @@ export function HomeScreen() {
   useWelcome();
   return (
     <>
-      <StickZone enabled={!busy} />
+      <StickZone enabled={!busy} zoom={zoom} />
       {building && <GhostZone />}
       <Signs hidden={busy} />
       <div className={`home ${busy ? 'home--away' : ''}`} inert={busy}>
@@ -38,6 +47,7 @@ export function HomeScreen() {
         <HelpersButton />
         <Bag />
         <Feed low={hasGems} />
+        <ZoomButton />
         <Dock />
       </div>
       <BuilderPanel />

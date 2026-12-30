@@ -13,6 +13,8 @@ export const controls = {
   stick: { x: 0, y: 0, amount: 0 },
   /** Pixels that a finger dragged to look around, since the last frame. */
   look: { x: 0, y: 0 },
+  /** How far out two fingers hold the camera, 0 to 1. Null without them: then the store decides. */
+  zoom: null as number | null,
   /** Set by the home world, for build mode. */
   ground: null as GroundPointer | null,
 };

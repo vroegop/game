@@ -173,7 +173,7 @@ export class SeaView implements View {
     const rng = new Rng(31);
     const standing = new Near<Round>(game.home.plants.list.filter((p) => p.outer && p.type === 'rock'));
     const scatter = (parts: readonly Part[], perIslet: number, least: number, most: number) => {
-      const flock = stage.flock(parts, { room: perIslet * ISLET_IDS.length, cast: false });
+      const flock = stage.flock(parts, { room: perIslet * ISLET_IDS.length, cast: false, small: true });
       for (const id of ISLET_IDS) {
         const { at, radius } = isletInfo(id);
         for (let i = 0; i < perIslet; i++) {

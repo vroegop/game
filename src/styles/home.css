@@ -381,3 +381,65 @@
   right: 4px;
   box-shadow: 0 0 0 3px var(--ink-deep);
 }
+
+/* Above the button to build, where the thumb is. */
+.zoom-button {
+  position: absolute;
+  right: calc(var(--side) + 14px);
+  bottom: calc(var(--bottom) + 94px);
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  color: var(--cream);
+  animation: slide 0.4s var(--bounce);
+}
+.zoom-button .round {
+  width: 42px;
+  height: 42px;
+}
+.zoom-button .icon {
+  width: 22px;
+  height: 22px;
+}
+.zoom-button[aria-pressed='true'] {
+  color: var(--gold);
+}
+
+/* The view from above: signs for what is too small to see. */
+.far-sign .round {
+  translate: -50% -100%;
+  width: 40px;
+  height: 40px;
+  animation: action-in 0.3s var(--bounce);
+}
+.far-sign img {
+  width: 29px;
+  height: 29px;
+}
+.far-sign--ruin .round > img {
+  filter: grayscale(0.85);
+}
+.far-sign i {
+  position: absolute;
+  right: -7px;
+  bottom: -5px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--gold);
+}
+.far-sign i img {
+  width: 16px;
+  height: 16px;
+}
+.far-hero .icon {
+  position: absolute;
+  left: -13px;
+  top: -26px;
+  width: 26px;
+  height: 26px;
+  rotate: var(--turn, 0);
+}

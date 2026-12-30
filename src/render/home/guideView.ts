@@ -8,10 +8,13 @@ import { pointer } from '../craft/marks';
 import { frame } from '../engine/frame';
 import type { Stage, View } from '../engine/stage';
 import { TREE_HEIGHT } from './plantsView';
+import { SIGNS_FROM } from './overviewView';
 import { LOOKS } from './sceneryView';
 
 /** The part of the page where a landmark counts as visible. */
 const MARGIN = { side: 40, top: 188, bottom: 170 };
+/** Pixels between the middle of the quest sign and what it points at. */
+const SIGN_ABOVE = 42;
 
 function spotOf(landmark: Landmark): { x: number; z: number; height: number; small: boolean } {
   switch (landmark.type) {
@@ -98,7 +101,8 @@ export class GuideView implements View {
 
     const { questOpen } = useGame.getState();
     // The arrow always helps on the first day. After that it shows while the quest is open.
-    const wanted = player.quests.firstDay || questOpen;
+    const above = stage.overview > SIGNS_FROM;
+    const wanted = player.quests.firstDay || questOpen || above;
     const free = home.playing && !home.builder.active && !home.sheetOpen && !home.offer && !home.night.now;
     const landmark = wanted && free ? home.guide.landmark() : null;
     const working = landmark?.type === 'plant' && landmark.plant === home.target;
@@ -108,6 +112,13 @@ export class GuideView implements View {
     const { x, z, height, small } = spotOf(landmark);
     const screen = stage.toScreen(x, height * 0.5, z);
     if (screen && !this.offScreen(screen)) {
+      if (above) {
+        // From high up a sign that points down is easier to find than the arrow.
+        const at = stage.toScreen(x, height, z)!;
+        overlay.place('edge', { x: at.x, y: at.y - SIGN_ABOVE });
+        overlay.get('edge')?.style.setProperty('--angle', '90deg');
+        return this.show(this.pictureOf(landmark));
+      }
       arrow.visible = true;
       const hop = Math.abs(Math.sin(frame.time * 3.2)) * 0.45;
       const size = small ? 0.62 : 0.95;
@@ -118,9 +129,13 @@ export class GuideView implements View {
     }
     if (!screen) return overlay.place('edge', null);
     this.pointFromEdge(screen);
-    this.show(pictureOf(landmark, (id) => home.explorer.found.includes(id)));
+    this.show(this.pictureOf(landmark));
   }
 
+  private pictureOf(landmark: Landmark): PictureId {
+    const { found } = this.stage.game.home.explorer;
+    return pictureOf(landmark, (id) => found.includes(id));
+  }
   private show(picture: PictureId): void {
     if (picture === this.shown) return;
     this.shown = picture;

@@ -9,6 +9,7 @@ import {
   PlaneGeometry,
   RedFormat,
   RepeatWrapping,
+  RingGeometry,
   Shape,
   ShaderMaterial,
   UnsignedByteType,
@@ -34,6 +35,12 @@ function onGround<M extends Mesh>(mesh: M, order: number): M {
 export function disc(color: string, opacity: number, radius: number) {
   const material = new MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false });
   return onGround(new Mesh(new CircleGeometry(radius, 40), material), 2);
+}
+
+/** Runs around the ground of a camp, to see from above. The world gives it its size. */
+export function campEdge() {
+  const material = new MeshBasicMaterial({ color: palette.gold, transparent: true, depthWrite: false });
+  return onGround(new Mesh(new RingGeometry(0.985, 1, 96), material), 1);
 }
 
 /** The ring under a target. `part` shows how much work is left. */
