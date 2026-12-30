@@ -64,11 +64,11 @@ export class HomeCamera implements View, GroundPointer {
     const down = (dy * k) / Math.sin(tilt);
     return { x: (right + down) * Math.SQRT1_2, z: (down - right) * Math.SQRT1_2 };
   }
-  under(x: number, y: number): Vec2 {
+  under(x: number, y: number, height = 0): Vec2 {
     const { camera } = this.stage;
     const ray = new Vector3((x / window.innerWidth) * 2 - 1, 1 - (y / window.innerHeight) * 2, 0.5);
     ray.unproject(camera).sub(camera.position);
-    const k = -camera.position.y / ray.y;
+    const k = (height - camera.position.y) / ray.y;
     return { x: camera.position.x + ray.x * k, z: camera.position.z + ray.z * k };
   }
 

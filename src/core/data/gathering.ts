@@ -3,6 +3,12 @@ import type { GoodId } from './goods';
 
 /** How far from a tree or rock the hero starts to work on it by themselves. */
 export const REACH = 3.1;
+/** How far away a tapped tree or rock may be, and how far beside it a finger may land. */
+export const TAP_REACH = 7;
+export const TAP_SLACK = 0.6;
+/** A finger on a tree covers this height, and on a rock only this part of it. */
+export const TAP_HEIGHT = 2.6;
+export const TAP_ROCK = 0.35;
 /** How close they stand while working. */
 export const WORK_DISTANCE = 0.72;
 /** Seconds the thumb is off the screen before they start. */

@@ -29,7 +29,7 @@ export type OreId = keyof typeof SMELT;
 export const ORE_IDS = Object.keys(SMELT) as OreId[];
 export type BarId = (typeof SMELT)[OreId]['gives'];
 export const BAR_IDS = ORE_IDS.map((ore) => SMELT[ore].gives);
-/** Best metal first: a furnace takes iron before copper. A metal without room for more bars waits. */
+/** Best metal first. */
 export const SMELT_ORDER: readonly OreId[] = ['gold', 'iron', 'tin', 'ore'];
 export const FURNACE_QUEUE = 6;
 /** One gem takes this off anything that takes time. */
