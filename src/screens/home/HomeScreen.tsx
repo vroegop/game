@@ -30,7 +30,6 @@ const WELCOME_MS = 900;
 
 export function HomeScreen() {
   const building = useLive((g) => g.home.builder.active);
-  const hasGems = useLive((g) => g.player.stock.gems > 0);
   const sheet = useGame((s) => s.sheet);
   const resting = useLive((g) => g.home.night.now !== null);
   const busy = building || resting || sheet !== null;
@@ -46,7 +45,7 @@ export function HomeScreen() {
         <MapButton />
         <HelpersButton />
         <Bag />
-        <Feed low={hasGems} />
+        <Feed />
         <ZoomButton />
         <Dock />
       </div>

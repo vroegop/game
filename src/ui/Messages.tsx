@@ -30,10 +30,10 @@ export function Messages() {
 }
 
 /** What was just picked up, under the backpack. */
-export function Feed({ low }: { low: boolean }) {
+export function Feed() {
   const feed = useMessages((s) => s.feed);
   return (
-    <div className={`feed ${low ? 'feed--low' : ''}`} aria-live="polite">
+    <div className="feed" aria-live="polite">
       {feed.map(({ id, picture, text, n, leaving }) => (
         <p key={id} className={out(leaving)}>
           <Picture id={picture} />

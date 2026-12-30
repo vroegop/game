@@ -1,6 +1,6 @@
 import { useLive } from '../../app/live';
 import { useGame } from '../../app/store';
-import { fishInfo, pieceInfo, RARITIES } from '../../core/data';
+import { fishInfo, RARITIES } from '../../core/data';
 import type { Offer } from '../../core/home/home';
 import { Button } from '../../ui/Button';
 import { Cost } from '../../ui/Cost';
@@ -25,15 +25,10 @@ function Catch({ label, fish: { id, window } }: { label: string; fish: NonNullab
 
 /** The buttons in reach of the thumb: what you can do here, and building. */
 export function Dock() {
-  const { home, player } = useGame((s) => s.game);
+  const { home } = useGame((s) => s.game);
   const offer = useLive(() => home.offer);
   const aboard = useLive(() => home.boat.aboard);
-  const buildNow = useLive(() => {
-    const wanted = home.guide.wantedPiece();
-    if (!wanted) return false;
-    if (wanted === 'house') return true;
-    return wanted === 'seed' ? player.stock.seeds > 0 : player.stock.has(pieceInfo(wanted).cost);
-  });
+  const buildNow = useLive(() => home.guide.next().step?.do === 'build');
   return (
     <div className="dock">
       {offer && (
@@ -52,7 +47,7 @@ export function Dock() {
       )}
       {!aboard && (
         <Button
-          look="plum"
+          look={buildNow ? 'gold' : 'plum'}
           cue="open"
           className={`build ${buildNow ? 'build--now' : ''}`}
           onClick={() => home.openBuilder()}

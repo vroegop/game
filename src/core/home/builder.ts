@@ -1,12 +1,13 @@
 import { entries, GOODS, pieceInfo, PIECES, restyles, type PieceId } from '../data';
 import { clamp, distance, type Vec2 } from '../math';
 import { follow, snap, swing, type Spot } from '../rules/grid';
+import { stateOf } from '../rules/houses';
 import type { Camp } from './camps';
 import type { HomeSim } from './home';
 import type { Piece } from './pieces';
 
-/** How far the ghost can go from the player, to each side. */
-const FIELD = 27;
+/** How far the ghost can go from the player, to each side. A house can be planned from this far. */
+export const FIELD = 27;
 /** What the ground says to the piece in hand. `taken`: another piece stands there. `outside`: no campfire allows it. */
 export type Footing = 'free' | 'taken' | 'blocked' | 'outside';
 /** Someone this far from the ground of a camp probably wants to start a new one. */
@@ -14,6 +15,9 @@ const IN_THE_WILD = 6;
 
 /** How far the ghost jumps to the next part of a house that gets another style. */
 const REPAINT_REACH = 7;
+
+/** How far a piece looks for open ground when build mode opens, in steps of a square. */
+const AROUND = [-10, -8, -6, -4, -2, 0, 2, 4, 6, 8, 10];
 
 /** Building one of these ends build mode, because there is something to do with it now. */
 const STATIONS: readonly PieceId[] = ['chest', 'furnace', 'anvil', 'bed'];
@@ -103,6 +107,27 @@ export class Builder {
     this.last = null;
     this.turn = 0;
     this.choose(this.firstChoice(wanted));
+    this.startWhereItFits();
+  }
+  /** A bed starts in the house that needs one, and the rest on the nearest open ground. */
+  private startWhereItFits(): void {
+    const { home, id, kind, loose } = this;
+    if (kind !== 'thing' || id === 'campfire') return;
+    const { rooms, list } = home.pieces;
+    const empty = id === 'bed' ? rooms.filter((room) => stateOf(room, list) === 'empty') : [];
+    const inside = empty
+      .flatMap(({ squares }) => squares.map(([x, z]) => ({ x, z })))
+      .filter((at) => distance(at, home.hero.position) < FIELD);
+    if (!inside.length && !this.problem) return;
+    const around = AROUND.flatMap((dx) => AROUND.map((dz) => ({ x: loose.x + dx, z: loose.z + dz })));
+    const byDistance = (a: Vec2, b: Vec2) => distance(a, loose) - distance(b, loose);
+    const at = [...inside.sort(byDistance), ...around.sort(byDistance)].find(
+      ({ x, z }) => !home.problemWith(id, snap(kind, x, z, this.turn)),
+    );
+    if (!at) return;
+    loose.x = at.x;
+    loose.z = at.z;
+    this.aim();
   }
   private firstChoice(wanted: PieceId | null): PieceId {
     const { camp, home } = this;

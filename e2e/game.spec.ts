@@ -123,6 +123,25 @@ test('builds the first house from one plan, with wood that the player brings', a
   });
 });
 
+test('keeps saying what to do, and names the wood for the copper bars', async ({ page }) => {
+  await start(page, ({ player, home }) => {
+    player.quests.done = ['flint', 'tree', 'pick', 'stone', 'room', 'bed', 'chest', 'sleep'];
+    player.quests.pinned = 'smelt';
+    player.stock = { ...player.stock, hasChest: true, chest: { ore: 6 } };
+    const furnace = { queue: [], left: 0, out: [] };
+    home.pieces = [{ id: 'furnace', ...snap('thing', 1, 1, 0), furnace }];
+  });
+  const step = page.locator('.next-step');
+  await expect(step).toHaveText('Get 3 wood');
+  // Longer than the arrow of later quests stays.
+  await page.waitForTimeout(10_000);
+  await expect(page.getByText('Smelt three copper bars')).toBeInViewport();
+  await expect(step).toBeInViewport();
+  await ask(page, (g) => void (g.player.stock.chest.wood = 3));
+  await ask(page, (g) => g.events.emit('changed', undefined));
+  await expect(step).toHaveText('Bring it to the furnace');
+});
+
 test('shows where a campfire lets the player build, and what comes first', async ({ page }) => {
   await start(page, ({ player }) => {
     player.stock = { ...player.stock, hasChest: true, chest: { wood: 20, stone: 20 } };
@@ -340,9 +359,12 @@ test('keeps messages off the buttons on a narrow phone', async ({ page }) => {
   await expect(banner).toContainText('Mill Meadows');
   const sides = async (selector: string) => (await page.locator(selector).boundingBox())!;
   await page.waitForTimeout(600);
-  const [message, map, quest, gems] = await Promise.all(
-    ['.banner', '.map-button', '.quest', '.bag__gems'].map(sides),
+  const [message, map, quest, gems, step] = await Promise.all(
+    ['.banner', '.map-button', '.quest', '.bag__gems', '.next-step'].map(sides),
   );
+  expect(step!.x + step!.width).toBeLessThanOrEqual(gems!.x);
+  expect(step!.y).toBeGreaterThanOrEqual(quest!.y + quest!.height);
+  expect(message!.y).toBeGreaterThanOrEqual(step!.y + step!.height);
   expect(message!.x).toBeGreaterThanOrEqual(map!.x + map!.width);
   expect(message!.y).toBeGreaterThanOrEqual(Math.max(quest!.y + quest!.height, gems!.y + gems!.height));
   expect(message!.x + message!.width).toBeLessThanOrEqual(360);

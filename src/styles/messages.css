@@ -102,23 +102,16 @@
 
 .feed {
   position: absolute;
-  top: calc(var(--top) + 56px);
+  /* Below the gems and the next step. */
+  top: calc(var(--top) + 94px);
   right: var(--side);
   display: grid;
   justify-items: end;
   gap: 4px;
-}
-.feed--low {
-  top: calc(var(--top) + 94px);
-}
-/* Steps down for a message instead of lying under it. */
-.feed {
   transition: translate 0.25s;
 }
+/* Steps down for a message instead of lying under it. */
 :root:has(.banner) .feed {
-  translate: 0 110px;
-}
-:root:has(.banner) .feed--low {
   translate: 0 72px;
 }
 .feed p {

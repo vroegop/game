@@ -652,8 +652,7 @@ export class HomeSim {
       this.target = null;
       return;
     }
-    const waits = this.offer && WAITS_AT.includes(this.offer.id);
-    if (waits || distance(this.gate, hero.position) < 3.6) {
+    if (this.isWaiting || distance(this.gate, hero.position) < 3.6) {
       this.target = null;
       return;
     }
@@ -685,6 +684,10 @@ export class HomeSim {
     this.walking = 0.8;
   }
 
+  /** Whether the button offers something that the hero stands still for. */
+  get isWaiting(): boolean {
+    return !!this.offer && WAITS_AT.includes(this.offer.id);
+  }
   /** Distance from the hero to the edge of something. */
   private gap(plant: Plant): number {
     return distance(plant, this.hero.position) - plant.r;
@@ -1502,7 +1505,8 @@ export class HomeSim {
   private offerRod(): Offer | null {
     const { player, fishing } = this;
     const { quests, stock } = player;
-    if (player.rod || !fishing.near || !(quests.reached('string') || stock.count('string'))) return null;
+    const wanted = quests.pinned === 'string' || quests.pinned === 'fish' || stock.count('string') > 0;
+    if (player.rod || !fishing.near || !wanted) return null;
     const ready = stock.has(ROD_COST);
     return { id: 'rod', label: 'Make a rod', cost: ROD_COST, ready, run: () => this.makeRod() };
   }

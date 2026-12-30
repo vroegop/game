@@ -7,16 +7,19 @@ interface CostProps {
   gems?: number;
   /** Nothing has to be paid now, so nothing is short. */
   later?: boolean;
+  /** With words, where there is room for them. */
+  named?: boolean;
 }
 /** A price in pictures and numbers. What the player is short of turns red. */
-export function Cost({ goods = {}, gems = 0, later = false }: CostProps) {
+export function Cost({ goods = {}, gems = 0, later = false, named = false }: CostProps) {
   const stock = useLive((g) => g.player.stock);
   return (
     <span className="cost">
       {entries(goods).map(([good, n]) => (
         <i key={good} className={!later && stock.count(good) < n ? 'short' : ''}>
-          <Picture id={good} label={GOODS[good].name} />
+          <Picture id={good} label={named ? '' : GOODS[good].name} />
           {n}
+          {named && ` ${GOODS[good].name.toLowerCase()}`}
         </i>
       ))}
       {gems > 0 && (

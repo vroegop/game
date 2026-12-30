@@ -160,7 +160,7 @@ export const QUESTS = {
     after: 'chest',
     icon: 'bed',
     text: 'Sleep in your bed',
-    hint: 'From now on you get slower when you are tired',
+    hint: 'Stand beside it and tap Sleep',
     deed: 'sleep',
   },
 

@@ -23,31 +23,21 @@
 }
 .quest__text {
   display: grid;
-  gap: 1px;
   align-content: center;
   min-height: 40px;
   margin-left: -24px;
-  padding: 6px 13px 6px 32px;
+  padding: 5px 13px 5px 32px;
   border-radius: 0 20px 20px 0;
   background: var(--glass);
   font-size: 15px;
   line-height: 1.15;
-  clip-path: inset(0 100% 0 0 round 20px);
-  opacity: 0;
-  transition:
-    clip-path 0.4s cubic-bezier(0.3, 0, 0.1, 1),
-    opacity 0.25s;
 }
 .quest__text b {
   text-wrap: balance;
 }
 .quest__text small {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--gold);
-}
-.quest--open .quest__text {
-  clip-path: inset(0 0 0 0 round 20px);
-  opacity: 1;
 }
 .quest--done .ring__part {
   stroke: var(--mint);
@@ -58,6 +48,40 @@
   inset: 0;
   border-radius: 50%;
   animation: halo 0.7s 0.15s ease-out both;
+}
+
+/* What to do now, beside the day and under the goal. */
+.next-step {
+  position: absolute;
+  top: calc(var(--top) + 54px);
+  left: calc(var(--side) + 54px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 2 * var(--side) - 54px - 76px);
+  min-height: 34px;
+  margin: 0;
+  padding: 4px 13px;
+  border-radius: 17px;
+  background: var(--glass);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.15;
+  animation: slide 0.35s var(--bounce);
+}
+.next-step .cost {
+  gap: 9px;
+  font-size: 14px;
+}
+.next-step .cost i {
+  white-space: pre;
+}
+.next-step .cost img {
+  width: 25px;
+  height: 25px;
+  padding: 2px;
+  border-radius: 50%;
+  background: var(--plate);
 }
 
 /* The day, under the goal: a ring that empties, and turns orange in the evening. */

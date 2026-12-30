@@ -51,6 +51,10 @@ describe('the rod', () => {
     for (const id of LANDMARK_IDS)
       expect(strings().some((at) => distance(at, LANDMARK_SPOTS[id]) < 13)).toBe(true);
     toWater();
+    // Only someone who is after fish sees what a rod takes.
+    expect(home.offer).toBeNull();
+    player.pin('string');
+    run(0.1);
     expect(home.offer).toMatchObject({ id: 'rod', ready: false });
 
     home.hero.place(strings()[1]!);
