@@ -1,7 +1,7 @@
 import { fishInfo, FISHING, RARITIES, SEA_LEVEL, type FishId } from '../data';
 import { distance, type Vec2 } from '../math';
 import { Rng } from '../rng';
-import { challengeOf, gemsFished, pickFish, richness, sizeOf } from '../rules/fishing';
+import { challengeOf, chancesOf, gemsFished, pickFish, richness, sizeOf } from '../rules/fishing';
 import { levelOf } from '../rules/skills';
 import type { HomeSim, Offer } from './home';
 import { CAMP, HOME_RIVER } from './island';
@@ -33,7 +33,7 @@ export class Fishing {
   readonly spots: FishingSpot[];
   /** What the line does. Null when it is not in the water. */
   phase: 'cast' | 'ring' | 'lost' | 'reel' | null = null;
-  /** The kind on the line. */
+  /** The kind on the line. The player sees it when it is caught. */
   fish: FishId = 'perch';
   /** Seconds that the ring takes, and seconds at its end in which a pull is perfect. */
   ring = 1;
@@ -45,6 +45,11 @@ export class Fishing {
   /** Null at sea, where fish never run out. */
   private spot: FishingSpot | null = null;
   private rich = 0;
+  /**
+   * What decides the next fish at every spot, and at sea. It stays until that fish is caught or has eaten the
+   * bait, so pulling early or casting again is no way to skip the common ones.
+   */
+  private readonly luck = new Map<number, number>();
   private warned = false;
   private readonly home: HomeSim;
 
@@ -107,21 +112,16 @@ export class Fishing {
     const label = `Fish here at fishing level ${SEA_LEVEL}`;
     return { id: 'cast', label, ready: false, run: () => undefined };
   }
-  /** Says what swims here, so the player can choose whether to try. */
+  /** Shows what may bite here. Which one it is stays a surprise. */
   private castOffer(spot: FishingSpot | null): Offer {
     const { player, hero } = this.home;
     const rich = richness(distance(spot ?? hero.position, CAMP));
-    // The same fish until something is caught, so looking again or closing the game brings no other.
-    const place = spot ? this.spots.indexOf(spot) : PLACES.length;
-    const rng = new Rng(player.xp.fishing * 7919 + player.energy.nights * 104729 + place);
-    const fish = pickFish(spot ? 'river' : 'sea', rich, rng);
-    const { window } = challengeOf(fish, rich, this.level);
     return {
       id: 'cast',
-      label: `Cast for ${fishInfo(fish).name.toLowerCase()}`,
-      fish: { id: fish, window },
+      label: 'Cast',
+      fishes: chancesOf(spot ? 'river' : 'sea', rich),
       ready: !player.stock.isFull('fish'),
-      run: () => this.cast(spot, fish, rich),
+      run: () => this.cast(spot, rich),
     };
   }
 
@@ -144,7 +144,9 @@ export class Fishing {
       this.home.hero.move('fishStruggle', 1.6);
       this.home.events.emit('fishBites', { at: this.float });
     }
-    if (this.left <= 0) this.lose(false);
+    if (this.left > 0) return;
+    this.nextFish();
+    this.lose(false);
   }
   /** The player pulls. Only a perfect pull catches something. */
   pull(): void {
@@ -168,9 +170,9 @@ export class Fishing {
     events.emit('fishGone', { at: this.float, early });
   }
 
-  private cast(spot: FishingSpot | null, fish: FishId, rich: number): void {
+  private cast(spot: FishingSpot | null, rich: number): void {
     const { hero, rng, events } = this.home;
-    Object.assign(this, { spot, fish, rich, phase: 'cast' });
+    Object.assign(this, { spot, rich, phase: 'cast' });
     this.home.holding = 'rod';
     const { position, heading } = hero;
     if (spot) {
@@ -191,7 +193,18 @@ export class Fishing {
     });
     events.emit('changed', undefined);
   }
+  /** Where the hero fishes: a spot, or the sea after the last one. */
+  private get place(): number {
+    return this.spot ? this.spots.indexOf(this.spot) : this.spots.length;
+  }
+  /** Another fish comes to the bait. */
+  private nextFish(): void {
+    this.luck.delete(this.place);
+  }
   private startRing(): void {
+    const luck = this.luck.get(this.place) ?? this.home.rng.int(0, 0xffffffff);
+    this.luck.set(this.place, luck);
+    this.fish = pickFish(this.spot ? 'river' : 'sea', this.rich, new Rng(luck));
     const { ring, window } = challengeOf(this.fish, this.rich, this.level);
     Object.assign(this, { phase: 'ring', ring, window, left: ring, warned: false });
     this.home.hero.move('fishIdle');
@@ -201,6 +214,7 @@ export class Fishing {
     const { player, events, hero, rng } = this.home;
     const { spot, fish, rich, float: at } = this;
     if (spot) spot.fish -= 1;
+    this.nextFish();
     const { gives, xp } = RARITIES[fishInfo(fish).rarity];
     const left = spot?.fish ?? Infinity;
     const gems = gemsFished(rich, rng);

@@ -67,7 +67,7 @@ const SHOTS: Record<string, Shot> = {
       g.home.hero.place({ x: spot!.x + 0.3, z: spot!.z - spot!.half - 0.9 });
     },
     then: async (page) => {
-      await page.getByRole('button', { name: /^Cast for/ }).tap({ force: true, timeout: 30_000 });
+      await page.getByRole('button', { name: /^Cast/ }).tap({ force: true, timeout: 30_000 });
       await page.waitForFunction(
         () => (window as unknown as { __game: Game }).__game.home.fishing.phase === 'ring',
         null,
