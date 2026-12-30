@@ -279,6 +279,16 @@ describe('game save', () => {
     expect(seen.filter(Boolean)).toHaveLength(1);
   });
 
+  it('keeps everything of version 16, and has room for the best tools and new walls', () => {
+    const old = defaultSave();
+    Object.assign(old.player.gear, { axe: 3, armor: 3 });
+    old.player.xp.mining = 900;
+    expect(fromVersion(16, structuredClone(old))).toEqual(old);
+    Object.assign(old.player.gear, { axe: 5, armor: 4 });
+    old.player.stock.chest = { gold: 3, crystal: 2 };
+    old.home.pieces = [{ id: 'wallIce', key: 'e1,0', x: 1, z: 0, turn: 0 }];
+    expect(parseSave(old)).toEqual(old);
+  });
   it('starts a fresh, shorter day in saves of version 15', () => {
     const { player, home, settings } = defaultSave();
     const old = { settings, home, player: { ...player, energy: { left: 700, nights: 4, meals: 2 } } };

@@ -1,5 +1,5 @@
 import type { PictureId } from '../../assets/pictures';
-import { entries, LANDMARKS, SMELT } from '../../core/data';
+import { entries, LANDMARKS, ORE_IDS, SMELT } from '../../core/data';
 import type { Helper } from '../../core/home/helpers';
 import type { Piece } from '../../core/home/pieces';
 import { distance } from '../../core/math';
@@ -152,9 +152,9 @@ function RepairPrice() {
 
 /** Beside an empty furnace: what it wants to have. */
 function FurnaceNeed() {
-  const ore = useLive(({ home, player: { stock, gear } }) => {
+  const ore = useLive(({ home, player: { stock } }) => {
     if (!home.hungryFurnace) return null;
-    return gear.pick > 1 && stock.count('ore') < 2 && stock.count('iron') ? 'iron' : 'ore';
+    return ORE_IDS.find((id) => stock.count(id) > 1) ?? ORE_IDS.find((id) => stock.count(id)) ?? 'ore';
   });
   return (
     <div ref={overlay.ref('furnace-need')} className="sign" hidden={!ore}>

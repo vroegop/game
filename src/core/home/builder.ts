@@ -1,4 +1,4 @@
-import { entries, GOODS, pieceInfo, PIECES, type PieceId } from '../data';
+import { entries, GOODS, pieceInfo, PIECES, restyles, type PieceId } from '../data';
 import { clamp, distance, type Vec2 } from '../math';
 import { follow, snap, swing, type Spot } from '../rules/grid';
 import type { Camp } from './camps';
@@ -11,6 +11,9 @@ const FIELD = 27;
 export type Footing = 'free' | 'taken' | 'blocked' | 'outside';
 /** Someone this far from the ground of a camp probably wants to start a new one. */
 const IN_THE_WILD = 6;
+
+/** How far the ghost jumps to the next part of a house that gets another style. */
+const REPAINT_REACH = 7;
 
 /** Building one of these ends build mode, because there is something to do with it now. */
 const STATIONS: readonly PieceId[] = ['chest', 'furnace', 'anvil', 'bed'];
@@ -85,7 +88,7 @@ export class Builder {
     if (!fits) return 'free';
     const at = snap(onSides ? 'edge' : kind, x, z, onSides && oddZ ? 1 : 0);
     const same = home.pieces.at(at.key);
-    if (same) return same === moving ? 'free' : 'taken';
+    if (same) return same === moving || (!moving && restyles(id, same.id)) ? 'free' : 'taken';
     if (!home.camps.allows(id, at)) return 'outside';
     const problem = kind === 'plan' ? home.problemOnSite('wall', at) : home.problemWith(id, at, moving);
     return problem ? 'blocked' : 'free';
@@ -143,7 +146,8 @@ export class Builder {
   }
   tap(at: Vec2): void {
     const hit = this.pieceAt(at);
-    if (hit && hit !== this.moving) return this.grab(hit);
+    if (hit && !this.moving && restyles(this.id, hit.id)) this.turn = hit.turn;
+    else if (hit && hit !== this.moving) return this.grab(hit);
     this.loose.x = at.x;
     this.loose.z = at.z;
     this.aim();
@@ -180,7 +184,9 @@ export class Builder {
       this.id = 'wall';
       return this.close();
     }
+    const old = home.replaces(this.id, spot);
     if (!home.build(this.id, spot)) return;
+    if (old && this.aimAtOld(spot)) return;
     if (STATIONS.includes(this.id)) return this.close();
     // A house comes next.
     if (this.id === 'campfire') return this.choose('wall');
@@ -220,7 +226,8 @@ export class Builder {
   /** The stock changed or something was built: look again whether this piece can go here. */
   check(): void {
     const { stock } = this.home.player;
-    this.problem = this.home.problemWith(this.id, this.spot, this.moving);
+    this.problem =
+      (!this.moving && this.home.lockOn(this.id)) || this.home.problemWith(this.id, this.spot, this.moving);
     this.shortage = '';
     if (!this.moving) {
       const [short] = entries(stock.missing(pieceInfo(this.id).cost));
@@ -255,6 +262,20 @@ export class Builder {
     this.check();
   }
 
+  /** After one part of a house in a new style comes the next one that is still in another. */
+  private aimAtOld(from: Vec2): boolean {
+    let next: Piece | null = null;
+    for (const p of this.home.pieces.list) {
+      if (!restyles(this.id, p.id) || distance(p, from) > REPAINT_REACH) continue;
+      if (!next || distance(p, from) < distance(next, from)) next = p;
+    }
+    if (!next) return false;
+    this.turn = next.turn;
+    this.loose.x = next.x;
+    this.loose.z = next.z;
+    this.reset();
+    return true;
+  }
   /** What was built under a finger. Furniture goes before walls, and walls before floors. */
   private pieceAt(at: Vec2): Piece | null {
     let best: Piece | null = null;

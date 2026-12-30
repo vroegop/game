@@ -11,8 +11,10 @@ import {
   REGIONS,
   ENERGY,
   MEALS,
+  regionInfo,
   SKILLS,
   TIERS,
+  unlocksOf,
   FORGE,
   type GearId,
   type Goods,
@@ -23,12 +25,15 @@ import {
 import type { Emitter } from '../core/events';
 import type { GameEvents, HintId } from '../core/gameEvents';
 import type { WhyNot } from '../core/home/helpers';
+import { outerAt } from '../core/home/sea';
 import { awakeWith } from '../core/rules/energy';
 import { isBossWave, givesBoost, stageOf } from '../core/rules/waves';
 import { audio, type SoundCue } from '../platform/audio';
 import { haptic, type HapticCue } from '../platform/haptics';
+import { gearName, gearPicture } from './names';
 import { cheer, got, note, say } from './messages';
 import { useGame } from './store';
+import { unlockName, unlockPicture } from './unlocks';
 
 /** What the player hears and feels. Most events need no more than this. */
 const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> = {
@@ -74,14 +79,15 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   foeWarns: ['warn'],
   gemPicked: ['gem', 'light'],
   heroHurt: ['hurt', 'heavy'],
+  blowGuarded: ['forge', 'medium'],
 };
+const aTool = (gear: GearId, tier: Tier) =>
+  `${TIERS[tier] === 'Iron' ? 'an' : 'a'} ${gearName(gear, tier).toLowerCase()}`;
 const HINTS: Record<HintId, (tier: Tier) => [string, string]> = {
   'needs-axe': () => ['You need something sharp', 'Look for flint by the river'],
   'needs-pickaxe': () => ['You need a pickaxe', 'Flint from the river and two wood make one'],
-  'needs-better-pickaxe': (tier) => [
-    `You need ${tier === 3 ? 'an' : 'a'} ${TIERS[tier].toLowerCase()} pickaxe`,
-    'Forge one at the anvil',
-  ],
+  'needs-better-pickaxe': (tier) => [`You need ${aTool('pick', tier)}`, 'Forge one at the anvil'],
+  'needs-better-axe': (tier) => [`You need ${aTool('axe', tier)}`, 'Forge one at the anvil'],
 };
 
 const IDLE: Record<WhyNot, [string, PictureId]> = {
@@ -106,8 +112,6 @@ export function listOf(goods: Goods): string {
   return parts.length ? `${parts.join(', ')} and ${last}` : last;
 }
 
-export const gearPicture = (gear: GearId, tier: Tier): PictureId =>
-  gear === 'armor' ? 'armor3' : `${gear}${tier || 1}`;
 export function skillPicture(skill: SkillId): PictureId {
   const { gear } = useGame.getState().game.player;
   switch (skill) {
@@ -124,12 +128,11 @@ export function skillPicture(skill: SkillId): PictureId {
     case 'cooking':
       return 'grilled';
     case 'combat':
-      return gear.sword === 3 ? 'sword3' : 'sword2';
+      return gearPicture('sword', Math.max(2, gear.sword) as Tier);
   }
 }
 export const percent = (part: number) => `${Math.round(part * 100)}%`;
 export const looseName = (what: LooseId) => (what === 'seed' ? 'Seed' : GOODS[what].name);
-export const gearName = (gear: GearId, tier: Tier) => `${TIERS[tier]} ${FORGE[gear].name}`;
 
 /** Events of the simulation in; sound, vibration and messages out. */
 export function connectFeedback(events: Emitter<GameEvents>): void {
@@ -166,10 +169,16 @@ function connectHome(events: Emitter<GameEvents>): void {
     });
   });
   events.on('hint', ({ id, tier }) => say(...HINTS[id](tier)));
-  events.on('levelUp', ({ skill, level }) => {
+  events.on('levelUp', ({ skill, level, before }) => {
     const { trip } = useGame.getState().game;
-    if (!trip) return note(skillPicture(skill), `${SKILLS[skill].name} level ${level}`);
-    say(`${SKILLS[skill].name} level ${level}`, 'You hit 10% harder', { picture: skillPicture(skill) });
+    const title = `${SKILLS[skill].name} level ${level}`;
+    const opens = unlocksOf(skill).filter((unlock) => unlock.level > before && unlock.level <= level);
+    const [first] = opens;
+    if (first) {
+      const names = opens.map(unlockName).join(' and ');
+      say(title, trip ? `Next time: ${names}` : `Opens: ${names}`, { picture: unlockPicture(first) });
+    } else if (trip) say(title, 'You hit 10% harder', { picture: skillPicture(skill) });
+    else note(skillPicture(skill), title);
   });
 
   events.on('toolMade', ({ gear, tier }) =>
@@ -270,7 +279,9 @@ function connectHome(events: Emitter<GameEvents>): void {
       proud(
         'map',
         name,
-        isIslet(id) ? 'Fresh rocks, and nobody else around' : 'A whole new land. You can build here too',
+        isIslet(id)
+          ? 'Fresh rocks, and nobody else around'
+          : `Only here you find ${GOODS[regionInfo(id).tide!.good].name.toLowerCase()}. You can build here too`,
       );
     else say(name, '', { picture: 'map' });
   });
@@ -310,11 +321,13 @@ function connectHome(events: Emitter<GameEvents>): void {
     say(`Comfort ${comfort}`, `You stay awake for ${duration(awakeWith(comfort))}`, { picture: 'house' });
   });
   events.on('morning', ({ day, brought, washedUp, comfort, tide, ore }) => {
+    const abroad = !!outerAt(useGame.getState().game.home.hero.position);
     const news = [
       tide[0] && `The tide brought new rocks to ${ISLETS[tide[0]].name}.`,
       ore && `The mine sent ${ore} pieces of ore.`,
       entries(brought).length > 0 && `Your helpers brought ${listOf(brought)}.`,
-      washedUp && 'The river left something on its banks.',
+      washedUp > 0 &&
+        (abroad ? 'The sea left something on the beach.' : 'The river left something on its banks.'),
       day > 1 && !comfort && 'Furniture in your house makes your days longer.',
     ].filter(Boolean);
     cheer('bed', `Day ${day}`, news.slice(0, 2).join(' ') || 'You feel fresh again');

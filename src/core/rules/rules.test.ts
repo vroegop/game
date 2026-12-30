@@ -102,7 +102,7 @@ describe('waves', () => {
   it('offers three different boosts and no single-use boost twice', () => {
     const rng = new Rng(2);
     for (let i = 0; i < 50; i++) {
-      const offer = offerBoosts(rng, ['wave', 'reach', 'calm']);
+      const offer = offerBoosts(rng, ['wave', 'reach', 'calm'], 1);
       expect(new Set(offer).size).toBe(3);
       expect(offer).not.toContain('wave');
       for (const id of offer) expect(BOOST_IDS).toContain(id);

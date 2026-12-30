@@ -1,11 +1,13 @@
 import * as z from 'zod/mini';
 import {
+  BEST_TIER,
   DUTY_IDS,
   HELPER_IDS,
   GOOD_IDS,
   BOAT_IDS,
   LANDMARK_IDS,
   MEAL_IDS,
+  ORE_IDS,
   OUTER_IDS,
   PIECE_IDS,
   QUEST_IDS,
@@ -31,12 +33,12 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 17;
+export const SAVE_VERSION = 18;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
 const place = z.number().check(z.gte(-900), z.lte(900));
-const tier = z.int().check(z.gte(0), z.lte(3)) as unknown as z.ZodMiniType<Tier>;
+const tier = z.int().check(z.gte(0), z.lte(BEST_TIER)) as unknown as z.ZodMiniType<Tier>;
 const good = z.enum(GOOD_IDS as [GoodId, ...GoodId[]]);
 const goods = z.partialRecord(good, count) as z.ZodMiniType<Goods>;
 const helper = z.enum(HELPER_IDS as [HelperId, ...HelperId[]]);
@@ -95,9 +97,7 @@ const home = z.object({
       z: place,
       turn: count,
       owner: z.optional(count),
-      furnace: z.optional(
-        z.object({ queue: z.array(z.enum(['ore', 'iron'])), left: amount, out: z.array(good) }),
-      ),
+      furnace: z.optional(z.object({ queue: z.array(z.enum(ORE_IDS)), left: amount, out: z.array(good) })),
     }),
   ),
   plan: z.nullable(z.object({ x: place, z: place, turn: count })),
@@ -196,7 +196,9 @@ export const migrations: Migrations = {
     shorterDays(save as unknown as SaveV15);
     return save;
   }),
-  16: forGames((save) => {
+  // Version 17 knows more goods, tools and things to build. What skills open follows from the XP.
+  16: (data) => data,
+  17: forGames((save) => {
     Object.assign(save.home, { plan: null });
     return save;
   }),

@@ -1,4 +1,5 @@
-import type { TreeKind } from './gathering';
+import type { RockKind, TreeKind } from './gathering';
+import type { GoodId } from './goods';
 import type { IsleId } from './sailing';
 
 /** A part of a region: its middle, and how far it pulls. A place belongs to the part that pulls hardest. */
@@ -28,6 +29,10 @@ interface RegionInfo {
   heart?: Growth & { parts: readonly RegionPart[] };
   /** The rest of the land. New things can be added at the end without a migration. */
   wide?: Growth & { parts: readonly RegionPart[] };
+  /** Rocks that hold something else here. They keep their number and place, so saves stay right. */
+  turns?: Partial<Record<RockKind, RockKind>>;
+  /** What the sea leaves on this shore in the morning, once the player knows it. */
+  tide?: { good: GoodId; n: number };
 }
 
 /** "Up" on the screen and on the map is -x and -z. */
@@ -155,6 +160,8 @@ export const REGIONS = {
     name: 'The Golden Coast',
     isle: 'golden',
     trees: ['palm'],
+    turns: { ore: 'gold' },
+    tide: { good: 'gold', n: 3 },
     wide: {
       parts: [[-165, 290, 85]],
       groves: 22,
@@ -170,6 +177,8 @@ export const REGIONS = {
     name: 'Frostfell',
     isle: 'frost',
     trees: ['snowPine', 'snowPine', 'snowCone'],
+    turns: { iron: 'crystal' },
+    tide: { good: 'crystal', n: 2 },
     wide: {
       parts: [[-270, -285, 92]],
       groves: 32,
@@ -185,6 +194,7 @@ export const REGIONS = {
     name: 'Blossom Isle',
     isle: 'blossom',
     trees: ['blossomRound', 'blossomBlock', 'blossomRound'],
+    tide: { good: 'blossom', n: 3 },
     wide: {
       parts: [[300, 300, 80]],
       groves: 30,

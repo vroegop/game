@@ -1,4 +1,4 @@
-import { CELL } from '../data';
+import { CELL, roleOf } from '../data';
 import type { Vec2 } from '../math';
 import { DOOR_HALF, WALL_GAP, type Placed } from './grid';
 
@@ -57,7 +57,7 @@ export class Ground {
         const dz = Math.abs(j * STEP - w.z);
         const [along, off] = w.turn ? [dz, dx] : [dx, dz];
         if (along > CELL / 2 + radius * 0.6 || off >= radius + WALL_GAP - 1e-6) return;
-        if (w.id !== 'door' || along >= DOOR_HALF) this.mark(i, j, Infinity);
+        if (roleOf(w.id) !== 'door' || along >= DOOR_HALF) this.mark(i, j, Infinity);
       });
     }
   }

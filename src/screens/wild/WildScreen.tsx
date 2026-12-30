@@ -3,7 +3,7 @@ import { controls } from '../../app/controls';
 import { useLive } from '../../app/live';
 import { overlay, THREATS } from '../../app/overlay';
 import { useGame } from '../../app/store';
-import { gearPicture } from '../../app/feedback';
+import { gearPicture } from '../../app/names';
 import type { WildSim } from '../../core/wild/wild';
 import { useGestures } from '../../platform/useGestures';
 import { Button } from '../../ui/Button';

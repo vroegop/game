@@ -5,6 +5,7 @@ import {
   SKILL_IDS,
   SPEED_PER_LEVEL,
   SWORD_POWER,
+  type Needs,
   type SkillId,
   type Tier,
 } from '../data';
@@ -32,6 +33,9 @@ export function levelOf(xp: number): { level: number; progress: number } {
   return { level, progress: xp / need };
 }
 
+/** Whether skills are good enough for something. */
+export const meets = (xp: Xp, needs?: Needs) => !needs || levelOf(xp[needs.skill]).level >= needs.level;
+
 export const workSpeed = (xp: number) => 1 + (levelOf(xp).level - 1) * SPEED_PER_LEVEL;
 
 /** Levels gained in all skills together. */
@@ -39,7 +43,7 @@ export const levelsGained = (xp: Xp) => SKILL_IDS.reduce((sum, id) => sum + leve
 
 export function maxHearts(combatXp: number, armor: Tier): number {
   const grown = HEARTS.base + Math.floor((levelOf(combatXp).level - 1) / HEARTS.everyLevels);
-  return Math.min(HEARTS.most, grown) + (armor ? HEARTS.armor : 0);
+  return Math.min(HEARTS.most, grown) + HEARTS.armor[armor];
 }
 
 export const strikePower = (combatXp: number, sword: Tier) =>

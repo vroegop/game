@@ -78,6 +78,11 @@ export class Pieces {
     Object.assign(piece, { x: to.x, z: to.z, turn: to.turn, key: to.key });
     return this.refresh();
   }
+  /** The same part of the house, made of something else. */
+  restyle(piece: Piece, id: PieceId): void {
+    piece.id = id;
+    this.refresh();
+  }
   remove(piece: Piece): void {
     this.list.splice(this.list.indexOf(piece), 1);
     this.refresh();

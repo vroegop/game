@@ -4,7 +4,8 @@ import { Rng } from '../../core/rng';
 import { bake, build, type Part } from '../engine/geometry';
 import { tint, type Models } from '../engine/models';
 import { palette } from '../palette';
-import { fish, grilledFish } from './food';
+import { crystal, crystalRock } from './crystal';
+import { blossomRoast, fish, fishPlatter, grilledFish } from './food';
 import { timber } from './timber';
 
 /** A piece of goods as it lies on the ground. */
@@ -24,6 +25,18 @@ export function goods(models: Models, what: LooseId): Group {
       return models.make('bar');
     case 'ironbar':
       return tint(models.make('bar'), palette.ironBarTint, true);
+    case 'blossom':
+      return tint(models.make('woodLog', 0.62), palette.blossomLogTint);
+    case 'gold':
+      return models.make('goldNugget', 1.1);
+    case 'goldbar':
+      return models.make('goldBar');
+    case 'crystal':
+      return crystal();
+    case 'platter':
+      return fishPlatter();
+    case 'roast':
+      return blossomRoast();
     case 'fish':
       return fish();
     case 'grilled':
@@ -72,20 +85,26 @@ export function rock(models: Models, kind: RockKind): RockLook {
   rocks.set(kind, look);
   return look;
 }
+const ORES = {
+  ore: { nugget: 'copperNugget', seed: 9, tint: null, rock: null },
+  iron: { nugget: 'ironNugget', seed: 4, tint: palette.ironNuggetTint, rock: palette.ironRockTint },
+  gold: { nugget: 'goldNugget', seed: 13, tint: palette.goldNuggetTint, rock: palette.goldRockTint },
+} as const;
 /** Ore rocks are a KayKit rock with nuggets sticking out. */
 function makeRock(models: Models, kind: RockKind): RockLook {
   if (kind === 'stone') return { parts: models.parts('rockStack'), size: 0.55 };
-  const iron = kind === 'iron';
+  if (kind === 'crystal') return { parts: bake(new Group().add(crystalRock(models))), size: 0.82 };
+  const ore = ORES[kind];
   const group = new Group();
   const body = models.make('rockRound');
   body.position.y = 0.75;
-  group.add(iron ? tint(body, palette.ironRockTint) : body);
-  const rng = new Rng(iron ? 4 : 9);
+  group.add(ore.rock ? tint(body, ore.rock) : body);
+  const rng = new Rng(ore.seed);
   for (const at of NUGGETS) {
-    const nugget = models.make(iron ? 'ironNugget' : 'copperNugget', 1.3 + rng.next() * 0.5);
+    const nugget = models.make(ore.nugget, 1.3 + rng.next() * 0.5);
     nugget.position.set(...at);
     nugget.rotation.set(rng.next() * 3, rng.next() * 3, rng.next() * 3);
-    group.add(iron ? tint(nugget, palette.ironNuggetTint) : nugget);
+    group.add(ore.tint ? tint(nugget, ore.tint) : nugget);
   }
   group.scale.setScalar(0.82);
   return { parts: bake(new Group().add(group)), size: 1 };

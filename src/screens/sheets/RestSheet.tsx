@@ -1,9 +1,10 @@
 import { duration, percent } from '../../app/feedback';
 import { useLive } from '../../app/live';
 import { useGame } from '../../app/store';
-import { ENERGY, FURNITURE, pieceInfo, type PieceId } from '../../core/data';
+import { ENERGY, FURNITURE, pieceInfo, SKILLS, type PieceId } from '../../core/data';
 import { awakeWith } from '../../core/rules/energy';
 import { Icon } from '../../ui/Icon';
+import { Lock } from '../../ui/Lock';
 import { Picture } from '../../ui/Picture';
 import { Sheet } from '../../ui/Sheet';
 import type { SheetProps } from './SheetLayer';
@@ -47,15 +48,17 @@ function adviceFor(slows: boolean, left: number): string {
 }
 
 function Kind({ id, has }: { id: PieceId; has: boolean }) {
-  const { name, comfort } = pieceInfo(id);
+  const { name, comfort, needs } = pieceInfo(id);
+  const isOpen = useLive((g) => g.player.meets(needs));
   return (
     <div
       className={`kind ${has ? 'kind--has' : ''}`}
       role="img"
-      aria-label={`${name}, ${has ? 'in your house' : `gives ${comfort} comfort`}`}
+      aria-label={`${name}, ${has ? 'in your house' : `gives ${comfort} comfort${isOpen ? '' : `, opens at ${SKILLS[needs!.skill].name.toLowerCase()} level ${needs!.level}`}`}`}
     >
       <Picture id={id} />
       <b>{name}</b>
+      {!isOpen && <Lock {...needs!} />}
       <i>{has ? <Icon name="check" /> : `+${comfort}`}</i>
     </div>
   );

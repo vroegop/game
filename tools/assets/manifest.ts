@@ -13,12 +13,14 @@ const RESOURCES = 'KayKit Resource Bits 1.0/Assets/gltf';
 const RESTAURANT = 'KayKit Restaurant Bits 1.0/Assets/gltf';
 const WITCH = 'KayKit Mystery Monthly Series 5 (1.1)/5 - November 2024 - Witch/assets/gltf';
 const TOOLS = 'KayKit RPG Tools Bits 1.0/Assets/gltf';
+const PALADIN = 'KayKit Mystery Monthly Series 4 (1.1)/10 - April 2024 - Paladin/characters/gltf';
 const FARMERS = 'KayKit Mystery Monthly Series 6 (1.1)/12 - June 2026 - Farmers/characters';
 
 /** Skinned characters. One file each, merged to one draw call per material. */
 export const characters = {
   barbarian: 'KayKit Adventurers 2.0/Characters/gltf/Barbarian.glb',
   knight: 'KayKit Adventurers 2.0/Characters/gltf/Knight.glb',
+  paladin: `${PALADIN}/Paladin_with_Helmet.glb`,
   farmerA: `${FARMERS}/Farmer_A.glb`,
   farmerB: `${FARMERS}/Farmer_B.glb`,
   skeletonMinion: 'KayKit Skeletons 1.1/characters/gltf/Skeleton_Minion.glb',
@@ -96,6 +98,9 @@ export const kits = {
     copperNugget: `${RESOURCES}/Copper_Nugget_Large.gltf`,
     ironNugget: `${RESOURCES}/Iron_Nugget_Large.gltf`,
     bar: `${RESOURCES}/Copper_Bar.gltf`,
+    goldNugget: `${RESOURCES}/Gold_Nugget_Large.gltf`,
+    goldBar: `${RESOURCES}/Gold_Bar.gltf`,
+    gemPile: `${RESOURCES}/Gems_Pile_Large.gltf`,
     gem: `${RESOURCES}/Gem_Large.gltf`,
 
     stew: `${RESTAURANT}/food_stew.gltf`,
@@ -116,6 +121,17 @@ export const kits = {
     plant: `${FURNITURE}/cactus_medium_A.gltf`,
     armchair: `${FURNITURE}/armchair_pillows.gltf`,
     cabinet: `${FURNITURE}/cabinet_medium_decorated.gltf`,
+    candles: `${DUNGEON}/table_small_decorated_C.gltf`,
+    logStack: `${RESOURCES}/Wood_Log_Stack.gltf`,
+    fishBarrel: `${RESOURCES}/Food_Barrel_Fish.gltf`,
+    grindstone: `${TOOLS}/grindstone.gltf`,
+    crates: `${DUNGEON}/crates_stacked.gltf`,
+    trophy: `${DUNGEON}/banner_shield_red.gltf`,
+    couch: `${FURNITURE}/couch_pillows.gltf`,
+    lamp: `${FURNITURE}/lamp_standing.gltf`,
+    idol: 'KayKit Mixed Bag 1/Assets/gltf/idol_A.gltf',
+    bonsai: 'KayKit Mixed Bag 2/Assets/gltf/bonsai_B.gltf',
+    treasure: `${DUNGEON}/table_small_decorated_B.gltf`,
     woodstove: 'KayKit Mixed Bag 1/Assets/gltf/woodstove.gltf',
     anvil: `${TOOLS}/anvil.gltf`,
     lantern: `${HALLOWEEN}/post_lantern.gltf`,
@@ -133,6 +149,7 @@ export const kits = {
     battleAxe: `${WEAPONS}/axe_B.gltf`,
     sword: `${WEAPONS}/sword_A.gltf`,
     sabre: `${WEAPONS}/sword_C.gltf`,
+    iceSword: `${WEAPONS}/sword_G.gltf`,
     shieldRound: `${WEAPONS}/shield_A.gltf`,
     shieldLong: `${WEAPONS}/shield_B.gltf`,
 
@@ -163,6 +180,13 @@ export const simplified: Record<string, number> = {
   hillSmall: 0.5,
   hillSquare: 0.4,
   hillLong: 0.4,
+  logStack: 0.3,
+  fishBarrel: 0.5,
+  crates: 0.7,
+  bonsai: 0.4,
+  treasure: 0.6,
+  grindstone: 0.7,
+  iceSword: 0.6,
   mill: 0.6,
   ship: 0.6,
 };

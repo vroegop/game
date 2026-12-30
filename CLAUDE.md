@@ -40,6 +40,10 @@ new things that repeat the flag that fits.
   With a `comfort` number it is furniture.
 - **Where something may be built:** `core/home/camps.ts` for campfires, `problemOnSite` in `core/home/home.ts` for the ground.
   Build mode colors the ground with the same rules (`Builder.footing`).
+- **Something that a skill opens:** put the level on the thing itself (`needs` on a piece, `level` on a tier, meal or boost).
+  `core/data/unlocks.ts` collects them for the skill list and the messages.
+- **A style for houses:** `STYLES` and three pieces with a `role` and `style` in `core/data/building.ts`, their look in
+  `render/craft/styles.ts`, colors in `palette.styles`. Compare parts of a house by `roleOf`, never by id.
 - **A material:** `core/data/goods.ts`, then how it lies on the ground in `render/craft/goods.ts`, then the pictures.
 - **A landmark:** `core/data/regions.ts`, its repair and gift in `core/data/repairs.ts`, a quest with `found:` and `mend:`
   deeds, and how it looks after every step in `render/craft/ruins.ts`.
@@ -100,6 +104,11 @@ overshoots a little and settles fast.
 | The map is drawn from the living world                  | What was felled, planted, mined and built shows at once, and nothing about the map is saved but the fog.                                                                            |
 | Two heights for the camera, with nothing in between     | A pinch follows the fingers and settles close by or high up. Both can be tuned and kept within the budget, and a button does the same for one hand.                                 |
 | Clouds hide unseen land from above                      | The view from above would give away what the fog on the map still hides.                                                                                                            |
+| What skills open follows from the XP                    | Nothing is saved, so old saves have what they earned and levels can be tuned. What players could already make is never closed.                                                      |
+| Rocks of far islands only change their kind             | Saves count rocks by number. `turns` in `regions.ts` makes gold from copper and crystal from iron, in the same places.                                                              |
+| Island materials come back in two ways                  | A seed grows into a tree of the island, and the sea leaves ore on the beach after a night there. That is a reason to live there.                                                    |
+| A style is a piece of its own, and replaces an old one  | The save needs no new field, and a house changes wall by wall. The roof follows most of the walls.                                                                                  |
+| Everything built shares one `assortment`                | Walls, doorways and floors of all styles have the same painted material, so many houses cost one draw call.                                                                         |
 | Lambert instead of PBR materials                        | KayKit surfaces are matte, so it looks the same and costs less.                                                                                                                     |
 | Resolution adapts to frame time                         | Holds the frame rate on slow phones without a device list.                                                                                                                          |
 | Capacitor Preferences for saves                         | Android may clear WebView storage. A large world will need a file or database behind `KeyValueStorage`.                                                                             |

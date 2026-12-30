@@ -1,4 +1,4 @@
-import { CELL, pieceInfo, type PieceId } from '../data';
+import { CELL, pieceInfo, roleOf, type PieceId } from '../data';
 import { distance, type Vec2 } from '../math';
 import { inRoom, snap, type Placed, type Spot } from '../rules/grid';
 import type { HomeSim } from './home';
@@ -103,7 +103,7 @@ export class HousePlan {
     for (const part of partsOf(at)) {
       const same = pieces.at(part.key);
       // Two houses can share a wall.
-      if (same && (same.id === part.id || same.id === 'door')) continue;
+      if (same && (roleOf(same.id) === part.id || roleOf(same.id) === 'door')) continue;
       const problem = same ? 'Already built here' : camps.problemWith('wall', part, null);
       if (problem) return problem;
       const onSite = home.problemOnSite('wall', part);
@@ -145,7 +145,7 @@ export class HousePlan {
     if (!this.at || kind === 'floor') return '';
     if (kind === 'edge') {
       const part = this.left.find(({ key }) => key === at.key);
-      if (!part || part.id === id || (part.id === 'wall' && id === 'door')) return '';
+      if (!part || roleOf(id) === part.id || (part.id === 'wall' && roleOf(id) === 'door')) return '';
       return part.id === 'door' ? 'The doorway comes here' : 'A wall comes here';
     }
     const { x, z } = this.at;

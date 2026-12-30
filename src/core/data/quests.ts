@@ -15,6 +15,14 @@ export type DeedId =
   | 'forge'
   | 'iron'
   | 'armor'
+  /** The first of each material of the far islands, and the first gear made of it. */
+  | 'blossom'
+  | 'gold'
+  | 'crystal'
+  | 'forge:gold'
+  | 'forge:crystal'
+  /** Gave a wall another style. */
+  | 'restyle'
   | 'seed'
   | 'plant'
   | 'upgrade'
@@ -357,6 +365,60 @@ export const QUESTS = {
     deed: 'sailboat',
     gives: 'The far islands',
   },
+  blossom: {
+    group: 'explore',
+    after: 'sailboat',
+    icon: 'blossom',
+    text: 'Fell a blossom tree',
+    hint: 'On Blossom Isle in the east. It takes an iron axe',
+    deed: 'blossom',
+    gems: 5,
+  },
+  gold: {
+    group: 'explore',
+    after: 'sailboat',
+    icon: 'gold',
+    text: 'Mine gold',
+    hint: 'On the Golden Coast in the south. It takes an iron pickaxe',
+    deed: 'gold',
+    gems: 5,
+  },
+  crystal: {
+    group: 'explore',
+    after: 'gilded',
+    icon: 'crystal',
+    text: 'Break ice crystal',
+    hint: 'In Frostfell, far in the north. It takes a gold pickaxe',
+    deed: 'crystal',
+    gems: 10,
+  },
+  gilded: {
+    group: 'craft',
+    after: 'gold',
+    icon: 'pick4',
+    text: 'Forge something from gold',
+    hint: 'With blossom wood for the handle. Smithing opens it',
+    deed: 'forge:gold',
+    gems: 10,
+  },
+  frosted: {
+    group: 'craft',
+    after: 'crystal',
+    icon: 'sword5',
+    text: 'Forge something from crystal',
+    hint: 'The best there is. Smithing opens it',
+    deed: 'forge:crystal',
+    gems: 20,
+  },
+  restyle: {
+    group: 'home',
+    after: 'furnish',
+    icon: 'wallStone',
+    text: 'Give a wall another style',
+    hint: 'Place a stone wall over an old one, at mining level 8',
+    deed: 'restyle',
+    gems: 5,
+  },
   isles: {
     group: 'explore',
     after: 'sailboat',
@@ -475,6 +537,11 @@ export const QUEST_PATH: readonly QuestId[] = [
   'sail',
   'armor',
   'sailboat',
+  'blossom',
+  'gold',
+  'gilded',
+  'crystal',
+  'frosted',
   'isles',
   'wave5',
   'landmarks',

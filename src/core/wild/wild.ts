@@ -1,9 +1,10 @@
-import { FOES, PERFECT_POWER, RING, STRIKE_REACH, XP, type BoostId } from '../data';
+import { BOOST_POWER, FOES, PERFECT_POWER, RING, STRIKE_REACH, XP, type BoostId } from '../data';
 import type { Emitter } from '../events';
 import type { GameEvents } from '../gameEvents';
 import { angleDelta, distance, headingTo, type Vec2 } from '../math';
 import type { Player } from '../player';
 import type { Rng } from '../rng';
+import { levelOf } from '../rules/skills';
 import {
   arrivalGap,
   bossGems,
@@ -76,6 +77,9 @@ export class WildSim {
   choice: BoostId[] | null = null;
   /** Set when the trip is over. */
   result: TripResult | null = null;
+
+  /** The shield takes the next blow. */
+  guarded = false;
 
   private readonly player: Player;
   private readonly events: Emitter<GameEvents>;
@@ -202,6 +206,7 @@ export class WildSim {
     this.queue = newWave(this.wave, this.rng);
     this.waveSize = this.foesLeft = this.queue.length;
     this.arrival = 0;
+    this.guarded = this.count('guard') > 0;
     this.events.emit('waveStarted', { wave: this.wave });
   }
   private spawn({ kind, gem }: Newcomer): void {
@@ -248,7 +253,7 @@ export class WildSim {
     const { wave } = this;
     this.events.emit('waveBeaten', { wave });
     if (!givesBoost(wave)) return;
-    this.choice = offerBoosts(this.rng, this.boosts);
+    this.choice = offerBoosts(this.rng, this.boosts, levelOf(this.player.xp.combat).level);
     this.events.emit('boostsOffered', { wave });
   }
   takeBoost(id: BoostId): void {
@@ -299,16 +304,19 @@ export class WildSim {
       this.events.emit('perfectStrike', { combo: this.combo });
     }
     const { position } = this.hero;
+    const fury = this.count('fury') * Math.min(this.combo, BOOST_POWER.furyMost) * BOOST_POWER.fury;
+    const power = this.power * (perfect ? PERFECT_POWER * (1 + fury) : 1);
     // A perfect strike goes through everyone within reach.
     for (const foe of [...this.foes]) {
       if (foe.dead || !foe.ready) continue;
       const swept = perfect && distance(foe.body.position, position) < this.reach + 0.3;
-      if (foe === target || swept) this.hit(foe, this.power * (perfect ? PERFECT_POWER : 1), perfect);
+      if (foe === target || swept) this.hit(foe, power, perfect);
     }
     if (perfect && this.count('wave')) this.shockwave();
   }
   private hit(foe: Foe, damage: number, perfect: boolean): void {
     foe.health -= damage;
+    if (this.count('frost')) foe.cold = true;
     this.pushBack(foe, foe.isBoss ? 1.5 : perfect ? 9 : 5);
     this.events.emit('struck', { foe, damage, perfect });
     if (foe.health <= 0) return this.kill(foe);
@@ -332,6 +340,10 @@ export class WildSim {
     const heartsBefore = this.mostHearts;
     this.player.gain('combat', foe.isBoss ? XP.boss : XP.kill);
     if (this.mostHearts > heartsBefore) {
+      this.hearts += 1;
+      this.events.emit('heartGained', undefined);
+    }
+    if (this.count('thief') && this.kills % BOOST_POWER.thief === 0 && this.hearts < this.mostHearts) {
       this.hearts += 1;
       this.events.emit('heartGained', undefined);
     }
@@ -390,7 +402,8 @@ export class WildSim {
     if (foe.wait > 0 || this.result) return body.move('skeletonIdle');
     const d = distance(body.position, hero);
     if (d > info.reach * (foe.isBoss ? 0.72 : 0.9)) {
-      body.advance(foe.speed * dt * (d > 7 ? 1.35 : 1));
+      const speed = foe.speed * (foe.cold ? BOOST_POWER.frost : 1);
+      body.advance(speed * dt * (d > 7 ? 1.35 : 1));
       body.move('skeletonWalk', 1.6 / Math.sqrt(foe.size));
       return;
     }
@@ -443,6 +456,12 @@ export class WildSim {
 
   private hurt(): void {
     if (this.result || this.safe > 0) return;
+    if (this.guarded) {
+      this.guarded = false;
+      this.safe = HURT_SAFE_SECONDS;
+      this.events.emit('blowGuarded', undefined);
+      return;
+    }
     this.hearts -= 1;
     this.combo = 0;
     this.leaving = 0;

@@ -1,6 +1,7 @@
 import {
   CELL,
   pieceInfo,
+  roleOf,
   REGION_IDS,
   regionInfo,
   ROCKS,
@@ -19,6 +20,7 @@ import type { Plant } from '../core/home/plants';
 import { clamp, type Vec2 } from '../core/math';
 import { Rng } from '../core/rng';
 import { inRoom } from '../core/rules/grid';
+import { styleOf } from '../core/rules/houses';
 import { palette } from './palette';
 
 /**
@@ -291,15 +293,17 @@ function drawBuildings(ctx: CanvasRenderingContext2D, home: HomeSim): void {
     ctx.stroke();
   }
   ctx.fillStyle = chart.sand;
-  for (const { x, z, id } of list) if (id === 'floor') ctx.fillRect(x - HALF, z - HALF, CELL, CELL);
-  ctx.fillStyle = chart.roof;
-  for (const { squares } of rooms) for (const [x, z] of squares) ctx.fillRect(x - HALF, z - HALF, CELL, CELL);
+  for (const { x, z, id } of list) if (roleOf(id) === 'floor') ctx.fillRect(x - HALF, z - HALF, CELL, CELL);
+  for (const room of rooms) {
+    [ctx.fillStyle] = palette.styles[styleOf(room, list)].roof;
+    for (const [x, z] of room.squares) ctx.fillRect(x - HALF, z - HALF, CELL, CELL);
+  }
   for (const { x, z, id, turn } of list) {
     const { kind } = pieceInfo(id);
     if (kind === 'edge') {
       const [dx, dz] = turn % 2 ? [0, HALF] : [HALF, 0];
       ctx.strokeStyle = id === 'fence' ? chart.trail : chart.wall;
-      ctx.lineWidth = id === 'wall' ? 0.9 : 0.5;
+      ctx.lineWidth = roleOf(id) === 'wall' ? 0.9 : 0.5;
       ctx.beginPath();
       ctx.moveTo(x - dx, z - dz);
       ctx.lineTo(x + dx, z + dz);

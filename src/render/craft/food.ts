@@ -1,9 +1,10 @@
-import { ConeGeometry, Group, IcosahedronGeometry } from 'three';
+import { ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry } from 'three';
 import { bake, build } from '../engine/geometry';
 import { palette } from '../palette';
 import { block, shapes } from './block';
 
 const round = new IcosahedronGeometry(1, 1);
+const disc = new CylinderGeometry(1, 0.8, 1, 14);
 const point = new ConeGeometry(1, 1, 4);
 
 /** KayKit has fish in a barrel, but no loose one. This one lies on its side, as long as a log is wide. */
@@ -50,4 +51,65 @@ export function grilledFish(): Group {
   const meal = fish(true);
   meal.position.y = 0.05;
   return new Group().add(board, meal);
+}
+
+const plate = (g: Group) => {
+  block(g, disc, {
+    color: palette.plate[1],
+    ends: palette.plate[0],
+    at: [0, 0.05, 0],
+    size: [0.62, 0.1, 0.52],
+  });
+  block(g, disc, {
+    color: palette.plate[1],
+    ends: palette.plate[1],
+    at: [0, 0.101, 0],
+    size: [0.47, 0.01, 0.38],
+  });
+};
+/** Something green beside the fish. */
+const herbs = (g: Group, x: number, z: number) =>
+  palette.sproutLeaves.forEach((color, i) =>
+    block(g, round, {
+      color,
+      at: [x + i * 0.09, 0.15, z - i * 0.05],
+      size: [0.1, 0.05, 0.05],
+      turn: [0, 0.6 + i * 1.3, 0.2],
+    }),
+  );
+/** Two fish side by side on a plate. */
+export function fishPlatter(): Group {
+  const g = new Group();
+  plate(g);
+  herbs(g, 0.32, 0.3);
+  const meal = new Group().add(build(bake(g)));
+  for (const [z, turn, size] of [
+    [-0.13, 0.15, 0.82],
+    [0.15, -0.1, 0.76],
+  ] as const) {
+    const one = fish(true);
+    one.position.set(-0.02, 0.06, z);
+    one.rotation.y = turn;
+    one.scale.setScalar(size);
+    meal.add(one);
+  }
+  return meal;
+}
+/** A large fish between petals. */
+export function blossomRoast(): Group {
+  const g = new Group();
+  plate(g);
+  for (let i = 0; i < 9; i++) {
+    const angle = (i / 9) * Math.PI * 2;
+    block(g, round, {
+      color: palette.styles.blossom.petals[i % 3]!,
+      at: [Math.cos(angle) * 0.47, 0.13, Math.sin(angle) * 0.38],
+      size: [0.1, 0.045, 0.075],
+      turn: [0, -angle, 0.3],
+    });
+  }
+  const large = fish(true);
+  large.position.y = 0.08;
+  large.scale.set(0.98, 1.35, 1.15);
+  return new Group().add(build(bake(g)), large);
 }

@@ -1,4 +1,4 @@
-import { FURNACE_QUEUE, GEM_SECONDS, SMELT, SMELT_ORDER, type GoodId, type OreId } from '../data';
+import { FURNACE_QUEUE, GEM_SECONDS, SMELT, SMELT_ORDER, type BarId, type GoodId, type OreId } from '../data';
 import type { Stock } from './stock';
 
 export interface Furnace {
@@ -22,8 +22,8 @@ export function feedFurnace(f: Furnace, stock: Stock): OreId | null {
 }
 
 /** Lets time pass, a step or a whole night. Returns the bars that were finished; they wait in `out`. */
-export function runFurnace(f: Furnace, dt: number): GoodId[] {
-  const done: GoodId[] = [];
+export function runFurnace(f: Furnace, dt: number): BarId[] {
+  const done: BarId[] = [];
   if (!f.queue.length) return done;
   f.left -= dt;
   while (f.queue.length && f.left <= 0) {

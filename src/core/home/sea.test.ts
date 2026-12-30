@@ -300,7 +300,7 @@ describe('the far islands', () => {
     const { trees, rocks } = isleLayout(id);
     expect(isleLayout(id).trees).toEqual(trees);
     expect(trees.length).toBeGreaterThan(80);
-    expect(rocks.filter((rock) => rock.kind === 'ore' || rock.kind === 'iron').length).toBeGreaterThan(8);
+    expect(rocks.filter((rock) => rock.kind !== 'stone').length).toBeGreaterThan(8);
     for (const { x, z } of [...trees, ...rocks]) expect(ISLE_LANDS[id].inland(x, z)).toBeGreaterThan(2);
   });
 });

@@ -1,9 +1,18 @@
-import { XP, type Gear, type DeedId, type QuestId, type SkillId } from './data';
+import { XP, type BarId, type Gear, type Needs, type DeedId, type QuestId, type SkillId } from './data';
 import type { Emitter } from './events';
 import type { GameEvents } from './gameEvents';
 import { Energy, newEnergy, type EnergyState } from './rules/energy';
 import { newQuests, Quests, type Quest, type QuestState } from './rules/quests';
-import { levelOf, levelsGained, maxHearts, noXp, strikePower, workSpeed, type Xp } from './rules/skills';
+import {
+  levelOf,
+  levelsGained,
+  maxHearts,
+  meets,
+  noXp,
+  strikePower,
+  workSpeed,
+  type Xp,
+} from './rules/skills';
 import { Stock, type StockState } from './rules/stock';
 import type { Timers } from './sim/timers';
 
@@ -75,6 +84,10 @@ export class Player {
   get levels(): number {
     return levelsGained(this.xp);
   }
+  /** Whether a skill level that opens something was reached. */
+  meets(needs?: Needs): boolean {
+    return meets(this.xp, needs);
+  }
   speed(skill: SkillId): number {
     return workSpeed(this.xp[skill]) * this.energy.pace;
   }
@@ -83,7 +96,7 @@ export class Player {
     const before = levelOf(this.xp[skill]).level;
     this.xp[skill] += amount;
     const level = levelOf(this.xp[skill]).level;
-    if (level > before) this.events.emit('levelUp', { skill, level });
+    if (level > before) this.events.emit('levelUp', { skill, level, before });
     this.events.emit('changed', undefined);
   }
 
@@ -102,9 +115,12 @@ export class Player {
     this.events.emit('changed', undefined);
   }
 
-  barsMade(bars: readonly string[]): void {
+  barsMade(bars: readonly BarId[]): void {
     if (!bars.length) return;
-    this.gain('smithing', bars.length * XP.smelt);
+    this.gain(
+      'smithing',
+      bars.reduce((sum, bar) => sum + XP.smelt[bar], 0),
+    );
     for (const bar of bars) if (bar === 'bar') this.reach('bar');
   }
 

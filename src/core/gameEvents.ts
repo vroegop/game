@@ -25,7 +25,7 @@ import type { RoomState } from './rules/houses';
 import type { Quest } from './rules/quests';
 import type { Foe } from './wild/foe';
 
-export type HintId = 'needs-axe' | 'needs-pickaxe' | 'needs-better-pickaxe';
+export type HintId = 'needs-axe' | 'needs-pickaxe' | 'needs-better-pickaxe' | 'needs-better-axe';
 
 /**
  * Everything the simulation reports. Rendering, sound, vibration, messages and saving hang on these,
@@ -36,7 +36,8 @@ export interface GameEvents {
   changed: undefined;
 
   // The player
-  levelUp: { skill: SkillId; level: number };
+  /** `before` is the level that it was. */
+  levelUp: { skill: SkillId; level: number; before: number };
   /** The pinned quest came a step closer. */
   questCounted: undefined;
   /** `pinned` when it was the one on the screen. */
@@ -182,6 +183,8 @@ export interface GameEvents {
   foeFalls: { foe: Foe };
   gemPicked: undefined;
   heroHurt: undefined;
+  /** The shield took the blow. */
+  blowGuarded: undefined;
   heartGained: undefined;
   tripEnded: { safe: boolean };
 }

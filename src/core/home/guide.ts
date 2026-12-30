@@ -6,19 +6,27 @@ import {
   FURNITURE,
   LANDMARK_IDS,
   PIECES,
+  BAR_IDS,
   boatInfo,
-  pieceInfo,
+  ISLE_IDS,
   isIslet,
+  pieceInfo,
+  regionInfo,
+  roleOf,
+  timberOf,
   ROCKS,
   ROD_COST,
   SMELT,
   SMELT_ORDER,
+  type BarId,
   type GoodId,
   type Goods,
   type HelperId,
+  type IsleId,
   type LandmarkId,
   type LooseId,
   type PieceId,
+  type PieceRole,
   type RockKind,
 } from '../data';
 import type { HomeSim, Site } from './home';
@@ -28,6 +36,7 @@ import { inRoom } from '../rules/grid';
 import { HOME_RIVER } from './island';
 import { LANDMARK_SPOTS } from './layout';
 import type { Loose } from './loose';
+import { outerAt } from './sea';
 import type { Piece } from './pieces';
 import type { Plant, Rock, Tree } from './plants';
 
@@ -68,6 +77,14 @@ export function placeOf(landmark: Landmark): Vec2 {
   }
 }
 
+/** The island where each of these comes from. */
+const ABROAD: Partial<Record<GoodId, IsleId>> = Object.fromEntries(
+  ISLE_IDS.flatMap((id) => {
+    const { tide } = regionInfo(id);
+    return tide ? [[tide.good, id]] : [];
+  }),
+);
+const isBar = (good: GoodId): good is BarId => (BAR_IDS as readonly GoodId[]).includes(good);
 const isRock = (good: GoodId): good is RockKind => good in ROCKS;
 
 /** Works out where to go next for the pinned quest. */
@@ -110,7 +127,7 @@ export class Guide {
     if (plan.at) return null;
     if (!this.hasLooseWalls) return 'house';
     const lived = pieces.ownBeds.length + helpers.length;
-    const count = (id: PieceId) => pieces.list.filter((p) => p.id === id).length;
+    const count = (role: PieceRole) => pieces.list.filter((p) => roleOf(p.id) === role).length;
     return count('wall') >= 7 * lived + 5 && count('door') <= lived ? 'door' : 'wall';
   }
 
@@ -122,7 +139,7 @@ export class Guide {
       const sides = [-1, 1].map((k) => ({ x: p.x + dx * k, z: p.z + dz * k }));
       return pieces.rooms.some((room) => sides.some((at) => inRoom(room, at)));
     };
-    return pieces.walls.some((p) => p.id !== 'fence' && !closed(p));
+    return pieces.walls.some((p) => roleOf(p.id) && !closed(p));
   }
   /** On to the next house: get as much wood as fits in the backpack, and bring it. */
   private toHouse(): Landmark | null {
@@ -139,7 +156,7 @@ export class Guide {
   /** Furniture that the player's house does not have yet, the cheapest first. */
   private wantedFurniture(): PieceId | null {
     const has = this.home.night.furniture;
-    return FURNITURE.find((id) => !has.includes(id)) ?? null;
+    return FURNITURE.find((id) => !has.includes(id) && this.home.player.meets(pieceInfo(id).needs)) ?? null;
   }
   /** What a piece still needs. When it can be built, the player's own house is the place to be. */
   private toBuild(id: PieceId | null): Landmark | null {
@@ -172,7 +189,7 @@ export class Guide {
         return this.piece('furnace') ? this.smelting('bar') : this.toBuild('furnace');
       case 'forge':
         if (!this.piece('anvil')) return this.toBuild('anvil');
-        return this.sourceOf(FORGE.axe.cost[2]) ?? this.piece('anvil');
+        return this.sourceOf(FORGE.axe.tiers[2].cost) ?? this.piece('anvil');
       case 'fish':
         return this.fish();
       case 'meal':
@@ -232,9 +249,27 @@ export class Guide {
       case 'iron':
         return gear.pick >= ROCKS.iron.tier
           ? this.rock('iron')
-          : (this.sourceOf(FORGE.pick.cost[2]) ?? this.piece('anvil'));
+          : (this.sourceOf(FORGE.pick.tiers[2].cost) ?? this.piece('anvil'));
       case 'armor':
-        return this.sourceOf(FORGE.armor.cost[3]) ?? this.piece('anvil');
+        return this.sourceOf(FORGE.armor.tiers[3].cost) ?? this.piece('anvil');
+      case 'blossom':
+        return gear.axe < timberOf('blossomRound').tier
+          ? (this.sourceOf(FORGE.axe.tiers[3].cost) ?? this.piece('anvil'))
+          : this.abroad('blossom');
+      case 'gold':
+        return gear.pick < ROCKS.gold.tier
+          ? (this.sourceOf(FORGE.pick.tiers[3].cost) ?? this.piece('anvil'))
+          : this.abroad('gold');
+      case 'gilded':
+        return this.sourceOf(FORGE.pick.tiers[4].cost) ?? this.piece('anvil');
+      case 'crystal':
+        return gear.pick < ROCKS.crystal.tier
+          ? (this.sourceOf(FORGE.pick.tiers[4].cost) ?? this.piece('anvil'))
+          : this.abroad('crystal');
+      case 'frosted':
+        return this.sourceOf(FORGE.pick.tiers[5].cost) ?? this.piece('anvil');
+      case 'restyle':
+        return this.toBuild('wallStone');
     }
   }
 
@@ -253,10 +288,22 @@ export class Guide {
       if (lying) return lying;
       if (good === 'wood') return this.tree();
       if (good === 'fish') return this.fish();
-      if (good === 'bar' || good === 'ironbar') return this.smelting(good);
+      if (isBar(good)) return this.smelting(good);
+      if (ABROAD[good]) return this.abroad(good);
       return isRock(good) ? this.rock(good) : null;
     }
     return null;
+  }
+  /** Something of a far island: the boat, the island, and once there the thing itself. */
+  private abroad(good: GoodId): Landmark | null {
+    const isle = ABROAD[good];
+    if (!isle) return null;
+    const { hero, boat } = this.home;
+    if (outerAt(hero.position) === isle && !boat.aboard)
+      return this.lying(good) ?? (isRock(good) ? this.rock(good) : this.tree('blossom'));
+    if (boat.id !== 'sailboat')
+      return this.sourceOf(boatInfo('sailboat').cost) ?? { type: 'dock', at: this.home.dock };
+    return this.atSea() ?? { type: 'islet', at: boat.destination((id) => id === isle) };
   }
   /** The way to the open sea: a boat first, and then on board. Null when the player is there. */
   private atSea(): Landmark | null {
@@ -265,7 +312,7 @@ export class Guide {
     if (boat.built) return { type: 'boat', at: boat.body.position };
     return this.sourceOf(boatInfo('raft').cost) ?? { type: 'dock', at: dock };
   }
-  private smelting(bar: 'bar' | 'ironbar'): Landmark | null {
+  private smelting(bar: BarId): Landmark | null {
     const { pieces, hero, player } = this.home;
     const furnace = pieces.nearest('furnace', hero.position);
     if (!furnace) return null;
@@ -280,13 +327,14 @@ export class Guide {
     const at = fishing.next;
     return (player.rod ? null : this.sourceOf(ROD_COST)) ?? (at && { type: 'water', at });
   }
-  private tree(): Landmark | null {
+  private tree(gives: GoodId = 'wood'): Landmark | null {
     const { plants, hero } = this.home;
     const plant = plants.nearest(
       hero.position,
       (p) =>
         p.type === 'tree' &&
         p.index !== null &&
+        timberOf(p.kind).gives === gives &&
         this.home.sameLand(p, hero.position) &&
         !HOME_RIVER.between(hero.position, p),
     );
