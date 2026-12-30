@@ -17,6 +17,8 @@ export const GOODS = {
   cog: { name: 'Old gear' },
   glass: { name: 'Spirit glass' },
   string: { name: 'String' },
+  worm: { name: 'Worm' },
+  glowcap: { name: 'Glowcap' },
   fish: { name: 'Fish' },
   grilled: { name: 'Grilled fish' },
   platter: { name: 'Fish platter' },

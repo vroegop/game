@@ -1,7 +1,7 @@
 import { useGame } from '../../app/store';
 import { useLive } from '../../app/live';
 import { gearName, gearPicture } from '../../app/names';
-import { BAR_IDS, GEAR_IDS, gearGives, type GearId } from '../../core/data';
+import { BAR_IDS, SKILLS, WARE_IDS, gearGives, type WareId } from '../../core/data';
 import { Button } from '../../ui/Button';
 import { Cost } from '../../ui/Cost';
 import { Icon } from '../../ui/Icon';
@@ -12,10 +12,11 @@ import type { SheetProps } from './SheetLayer';
 
 export function AnvilSheet({ leaving, onClose }: SheetProps) {
   const noBars = useLive(({ player: { stock } }) => BAR_IDS.every((bar) => !stock.count(bar)));
+  const hasRod = useLive((g) => g.player.rod > 0);
   return (
     <Sheet title="Anvil" leaving={leaving} onClose={onClose}>
       <div className="forge">
-        {GEAR_IDS.map((gear) => (
+        {WARE_IDS.filter((gear) => gear !== 'rod' || hasRod).map((gear) => (
           <Ware key={gear} gear={gear} />
         ))}
       </div>
@@ -24,10 +25,10 @@ export function AnvilSheet({ leaving, onClose }: SheetProps) {
   );
 }
 
-function Ware({ gear }: { gear: GearId }) {
+function Ware({ gear }: { gear: WareId }) {
   const { home, player } = useGame((s) => s.game);
   const next = useLive(() => home.nextTier(gear));
-  const tier = next?.tier ?? player.gear[gear];
+  const tier = next?.tier ?? home.tierOf(gear);
   const forge = () => {
     // Close first: an open sheet would stop the hero.
     useGame.getState().openSheet(null);
@@ -38,12 +39,12 @@ function Ware({ gear }: { gear: GearId }) {
       <Picture id={gearPicture(gear, tier)} />
       <b>{gearName(gear, tier)}</b>
       <small>
-        {next && !next.isOpen ? <Lock skill="smithing" level={next.level} /> : gearGives(gear, tier)}
+        {next && !next.isOpen ? <Lock skill={next.skill} level={next.level} /> : gearGives(gear, tier)}
       </small>
       {next ? (
         <Button
           disabled={!next.isOpen || !player.stock.has(next.cost)}
-          aria-label={`Forge ${gearName(gear, tier)}${next.isOpen ? '' : `, opens at smithing level ${next.level}`}`}
+          aria-label={`Forge ${gearName(gear, tier)}${next.isOpen ? '' : `, opens at ${SKILLS[next.skill].name.toLowerCase()} level ${next.level}`}`}
           onClick={forge}
         >
           <Cost goods={next.cost} />

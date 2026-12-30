@@ -1,4 +1,24 @@
-import { FISH_IDS, FISHED_GEMS, fishInfo, FISHING, RARITIES, RARITY_IDS, WATERS, type FishId } from '../data';
+import {
+  BAIT_PULL,
+  DEEP,
+  FIGHT,
+  FISH_IDS,
+  FISHED_GEMS,
+  FISHING,
+  FISHING_LEVELS,
+  fishInfo,
+  HOUR_PULL,
+  isLegend,
+  LEGENDS,
+  RARITIES,
+  RODS,
+  STREAK,
+  WATERS,
+  type BaitId,
+  type FishId,
+  type FishingIsle,
+  type Tier,
+} from '../data';
 import { clamp } from '../math';
 import type { Rng } from '../rng';
 
@@ -20,37 +40,100 @@ export interface FishChance {
   /** From 0 to 1. All fish of the water together are 1. */
   chance: number;
 }
+/** Everything that decides what can bite. */
+export interface Waters {
+  /** Deep water has the fish of the sea too. */
+  kind: 'river' | 'sea' | 'deep';
+  /** How good the water is, from 0 to 1. */
+  rich: number;
+  isle: FishingIsle | null;
+  night: boolean;
+  storm: boolean;
+  level: number;
+  bait: BaitId | null;
+  /** Legends that were caught already. There is only one of each. */
+  gone: readonly FishId[];
+}
+
+/** Whether a fish is here now, for this player. */
+function swims(id: FishId, { kind, isle, night, storm, level, bait, gone }: Waters): boolean {
+  const fish = fishInfo(id);
+  if (fish.water !== kind && !(kind === 'deep' && fish.water === 'sea')) return false;
+  if (fish.isle && fish.isle !== isle) return false;
+  if (fish.when && !(fish.when === 'night' ? night : storm)) return false;
+  if (isLegend(id))
+    return level >= (fish.level ?? FISHING_LEVELS.legends) && bait === fish.bait && !gone.includes(id);
+  return !fish.when || level >= FISHING_LEVELS.night;
+}
+const isMore = <T>(a: T | undefined, b: T | null) => a !== undefined && a === b;
+
 /** Every fish that can bite here, the most likely first. Further from home rare ones are more likely. */
-export function chancesOf(water: 'river' | 'sea', rich: number): FishChance[] {
-  const total = RARITY_IDS.reduce((sum, id) => sum + mix(RARITIES[id].share, rich), 0);
-  return RARITY_IDS.flatMap((rarity) => {
-    const kinds = FISH_IDS.filter((id) => fishInfo(id).water === water && fishInfo(id).rarity === rarity);
-    return kinds.map((id) => ({ id, chance: mix(RARITIES[rarity].share, rich) / total / kinds.length }));
-  })
+export function chancesOf(waters: Waters): FishChance[] {
+  const here = FISH_IDS.filter((id) => swims(id, waters));
+  const weights = here
+    .filter((id) => !isLegend(id))
+    .map((id) => {
+      const { rarity, when, bait } = fishInfo(id);
+      // Kinds that are always there share the chance of their rarity.
+      const usual = here.filter((o) => fishInfo(o).rarity === rarity && !fishInfo(o).when).length;
+      let weight = mix(RARITIES[rarity].share, waters.rich) / Math.max(1, usual);
+      if (when) weight *= HOUR_PULL;
+      if (isMore(bait, waters.bait)) weight *= BAIT_PULL;
+      return { id, weight };
+    });
+  const legends = here.filter(isLegend);
+  const total = weights.reduce((sum, { weight }) => sum + weight, 0);
+  const rest = 1 - legends.length * LEGENDS.chance;
+  return [
+    ...weights.map(({ id, weight }) => ({ id, chance: (weight / total) * rest })),
+    ...legends.map((id) => ({ id, chance: LEGENDS.chance })),
+  ]
     .filter((f) => f.chance > 0)
     .sort((a, b) => b.chance - a.chance);
 }
 
 /** Which fish bites is left to chance. */
-export function pickFish(water: 'river' | 'sea', rich: number, rng: Rng): FishId {
-  const fishes = chancesOf(water, rich);
+export function pickFish(waters: Waters, rng: Rng): FishId {
+  const fishes = chancesOf(waters);
   let left = rng.next();
   return (fishes.find((f) => (left -= f.chance) < 0) ?? fishes[0]!).id;
 }
 
-/** Seconds that the ring takes to close, and seconds at its end in which a pull is perfect. */
-export function challengeOf(fish: FishId, rich: number, level: number): { ring: number; window: number } {
-  const { harder, slower } = RARITIES[fishInfo(fish).rarity];
-  const behind = harder + rich * WATERS.harder - (level - 1);
+/** Perfect pulls that a fish takes with this rod. */
+export function pullsOf(fish: FishId, rod: Tier): number {
+  const { pulls } = RARITIES[fishInfo(fish).rarity];
+  // Even with the best rod a fight stays a fight.
+  return pulls > 2 && rod >= RODS.strong.from ? pulls - 1 : pulls;
+}
+/** Misses that lose a fish on the hook. */
+export const slackOf = (rod: Tier) => FIGHT.slack + (rod >= RODS.slack.from ? 1 : 0);
+
+/**
+ * Seconds that the ring takes to close, and seconds at its end in which a pull is perfect. `pulled` is how
+ * often the player pulled this fish already: the ring is quicker then.
+ */
+export function challengeOf(
+  fish: FishId,
+  { rich, level }: Pick<Waters, 'rich' | 'level'>,
+  rod: Tier = 1,
+  pulled = 0,
+): { ring: number; window: number } {
+  const { rarity, water } = fishInfo(fish);
+  const { harder, slower } = RARITIES[rarity];
+  const deep = water === 'deep' ? DEEP.harder : 0;
+  const behind = harder + deep + rich * WATERS.harder - (level - 1);
+  const quicker = FIGHT.faster ** pulled;
+  const better = rod >= RODS.window.from ? RODS.window.adds : 0;
+  const window = clamp(FISHING.window - behind * FISHING.perLevel, FISHING.least, FISHING.most) + better;
   return {
-    ring: FISHING.ring * (1 + slower + rich * WATERS.slower),
-    window: clamp(FISHING.window - behind * FISHING.perLevel, FISHING.least, FISHING.most),
+    ring: FISHING.ring * (1 + slower + rich * WATERS.slower) * (pulled ? FIGHT.ring * quicker : 1),
+    window: window * quicker,
   };
 }
 
-/** How many gems come up instead of the fish. Mostly none. */
-export function gemsFished(rich: number, rng: Rng): 0 | 1 | 2 {
-  const more = 1 + (FISHED_GEMS.richer - 1) * rich;
+/** How many gems come up instead of the fish. Mostly none. A streak of perfect catches helps. */
+export function gemsFished(rich: number, rng: Rng, streak = 0): 0 | 1 | 2 {
+  const more = (1 + (FISHED_GEMS.richer - 1) * rich) * (1 + Math.min(streak, STREAK.most) * STREAK.each);
   const roll = rng.next();
   if (roll < FISHED_GEMS.two * more) return 2;
   return roll < (FISHED_GEMS.two + FISHED_GEMS.one) * more ? 1 : 0;

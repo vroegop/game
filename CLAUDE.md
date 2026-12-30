@@ -50,7 +50,9 @@ new things that repeat the flag that fits.
   `render/craft/styles.ts`, colors in `palette.styles`. Compare parts of a house by `roleOf`, never by id.
 - **A material:** `core/data/goods.ts`, then how it lies on the ground in `render/craft/goods.ts`, then the pictures.
 - **A fish:** `core/data/fishing.ts`, its colors in `palette.fishes`, its shape in `render/craft/food.ts`, then the pictures.
-  Rarity decides how hard it is, how much food it gives and where it is likely.
+  Rarity decides how hard it is, how much food it gives and where it is likely. `isle`, `when` and `bait` narrow it down.
+- **A bait:** `BAITS` in `core/data/fishing.ts` with the good that it uses up, and fish that like it.
+- **A legend:** a fish with the rarity `legend`, a piece with `caught` in `building.ts`, and one more in the quest `legends`.
 - **A landmark:** `core/data/regions.ts`, its repair and gift in `core/data/repairs.ts`, a quest with `found:` and `mend:`
   deeds, and how it looks after every step in `render/craft/ruins.ts`.
 - **A helper to find:** `core/data/helpers.ts` with a camp and what they say, a quest, and how they look in
@@ -120,6 +122,10 @@ overshoots a little and settles fast.
 | Fishing is a ring that closes once in ten seconds       | Randy wants it like combat: a perfect pull catches, anything else misses. The float dips 0.7 s before, so it is hard but never random.                                              |
 | Which fish bites is left to chance                      | Randy wants a surprise. The button shows every fish that may bite, with its chance, and rarer fish have a smaller one.                                                              |
 | Only a late pull or a catch brings another fish         | Otherwise pulling early or casting again would skip the common ones for free.                                                                                                       |
+| Bait is gone with every fish that bites                 | It is a choice before every cast, and the chances on the button show at once what it does.                                                                                          |
+| Big fish take several pulls, legends four               | A catch stays one perfect pull for small fish. The second miss loses a big one, so rods that help are worth having.                                                                 |
+| Legends show up in the chances only when all is right   | The fish book gives hints, and seeing one on the button is the reward for finding out. There is only one of each.                                                                   |
+| Better rods open with fishing, not with smithing        | Every few fishing levels have to change something at the water, up to level 50.                                                                                                     |
 | All kinds are the same food, rare ones give more        | Ten kinds of fish in the storage would make recipes and chests a mess. The fish book remembers the kinds.                                                                           |
 | String lies at every landmark until one is found        | Whatever landmark comes first has it, and there is still only one in the game. It comes back if it is thrown away.                                                                  |
 | Sailing costs no energy                                 | A day starts at three minutes, and the way to a far island and back would take most of it.                                                                                          |

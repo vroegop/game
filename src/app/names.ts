@@ -2,7 +2,7 @@ import type { PictureId } from '../assets/pictures';
 import {
   captainInfo,
   entries,
-  FORGE,
+  wareInfo,
   GOODS,
   MEDALS,
   pieceInfo,
@@ -10,15 +10,18 @@ import {
   TIERS,
   trophyOf,
   type CaptainId,
-  type GearId,
+  type WareId,
   type Loot,
   type Rank,
   type Tier,
 } from '../core/data';
 
-export const gearName = (gear: GearId, tier: Tier) => `${TIERS[tier]} ${FORGE[gear].name}`;
-export const gearPicture = (gear: GearId, tier: Tier): PictureId =>
-  `${gear}${gear === 'armor' ? Math.max(TIER.iron, tier) : tier || 1}` as PictureId;
+export const gearName = (gear: WareId, tier: Tier) =>
+  gear === 'rod' && tier < 2 ? 'Fishing rod' : `${TIERS[tier]} ${wareInfo(gear).name}`;
+export const gearPicture = (gear: WareId, tier: Tier): PictureId =>
+  gear === 'rod' && tier < 2
+    ? 'rod'
+    : (`${gear}${gear === 'armor' ? Math.max(TIER.iron, tier) : tier || 1}` as PictureId);
 
 /** Everything in a chest or a swap, with a picture and in words. */
 export function lootLines({ goods = {}, seeds = 0, gems = 0, plan, map }: Loot): LootLine[] {
