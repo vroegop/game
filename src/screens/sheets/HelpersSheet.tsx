@@ -1,5 +1,4 @@
 import { useLive } from '../../app/live';
-import type { PictureId } from '../../assets/pictures';
 import { DUTIES, DUTY_IDS, GOODS, type DutyId } from '../../core/data';
 import type { Helper, WhyNot } from '../../core/home/helpers';
 import { Button } from '../../ui/Button';
@@ -7,8 +6,6 @@ import { Picture } from '../../ui/Picture';
 import { Sheet } from '../../ui/Sheet';
 import type { SheetProps } from './SheetLayer';
 
-/** By the number of the helper. */
-const PORTRAITS: readonly PictureId[] = ['fern', 'bram'];
 const IDLE: Record<WhyNot, string> = {
   full: 'Nothing to do: storage is almost full',
   nowhere: 'Nothing to do: nothing to gather near the bed',
@@ -21,8 +18,8 @@ export function HelpersSheet({ leaving, onClose }: SheetProps) {
   const helpers = useLive((g) => g.home.helpers);
   return (
     <Sheet title="Helpers" leaving={leaving} onClose={onClose}>
-      {helpers.map((helper, i) => (
-        <HelperCard key={helper.owner} helper={helper} portrait={PORTRAITS[i] ?? 'bed'} />
+      {helpers.map((helper) => (
+        <HelperCard key={helper.id} helper={helper} />
       ))}
       <p className="note helpers__note">
         Tap what they should gather first. When there is almost enough of it, they go on with the next.
@@ -31,13 +28,13 @@ export function HelpersSheet({ leaving, onClose }: SheetProps) {
   );
 }
 
-function HelperCard({ helper, portrait }: { helper: Helper; portrait: PictureId }) {
+function HelperCard({ helper }: { helper: Helper }) {
   const doing = useLive(() => helper.activity);
   const open = useLive(() => helper.duties.filter((duty) => helper.whyNot(duty) !== 'locked'));
   return (
     <section className="helper" aria-label={helper.name}>
       <div className={`helper__who ${doing.what === 'idle' ? 'helper__who--idle' : ''}`}>
-        <Picture id={portrait} />
+        <Picture id={helper.id} />
         <span>
           <b>{helper.name}</b>
           <small role="status">{textFor(helper)}</small>

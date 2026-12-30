@@ -13,6 +13,12 @@ function memory(initial: Record<string, string> = {}) {
   return { map, storage };
 }
 
+/** Runs all migrations from a version on. */
+const fromVersion = (version: number, data: unknown) => {
+  for (; version < SAVE_VERSION; version++) data = migrations[version]!(data);
+  return parseSave(data);
+};
+
 interface V3 {
   gold: number;
   name: string;
@@ -163,10 +169,7 @@ describe('game save', () => {
         ...more,
       },
     });
-    const latest = (data: unknown) => {
-      for (let version = 3; version < SAVE_VERSION; version++) data = migrations[version]!(data);
-      return parseSave(data);
-    };
+    const latest = (data: unknown) => fromVersion(3, data);
     const questsOf = (data: unknown) => new Quests(latest(data).player.quests);
     const fresh = latest(old(0, {}));
     expect(fresh.player.stock.pack).toEqual({ wood: 3 });
@@ -187,7 +190,7 @@ describe('game save', () => {
 
     const far = questsOf(old(14, { axe: 2, pick: 2 }, { best: 4 }));
     expect(far.isDone('forge')).toBe(true);
-    expect(far.open).toEqual(expect.arrayContaining(['helper2', 'furnish', 'iron', 'wave5']));
+    expect(far.open).toEqual(expect.arrayContaining(['meet', 'furnish', 'iron', 'wave5']));
   });
 
   it('moves a home from the small island of version 8 to the large one', () => {
@@ -202,11 +205,11 @@ describe('game save', () => {
   it('gives the helpers of version 10 a list of duties, and keeps what they gathered', () => {
     const { player, home, settings } = defaultSave();
     const old = { player, settings, home: { ...home, helpers: 2, logsWaiting: 2.5, brought: 7 } };
-    const now = parseSave(migrations[10]!(old));
+    const now = fromVersion(10, old);
     const duties = ['wood', 'stone', 'ore', 'iron'];
     expect(now.home.helpers).toEqual([
-      { duties, ready: { wood: 2.5 } },
-      { duties, ready: {} },
+      { id: 'fern', duties, ready: { wood: 2.5 } },
+      { id: 'bram', duties, ready: {} },
     ]);
     expect(now.home.brought).toEqual({ wood: 7 });
     expect(now.home).not.toHaveProperty('logsWaiting');
@@ -219,6 +222,35 @@ describe('game save', () => {
     const now = parseSave(migrations[11]!({ player, settings, home: old }));
     expect(now.home.repairs).toEqual({});
     expect(now.player.quests.counts['found:mill']).toBe(1);
+  });
+
+  it('keeps the helpers of version 13, and lets everyone else go and find Fern', () => {
+    const { player, home, settings } = defaultSave();
+    const done = ['flint', 'tree', 'pick', 'stone', 'chest', 'room', 'bed', 'sleep'];
+    const old = (helpers: number, more: string[]) => ({
+      settings,
+      home: {
+        ...home,
+        promised: undefined,
+        helpers: Array.from({ length: helpers }, () => ({ duties: ['wood'], ready: {} })),
+      },
+      player: {
+        ...player,
+        quests: {
+          counts: { helper: helpers },
+          done: [...done, ...more],
+          pinned: helpers ? 'helper2' : 'helper',
+        },
+      },
+    });
+    const without = fromVersion(13, old(0, []));
+    expect(new Quests(without.player.quests).pinned).toBe('meet');
+    const one = fromVersion(13, old(1, ['helper']));
+    expect(one.home.helpers).toMatchObject([{ id: 'fern' }]);
+    expect(new Quests(one.player.quests).pinned).toBe('gate');
+    const both = fromVersion(13, old(2, ['helper', 'helper2']));
+    expect(both.home.helpers.map(({ id }) => id)).toEqual(['fern', 'bram']);
+    expect(both.home.promised).toEqual([]);
   });
 
   it('puts the raft, the islets and the map of version 12 in one large world', () => {

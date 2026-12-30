@@ -14,7 +14,6 @@ import {
   GOODS,
   GATE,
   HELPER,
-  HELPER_NAMES,
   LANDMARK_IDS,
   type DutyId,
   PICKUP,
@@ -35,6 +34,7 @@ import {
   XP,
   type GearId,
   type GoodId,
+  type HelperId,
   type Goods,
   type BoatId,
   type IsletId,
@@ -61,7 +61,7 @@ import type { Timers } from '../sim/timers';
 import { Builder } from './builder';
 import { Fishing, newFish } from './fishing';
 import { Guide } from './guide';
-import { Helper, type HelperState } from './helpers';
+import { Helper, newHelper, type HelperState } from './helpers';
 import {
   BUILDABLE,
   CAMP,
@@ -83,6 +83,7 @@ import { Boat, type BoatState } from './boat';
 import { atDockEnd, DOCK, dockHeight, inlandAt, isletAt, isOnDock, onDock, outerAt } from './sea';
 import { Repairs, type RepairsState } from './repairs';
 import { settle } from './settle';
+import { Strangers } from './strangers';
 import {
   isOwn,
   Plants,
@@ -101,6 +102,8 @@ export interface HomeState extends PlantsState {
   /** Things on the ground. */
   loose: { what: LooseId; x: number; z: number }[];
   helpers: HelperState[];
+  /** Those who wait for a home that the player promised. */
+  promised: HelperId[];
   /** What helpers brought in since the morning. */
   brought: Goods;
   /** What the dock still needs. */
@@ -123,6 +126,7 @@ export const newHome = (): HomeState => ({
   pieces: [],
   loose: [{ what: 'flint', ...FIRST_FLINT }],
   helpers: [],
+  promised: [],
   brought: {},
   dock: { ...DOCK_COST },
   boat: null,
@@ -142,6 +146,7 @@ export interface Site extends Vec2 {
 /** What the button beside the thumb does right now. */
 export interface Offer {
   id:
+    | 'talk'
     | 'make'
     | 'rod'
     | 'pull'
@@ -171,6 +176,7 @@ export interface Offer {
 }
 /** At these the hero waits for the player instead of wandering off to a tree. */
 const WAITS_AT: readonly Offer['id'][] = [
+  'talk',
   'cook',
   'sleep',
   'rest',
@@ -200,6 +206,8 @@ export interface World {
 /** The owner of the first bed. Helpers come after. */
 export const PLAYER = 0;
 const HERO_RADIUS = 0.32;
+/** From this close the player sees someone leave their camp. */
+const SEES_LEAVE = 12;
 /** How far from the water flint lies. */
 const FLINT_OFF = 0.7;
 const WALK_SPEED = 6;
@@ -222,6 +230,8 @@ export class HomeSim {
   readonly pieces: Pieces;
   readonly hero = new Body(START, 2.4);
   readonly helpers: Helper[] = [];
+  /** Camped out in the world, for the player to find. */
+  readonly strangers: Strangers;
   readonly loose: Loose[] = [];
   readonly gate: Site;
   /** The dock in the harbor bay. It is walked on once it is open. */
@@ -301,6 +311,11 @@ export class HomeSim {
       ...HOME_RIVER.deep,
       ...this.plants.scenery.flatMap(footprint),
     ]);
+    this.strangers = new Strangers(
+      this,
+      state.helpers.map(({ id }) => id),
+      state.promised,
+    );
     this.repairs = new Repairs(this, state.repairs);
     this.boat = new Boat(this, state.boat);
     this.left = state.hero;
@@ -312,11 +327,13 @@ export class HomeSim {
     settle(this);
     this.hero.place(this.freeSpot(START));
     this.explorer = new Explorer(this, state.map);
-    state.helpers.forEach((helper, i) => this.helpers.push(new Helper(this, i, helper)));
+    for (const helper of state.helpers) this.helpers.push(new Helper(this, helper));
     this.shareBeds();
     this.housed = this.isHoused;
     this.player.energy.full = Math.max(this.night.fullDay, this.player.energy.left);
     this.takeTool('axe');
+    // The game may have been closed just before someone moved in.
+    if (state.promised.length) this.timers.after(1, () => this.moveIn());
   }
 
   save(): HomeState {
@@ -326,6 +343,7 @@ export class HomeSim {
       pieces: this.pieces.save(),
       loose: this.loose.filter((l) => l.taken === null).map(({ what, x, z }) => ({ what, x, z })),
       helpers: this.helpers.map((helper) => helper.save()),
+      promised: this.strangers.promised.map(({ id }) => id),
       brought: { ...this.brought },
       dock: { ...this.dock.left },
       boat: this.boat.save(),
@@ -363,7 +381,7 @@ export class HomeSim {
     if (this.night.step(dt)) {
       this.walking = 0;
       hero.step(dt);
-      for (const helper of this.helpers) helper.step(dt);
+      this.stepOthers(dt);
       return this.updateOffer();
     }
     if (this.controllable) this.tire(dt);
@@ -393,8 +411,13 @@ export class HomeSim {
     this.feedSites(dt);
     if (this.controllable) this.repairs.step(dt);
     this.tendFurnaces(dt);
-    for (const helper of this.helpers) helper.step(dt);
+    this.stepOthers(dt);
     this.updateOffer();
+  }
+
+  private stepOthers(dt: number): void {
+    for (const helper of this.helpers) helper.step(dt);
+    this.strangers.step(dt);
   }
 
   /** On the boat, and on the way to it and back. */
@@ -419,7 +442,7 @@ export class HomeSim {
     hero.step(dt);
     if (this.playing) this.explorer.step(dt);
     this.stepLoose(dt);
-    for (const helper of this.helpers) helper.step(dt);
+    this.stepOthers(dt);
     this.updateOffer();
   }
 
@@ -495,7 +518,7 @@ export class HomeSim {
   private survey() {
     const { plants, pieces, gate } = this;
     const { moving } = this.builder;
-    const key = `${plants.version},${pieces.version},${this.repairs.version},${gate.open},${moving?.key ?? ''}`;
+    const key = `${plants.version},${pieces.version},${this.repairs.version},${gate.open},${this.strangers.version},${moving?.key ?? ''}`;
     if (this.groundCache?.key === key) return this.groundCache;
     const built = new Near<Circle>();
     if (!gate.open) built.add({ x: gate.x, z: gate.z, r: 0.9 });
@@ -504,6 +527,7 @@ export class HomeSim {
     for (const p of pieces.list)
       if (pieceInfo(p.id).kind === 'thing' && p !== moving)
         built.add({ x: p.x, z: p.z, r: pieceRadius(p.id), soft: true });
+    for (const circle of this.strangers.obstacles) built.add(circle);
     this.built = built;
     const inside = (x: number, z: number) => settledInland(x, z) > 1.9;
     this.groundCache = { key, ground: new Ground(0.28, this.obstacles, pieces.walls, inside) };
@@ -988,6 +1012,8 @@ export class HomeSim {
       );
       if (crowded) return 'Too close to a building';
     }
+    // What the player built there before anyone came may stay.
+    if (moving?.key !== at.key && this.strangers.isCamp(at)) return 'Someone camps here';
     const size = kind === 'seed' ? 0.5 : kind === 'edge' ? 0.35 : 0.75;
     const plant = this.plants.near.around(at, 3).find((p) => {
       const room = kind === 'seed' ? 0.8 : p.type === 'rock' ? 1.15 * p.size : 0.55;
@@ -1087,21 +1113,30 @@ export class HomeSim {
       if (free) free.owner = helper.owner;
     }
   }
-  /** Something was built: the player or a helper may have a house now. */
-  private moveIn(): void {
+  /** A house with a bed that belongs to nobody. */
+  get vacantHome(): Piece | undefined {
+    return this.pieces.homes.find((bed) => bed.owner === undefined);
+  }
+  /** Something was built or promised: the player or a helper may have a house now. */
+  moveIn(): void {
     this.shareBeds();
-    const { isHoused, helpers, pieces, events, player } = this;
+    const { isHoused, helpers, events, player, strangers } = this;
     if (isHoused && !this.housed) {
       player.reach('bed');
       events.emit('playerMovedIn', undefined);
     }
     this.housed = isHoused;
     player.reach('furnish', this.night.furnishings);
-    for (const bed of pieces.homes) {
-      if (bed.owner !== undefined || helpers.length >= HELPER_NAMES.length) continue;
-      const helper = new Helper(this, helpers.length);
+    for (const stranger of strangers.promised) {
+      const bed = this.vacantHome;
+      if (!bed) break;
+      const { position } = stranger.body;
+      const isHere = distance(position, this.hero.position) < SEES_LEAVE;
+      strangers.leave(stranger);
+      const helper = new Helper(this, newHelper(stranger.id));
       bed.owner = helper.owner;
-      helper.body.place(this.freeSpot(bed));
+      // Whoever talks to the player walks home from their camp. The others are there when the house is.
+      helper.body.place(isHere ? position : this.freeSpot(bed));
       helper.greet(this.hero.position);
       helpers.push(helper);
       player.reach('helper', helpers.length);
@@ -1205,6 +1240,11 @@ export class HomeSim {
     }
     if (this.night.canSleep)
       return { id: 'sleep', label: 'Sleep', ready: true, run: () => this.night.sleep() };
+    const stranger = this.strangers.near;
+    if (stranger) {
+      const label = stranger.promised ? `Talk to ${stranger.name}` : 'Say hello';
+      return { id: 'talk', label, ready: true, run: () => this.strangers.talk(stranger) };
+    }
     const { fishing, kitchen } = this;
     if (fishing.phase) return fishing.offer;
     const { boat, dock } = this;

@@ -18,6 +18,8 @@ export type DeedId =
   | 'seed'
   | 'plant'
   | 'upgrade'
+  /** Promised someone a home. */
+  | 'meet'
   | 'helper'
   | 'furnish'
   | 'fish'
@@ -149,11 +151,19 @@ export const QUESTS = {
     deed: 'sleep',
   },
 
-  helper: {
+  meet: {
     group: 'home',
     after: 'sleep',
-    icon: 'house',
-    text: "Build a helper's house",
+    icon: 'fern',
+    text: 'Find out whose smoke that is',
+    hint: 'It rises from the Whispering Pines, not far from your camp',
+    deed: 'meet',
+  },
+  helper: {
+    group: 'home',
+    after: 'meet',
+    icon: 'fern',
+    text: 'Build a home for Fern',
     hint: 'Walls, a doorway and a bed, near trees',
     deed: 'helper',
     gives: 'A helper',
@@ -394,16 +404,6 @@ export const QUESTS = {
     deed: 'plant',
     of: 5,
     gems: 5,
-  },
-  helper2: {
-    group: 'home',
-    after: 'helper',
-    icon: 'house',
-    text: 'Build a house for a second helper',
-    hint: 'Walls, a doorway and a bed, near trees',
-    deed: 'helper',
-    of: 2,
-    gives: 'A helper',
   },
   iron: {
     group: 'craft',

@@ -19,7 +19,7 @@ describe('Quests', () => {
       quests.finish(id);
     }
     expect(quests.firstDay).toBe(false);
-    expect(quests.pinned).toBe('helper');
+    expect(quests.pinned).toBe('meet');
     expect(new Set(quests.open.map((id) => questInfo(id).group)).size).toBe(5);
   });
 
@@ -35,12 +35,12 @@ describe('Quests', () => {
   it('stay pinned until they are done, whatever else gets done', () => {
     const quests = afterFirstDay();
     quests.pin('armor');
-    expect(quests.pinned).toBe('helper');
+    expect(quests.pinned).toBe('meet');
     quests.pin('smelt');
     quests.finish('gate');
     expect(quests.pinned).toBe('smelt');
     quests.finish('smelt');
-    expect(quests.pinned).toBe('helper');
+    expect(quests.pinned).toBe('meet');
   });
 
   it('open the trees with the first seed', () => {

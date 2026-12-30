@@ -44,12 +44,17 @@ export class Builder {
   get canPlace(): boolean {
     return !this.problem && !this.shortage;
   }
-  /** Where a helper with this bed would gather, or null when it is not a bed for a helper. */
-  get helperBed(): { trees: number } | null {
+  /** Who would live here and how many trees they would have, or null when it is not a bed for a helper. */
+  get helperBed(): { name: string; trees: number } | null {
     if (this.id !== 'bed') return null;
-    const own = this.home.pieces.bedOf(PLAYER);
-    if (this.moving ? this.moving === own : !own) return null;
-    return { trees: this.home.treesNear(this.spot).length };
+    const { pieces, helpers, strangers } = this.home;
+    const { moving } = this;
+    const owner = moving?.owner;
+    const who =
+      moving || !pieces.bedOf(PLAYER)
+        ? helpers.find((helper) => helper.owner === owner)
+        : strangers.promised[0];
+    return who ? { name: who.name, trees: this.home.treesNear(this.spot).length } : null;
   }
   /** Chests are for one only. */
   offers(id: PieceId): boolean {

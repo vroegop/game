@@ -18,6 +18,7 @@ import type {
 import type { Helper, WhyNot } from './home/helpers';
 import type { Piece } from './home/pieces';
 import type { Rock, Tree } from './home/plants';
+import type { Stranger } from './home/strangers';
 import type { Vec2 } from './math';
 import type { Room } from './rules/grid';
 import type { RoomState } from './rules/houses';
@@ -147,6 +148,10 @@ export interface GameEvents {
   gateEntered: undefined;
 
   // Helpers
+  /** Someone in the world has something to say. */
+  strangerTalks: { stranger: Stranger };
+  /** The player promised them a home. `hasHome` when one is ready, so they move in now. */
+  homePromised: { stranger: Stranger; hasHome: boolean };
   helperMovedIn: { helper: Helper };
   /** There is nothing left that they can do. */
   helperIdle: { helper: Helper; why: WhyNot };
