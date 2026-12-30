@@ -155,6 +155,8 @@ test('shows where a campfire lets the player build, and what comes first', async
   });
   await page.getByRole('button', { name: 'Build', exact: true }).tap({ force: true });
   await page.getByRole('tab', { name: 'Furniture' }).tap();
+  await expect(page.locator('[data-piece="armchair"]')).toBeAttached();
+  await expect(page.locator('[data-piece="wall"]')).toHaveCount(0);
   await page.locator('[data-piece="barrel"]').tap();
   await expect(page.getByRole('button', { name: 'First a house with your bed here' })).toBeDisabled();
   await page.keyboard.press('Escape');
@@ -389,9 +391,8 @@ test('keeps messages off the buttons on a narrow phone', async ({ page }) => {
   expect(message!.x + message!.width).toBeLessThanOrEqual(360);
 });
 
-test('shows how rested the player is, and offers furniture for more comfort', async ({ page }) => {
+test('shows how rested the player is, and what gives comfort', async ({ page }) => {
   await start(page, ({ player }) => {
-    player.quests.done = [...FIRST_DAY];
     player.energy.left = 0;
     player.stock = { ...player.stock, hasChest: true, chest: { grilled: 1 } };
   });
@@ -404,11 +405,6 @@ test('shows how rested the player is, and offers furniture for more comfort', as
   await expect(sheet.getByRole('img', { name: 'Bookcase, gives 1 comfort' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(sheet).toHaveCount(0);
-
-  await page.getByRole('button', { name: 'Build', exact: true }).tap({ force: true });
-  await page.getByRole('tab', { name: 'Furniture' }).tap();
-  await expect(page.locator('[data-piece="armchair"]')).toBeAttached();
-  await expect(page.locator('[data-piece="wall"]')).toHaveCount(0);
 });
 
 test('shows what swims here, catches it with a perfect pull, and writes it in the fish book', async ({
