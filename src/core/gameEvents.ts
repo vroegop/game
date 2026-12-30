@@ -1,6 +1,8 @@
 import type {
   GearId,
+  DutyId,
   GoodId,
+  Goods,
   IsletId,
   LandmarkId,
   LooseId,
@@ -10,7 +12,7 @@ import type {
   SkillId,
   Tier,
 } from './data';
-import type { Helper } from './home/helpers';
+import type { Helper, WhyNot } from './home/helpers';
 import type { Piece } from './home/pieces';
 import type { Rock, Tree } from './home/plants';
 import type { Vec2 } from './math';
@@ -79,8 +81,8 @@ export interface GameEvents {
   tired: { stage: number };
   fellAsleep: undefined;
   satDown: undefined;
-  /** A new day. `brought` is the wood from helpers since the last one, `washedUp` what lies on the banks. */
-  morning: { day: number; brought: number; washedUp: number; furnishings: number; tide: IsletId[] };
+  /** A new day. `brought` is what came from helpers since the last one, `washedUp` what lies on the banks. */
+  morning: { day: number; brought: Goods; washedUp: number; furnishings: number; tide: IsletId[] };
 
   // River and kitchen
   rodMade: undefined;
@@ -128,9 +130,11 @@ export interface GameEvents {
 
   // Helpers
   helperMovedIn: { helper: Helper };
-  /** There are no trees left near their bed. */
-  helperLost: { helper: Helper };
-  helperBrought: { helper: Helper; logs: number };
+  /** There is nothing left that they can do. */
+  helperIdle: { helper: Helper; why: WhyNot };
+  /** The player chose what they gather first. */
+  helperSteered: { helper: Helper; duty: DutyId };
+  helperBrought: { helper: Helper; goods: Goods };
   /** A helper with no way out was set free on the nearest open spot. */
   helperFreed: { from: Vec2; to: Vec2 };
 

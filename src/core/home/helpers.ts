@@ -1,69 +1,179 @@
-import { HELPER, HELPER_NAMES } from '../data';
+import { DUTIES, DUTY_IDS, HELPER, HELPER_NAMES, type DutyId, type Goods } from '../data';
 import { distance, type Vec2 } from '../math';
-import { helperRate, helpersRest } from '../rules/helpers';
+import { dutiesWith, helperRate } from '../rules/helpers';
 import { findPath, type Ground } from '../rules/path';
 import { Body } from '../sim/body';
+import { placesFor } from './forage';
 import type { HomeSim } from './home';
 import { lieDown } from './night';
 import { CAMP } from './island';
-import type { Tree } from './plants';
 
-/** Nobody carries branches further than this. */
+/** Nobody carries anything further than this. */
 const FAR = 32;
+/** From the middle of a tree to where they pick up branches. */
+const BESIDE_TREE = 1.4;
 
-type Task = 'rest' | 'toTree' | 'gather' | 'toChest' | 'toBed' | 'asleep';
+export interface HelperState {
+  /** What they gather, in the order the player wants it. */
+  duties: DutyId[];
+  /** Gathered, but not brought in yet. */
+  ready: Partial<Record<DutyId, number>>;
+}
+export const newHelper = (): HelperState => ({ duties: [...DUTY_IDS], ready: {} });
 
-/** Someone who lives with the player and brings in fallen branches. */
+/** Why a helper does not gather something now. */
+export type WhyNot = 'locked' | 'noChest' | 'full' | 'nowhere';
+/** What the player sees a helper do. */
+export type Activity =
+  { what: 'gather' | 'bring'; duty: DutyId } | { what: 'sleep' } | { what: 'idle'; why: WhyNot };
+
+type Task = 'rest' | 'toPlace' | 'gather' | 'toChest' | 'toBed' | 'asleep';
+
+/** Someone who lives with the player and brings in what lies around. */
 export class Helper {
   readonly body: Body;
   readonly name: string;
-  /** For the renderer: a branch in the hand on the way back. */
-  carrying = false;
+  /** For the renderer: what they have in the hand on the way back. */
+  carrying: DutyId | null = null;
+  duties: DutyId[];
+  /** Pieces gathered but not brought in yet, with the part of the next one. */
+  readonly ready: Record<DutyId, number>;
   private readonly home: HomeSim;
   private task: Task = 'rest';
   private wait: number;
   private goal: Vec2 = CAMP;
-  private tree: Tree | null = null;
+  /** Where they pick something up, and what. */
+  private place: Vec2 | null = null;
+  private seeking: DutyId | null = null;
   private path: Vec2[] | null = null;
   /** The ground the path was made for. Building or felling something makes a new one. */
   private ground: Ground | null = null;
 
   /** Their number among the owners of beds. */
   readonly owner: number;
-  private near: { key: string; trees: Tree[] } = { key: '', trees: [] };
-  private lost = false;
+  private readonly places = new Map<DutyId, { key: string; list: Vec2[] }>();
+  /** The player heard about this reason to stand still. */
+  private told: WhyNot | null = null;
+  private shown = '';
 
-  constructor(home: HomeSim, index: number) {
+  constructor(home: HomeSim, index: number, from: HelperState = newHelper()) {
     this.home = home;
     this.owner = index + 1;
     this.name = HELPER_NAMES[index] ?? HELPER_NAMES[0];
     this.wait = 1 + index;
+    this.duties = dutiesWith(null, from.duties);
+    this.ready = { wood: 0, stone: 0, ore: 0, iron: 0, ...from.ready };
     this.body = new Body(home.freeSpot(this.bed));
+  }
+  save(): HelperState {
+    return { duties: [...this.duties], ready: { ...this.ready } };
   }
 
   /** Where they live. Without a bed they camp by the fire. */
   get bed(): Vec2 {
     return this.home.pieces.bedOf(this.owner) ?? CAMP;
   }
-  /** Where they put the wood down: the chest, or their own house when that is far away. */
+  /** Where they put things down: the chest, or their own house when that is far away. */
   private get store(): Vec2 {
     const chest = this.home.pieces.nearest('chest', this.bed);
     return chest && distance(chest, this.bed) < FAR ? chest : this.bed;
   }
-  /** The trees they gather beneath. */
-  get trees(): readonly Tree[] {
-    const { plants } = this.home;
-    const { x, z } = this.bed;
-    const key = `${plants.version},${x},${z}`;
-    if (key !== this.near.key) this.near = { key, trees: this.home.treesNear({ x, z }) };
-    return this.near.trees;
+
+  // ---------- What to do ----------
+
+  /** Why they cannot do something now, or null when they can. */
+  whyNot(duty: DutyId): WhyNot | null {
+    const { player } = this.home;
+    const { opens } = DUTIES[duty];
+    if (opens && !player.quests.did(opens)) return 'locked';
+    if (!player.stock.hasChest) return 'noChest';
+    if (this.home.wanted(duty) <= 0) return 'full';
+    return this.placesOf(duty).length ? null : 'nowhere';
   }
+  /** The first thing on the list that they can do. */
+  get duty(): DutyId | null {
+    return this.duties.find((duty) => !this.whyNot(duty)) ?? null;
+  }
+  get activity(): Activity {
+    if (this.task === 'asleep' || this.task === 'toBed') return { what: 'sleep' };
+    if (this.carrying) return { what: 'bring', duty: this.carrying };
+    const { duty } = this;
+    if (duty) return { what: 'gather', duty };
+    // Full storage is something the player can change, so that reason goes first.
+    const reasons = this.duties.map((d) => this.whyNot(d));
+    const why = (['noChest', 'full', 'nowhere'] as const).find((reason) => reasons.includes(reason));
+    return { what: 'idle', why: why ?? 'nowhere' };
+  }
+  /** The player wants this first. They drop what they are doing, unless their hands are full. */
+  putFirst(duty: DutyId): void {
+    if (this.whyNot(duty) === 'locked') return;
+    this.duties = dutiesWith(duty, this.duties);
+    this.told = null;
+    if (this.task === 'toPlace' || this.task === 'gather') {
+      this.body.stop();
+      this.start('rest');
+    }
+    if (this.task === 'rest') this.wait = Math.min(this.wait, 0.3);
+    this.home.events.emit('helperSteered', { helper: this, duty });
+  }
+
+  private placesOf(duty: DutyId): Vec2[] {
+    const { x, z } = this.bed;
+    const { version } = this.home.plants;
+    const key = DUTIES[duty].from === 'trees' ? `${x},${z},${version}` : `${x},${z}`;
+    let known = this.places.get(duty);
+    if (known?.key !== key) {
+      known = { key, list: placesFor(this.home, duty, { x, z }) };
+      this.places.set(duty, known);
+    }
+    return known.list;
+  }
+
+  /** Time passes. This also counts while nobody sees them walk. */
+  pass(dt: number): void {
+    const { duty } = this;
+    if (duty) this.ready[duty] += dt * helperRate(duty, this.home.player.levels);
+  }
+  /** One big step for the time the game was closed. Goes down the list as things fill up. */
+  away(seconds: number): Goods {
+    const brought: Goods = {};
+    for (let left = seconds * HELPER.awayPace; left > 0;) {
+      const { duty } = this;
+      if (!duty) break;
+      const rate = helperRate(duty, this.home.player.levels);
+      const goal = Math.floor(this.ready[duty]) + this.home.wanted(duty);
+      const time = (goal - this.ready[duty]) / rate;
+      if (time > left) this.ready[duty] += left * rate;
+      else this.ready[duty] = goal;
+      left -= time;
+      for (const [good, n] of Object.entries(this.unload()))
+        brought[good as DutyId] = (brought[good as DutyId] ?? 0) + n;
+    }
+    return brought;
+  }
+  /** Puts down everything there is room for. */
+  private unload(): Goods {
+    const brought: Goods = {};
+    for (const duty of DUTY_IDS) {
+      const n = this.home.bringIn(duty, Math.floor(this.ready[duty]));
+      if (!n) continue;
+      this.ready[duty] -= n;
+      brought[duty] = n;
+    }
+    return brought;
+  }
+  /** Something that is ready to be brought in, and that has room. */
+  private get load(): DutyId | null {
+    return this.duties.find((duty) => this.ready[duty] >= 1 && this.home.hasRoom(duty)) ?? null;
+  }
+
+  // ---------- Day and night ----------
 
   /** Goes to bed, at once or on foot. */
   sleep(atOnce: boolean): void {
     const { body } = this;
     if (this.task === 'asleep') return;
-    this.carrying = false;
+    this.carrying = null;
     body.stop();
     if (!atOnce) return this.start('toBed');
     const bed = this.home.pieces.bedOf(this.owner);
@@ -75,6 +185,7 @@ export class Helper {
   wake(): void {
     const { body, home } = this;
     if (this.task !== 'asleep' && this.task !== 'toBed') return;
+    this.told = null;
     body.stop();
     if (body.lift) body.place(home.freeSpot(this.bed));
     body.lift = 0;
@@ -101,22 +212,32 @@ export class Helper {
     const tired = this.home.helpersSleep;
     if (tired && !body.busy && this.task !== 'toBed') this.sleep(false);
     if (!tired && (this.task === 'asleep' || this.task === 'toBed')) this.wake();
-    if (this.task === 'asleep') return body.step(dt);
-    if (!body.busy && this.wait <= 0) this.work(dt);
-    else if (!body.busy) body.move('idle');
+    if (this.task !== 'asleep' && !body.busy) {
+      if (this.wait <= 0) this.work(dt);
+      else body.move('idle');
+    }
     body.step(dt);
+    this.report();
+  }
+  /** Lets the interface know when they start something else. */
+  private report(): void {
+    const { activity } = this;
+    const now = Object.values(activity).join();
+    if (now === this.shown) return;
+    this.shown = now;
+    this.home.events.emit('changed', undefined);
   }
 
   private work(dt: number): void {
-    const { home, body } = this;
+    const { body } = this;
     switch (this.task) {
       case 'rest':
         body.move('idle');
-        if (helpersRest(home.player.stock)) this.wait = 3;
-        else this.chooseTree();
+        this.choose();
         return;
-      case 'toTree':
-        if (this.walk(this.goal, 0.5, dt)) this.gather();
+      case 'toPlace':
+        if (this.duty !== this.seeking) this.start('rest');
+        else if (this.walk(this.goal, 0.5, dt)) this.gather();
         return;
       case 'toChest':
         if (this.walk(this.store, 1.7, dt)) this.deliver();
@@ -125,52 +246,61 @@ export class Helper {
         if (this.walk(this.bed, 1.4, dt)) this.sleep(true);
         return;
       case 'gather':
+        // Something stopped them halfway.
+        this.start('rest');
+        return;
       case 'asleep':
         return;
     }
   }
 
-  private chooseTree(): void {
-    const { home } = this;
-    const { rng } = home;
-    if (!this.trees.length) {
-      this.wait = 6;
-      if (!this.lost) home.events.emit('helperLost', { helper: this });
-      this.lost = true;
-      return;
+  private choose(): void {
+    const { home, load, duty } = this;
+    if (load) {
+      this.carrying = load;
+      return this.start('toChest');
     }
-    this.lost = false;
-    this.tree = rng.pick(this.trees);
-    const { x, z } = this.tree;
-    const angle = rng.range(0, Math.PI * 2);
-    this.goal = home.freeSpot({ x: x + Math.cos(angle) * 1.4, z: z + Math.sin(angle) * 1.4 });
-    this.start('toTree');
+    if (!duty) return this.standStill();
+    this.told = null;
+    this.seeking = duty;
+    const place = home.rng.pick(this.placesOf(duty));
+    this.place = place;
+    const angle = home.rng.range(0, Math.PI * 2);
+    const beside = DUTIES[duty].from === 'trees' ? BESIDE_TREE : 0;
+    this.goal = home.freeSpot({
+      x: place.x + Math.cos(angle) * beside,
+      z: place.z + Math.sin(angle) * beside,
+    });
+    this.start('toPlace');
+  }
+  /** Nothing to do. The player hears why, once a day for the same reason. */
+  private standStill(): void {
+    this.wait = 1;
+    const { activity } = this;
+    if (activity.what !== 'idle' || activity.why === this.told) return;
+    this.told = activity.why;
+    this.home.events.emit('helperIdle', { helper: this, why: activity.why });
   }
 
+  /** Looks around in one place. Without anything to bring in yet, they go on to the next. */
   private gather(): void {
     const { body } = this;
     this.task = 'gather';
-    if (this.tree) body.look(this.tree);
+    if (this.place && distance(this.place, body.position) > 0.1) body.look(this.place);
     body.move('idle');
-    const again = () =>
-      body.perform('pickUp', {
-        onDone: () => {
-          this.carrying = true;
-          this.start('toChest');
-        },
-      });
+    const again = () => body.perform('pickUp', { onDone: () => this.choose() });
     body.perform('pickUp', { onDone: again });
   }
 
   private deliver(): void {
     const { home, body } = this;
-    this.carrying = false;
-    this.task = 'rest';
+    this.carrying = null;
+    this.start('rest');
     this.wait = home.rng.range(2, 5);
     body.move('idle');
     body.perform('use', { speed: 1.3 });
-    const logs = home.collectLogs();
-    if (logs) home.events.emit('helperBrought', { helper: this, logs });
+    const goods = this.unload();
+    if (Object.keys(goods).length) home.events.emit('helperBrought', { helper: this, goods });
   }
 
   private start(task: Task): void {
@@ -214,7 +344,3 @@ export class Helper {
     return !this.path.length;
   }
 }
-
-/** Logs that helpers bring in some time. */
-export const logsGathered = (helpers: number, levels: number, seconds: number) =>
-  seconds * helpers * helperRate(levels);

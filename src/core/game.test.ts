@@ -3,6 +3,7 @@ import { GATE, PIECES, QUEST_IDS, TREE, type GoodId, type PieceId, type QuestId 
 import { Emitter } from './events';
 import { Game, newGame, type GameState } from './game';
 import type { GameEvents } from './gameEvents';
+import { newHelper } from './home/helpers';
 import { CAMP, FIRST_FLINT, HOME_ISLAND, HOME_RIVER } from './home/island';
 import { homeLayout } from './home/layout';
 import { distance, headingTo, type Vec2 } from './math';
@@ -357,13 +358,13 @@ describe('helpers', () => {
   it('gather only near their own bed, and say so when nothing grows there', () => {
     const { home, game, run, count } = start((s) => {
       cleared(s);
-      s.home.helpers = 1;
+      s.home.helpers = [newHelper()];
       s.home.felled = homeLayout().trees.map((_, i) => i);
       s.home.pieces.push({ id: 'bed', owner: 1, ...snap('thing', -3, -3, 0) });
     });
-    const lost = count('helperLost');
+    const lost = count('helperIdle');
     run(60);
-    expect(lost).toHaveLength(1);
+    expect(lost).toMatchObject([{ why: 'nowhere' }]);
     expect(game.player.stock.count('wood')).toBe(0);
     home.plants.plant({ x: 1, z: -3 }, new Rng(2)).left = 0.1;
     run(100);
@@ -373,15 +374,68 @@ describe('helpers', () => {
   it('keep working while the game is closed, until there is plenty of wood', () => {
     const { game } = start((s) => {
       s.player.stock.hasChest = true;
-      s.home.helpers = 2;
+      s.home.helpers = [newHelper(), newHelper()];
       s.home.planted = [{ x: 4, z: 1, kind: 'pine', size: 1, turn: 0, left: 50 }];
       s.home.pieces = [
         { id: 'furnace', ...snap('thing', 1, 1, 0), furnace: { queue: ['ore'], left: 8, out: [] } },
       ];
     });
-    expect(game.away(36 * 5)).toEqual({ logs: 5, bars: 1, trees: 1 });
+    expect(game.away(36 * 4)).toEqual({ brought: { wood: 4 }, bars: 1, trees: 1 });
     game.away(1e6);
     expect(game.player.stock.count('wood')).toBe(16);
+  });
+
+  /** A chest and a helper's bed in the open, and a player who knows stone and copper. */
+  const knowing = (s: GameState) => {
+    cleared(s);
+    s.player.stock.upgrades = {};
+    s.player.quests.counts = { stone: 1, bar: 1 };
+    s.home.helpers = [newHelper()];
+    s.home.pieces.push({ id: 'bed', owner: 1, ...snap('thing', -3, -3, 0) });
+  };
+
+  it('go on with the next thing when there is plenty, and say so when all is full', () => {
+    const { home, game, give, run, count } = start(knowing);
+    const { stock } = game.player;
+    const helper = home.helpers[0]!;
+    const idle = count('helperIdle');
+    give({ wood: 15 });
+    run(5);
+    expect(helper.activity).toEqual({ what: 'gather', duty: 'wood' });
+    run(140);
+    expect([stock.count('wood'), stock.count('stone') > 0]).toEqual([16, true]);
+    // Nobody showed them iron yet.
+    expect(helper.whyNot('iron')).toBe('locked');
+    give({ stone: 16, ore: 16 });
+    run(60);
+    expect(helper.activity).toEqual({ what: 'idle', why: 'full' });
+    expect(idle).toMatchObject([{ why: 'full' }]);
+    // The player uses some, and they start again.
+    stock.use('stone', 5);
+    run(5);
+    expect(helper.activity).toEqual({ what: 'gather', duty: 'stone' });
+  });
+
+  it('do first what the player wants first, at once', () => {
+    const { home, game, run } = start(knowing);
+    const helper = home.helpers[0]!;
+    run(6);
+    expect(helper.activity).toEqual({ what: 'gather', duty: 'wood' });
+    helper.putFirst('iron');
+    expect(helper.duties[0]).toBe('wood');
+    helper.putFirst('ore');
+    run(1);
+    expect(helper.activity).toEqual({ what: 'gather', duty: 'ore' });
+    run(200);
+    expect(game.player.stock.count('ore')).toBeGreaterThan(0);
+    expect(game.save().home.helpers[0]!.duties).toEqual(['ore', 'wood', 'stone', 'iron']);
+  });
+
+  it('go down their list while the game is closed', () => {
+    const { game } = start(knowing);
+    game.away(1e6);
+    expect(game.player.stock.chest).toEqual({ wood: 16, stone: 16, ore: 16 });
+    expect(game.home.helpers[0]!.activity).toEqual({ what: 'idle', why: 'full' });
   });
 });
 
@@ -480,7 +534,7 @@ describe('energy', () => {
   it('sends the helpers to bed too, and wakes them in the morning', () => {
     const { game, home, run } = start((s) => {
       HOUSED(30)(s);
-      s.home.helpers = 1;
+      s.home.helpers = [newHelper()];
       for (const [id, x, z, turn] of house)
         s.home.pieces.push({ id, owner: 0, ...snap(PIECES[id].kind, x + 6, z, turn) });
       s.home.pieces.push({ id: 'bed', owner: 1, ...snap('thing', 3, -3, 0) });

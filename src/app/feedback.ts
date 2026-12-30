@@ -1,5 +1,6 @@
 import type { PictureId } from '../assets/pictures';
 import {
+  entries,
   GOODS,
   ISLETS,
   LANDMARK_IDS,
@@ -11,12 +12,14 @@ import {
   TIERS,
   FORGE,
   type GearId,
+  type Goods,
   type LooseId,
   type SkillId,
   type Tier,
 } from '../core/data';
 import type { Emitter } from '../core/events';
 import type { GameEvents, HintId } from '../core/gameEvents';
+import type { WhyNot } from '../core/home/helpers';
 import { isBossWave, givesBoost, stageOf } from '../core/rules/waves';
 import { audio, type SoundCue } from '../platform/audio';
 import { haptic, type HapticCue } from '../platform/haptics';
@@ -73,6 +76,20 @@ const HINTS: Record<HintId, (tier: Tier) => [string, string]> = {
     'Forge one at the anvil',
   ],
 };
+
+const IDLE: Record<WhyNot, [string, PictureId]> = {
+  full: ['Storage is almost full. Use some, or make more room', 'chest'],
+  nowhere: ['Plant trees close to the house', 'seed'],
+  noChest: ['Build a chest to put things in', 'chest'],
+  locked: ['', 'bed'],
+};
+
+/** For example "12 wood, 5 stone and 2 copper ore". */
+export function listOf(goods: Goods): string {
+  const parts = entries(goods).map(([good, n]) => `${n} ${GOODS[good].name.toLowerCase()}`);
+  const last = parts.pop() ?? '';
+  return parts.length ? `${parts.join(', ')} and ${last}` : last;
+}
 
 export const gearPicture = (gear: GearId, tier: Tier): PictureId =>
   gear === 'armor' ? 'armor3' : `${gear}${tier || 1}`;
@@ -224,17 +241,18 @@ function connectHome(events: Emitter<GameEvents>): void {
   events.on('morning', ({ day, brought, washedUp, furnishings, tide }) => {
     const news = [
       tide[0] && `The tide brought new rocks to ${ISLETS[tide[0]].name}.`,
-      brought && `Your helpers brought ${brought} wood.`,
+      entries(brought).length > 0 && `Your helpers brought ${listOf(brought)}.`,
       washedUp && 'The river left something on its banks.',
       day > 1 && !furnishings && 'Furniture in your house makes your days longer.',
     ].filter(Boolean);
     cheer('bed', `Day ${day}`, news.slice(0, 2).join(' ') || 'You feel fresh again');
   });
-  events.on('helperLost', ({ helper }) =>
-    say(`${helper.name} finds no branches`, 'Plant trees close to the house', { bad: true, picture: 'seed' }),
-  );
+  events.on('helperIdle', ({ helper, why }) => {
+    const [text, picture] = IDLE[why];
+    say(`${helper.name} has nothing to do`, text, { bad: true, picture });
+  });
   events.on('helperMovedIn', ({ helper }) =>
-    proud('bed', `${helper.name} moved in`, 'Helpers gather branches, also while you are away'),
+    proud('bed', `${helper.name} moved in`, 'Choose what they gather first with the button on the left'),
   );
   events.on('gateOpened', () =>
     say('The gate is open', 'Your island stays safe while you fight', { picture: 'gate' }),

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { controls } from '../../app/controls';
 import { useLive } from '../../app/live';
 import { useGame } from '../../app/store';
+import { total } from '../../core/data';
 import { useGestures } from '../../platform/useGestures';
 import { useLinger } from '../../ui/hooks';
 import { Feed } from '../../ui/Messages';
@@ -9,6 +10,7 @@ import { StickZone } from '../../ui/StickZone';
 import { Bag } from './Bag';
 import { BuilderPanel } from './BuilderPanel';
 import { Dock } from './Dock';
+import { HelpersButton } from './HelpersButton';
 import { MapButton } from './MapButton';
 import { Quest } from './Quest';
 import { Sun } from './Sun';
@@ -33,6 +35,7 @@ export function HomeScreen() {
         <Quest />
         <Sun />
         <MapButton />
+        <HelpersButton />
         <Bag />
         <Feed low={hasGems} />
         <Dock />
@@ -48,7 +51,7 @@ function useWelcome(): void {
   const away = useGame((s) => s.away);
   const openSheet = useGame((s) => s.openSheet);
   useEffect(() => {
-    if (!away || away.logs + away.bars + away.trees === 0) return;
+    if (!away || total(away.brought) + away.bars + away.trees === 0) return;
     const timer = window.setTimeout(() => openSheet('away'), WELCOME_MS);
     return () => window.clearTimeout(timer);
   }, [away, openSheet]);

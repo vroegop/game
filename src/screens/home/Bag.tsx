@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLive } from '../../app/live';
 import { overlay } from '../../app/overlay';
 import { useGame } from '../../app/store';
-import { GOOD_IDS, GOODS, type GoodId } from '../../core/data';
+import { entries, GOOD_IDS, GOODS, type GoodId } from '../../core/data';
 import { Button } from '../../ui/Button';
 import { motion, useGameEvent, useLinger } from '../../ui/hooks';
 import { Icon } from '../../ui/Icon';
@@ -62,7 +62,7 @@ function useLatestGood(): GoodId | null {
   const [latest, setLatest] = useState<{ good: GoodId } | null>(null);
   useGameEvent('gained', ({ what }) => what !== 'seed' && setLatest({ good: what }));
   useGameEvent('barStored', ({ bar }) => setLatest({ good: bar }));
-  useGameEvent('helperBrought', () => setLatest({ good: 'wood' }));
+  useGameEvent('helperBrought', ({ goods }) => setLatest({ good: entries(goods)[0]![0] }));
   useGameEvent('refused', ({ good }) => setLatest({ good }));
   useEffect(() => {
     if (!latest) return;

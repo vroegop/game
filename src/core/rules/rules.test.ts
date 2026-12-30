@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BOOST_IDS } from '../data';
 import { Rng } from '../rng';
 import { feedFurnace, furnaceTime, gemsFor, newFurnace, runFurnace } from './furnace';
-import { helpersRest } from './helpers';
+import { dutiesWith, helpersWant } from './helpers';
 import { levelOf, maxHearts, strikePower } from './skills';
 import { Stock } from './stock';
 import { foeWindup, gemsKept, isBossWave, newWave, offerBoosts } from './waves';
@@ -114,7 +114,10 @@ describe('waves', () => {
 });
 
 it('helpers rest without a chest and when there is plenty of wood', () => {
-  expect(helpersRest(new Stock())).toBe(true);
-  expect(helpersRest(new Stock({ hasChest: true, chest: { stone: 20 } }))).toBe(false);
-  expect(helpersRest(new Stock({ hasChest: true, chest: { wood: 16 } }))).toBe(true);
+  expect(helpersWant(new Stock(), 'wood')).toBe(0);
+  const stock = new Stock({ hasChest: true, chest: { stone: 20, wood: 10 } });
+  expect([helpersWant(stock, 'wood'), helpersWant(stock, 'stone'), helpersWant(stock, 'ore')]).toEqual([
+    6, 0, 16,
+  ]);
+  expect(dutiesWith('ore', ['stone', 'wood'])).toEqual(['ore', 'stone', 'wood', 'iron']);
 });

@@ -1,5 +1,6 @@
 import * as z from 'zod/mini';
 import {
+  DUTY_IDS,
   GOOD_IDS,
   ISLET_IDS,
   LANDMARK_IDS,
@@ -7,6 +8,7 @@ import {
   QUEST_IDS,
   REGION_IDS,
   SKILL_IDS,
+  type DutyId,
   type GoodId,
   type Goods,
   type IsletId,
@@ -23,7 +25,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 10;
+export const SAVE_VERSION = 11;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -31,6 +33,7 @@ const place = z.number().check(z.gte(-300), z.lte(300));
 const tier = z.int().check(z.gte(0), z.lte(3)) as unknown as z.ZodMiniType<Tier>;
 const good = z.enum(GOOD_IDS as [GoodId, ...GoodId[]]);
 const goods = z.partialRecord(good, count) as z.ZodMiniType<Goods>;
+const duty = z.enum(DUTY_IDS as [DutyId, ...DutyId[]]);
 const quest = z.enum(QUEST_IDS as [QuestId, ...QuestId[]]);
 const treeKind = z.enum(['pine', 'pineTall', 'round', 'block', 'cone', 'autumnRound', 'autumnBlock']);
 
@@ -86,9 +89,8 @@ const home = z.object({
     }),
   ),
   loose: z.array(z.object({ what: z.enum([...GOOD_IDS, 'seed']), x: place, z: place })),
-  helpers: count,
-  logsWaiting: amount,
-  brought: count,
+  helpers: z.array(z.object({ duties: z.array(duty), ready: z.partialRecord(duty, amount) })),
+  brought: goods,
   fish: z.array(count),
   map: z.object({
     seen: z.string().check(z.regex(/^[0-9a-f]*$/)),
@@ -148,6 +150,10 @@ export const migrations: Migrations = {
   }),
   9: forGames((save) => {
     Object.assign(save.home, { dock: { wood: 40, stone: 20, bar: 6 }, raft: false, islets: {} });
+    return save;
+  }),
+  10: forGames((save) => {
+    helpersWithDuties(save as unknown as SaveV10);
     return save;
   }),
 };
@@ -320,4 +326,18 @@ function largeIsland({ home }: SaveV8): void {
   home.felled = [];
   home.mined = [];
   home.map = { seen: '', found: [], regions: [] };
+}
+
+/** Until version 10 helpers brought only wood, and there was just a number of them. */
+interface SaveV10 {
+  home: { helpers: unknown; logsWaiting?: number; brought: unknown };
+}
+function helpersWithDuties({ home }: SaveV10): void {
+  const { helpers, logsWaiting, brought } = home;
+  home.helpers = Array.from({ length: helpers as number }, (_, i) => ({
+    duties: ['wood', 'stone', 'ore', 'iron'],
+    ready: i ? {} : { wood: logsWaiting },
+  }));
+  home.brought = brought ? { wood: brought } : {};
+  delete home.logsWaiting;
 }

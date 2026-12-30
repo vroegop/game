@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { DebugInfo } from '../src/app/debug';
 import { GATE } from '../src/core/data';
+import { newHelper } from '../src/core/home/helpers';
 import type { Game } from '../src/core/game';
 import { defaultSave, SAVE_VERSION, type SaveData } from '../src/core/save/schema';
 
@@ -136,7 +137,7 @@ test('tells what helpers did in the meantime, and settings stick', async ({ page
     page,
     ({ player, home }) => {
       player.stock = { ...player.stock, hasChest: true };
-      home.helpers = 1;
+      home.helpers = [newHelper()];
     },
     60,
   );
@@ -153,4 +154,19 @@ test('tells what helpers did in the meantime, and settings stick', async ({ page
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'Settings' })).toHaveCount(0);
   expect((await debug(page)).drawCalls).toBeLessThan(80);
+});
+
+test('shows what a helper does, and lets the player choose what comes first', async ({ page }) => {
+  await start(page, ({ player, home }) => {
+    player.stock = { ...player.stock, hasChest: true };
+    player.quests = { ...player.quests, counts: { stone: 1 } };
+    home.helpers = [newHelper()];
+  });
+  await page.getByRole('button', { name: 'Helpers' }).tap();
+  const fern = page.getByRole('region', { name: 'Fern' });
+  await expect(fern.getByRole('status')).toHaveText('Gathers branches beneath the trees');
+  await expect(fern.getByRole('button', { name: /^Iron ore/ })).toBeDisabled();
+  await fern.getByRole('button', { name: 'Stone, number 2' }).tap();
+  await expect(fern.getByRole('button', { name: 'Stone, number 1' })).toBeVisible();
+  await expect(fern.getByRole('status')).toHaveText('Looks for loose stones by the water');
 });

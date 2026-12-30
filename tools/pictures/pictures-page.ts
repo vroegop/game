@@ -30,6 +30,8 @@ type Direction = readonly [number, number, number];
 const USUAL: Direction = [1, 0.9, 1.5];
 const FLAT: Direction = [0.7, 0.5, 1.5];
 
+const PORTRAITS: readonly PictureId[] = ['fern', 'bram'];
+
 function house(): Group {
   const group = new Group();
   const put = (id: 'wall' | 'door', x: number, z: number, turned: boolean) => {
@@ -70,6 +72,10 @@ function subject(models: Models, id: PictureId): readonly [Object3D, Direction] 
   switch (id) {
     case 'armor3':
       return [models.character('knight'), [0.45, 0.12, 1.5]];
+    case 'fern':
+      return [models.character('farmerA'), [0.35, 0.15, 1.5]];
+    case 'bram':
+      return [models.character('farmerB'), [0.35, 0.15, 1.5]];
     case 'gate':
       return [new Group().add(arch(true).object, portal(palette.portalHome, 1.2)), [0.5, 0.35, 1.5]];
     case 'house':
@@ -125,6 +131,8 @@ async function renderPictures(size: number): Promise<Record<string, string>> {
     const scene = new Scene().add(object, new HemisphereLight('#ffffff', '#c7a4a0', 2.3), sun);
     scene.updateMatrixWorld(true);
     const box = new Box3().setFromObject(object, true);
+    // Of people, only the head and shoulders.
+    if (PORTRAITS.includes(id)) box.min.y += (box.max.y - box.min.y) * 0.45;
     const center = box.getCenter(new Vector3());
     const r = (box.getSize(new Vector3()).length() / 2) * 0.96;
     const camera = new OrthographicCamera(-r, r, r, -r, 0.01, 60);
