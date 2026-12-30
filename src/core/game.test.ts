@@ -506,6 +506,8 @@ describe('helpers', () => {
   });
 });
 
+type PlacedAt = [x: number, z: number, turn: number];
+
 describe('quests', () => {
   it('pay when they are done, also when another one is pinned', () => {
     const { home, game, give, run, count } = start((s) => {
@@ -526,6 +528,26 @@ describe('quests', () => {
     expect(game.player.quests.isOpen('forge')).toBe(true);
     game.player.pin('forge');
     expect(home.guide.wantedPiece()).toBe('anvil');
+  });
+
+  it('suggest walls, then a doorway, and a bed only when the room is closed', () => {
+    const walls: PlacedAt[] = [
+      [1, 0, 0],
+      [3, 0, 0],
+      [4, 1, 1],
+      [4, 3, 1],
+      [0, 1, 1],
+      [0, 3, 1],
+      [1, 4, 0],
+    ];
+    const wanted = (built: PlacedAt[]) =>
+      start((s) => {
+        withTools(s);
+        s.player.quests = upTo('room');
+        s.home.pieces = built.map(([x, z, turn]) => ({ id: 'wall', ...snap('edge', x, z, turn) }));
+      }).home.guide.wantedPiece();
+    expect(wanted([])).toBe('wall');
+    expect(wanted(walls)).toBe('door');
   });
 });
 

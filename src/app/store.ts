@@ -4,6 +4,7 @@ import type { AwayReport } from '../core/home/home';
 import { Rng } from '../core/rng';
 import { defaultSave, type SaveData, type Settings } from '../core/save/schema';
 import { initialScreen, screenReducer, type ScreenAction, type ScreenState } from '../core/screens';
+import { clearBanner } from './messages';
 import { screenDefs, type ScreenId } from './screens';
 
 export type SheetId = 'menu' | 'quests' | 'map' | 'anvil' | 'kitchen' | 'helpers' | 'talk' | 'rest' | 'away';
@@ -71,6 +72,8 @@ export const useGame = create<GameStore>((set, get) => ({
   openSheet: (sheet) => {
     // An open sheet stops the hero, but the furnace burns on.
     get().game.home.sheetOpen = sheet !== null;
+    // An old message would hang over the sheet.
+    if (sheet) clearBanner();
     // The report is told once.
     set(get().sheet === 'away' ? { sheet, away: null } : { sheet });
   },
