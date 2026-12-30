@@ -116,6 +116,11 @@ export class PiecesView implements View {
     }
   }
 
+  /** How high a wall stands now, 0 while it is being moved or falls into place. */
+  heightOf(piece: Piece): number {
+    const copy = this.copies.get(piece);
+    return copy?.key && !copy.drop ? copy.height * copy.squash : 0;
+  }
   /** The lamp that is nearest to a place, for the one real light. */
   lampNear(from: Vec2): Vec2 | null {
     let best: Piece | null = null;

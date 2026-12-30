@@ -11,6 +11,7 @@ import {
   Mesh,
   MeshLambertMaterial,
   RedFormat,
+  RGFormat,
   ShaderMaterial,
   Vector2,
   Vector4,
@@ -18,6 +19,8 @@ import {
 import type { Island } from '../../core/home/coast';
 import type { River } from '../../core/home/river';
 import { carve, type Corner } from './carve';
+import { palette } from '../palette';
+import type { Vec2 } from '../../core/math';
 import { shaderTime } from './frame';
 
 export const NOISE = `
@@ -213,16 +216,88 @@ function coastPicture(islands: readonly Island[], river?: River): Coast {
   picture.needsUpdate = true;
   return { picture, area: new Vector4(left, top, dots * DOT, dots * DOT) };
 }
+
+/** How bare and how shaded the ground is, as a picture that can change while playing. */
+export class Wear {
+  readonly picture: DataTexture;
+  private readonly data: Uint8Array;
+  private base: Uint8Array | null = null;
+  private readonly dots: number;
+  private readonly area: Vector4;
+
+  constructor(area: Vector4) {
+    this.area = area;
+    this.dots = Math.ceil(area.z / DOT);
+    this.data = new Uint8Array(this.dots ** 2 * 2);
+    this.picture = new DataTexture(this.data, this.dots, this.dots, RGFormat);
+    this.picture.minFilter = this.picture.magFilter = LinearFilter;
+    this.picture.needsUpdate = true;
+  }
+  /** What was painted so far stays with every reset. */
+  keep(): void {
+    this.base = this.data.slice();
+  }
+  reset(): void {
+    if (this.base) this.data.set(this.base);
+  }
+  done(): void {
+    this.picture.needsUpdate = true;
+  }
+  /** Bare earth. */
+  dig(at: Vec2, radius: number, strength: number): void {
+    this.paint(0, at, at, radius, strength);
+  }
+  path(from: Vec2, to: Vec2, radius: number, strength: number): void {
+    this.paint(0, from, to, radius, strength);
+  }
+  /** Where little light comes. */
+  shade(at: Vec2, radius: number, strength: number): void {
+    this.paint(1, at, at, radius, strength);
+  }
+  shadeAlong(from: Vec2, to: Vec2, radius: number, strength: number): void {
+    this.paint(1, from, to, radius, strength);
+  }
+  /** Fades out toward the edge. The strongest paint wins. */
+  private paint(channel: 0 | 1, from: Vec2, to: Vec2, radius: number, strength: number): void {
+    const { data, dots, area } = this;
+    const [dx, dz] = [to.x - from.x, to.z - from.z];
+    const length = dx * dx + dz * dz || 1;
+    const first = (a: number, b: number, start: number) =>
+      Math.max(0, Math.floor((Math.min(a, b) - radius - start) / DOT));
+    const last = (a: number, b: number, start: number) =>
+      Math.min(dots - 1, Math.ceil((Math.max(a, b) + radius - start) / DOT));
+    for (let j = first(from.z, to.z, area.y); j <= last(from.z, to.z, area.y); j++)
+      for (let i = first(from.x, to.x, area.x); i <= last(from.x, to.x, area.x); i++) {
+        const [x, z] = [area.x + (i + 0.5) * DOT - from.x, area.y + (j + 0.5) * DOT - from.z];
+        const k = Math.min(1, Math.max(0, (x * dx + z * dz) / length));
+        const away = Math.hypot(x - dx * k, z - dz * k) / radius;
+        if (away >= 1) continue;
+        const value = 255 * strength * (1 - away * away);
+        const at = (j * dots + i) * 2 + channel;
+        if (value > data[at]!) data[at] = value;
+      }
+  }
+}
 const INLAND = `
   uniform sampler2D uCoast;
   uniform vec4 uArea;
   float inland(vec2 p) { return texture2D(uCoast, (p - uArea.xy) / uArea.zw).r; }`;
 
 /** Grass with a fine grain, and shadows of clouds that drift over it. */
-function soil(coast: ShaderMaterial['uniforms'], sand: string, beach: number): MeshLambertMaterial {
+function soil(
+  coast: ShaderMaterial['uniforms'],
+  wear: Wear,
+  sand: string,
+  beach: number,
+): MeshLambertMaterial {
   const material = new MeshLambertMaterial({ vertexColors: true });
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, coast, { uTime: shaderTime, uSand: { value: new Color(sand) } });
+    Object.assign(shader.uniforms, coast, {
+      uTime: shaderTime,
+      uSand: { value: new Color(sand) },
+      uWear: { value: wear.picture },
+      uEarth: { value: new Color(palette.bareEarth) },
+    });
     shader.vertexShader =
       'varying vec2 vLand;\n' +
       shader.vertexShader.replace(
@@ -230,12 +305,24 @@ function soil(coast: ShaderMaterial['uniforms'], sand: string, beach: number): M
         '#include <begin_vertex>\n vLand = position.xz;',
       );
     shader.fragmentShader =
-      `uniform float uTime; uniform vec3 uSand; varying vec2 vLand; ${NOISE} ${INLAND}\n` +
+      `uniform float uTime; uniform vec3 uSand, uEarth; uniform sampler2D uWear; varying vec2 vLand; ${NOISE} ${INLAND}\n` +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
         `#include <color_fragment>
         float grain = noise(vLand * 1.6) * .6 + noise(vLand * 5.) * .4;
         float shore = inland(vLand) + (noise(vLand * .5) - .5) * .7 + (grain - .5) * .25;
+        float wide = noise(vLand * .23);
+        diffuseColor.rgb *= mix(vec3(.88, .98, .9), vec3(1.08, 1.03, .92), wide);
+        // Little leaves, lighter than the grass around them.
+        vec2 leaf = floor(vLand * 1.7);
+        float seed = hash(leaf);
+        vec2 off = fract(vLand * 1.7) - .5 - (vec2(hash(leaf + 7.), hash(leaf + 13.)) - .5) * .7;
+        float dab = 1. - smoothstep(.07, .13, length(off * vec2(1., 1. + seed)));
+        diffuseColor.rgb *= 1. + dab * (step(.55, seed) * .16 - step(seed, .2) * .1);
+        vec2 wear = texture2D(uWear, (vLand + (grain - .5) * .5 - uArea.xy) / uArea.zw).rg;
+        diffuseColor.rgb *= mix(vec3(1.), vec3(.6, .68, .7), wear.g);
+        float bare = smoothstep(.3, .62, wear.r + (grain - .5) * .4);
+        diffuseColor.rgb = mix(diffuseColor.rgb, uEarth * (.82 + .3 * grain) * (1. - .22 * wear.g), bare * .9);
         vec3 sand = uSand * (.82 + .18 * smoothstep(-1.2, .3, shore));
         diffuseColor.rgb = mix(sand, diffuseColor.rgb, smoothstep(${(beach - 0.3).toFixed(2)}, ${beach.toFixed(2)}, shore));
         diffuseColor.rgb *= .94 + .1 * grain;
@@ -305,11 +392,13 @@ export class Land {
   readonly fogRange = new Vector2(60, 140);
   /** What all water shares: the light on it, and the horizon. */
   readonly uniforms: ShaderMaterial['uniforms'];
+  readonly wear: Wear;
   private readonly parts: Mesh[] = [];
   private readonly coast: Coast;
 
   constructor(islands: readonly Island[], meadow: Meadow, sea: SeaColors, river?: River) {
     this.coast = coastPicture(islands, river);
+    this.wear = new Wear(this.coast.area);
     const coast = { uCoast: { value: this.coast.picture }, uArea: { value: this.coast.area } };
     this.uniforms = {
       light: { value: this.light },
@@ -317,7 +406,7 @@ export class Land {
       fogRange: { value: this.fogRange },
     };
     for (const island of islands) {
-      const material = soil(coast, meadow(island.x, island.z).sand, island.beach);
+      const material = soil(coast, this.wear, meadow(island.x, island.z).sand, island.beach);
       const { left, right, top, bottom } = island.box;
       const start = (at: number) => Math.floor((at - AROUND) / TILE) * TILE;
       for (let x = start(left); x < right + AROUND; x += TILE)
@@ -337,6 +426,7 @@ export class Land {
   }
   dispose(): void {
     this.coast.picture.dispose();
+    this.wear.picture.dispose();
     for (const { geometry, material } of this.parts) {
       geometry.dispose();
       (material as ShaderMaterial).dispose();

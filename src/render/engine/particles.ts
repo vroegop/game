@@ -1,13 +1,16 @@
 import {
-  AdditiveBlending,
+  AddEquation,
   BufferAttribute,
   BufferGeometry,
   Color,
+  CustomBlending,
   DynamicDrawUsage,
   IcosahedronGeometry,
   InstancedMesh,
   MeshLambertMaterial,
   Object3D,
+  OneFactor,
+  OneMinusSrcAlphaFactor,
   Points,
   ShaderMaterial,
 } from 'three';
@@ -158,7 +161,7 @@ export interface Halo extends Point {
   always: boolean;
   phase: number;
 }
-const MAX_HALOS = 40;
+const MAX_HALOS = 90;
 const MAX_POINT_SIZE = 400;
 
 /** Glowing dots: sparks, embers, fireflies, and the halo round every lamp. One draw call. */
@@ -174,6 +177,7 @@ export class Sparks {
       ['position', 3],
       ['tint', 3],
       ['size', 1],
+      ['cover', 1],
     ] as const)
       geometry.setAttribute(
         name,
@@ -182,13 +186,18 @@ export class Sparks {
     const material = new ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      blending: AdditiveBlending,
+      // Light is added. A halo also takes the place of what is behind it, or orange on grass turns green.
+      blending: CustomBlending,
+      blendEquation: AddEquation,
+      blendSrc: OneFactor,
+      blendDst: OneMinusSrcAlphaFactor,
       uniforms: { pixels: { value: 1 } },
       vertexShader: `
         attribute vec3 tint;
-        attribute float size;
+        attribute float size, cover;
         uniform float pixels;
         varying vec3 vColor;
+        varying float vCover;
         void main() {
           vec4 view = modelViewMatrix * vec4(position, 1.);
           gl_Position = projectionMatrix * view;
@@ -198,15 +207,22 @@ export class Sparks {
           float reach = max(.55, .5 * sqrt(1. - steep * steep) / steep);
           vec4 near = projectionMatrix * (view + vec4(0., 0., size * reach, 0.));
           gl_Position.z = near.z / near.w * gl_Position.w;
-          vColor = tint * smoothstep(2.5, 8., gl_Position.w);
+          float close = smoothstep(2.5, 8., gl_Position.w);
+          vColor = tint * close;
+          // Seen from the side it would hide what stands behind it, so there it only adds light.
+          vCover = cover * close * smoothstep(.45, .7, viewMatrix[1][2]);
           gl_PointSize = min(${MAX_POINT_SIZE}., size * pixels * projectionMatrix[1][1] / gl_Position.w);
         }`,
       fragmentShader: `
         varying vec3 vColor;
+        varying float vCover;
         void main() {
           float k = max(0., 1. - length(gl_PointCoord - .5) * 2.);
-          gl_FragColor = vec4(vColor * (k * k + smoothstep(.75, 1., k) * .9), 1.);
+          float soft = k * k * (3. - 2. * k);
+          float light = mix(k * k + smoothstep(.75, 1., k) * .9, soft, smoothstep(0., .1, vCover));
+          gl_FragColor = vec4(vColor * light, 1.);
           #include <colorspace_fragment>
+          gl_FragColor.a = min(1., vCover * soft);
         }`,
     });
     this.object = new Points(geometry, material);
@@ -262,14 +278,17 @@ export class Sparks {
     const positions = object.geometry.getAttribute('position') as BufferAttribute;
     const tints = object.geometry.getAttribute('tint') as BufferAttribute;
     const sizes = object.geometry.getAttribute('size') as BufferAttribute;
+    const covers = object.geometry.getAttribute('cover') as BufferAttribute;
+    const dark = Math.max(0, (glow - 0.3) / 0.7);
     object.material.uniforms.pixels!.value = pixels * 0.5;
     let n = 0;
     for (const h of halos) {
       if (n >= MAX_HALOS) break;
       const flicker = 0.86 + 0.14 * Math.sin(time * 9 + h.phase) * Math.sin(time * 5.3 + h.phase * 2);
-      const k = (h.always ? 0.3 + 0.7 * glow : glow) * flicker * 0.5;
+      const k = (h.always ? 0.35 + 0.65 * dark : dark) * flicker * 0.5;
       positions.setXYZ(n, h.x, h.y, h.z);
       tints.setXYZ(n, h.color.r * k, h.color.g * k, h.color.b * k);
+      covers.setX(n, k * 0.65);
       sizes.setX(n++, h.size);
     }
     pool.step();
@@ -289,10 +308,11 @@ export class Sparks {
       }
       positions.setXYZ(n, p.x, p.y, p.z);
       tints.setXYZ(n, p.color.r * k, p.color.g * k, p.color.b * k);
+      covers.setX(n, 0);
       sizes.setX(n++, p.size);
     }
     object.geometry.setDrawRange(0, n);
-    positions.needsUpdate = tints.needsUpdate = sizes.needsUpdate = true;
+    positions.needsUpdate = tints.needsUpdate = sizes.needsUpdate = covers.needsUpdate = true;
   }
   dispose(): void {
     this.object.geometry.dispose();
