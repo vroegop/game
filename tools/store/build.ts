@@ -92,7 +92,12 @@ const SHOTS: Record<string, Shot> = {
   banner: {
     banner: true,
     save: village,
-    game: (g) => void (g.player.energy.left = 45),
+    game: (g) => {
+      g.player.energy.left = 45;
+      // Beside the fire, so the name does not cover the houses.
+      const camp = g.home.camps.nearest(g.home.hero.position);
+      g.home.hero.place(g.home.freeSpot({ x: camp.x + 1.5, z: camp.z - 1 }));
+    },
     then: async (page) => {
       await page.addStyleTag({
         content: `.ui { display: none }
@@ -149,7 +154,12 @@ async function settle(game: string): Promise<void> {
       .find((at) => !home.problemWith(id, at));
     if (spot) home.build(id, spot);
   }
-  home.hero.place(home.freeSpot({ x: camp.x + 1.5, z: camp.z - 1 }));
+  // Between the fire and the house, but not so close to the furnace or the chest that their menu opens.
+  const menus = home.pieces.list.filter((piece) => piece.id === 'furnace' || piece.id === 'chest');
+  const quiet = around
+    .sort((a, b) => Math.hypot(a.x - camp.x - 5, a.z - camp.z) - Math.hypot(b.x - camp.x - 5, b.z - camp.z))
+    .find((at) => menus.every((piece) => Math.hypot(piece.x - at.x, piece.z - at.z) > 4));
+  home.hero.place(home.freeSpot(quiet ?? { x: camp.x + 1.5, z: camp.z - 1 }));
 }
 
 async function open(browser: Browser, size: typeof PHONE, scale: number, shot: Shot): Promise<Page> {
