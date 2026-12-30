@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LANDMARK_IDS, REGION_IDS, ROCKS, VEIN } from '../data';
+import { HOME_REGIONS, LANDMARK_IDS, ROCKS, VEIN } from '../data';
 import { Emitter } from '../events';
 import { Game, newGame, type GameState } from '../game';
 import type { GameEvents } from '../gameEvents';
@@ -7,7 +7,7 @@ import { distance, type Vec2 } from '../math';
 import { Rng } from '../rng';
 import { findPath } from '../rules/path';
 import { HOME_ISLAND, HOME_RIVER, START } from './island';
-import { FIRES, footprint, homeLayout, LANDMARK_SPOTS, regionAt } from './layout';
+import { footprint, homeLayout, LANDMARK_SPOTS, regionAt } from './layout';
 
 const layout = homeLayout();
 function start(state: GameState = newGame()) {
@@ -39,6 +39,15 @@ describe('Homestead Isle', () => {
     }
   });
 
+  it('keeps the old part as it was, because saves count its trees and rocks', () => {
+    // A changed number here means that trees come back or disappear in the saves of players.
+    const sum = (list: readonly { x: number; z: number }[]) =>
+      list.reduce((all, { x, z }) => (all * 31 + Math.round(x * 100) * 7 + Math.round(z * 100)) % 1e9, 0);
+    expect([sum(layout.trees.slice(0, 1033)), sum(layout.rocks.slice(0, 168))]).toEqual([
+      84697977, -815979451,
+    ]);
+  });
+
   it('holds enough ore for everything there is to forge, and more', () => {
     const { trees, rocks } = layout;
     const holds = (kind: keyof typeof ROCKS) =>
@@ -49,12 +58,12 @@ describe('Homestead Isle', () => {
     expect(holds('ore')).toBeGreaterThan(200);
     expect(holds('iron')).toBeGreaterThan(200);
     const regions = new Set(rocks.map((r) => regionAt(r.x, r.z)));
-    expect([...regions].sort()).toEqual([...REGION_IDS].sort());
+    expect([...regions].sort()).toEqual([...HOME_REGIONS].sort());
   });
 
   it('lets the player walk to every landmark', () => {
     const { ground } = start().home;
-    for (const fire of FIRES.slice(1)) {
+    for (const { fire } of Object.values(LANDMARK_SPOTS)) {
       const to = ground.freeSpot({ x: fire.x, z: fire.z + 1.6 }, 4)!;
       expect(findPath(ground, START, to, 400_000), `to ${fire.x}, ${fire.z}`).not.toBeNull();
     }

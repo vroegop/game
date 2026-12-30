@@ -28,6 +28,7 @@ const EXTRA = [
   'wreck',
   'dock',
   'raft',
+  'sailboat',
   'fern',
   'bram',
 ] as const;

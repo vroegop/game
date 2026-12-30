@@ -12,7 +12,21 @@ export const PICKUP_SMALL = 1.9;
 export const PICKUP_OWN = 9;
 
 export const TREE = { hits: 6, wood: 4, seedChance: 0.1, growSeconds: 90 };
-export type TreeKind = 'pine' | 'pineTall' | 'round' | 'block' | 'cone' | 'autumnRound' | 'autumnBlock';
+export const TREE_KINDS = [
+  'pine',
+  'pineTall',
+  'round',
+  'block',
+  'cone',
+  'autumnRound',
+  'autumnBlock',
+  'palm',
+  'snowPine',
+  'snowCone',
+  'blossomRound',
+  'blossomBlock',
+] as const;
+export type TreeKind = (typeof TREE_KINDS)[number];
 export const PLANTED_KINDS: readonly TreeKind[] = ['pine', 'round', 'block'];
 
 /** A sharp flint in the hand fells the first tree, slower than an axe. */

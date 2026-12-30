@@ -220,4 +220,30 @@ describe('game save', () => {
     expect(now.home.repairs).toEqual({});
     expect(now.player.quests.counts['found:mill']).toBe(1);
   });
+
+  it('puts the raft, the islets and the map of version 12 in one large world', () => {
+    const { player, home, settings } = defaultSave();
+    const old = {
+      ...home,
+      raft: true,
+      islets: { copper: { round: 2, felled: [], mined: [1], known: true } },
+    } as Record<string, unknown>;
+    for (const key of ['boat', 'hero', 'outer']) delete old[key];
+    // One clear square: the one with the camp in it, of the 50 by 50 that there were.
+    const [column, row] = [21, 28];
+    const digits = Array.from({ length: 625 }, () => '0');
+    digits[(row * 50 + column) >> 2] = (1 << ((row * 50 + column) & 3)).toString(16);
+    old.map = { ...home.map, seen: digits.join('') };
+
+    const now = parseSave(migrations[12]!({ player, settings, home: old }));
+    expect(now.home.boat?.id).toBe('raft');
+    expect(now.home.outer.copper).toMatchObject({ round: 2, mined: [1], known: true });
+    expect(now.home.hero).toBeNull();
+    const seen = [...now.home.map.seen].flatMap((d) =>
+      [0, 1, 2, 3].map((bit) => (parseInt(d, 16) >> bit) & 1),
+    );
+    expect(seen).toHaveLength(110 ** 2);
+    expect(seen.indexOf(1)).toBe((row + 26) * 110 + column + 30);
+    expect(seen.filter(Boolean)).toHaveLength(1);
+  });
 });

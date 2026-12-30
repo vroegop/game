@@ -170,6 +170,8 @@ function slopes(island: Island, positions: readonly number[]): number[] {
 /** Paces per dot of the picture with the distance to the coast. */
 const DOT = 0.5;
 const DEEPEST = -17;
+/** Paces of sea around an island that the picture shows. */
+const AROUND = 20;
 /** How far from the end of the river its water can be sea. */
 const MOUTH = 34;
 interface Coast {
@@ -180,20 +182,20 @@ interface Coast {
 /** The distance to the closest coast as a picture, so the water and the beach know where they are. */
 function coastPicture(islands: readonly Island[], river?: River): Coast {
   const mouth = river?.points.at(-1);
-  const reach = (island: Island) => island.radius * 1.35 + 20;
-  const left = Math.min(...islands.map((o) => o.x - reach(o)));
-  const top = Math.min(...islands.map((o) => o.z - reach(o)));
+  const left = Math.min(...islands.map(({ box }) => box.left)) - AROUND;
+  const top = Math.min(...islands.map(({ box }) => box.top)) - AROUND;
   const size = Math.max(
-    ...islands.map((o) => o.x + reach(o) - left),
-    ...islands.map((o) => o.z + reach(o) - top),
+    ...islands.map(({ box }) => box.right + AROUND - left),
+    ...islands.map(({ box }) => box.bottom + AROUND - top),
   );
   const dots = Math.ceil(size / DOT);
   const data = new Uint16Array(dots * dots).fill(DataUtils.toHalfFloat(DEEPEST));
   for (const island of islands) {
-    const from = (at: number, start: number) => Math.max(0, Math.floor((at - reach(island) - start) / DOT));
-    const to = (at: number, start: number) => Math.min(dots, Math.ceil((at + reach(island) - start) / DOT));
-    for (let j = from(island.z, top); j < to(island.z, top); j++)
-      for (let i = from(island.x, left); i < to(island.x, left); i++) {
+    const { box } = island;
+    const from = (at: number) => Math.max(0, Math.floor((at - AROUND) / DOT));
+    const to = (at: number) => Math.min(dots, Math.ceil((at + AROUND) / DOT));
+    for (let j = from(box.top - top); j < to(box.bottom - top); j++)
+      for (let i = from(box.left - left); i < to(box.right - left); i++) {
         const [x, z] = [left + (i + 0.5) * DOT, top + (j + 0.5) * DOT];
         let d = island.inland(x, z);
         if (d <= DEEPEST) continue;
@@ -316,10 +318,10 @@ export class Land {
     };
     for (const island of islands) {
       const material = soil(coast, meadow(island.x, island.z).sand, island.beach);
-      const reach = island.radius * 1.35;
-      const start = (at: number) => Math.floor((at - reach) / TILE) * TILE;
-      for (let x = start(island.x); x < island.x + reach; x += TILE)
-        for (let z = start(island.z); z < island.z + reach; z += TILE) {
+      const { left, right, top, bottom } = island.box;
+      const start = (at: number) => Math.floor((at - AROUND) / TILE) * TILE;
+      for (let x = start(left); x < right + AROUND; x += TILE)
+        for (let z = start(top); z < bottom + AROUND; z += TILE) {
           const geometry = tile(island, x, z, meadow, river);
           if (!geometry) continue;
           const mesh = new Mesh(geometry, material);

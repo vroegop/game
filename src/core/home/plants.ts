@@ -1,24 +1,26 @@
 import {
-  ISLET_IDS,
+  isIslet,
   PLANTED_KINDS,
   ROCKS,
+  OUTER_IDS,
   TREE,
   VEIN,
   type IsletId,
+  type OuterId,
   type RockKind,
   type TreeKind,
 } from '../data';
 import type { Vec2 } from '../math';
 import type { Rng } from '../rng';
 import { Near } from '../rules/near';
-import { homeLayout, type RockSpot, type Scenery, type TreeSpot } from './layout';
+import { homeLayout, isleLayout, type RockSpot, type Scenery, type TreeSpot } from './layout';
 import { isletLayout } from './sea';
 
 interface PlantBase extends Vec2 {
   /** Number in the island layout, or null for what the player planted. */
   readonly index: number | null;
-  /** The islet it stands on. */
-  readonly islet?: IsletId;
+  /** The land across the water that it stands on. Nothing means Homestead Isle. */
+  readonly outer?: OuterId;
   readonly turn: number;
   /** Radius in which nobody can walk. */
   readonly r: number;
@@ -57,16 +59,16 @@ export const yieldOf = (rock: Rock) => ROCKS[rock.kind].yields * (rock.size > 1 
 export const saplingSize = (s: Sapling) =>
   s.size * (0.16 + 0.6 * (Math.floor((1 - Math.max(0, s.left) / TREE.growSeconds) * 6) / 6));
 
-/** What the player did on an islet since its last tide. */
-export interface IsletState {
-  /** How many times it got new rocks. */
+/** What the player did on land across the water. */
+export interface OuterState {
+  /** How many times it got new rocks. Only islets do. */
   round: number;
   felled: number[];
   mined: number[];
   /** The player has been there. */
   known: boolean;
 }
-interface Islet {
+interface Outer {
   round: number;
   known: boolean;
   readonly felled: Set<number>;
@@ -74,14 +76,14 @@ interface Islet {
 }
 
 export interface PlantsState {
-  islets: Partial<Record<IsletId, IsletState>>;
+  outer: Partial<Record<OuterId, OuterState>>;
   felled: number[];
   mined: number[];
   /** `left` is 0 for a planted tree that has grown up. */
   planted: { x: number; z: number; kind: TreeKind; size: number; turn: number; left: number }[];
 }
 
-/** Trees, rocks and saplings on the home island. Only what changed is saved. */
+/** Trees, rocks and saplings in the whole world. Only what changed is saved. */
 export class Plants {
   readonly list: Plant[] = [];
   /** Those that still grow. */
@@ -92,7 +94,7 @@ export class Plants {
   readonly scenery: readonly Scenery[];
   /** Goes up when something appears or disappears. */
   version = 0;
-  readonly islets: Readonly<Record<IsletId, Islet>>;
+  readonly outer: Readonly<Record<OuterId, Outer>>;
   private readonly felled: Set<number>;
   private readonly mined: Set<number>;
 
@@ -100,20 +102,19 @@ export class Plants {
     this.felled = new Set(state.felled);
     this.mined = new Set(state.mined);
     const { trees, rocks, scenery } = homeLayout();
-    this.scenery = scenery;
     trees.forEach((t, index) => {
       if (!this.felled.has(index)) this.addTree(t, index);
     });
     rocks.forEach((r, index) => {
       if (!this.mined.has(index)) this.addRock(r, index);
     });
-    this.islets = Object.fromEntries(
-      ISLET_IDS.map((id) => {
-        const { round = 0, known = false, felled = [], mined = [] } = state.islets[id] ?? {};
+    this.outer = Object.fromEntries(
+      OUTER_IDS.map((id) => {
+        const { round = 0, known = false, felled = [], mined = [] } = state.outer[id] ?? {};
         return [id, { round, known, felled: new Set(felled), mined: new Set(mined) }];
       }),
-    ) as Record<IsletId, Islet>;
-    for (const id of ISLET_IDS) this.growIslet(id);
+    ) as Record<OuterId, Outer>;
+    this.scenery = [...scenery, ...OUTER_IDS.flatMap((id) => this.growOuter(id))];
     for (const p of state.planted) {
       if (p.left > 0) this.put({ ...p, type: 'sapling', index: null, r: 0.2 });
       else this.addTree(p, null);
@@ -127,13 +128,13 @@ export class Plants {
       const { x, z, kind, size, turn } = p;
       planted.push({ x, z, kind, size, turn, left: p.type === 'sapling' ? Math.max(0.001, p.left) : 0 });
     }
-    const islets = Object.fromEntries(
-      Object.entries(this.islets).map(([id, { round, known, felled, mined }]) => [
+    const outer = Object.fromEntries(
+      Object.entries(this.outer).map(([id, { round, known, felled, mined }]) => [
         id,
         { round, known, felled: [...felled], mined: [...mined] },
       ]),
     );
-    return { felled: [...this.felled], mined: [...this.mined], planted, islets };
+    return { felled: [...this.felled], mined: [...this.mined], planted, outer };
   }
 
   get trees(): Tree[] {
@@ -171,32 +172,36 @@ export class Plants {
     this.list.splice(i, 1);
     this.near.remove(plant);
     if (plant.type === 'sapling') this.saplings.splice(this.saplings.indexOf(plant), 1);
-    const gone = plant.islet ? this.islets[plant.islet] : { felled: this.felled, mined: this.mined };
+    const gone = plant.outer ? this.outer[plant.outer] : { felled: this.felled, mined: this.mined };
     if (plant.index !== null) (plant.type === 'rock' ? gone.mined : gone.felled).add(plant.index);
     this.version += 1;
   }
 
   /** An islet without rocks gets new ones. Returns whether it did. */
   renewIslet(id: IsletId): boolean {
-    const there = this.list.filter((p) => p.islet === id);
+    const there = this.list.filter((p) => p.outer === id);
     if (there.some((p) => p.type === 'rock')) return false;
     for (const plant of there) this.remove(plant);
-    const islet = this.islets[id];
+    const islet = this.outer[id];
     islet.round += 1;
     islet.felled.clear();
     islet.mined.clear();
-    this.growIslet(id);
+    this.growOuter(id);
     return true;
   }
-  private growIslet(id: IsletId): void {
-    const { round, felled, mined } = this.islets[id];
-    const { trees, rocks } = isletLayout(id, round);
+  /** Returns the hills that stand there. */
+  private growOuter(id: OuterId): readonly Scenery[] {
+    const { round, felled, mined } = this.outer[id];
+    const { trees, rocks, scenery } = isIslet(id)
+      ? { ...isletLayout(id, round), scenery: [] }
+      : isleLayout(id);
     trees.forEach((t, index) => {
       if (!felled.has(index)) this.addTree(t, index, id);
     });
     rocks.forEach((r, index) => {
       if (!mined.has(index)) this.addRock(r, index, id);
     });
+    return scenery;
   }
 
   nearest(from: Vec2, wanted: (plant: Plant) => boolean): Plant | null {
@@ -211,21 +216,21 @@ export class Plants {
     return best;
   }
 
-  private addRock(spot: RockSpot, index: number, islet?: IsletId): void {
+  private addRock(spot: RockSpot, index: number, outer?: OuterId): void {
     const rock: Rock = {
       ...spot,
       type: 'rock',
       index,
       r: 1.05 * spot.size,
       hits: 0,
-      ...(islet && { islet }),
+      ...(outer && { outer }),
     };
     rock.hits = hitsNeeded(rock);
     this.put(rock);
   }
-  private addTree(t: TreeSpot, index: number | null, islet?: IsletId): Tree {
+  private addTree(t: TreeSpot, index: number | null, outer?: OuterId): Tree {
     const { x, z, kind, size, turn } = t;
-    const at = { x, z, kind, size, turn, ...(islet && { islet }) };
+    const at = { x, z, kind, size, turn, ...(outer && { outer }) };
     const tree: Tree = { type: 'tree', index, ...at, r: 0.42, hits: TREE.hits };
     this.put(tree);
     return tree;

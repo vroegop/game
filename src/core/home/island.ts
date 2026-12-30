@@ -1,12 +1,14 @@
+import { ISLE_IDS, isleInfo, type IsleId } from '../data';
 import type { Vec2 } from '../math';
-import { Island } from './coast';
+import { Island, type IslandPlan } from './coast';
 import { River } from './river';
 
 /**
- * Homestead Isle: about 220 paces from coast to coast. The home of the player lies in the west of it,
- * around (0, 0), close to the bay where the river ends.
+ * The middle of Homestead Isle, which was the whole island at first. Everything in it stands where it stood,
+ * because saves count it. The home of the player lies in the west of it, around (0, 0), close to the bay where
+ * the river ends.
  */
-export const HOME_ISLAND = new Island({
+const HEART: IslandPlan = {
   x: 30,
   z: -30,
   radius: 106,
@@ -29,7 +31,34 @@ export const HOME_ISLAND = new Island({
     { angle: 0.75, width: 0.1, depth: 9 },
     { angle: -2.1, width: 0.14, depth: 12 },
   ],
+};
+export const HEARTLAND = new Island(HEART);
+/** Homestead Isle: about 350 by 450 paces. The west coast is that of the heartland. */
+export const HOME_ISLAND = new Island({
+  ...HEART,
+  capes: [
+    // Whispering Pines, the Highlands, Amber Woods and Mill Meadows, with a fjord between each two.
+    { angle: -1.72, width: 0.76, length: 122 },
+    { angle: -0.93, width: 0.7, length: 138 },
+    { angle: 0.02, width: 0.8, length: 140 },
+    { angle: 0.86, width: 0.6, length: 108 },
+  ],
 });
+/** The far islands. */
+export const ISLE_LANDS = Object.fromEntries(
+  ISLE_IDS.map((id) => {
+    const { at, radius, seed } = isleInfo(id);
+    return [id, new Island({ x: at[0], z: at[1], radius, seed, beach: 4.5 })];
+  }),
+) as Record<IsleId, Island>;
+/** Land that stays as it is, where the player can build and live. */
+export const SETTLED: readonly Island[] = [HOME_ISLAND, ...Object.values(ISLE_LANDS)];
+/** Paces from the closest coast of an island to live on. */
+export const settledInland = (x: number, z: number) => {
+  let most = -Infinity;
+  for (const land of SETTLED) most = Math.max(most, land.inland(x, z));
+  return most;
+};
 /** Paces from the water. */
 export const WALKABLE = 1.3;
 export const BUILDABLE = 5;
@@ -71,9 +100,9 @@ export const HOME_RIVER = new River({
     { x: 78, z: -75.6 },
   ],
 });
-/** Dry land, at least `inland` paces from the sea and `bank` from the river. */
+/** Dry land to live on, at least `inland` paces from the sea and `bank` from the river. */
 export const onLand = (x: number, z: number, inland: number, bank = 0) =>
-  HOME_ISLAND.inland(x, z) >= inland && HOME_RIVER.edge(x, z) >= bank;
+  settledInland(x, z) >= inland && HOME_RIVER.edge(x, z) >= bank;
 
 /** The fire everything starts around. It stands aside, so there is open ground to build on. */
 export const CAMP: Vec2 = { x: -6, z: 5.6 };

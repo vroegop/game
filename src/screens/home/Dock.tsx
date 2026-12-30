@@ -9,7 +9,7 @@ import { Picture } from '../../ui/Picture';
 export function Dock() {
   const { home, player } = useGame((s) => s.game);
   const offer = useLive(() => home.offer);
-  const aboard = useLive(() => home.raft.aboard);
+  const aboard = useLive(() => home.boat.aboard);
   const buildNow = useLive(() => {
     const wanted = home.guide.wantedPiece();
     if (!wanted) return false;

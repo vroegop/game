@@ -1,18 +1,26 @@
-import { FIND_REACH, LANDMARK_IDS, QUEST_IDS, questInfo, type LandmarkId, type RegionId } from '../data';
+import {
+  FIND_REACH,
+  LANDMARK_IDS,
+  QUEST_IDS,
+  questInfo,
+  regionInfo,
+  WORLD,
+  type LandmarkId,
+  type RegionId,
+} from '../data';
 import { distance, type Vec2 } from '../math';
 import type { HomeSim } from './home';
 import { LANDMARK_SPOTS, regionAt } from './layout';
 import { isletAt } from './sea';
 
-/** The part of the sea that the map shows, with the island in the middle. */
-export const CHART = { x: -170, z: -230, size: 400 } as const;
 /** The map clears up in squares of this many paces. */
-export const CHART_CELL = 8;
-export const CHART_CELLS = CHART.size / CHART_CELL;
+const CELL = WORLD.cell;
+/** Squares along each side of the map. */
+export const CHART_CELLS = WORLD.size / CELL;
 /** How far the player sees. */
-const SIGHT = 19;
+const SIGHT = 23;
 /** On the water nothing stands in the way. */
-const SIGHT_AT_SEA = 30;
+const SIGHT_AT_SEA = 44;
 /** A region says its name again after this many seconds elsewhere. */
 const NAME_AGAIN = 90;
 
@@ -65,7 +73,7 @@ export class Explorer {
 
   step(dt: number): void {
     const { position } = this.home.hero;
-    const { aboard } = this.home.raft;
+    const { aboard } = this.home.boat;
     this.look(position, aboard ? SIGHT_AT_SEA : SIGHT);
     if (aboard || isletAt(position)) return;
     this.find(position);
@@ -73,14 +81,14 @@ export class Explorer {
   }
 
   private look({ x, z }: Vec2, sight = SIGHT): void {
-    const [a, b] = [Math.floor((x - CHART.x) / CHART_CELL), Math.floor((z - CHART.z) / CHART_CELL)];
+    const [a, b] = [Math.floor((x - WORLD.x) / CELL), Math.floor((z - WORLD.z) / CELL)];
     const here = b * CHART_CELLS + a;
     if (here === this.last) return;
     this.last = here;
-    const n = Math.ceil(sight / CHART_CELL);
+    const n = Math.ceil(sight / CELL);
     for (let j = Math.max(0, b - n); j <= Math.min(CHART_CELLS - 1, b + n); j++)
       for (let i = Math.max(0, a - n); i <= Math.min(CHART_CELLS - 1, a + n); i++) {
-        if (Math.hypot(i - a, j - b) * CHART_CELL > sight || this.seen[j * CHART_CELLS + i]) continue;
+        if (Math.hypot(i - a, j - b) * CELL > sight || this.seen[j * CHART_CELLS + i]) continue;
         this.seen[j * CHART_CELLS + i] = 1;
         this.version += 1;
       }
@@ -88,8 +96,8 @@ export class Explorer {
   /** Clears a round part of the map, wherever the player is. */
   reveal({ x, z }: Vec2, radius: number): void {
     for (let i = 0; i < this.seen.length; i++) {
-      const u = CHART.x + ((i % CHART_CELLS) + 0.5) * CHART_CELL;
-      const v = CHART.z + (Math.floor(i / CHART_CELLS) + 0.5) * CHART_CELL;
+      const u = WORLD.x + ((i % CHART_CELLS) + 0.5) * CELL;
+      const v = WORLD.z + (Math.floor(i / CHART_CELLS) + 0.5) * CELL;
       if (this.seen[i] || Math.hypot(u - x, v - z) > radius) continue;
       this.seen[i] = 1;
       this.version += 1;
@@ -125,6 +133,8 @@ export class Explorer {
     this.region = here;
     this.elsewhere = 0;
     if (isNew) this.regions.push(here);
+    // The first step on a far island has a message of its own.
+    if (regionInfo(here).isle) return;
     this.home.events.emit('regionEntered', { region: here, isNew });
   }
 }

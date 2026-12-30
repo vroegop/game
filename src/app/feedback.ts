@@ -3,6 +3,8 @@ import {
   entries,
   GOODS,
   ISLETS,
+  isIslet,
+  outerName,
   LANDMARK_IDS,
   LANDMARKS,
   REPAIRS,
@@ -54,8 +56,9 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   fishCaught: ['splash', 'success'],
   cookingStarted: ['fire'],
   dockFed: ['thud', 'light'],
+  boatBuilt: ['build', 'medium'],
+  boatFetched: ['plop', 'light'],
   repairFed: ['thud', 'light'],
-  raftBuilt: ['build', 'medium'],
   boarded: ['splash', 'light'],
   landed: ['thud', 'light'],
   cooked: ['perfect', 'light'],
@@ -222,15 +225,25 @@ function connectHome(events: Emitter<GameEvents>): void {
   });
   events.on('repaired', ({ id }) => proud(id, REPAIRS[id].title, REPAIRS[id].gift));
   events.on('dockBuilt', () => proud('dock', 'The dock is ready', 'Build a raft from 20 wood'));
-  events.on('raftBuilt', () => proud('raft', 'Your own raft', 'Go on board, and steer with your thumb'));
-  events.on('isletReached', ({ id, isNew }) => {
-    const { name } = ISLETS[id];
-    if (isNew) proud('map', name, 'Fresh rocks, and nobody else around');
+  events.on('boatBuilt', ({ boat }) =>
+    boat === 'raft'
+      ? proud('raft', 'Your own raft', 'Go on board, and steer with your thumb')
+      : proud('sailboat', 'Your own sailboat', 'Now you can cross the open sea'),
+  );
+  events.on('outerReached', ({ id, isNew }) => {
+    const name = outerName(id);
+    if (isNew)
+      proud(
+        'map',
+        name,
+        isIslet(id) ? 'Fresh rocks, and nobody else around' : 'A whole new land. You can build here too',
+      );
     else say(name, '', { picture: 'map' });
   });
-  events.on('seaTooWide', () =>
-    say('The open sea', 'It is too wild for a raft', { bad: true, picture: 'raft' }),
-  );
+  events.on('seaTooWide', ({ boat }) => {
+    if (boat === 'raft') say('The open sea', 'It takes a sailboat to go on', { bad: true, picture: 'raft' });
+    else say('Nothing but mist', 'The wind turns you back', { bad: true, picture: 'sailboat' });
+  });
   events.on('questDone', ({ quest: { icon, text, gems }, pinned }) => {
     // In the Wildlands the news of the wave goes first.
     if (useGame.getState().game.trip)

@@ -241,11 +241,11 @@ describe('gathering', () => {
     });
     home.hero.place({ x: 4, z: 2.5 });
     run(6);
-    expect(home.plants.trees.filter((t) => !t.islet)).toHaveLength(1);
+    expect(home.plants.trees.filter((t) => !t.outer)).toHaveLength(1);
     expect(home.offer?.id).toBe('fell');
     home.accept();
     run(8);
-    expect(home.plants.trees.filter((t) => !t.islet)).toHaveLength(0);
+    expect(home.plants.trees.filter((t) => !t.outer)).toHaveLength(0);
     // The last tree always leaves a seed, so nobody can run out of wood for good.
     expect(game.player.stock.seeds).toBe(1);
   });

@@ -547,6 +547,13 @@
   font: 400 17px/1 var(--font-display);
   color: var(--muted);
 }
+.map__sign--sea {
+  background: var(--cream);
+}
+.map__look {
+  margin-top: 12px;
+  width: 100%;
+}
 .map__sign--ruin > img {
   filter: grayscale(0.85);
 }

@@ -4,7 +4,8 @@ import {
   FORGE,
   LANDMARK_IDS,
   PIECES,
-  RAFT_COST,
+  boatInfo,
+  isIslet,
   ROCKS,
   ROD_COST,
   SMELT,
@@ -32,7 +33,7 @@ export type Landmark =
   | { type: 'piece'; piece: Piece }
   | { type: 'gate'; gate: Site }
   | { type: 'dock'; at: Vec2 }
-  | { type: 'raft'; at: Vec2 }
+  | { type: 'boat'; at: Vec2 }
   | { type: 'islet'; at: Vec2 }
   | { type: 'water'; at: Vec2 }
   | { type: 'fire'; at: Vec2 }
@@ -51,7 +52,7 @@ export function placeOf(landmark: Landmark): Vec2 {
     case 'water':
     case 'fire':
     case 'dock':
-    case 'raft':
+    case 'boat':
     case 'islet':
     case 'place':
       return landmark.at;
@@ -168,7 +169,11 @@ export class Guide {
         return this.sourceOf(this.home.dock.left) ?? { type: 'dock', at: this.home.dock };
       case 'sail':
       case 'islets':
-        return this.atSea() ?? { type: 'islet', at: this.home.raft.destination };
+        return this.atSea() ?? { type: 'islet', at: this.home.boat.destination(isIslet) };
+      case 'sailboat':
+        return this.sourceOf(boatInfo('sailboat').cost) ?? { type: 'dock', at: this.home.dock };
+      case 'isles':
+        return this.atSea() ?? { type: 'islet', at: this.home.boat.destination((id) => !isIslet(id)) };
       case 'seafish':
         return this.atSea();
       case 'furnish':
@@ -217,12 +222,12 @@ export class Guide {
     }
     return null;
   }
-  /** The way to the open sea: a raft first, and then on board. Null when the player is there. */
+  /** The way to the open sea: a boat first, and then on board. Null when the player is there. */
   private atSea(): Landmark | null {
-    const { raft, dock } = this.home;
-    if (raft.aboard) return null;
-    if (raft.built) return { type: 'raft', at: raft.body.position };
-    return this.sourceOf(RAFT_COST) ?? { type: 'dock', at: dock };
+    const { boat, dock } = this.home;
+    if (boat.aboard) return null;
+    if (boat.built) return { type: 'boat', at: boat.body.position };
+    return this.sourceOf(boatInfo('raft').cost) ?? { type: 'dock', at: dock };
   }
   private smelting(bar: 'bar' | 'ironbar'): Landmark | null {
     const { pieces, hero, player } = this.home;
@@ -257,7 +262,9 @@ export class Guide {
     const plant = plants.nearest(hero.position, (p) => wanted(p) && this.home.sameLand(p, hero.position));
     if (plant?.type === 'rock') return { type: 'plant', plant };
     // Nothing left here, so the next ones are across the water.
-    const far = this.home.raft.built && plants.nearest(hero.position, wanted);
+    const { boat } = this.home;
+    const inReach = (p: Plant) => wanted(p) && (!p.outer || boat.reaches(p.outer));
+    const far = boat.built && plants.nearest(hero.position, inReach);
     return far ? (this.atSea() ?? { type: 'islet', at: far }) : null;
   }
   private lying(what: LooseId): Landmark | null {

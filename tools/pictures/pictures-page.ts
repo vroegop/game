@@ -18,6 +18,7 @@ import { dock } from '../../src/render/craft/dock';
 import { goods } from '../../src/render/craft/goods';
 import { pieceLook } from '../../src/render/craft/pieces';
 import { raft } from '../../src/render/craft/raft';
+import { sailboat } from '../../src/render/craft/sailboat';
 import { roof } from '../../src/render/craft/roof';
 import { timber } from '../../src/render/craft/timber';
 import { tool } from '../../src/render/craft/tools';
@@ -99,6 +100,8 @@ function subject(models: Models, id: PictureId): readonly [Object3D, Direction] 
       return [build(dock()), [1.2, 0.9, 1.2]];
     case 'raft':
       return [build(raft()), [1.3, 0.7, 1.2]];
+    case 'sailboat':
+      return [build(sailboat()), [1.4, 0.55, 1.1]];
     case 'rod':
       return [tilted(models.make('rod')), [1.5, 0.3, 0.2]];
     case 'shieldLong':

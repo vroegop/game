@@ -10,7 +10,9 @@ Valheim. The game design lives in its own document; this file is about building 
 3. **The larger game.** The changes Randy asked for, in the build order of the design document: quest list (done), a new
    opening with the river (done), storage per material (done), a house of your own before one for a helper (done), energy and sleep (done), a
    much larger island with a map (done), fishing in the river and cooking (done), and a dock
-   with a raft, sea fishing and four islets (done). Next islands: a sailboat and the Golden Coast.
+   with a raft, sea fishing and four islets (done). One large world: a sailboat to the Golden Coast,
+   Frostfell and Blossom Isle, and one map that grows (done). Next: materials and foes of their own
+   on the far islands, and a larger ship.
    - The five landmarks are ruins that the player repairs in four steps, and each gives something back (done).
    - saves stay under a few KB because only changes are saved. Beyond 1 MB, put a database behind `KeyValueStorage`.
 4. **On real phones.** Test on 3 phones, including a cheap one: frame rate, heat, vibration, sound. Recorded music
