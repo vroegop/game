@@ -23,7 +23,7 @@ interface Plan {
 
 function trip(seed: number, { sword = 0, combat = 0, prey = 'grumm', change }: Plan = {}) {
   const state = newGame();
-  state.player.gear = { axe: 1, pick: 1, sword, armor: 0 };
+  state.player.gear = { axe: 1, pick: 1, hoe: 0, sword, armor: 0 };
   state.player.xp.combat = combat;
   state.player.hunts.prey = prey;
   change?.(state);

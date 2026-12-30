@@ -23,7 +23,8 @@ function campAround(fire: Vec2, near: Piece[], homes: readonly Piece[]): Camp {
   for (const p of near.sort((a, b) => distance(a, fire) - distance(b, fire))) {
     if (distance(p, fire) > radius + CAMPFIRE.joins) break;
     items.push(p);
-    radius += CAMPFIRE.perItem;
+    // A field has many beds, and they would push the camp over the whole vale.
+    if (p.id !== 'field') radius += CAMPFIRE.perItem;
   }
   const own = items.filter((p) => p.id === 'bed' && p.owner === PLAYER);
   const housed = own.find((bed) => homes.includes(bed));

@@ -154,6 +154,30 @@ export const palette = {
 
   plate: ['#fdf6ea', '#e3d5c4'],
 
+  /** Fields: earth that is dry, tilled and watered (ridge and furrow), and what grows in it. */
+  soil: { dry: '#a5794e', tilled: ['#8a5c38', '#6d4529'], wet: ['#5d3a26', '#452a1d'] },
+  crops: {
+    young: '#93d04f',
+    leaf: '#6fb63a',
+    dark: '#4c8f3c',
+    reed: '#7fae4a',
+    weed: '#8aa84a',
+    seed: '#f0dcae',
+    carrot: '#ff8a2b',
+    potato: '#d9a766',
+    potatoDark: '#c08d50',
+    onion: '#e6b6c8',
+    onionTip: '#c98ba0',
+    tomato: '#e8432f',
+    wheat: ['#e3b548', '#ffd76a'],
+    pumpkin: ['#ff8f2a', '#ee7a1c'],
+  },
+  meals: { crust: '#c98440', crustLight: '#efb869', carrotsoup: '#ffae4d', stew: '#a5673a' },
+  flour: { sack: '#f1e4c8', tie: '#b27a45' },
+  can: { body: '#5fa8d8', rim: '#3f7fb0' },
+  water: ['#8fe0ff', '#c9f4ff', '#5fb8e8'],
+  scarecrow: { shirt: '#4f86b8', patch: '#e2603f', straw: '#f0cf74', hat: '#a06a37' },
+
   seedShell: '#8a5a33',
   sprout: '#8fcf4a',
   sproutLeaves: ['#9ddb52', '#7fc43f'],

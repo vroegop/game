@@ -113,7 +113,8 @@ export class Builder {
   offers(id: PieceId): boolean {
     if (this.isForLater(id)) return false;
     const { hunts, stock } = this.home.player;
-    const { wonFrom, cost, giftOf } = pieceInfo(id);
+    const { wonFrom, cost, giftOf, outdoors } = pieceInfo(id);
+    if (outdoors && !this.home.player.gear.hoe) return false;
     if (wonFrom) return !!hunts.rankOf(wonFrom) && !this.home.pieces.has(id);
     // Neighbours who live here show what they could teach.
     if (giftOf && !this.home.folk.neighbor(giftOf)) return false;

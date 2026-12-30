@@ -291,13 +291,13 @@ describe('game save', () => {
       return fromVersion(18, { settings, home, player: { ...player, stock, gear, quests } }).player;
     };
     const smith = old({ axe: 2, pick: 3, sword: 4, armor: 5 });
-    expect(smith.gear).toEqual({ axe: 2, pick: 4, sword: 5, armor: 6 });
+    expect(smith.gear).toEqual({ axe: 2, pick: 4, hoe: 0, sword: 5, armor: 6 });
     expect(smith.stock.chest).toEqual({ iron: 7, ironbar: 4 });
     expect(smith.quests).toMatchObject({ pinned: 'iron', counts: { 'forge:bronze': 1 } });
     expect(new Quests(smith.quests).pinned).toBe('iron');
     // With a copper pickaxe bronze comes first now.
     const beginner = old({ axe: 2, pick: 2, sword: 0, armor: 0 });
-    expect(beginner.gear).toEqual({ axe: 2, pick: 2, sword: 0, armor: 0 });
+    expect(beginner.gear).toEqual({ axe: 2, pick: 2, hoe: 0, sword: 0, armor: 0 });
     expect(new Quests(beginner.quests).pinned).toBe('bronze');
   });
 
@@ -365,5 +365,25 @@ describe('game save', () => {
     const { greatFire } = new Game(now, new Rng(1)).home;
     expect([greatFire.x, greatFire.z]).not.toEqual([first.x, first.z]);
     expect(greatFire.step).toBe(0);
+  });
+  it('gives a farmer of version 25 empty hands, and keeps a field', () => {
+    const { player, home, settings } = defaultSave();
+    const gear = { ...player.gear, hoe: undefined };
+    const xp = { ...player.xp, farming: undefined };
+    const old = {
+      settings,
+      player: { ...player, gear, xp, crops: undefined },
+      home: { ...home, fields: undefined },
+    };
+    const now = fromVersion(25, old);
+    expect([now.player.gear.hoe, now.player.xp.farming, now.player.crops]).toEqual([0, 0, {}]);
+    expect(now.home.fields).toEqual({ crop: 'carrot', can: 0 });
+
+    const soil = { tilled: true, crop: 'onion' as const, left: 12.5, wet: true, perfect: false };
+    now.home.pieces.push({ id: 'field', key: 'c1,1', x: 3, z: 3, turn: 0, soil });
+    const game = new Game(now, new Rng(1));
+    game.home.fields.beds[0]!.soil.left = 7;
+    expect(game.save().home.pieces.at(-1)!.soil).toEqual({ ...soil, left: 7 });
+    expect(soil.left).toBe(12.5);
   });
 });

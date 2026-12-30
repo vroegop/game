@@ -3,6 +3,7 @@ export * from './building';
 export * from './captains';
 export * from './crafting';
 export * from './energy';
+export * from './farming';
 export * from './fishing';
 export * from './folk';
 export * from './food';

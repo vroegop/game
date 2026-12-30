@@ -43,6 +43,7 @@ export class GroundView implements View {
       const { kind } = pieceInfo(piece.id);
       if (kind === 'floor' || kind === 'hung') continue;
       if (piece.id === 'campfire') wear.dig(piece, 2.7, 1);
+      else if (piece.id === 'field') wear.dig(piece, 1.5, 0.85);
       else if (kind === 'edge') {
         const [dx, dz] = piece.turn % 2 ? [0, 1] : [1, 0];
         const end = (k: number): Vec2 => ({ x: piece.x + dx * k, z: piece.z + dz * k });

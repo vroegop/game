@@ -2,6 +2,7 @@ import type {
   BoatId,
   CaptainId,
   GearId,
+  CropId,
   DutyId,
   FolkId,
   HelperId,
@@ -23,6 +24,7 @@ import type {
   Loot,
   Tier,
 } from './data';
+import type { Bed } from './home/fields';
 import type { Neighbor } from './home/folk';
 import type { Helper, WhyNot } from './home/helpers';
 import type { Piece } from './home/pieces';
@@ -34,7 +36,8 @@ import type { RoomState } from './rules/houses';
 import type { Quest } from './rules/quests';
 import type { Foe, Warning } from './wild/foe';
 
-export type HintId = 'needs-axe' | 'needs-pickaxe' | 'needs-better-pickaxe' | 'needs-better-axe';
+export type HintId =
+  'needs-axe' | 'needs-pickaxe' | 'needs-better-pickaxe' | 'needs-better-axe' | 'empty-can';
 
 /**
  * Everything the simulation reports. Rendering, sound, vibration, messages and saving hang on these,
@@ -112,6 +115,8 @@ export interface GameEvents {
     surprise: { id: SurpriseId; lucky: boolean; chest: boolean } | null;
     /** What neighbours had for the player. */
     gifts: { id: FolkId; loot: Loot }[];
+    /** The storm rained on the fields. */
+    watered: boolean;
   };
 
   // Surprises
@@ -133,6 +138,20 @@ export interface GameEvents {
   /** `part` is how far the hole is, 0 to 1. */
   dug: { at: Vec2; part: number };
   treasureFound: { at: Vec2; loot: Loot };
+
+  // The fields
+  tilled: { bed: Bed };
+  sown: { bed: Bed; crop: CropId };
+  watered: { bed: Bed };
+  /** `last` when no other bed with this crop still grows. */
+  cropRipe: { bed: Bed; crop: CropId; last: boolean };
+  /** `n` pieces fall on the ground. A perfect crop gives twice as many. */
+  harvested: { bed: Bed; crop: CropId; n: number; perfect: boolean };
+  cropChosen: { crop: CropId };
+  /** `wasLow` when there was little left in it. */
+  canFilled: { wasLow: boolean };
+  /** The mill turned some wheat into flour. */
+  ground: { at: Vec2 };
 
   // River and kitchen
   rodMade: undefined;

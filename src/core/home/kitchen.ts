@@ -51,6 +51,7 @@ export class Kitchen {
         events.emit('gained', { what: meal, n: 1 });
         player.gain('cooking', MEALS[meal].xp);
         player.reach('cooking', this.level);
+        if (meal === 'bread') player.reach('bread');
         this.cook(meal);
       },
     });
@@ -74,10 +75,11 @@ export class Kitchen {
     if (!hero.busy) hero.perform('use', { speed: 1.2 });
     events.emit('ate', { meal, left: this.mealsLeft });
     player.reach('eat');
+    if (meal === 'carrotsoup') player.reach('soup');
   }
-  /** The best meal in stock. */
+  /** The meal in stock that makes work fastest. */
   get best(): MealId | null {
-    return [...MEAL_IDS].reverse().find((meal) => this.canEat(meal)) ?? null;
+    return strongest(MEAL_IDS.filter((meal) => this.canEat(meal))) ?? null;
   }
   /** Whether there is anything to cook with. */
   get hasFood(): boolean {
@@ -85,3 +87,7 @@ export class Kitchen {
     return MEAL_IDS.some((meal) => entries(MEALS[meal].cost).some(([good]) => stock.count(good) > 0));
   }
 }
+
+/** The one that makes work fastest. */
+export const strongest = (meals: readonly MealId[]): MealId | undefined =>
+  [...meals].sort((a, b) => MEALS[b].boost - MEALS[a].boost)[0];

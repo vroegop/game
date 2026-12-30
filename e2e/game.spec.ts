@@ -197,7 +197,7 @@ test('an old save has the styles that its skills earned, and a wall changes with
 
 test('goes to the Wildlands, strikes, and comes home through the gate', async ({ page }) => {
   await start(page, ({ player, home }) => {
-    player.gear = { axe: 1, pick: 1, sword: 0, armor: 0 };
+    player.gear = { axe: 1, pick: 1, hoe: 0, sword: 0, armor: 0 };
     home.gate = {};
   });
   await page.evaluate(({ x, z }) => {
@@ -390,7 +390,7 @@ test('pinches to look from above, walks there, and comes closer again', async ({
 
 test('repairs a ruin with the button and what is in the chest', async ({ page }) => {
   await start(page, ({ player, home }) => {
-    player.gear = { axe: 1, pick: 1, sword: 0, armor: 0 };
+    player.gear = { axe: 1, pick: 1, hoe: 0, sword: 0, armor: 0 };
     player.quests = {
       counts: {},
       done: ['flint', 'tree', 'pick', 'stone', 'chest', 'room', 'bed', 'sleep'],
@@ -503,7 +503,7 @@ test('shows what may bite here, catches one with a perfect pull, and writes it i
 
 test('leaves trees alone with automatic work off, and chops with the button', async ({ page }) => {
   await start(page, ({ player, home }) => {
-    player.gear = { axe: 2, pick: 2, sword: 0, armor: 0 };
+    player.gear = { axe: 2, pick: 2, hoe: 0, sword: 0, armor: 0 };
     player.quests.done = ['flint', 'tree', 'pick', 'stone', 'chest', 'room', 'bed', 'sleep'];
     home.autoWork = true;
   });
@@ -611,7 +611,7 @@ test('the trader gives a map, swaps, and the map shows the treasure', async ({ p
 
 test('hunts a captain and goes home with its parts and a trophy', async ({ page }) => {
   await start(page, ({ player }) => {
-    player.gear = { axe: 4, pick: 4, sword: 4, armor: 4 };
+    player.gear = { axe: 4, pick: 4, hoe: 0, sword: 4, armor: 4 };
     player.stock.pack = { cog: 1 };
     player.hunts = { prey: 'grumm', beaten: { grumm: { n: 1, rank: 1 } } };
   });

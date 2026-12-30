@@ -1,3 +1,4 @@
+import type { CropId } from './farming';
 import type { FolkId } from './folk';
 import type { LandmarkId } from './regions';
 
@@ -64,6 +65,16 @@ export type DeedId =
   | 'salvage'
   | 'trade'
   | 'dig'
+  /** Made a hoe, built field beds, harvested beds, and what grew in them. */
+  | 'hoe'
+  | 'field'
+  | 'harvest'
+  | `grew:${CropId}`
+  | 'perfect'
+  /** The farming level, and meals of the harvest. */
+  | 'farming'
+  | 'soup'
+  | 'bread'
   | 'wave'
   /** Captains that were beaten, those at their strongest, trophies on a wall, and pieces made of their parts. */
   | 'captains'
@@ -79,6 +90,7 @@ export const BEST_DEEDS: readonly DeedId[] = [
   'helper',
   'furnish',
   'cooking',
+  'farming',
   'landmark',
   'mend:lighthouse',
   'mend:mill',
@@ -98,6 +110,7 @@ export const QUEST_GROUPS = {
   start: 'The first day',
   craft: 'Craft',
   fire: 'The Great Fire',
+  farm: 'The fields',
   explore: 'Explore',
   mend: 'Landmarks to repair',
   home: 'Home',
@@ -404,6 +417,83 @@ export const QUESTS = {
     deed: 'bestfriends',
     of: 3,
     gems: 50,
+  },
+  hoe: {
+    group: 'farm',
+    after: 'forge',
+    icon: 'hoe2',
+    text: 'Forge a hoe',
+    hint: 'At the anvil, from copper and wood. A watering can comes with it',
+    deed: 'hoe',
+    gives: 'Fields of your own',
+  },
+  field: {
+    group: 'farm',
+    after: 'hoe',
+    icon: 'field',
+    text: 'Make three field beds',
+    hint: 'Close to your fire, side by side. Near the river is handy',
+    deed: 'field',
+    of: 3,
+  },
+  carrots: {
+    group: 'farm',
+    after: 'field',
+    icon: 'carrot',
+    text: 'Harvest three beds of carrots',
+    hint: 'Stand beside your field: you till, sow and water by yourself. Then let them grow',
+    deed: 'harvest',
+    of: 3,
+    gems: 3,
+  },
+  soup: {
+    group: 'farm',
+    after: 'carrots',
+    icon: 'carrotsoup',
+    text: 'Eat your own carrot soup',
+    hint: 'Three carrots, cooked at the campfire',
+    deed: 'soup',
+    gems: 5,
+    gives: 'Faster work and quick feet',
+  },
+  farmer: {
+    group: 'farm',
+    after: 'soup',
+    icon: 'tomato',
+    text: 'Reach farming level 10',
+    hint: 'Everything that grows helps. Slow crops teach you more',
+    deed: 'farming',
+    of: 10,
+    gems: 10,
+    gives: 'Tomatoes',
+  },
+  bread: {
+    group: 'farm',
+    after: 'farmer',
+    icon: 'bread',
+    text: 'Bake bread',
+    hint: 'Sow wheat, grind it at the red mill, and bake at your fire',
+    deed: 'bread',
+    gems: 10,
+  },
+  perfect: {
+    group: 'farm',
+    after: 'soup',
+    icon: 'scarecrow',
+    text: 'Grow ten perfect crops',
+    hint: 'Crops that get water sometimes shine. They give twice as much',
+    deed: 'perfect',
+    of: 10,
+    gems: 10,
+  },
+  pumpkin: {
+    group: 'farm',
+    after: 'farmer',
+    icon: 'pumpkin',
+    text: 'Grow a pumpkin',
+    hint: 'At farming level 20. It takes half a day, with water',
+    deed: 'grew:pumpkin',
+    gems: 15,
   },
   string: {
     group: 'river',
@@ -811,6 +901,10 @@ export const QUEST_PATH: readonly QuestId[] = [
   'meetPoppy',
   'homePoppy',
   'favor',
+  'hoe',
+  'field',
+  'carrots',
+  'soup',
   'mendLighthouse',
   'bowl',
   'bronze',
@@ -842,6 +936,8 @@ export const QUEST_PATH: readonly QuestId[] = [
   'mendOak',
   'mendMine',
   'mendWreck',
+  'farmer',
+  'bread',
   'restored',
   'friend',
   'favors',

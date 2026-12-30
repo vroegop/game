@@ -92,6 +92,10 @@ export class Fishing {
   private get level(): number {
     return levelOf(this.home.player.xp.fishing).level;
   }
+  private challenge(fish: FishId, rich: number): { ring: number; window: number } {
+    const { ring, window } = challengeOf(fish, rich, this.level);
+    return { ring, window: Math.min(FISHING.most, window * this.home.player.energy.perk('pull')) };
+  }
 
   /** What the button does while the line is out. It does not tell when to pull: the ring does. */
   get offer(): Offer | null {
@@ -205,7 +209,7 @@ export class Fishing {
     const luck = this.luck.get(this.place) ?? this.home.rng.int(0, 0xffffffff);
     this.luck.set(this.place, luck);
     this.fish = pickFish(this.spot ? 'river' : 'sea', this.rich, new Rng(luck));
-    const { ring, window } = challengeOf(this.fish, this.rich, this.level);
+    const { ring, window } = this.challenge(this.fish, this.rich);
     Object.assign(this, { phase: 'ring', ring, window, left: ring, warned: false });
     this.home.hero.move('fishIdle');
     this.home.events.emit('changed', undefined);

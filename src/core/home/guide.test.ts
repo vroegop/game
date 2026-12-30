@@ -22,7 +22,7 @@ const FAR: Vec2 = { x: 40, z: 0 };
 /** The morning after the first night, with a house, a bed and a chest. */
 function start(chest: Goods, more: PieceId[] = [], change: (state: GameState) => void = () => undefined) {
   const state = newGame();
-  state.player.gear = { axe: 1, pick: 1, sword: 0, armor: 0 };
+  state.player.gear = { axe: 1, pick: 1, hoe: 0, sword: 0, armor: 0 };
   state.player.quests = { counts: {}, done: [...FIRST_DAY], pinned: 'smelt' };
   state.player.stock = { ...state.player.stock, hasChest: true, chest };
   state.home.pieces = [

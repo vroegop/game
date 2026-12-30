@@ -58,7 +58,7 @@ function start(change: (state: GameState) => void = () => undefined, seed = 1) {
   return { game, home, events, run, walkTo, give, count };
 }
 const withTools = (state: GameState) => {
-  state.player.gear = { axe: 1, pick: 1, sword: 0, armor: 0 };
+  state.player.gear = { axe: 1, pick: 1, hoe: 0, sword: 0, armor: 0 };
 };
 const upTo = (pinned: QuestId): QuestState => ({
   counts: {},
@@ -485,7 +485,7 @@ describe('helpers', () => {
         { id: 'chest', ...snap('thing', -1, 1, 0) },
       ];
     });
-    expect(game.away(36 * 4)).toEqual({ brought: { wood: 4 }, bars: 1, trees: 1 });
+    expect(game.away(36 * 4)).toEqual({ brought: { wood: 4 }, bars: 1, trees: 1, crops: 0 });
     game.away(1e6);
     expect(game.player.stock.count('wood')).toBe(16);
   });

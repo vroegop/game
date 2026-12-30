@@ -1,5 +1,7 @@
 import {
+  PERKS,
   XP,
+  type CropId,
   type BarId,
   type FishId,
   type Gear,
@@ -11,6 +13,7 @@ import {
 import type { Emitter } from './events';
 import type { GameEvents } from './gameEvents';
 import { Energy, newEnergy, type EnergyState } from './rules/energy';
+import type { CropBook } from './home/fields';
 import type { FishBook } from './rules/fishing';
 import { Hunts, newHunts, type HuntState } from './rules/hunts';
 import { newQuests, Quests, type Quest, type QuestState } from './rules/quests';
@@ -34,6 +37,8 @@ export interface PlayerState {
   rod: boolean;
   /** What the player caught, for the fish book. */
   fish: FishBook;
+  /** What the player grew. */
+  crops: CropBook;
   xp: Xp;
   energy: EnergyState;
   quests: QuestState;
@@ -41,9 +46,10 @@ export interface PlayerState {
 }
 export const newPlayer = (): PlayerState => ({
   stock: { pack: {}, chest: {}, hasChest: false, upgrades: {}, seeds: 0, gems: 0 },
-  gear: { axe: 0, pick: 0, sword: 0, armor: 0 },
+  gear: { axe: 0, pick: 0, hoe: 0, sword: 0, armor: 0 },
   rod: false,
   fish: {},
+  crops: {},
   xp: noXp(),
   energy: newEnergy(),
   quests: newQuests(),
@@ -56,6 +62,7 @@ export class Player {
   readonly gear: Gear;
   rod: boolean;
   readonly fish: FishBook;
+  readonly crops: CropBook;
   readonly xp: Xp;
   readonly quests: Quests;
   readonly energy: Energy;
@@ -71,6 +78,7 @@ export class Player {
     this.gear = { ...state.gear };
     this.rod = state.rod;
     this.fish = { ...state.fish };
+    this.crops = { ...state.crops };
     this.xp = { ...state.xp };
     this.quests = new Quests(state.quests);
     this.energy = new Energy(state.energy);
@@ -86,6 +94,7 @@ export class Player {
       gear: { ...this.gear },
       rod: this.rod,
       fish: { ...this.fish },
+      crops: { ...this.crops },
       xp: { ...this.xp },
       energy: this.energy.save(),
       quests: this.quests.save(),
@@ -98,7 +107,7 @@ export class Player {
     return (this.gear.axe ? 0 : 1) + (this.gear.pick ? 0 : 1);
   }
   get hearts(): number {
-    return maxHearts(this.xp.combat, this.gear.armor);
+    return maxHearts(this.xp.combat, this.gear.armor) + (this.energy.has('heart') ? PERKS.heart.power : 0);
   }
   get power(): number {
     return strikePower(this.xp.combat, this.gear.sword);
@@ -128,6 +137,11 @@ export class Player {
     this.fish[id] = { n: (before?.n ?? 0) + 1, best: Math.max(before?.best ?? 0, size) };
     if (!before) return 'new';
     return size > before.best ? 'record' : null;
+  }
+
+  noteCrop(id: CropId, n: number, perfect: boolean): void {
+    const { n: before = 0, perfect: shone = 0 } = this.crops[id] ?? {};
+    this.crops[id] = { n: before + n, perfect: shone + (perfect ? 1 : 0) };
   }
 
   /** The player did something that a quest may be about. */

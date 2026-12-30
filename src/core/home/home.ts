@@ -85,12 +85,14 @@ import type { FishChance } from '../rules/fishing';
 import { blockWalls, inRoom, snap, type Room, type Spot } from '../rules/grid';
 import { Near } from '../rules/near';
 import { helpersWant } from '../rules/helpers';
+import { newSoil, type Chore } from '../rules/fields';
 import { spoilsHouse, stateOf } from '../rules/houses';
 import { Ground, type Circle } from '../rules/path';
 import { Body, pushOut } from '../sim/body';
 import type { Timers } from '../sim/timers';
 import { Builder } from './builder';
 import { Camps } from './camps';
+import { Fields, Mill, newFields, type FieldsState } from './fields';
 import { Fishing, newFish } from './fishing';
 import { Folk, newFolk, type FolkState } from './folk';
 import { GreatFire, type GreatFireState } from './greatFire';
@@ -150,6 +152,7 @@ export interface HomeState extends PlantsState {
   boat: BoatState | null;
   /** Where the player was. Null is at the camp. */
   hero: (Vec2 & { aboard: boolean }) | null;
+  fields: FieldsState;
   /** Fish left at each fishing spot. */
   fish: number[];
   map: ExploreState;
@@ -181,6 +184,7 @@ export const newHome = (): HomeState => ({
   dock: { ...DOCK_COST },
   boat: null,
   hero: null,
+  fields: newFields(),
   fish: newFish(),
   map: newExploration(),
   repairs: {},
@@ -199,7 +203,7 @@ export interface Site extends Vec2 {
 
 /** The menu of something that the hero stands at. The player can walk on without closing it first. */
 export interface QuickMenu {
-  id: 'furnace' | 'chest';
+  id: 'furnace' | 'chest' | 'field';
   piece: Piece;
 }
 
@@ -231,7 +235,9 @@ export interface Offer {
     | 'repair'
     | 'trade'
     | 'salvage'
-    | 'dig';
+    | 'dig'
+    | 'field'
+    | 'grind';
   label: string;
   cost?: Goods;
   gems?: number;
@@ -260,6 +266,7 @@ const WAITS_AT: readonly Offer['id'][] = [
   'trade',
   'salvage',
   'dig',
+  'grind',
 ];
 
 /** What the anvil can make of a tool. */
@@ -276,6 +283,8 @@ export interface AwayReport {
   brought: Goods;
   bars: number;
   trees: number;
+  /** Field beds that are ripe since then. */
+  crops: number;
 }
 
 export interface World {
@@ -330,6 +339,8 @@ export class HomeSim {
   readonly guide: Guide;
   readonly night: Night;
   readonly fishing: Fishing;
+  readonly fields: Fields;
+  readonly mill: Mill;
   readonly kitchen: Kitchen;
   readonly explorer: Explorer;
   readonly repairs: Repairs;
@@ -355,7 +366,7 @@ export class HomeSim {
   /** 0 to 1. For dust, the bouncing backpack, and picking up. */
   walking = 0;
   /** In the hero's right hand. */
-  holding: GearId | 'hammer' | 'flint' | 'rod' | 'shovel' | null = null;
+  holding: GearId | 'hammer' | 'flint' | 'rod' | 'shovel' | 'can' | null = null;
   /** Since the game was opened. A new player gets a hint until then. */
   hasWalked = false;
 
@@ -427,6 +438,8 @@ export class HomeSim {
     this.guide = new Guide(this);
     this.night = new Night(this);
     this.fishing = new Fishing(this, state.fish);
+    this.fields = new Fields(this, state.fields);
+    this.mill = new Mill(this);
     settle(this);
     this.layString();
     this.hero.place(this.freeSpot(START));
@@ -460,6 +473,7 @@ export class HomeSim {
       dock: { ...this.dock.left },
       boat: this.boat.save(),
       hero: this.left ?? this.boat.heroAt,
+      fields: this.fields.save(),
       fish: this.fishing.save(),
       map: this.explorer.save(),
       repairs: this.repairs.save(),
@@ -503,8 +517,13 @@ export class HomeSim {
       return this.updateOffer();
     }
     // A voyage is a rest: only fishing costs energy at sea, or the way to far islands would take the whole day.
-    // Nobody has to hurry in a menu.
-    if (this.controllable && !this.menu && (!this.boat.aboard || this.fishing.phase)) this.tire(dt);
+    // Nobody has to hurry in a menu, but the land is work.
+    if (
+      this.controllable &&
+      (!this.menu || this.menu.id === 'field') &&
+      (!this.boat.aboard || this.fishing.phase)
+    )
+      this.tire(dt);
     if (this.boat.hopping || this.boat.aboard) return this.stepAtSea(dt);
 
     const amount = this.controllable && this.still > -2 ? this.input.amount : 0;
@@ -521,6 +540,10 @@ export class HomeSim {
     if (this.controllable) this.fishing.step(dt);
     hero.lift = this.floorAt(hero.position);
     this.survey();
+    if (this.controllable) {
+      if (amount) this.fields.walkOver();
+      this.fields.fill();
+    }
     pushOut(hero.position, HERO_RADIUS, this.obstacles(hero.position, HERO_RADIUS));
     blockWalls(hero.position, 0.3, this.pieces.walls);
     hero.step(dt);
@@ -591,6 +614,7 @@ export class HomeSim {
       sapling.left -= dt * this.repairs.growth;
       this.growUp(sapling);
     }
+    this.fields.pass(dt);
     for (const helper of this.helpers) helper.pass(dt);
     this.dropSeeds(dt);
     this.dropFlint(dt);
@@ -610,10 +634,11 @@ export class HomeSim {
       sapling.left -= seconds * this.repairs.growth;
       if (this.growUp(sapling)) trees += 1;
     }
+    const crops = this.fields.pass(seconds, true);
     const brought: Goods = {};
     for (const helper of this.helpers)
       for (const [good, n] of entries(helper.away(seconds))) brought[good] = (brought[good] ?? 0) + n;
-    return { brought, bars: countBars() - barsBefore, trees };
+    return { brought, bars: countBars() - barsBefore, trees, crops };
   }
 
   /** Back from the Wildlands, in front of the gate. */
@@ -688,7 +713,7 @@ export class HomeSim {
 
   private walk(amount: number, dt: number): void {
     this.hero.heading = this.input.heading;
-    this.advance(WALK_SPEED * (this.onPath ? PATH_SPEED : 1) * amount * dt);
+    this.advance(WALK_SPEED * (this.onPath ? PATH_SPEED : 1) * this.player.energy.perk('feet') * amount * dt);
     if (this.hasWalked) return;
     this.hasWalked = true;
     this.events.emit('walked', undefined);
@@ -718,6 +743,8 @@ export class HomeSim {
     this.repairs.stop();
     this.greatFire.stop();
     this.surprises.stop();
+    this.fields.stop();
+    this.mill.stop();
     this.still = 0;
     this.menuShut = false;
     if (this.hero.busy) this.hero.stop();
@@ -729,7 +756,7 @@ export class HomeSim {
     this.walkingTo = 0;
     this.target = null;
     // Shows what the hero would work on if the thumb let go here.
-    this.target = this.findTarget();
+    this.target = this.autoWork && this.fields.hasWork ? null : this.findTarget();
   }
 
   private work(dt: number): void {
@@ -743,7 +770,11 @@ export class HomeSim {
       this.target = null;
       return;
     }
-    if (!this.asked && (this.isWaiting || distance(this.gate, hero.position) < 3.6)) {
+    if (!this.asked && !this.fields.asked && (this.isWaiting || distance(this.gate, hero.position) < 3.6)) {
+      this.target = null;
+      return;
+    }
+    if (!this.asked && this.fields.work(dt)) {
       this.target = null;
       return;
     }
@@ -772,7 +803,11 @@ export class HomeSim {
       this.walkingTo = 0;
       return;
     }
-    hero.look(target);
+    this.approach(target, dt);
+  }
+  /** The hero walks somewhere by themselves. */
+  approach(at: Vec2, dt: number): void {
+    this.hero.look(at);
     this.advance(APPROACH_SPEED * dt);
     this.walking = 0.8;
   }
@@ -833,7 +868,7 @@ export class HomeSim {
     else if (!gear.pick) this.hint('needs-pickaxe');
     else this.hint('needs-better-pickaxe', ROCKS[plant.kind].tier);
   }
-  private hint(id: HintId, tier: Tier = 1): void {
+  hint(id: HintId, tier: Tier = 1): void {
     if (this.hinted.get(id) === this.stops) return;
     this.hinted.set(id, this.stops);
     this.events.emit('hint', { id, tier });
@@ -888,14 +923,19 @@ export class HomeSim {
 
   /** What comes out this time. Two and a half is two or three, as often. */
   private amountFrom(target: Target): number {
-    const { gear } = this.player;
-    return Math.floor(yieldOf(target, target.type === 'tree' ? gear.axe : gear.pick) + this.rng.next());
+    const { gear, energy } = this.player;
+    const isTree = target.type === 'tree';
+    const n = yieldOf(target, isTree ? gear.axe : gear.pick) * energy.perk(isTree ? 'trees' : 'rocks');
+    return Math.floor(n + this.rng.next());
   }
 
   /** Takes the right tool in the hand for a repair. */
   holdFor(move: RepairMove): void {
     if (move === 'hammer') this.holding = 'hammer';
     else this.takeTool(move === 'mine' ? 'pick' : move === 'chop' ? 'axe' : null);
+  }
+  holdForField(chore: Chore): void {
+    this.holding = chore === 'till' ? 'hoe' : chore === 'water' ? 'can' : null;
   }
   private takeTool(tool: GearId | null): void {
     const { gear, stock } = this.player;
@@ -988,7 +1028,7 @@ export class HomeSim {
     if (!this.holding) this.takeTool('axe');
     return true;
   }
-  private refuse(good: GoodId): void {
+  refuse(good: GoodId): void {
     if (this.time - this.refusedAt < 3.5) return;
     this.refusedAt = this.time;
     this.events.emit('refused', { good });
@@ -1223,6 +1263,7 @@ export class HomeSim {
   /** What a piece still waits for, or an empty string. */
   lockOn(id: PieceId): string {
     const { needs, plan, giftOf } = pieceInfo(id);
+    if (id === 'field' && !this.player.gear.hoe) return 'Forge a hoe at the anvil first';
     if (plan && !this.surprises.hasPlan(id)) return `${TRADER.name} the trader has the plan for this`;
     if (giftOf && (this.folk.neighbor(giftOf)?.hearts ?? 0) < FAVORS.gift)
       return `${folkInfo(giftOf).name} shows you at ${FAVORS.gift} hearts`;
@@ -1240,6 +1281,10 @@ export class HomeSim {
     if (isletAt(at)) return 'The tide washes over islets. Build on larger land';
     if (pieceInfo(id).kind === 'plan') return this.plan.problemWith(at);
     if (pieceInfo(id).kind === 'hung') return this.problemOnWall(id, at, moving);
+    if (pieceInfo(id).outdoors && this.pieces.rooms.some((room) => inRoom(room, at)))
+      return 'Not under a roof';
+    if (id === 'field' && !moving && this.fields.beds.length >= this.fields.mostBeds)
+      return `${this.fields.mostBeds} beds is your limit. Farming opens more`;
     if (id === 'greatchest' && !moving && this.player.stock.great) return 'You have one already';
     return (
       this.camps.problemWith(id, at, moving) ||
@@ -1323,6 +1368,7 @@ export class HomeSim {
     const piece: Piece = { id, key: at.key, x: at.x, z: at.z, turn: at.turn };
     if (worksAs(id, 'furnace')) piece.furnace = newFurnace();
     if (piece.furnace && id === 'greatfurnace') makeTwin(piece.furnace);
+    if (id === 'field') piece.soil = newSoil();
     if (worksAs(id, 'chest')) stock.hasChest = true;
     const camp = this.camps.at(at);
     // The first bed at a campfire is always the player's.
@@ -1333,6 +1379,7 @@ export class HomeSim {
     if (pieceInfo(id).wonFrom) player.reach('hang');
     else player.gain('building', XP.build);
     if (RARE_PIECES.includes(id)) player.reach('rare');
+    if (id === 'field') player.reach('field');
     if (worksAs(id, 'chest')) player.reach('chest');
     if (id === 'bed' && piece.owner !== PLAYER) this.adviseChest(piece);
     this.roomsClosed(closed);
@@ -1395,6 +1442,7 @@ export class HomeSim {
       return 'Your storage has to stay somewhere';
     if (piece.id === 'campfire' && this.camps.isUsed(piece)) return 'Things were built around this fire';
     if (piece.furnace?.queue.length || piece.furnace?.out.length) return 'The furnace is still working';
+    if (piece.soil?.crop && piece.soil.left <= 0) return 'Harvest it first';
     const tooMuch = stock.tooMuch(cost);
     if (tooMuch) return `No room for the ${GOODS[tooMuch].name.toLowerCase()}`;
     const hung = roleOf(piece.id) && this.pieces.hungOn(piece);
@@ -1602,6 +1650,7 @@ export class HomeSim {
   }
   /** What the hero stands at, when nothing to sleep or to cook at is closer. */
   private get stationFirst(): Piece | null {
+    if (this.fields.asked) return null;
     const { night, kitchen, fishing, hero, ownBed } = this;
     if (kitchen.cooking || fishing.phase || this.asked) return null;
     const near = (p: Vec2) => distance(p, hero.position);
@@ -1652,6 +1701,12 @@ export class HomeSim {
       const run = () => (hunts ? this.events.emit('huntOpened', undefined) : this.enterGate());
       return { id: 'enter', label: 'Enter the Wildlands', ready: true, run };
     }
+    const { fields } = this;
+    const underfoot = !this.asked && !this.menuShut && this.still >= MENU_AFTER && fields.under;
+    if (underfoot) {
+      const offer = fields.offer;
+      if (offer) return offer;
+    }
     const station = this.stationFirst;
     if (station) {
       const offer = this.offerAtPiece(station);
@@ -1688,7 +1743,7 @@ export class HomeSim {
     if (cast) return cast;
     const rod = this.offerRod();
     if (rod?.ready) return rod;
-    const repair = this.repairs.offer ?? this.greatFire.offer;
+    const repair = this.mill.offer ?? this.repairs.offer ?? this.greatFire.offer;
     if (repair) return repair;
     const { greatFire } = this;
     if (greatFire.hasBoard && distance(greatFire.board, hero.position) < BOARD_REACH) {
@@ -1703,6 +1758,10 @@ export class HomeSim {
       return { id: 'rest', label: 'Rest by the fire', ready: true, run: () => this.night.restByFire() };
     for (const place of this.placesHere) {
       const offer = 'type' in place ? this.offerAtPlant(place) : this.offerAtPiece(place);
+      if (offer) return offer;
+    }
+    if (!this.asked && !this.menuShut && this.still >= MENU_AFTER) {
+      const offer = fields.offer;
       if (offer) return offer;
     }
     if (!this.autoWork && this.target && !this.asked && !hero.busy) {
@@ -1776,7 +1835,15 @@ export class HomeSim {
     if (!this.controllable || this.boat.aboard || this.boat.hopping || this.fishing.phase || this.still < 0)
       return;
     const plant = this.plantUnder(foot, top);
-    if (!plant) return void this.closeMenu();
+    if (!plant) {
+      const bed = this.fields.at(foot);
+      if (!bed || distance(bed, this.hero.position) > TAP_REACH) return void this.closeMenu();
+      this.stopWork();
+      if (!this.fields.askFor(bed)) return;
+      this.still = 1;
+      Object.assign(this.anchor, this.hero.position);
+      return;
+    }
     if (plant === this.asked) return;
     this.stopWork();
     if (this.canWorkOn(plant, true)) this.askFor(plant);
@@ -1902,6 +1969,10 @@ export class HomeSim {
     this.events.emit('forged', { gear, tier });
     player.gain('smithing', XP.forge[tier]!);
     player.reach('forge');
+    if (gear === 'hoe') {
+      player.reach('hoe');
+      this.fields.can = this.fields.canHolds;
+    }
     if (tier === TIER.bronze) player.reach('forge:bronze');
     if (tier === TIER.gold) player.reach('forge:gold');
     if (tier === TIER.crystal) player.reach('forge:crystal');

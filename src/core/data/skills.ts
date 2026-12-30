@@ -3,6 +3,7 @@ export const SKILLS = {
   mining: { name: 'Mining', gives: 'Mine faster' },
   smithing: { name: 'Smithing', gives: 'Helpers work faster' },
   building: { name: 'Building', gives: 'Helpers work faster' },
+  farming: { name: 'Farming', gives: 'Work the land faster, with more beds' },
   fishing: { name: 'Fishing', gives: 'More time for a perfect pull' },
   cooking: { name: 'Cooking', gives: 'Better meals, and more a day' },
   combat: { name: 'Combat', gives: 'Hit harder, more hearts' },

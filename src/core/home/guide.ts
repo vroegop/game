@@ -29,13 +29,18 @@ import {
   TIER,
   BEST_TIER,
   gearInfo,
+  CROPS,
+  MILLING,
+  mealInfo,
   type BarId,
+  type CropId,
   type FolkId,
   type GoodId,
   type Goods,
   type IsleId,
   type LandmarkId,
   type LooseId,
+  type MealId,
   type PartId,
   type PieceId,
   type PieceRole,
@@ -92,7 +97,19 @@ export type Step =
   | { do: 'nearWater' }
   /** This many more neighbours have to live here first. */
   | { do: 'welcome'; folk: number }
-  | { do: 'forge' };
+  | { do: 'forge' }
+  /** Choose this in the menu of the field. */
+  | { do: 'sow'; crop: CropId }
+  | { do: 'farm' }
+  /** The watering can is empty. */
+  | { do: 'fill' }
+  /** Everything is watered, and time does the rest. */
+  | { do: 'grow' }
+  /** The farming level that a crop takes. */
+  | { do: 'learn'; crop: CropId }
+  | { do: 'grind' }
+  | { do: 'cook'; meal: MealId }
+  | { do: 'eat' };
 
 /** From this close the player goes to the furnace with less than everything. */
 const AT_FURNACE = 6;
@@ -134,6 +151,7 @@ const ABROAD: Partial<Record<GoodId, IsleId>> = Object.fromEntries(
   }),
 );
 const isBar = (good: GoodId): good is BarId => (BAR_IDS as readonly GoodId[]).includes(good);
+const isCrop = (good: GoodId): good is CropId => good in CROPS;
 const isRock = (good: GoodId): good is RockKind => good in ROCKS;
 
 /** What the player can only find on the ground. */
@@ -180,6 +198,8 @@ export class Guide {
       case 'homeTorben':
       case 'homeWren':
         return this.wantedByNeighbor(this.neighborQuest!).piece;
+      case 'field':
+        return 'field';
       case 'plant':
         return 'seed';
       case 'hang':
@@ -342,6 +362,20 @@ export class Guide {
       }
       case 'forge':
         return this.piece('anvil') ? this.toForge(FORGE.axe.tiers[TIER.copper].cost) : this.toBuild('anvil');
+      case 'hoe':
+        return this.toForge(FORGE.hoe.tiers[TIER.copper].cost);
+      case 'field':
+        return this.toBuild('field');
+      case 'carrots':
+      case 'farmer':
+      case 'perfect':
+        return this.toField();
+      case 'soup':
+        return this.toMeal('carrotsoup');
+      case 'bread':
+        return this.toMeal('bread');
+      case 'pumpkin':
+        return this.toField('pumpkin');
       case 'string':
         return this.lying('string');
       case 'fish':
@@ -509,6 +543,38 @@ export class Guide {
     return this.sourceOf(folk.costOf(next)) ?? { type: 'board', at: greatFire.board };
   }
 
+  /** The field, with what to do there: sow the right thing, water it, or wait. */
+  private toField(crop?: CropId): Landmark | null {
+    const { fields, player } = this.home;
+    if (!player.gear.hoe) return this.toForge(FORGE.hoe.tiers[TIER.copper].cost);
+    const goal = fields.goal(crop);
+    if (!goal) return this.toBuild('field');
+    if (crop && !fields.knows(crop)) this.step = { do: 'learn', crop };
+    else if (goal.do === 'sow' && crop && fields.crop !== crop) this.step = { do: 'sow', crop };
+    else this.step = { do: goal.do === 'sow' ? 'farm' : goal.do };
+    if (goal.do === 'fill') return { type: 'water', at: fields.waterPlace };
+    return { type: 'piece', piece: goal.bed };
+  }
+  private toMill(): Landmark | null {
+    const { repairs, player } = this.home;
+    if (!repairs.isDone('mill')) return this.ruin('mill');
+    if (!player.stock.has(MILLING.takes)) return this.toField('wheat');
+    this.step = { do: 'grind' };
+    return { type: 'place', id: 'mill', at: LANDMARK_SPOTS.mill };
+  }
+  /** Eat it, cook it, or find what goes in. */
+  private toMeal(meal: MealId): Landmark | null {
+    const { kitchen, player } = this.home;
+    if (player.stock.count(meal)) {
+      this.step = { do: 'eat' };
+      return null;
+    }
+    const source = this.sourceOf(mealInfo(meal).cost);
+    if (source) return source;
+    this.step = { do: 'cook', meal };
+    return { type: 'fire', at: kitchen.fire };
+  }
+
   /** What a ruin still needs, or the ruin itself when the player has all of it. */
   private ruin(id: LandmarkId): Landmark {
     const needed = this.sourceOf(this.home.repairs.needs(id));
@@ -527,6 +593,8 @@ export class Guide {
       if (lying) return lying;
       if (good === 'wood') return this.tree();
       if (good === 'fish') return this.fish();
+      if (isCrop(good)) return this.toField(good);
+      if (good === 'flour') return this.toMill();
       if (isPart(good)) return { type: 'gate', gate: this.home.gate };
       if (isBar(good)) return this.smelting(good, n);
       if (ABROAD[good]) return this.abroad(good);

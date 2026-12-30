@@ -1,7 +1,7 @@
 import { useLive } from '../../app/live';
 import { percent } from '../../app/feedback';
 import { useGame } from '../../app/store';
-import { MEAL_IDS, MEALS, type MealId } from '../../core/data';
+import { MEAL_IDS, mealInfo, PERKS, type MealId } from '../../core/data';
 import { Button } from '../../ui/Button';
 import { Cost } from '../../ui/Cost';
 import { Picture } from '../../ui/Picture';
@@ -48,7 +48,7 @@ export function MealsLeft() {
 
 function Dish({ meal }: { meal: MealId }) {
   const { home, player } = useGame((s) => s.game);
-  const { name, level, cost, boost } = MEALS[meal];
+  const { name, level, cost, boost, perk } = mealInfo(meal);
   const knows = useLive(() => home.kitchen.knows(meal));
   const ready = useLive(() => home.kitchen.canCook(meal));
   const count = useLive(() => player.stock.count(meal));
@@ -66,6 +66,7 @@ function Dish({ meal }: { meal: MealId }) {
           {knows ? `${percent(boost)} faster work` : `Opens at cooking level ${level}`}
           {count > 0 && `. You have ${count}`}
         </small>
+        {knows && perk && <small className="perk">{PERKS[perk].text}</small>}
       </span>
       {knows && (
         <Button disabled={!ready} aria-label={`Cook ${name.toLowerCase()}`} onClick={cook}>

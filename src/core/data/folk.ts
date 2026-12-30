@@ -33,6 +33,7 @@ interface FolkInfo {
   wishes: readonly Wish[];
   /** Their own furniture, once they trust the player. */
   gift: PieceId;
+  /** A save knows them by number, so new ones go last. */
   favors: readonly Favor[];
   thanks: readonly string[];
 }
@@ -70,6 +71,20 @@ const FOLK: Record<FolkId, FolkInfo> = {
       },
       { good: 'bronzebar', n: 2, after: 'forge:bronze', text: 'A dinner bell! It has to be bronze.' },
       { good: 'blossom', n: 3, after: 'blossom', text: 'Blossom wood gives smoked fish the finest taste.' },
+      { good: 'carrot', n: 6, after: 'grew:carrot', text: 'Carrots, fresh from the ground! I smell soup.' },
+      {
+        good: 'potato',
+        n: 6,
+        after: 'grew:potato',
+        text: 'Everyone likes my potatoes. Now I need potatoes.',
+      },
+      { good: 'tomato', n: 6, after: 'grew:tomato', text: 'Red ones, please. For a sauce with a secret.' },
+      {
+        good: 'flour',
+        n: 4,
+        after: 'grew:wheat',
+        text: 'I dream of cake. It takes flour, and no questions.',
+      },
     ],
     thanks: ['You are a treasure!', 'I saved you the first spoon.', 'Now it smells like home again.'],
   },
@@ -97,6 +112,7 @@ const FOLK: Record<FolkId, FolkInfo> = {
       { good: 'bronzebar', n: 3, after: 'forge:bronze', text: 'Hinges for every door of the village.' },
       { good: 'ironbar', n: 2, after: 'armor', text: 'A ploughshare. Swords are not everything.' },
       { good: 'gold', n: 2, after: 'gold', text: 'A ring. No questions, please.' },
+      { good: 'onion', n: 5, after: 'grew:onion', text: 'Onions. No, I am not crying. It is the smoke.' },
     ],
     thanks: ['Solid.', 'You know good material.', 'Hm! My father would have liked you.'],
   },
@@ -124,6 +140,13 @@ const FOLK: Record<FolkId, FolkInfo> = {
       { good: 'ironbar', n: 1, after: 'armor', text: 'A spade that does not bend. One bar will do.' },
       { good: 'blossom', n: 3, after: 'blossom', text: 'Blossom wood! I want to try a graft.' },
       { good: 'crystal', n: 2, after: 'crystal', text: 'Ice that never melts. Imagine a summer garden!' },
+      {
+        good: 'wheat',
+        n: 6,
+        after: 'grew:wheat',
+        text: 'The sparrows had a hard winter. Some wheat for them?',
+      },
+      { good: 'pumpkin', n: 1, after: 'grew:pumpkin', text: 'One pumpkin. I want to carve a friendly face.' },
     ],
     thanks: ['The garden says thank you.', 'Oh, perfect!', 'I will name a flower after you.'],
   },

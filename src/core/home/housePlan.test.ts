@@ -12,7 +12,7 @@ const DT = 1 / 60;
 function start(change: (state: GameState) => void = () => undefined) {
   const state = newGame();
   state.player.quests = { counts: {}, done: ['flint', 'tree', 'pick', 'stone'], pinned: 'room' };
-  state.player.gear = { axe: 1, pick: 1, sword: 0, armor: 0 };
+  state.player.gear = { axe: 1, pick: 1, hoe: 0, sword: 0, armor: 0 };
   change(state);
   const game = new Game(state, new Rng(1), new Emitter<GameEvents>());
   const { home } = game;

@@ -4,12 +4,22 @@ import { bake, build } from '../engine/geometry';
 import { tint, type Models, type Tint } from '../engine/models';
 import { palette } from '../palette';
 import { block, shapes } from './block';
+import { hoe, wateringCan } from './farm';
 
 /** The end of the fishing rod, where the line starts. */
 export const ROD_TIP = [0, 2.35, 0.98] as const;
 
 export type ToolId =
-  Exclude<GearId, 'armor'> | 'hammer' | 'sabre' | 'maul' | 'dagger' | 'staff' | 'flint' | 'rod' | 'shovel';
+  | Exclude<GearId, 'armor'>
+  | 'hammer'
+  | 'sabre'
+  | 'maul'
+  | 'dagger'
+  | 'staff'
+  | 'flint'
+  | 'rod'
+  | 'shovel'
+  | 'can';
 
 const inGroup = (child: Group, turn: number) => {
   child.rotation.y = turn;
@@ -77,6 +87,10 @@ export function tool(models: Models, id: ToolId, tier: Tier = 1): Group {
       return models.make('rod');
     case 'shovel':
       return models.make('shovel', 1.1);
+    case 'hoe':
+      return hoe(tier);
+    case 'can':
+      return wateringCan();
     case 'hammer':
       return models.make('hammer');
     case 'maul':

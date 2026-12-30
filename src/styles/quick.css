@@ -141,6 +141,38 @@ button.quick-card:active {
   animation: breathe 1.6s ease-in-out infinite;
 }
 
+/* What to sow, and how long it takes. */
+.quick-card--crop[aria-pressed='true'] {
+  background: var(--card-chosen);
+  box-shadow: inset 0 0 0 3px var(--gold-dark);
+}
+.quick-card--crop {
+  flex: 1 0 84px;
+}
+.quick-card__about {
+  font-size: 13px;
+  color: var(--muted);
+}
+.quick-card__about .lock {
+  font-size: 12px;
+}
+/* The water that is left. */
+.can {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 78px;
+  font: 400 19px/1 var(--font-display);
+}
+.can .round {
+  width: 44px;
+  height: 44px;
+}
+.can--empty {
+  color: var(--coral);
+}
+
 .quick-card--good {
   flex: 0 0 62px;
   gap: 3px;

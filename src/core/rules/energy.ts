@@ -1,4 +1,4 @@
-import { ENERGY, MEALS, type MealId } from '../data';
+import { ENERGY, mealInfo, MEALS, PERKS, type MealId, type PerkId } from '../data';
 import { lerp } from '../math';
 
 export interface EnergyState {
@@ -65,6 +65,15 @@ export class Energy {
   /** How much faster the player works because of what they ate today. */
   get boost(): number {
     return this.meals.reduce((sum, meal) => sum + MEALS[meal].boost, 0);
+  }
+
+  /** Whether something the player ate today does this. */
+  has(perk: PerkId): boolean {
+    return this.meals.some((meal) => mealInfo(meal).perk === perk);
+  }
+  /** What to multiply something with because of a meal: 1 without it. */
+  perk(perk: Exclude<PerkId, 'heart'>): number {
+    return this.has(perk) ? PERKS[perk].power : 1;
   }
 
   /** 0 is wide awake. Goes up one by one while the player gets tired. */

@@ -25,6 +25,7 @@ import {
 import { arch, portal } from '../../src/render/craft/gate';
 import { chart } from '../../src/render/craft/chart';
 import { dock } from '../../src/render/craft/dock';
+import { pictureOfField } from '../../src/render/craft/farm';
 import { fishOf } from '../../src/render/craft/food';
 import { goods } from '../../src/render/craft/goods';
 import { pieceLook, type LookId } from '../../src/render/craft/pieces';
@@ -111,9 +112,9 @@ function treasureMap(models: Models): Group {
 }
 
 function subject(models: Models, id: PictureId): readonly [Object3D, Direction] {
-  const handTool = /^(axe|pick|sword)([1-6])$/.exec(id);
+  const handTool = /^(axe|pick|hoe|sword)([1-6])$/.exec(id);
   if (handTool) {
-    const made = tool(models, handTool[1] as 'axe' | 'pick' | 'sword', Number(handTool[2]) as Tier);
+    const made = tool(models, handTool[1] as 'axe' | 'pick' | 'hoe' | 'sword', Number(handTool[2]) as Tier);
     return [tilted(made), [0.2, 0.25, 1.5]];
   }
   switch (id) {
@@ -190,6 +191,13 @@ function subject(models: Models, id: PictureId): readonly [Object3D, Direction] 
       return [build(raft()), [1.3, 0.7, 1.2]];
     case 'sailboat':
       return [build(sailboat()), [1.4, 0.55, 1.1]];
+    case 'can':
+      return [tool(models, 'can'), [0.3, 0.5, 1.5]];
+    case 'field':
+      return [pictureOfField(), USUAL];
+    case 'well':
+    case 'scarecrow':
+      return [build(pieceLook(models, id).parts), [0.6, 0.45, 1.5]];
     case 'rod':
       return [tilted(models.make('rod')), [1.5, 0.3, 0.2]];
     case 'shieldLong':

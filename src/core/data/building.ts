@@ -33,6 +33,8 @@ interface Piece {
   /** Furniture does nothing but this. Only the first of each kind in a house counts. */
   comfort?: number;
   note: string;
+  /** Out of doors, around a campfire. Nothing under a roof grows. */
+  outdoors?: true;
   /** A skill level that opens it. */
   needs?: Needs;
   role?: PieceRole;
@@ -138,6 +140,29 @@ export const PIECES = {
   },
   seed: { name: 'Seed', kind: 'seed', cost: {}, note: 'Grows into a tree' },
   fence: { name: 'Fence', kind: 'edge', cost: { wood: 1 }, note: 'Keeps things tidy' },
+  field: {
+    name: 'Field bed',
+    kind: 'thing',
+    cost: { wood: 2 },
+    outdoors: true,
+    note: 'Stand beside it to work the land. Put beds side by side',
+  },
+  well: {
+    name: 'Well',
+    kind: 'thing',
+    cost: { stone: 12, wood: 6, bar: 1 },
+    outdoors: true,
+    needs: { skill: 'farming', level: 5 },
+    note: 'Fills your watering can, close to your field',
+  },
+  scarecrow: {
+    name: 'Scarecrow',
+    kind: 'thing',
+    cost: { wood: 6, wheat: 2 },
+    outdoors: true,
+    needs: { skill: 'farming', level: 16 },
+    note: 'More crops grow perfect within eight paces',
+  },
   light: {
     name: 'Lantern',
     kind: 'thing',
@@ -481,9 +506,11 @@ const SLIM: readonly PieceId[] = [
   'lavalamp',
   'parasol',
   'spiritlamp',
+  'scarecrow',
 ];
-/** Slim things leave more room to walk past, and a rug does not stand in the way at all. */
-export const pieceRadius = (id: PieceId) => (id === 'rug' ? 0 : SLIM.includes(id) ? 0.35 : 0.78);
+/** Slim things leave more room to walk past, and nobody walks around a rug or a field. */
+export const pieceRadius = (id: PieceId) =>
+  id === 'rug' || id === 'field' ? 0 : SLIM.includes(id) ? 0.35 : 0.78;
 
 /** What can be built at a campfire before the player has a house with a bed there. */
 export const HOUSE_PIECES = PIECE_IDS.filter((id) => id === 'house' || id === 'bed' || roleOf(id));

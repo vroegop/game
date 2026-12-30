@@ -47,6 +47,15 @@ const CUES = {
     for (let i = 0; i < 5; i++) s.noise(0.12, pick(500, 1600), { gain: 0.5, delay: i * 0.05 });
     s.tone(110, 0.3, { gain: 0.6, to: 45 });
   },
+  /** Something comes out of the ground. */
+  pluck: (s, j) => {
+    s.tone(240 * j, 0.09, { type: 'triangle', gain: 0.4, to: 620 });
+    s.noise(0.08, 2600 * j, { q: 0.8, gain: 0.25 });
+  },
+  /** Water from a can. */
+  sprinkle: (s, j) => {
+    for (let i = 0; i < 4; i++) s.noise(0.09, (2400 + i * 350) * j, { q: 1.2, gain: 0.2, delay: i * 0.07 });
+  },
   snap: (s, j) => s.tone(880 * j, 0.035, { type: 'triangle', gain: 0.1 }),
   build: (s, j) => {
     s.tone(190 * j, 0.1, { type: 'triangle', gain: 0.5, to: 120 });

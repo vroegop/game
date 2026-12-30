@@ -90,17 +90,24 @@ export const TREASURE = {
 export const WORTH: Partial<Record<GoodId, number>> = {
   wood: 1,
   stone: 1.2,
+  carrot: 1.5,
   ore: 2,
+  potato: 2.5,
   tin: 3,
   fish: 3,
+  onion: 3.5,
   bar: 4,
   iron: 4,
+  tomato: 4,
+  wheat: 4.5,
   blossom: 5,
   gold: 7,
   bronzebar: 8,
+  flour: 9,
   crystal: 9,
   ironbar: 10,
   goldbar: 16,
+  pumpkin: 18,
 };
 
 export const TRADER = {

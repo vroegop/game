@@ -1,5 +1,6 @@
 import { pieceInfo, worksAs, type PieceId } from '../data';
 import { distance, type Vec2 } from '../math';
+import type { Soil } from '../rules/fields';
 import type { Furnace } from '../rules/furnace';
 import { stateOf } from '../rules/houses';
 import { findRooms, inRoom, type Placed, type Room, type Spot } from '../rules/grid';
@@ -10,6 +11,8 @@ export const PLAYER = 0;
 /** Something the player built. */
 export interface Piece extends Placed {
   furnace?: Furnace;
+  /** Of a field bed. */
+  soil?: Soil;
   /** Whose bed it is: 0 is the player, 1 the first helper. */
   owner?: number;
 }
@@ -24,7 +27,7 @@ export class Pieces {
   private byKey = new Map<string, Piece>();
 
   constructor(list: readonly Piece[]) {
-    this.list = list.map((p) => ({ ...p }));
+    this.list = list.map((p) => (p.soil ? { ...p, soil: { ...p.soil } } : { ...p }));
     this.refresh();
   }
 
@@ -32,7 +35,9 @@ export class Pieces {
     return this.list.map((p) =>
       p.furnace
         ? { ...p, furnace: { ...p.furnace, queue: [...p.furnace.queue], out: [...p.furnace.out] } }
-        : { ...p },
+        : p.soil
+          ? { ...p, soil: { ...p.soil } }
+          : { ...p },
     );
   }
 

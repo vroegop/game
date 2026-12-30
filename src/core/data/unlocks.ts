@@ -1,6 +1,7 @@
 import { PIECE_IDS, pieceInfo, STYLED, type PieceId } from './building';
 import { gearInfo, GEAR_IDS, type GearId, type Tier } from './crafting';
 import { FISHING, SEA_LEVEL } from './fishing';
+import { CROP_IDS, CROPS, type CropId } from './farming';
 import { MEAL_IDS, MEALS, type MealId } from './food';
 import type { Needs, SkillId } from './skills';
 import { BOOST_IDS, boostInfo, type BoostId } from './wildlands';
@@ -11,6 +12,7 @@ export type Unlock = Needs &
     | { type: 'piece'; id: PieceId }
     | { type: 'gear'; id: GearId; tier: Tier }
     | { type: 'meal'; id: MealId }
+    | { type: 'crop'; id: CropId }
     | { type: 'boost'; id: BoostId }
     | { type: 'catch'; id: 'sea' | 'more' }
   );
@@ -31,6 +33,8 @@ function collect(): Unlock[] {
       if (level) all.push({ type: 'gear', id, tier: Number(tier) as Tier, skill: 'smithing', level });
   for (const id of MEAL_IDS)
     if (MEALS[id].level > 1) all.push({ type: 'meal', id, skill: 'cooking', level: MEALS[id].level });
+  for (const id of CROP_IDS)
+    if (CROPS[id].level > 1) all.push({ type: 'crop', id, skill: 'farming', level: CROPS[id].level });
   for (const id of BOOST_IDS) {
     const { level } = boostInfo(id);
     if (level) all.push({ type: 'boost', id, skill: 'combat', level });

@@ -1,5 +1,16 @@
 import type { Goods } from './goods';
 
+/** What a meal does next to making work faster, until the player sleeps. `power` is what it is multiplied with, or added to. */
+export const PERKS = {
+  feet: { text: 'Walk faster', power: 1.15 },
+  rocks: { text: 'More from every rock', power: 1.25 },
+  pull: { text: 'More time for a perfect pull', power: 1.3 },
+  trees: { text: 'More from every tree', power: 1.25 },
+  helpers: { text: 'Helpers work twice as fast', power: 2 },
+  heart: { text: 'One more heart in the Wildlands', power: 1 },
+} as const;
+export type PerkId = keyof typeof PERKS;
+
 interface Meal {
   name: string;
   /** Cooking level that opens it. */
@@ -7,6 +18,8 @@ interface Meal {
   cost: Goods;
   /** Part that the player works faster until they sleep. Meals of one day add up. */
   boost: number;
+  /** Fish gives the most speed. What grows in the fields gives something of its own as well. */
+  perk?: PerkId;
   xp: number;
 }
 export const MEALS = {
@@ -15,9 +28,44 @@ export const MEALS = {
   stew: { name: 'Fish stew', level: 10, cost: { fish: 3 }, boost: 0.25, xp: 90 },
   roast: { name: 'Blossom roast', level: 15, cost: { fish: 4, blossom: 1 }, boost: 0.28, xp: 130 },
   feast: { name: 'Feast', level: 20, cost: { fish: 6 }, boost: 0.3, xp: 180 },
+  carrotsoup: { name: 'Carrot soup', level: 1, cost: { carrot: 3 }, boost: 0.1, perk: 'feet', xp: 35 },
+  minerstew: {
+    name: 'Miner’s stew',
+    level: 4,
+    cost: { potato: 2, onion: 2 },
+    boost: 0.12,
+    perk: 'rocks',
+    xp: 60,
+  },
+  fisherpie: {
+    name: 'Fisher’s pie',
+    level: 7,
+    cost: { potato: 2, fish: 1 },
+    boost: 0.14,
+    perk: 'pull',
+    xp: 75,
+  },
+  tomatosoup: {
+    name: 'Tomato soup',
+    level: 9,
+    cost: { tomato: 3, onion: 1 },
+    boost: 0.14,
+    perk: 'trees',
+    xp: 85,
+  },
+  bread: { name: 'Fresh bread', level: 12, cost: { flour: 2 }, boost: 0.12, perk: 'helpers', xp: 100 },
+  pumpkinpie: {
+    name: 'Pumpkin pie',
+    level: 18,
+    cost: { pumpkin: 1, flour: 2 },
+    boost: 0.18,
+    perk: 'heart',
+    xp: 170,
+  },
 } satisfies Record<string, Meal>;
 export type MealId = keyof typeof MEALS;
 export const MEAL_IDS = Object.keys(MEALS) as MealId[];
+export const mealInfo = (id: MealId): Meal => MEALS[id];
 export const isMeal = (id: string): id is MealId => id in MEALS;
 
 /** Meals a day at a cooking level. A new day, a new appetite. */
