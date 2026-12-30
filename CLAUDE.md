@@ -45,6 +45,8 @@ new things that repeat the flag that fits.
 - **A style for houses:** `STYLES` and three pieces with a `role` and `style` in `core/data/building.ts`, their look in
   `render/craft/styles.ts`, colors in `palette.styles`. Compare parts of a house by `roleOf`, never by id.
 - **A material:** `core/data/goods.ts`, then how it lies on the ground in `render/craft/goods.ts`, then the pictures.
+- **A fish:** `core/data/fishing.ts`, its colors in `palette.fishes`, its shape in `render/craft/food.ts`, then the pictures.
+  Rarity decides how hard it is, how much food it gives and where it is likely.
 - **A landmark:** `core/data/regions.ts`, its repair and gift in `core/data/repairs.ts`, a quest with `found:` and `mend:`
   deeds, and how it looks after every step in `render/craft/ruins.ts`.
 - **A helper to find:** `core/data/helpers.ts` with a camp and what they say, a quest, and how they look in
@@ -84,6 +86,11 @@ overshoots a little and settles fast.
 | Being tired costs nothing before the first bed          | Nobody should be punished for something they cannot fix yet. The sun stays low and a sign asks for a bed.                                                                           |
 | Only the first of each kind of furniture gives comfort  | A varied house looks better than a room full of stools, and new kinds stay worth finding.                                                                                           |
 | Helpers sleep only while the player does                | Days are short. If helpers stopped when the player is worn out, they would stand still on every voyage.                                                                             |
+| Fishing is a ring that closes once in ten seconds       | Randy wants it like combat: a perfect pull catches, anything else misses. The float dips 0.7 s before, so it is hard but never random.                                              |
+| Every catch is a cast of its own                        | The button names the fish and its rarity first, so the player chooses what to try and how hard it is.                                                                               |
+| All kinds are the same food, rare ones give more        | Ten kinds of fish in the storage would make recipes and chests a mess. The fish book remembers the kinds.                                                                           |
+| What swims somewhere follows from XP and the day        | Nothing is saved, and closing the game does not bring another fish.                                                                                                                 |
+| String lies at every landmark until one is found        | Whatever landmark comes first has it, and there is still only one in the game. It comes back if it is thrown away.                                                                  |
 | Sailing costs no energy                                 | A day starts at three minutes, and the way to a far island and back would take most of it.                                                                                          |
 | The world is the same for everyone                      | It is made from fixed seeds, so a save lists only what the player changed, by number. The old middle (`heartLayout`) must never change: new land adds trees at the end of the list. |
 | Islets keep their shape and get new contents            | A mined out islet has new rocks after a night, from the same seed plus a round number. The land never has to be rebuilt, and ore never runs out.                                    |

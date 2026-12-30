@@ -5,13 +5,11 @@ import {
   isleInfo,
   isletInfo,
   OUTER_IDS,
-  SEA_FISHING,
   WORLD,
   type BoatId,
   type OuterId,
 } from '../data';
 import { angleDelta, clamp, damp, distance, type Vec2 } from '../math';
-import { levelOf } from '../rules/skills';
 import { Body } from '../sim/body';
 import type { HomeSim, Offer } from './home';
 import { WALKABLE } from './island';
@@ -266,4 +264,3 @@ function shoreOf(id: OuterId): Vec2 {
 /** Paces to the edge of the map. */
 const toEdge = (x: number, z: number) =>
   Math.min(x - WORLD.x, WORLD.x + WORLD.size - x, z - WORLD.z, WORLD.z + WORLD.size - z);
-export const canFishAtSea = (fishingXp: number) => levelOf(fishingXp).level >= SEA_FISHING.level;

@@ -1,21 +1,25 @@
-import type { Group } from 'three';
 import {
   BufferGeometry,
   Color,
   DoubleSide,
   Float32BufferAttribute,
+  type Group,
   Line,
   LineBasicMaterial,
   Mesh,
   PlaneGeometry,
   ShaderMaterial,
 } from 'three';
-import type { FishingSpot } from '../../core/home/fishing';
+import type { Fishing, FishingSpot } from '../../core/home/fishing';
 import { HOME_RIVER } from '../../core/home/island';
 import type { Vec2 } from '../../core/math';
 import { Rng } from '../../core/rng';
-import { fish } from '../craft/food';
+import type { FishId } from '../../core/data';
+import { overlay } from '../../app/overlay';
+import { pops } from '../../app/pops';
+import { fishOf } from '../craft/food';
 import { ease, frame, now, random, shaderTime, smooth } from '../engine/frame';
+import { tint } from '../engine/models';
 import type { Stage, View } from '../engine/stage';
 import { palette } from '../palette';
 import type { HeroView } from './heroView';
@@ -24,6 +28,8 @@ const WATER = -0.22;
 const SEA = -0.52;
 /** Points along the line, which hangs a little. */
 const KNOTS = 9;
+/** The ring closes from and to these sizes, in pixels. */
+const RING = { from: 150, to: 30, thinnest: 3 };
 const SPLASH = [palette.river.foam, palette.river.shallow];
 
 /** Rippling water where fish are, and the line, the float and the catch. */
@@ -33,7 +39,8 @@ export class FishingView implements View {
   private readonly pools: { spot: FishingSpot; mesh: Mesh<PlaneGeometry, ShaderMaterial> }[];
   private readonly float: Group;
   private readonly line: Line<BufferGeometry, LineBasicMaterial>;
-  private readonly catch = fish();
+  /** Every kind that was caught, and the gem. They are made when they are needed. */
+  private readonly catches = new Map<FishId | 'gem', Group>();
   /** The height of the float, which goes under at a bite. */
   private sunk = 0;
   /** Height of the water that the hero fishes in. */
@@ -58,13 +65,24 @@ export class FishingView implements View {
       new LineBasicMaterial({ color: palette.white, transparent: true, opacity: 0.75 }),
     );
     this.line.frustumCulled = false;
-    this.float.visible = this.line.visible = this.catch.visible = false;
-    stage.root.add(...this.pools.map((p) => p.mesh), this.float, this.line, this.catch);
+    this.float.visible = this.line.visible = false;
+    stage.root.add(...this.pools.map((p) => p.mesh), this.float, this.line);
 
     stage.on('floatLands', ({ at }) => this.splash(at, 8));
     stage.on('fishBites', ({ at }) => this.splash(at, 14));
-    stage.on('fishGone', ({ at }) => this.splash(at, 5));
-    stage.on('fishCaught', ({ at, to, atSea }) => this.fly(at, to, atSea ? 1.8 : 1.25));
+    stage.on('fishGone', ({ at, early }) => {
+      this.splash(at, 5);
+      this.say(at, early ? 'Too early' : 'Too late', 'plain');
+    });
+    stage.on('fishCaught', ({ at, to, fish }) => {
+      this.say(at, 'Perfect!', 'gold');
+      this.fly(fish, at, to, 1.4);
+    });
+    stage.on('gemsFished', ({ at, to, n }) => {
+      this.say(at, 'Perfect!', 'gold');
+      this.fly('gem', at, to, n > 1 ? 1.5 : 1.1);
+      stage.sparks.burst({ x: at.x, y: 0.6, z: at.z }, [palette.gem, palette.gemLight], 24);
+    });
   }
 
   update(): void {
@@ -76,7 +94,8 @@ export class FishingView implements View {
       if (spot.fish && now(0.16))
         this.splash({ x: spot.x + random(-0.5, 0.5), z: spot.z + random(-0.5, 0.5) }, 4);
     }
-    this.fish(fishing.phase, fishing.float);
+    this.fish(fishing);
+    this.drawRing(fishing);
   }
   dispose(): void {
     for (const { mesh } of this.pools) {
@@ -87,13 +106,32 @@ export class FishingView implements View {
     this.line.material.dispose();
   }
 
-  private fish(phase: string | null, at: Vec2): void {
-    const inWater = phase === 'wait' || phase === 'bite';
+  /** The ring closes on the band. The band is as wide as the way of the ring while a pull is perfect. */
+  private drawRing({ phase, float, left, ring, window: open, warning, perfect }: Fishing): void {
+    const element = overlay.get('cast-ring');
+    if (phase !== 'ring' || !element) return overlay.place('cast-ring', null);
+    overlay.place('cast-ring', this.stage.toScreen(float.x, this.water + 0.1, float.z));
+    const [closing, band] = element.querySelectorAll('circle');
+    const pace = (RING.from - RING.to) / ring;
+    const wide = Math.max(RING.thinnest, open * pace);
+    closing?.setAttribute('r', (RING.to + left * pace).toFixed(1));
+    band?.setAttribute('r', (RING.to + wide / 2).toFixed(1));
+    band?.setAttribute('stroke-width', wide.toFixed(1));
+    element.classList.toggle('cast-ring--soon', warning);
+    element.classList.toggle('cast-ring--now', perfect);
+  }
+  private say(at: Vec2, text: string, tone: 'plain' | 'gold'): void {
+    const screen = this.stage.toScreen(at.x, 1, at.z);
+    if (screen) pops.emit('float', { ...screen, text, tone });
+  }
+
+  private fish({ phase, float: at, atSea, warning }: Fishing): void {
+    const inWater = phase === 'ring' || phase === 'lost';
     this.float.visible = this.line.visible = inWater;
     if (!inWater) return;
-    this.water = this.stage.game.home.fishing.spot?.sea ? SEA : WATER;
+    this.water = atSea ? SEA : WATER;
     const { time } = frame;
-    const biting = phase === 'bite';
+    const biting = warning;
     this.sunk += ((biting ? 0.17 : 0) - this.sunk) * smooth(biting ? 22 : 8);
     const wobble = biting ? 0.1 : 0.03;
     this.float.position.set(
@@ -119,8 +157,9 @@ export class FishingView implements View {
     place.needsUpdate = true;
   }
   /** Out of the water in a bow, into the hero's arms. */
-  private fly(from: Vec2, to: Vec2, size: number): void {
-    const { stage, catch: caught } = this;
+  private fly(what: FishId | 'gem', from: Vec2, to: Vec2, size: number): void {
+    const { stage } = this;
+    const caught = this.caught(what);
     this.splash(from, 22);
     caught.visible = true;
     stage.tween(
@@ -136,6 +175,16 @@ export class FishingView implements View {
       },
       () => (caught.visible = false),
     );
+  }
+  private caught(what: FishId | 'gem'): Group {
+    let object = this.catches.get(what);
+    if (!object) {
+      const { models, root } = this.stage;
+      object = what === 'gem' ? tint(models.make('gem'), palette.gem, true) : fishOf(what);
+      this.catches.set(what, object);
+      root.add(object);
+    }
+    return object;
   }
   private splash({ x, z }: Vec2, n: number): void {
     this.stage.chips.burst({ x, y: this.water + 0.05, z }, SPLASH, n, {

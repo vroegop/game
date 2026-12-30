@@ -1,7 +1,7 @@
 import { PIECE_IDS, pieceInfo, STYLED, type PieceId } from './building';
 import { gearInfo, GEAR_IDS, type GearId, type Tier } from './crafting';
-import { FISHING, MEAL_IDS, MEALS, type MealId } from './food';
-import { SEA_FISHING } from './sailing';
+import { FISHING, SEA_LEVEL } from './fishing';
+import { MEAL_IDS, MEALS, type MealId } from './food';
 import type { Needs, SkillId } from './skills';
 import { BOOST_IDS, boostInfo, type BoostId } from './wildlands';
 
@@ -12,13 +12,13 @@ export type Unlock = Needs &
     | { type: 'gear'; id: GearId; tier: Tier }
     | { type: 'meal'; id: MealId }
     | { type: 'boost'; id: BoostId }
-    | { type: 'catch'; id: 'sea' | 'pair' }
+    | { type: 'catch'; id: 'sea' | 'more' }
   );
 
 function collect(): Unlock[] {
   const all: Unlock[] = [
-    { type: 'catch', id: 'sea', skill: 'fishing', level: SEA_FISHING.level },
-    { type: 'catch', id: 'pair', skill: 'fishing', level: FISHING.pair },
+    { type: 'catch', id: 'sea', skill: 'fishing', level: SEA_LEVEL },
+    { type: 'catch', id: 'more', skill: 'fishing', level: FISHING.more },
   ];
   for (const id of PIECE_IDS) {
     const { needs, role } = pieceInfo(id);

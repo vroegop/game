@@ -1,22 +1,5 @@
 import type { Goods } from './goods';
 
-export const ROD_COST: Goods = { wood: 3 };
-
-export const FISHING = {
-  /** Fish at one spot. They are back every morning. */
-  perSpot: 5,
-  /** From the water's edge. */
-  reach: 1.7,
-  /** Seconds until a fish bites, at least and at most. */
-  wait: [1.8, 4.6],
-  /** Every fishing level takes this part off the wait. */
-  quicker: 0.02,
-  /** Seconds to pull once it bites. */
-  bite: 1.5,
-  /** Fishing level from which two bite at once. */
-  pair: 15,
-} as const;
-
 interface Meal {
   name: string;
   /** Cooking level that opens it. */

@@ -32,6 +32,7 @@ export type DeedId =
   | 'meet'
   | 'helper'
   | 'furnish'
+  | 'string'
   | 'fish'
   | 'eat'
   | 'cooking'
@@ -219,12 +220,21 @@ export const QUESTS = {
     deed: 'forge',
     gems: 5,
   },
-  fish: {
+  string: {
     group: 'river',
     after: 'sleep',
+    icon: 'string',
+    text: 'Find a piece of string',
+    hint: 'It lies near a landmark. The first one you find will do',
+    deed: 'string',
+    gives: 'A fishing rod',
+  },
+  fish: {
+    group: 'river',
+    after: 'string',
     icon: 'fish',
     text: 'Catch three fish',
-    hint: 'Make a rod where the river ripples',
+    hint: 'Make a rod where the river ripples. Pull when the ring closes',
     deed: 'fish',
     of: 3,
     gems: 3,

@@ -448,3 +448,54 @@
   height: 26px;
   rotate: var(--turn, 0);
 }
+
+/* What swims here, on the button to cast. */
+.action > img {
+  width: 46px;
+  height: 46px;
+  margin: -4px 0 -4px -8px;
+  padding: 3px;
+  border-radius: 50%;
+  background: var(--plate);
+}
+.catch {
+  display: grid;
+  gap: 3px;
+  text-align: left;
+}
+.catch small {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font: 700 13px/1.1 var(--font-body);
+}
+
+/* The ring closes on the gold band. */
+.cast-ring svg {
+  position: absolute;
+  left: -160px;
+  top: -160px;
+  width: 320px;
+  height: 320px;
+  fill: none;
+  overflow: visible;
+}
+.cast-ring__closing {
+  stroke: var(--cream);
+  stroke-width: 4px;
+  filter: drop-shadow(0 0 2px var(--ink-deep));
+}
+.cast-ring__band {
+  stroke: var(--gold);
+  opacity: 0.75;
+}
+.cast-ring--soon .cast-ring__closing {
+  stroke: var(--warn);
+}
+.cast-ring--now .cast-ring__closing {
+  stroke: var(--white);
+}
+.cast-ring--now .cast-ring__band {
+  opacity: 1;
+  fill: rgb(255 200 61 / 0.35);
+}

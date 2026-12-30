@@ -1,4 +1,12 @@
-import { GOOD_IDS, PIECE_IDS, type QuestIcon, type GoodId, type PieceId } from '../core/data';
+import {
+  FISH_IDS,
+  GOOD_IDS,
+  PIECE_IDS,
+  type FishId,
+  type QuestIcon,
+  type GoodId,
+  type PieceId,
+} from '../core/data';
 
 /** Things without an own place in the data: tools per tier, and signs for quests and boosts. */
 const EXTRA = [
@@ -44,9 +52,9 @@ const EXTRA = [
   'bram',
 ] as const;
 
-export type PictureId = GoodId | PieceId | QuestIcon | (typeof EXTRA)[number];
+export type PictureId = GoodId | FishId | PieceId | QuestIcon | (typeof EXTRA)[number];
 /** Drawn from the game's own models by `npm run assets:pictures`. */
-export const PICTURE_IDS = [...new Set<PictureId>([...GOOD_IDS, ...PIECE_IDS, ...EXTRA])];
+export const PICTURE_IDS = [...new Set<PictureId>([...GOOD_IDS, ...FISH_IDS, ...PIECE_IDS, ...EXTRA])];
 
 const files = import.meta.glob<string>('./pictures/*.webp', {
   eager: true,

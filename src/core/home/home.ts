@@ -24,6 +24,7 @@ import {
   LANDMARK_IDS,
   type DeedId,
   type DutyId,
+  type FishId,
   PICKUP,
   PICKUP_OWN,
   PICKUP_SMALL,
@@ -84,7 +85,7 @@ import {
   WALKABLE,
 } from './island';
 import { Explorer, newExploration, type ExploreState } from './explore';
-import { clutterOf, FIRES, footprint } from './layout';
+import { clutterOf, FIRES, footprint, LANDMARK_SPOTS } from './layout';
 import { stepLoose, type Loose } from './loose';
 import { HousePlan, type PlanState } from './housePlan';
 import { Kitchen } from './kitchen';
@@ -187,6 +188,8 @@ export interface Offer {
   label: string;
   cost?: Goods;
   gems?: number;
+  /** What swims here, and the seconds in which a pull will be perfect. */
+  fish?: { id: FishId; window: number };
   /** False shows the button greyed out, with its price. */
   ready: boolean;
   run: () => void;
@@ -234,6 +237,8 @@ const HERO_RADIUS = 0.32;
 const SEES_LEAVE = 12;
 /** How far from the water flint lies. */
 const FLINT_OFF = 0.7;
+/** How far behind the fire of a landmark string lies. */
+const STRING_OFF = 1.8;
 const WALK_SPEED = 6;
 /** Floor laid outdoors is a path. */
 const PATH_SPEED = 1.25;
@@ -356,6 +361,7 @@ export class HomeSim {
     this.fishing = new Fishing(this, state.fish);
     this.kitchen = new Kitchen(this);
     settle(this);
+    this.layString();
     this.hero.place(this.freeSpot(START));
     this.explorer = new Explorer(this, state.map);
     for (const helper of state.helpers) this.helpers.push(new Helper(this, helper));
@@ -474,7 +480,6 @@ export class HomeSim {
       if (amount) fishing.stop();
       boat.sail(dt, amount);
       if (boat.aboard && this.controllable) {
-        if (!amount && fishing.tryAgain()) this.holding = 'rod';
         fishing.step(dt);
       }
       if (boat.aboard && !fishing.phase) hero.move('idle');
@@ -643,19 +648,13 @@ export class HomeSim {
     if (this.target && !this.plants.has(this.target)) this.target = null;
     if (hero.busy || this.still < SETTLE || this.sheetOpen) return;
     this.spared = null;
-    if (this.fishing.tryAgain()) {
+    if (this.fishing.phase) {
       this.target = null;
-      this.holding = 'rod';
       return;
     }
     const waits = this.offer && WAITS_AT.includes(this.offer.id);
     if (waits || distance(this.gate, hero.position) < 3.6) {
       this.target = null;
-      return;
-    }
-    if (this.fishing.tryHere()) {
-      this.target = null;
-      this.holding = 'rod';
       return;
     }
     this.target = this.findTarget();
@@ -854,6 +853,7 @@ export class HomeSim {
       if (stepLoose(l, hero.position, dt)) {
         loose.splice(i, 1);
         this.events.emit('pickedUp', { what: l.what });
+        if (l.what === 'string') return this.layString();
         continue;
       }
       if (l.taken !== null || !mayPick || l.age < 0.55) continue;
@@ -876,6 +876,7 @@ export class HomeSim {
     }
     this.events.emit('gained', { what, n: 1 });
     if (what === 'flint') this.player.reach('flint');
+    if (what === 'string') this.player.reach('string');
     if (!this.holding) this.takeTool('axe');
     return true;
   }
@@ -929,7 +930,32 @@ export class HomeSim {
     this.cooldown.flint -= dt;
     if (this.cooldown.flint > 0) return;
     this.cooldown.flint = 3;
+    this.layString();
     if (stock.count('flint') < toolsToMake) this.washUp('flint', 1);
+  }
+  /**
+   * A piece of string near every landmark, for whoever has no rod yet. There is only one in the world:
+   * as soon as the player has it, the others are gone.
+   */
+  private layString(): void {
+    const { player, loose } = this;
+    if (player.rod || player.stock.count('string')) {
+      for (let i = loose.length - 1; i >= 0; i--)
+        if (loose[i]!.what === 'string' && loose[i]!.taken === null) loose.splice(i, 1);
+      return;
+    }
+    if (loose.some((l) => l.what === 'string')) return;
+    for (const id of LANDMARK_IDS) {
+      const { x, z, fire } = LANDMARK_SPOTS[id];
+      // On the open side, just behind the fire.
+      const away = distance(fire, { x, z });
+      const behind = {
+        x: fire.x + ((fire.x - x) / away) * STRING_OFF,
+        z: fire.z + ((fire.z - z) / away) * STRING_OFF,
+      };
+      const at = this.ground.freeSpot(behind, 4);
+      if (at) this.lay('string', at);
+    }
   }
   private isOpen(at: Vec2, bank: number): boolean {
     return onLand(at.x, at.z, BUILDABLE, bank) && !this.fixed.around(at, 0.3).length;
@@ -1418,14 +1444,10 @@ export class HomeSim {
       if (player.rod && atDockEnd(hero.position)) return fishing.seaOffer;
     }
     if (kitchen.cooking) return null;
-    if (!player.rod && player.quests.reached('fish') && fishing.near)
-      return {
-        id: 'rod',
-        label: 'Make a rod',
-        cost: ROD_COST,
-        ready: stock.has(ROD_COST),
-        run: () => this.makeRod(),
-      };
+    const cast = fishing.riverOffer;
+    if (cast) return cast;
+    const rod = this.offerRod();
+    if (rod?.ready) return rod;
     const repair = this.repairs.offer;
     if (repair) return repair;
     if (kitchen.atFire && kitchen.hasFood) {
@@ -1445,7 +1467,7 @@ export class HomeSim {
       const offer = 'type' in place ? this.offerAtPlant(place) : this.offerAtPiece(place);
       if (offer) return offer;
     }
-    if (!this.spared) return this.offerMeal();
+    if (!this.spared) return this.offerMeal() ?? rod;
     const { spared } = this;
     const label = spared.type === 'tree' ? 'Fell anyway' : 'Break anyway';
     return { id: 'clear', label, ready: true, run: () => this.askFor(spared) };
@@ -1475,6 +1497,14 @@ export class HomeSim {
     if (!meal) return null;
     const label = `Eat ${GOODS[meal].name.toLowerCase()}`;
     return { id: 'eat', label, ready: true, run: () => kitchen.eat(meal) };
+  }
+  /** Beside water with fish. Until the player has what it takes, it shows what is missing. */
+  private offerRod(): Offer | null {
+    const { player, fishing } = this;
+    const { quests, stock } = player;
+    if (player.rod || !fishing.near || !(quests.reached('string') || stock.count('string'))) return null;
+    const ready = stock.has(ROD_COST);
+    return { id: 'rod', label: 'Make a rod', cost: ROD_COST, ready, run: () => this.makeRod() };
   }
   private makeRod(): void {
     const { player, hero, events } = this;

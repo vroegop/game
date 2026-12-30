@@ -368,3 +368,40 @@ test('shows how rested the player is, and offers furniture for more comfort', as
   await expect(page.locator('[data-piece="armchair"]')).toBeAttached();
   await expect(page.locator('[data-piece="wall"]')).toHaveCount(0);
 });
+
+test('shows what swims here, catches it with a perfect pull, and writes it in the fish book', async ({
+  page,
+}) => {
+  await start(page, ({ player }) => {
+    player.quests = { counts: { string: 1 }, done: ['sleep', 'string'], pinned: 'fish' };
+    player.rod = true;
+    // Slow frames on CI need a wide window.
+    player.xp.fishing = 2000;
+  });
+  await ask(page, (g) => {
+    const [spot] = g.home.fishing.spots;
+    g.home.hero.place({ x: spot!.x + 0.3, z: spot!.z - spot!.half - 0.9 });
+    // No gem this time.
+    g.home.rng.next = () => 0.5;
+  });
+  const cast = page.getByRole('button', { name: /^Cast for .+(Common|Uncommon|Rare)/ });
+  await cast.tap({ force: true, timeout: 20_000 });
+  await page.waitForFunction(
+    () => {
+      const { fishing } = (window as unknown as DebugWindow).__game.home;
+      if (!fishing.perfect) return false;
+      const button = document.querySelector('.action--pull');
+      button?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      return fishing.phase === 'reel';
+    },
+    null,
+    { timeout: 40_000 },
+  );
+  await expect
+    .poll(() => ask(page, (g) => g.player.stock.count('fish')), { timeout: 10_000 })
+    .toBeGreaterThan(0);
+  await page.getByRole('button', { name: /backpack/i }).tap({ force: true });
+  await page.getByRole('tab', { name: 'Fish' }).tap();
+  await expect(page.getByText('You caught 1 of 10 kinds')).toBeVisible();
+  await expect(page.getByText(/^Biggest \d+ cm, 1 caught$/)).toBeVisible();
+});

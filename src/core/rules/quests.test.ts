@@ -36,10 +36,10 @@ describe('Quests', () => {
     const quests = afterFirstDay();
     quests.pin('armor');
     expect(quests.pinned).toBe('smelt');
-    quests.pin('fish');
+    quests.pin('string');
     quests.finish('gate');
-    expect(quests.pinned).toBe('fish');
-    quests.finish('fish');
+    expect(quests.pinned).toBe('string');
+    quests.finish('string');
     expect(quests.pinned).toBe('smelt');
   });
 

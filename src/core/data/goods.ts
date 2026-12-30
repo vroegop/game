@@ -13,6 +13,7 @@ export const GOODS = {
   goldbar: { name: 'Gold bar' },
   crystal: { name: 'Ice crystal' },
   flint: { name: 'Flint' },
+  string: { name: 'String' },
   fish: { name: 'Fish' },
   grilled: { name: 'Grilled fish' },
   platter: { name: 'Fish platter' },

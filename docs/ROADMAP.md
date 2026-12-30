@@ -14,6 +14,8 @@ Valheim. The game design lives in its own document; this file is about building 
    Frostfell and Blossom Isle, and one map that grows (done). Gold, ice crystal and blossom wood with tools, armour and house styles, and skills that open things (done). Next: foes of their own
    on the far islands, and a larger ship.
    - The five landmarks are ruins that the player repairs in four steps, and each gives something back (done).
+   - Fishing is a test of timing with ten kinds of fish, a rod that takes string, and a fish book (done). Ideas for later:
+     catch streaks, better rods and bait, fish that bite only at night or around one island.
    - A pinch, the wheel or a button looks from above, with signs for home, helpers, landmarks and the quest (done).
    - saves stay under a few KB because only changes are saved. Beyond 1 MB, put a database behind `KeyValueStorage`.
 4. **On real phones.** Test on 3 phones, including a cheap one: frame rate, heat, vibration, sound. Recorded music

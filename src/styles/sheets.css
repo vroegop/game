@@ -850,3 +850,52 @@
 .talk__later {
   margin-top: 10px;
 }
+
+.rarity {
+  padding: 3px 8px;
+  border-radius: 9px;
+  background: var(--muted);
+  color: var(--cream);
+  font: 800 12px/1.1 var(--font-body);
+}
+.rarity--uncommon {
+  background: var(--mint-dark);
+}
+.rarity--rare {
+  background: var(--rare);
+}
+.rarity--legendary {
+  background: var(--rose-dark);
+}
+
+.fish-book {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+.fish {
+  display: grid;
+  grid-template-columns: 64px 1fr auto;
+  column-gap: 12px;
+  align-items: center;
+  padding: 8px 12px;
+  border-radius: 18px;
+  background: var(--card);
+}
+.fish img {
+  grid-row: span 3;
+  width: 64px;
+  height: 64px;
+}
+.fish b {
+  font: 400 19px/1.2 var(--font-display);
+}
+.fish small {
+  grid-column: 2 / 4;
+  font-size: 14px;
+  color: var(--muted);
+}
+.fish--unknown img {
+  filter: brightness(0);
+  opacity: 0.35;
+}
