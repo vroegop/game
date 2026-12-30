@@ -21,6 +21,8 @@ interface GameStore {
   overview: boolean;
   /** Quests opened that the player has not looked at. */
   questNews: boolean;
+  /** Room for more goods that the player could buy when they last opened the backpack. */
+  seenUpgrades: readonly string[];
   /** Goes up with every trip to the Wildlands. */
   trips: number;
   /** What happened while the game was closed. */
@@ -46,6 +48,7 @@ export const useGame = create<GameStore>((set, get) => ({
   questOpen: false,
   overview: false,
   questNews: false,
+  seenUpgrades: [],
   trips: 0,
   away: null,
   returning: false,

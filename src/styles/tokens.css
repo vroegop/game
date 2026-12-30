@@ -35,6 +35,8 @@
   --glass: rgb(29 18 56 / 0.8);
   --shade: rgb(20 13 46 / 0.6);
   --light: rgb(255 244 220 / 0.2);
+  /* Behind pictures: flint and iron are too dark to read on plum. */
+  --plate: radial-gradient(circle at 50% 38%, var(--cream) 35%, var(--sand));
 
   --font-display: 'Lilita One', 'Arial Black', sans-serif;
   --font-body: 'Nunito Variable', system-ui, sans-serif;

@@ -19,7 +19,9 @@ export function Bag() {
   const whole = useRef<HTMLDivElement>(null);
   const gemCount = useRef<HTMLElement>(null);
   const { shown: good, leaving } = useLinger(useLatestGood(), LEAVE_MS);
-  const canGrow = GOOD_IDS.some((g) => stock.canUpgrade(g));
+  const canGrow = GOOD_IDS.filter((g) => stock.canUpgrade(g)).map((g) => `${g}${stock.limit(g)}`);
+  const seen = useGame((s) => s.seenUpgrades);
+  const isNew = canGrow.some((upgrade) => !seen.includes(upgrade));
   const { gems } = stock;
   useGameEvent('pickedUp', () => motion.bump(overlay.get('bag')));
   useGameEvent('refused', () => motion.shake(whole.current));
@@ -31,7 +33,10 @@ export function Bag() {
         look="plain"
         className={`bag ${full ? 'bag--full' : ''} ${good && !leaving ? 'bag--open' : ''}`}
         aria-label="Backpack, skills and settings"
-        onClick={() => openSheet('menu')}
+        onClick={() => {
+          useGame.setState({ seenUpgrades: canGrow });
+          openSheet('menu');
+        }}
       >
         <span className="bag__good" role="status">
           {good && (
@@ -45,7 +50,7 @@ export function Bag() {
         <Ring part={good ? stock.count(good) / stock.limit(good) : 0} ref={overlay.ref('bag')}>
           <Icon name="bag" />
         </Ring>
-        {canGrow && <i className="dot" />}
+        {isNew && <i className="dot" />}
       </Button>
       {gems > 0 && (
         <span className="bag__gems">

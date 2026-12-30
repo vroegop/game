@@ -329,6 +329,25 @@ test('repairs a ruin with the button and what is in the chest', async ({ page })
   expect(await ask(page, (g) => g.player.stock.count('wood'))).toBe(7);
 });
 
+test('keeps messages off the buttons on a narrow phone', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await start(page, ({ player }) => {
+    player.quests.done = ['flint', 'tree', 'pick', 'stone', 'chest', 'room', 'bed', 'sleep'];
+    player.stock = { ...player.stock, gems: 5 };
+  });
+  await ask(page, (g) => g.events.emit('regionEntered', { region: 'meadows', isNew: true }));
+  const banner = page.locator('.banner');
+  await expect(banner).toContainText('Mill Meadows');
+  const sides = async (selector: string) => (await page.locator(selector).boundingBox())!;
+  await page.waitForTimeout(600);
+  const [message, map, quest, gems] = await Promise.all(
+    ['.banner', '.map-button', '.quest', '.bag__gems'].map(sides),
+  );
+  expect(message!.x).toBeGreaterThanOrEqual(map!.x + map!.width);
+  expect(message!.y).toBeGreaterThanOrEqual(Math.max(quest!.y + quest!.height, gems!.y + gems!.height));
+  expect(message!.x + message!.width).toBeLessThanOrEqual(360);
+});
+
 test('shows how rested the player is, and offers furniture for more comfort', async ({ page }) => {
   await start(page, ({ player }) => {
     player.energy.left = 0;

@@ -220,10 +220,6 @@ img {
   width: 13px;
   height: 13px;
 }
-.sign .cost .short {
-  color: var(--warn);
-}
-
 /* A round picture with a ring around it. --part is how far the ring is filled. */
 .round {
   position: relative;
@@ -238,6 +234,17 @@ img {
 .round img {
   width: 36px;
   height: 36px;
+}
+/* Pictures stand on a light plate, icons on dark glass. */
+.round:has(> img) {
+  background: var(--plate);
+}
+/* Without a ring, a dark edge keeps it apart from sand and snow. */
+.round:has(> img):not(:has(> .ring)) {
+  box-shadow: 0 0 0 3px var(--ink);
+}
+:where(.round:has(> img)) .ring circle:not(.ring__part) {
+  stroke: var(--ink);
 }
 .ring {
   position: absolute;
