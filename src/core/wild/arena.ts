@@ -1,9 +1,9 @@
 import type { Vec2 } from '../math';
 import { Rng } from '../rng';
-import { Island } from '../home/island';
+import { Island } from '../home/coast';
 
 const TURN = Math.PI * 2;
-export const ARENA = new Island(38, 3.1);
+export const ARENA = new Island({ radius: 38, seed: 3.1 });
 /** The gate home stands in the middle. */
 export const WILD_GATE_POSTS = [
   { x: -1.5, z: 0, r: 0.6 },
@@ -56,7 +56,7 @@ export function arenaLayout(): Scenery[] {
     const d = rng.range(17, 34);
     const x = Math.cos(angle) * d;
     const z = Math.sin(angle) * d;
-    const free = ARENA.contains(x, z, 0.86) && list.every((o) => Math.hypot(o.x - x, o.z - z) >= o.r + 1.4);
+    const free = ARENA.inland(x, z) > 5 && list.every((o) => Math.hypot(o.x - x, o.z - z) >= o.r + 1.4);
     if (!free) continue;
     const id = rng.chance(0.3) ? 'treeBare' : rng.pick(leafy);
     list.push({ id, x, z, r: 0.45, size: rng.range(0.95, 1.4), turn: rng.range(0, TURN) });

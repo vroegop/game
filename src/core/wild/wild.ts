@@ -164,7 +164,7 @@ export class WildSim {
       if (!hero.busy) hero.heading = input.heading;
       const { x, z } = position;
       hero.advance(WALK_SPEED * (1 + this.count('feet') * 0.15) * amount * dt, input.heading);
-      if (!ARENA.contains(position.x, position.z, 0.94)) Object.assign(position, { x, z });
+      if (ARENA.inland(position.x, position.z) < 2.2) Object.assign(position, { x, z });
     }
     pushOut(position, HERO_RADIUS, SCENERY);
     pushOut(position, HERO_RADIUS, WILD_GATE_POSTS);
@@ -215,7 +215,7 @@ export class WildSim {
       at.z = hero.position.z + Math.sin(angle) * d;
       const fromGate = Math.hypot(at.x, at.z);
       const free =
-        ARENA.contains(at.x, at.z, 0.8) &&
+        ARENA.inland(at.x, at.z) > 7.5 &&
         fromGate <= 24 &&
         fromGate >= 3.2 &&
         SCENERY.every((o) => distance(o, at) >= o.r + 0.8);

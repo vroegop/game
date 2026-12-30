@@ -1,8 +1,8 @@
 import { entries, MEAL_IDS, MEALS, mealsADay, type MealId } from '../data';
-import { distance } from '../math';
+import { distance, type Vec2 } from '../math';
 import { levelOf } from '../rules/skills';
 import type { HomeSim } from './home';
-import { CAMP } from './island';
+import { FIRES } from './layout';
 
 /** Cooking at the campfire, and eating. */
 export class Kitchen {
@@ -18,7 +18,12 @@ export class Kitchen {
     return levelOf(this.home.player.xp.cooking).level;
   }
   get atFire(): boolean {
-    return distance(CAMP, this.home.hero.position) < 2.8;
+    return distance(this.fire, this.home.hero.position) < 2.8;
+  }
+  /** The closest fire. */
+  get fire(): Vec2 {
+    const { position } = this.home.hero;
+    return FIRES.reduce((a, b) => (distance(b, position) < distance(a, position) ? b : a));
   }
   knows(meal: MealId): boolean {
     return this.level >= MEALS[meal].level;
@@ -34,14 +39,14 @@ export class Kitchen {
     if (!this.canCook(meal) || !this.atFire) return this.stop();
     this.cooking = meal;
     this.home.holding = null;
-    hero.look(CAMP);
+    hero.look(this.fire);
     events.emit('cookingStarted', { meal });
     hero.perform('stir', {
       speed: 1.1,
       onDone: () => {
         if (this.cooking !== meal || !player.stock.pay(MEALS[meal].cost)) return this.stop();
         player.stock.pick(meal);
-        events.emit('cooked', { meal, at: CAMP });
+        events.emit('cooked', { meal, at: this.fire });
         events.emit('gained', { what: meal, n: 1 });
         player.gain('cooking', MEALS[meal].xp);
         player.reach('cooking', this.level);

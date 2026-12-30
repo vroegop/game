@@ -51,7 +51,7 @@ export class ArenaView implements View {
         const angle = rng.range(0, Math.PI * 2);
         const d = 34 * Math.sqrt(rng.next());
         const [x, z] = [Math.cos(angle) * d, Math.sin(angle) * d];
-        if (d > 2 && ARENA.contains(x, z, 0.86))
+        if (d > 2 && ARENA.inland(x, z) > 5)
           flock.add(x, 0, z, rng.range(0, Math.PI * 2), rng.range(smallest, largest));
       }
     };

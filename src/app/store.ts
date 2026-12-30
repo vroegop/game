@@ -6,7 +6,7 @@ import { defaultSave, type SaveData, type Settings } from '../core/save/schema';
 import { initialScreen, screenReducer, type ScreenAction, type ScreenState } from '../core/screens';
 import { screenDefs, type ScreenId } from './screens';
 
-export type SheetId = 'menu' | 'quests' | 'anvil' | 'kitchen' | 'away';
+export type SheetId = 'menu' | 'quests' | 'map' | 'anvil' | 'kitchen' | 'away';
 
 interface GameStore {
   /** The simulation. Read it in the interface with `useLive`. */

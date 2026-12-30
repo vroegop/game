@@ -10,6 +10,7 @@ import {
   type PerspectiveCamera,
   PointLight,
   type Scene,
+  Sphere,
   Vector3,
 } from 'three';
 import type { Game } from '../../core/game';
@@ -17,7 +18,7 @@ import type { GameEvents } from '../../core/gameEvents';
 import { clamp, lerp } from '../../core/math';
 import { HOURS, looks, palette, type Look, type LookId } from '../palette';
 import { calm, ease, frame, random } from './frame';
-import { Flock, type FlockOptions } from './flock';
+import { Flock, SQUARE, squareKey, type FlockOptions } from './flock';
 import type { Part } from './geometry';
 import type { Land } from './land';
 import type { Models } from './models';
@@ -51,6 +52,18 @@ const angleA = new Vector3();
 const projected = new Vector3();
 const inView = new Frustum();
 const lens = new Matrix4();
+const CORNERS = [
+  [-1, -1],
+  [1, -1],
+  [-1, 1],
+  [1, 1],
+] as const;
+/** How far things are drawn without fog. */
+const HORIZON = 170;
+const TALLEST = 14;
+/** Room for wide things and their shadows beside a square. */
+const MARGIN = 10;
+const square = new Sphere(new Vector3(), SQUARE * Math.SQRT1_2 + MARGIN + 4);
 
 /**
  * What the views of one world share: light, particles, small animations and the camera shake. A
@@ -253,7 +266,34 @@ export class Stage {
     inView.setFromProjectionMatrix(lens);
     // Nothing can be seen behind the fog.
     if (fog) inView.planes[4]!.constant -= camera.far - fog.far;
-    for (const flock of this.flocks) flock.cull(inView);
+    const squares = this.squaresInView();
+    for (const flock of this.flocks) flock.cull(inView, squares);
+  }
+  /** The parts of the ground on the screen, with a margin for what stands beside them. */
+  private squaresInView(): number[] {
+    const { camera, fog } = this;
+    const { x: eyeX, y: eyeY, z: eyeZ } = camera.position;
+    const most = fog ? fog.far : HORIZON;
+    let [left, right, top, bottom] = [Infinity, -Infinity, Infinity, -Infinity];
+    for (const [u, v] of CORNERS) {
+      const ray = projected.set(u, v, 0.5).unproject(camera).sub(camera.position).normalize();
+      for (const height of [0, TALLEST]) {
+        const to = ray.y < 0 ? (height - eyeY) / ray.y : Infinity;
+        const length = Math.min(most, Math.max(0, to));
+        const [x, z] = [eyeX + ray.x * length, eyeZ + ray.z * length];
+        [left, right] = [Math.min(left, x), Math.max(right, x)];
+        [top, bottom] = [Math.min(top, z), Math.max(bottom, z)];
+      }
+    }
+    const first = (v: number) => Math.floor((v - MARGIN) / SQUARE);
+    const last = (v: number) => Math.floor((v + MARGIN) / SQUARE);
+    const squares: number[] = [];
+    for (let i = first(left); i <= last(right); i++)
+      for (let j = first(top); j <= last(bottom); j++) {
+        square.center.set((i + 0.5) * SQUARE, 3, (j + 0.5) * SQUARE);
+        if (inView.intersectsSphere(square)) squares.push(squareKey(i, j));
+      }
+    return squares;
   }
   dispose(): void {
     for (const off of this.offs) off();

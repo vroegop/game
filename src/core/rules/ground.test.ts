@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 import type { PieceId } from '../data';
 import type { Vec2 } from '../math';
 import { blockWalls, findRooms, follow, inRoom, snap, swing, type Placed } from './grid';
+import { Near } from './near';
 import { findPath, Ground, type Circle } from './path';
+
+const standing = (circles: Circle[]) => {
+  const near = new Near(circles);
+  return (p: Vec2, reach: number) => near.around(p, reach);
+};
 
 const piece = (id: PieceId, x: number, z: number, turn = 0): Placed => ({ id, ...snap('edge', x, z, turn) });
 /** Two by two squares from 0,0 to 4,4, with an opening at 3,4. */
@@ -69,25 +75,25 @@ describe('paths', () => {
     ['into a house', { x: -5, z: 1 }, { x: 1, z: 2.6 }],
   ])('leads %s through the doorway', (_, from, to) => {
     const walls = room('door');
-    const end = walk(from, findPath(new Ground(RADIUS, [bed], walls), from, to), walls);
+    const end = walk(from, findPath(new Ground(RADIUS, standing([bed]), walls), from, to), walls);
     expect(Math.hypot(end.x - to.x, end.z - to.z)).toBeLessThan(0.1);
   });
   it('squeezes past a bed right behind the door', () => {
-    const ground = new Ground(RADIUS, [{ x: 3, z: 3, r: 0.78, soft: true }], room('door'));
+    const ground = new Ground(RADIUS, standing([{ x: 3, z: 3, r: 0.78, soft: true }]), room('door'));
     expect(findPath(ground, { x: 1, z: 1 }, { x: 3, z: 8 })).not.toBeNull();
   });
   it('knows when there is no way', () => {
-    const ground = new Ground(RADIUS, [], room('wall'));
+    const ground = new Ground(RADIUS, standing([]), room('wall'));
     expect(findPath(ground, { x: 1, z: 1 }, { x: 3, z: 8 }, 5000)).toBeNull();
   });
   it('goes round a row of trees, and finds a free place between them', () => {
     const trees = Array.from({ length: 9 }, (_, i) => ({ x: 0, z: i - 4, r: 0.5 }));
-    const ground = new Ground(0.3, trees, []);
+    const ground = new Ground(0.3, standing(trees), []);
     expect(findPath(ground, { x: -3, z: 0 }, { x: 3, z: 0 })!.length).toBeGreaterThanOrEqual(3);
     expect(Math.abs(ground.freeSpot({ x: 0, z: 0 })!.x)).toBeGreaterThan(0.5);
   });
   it('lets someone step out of something that was built around them', () => {
-    const ground = new Ground(RADIUS, [{ x: 0, z: 0, r: 0.8 }], []);
+    const ground = new Ground(RADIUS, standing([{ x: 0, z: 0, r: 0.8 }]), []);
     expect(findPath(ground, { x: 0, z: 0 }, { x: 4, z: 0 })).not.toBeNull();
   });
 });

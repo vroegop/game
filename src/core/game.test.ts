@@ -3,7 +3,8 @@ import { GATE, PIECES, QUEST_IDS, TREE, type GoodId, type PieceId, type QuestId 
 import { Emitter } from './events';
 import { Game, newGame, type GameState } from './game';
 import type { GameEvents } from './gameEvents';
-import { CAMP, FIRST_FLINT, HOME_RIVER } from './home/island';
+import { CAMP, FIRST_FLINT, HOME_ISLAND, HOME_RIVER } from './home/island';
+import { homeLayout } from './home/layout';
 import { distance, headingTo, type Vec2 } from './math';
 import { Rng } from './rng';
 import { inRoom, snap } from './rules/grid';
@@ -234,7 +235,7 @@ describe('gathering', () => {
   it('fells own trees only on request', () => {
     const { home, game, run } = start((s) => {
       withTools(s);
-      s.home.felled = Array.from({ length: 75 }, (_, i) => i);
+      s.home.felled = homeLayout().trees.map((_, i) => i);
       s.home.planted = [{ x: 4, z: 1, kind: 'pine', size: 1, turn: 0, left: 0 }];
     });
     home.hero.place({ x: 4, z: 2.5 });
@@ -259,7 +260,7 @@ describe('gathering', () => {
         home.input.amount = 1;
       }
       const { x, z } = home.hero.position;
-      if (Math.hypot(x, z) > 32) throw new Error('in the sea');
+      if (HOME_ISLAND.inland(x, z) < 1) throw new Error('in the sea');
     });
     for (const p of home.plants.list) expect(distance(p, home.hero.position)).toBeGreaterThan(p.r);
   });
@@ -274,7 +275,7 @@ describe('building', () => {
     give({ wood: 100 });
     const why = (id: PieceId, x: number, z: number) => home.problemWith(id, snap(PIECES[id].kind, x, z, 0));
     expect(why('chest', 5.6, 0.6)).toMatch(/tree/);
-    expect(why('chest', 40, 0)).toMatch(/sea/);
+    expect(why('chest', -72, 6)).toMatch(/sea/);
     expect(why('chest', CAMP.x, CAMP.z)).toMatch(/camp/);
     expect(why('chest', GATE.x, GATE.z)).toMatch(/gate/);
     build(home, 'barrel', 1, 1);
@@ -357,7 +358,7 @@ describe('helpers', () => {
     const { home, game, run, count } = start((s) => {
       cleared(s);
       s.home.helpers = 1;
-      s.home.felled = Array.from({ length: 75 }, (_, i) => i);
+      s.home.felled = homeLayout().trees.map((_, i) => i);
       s.home.pieces.push({ id: 'bed', owner: 1, ...snap('thing', -3, -3, 0) });
     });
     const lost = count('helperLost');

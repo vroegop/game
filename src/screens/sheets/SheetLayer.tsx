@@ -4,6 +4,7 @@ import { useLinger } from '../../ui/hooks';
 import { AnvilSheet } from './AnvilSheet';
 import { AwaySheet } from './AwaySheet';
 import { KitchenSheet } from './KitchenSheet';
+import { MapSheet } from './MapSheet';
 import { MenuSheet } from './MenuSheet';
 import { QuestSheet } from './QuestSheet';
 
@@ -14,6 +15,7 @@ export interface SheetProps {
 const sheets: Record<SheetId, ComponentType<SheetProps>> = {
   menu: MenuSheet,
   quests: QuestSheet,
+  map: MapSheet,
   anvil: AnvilSheet,
   kitchen: KitchenSheet,
   away: AwaySheet,

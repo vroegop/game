@@ -113,8 +113,9 @@ export class HomeCamera implements View, GroundPointer {
 
     const { lamp, glow, game } = stage;
     const hero = game.home.hero.position;
-    const at = this.pieces.lampNear(hero) ?? (distance(hero, CAMP) < 9 ? CAMP : null);
-    const height = at === CAMP ? 1.2 : 1.9;
+    const { fire } = game.home.kitchen;
+    const at = this.pieces.lampNear(hero) ?? (distance(hero, fire) < 9 ? fire : null);
+    const height = at === fire ? 1.2 : 1.9;
     if (at && lamp.intensity < 0.3) lamp.position.set(at.x, height, at.z);
     const here = at !== null && Math.hypot(lamp.position.x - at.x, lamp.position.z - at.z) < 0.1;
     const wanted = here ? glow * 15 * (0.94 + 0.06 * Math.sin(frame.time * 10)) : 0;

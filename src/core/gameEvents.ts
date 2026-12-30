@@ -1,4 +1,4 @@
-import type { GearId, GoodId, LooseId, MealId, OreId, SkillId, Tier } from './data';
+import type { GearId, GoodId, LandmarkId, LooseId, MealId, OreId, RegionId, SkillId, Tier } from './data';
 import type { Helper } from './home/helpers';
 import type { Piece } from './home/pieces';
 import type { Rock, Tree } from './home/plants';
@@ -84,6 +84,11 @@ export interface GameEvents {
   cooked: { meal: MealId; at: Vec2 };
   /** `left` is how many more meals the player can eat today. */
   ate: { meal: MealId; left: number };
+
+  // The island
+  regionEntered: { region: RegionId; isNew: boolean };
+  /** `found` is how many the player knows now. */
+  landmarkFound: { id: LandmarkId; found: number };
 
   // Building
   ghostMoved: undefined;

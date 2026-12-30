@@ -5,7 +5,7 @@ import type { Vec2 } from '../../core/math';
 import { rock } from '../craft/goods';
 import type { Flock } from '../engine/flock';
 import type { Part } from '../engine/geometry';
-import { copyMaterial } from '../engine/models';
+import { seeThrough } from '../engine/models';
 import type { Stage, Tween, View } from '../engine/stage';
 import { palette } from '../palette';
 
@@ -16,6 +16,9 @@ const turn = new Quaternion();
 const matrix = new Matrix4();
 const position = new Vector3();
 const scale = new Vector3();
+
+/** A tree further away than this never hides the hero. */
+const HIDES = 5.5;
 
 interface Copy {
   flock: Flock;
@@ -32,6 +35,8 @@ export class PlantsView implements View {
   private readonly copies = new Map<Plant, Copy>();
   private readonly flocks = new Map<string, Flock>();
   private version = -1;
+  /** Trees that are see-through now. */
+  private readonly inFront = new Set<Tree>();
 
   constructor(stage: Stage) {
     this.stage = stage;
@@ -56,10 +61,9 @@ export class PlantsView implements View {
   update(): void {
     const { plants, hero } = this.stage.game.home;
     if (plants.version !== this.version) this.sync();
-    for (const plant of plants.list) {
-      if (plant.type === 'sapling') this.grow(plant);
-      if (plant.type === 'tree') this.uncover(plant, hero.position);
-    }
+    for (const sapling of plants.saplings) this.grow(sapling);
+    const close = plants.near.around(hero.position, HIDES).filter((p): p is Tree => p.type === 'tree');
+    for (const tree of new Set([...this.inFront, ...close])) this.uncover(tree, hero.position);
   }
 
   // ---------- Keeping up with the simulation ----------
@@ -89,7 +93,7 @@ export class PlantsView implements View {
       if (plant.type === 'rock') {
         const look = rock(models, plant.kind);
         flock = this.flock(plant.kind, () => look.parts);
-        size = look.size;
+        size = look.size * plant.size;
       } else {
         flock = this.flock(plant.kind, () => models.parts(TREE_MODELS[plant.kind]));
         size = plant.type === 'sapling' ? saplingSize(plant) : plant.size;
@@ -135,30 +139,25 @@ export class PlantsView implements View {
   private glass(plant: Plant): Flock {
     return this.flock(
       `glass-${plant.kind}`,
-      () =>
-        this.stage.models.parts(TREE_MODELS[plant.kind as Tree['kind']]).map(([geometry, source]) => {
-          const material = copyMaterial(source);
-          material.transparent = true;
-          material.opacity = 0.32;
-          material.depthWrite = false;
-          return [geometry, material] as const;
-        }),
+      () => seeThrough(this.stage.models.parts(TREE_MODELS[plant.kind as Tree['kind']])),
       'always',
     );
   }
   /** The camera looks from the south-east, so a tree there hides the hero. */
   private uncover(tree: Tree, hero: Vec2): void {
     const copy = this.copies.get(tree);
-    if (!copy) return;
+    if (!copy) return void this.inFront.delete(tree);
     const dx = tree.x - hero.x;
     const dz = tree.z - hero.z;
     const inFront = (dx + dz) * Math.SQRT1_2;
     const hides = inFront > 0.2 && inFront < 4.4 && Math.abs(dx - dz) * Math.SQRT1_2 < 1.25;
     if (hides === (copy.glass !== null)) return;
     if (hides) {
+      this.inFront.add(tree);
       copy.glass = this.glass(tree).add(tree.x, 0, tree.z, tree.turn, copy.size);
       copy.flock.hide(copy.slot);
     } else {
+      this.inFront.delete(tree);
       this.glass(tree).remove(copy.glass!);
       copy.glass = null;
       this.place(tree, copy);
@@ -233,7 +232,7 @@ export class PlantsView implements View {
     if (target.kind !== 'stone') stage.sparks.burst(at, palette.oreSpark[target.kind], 5, { speed: 4 });
     const copy = this.copies.get(target);
     if (!copy) return;
-    const whole = rock(stage.models, target.kind).size;
+    const whole = rock(stage.models, target.kind).size * target.size;
     const size = whole * (0.8 + (0.2 * target.hits) / hitsNeeded(target));
     stage.stop(copy.tween);
     copy.tween = stage.tween(0.2, (k) => {
@@ -256,6 +255,8 @@ export const TREE_MODELS = {
   round: 'treeRound',
   block: 'treeBlock',
   cone: 'treeCone',
+  autumnRound: 'treeRoundAutumn',
+  autumnBlock: 'treeBlockAutumn',
 } as const satisfies Record<Tree['kind'], string>;
 /** Height of a full-grown tree, for the arrow above it. */
 export const TREE_HEIGHT = 5.2;

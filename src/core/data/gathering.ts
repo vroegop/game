@@ -12,7 +12,7 @@ export const PICKUP_SMALL = 1.9;
 export const PICKUP_OWN = 9;
 
 export const TREE = { hits: 6, wood: 4, seedChance: 0.1, growSeconds: 90 };
-export type TreeKind = 'pine' | 'pineTall' | 'round' | 'block' | 'cone';
+export type TreeKind = 'pine' | 'pineTall' | 'round' | 'block' | 'cone' | 'autumnRound' | 'autumnBlock';
 export const PLANTED_KINDS: readonly TreeKind[] = ['pine', 'round', 'block'];
 
 /** A sharp flint in the hand fells the first tree, slower than an axe. */
@@ -25,6 +25,8 @@ export const ROCKS = {
   iron: { hits: 14, yields: 5, tier: 2 },
 } as const;
 export type RockKind = keyof typeof ROCKS;
+/** A vein is a large rock that takes three times the work and gives four times as much. */
+export const VEIN = { hits: 3, yields: 4, size: 1.65 };
 
 /** A standing tree drops a seed on the ground now and then, so a felled forest can always come back. */
-export const SEED_FALL = { every: 30, most: 4 };
+export const SEED_FALL = { every: 30, most: 4, reach: 30 };

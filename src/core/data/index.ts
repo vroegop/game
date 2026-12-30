@@ -5,6 +5,7 @@ export * from './energy';
 export * from './food';
 export * from './gathering';
 export * from './quests';
+export * from './regions';
 export * from './goods';
 export * from './helpers';
 export * from './skills';

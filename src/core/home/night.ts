@@ -3,7 +3,6 @@ import { distance, type Vec2 } from '../math';
 import { inRoom } from '../rules/grid';
 import type { Body } from '../sim/body';
 import { PLAYER, type HomeSim } from './home';
-import { CAMP } from './island';
 
 /** Height of a mattress, and how far from the middle of the bed someone's feet are. */
 const BED_HEIGHT = 0.42;
@@ -82,7 +81,7 @@ export class Night {
     const { hero } = home;
     this.begin('fire');
     home.player.energy.startRest(home.player.energy.fireGives);
-    hero.look(CAMP);
+    hero.look(home.kitchen.fire);
     hero.perform('sitDown', { onDone: () => hero.move('sit') });
     home.events.emit('satDown', undefined);
   }

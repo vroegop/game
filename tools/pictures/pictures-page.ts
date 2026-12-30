@@ -13,6 +13,7 @@ import {
 import { PICTURE_IDS, type PictureId } from '../../src/assets/pictures';
 import { GOOD_IDS, PIECE_IDS, type GoodId, type PieceId, type Tier } from '../../src/core/data';
 import { arch, portal } from '../../src/render/craft/gate';
+import { chart } from '../../src/render/craft/chart';
 import { goods } from '../../src/render/craft/goods';
 import { pieceLook } from '../../src/render/craft/pieces';
 import { roof } from '../../src/render/craft/roof';
@@ -20,6 +21,7 @@ import { timber } from '../../src/render/craft/timber';
 import { tool } from '../../src/render/craft/tools';
 import { build } from '../../src/render/engine/geometry';
 import { loadModels, type Models, tint } from '../../src/render/engine/models';
+import { LOOKS } from '../../src/render/home/sceneryView';
 import { palette } from '../../src/render/palette';
 
 type Direction = readonly [number, number, number];
@@ -76,6 +78,15 @@ function subject(models: Models, id: PictureId): readonly [Object3D, Direction] 
       return [models.make('hammer'), USUAL];
     case 'sabre':
       return [models.make('sabre'), USUAL];
+    case 'map':
+      return [build(chart()), [0.25, 0.3, 1.5]];
+    case 'lighthouse':
+    case 'mill':
+    case 'oak':
+    case 'mine':
+      return [build(LOOKS[id].parts(models)), USUAL];
+    case 'wreck':
+      return [build(LOOKS[id].parts(models)), [1.5, 0.7, 0.5]];
     case 'rod':
       return [tilted(models.make('rod')), [1.5, 0.3, 0.2]];
     case 'shieldLong':

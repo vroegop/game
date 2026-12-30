@@ -474,3 +474,97 @@
 .kitchen__rest {
   margin-top: 14px;
 }
+
+/* The map */
+.map {
+  position: relative;
+  aspect-ratio: 1;
+  margin: 0 -6px;
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 3px var(--card-edge);
+}
+.map canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.map .map__fog {
+  position: absolute;
+  inset: 0;
+}
+.map::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 0 3px var(--card-edge),
+    inset 0 0 34px rgb(107 74 52 / 0.3);
+  pointer-events: none;
+}
+.map > span,
+.map > i {
+  position: absolute;
+  translate: -50% -50%;
+}
+.map__region {
+  z-index: 1;
+  width: 96px;
+  font: 400 14px/1 var(--font-display);
+  text-align: center;
+  color: var(--ink);
+  -webkit-text-stroke: 3px rgb(255 244 220 / 0.75);
+  paint-order: stroke fill;
+}
+.map__sign {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--cream);
+  box-shadow:
+    0 0 0 2px var(--ink),
+    0 3px 0 2px rgb(42 23 71 / 0.35);
+}
+.map__sign img {
+  width: 28px;
+  height: 28px;
+}
+.map__sign--unknown {
+  width: 26px;
+  height: 26px;
+  background: var(--sand);
+  box-shadow: 0 0 0 2px var(--sand-dark);
+  font: 400 17px/1 var(--font-display);
+  color: var(--muted);
+}
+.map__sign--goal {
+  z-index: 1;
+  background: var(--gold);
+  color: var(--ink);
+  box-shadow:
+    0 0 0 2px var(--ink),
+    0 0 0 6px rgb(255 200 61 / 0.45);
+  animation: breathe 2.2s ease-in-out infinite;
+}
+.map__helper {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--mint);
+  box-shadow: 0 0 0 2px var(--ink-deep);
+}
+.map__hero {
+  z-index: 2;
+  width: 30px;
+  height: 30px;
+}
+.map__hero .icon {
+  width: 100%;
+  height: 100%;
+}
+.map__note {
+  margin-top: 12px;
+}

@@ -1,12 +1,16 @@
 import * as z from 'zod/mini';
 import {
   GOOD_IDS,
+  LANDMARK_IDS,
   PIECE_IDS,
   QUEST_IDS,
+  REGION_IDS,
   SKILL_IDS,
   type GoodId,
   type Goods,
+  type LandmarkId,
   type QuestId,
+  type RegionId,
   type Tier,
 } from '../data';
 import { newGame, type GameState } from '../game';
@@ -17,16 +21,16 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 9;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
-const place = z.number().check(z.gte(-200), z.lte(200));
+const place = z.number().check(z.gte(-300), z.lte(300));
 const tier = z.int().check(z.gte(0), z.lte(3)) as unknown as z.ZodMiniType<Tier>;
 const good = z.enum(GOOD_IDS as [GoodId, ...GoodId[]]);
 const goods = z.partialRecord(good, count) as z.ZodMiniType<Goods>;
 const quest = z.enum(QUEST_IDS as [QuestId, ...QuestId[]]);
-const treeKind = z.enum(['pine', 'pineTall', 'round', 'block', 'cone']);
+const treeKind = z.enum(['pine', 'pineTall', 'round', 'block', 'cone', 'autumnRound', 'autumnBlock']);
 
 const settings = z.object({
   music: z.boolean(),
@@ -80,6 +84,11 @@ const home = z.object({
   logsWaiting: amount,
   brought: count,
   fish: z.array(count),
+  map: z.object({
+    seen: z.string().check(z.regex(/^[0-9a-f]*$/)),
+    found: z.array(z.enum(LANDMARK_IDS as [LandmarkId, ...LandmarkId[]])),
+    regions: z.array(z.enum(REGION_IDS as [RegionId, ...RegionId[]])),
+  }),
 });
 
 const saveSchema = z.object({ settings, player, home });
@@ -125,6 +134,10 @@ export const migrations: Migrations = {
   }),
   7: forGames((save) => {
     riverAndKitchen(save as unknown as SaveV7);
+    return save;
+  }),
+  8: forGames((save) => {
+    largeIsland(save as unknown as SaveV8);
     return save;
   }),
 };
@@ -287,4 +300,14 @@ function riverAndKitchen({ player, home }: SaveV7): void {
   Object.assign(player.xp, { fishing: 0, cooking: 0 });
   player.energy.meals = 0;
   home.fish = [5, 5, 5];
+}
+
+/** Until version 8 the island was small. The home stays where it is, and wild trees and rocks stand elsewhere. */
+interface SaveV8 {
+  home: { felled: number[]; mined: number[]; map?: object };
+}
+function largeIsland({ home }: SaveV8): void {
+  home.felled = [];
+  home.mined = [];
+  home.map = { seen: '', found: [], regions: [] };
 }

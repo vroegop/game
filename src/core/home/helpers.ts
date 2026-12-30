@@ -8,6 +8,9 @@ import { lieDown } from './night';
 import { CAMP } from './island';
 import type { Tree } from './plants';
 
+/** Nobody carries branches further than this. */
+const FAR = 32;
+
 type Task = 'rest' | 'toTree' | 'gather' | 'toChest' | 'toBed' | 'asleep';
 
 /** Someone who lives with the player and brings in fallen branches. */
@@ -41,6 +44,11 @@ export class Helper {
   /** Where they live. Without a bed they camp by the fire. */
   get bed(): Vec2 {
     return this.home.pieces.bedOf(this.owner) ?? CAMP;
+  }
+  /** Where they put the wood down: the chest, or their own house when that is far away. */
+  private get store(): Vec2 {
+    const chest = this.home.pieces.nearest('chest', this.bed);
+    return chest && distance(chest, this.bed) < FAR ? chest : this.bed;
   }
   /** The trees they gather beneath. */
   get trees(): readonly Tree[] {
@@ -111,7 +119,7 @@ export class Helper {
         if (this.walk(this.goal, 0.5, dt)) this.gather();
         return;
       case 'toChest':
-        if (this.walk(home.pieces.nearest('chest', body.position) ?? CAMP, 1.7, dt)) this.deliver();
+        if (this.walk(this.store, 1.7, dt)) this.deliver();
         return;
       case 'toBed':
         if (this.walk(this.bed, 1.4, dt)) this.sleep(true);
