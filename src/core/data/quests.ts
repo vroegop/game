@@ -31,6 +31,8 @@ export type DeedId =
   | 'repaired'
   | 'dock'
   | 'islet'
+  | 'sailboat'
+  | 'isle'
   | 'seafish'
   | 'wave';
 /** For these the highest number counts, and not the sum. */
@@ -47,6 +49,7 @@ export const BEST_DEEDS: readonly DeedId[] = [
   'mend:wreck',
   'repaired',
   'islet',
+  'isle',
 ];
 
 export const QUEST_GROUPS = {
@@ -291,7 +294,7 @@ export const QUESTS = {
     deed: 'mend:wreck',
     of: 4,
     gems: 10,
-    gives: 'A faster raft',
+    gives: 'A faster boat',
   },
   restored: {
     group: 'mend',
@@ -305,7 +308,7 @@ export const QUESTS = {
   },
   dock: {
     group: 'explore',
-    after: 'iron',
+    after: 'smelt',
     icon: 'dock',
     text: 'Build the dock',
     hint: 'In the harbor bay. Bring the material bit by bit',
@@ -331,12 +334,32 @@ export const QUESTS = {
     of: 4,
     gems: 10,
   },
+  sailboat: {
+    group: 'explore',
+    after: 'sail',
+    needs: 'iron',
+    icon: 'sailboat',
+    text: 'Build a sailboat',
+    hint: 'On the dock. It crosses the open sea',
+    deed: 'sailboat',
+    gives: 'The far islands',
+  },
+  isles: {
+    group: 'explore',
+    after: 'sailboat',
+    icon: 'map',
+    text: 'Set foot on the three far islands',
+    hint: 'South, north and east of home, in the mist',
+    deed: 'isle',
+    of: 3,
+    gems: 20,
+  },
   seafish: {
     group: 'river',
     after: 'dock',
     icon: 'fish',
     text: 'Catch three times at sea',
-    hint: 'From the raft or the end of the dock, at fishing level 10',
+    hint: 'From a boat or the end of the dock, at fishing level 10',
     deed: 'seafish',
     of: 3,
     gems: 5,

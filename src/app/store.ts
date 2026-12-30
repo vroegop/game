@@ -61,7 +61,7 @@ export const useGame = create<GameStore>((set, get) => ({
     set({ screen: next });
   },
   play: () => {
-    get().game.home.playing = true;
+    get().game.home.play();
     get().dispatchScreen({ type: 'go', to: 'home' });
   },
   openSheet: (sheet) => {

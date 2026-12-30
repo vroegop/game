@@ -3,15 +3,47 @@ import type { Goods } from './goods';
 
 /** The dock can be paid for in parts. */
 export const DOCK_COST: Goods = { wood: 40, stone: 20, bar: 6 };
-export const RAFT_COST: Goods = { wood: 20 };
-
-export const RAFT = {
-  speed: 8.5,
+interface BoatInfo {
+  name: string;
+  cost: Goods;
+  speed: number;
   /** Radians per second. */
-  turn: 2.6,
+  turn: number;
   /** Paces from the closest coast. Further out needs a better boat. */
-  reach: 52,
-} as const;
+  reach: number;
+  /** Paces from the coast where it can still float. */
+  draught: number;
+  /** From the middle of the dock to the middle of the boat beside it. */
+  berth: number;
+  /** Height of the deck, seen from the ground. */
+  deck: number;
+}
+/** Every boat is better than the one before it, and takes its place. */
+export const BOATS = {
+  raft: {
+    name: 'Raft',
+    cost: { wood: 20 },
+    speed: 8.5,
+    turn: 2.6,
+    reach: 52,
+    draught: 1.9,
+    berth: 2.75,
+    deck: -0.14,
+  },
+  sailboat: {
+    name: 'Sailboat',
+    cost: { wood: 40, ironbar: 8 },
+    speed: 14,
+    turn: 2.2,
+    reach: Infinity,
+    draught: 2.4,
+    berth: 3.5,
+    deck: 0.3,
+  },
+} as const satisfies Record<string, BoatInfo>;
+export type BoatId = keyof typeof BOATS;
+export const BOAT_IDS = Object.keys(BOATS) as BoatId[];
+export const boatInfo = (id: BoatId): BoatInfo => BOATS[id];
 
 export const SEA_FISHING = {
   /** Fishing level that opens it. */
@@ -75,3 +107,30 @@ export const ISLETS = {
 export type IsletId = keyof typeof ISLETS;
 export const ISLET_IDS = Object.keys(ISLETS) as IsletId[];
 export const isletInfo = (id: IsletId): IsletInfo => ISLETS[id];
+
+interface IsleInfo {
+  name: string;
+  at: readonly [x: number, z: number];
+  radius: number;
+  seed: number;
+  /** The fire near the shore that boats from home reach first. */
+  fire: readonly [x: number, z: number];
+}
+/** Large islands far out. They are land to live on: nothing here is renewed, and everything built stays. */
+export const ISLES = {
+  golden: { name: 'The Golden Coast', at: [-165, 290], radius: 88, seed: 5.2, fire: [-139, 238] },
+  frost: { name: 'Frostfell', at: [-270, -285], radius: 94, seed: 1.9, fire: [-230, -243] },
+  blossom: { name: 'Blossom Isle', at: [300, 300], radius: 82, seed: 3.8, fire: [263, 263] },
+} as const satisfies Record<string, IsleInfo>;
+export type IsleId = keyof typeof ISLES;
+export const ISLE_IDS = Object.keys(ISLES) as IsleId[];
+export const isleInfo = (id: IsleId): IsleInfo => ISLES[id];
+
+/** Land across the water. */
+export type OuterId = IsletId | IsleId;
+export const OUTER_IDS: readonly OuterId[] = [...ISLET_IDS, ...ISLE_IDS];
+export const isIslet = (id: OuterId): id is IsletId => id in ISLETS;
+export const outerName = (id: OuterId): string => (isIslet(id) ? isletInfo(id) : isleInfo(id)).name;
+
+/** The part of the sea that can be explored, in paces. The map clears up in squares of `cell`. */
+export const WORLD = { x: -410, z: -438, size: 880, cell: 8 } as const;

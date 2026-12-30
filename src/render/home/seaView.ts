@@ -1,7 +1,6 @@
 import type { Group } from 'three';
-import { ISLET_IDS, isletInfo } from '../../core/data';
+import { BOATS, ISLET_IDS, isletInfo, type BoatId } from '../../core/data';
 import { delivered } from '../../core/home/home';
-import { RAFT_DECK } from '../../core/home/raft';
 import { DOCK, ISLET_LANDS, onDock } from '../../core/home/sea';
 import { angleDelta, lerp } from '../../core/math';
 import { Rng } from '../../core/rng';
@@ -9,6 +8,7 @@ import { Near, type Round } from '../../core/rules/near';
 import { harbor, LAMP, plank, plankHeight, PLANK, PLANKS, posts } from '../craft/dock';
 import { flower } from '../craft/nature';
 import { raft, RAFT_TOP } from '../craft/raft';
+import { sailboat, SAILBOAT_DECK } from '../craft/sailboat';
 import type { Flock } from '../engine/flock';
 import { ease, frame, now, random, smooth } from '../engine/frame';
 import { build, type Part } from '../engine/geometry';
@@ -18,13 +18,13 @@ import { palette } from '../palette';
 const SEA = -0.52;
 const FOAM = [palette.homeSea.foam, palette.homeSea.shallow];
 
-/** The dock, the raft, and what grows on the islets. */
+/** The dock, the boats, and what grows on the islets. */
 export class SeaView implements View {
   private readonly stage: Stage;
   private readonly planks: Flock;
   private laid = 0;
   private readonly harbor: Group;
-  private readonly raft: Group;
+  private readonly boats: Record<BoatId, Group>;
   private lean = 0;
   private yaw = 0;
 
@@ -40,10 +40,9 @@ export class SeaView implements View {
     }
     this.harbor.visible = dock.open;
     this.planks = stage.flock(plank(), { room: PLANKS });
-    this.raft = build(raft());
-    stage.root.add(old, this.harbor, this.raft);
-    this.yaw = home.raft.body.heading;
-    this.moveRaft(1);
+    this.boats = { raft: build(raft()), sailboat: build(sailboat()) };
+    stage.root.add(old, this.harbor, ...Object.values(this.boats));
+    this.moor();
 
     const count = (part: number) => Math.floor(part * PLANKS + 0.001);
     while (this.laid < count(delivered(dock))) this.lay(this.laid++, 1);
@@ -66,30 +65,40 @@ export class SeaView implements View {
       for (let along = 1; along < DOCK.length; along += 2)
         stage.sparks.burst({ ...onDock(along), y: 0.8 }, [palette.gold, palette.goldLight], 9, { up: 5 });
     });
-    stage.on('raftBuilt', () => {
-      this.moveRaft(1);
-      stage.pop(this.raft);
-      this.splash(home.raft.body.position, 30);
+    stage.on('boatBuilt', ({ boat }) => {
+      this.moor();
+      stage.pop(this.boats[boat]);
+      this.splash(home.boat.body.position, 30);
     });
-    stage.on('boarded', () => this.splash(home.raft.body.position, 12));
+    stage.on('boatFetched', () => {
+      this.moor();
+      this.splash(home.boat.body.position, 20);
+    });
+    stage.on('boarded', () => this.splash(home.boat.body.position, 12));
     stage.on('landed', ({ at }) => stage.dust({ x: at.x, y: 0.2, z: at.z }, 8, 0.2));
     this.grow();
   }
 
   update(): void {
-    const { raft } = this.stage.game.home;
-    this.raft.visible = raft.built;
-    if (!raft.built) return;
-    this.moveRaft(raft.aboard ? 1 : smooth(5));
-    if (raft.speed < 1.5) return;
+    const { boat } = this.stage.game.home;
+    const { id, info } = boat;
+    this.boats.raft.visible = id === 'raft';
+    this.boats.sailboat.visible = id === 'sailboat';
+    if (!id) return;
+    this.move(id, boat.aboard ? 1 : smooth(5));
+    if (boat.speed < 1.5) return;
     // Foam along the sides and a wake behind it.
-    const { position, heading } = raft.body;
+    const { position, heading } = boat.body;
     const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
-    const share = raft.speed / 8;
+    const share = boat.speed / 8;
+    const [half, stern, bow] = [info.berth - 1.25, id === 'raft' ? -2 : -2.3, id === 'raft' ? 2.1 : 4.6];
     for (const side of [-1, 1])
       if (now(16 * share)) {
-        const z = random(-2, 2.1);
-        const at = { x: position.x + sin * z + cos * side * 1.5, z: position.z + cos * z - sin * side * 1.5 };
+        const z = random(stern, bow);
+        const at = {
+          x: position.x + sin * z + cos * side * half,
+          z: position.z + cos * z - sin * side * half,
+        };
         this.stage.chips.burst({ ...at, y: SEA + 0.06 }, FOAM, 1, {
           speed: 0.7,
           up: 0.7 + share,
@@ -100,21 +109,29 @@ export class SeaView implements View {
       }
   }
 
-  /** The simulation puts the raft at the dock at once. Here it drifts there. */
-  private moveRaft(k: number): void {
-    const { body, speed, aboard } = this.stage.game.home.raft;
+  /** Puts the boat where the simulation has it, at once. */
+  private moor(): void {
+    const { id, body } = this.stage.game.home.boat;
+    this.yaw = body.heading;
+    this.move(id ?? 'raft', 1);
+  }
+  /** The simulation puts a boat at the dock at once. Here it drifts there. */
+  private move(id: BoatId, k: number): void {
+    const { body, speed, aboard } = this.stage.game.home.boat;
+    const model = this.boats[id];
+    const top = id === 'raft' ? RAFT_TOP : SAILBOAT_DECK;
     const { previous, position } = body;
     const { time, alpha } = frame;
-    const to = this.raft.position;
+    const to = model.position;
     const x = aboard ? lerp(previous.x, position.x, alpha) : position.x;
     const z = aboard ? lerp(previous.z, position.z, alpha) : position.z;
     const bob = Math.sin(time * 1.7) * 0.035;
-    to.set(to.x + (x - to.x) * k, RAFT_DECK - RAFT_TOP + bob, to.z + (z - to.z) * k);
+    to.set(to.x + (x - to.x) * k, BOATS[id].deck - top + bob, to.z + (z - to.z) * k);
     const turned = angleDelta(this.yaw, body.heading);
     this.yaw += turned * smooth(12);
     // It leans into a turn and lifts its nose at speed.
     this.lean += (turned * -0.5 - this.lean) * smooth(5);
-    this.raft.rotation.set(
+    model.rotation.set(
       Math.sin(time * 1.3) * 0.018 - speed * 0.004,
       this.yaw,
       this.lean + Math.sin(time * 1.1 + 1) * 0.022,
@@ -154,7 +171,7 @@ export class SeaView implements View {
     const { stage } = this;
     const { models, game } = stage;
     const rng = new Rng(31);
-    const standing = new Near<Round>(game.home.plants.list.filter((p) => p.islet && p.type === 'rock'));
+    const standing = new Near<Round>(game.home.plants.list.filter((p) => p.outer && p.type === 'rock'));
     const scatter = (parts: readonly Part[], perIslet: number, least: number, most: number) => {
       const flock = stage.flock(parts, { room: perIslet * ISLET_IDS.length, cast: false });
       for (const id of ISLET_IDS) {

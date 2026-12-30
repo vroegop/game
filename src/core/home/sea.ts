@@ -1,9 +1,20 @@
-import { ISLET_IDS, isletInfo, VEIN, type IsletId, type RockKind, type TreeKind } from '../data';
+import {
+  boatInfo,
+  ISLE_IDS,
+  ISLET_IDS,
+  isletInfo,
+  VEIN,
+  type BoatId,
+  type IsletId,
+  type OuterId,
+  type RockKind,
+  type TreeKind,
+} from '../data';
 import type { Vec2 } from '../math';
 import { Rng } from '../rng';
 import { Near, type Round } from '../rules/near';
 import { Island } from './coast';
-import { HOME_ISLAND } from './island';
+import { ISLE_LANDS, SETTLED } from './island';
 import type { RockSpot, TreeSpot } from './layout';
 
 /** The islets, in the order of the save. */
@@ -13,13 +24,20 @@ export const ISLET_LANDS: Record<IsletId, Island> = Object.fromEntries(
     return [id, new Island({ x: at[0], z: at[1], radius, seed, beach: 3 })];
   }),
 ) as Record<IsletId, Island>;
-export const LANDS: readonly Island[] = [HOME_ISLAND, ...Object.values(ISLET_LANDS)];
+export const LANDS: readonly Island[] = [...SETTLED, ...Object.values(ISLET_LANDS)];
 
 /** Paces from the closest coast. Below 0 is in the sea. */
-export const inlandAt = (x: number, z: number) => Math.max(...LANDS.map((land) => land.inland(x, z)));
-/** The islet that a place belongs to, or null for Homestead Isle and open water. */
+export const inlandAt = (x: number, z: number) => {
+  let most = -Infinity;
+  for (const land of LANDS) most = Math.max(most, land.inland(x, z));
+  return most;
+};
+/** The islet that a place belongs to, or null everywhere else. */
 export const isletAt = ({ x, z }: Vec2): IsletId | null =>
   ISLET_IDS.find((id) => ISLET_LANDS[id].inland(x, z) > 0) ?? null;
+/** The land across the water that a place belongs to, or null for Homestead Isle and open water. */
+export const outerAt = ({ x, z }: Vec2): OuterId | null =>
+  ISLE_IDS.find((id) => ISLE_LANDS[id].inland(x, z) > 0) ?? isletAt({ x, z });
 
 const TREES: readonly TreeKind[] = ['pine', 'pineTall', 'round'];
 
@@ -78,7 +96,7 @@ export function dockHeight(p: Vec2): number {
 }
 /** At the end of the dock the water is deep enough for the big fish. */
 export const atDockEnd = (p: Vec2) => isOnDock(p, 0.2) && dockAt(p).along > DOCK.length - 3;
-/** Where the raft lies, beside the dock. */
-export const MOORING = { ...onDock(8, 2.75), heading: DOCK.heading };
-/** Where the player steps from the raft onto the dock. */
+/** Where a boat lies, beside the dock. */
+export const mooringOf = (boat: BoatId) => ({ ...onDock(8, boatInfo(boat).berth), heading: DOCK.heading });
+/** Where the player steps from the boat onto the dock. */
 export const JETTY = onDock(8, 0.5);

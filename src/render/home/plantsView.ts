@@ -4,6 +4,7 @@ import { TREE_FALL_SECONDS } from '../../core/home/home';
 import type { Vec2 } from '../../core/math';
 import { rock } from '../craft/goods';
 import type { Flock } from '../engine/flock';
+import { treeParts } from '../craft/trees';
 import type { Part } from '../engine/geometry';
 import { seeThrough } from '../engine/models';
 import type { Stage, Tween, View } from '../engine/stage';
@@ -95,7 +96,7 @@ export class PlantsView implements View {
         flock = this.flock(plant.kind, () => look.parts);
         size = look.size * plant.size;
       } else {
-        flock = this.flock(plant.kind, () => models.parts(TREE_MODELS[plant.kind]));
+        flock = this.flock(plant.kind, () => treeParts(models, plant.kind));
         size = plant.type === 'sapling' ? saplingSize(plant) : plant.size;
       }
       const slot = flock.add(plant.x, 0, plant.z, plant.turn, size);
@@ -139,7 +140,7 @@ export class PlantsView implements View {
   private glass(plant: Plant): Flock {
     return this.flock(
       `glass-${plant.kind}`,
-      () => seeThrough(this.stage.models.parts(TREE_MODELS[plant.kind as Tree['kind']])),
+      () => seeThrough(treeParts(this.stage.models, plant.kind as Tree['kind'])),
       'always',
     );
   }
@@ -249,14 +250,5 @@ export class PlantsView implements View {
   }
 }
 
-export const TREE_MODELS = {
-  pine: 'treePine',
-  pineTall: 'treePineTall',
-  round: 'treeRound',
-  block: 'treeBlock',
-  cone: 'treeCone',
-  autumnRound: 'treeRoundAutumn',
-  autumnBlock: 'treeBlockAutumn',
-} as const satisfies Record<Tree['kind'], string>;
 /** Height of a full-grown tree, for the arrow above it. */
 export const TREE_HEIGHT = 5.2;

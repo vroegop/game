@@ -1,48 +1,90 @@
-import { ISLET_IDS, isletInfo, RAFT, SEA_FISHING } from '../data';
+import {
+  BOAT_IDS,
+  boatInfo,
+  isIslet,
+  isleInfo,
+  isletInfo,
+  OUTER_IDS,
+  SEA_FISHING,
+  WORLD,
+  type BoatId,
+  type OuterId,
+} from '../data';
 import { angleDelta, clamp, damp, distance, type Vec2 } from '../math';
 import { levelOf } from '../rules/skills';
 import { Body } from '../sim/body';
 import type { HomeSim, Offer } from './home';
 import { WALKABLE } from './island';
-import { inlandAt, isletAt, isOnDock, JETTY, MOORING } from './sea';
+import { inlandAt, isOnDock, JETTY, mooringOf, outerAt } from './sea';
 
-/** The raft floats at least this far from the coast. */
-const DRAUGHT = -1.9;
-/** From this close to the coast the player can step ashore. */
-const LANDING = -3.6;
+/** From this much further out than a boat can float, the player can step ashore. */
+const LANDING = 1.7;
+/** Paces between the furthest a boat can go and the edge of the map. */
+const EDGE = 26;
 const HOP_SECONDS = 0.5;
-/** Height of the logs, a little under that of the ground. */
-export const RAFT_DECK = -0.14;
 
+export interface BoatState extends Vec2 {
+  id: BoatId;
+  heading: number;
+}
 interface Hop {
   from: Vec2;
   to: Vec2;
   height: number;
   time: number;
+  /** Onto the boat, and not off it. */
+  boarding: boolean;
   done: () => void;
 }
 
-/** The raft: the player steers it with the same thumb stick, and can stop anywhere. */
-export class Raft {
-  built: boolean;
+/** The boat of the player: steered with the same thumb stick, and it can stop anywhere. */
+export class Boat {
+  /** The best one that was built, or null. */
+  id: BoatId | null;
   /** The player stands on it. */
   aboard = false;
-  readonly body = new Body(MOORING, MOORING.heading);
+  readonly body: Body;
   speed = 0;
   /** Where the player can step ashore now. */
   landing: { at: Vec2; atDock: boolean } | null = null;
   private hop: Hop | null = null;
-  /** Seconds that the raft is pushed against a coast. */
+  /** Seconds that the boat is pushed against a coast. */
   private pushing = 0;
   private warned = 0;
   private readonly home: HomeSim;
 
-  constructor(home: HomeSim, built: boolean) {
+  constructor(home: HomeSim, state: BoatState | null) {
     this.home = home;
-    this.built = built;
+    this.id = state?.id ?? null;
+    const mooring = mooringOf(this.id ?? 'raft');
+    // The coast may have changed since.
+    const at = state && inlandAt(state.x, state.z) < -boatInfo(state.id).draught + 0.2 ? state : mooring;
+    this.body = new Body(at, at.heading);
+  }
+  save(): BoatState | null {
+    const { id, body } = this;
+    return id && { id, x: body.position.x, z: body.position.z, heading: body.heading };
   }
 
-  /** The player is in the air between the raft and the shore. */
+  get built(): boolean {
+    return this.id !== null;
+  }
+  get info() {
+    return boatInfo(this.id ?? 'raft');
+  }
+  /** The next one to build, or null when the player has the best. */
+  get next(): BoatId | null {
+    return BOAT_IDS[this.id ? BOAT_IDS.indexOf(this.id) + 1 : 0] ?? null;
+  }
+  get atDock(): boolean {
+    return this.built && distance(this.body.position, mooringOf(this.id!)) < 1;
+  }
+  /** Where the player is, or will be after a jump. */
+  get heroAt(): Vec2 & { aboard: boolean } {
+    const { x, z } = this.hop?.to ?? this.home.hero.position;
+    return { x, z, aboard: this.hop ? this.hop.boarding : this.aboard };
+  }
+  /** The player is in the air between the boat and the shore. */
   get hopping(): boolean {
     return this.hop !== null;
   }
@@ -54,15 +96,30 @@ export class Raft {
     );
   }
 
-  build(): void {
-    this.built = true;
-    this.body.place(MOORING, MOORING.heading);
+  build(id: BoatId): void {
+    this.id = id;
+    this.moor();
+  }
+  /** The boat lies at the dock again. */
+  moor(): void {
+    if (!this.id) return;
+    const mooring = mooringOf(this.id);
+    this.body.place(mooring, mooring.heading);
+  }
+  /** The game goes on where the player left it: on board. */
+  resume(): void {
+    if (!this.built) return;
+    const { hero } = this.home;
+    this.aboard = true;
+    hero.place(this.body.position, this.body.heading);
+    hero.lift = this.info.deck;
+    this.landing = this.landingAt(this.body.position);
   }
   board(): void {
     if (!this.inReach || this.hop) return;
     const { hero, events } = this.home;
     hero.look(this.body.position);
-    this.jump(this.body.position, () => {
+    this.jump(this.body.position, true, () => {
       this.aboard = true;
       this.speed = 0;
       this.pushing = 0;
@@ -76,13 +133,13 @@ export class Raft {
     const { hero, events } = this.home;
     this.aboard = false;
     this.speed = 0;
-    if (landing.atDock) this.body.place(MOORING, MOORING.heading);
+    if (landing.atDock) this.moor();
     hero.look(landing.at);
     this.landing = null;
-    this.jump(landing.at, () => {
+    this.jump(landing.at, false, () => {
       events.emit('landed', { at: hero.position });
-      const islet = isletAt(hero.position);
-      if (islet) this.home.reachIslet(islet);
+      const outer = outerAt(hero.position);
+      if (outer) this.home.reachOuter(outer);
     });
   }
 
@@ -102,29 +159,29 @@ export class Raft {
     return true;
   }
   private floorAt(p: Vec2): number {
-    return inlandAt(p.x, p.z) < 0 && !isOnDock(p) ? RAFT_DECK : this.home.floorAt(p);
+    return inlandAt(p.x, p.z) < 0 && !isOnDock(p) ? this.info.deck : this.home.floorAt(p);
   }
-  private jump(to: Vec2, done: () => void): void {
+  private jump(to: Vec2, boarding: boolean, done: () => void): void {
     const { hero } = this.home;
     hero.stop();
     hero.move('idle');
-    this.hop = { from: { ...hero.position }, to: { ...to }, height: hero.lift, time: 0, done };
+    this.hop = { from: { ...hero.position }, to: { ...to }, height: hero.lift, time: 0, boarding, done };
   }
 
   /** One step at sea. `amount` is how far the stick is pushed. */
   sail(dt: number, amount: number): void {
-    const { body, home } = this;
+    const { body, home, info } = this;
     const { hero, input } = home;
     const { position } = body;
     this.warned -= dt;
     body.begin();
     if (amount) {
-      const most = RAFT.turn * dt;
+      const most = info.turn * dt;
       body.heading += clamp(angleDelta(body.heading, input.heading), -most, most);
     }
-    // A raft slows down while it turns.
+    // A boat slows down while it turns.
     const ahead = amount ? Math.max(0.25, Math.cos(angleDelta(body.heading, input.heading))) : 0;
-    this.speed = damp(this.speed, RAFT.speed * home.repairs.sail * amount * ahead, amount ? 1.8 : 1.3, dt);
+    this.speed = damp(this.speed, info.speed * home.repairs.sail * amount * ahead, amount ? 1.8 : 1.3, dt);
     const length = this.speed * dt;
     let moved = false;
     for (const side of [0, 0.5, -0.5, 1, -1]) {
@@ -148,13 +205,15 @@ export class Raft {
 
   private floats(x: number, z: number): boolean {
     const { position } = this.body;
-    const inland = inlandAt(x, z);
-    if (inland < -RAFT.reach && inland < inlandAt(position.x, position.z)) {
-      if (this.warned <= 0) this.home.events.emit('seaTooWide', undefined);
+    const { reach, draught } = this.info;
+    const [inland, before] = [inlandAt(x, z), inlandAt(position.x, position.z)];
+    const tooFar = inland < -reach && inland < before;
+    if (tooFar || toEdge(x, z) < Math.min(EDGE, toEdge(position.x, position.z))) {
+      if (this.warned <= 0 && this.id) this.home.events.emit('seaTooWide', { boat: this.id });
       this.warned = 7;
       return false;
     }
-    if (inland > DRAUGHT && inland > inlandAt(position.x, position.z)) return false;
+    if (inland > -draught && inland > before) return false;
     return !isOnDock({ x, z }, 1.1) || isOnDock(position, 1.1);
   }
 
@@ -164,10 +223,10 @@ export class Raft {
     if (!before !== !this.landing) this.home.events.emit('changed', undefined);
   }
   private landingAt(from: Vec2): { at: Vec2; atDock: boolean } | null {
-    if (isOnDock(from, 3) || distance(from, MOORING) < 4.5) return { at: JETTY, atDock: true };
-    if (inlandAt(from.x, from.z) < LANDING) return null;
+    if (isOnDock(from, 3) || distance(from, mooringOf(this.id!)) < 4.5) return { at: JETTY, atDock: true };
+    if (inlandAt(from.x, from.z) < -this.info.draught - LANDING) return null;
     let best: Vec2 | null = null;
-    for (let d = 3; d <= 6.5; d += 0.5)
+    for (let d = 3; d <= 7; d += 0.5)
       for (let i = 0; i < 16; i++) {
         const angle = (i / 16) * Math.PI * 2;
         const at = { x: from.x + Math.sin(angle) * d, z: from.z + Math.cos(angle) * d };
@@ -187,16 +246,24 @@ export class Raft {
     return player.rod && this.speed < 2 ? fishing.seaOffer : null;
   }
 
-  /** The closest islet that the player did not visit yet, or else the closest with rocks. */
-  get destination(): Vec2 {
-    const { islets } = this.home.plants;
+  /** Whether this boat gets the player to land across the water. */
+  reaches(id: OuterId): boolean {
+    return this.built && (isIslet(id) || this.info.reach === Infinity);
+  }
+  /** The closest of these places that the player did not visit yet, or else the closest of all. */
+  destination(wanted: (id: OuterId) => boolean): Vec2 {
+    const { outer } = this.home.plants;
     const { position } = this.home.hero;
-    const far = (id: (typeof ISLET_IDS)[number]) => {
-      const [x, z] = isletInfo(id).at;
-      return distance({ x, z }, position) + (islets[id].known ? 1000 : 0);
-    };
-    const [x, z] = isletInfo([...ISLET_IDS].sort((a, b) => far(a) - far(b))[0]!).at;
-    return { x, z };
+    const far = (id: OuterId) => distance(shoreOf(id), position) + (outer[id].known ? 1e4 : 0);
+    return shoreOf(OUTER_IDS.filter(wanted).sort((a, b) => far(a) - far(b))[0]!);
   }
 }
+/** Where a boat from home goes to: the middle of an islet, or the fire of a far island. */
+function shoreOf(id: OuterId): Vec2 {
+  const [x, z] = isIslet(id) ? isletInfo(id).at : isleInfo(id).fire;
+  return { x, z };
+}
+/** Paces to the edge of the map. */
+const toEdge = (x: number, z: number) =>
+  Math.min(x - WORLD.x, WORLD.x + WORLD.size - x, z - WORLD.z, WORLD.z + WORLD.size - z);
 export const canFishAtSea = (fishingXp: number) => levelOf(fishingXp).level >= SEA_FISHING.level;

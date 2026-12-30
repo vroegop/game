@@ -1,18 +1,22 @@
 import {
   GATE,
-  REGION_IDS,
+  HOME_REGIONS,
+  ISLE_IDS,
+  ISLES,
   regionInfo,
-  REGIONS,
   VEIN,
+  type Growth,
+  type IsleId,
   type LandmarkId,
   type RegionId,
+  type RegionPart,
   type RockKind,
   type TreeKind,
 } from '../data';
 import type { Vec2 } from '../math';
 import { Rng } from '../rng';
 import { Near, type Round } from '../rules/near';
-import { CAMP, HOME_ISLAND, onLand } from './island';
+import { CAMP, HEARTLAND, HOME_ISLAND, HOME_RIVER, ISLE_LANDS } from './island';
 
 const TURN = Math.PI * 2;
 
@@ -86,24 +90,47 @@ function circles(
   }));
 }
 
-export const LANDMARK_SPOTS: Record<LandmarkId, Vec2 & { turn: number; fire: Vec2 }> = {
+type Stand = Vec2 & { turn: number; fire: Vec2 };
+export const LANDMARK_SPOTS: Record<LandmarkId, Stand> = {
   lighthouse: { x: -58, z: 12, turn: 0, fire: { x: -52.5, z: 13 } },
   mill: { x: 40, z: 42, turn: 0.5, fire: { x: 44, z: 46.5 } },
+  oak: { x: 196, z: 6, turn: 0, fire: { x: 198.5, z: 10 } },
+  mine: { x: 150, z: -186, turn: 0.7, fire: { x: 155, z: -179.5 } },
+  wreck: { x: 150, z: 136.5, turn: 0.5, fire: { x: 142.5, z: 133 } },
+};
+/** Where they stood before the island grew. The trees around these places still leave room for them. */
+const FORMER_SPOTS: Record<LandmarkId, Stand> = {
+  ...LANDMARK_SPOTS,
   oak: { x: 96, z: 2, turn: 0, fire: { x: 98.5, z: 6 } },
   mine: { x: 82, z: -98, turn: 0.7, fire: { x: 87, z: -91.5 } },
   wreck: { x: 124.5, z: -66, turn: 0.5, fire: { x: 117.5, z: -62 } },
 };
-/** Where the player can cook and rest: at the camp, and at every landmark. */
-export const FIRES: readonly Vec2[] = [CAMP, ...Object.values(LANDMARK_SPOTS).map((spot) => spot.fire)];
+const LANDMARK_LIST = Object.keys(LANDMARK_SPOTS) as LandmarkId[];
+const landmarks = (spots: Record<LandmarkId, Stand>): Scenery[] =>
+  LANDMARK_LIST.map((id) => ({ id, x: spots[id].x, z: spots[id].z, turn: spots[id].turn, size: 1 }));
 
-/** Which part of the island a place belongs to. The borders wind a little. */
-export function regionAt(x: number, z: number): RegionId {
+const isleFire = (id: IsleId): Vec2 => ({ x: ISLES[id].fire[0], z: ISLES[id].fire[1] });
+/** Where the player can cook and rest: at the camp, at every landmark, and on every far island. */
+export const FIRES: readonly Vec2[] = [
+  CAMP,
+  ...Object.values(LANDMARK_SPOTS).map((spot) => spot.fire),
+  ...ISLE_IDS.map(isleFire),
+];
+
+type Parts = readonly (readonly [RegionId, readonly RegionPart[]])[];
+const HEART_PARTS: Parts = HOME_REGIONS.map((id) => [id, regionInfo(id).heart?.parts ?? []]);
+const HOME_PARTS: Parts = HOME_REGIONS.map((id) => {
+  const { heart, wide } = regionInfo(id);
+  return [id, [...(heart?.parts ?? []), ...(wide?.parts ?? [])]];
+});
+/** The part that pulls hardest. The borders wind a little. */
+function strongest(regions: Parts, x: number, z: number): RegionId {
   const u = x + 5 * Math.sin(z * 0.11) + 2 * Math.sin(z * 0.31);
   const v = z + 5 * Math.sin(x * 0.12 + 2) + 2 * Math.sin(x * 0.27);
   let best: RegionId = 'vale';
   let least = Infinity;
-  for (const id of REGION_IDS)
-    for (const [px, pz, size] of REGIONS[id].parts) {
+  for (const [id, parts] of regions)
+    for (const [px, pz, size] of parts) {
       const d = Math.hypot(u - px, v - pz) / size;
       if (d >= least) continue;
       least = d;
@@ -111,34 +138,199 @@ export function regionAt(x: number, z: number): RegionId {
     }
   return best;
 }
+/** The far island at a place, with the water around it. */
+export const isleAt = (x: number, z: number): IsleId | null =>
+  ISLE_IDS.find((id) => ISLE_LANDS[id].inland(x, z) > -12) ?? null;
+/** Which region a place belongs to. */
+export const regionAt = (x: number, z: number): RegionId => isleAt(x, z) ?? strongest(HOME_PARTS, x, z);
+
+export interface Layout {
+  trees: TreeSpot[];
+  rocks: RockSpot[];
+  scenery: Scenery[];
+}
+interface Garden {
+  rng: Rng;
+  /** Whether there is land here, with `r` paces to spare. */
+  isLand: (x: number, z: number, r: number) => boolean;
+  regionAt: (x: number, z: number) => RegionId;
+  taken: readonly Round[];
+}
+
+/** Lays out land from a seed: the same calls give the same trees and rocks, every time. */
+class Gardener implements Layout {
+  readonly trees: TreeSpot[] = [];
+  readonly rocks: RockSpot[] = [];
+  readonly scenery: Scenery[] = [];
+  private readonly garden: Garden;
+  private readonly rng: Rng;
+  private readonly taken: Near<Round>;
+
+  constructor(garden: Garden) {
+    this.garden = garden;
+    this.rng = garden.rng;
+    this.taken = new Near(garden.taken);
+  }
+
+  free(x: number, z: number, r: number): boolean {
+    return this.garden.isLand(x, z, r) && !this.taken.around({ x, z }, r).length;
+  }
+  tree(x: number, z: number, kind: TreeKind, size: number): void {
+    this.trees.push({ x, z, kind, size, turn: this.rng.next() * TURN });
+    this.taken.add({ x, z, r: 0.8 });
+  }
+  rock(x: number, z: number, kind: RockKind, size = 1): void {
+    this.rocks.push({ x, z, kind, size, turn: this.rng.next() * TURN });
+    this.taken.add({ x, z, r: 1.3 * size });
+  }
+  stand(thing: Scenery): void {
+    this.scenery.push(thing);
+    for (const round of footprint(thing)) this.taken.add(round);
+  }
+
+  grove(gx: number, gz: number, radius: number, kinds: readonly TreeKind[], most: number): void {
+    const { rng } = this;
+    const main = rng.pick(kinds);
+    for (let tries = 0, planted = 0; tries < most * 9 && planted < most; tries++) {
+      const angle = rng.next() * TURN;
+      const d = Math.sqrt(rng.next()) * radius;
+      const x = gx + Math.cos(angle) * d;
+      const z = gz + Math.sin(angle) * d;
+      if (!this.free(x, z, 0.95)) continue;
+      this.tree(x, z, rng.chance(0.65) ? main : rng.pick(kinds), rng.range(0.82, 1.14));
+      planted += 1;
+    }
+  }
+
+  /** A place in a region, away from the first camp. */
+  private somewhere(
+    region: RegionId,
+    parts: readonly RegionPart[],
+    accept: (x: number, z: number) => boolean,
+  ): Vec2 | null {
+    const { rng } = this;
+    for (let tries = 0; tries < 260; tries++) {
+      const [px, pz, size] = rng.pick(parts);
+      const x = px + rng.range(-1.4, 1.4) * size;
+      const z = pz + rng.range(-1.4, 1.4) * size;
+      if (Math.hypot(x, z) > 21 && this.garden.regionAt(x, z) === region && accept(x, z)) return { x, z };
+    }
+    return null;
+  }
+
+  /** Rocky hills, with room to walk between them. */
+  hills(region: RegionId, { parts, hills }: Growth & { parts: readonly RegionPart[] }): void {
+    const { rng } = this;
+    for (let i = 0; i < hills; i++) {
+      const id = rng.pick<HillId>(['hillSmall', 'hillSquare', 'hillLong', 'hillSquare']);
+      const turn = rng.int(0, 3) * (Math.PI / 2) + rng.range(-0.25, 0.25);
+      const size = rng.range(0.85, 1.15);
+      const at = this.somewhere(region, parts, (x, z) =>
+        footprint({ id, x, z, turn, size }).every((c) => this.free(c.x, c.z, c.r + 1.5)),
+      );
+      if (at) this.stand({ id, ...at, turn, size });
+    }
+  }
+  /** Trees and rocks take turns, so that both get good places. */
+  grow(region: RegionId, growth: Growth & { parts: readonly RegionPart[] }): void {
+    const { rng } = this;
+    const { parts, groves, perGrove, stone, ore, iron, veins } = growth;
+    for (const [kind, count] of Object.entries(veins) as [RockKind, number][])
+      for (let i = 0; i < count; i++) {
+        const at = this.somewhere(region, parts, (x, z) => this.free(x, z, 3.2));
+        if (at) this.rock(at.x, at.z, kind, VEIN.size);
+      }
+    const left: [RockKind, number][] = [
+      ['stone', stone],
+      ['ore', ore],
+      ['iron', iron],
+    ];
+    for (const [kind, count] of left)
+      for (let placed = 0; placed < count;) {
+        const at = this.somewhere(region, parts, (x, z) => this.free(x, z, 1.7));
+        if (!at) break;
+        // Rocks stand in twos and threes.
+        for (let i = rng.int(1, 3); i > 0 && placed < count; i--) {
+          const x = at.x + rng.range(-3, 3);
+          const z = at.z + rng.range(-3, 3);
+          if (!this.free(x, z, 1.5)) continue;
+          this.rock(x, z, kind);
+          placed += 1;
+        }
+      }
+    const { trees } = regionInfo(region);
+    for (let i = 0; i < groves; i++) {
+      const at = this.somewhere(region, parts, (x, z) => this.free(x, z, 1));
+      if (at) this.grove(at.x, at.z, rng.range(5, 9), trees, Math.round(perGrove * rng.range(0.7, 1.3)));
+    }
+  }
+}
 
 /** Everything on Homestead Isle. It is the same every time, so a save only lists what changed. */
-export function homeLayout(): { trees: TreeSpot[]; rocks: RockSpot[]; scenery: Scenery[] } {
+export function homeLayout(): Layout {
+  const heart = heartLayout();
+  const standing = landmarks(LANDMARK_SPOTS);
+  const wide = new Gardener({
+    rng: new Rng(23),
+    // Open ground in the heartland stays open: the player may have cleared it.
+    isLand: (x, z, r) =>
+      HOME_ISLAND.inland(x, z) >= HOME_ISLAND.beach + 0.3 &&
+      HOME_RIVER.edge(x, z, r + 1) >= r &&
+      HEARTLAND.inland(x, z) < HEARTLAND.beach + 0.3,
+    regionAt,
+    taken: [
+      ...FIRES.map((fire) => ({ ...fire, r: 2.4 })),
+      ...[...standing, ...heart.scenery].flatMap(footprint),
+      ...heart.trees.map(({ x, z }) => ({ x, z, r: 0.8 })),
+      ...heart.rocks.map(({ x, z, size }) => ({ x, z, r: 1.3 * size })),
+    ],
+  });
+  for (const step of ['hills', 'grow'] as const)
+    for (const id of HOME_REGIONS) {
+      const growth = regionInfo(id).wide;
+      if (growth) wide[step](id, growth);
+    }
+  return {
+    trees: [...heart.trees, ...wide.trees],
+    rocks: [...heart.rocks, ...wide.rocks],
+    scenery: [...standing, ...heart.scenery, ...wide.scenery],
+  };
+}
+
+/** Everything on a far island. */
+export function isleLayout(id: IsleId): Layout {
+  const land = ISLE_LANDS[id];
+  const isle = new Gardener({
+    rng: new Rng(900 + ISLE_IDS.indexOf(id) * 71),
+    isLand: (x, z) => land.inland(x, z) >= land.beach + 0.3,
+    regionAt: () => id,
+    taken: [{ ...isleFire(id), r: 3.4 }],
+  });
+  const growth = regionInfo(id).wide;
+  if (growth) {
+    isle.hills(id, growth);
+    isle.grow(id, growth);
+  }
+  return isle;
+}
+
+/** The old island. Nothing here may move, because saves count its trees and rocks one by one. */
+function heartLayout(): Layout {
   const rng = new Rng(11);
-  const trees: TreeSpot[] = [];
-  const rocks: RockSpot[] = [];
-  const scenery: Scenery[] = [];
-  const taken = new Near<Round>([
-    { x: GATE.x, z: GATE.z, r: 3 },
-    { ...CAMP, r: 2.8 },
-    // Open ground for the first house.
-    { x: -3, z: -1, r: 3.6 },
-    ...FIRES.slice(1).map((fire) => ({ ...fire, r: 2.4 })),
-  ]);
-  const free = (x: number, z: number, r: number) =>
-    onLand(x, z, HOME_ISLAND.beach + 0.3, r) && !taken.around({ x, z }, r).length;
-  const tree = (x: number, z: number, kind: TreeKind, size: number) => {
-    trees.push({ x, z, kind, size, turn: rng.next() * TURN });
-    taken.add({ x, z, r: 0.8 });
-  };
-  const rock = (x: number, z: number, kind: RockKind, size = 1) => {
-    rocks.push({ x, z, kind, size, turn: rng.next() * TURN });
-    taken.add({ x, z, r: 1.3 * size });
-  };
-  const stand = (thing: Scenery) => {
-    scenery.push(thing);
-    for (const round of footprint(thing)) taken.add(round);
-  };
+  const heart = new Gardener({
+    rng,
+    isLand: (x, z, r) => HEARTLAND.inland(x, z) >= HEARTLAND.beach + 0.3 && HOME_RIVER.edge(x, z, r + 1) >= r,
+    regionAt: (x, z) => strongest(HEART_PARTS, x, z),
+    taken: [
+      { x: GATE.x, z: GATE.z, r: 3 },
+      { ...CAMP, r: 2.8 },
+      // Open ground for the first house.
+      { x: -3, z: -1, r: 3.6 },
+      ...LANDMARK_LIST.map((id) => ({ ...FORMER_SPOTS[id].fire, r: 2.4 })),
+    ],
+  });
+  const tree = heart.tree.bind(heart);
+  const grove = heart.grove.bind(heart);
 
   // The first things a player meets are placed by hand.
   tree(3.6, -2.2, 'pine', 0.95);
@@ -176,19 +368,7 @@ export function homeLayout(): { trees: TreeSpot[]; rocks: RockSpot[]; scenery: S
       ],
     ],
   ];
-  for (const [kind, spots] of byHand) for (const [x, z] of spots) rock(x, z, kind);
-  const grove = (gx: number, gz: number, radius: number, kinds: readonly TreeKind[], most: number) => {
-    const main = rng.pick(kinds);
-    for (let tries = 0, planted = 0; tries < most * 9 && planted < most; tries++) {
-      const angle = rng.next() * TURN;
-      const d = Math.sqrt(rng.next()) * radius;
-      const x = gx + Math.cos(angle) * d;
-      const z = gz + Math.sin(angle) * d;
-      if (!free(x, z, 0.95)) continue;
-      tree(x, z, rng.chance(0.65) ? main : rng.pick(kinds), rng.range(0.82, 1.14));
-      planted += 1;
-    }
-  };
+  for (const [kind, spots] of byHand) for (const [x, z] of spots) heart.rock(x, z, kind);
   // Trees stand in groves with open ground between them, which leaves room to build.
   grove(13, -13, 6, ['pine'], 10);
   grove(16, 2, 5, ['pine', 'pineTall'], 7);
@@ -197,70 +377,13 @@ export function homeLayout(): { trees: TreeSpot[]; rocks: RockSpot[]; scenery: S
   grove(-18, -3, 4, ['cone', 'pine'], 6);
   grove(-1, -13, 4, ['pine'], 9);
 
-  for (const [id, { x, z, turn }] of Object.entries(LANDMARK_SPOTS) as [
-    LandmarkId,
-    (typeof LANDMARK_SPOTS)[LandmarkId],
-  ][])
-    stand({ id, x, z, turn, size: 1 });
-
-  /** A place in a region, away from the first camp. */
-  const somewhere = (region: RegionId, accept: (x: number, z: number) => boolean): Vec2 | null => {
-    const { parts } = REGIONS[region];
-    for (let tries = 0; tries < 260; tries++) {
-      const [px, pz, size] = rng.pick<readonly [number, number, number]>(parts);
-      const x = px + rng.range(-1.4, 1.4) * size;
-      const z = pz + rng.range(-1.4, 1.4) * size;
-      if (Math.hypot(x, z) > 21 && regionAt(x, z) === region && accept(x, z)) return { x, z };
-    }
-    return null;
-  };
-  // Rocky hills, with room to walk between them.
-  const hills: [region: RegionId, count: number][] = [
-    ['highlands', 30],
-    ['pines', 7],
-    ['woods', 6],
-    ['meadows', 4],
-  ];
-  for (const [region, count] of hills)
-    for (let i = 0; i < count; i++) {
-      const id = rng.pick<HillId>(['hillSmall', 'hillSquare', 'hillLong', 'hillSquare']);
-      const turn = rng.int(0, 3) * (Math.PI / 2) + rng.range(-0.25, 0.25);
-      const size = rng.range(0.85, 1.15);
-      const fits = (x: number, z: number) =>
-        footprint({ id, x, z, turn, size }).every((c) => free(c.x, c.z, c.r + 1.5));
-      const at = somewhere(region, fits);
-      if (at) stand({ id, ...at, turn, size });
-    }
-  for (const region of REGION_IDS) {
-    const { trees: kinds, groves, perGrove, stone, ore, iron, veins } = regionInfo(region);
-    for (const [kind, count] of Object.entries(veins) as [RockKind, number][])
-      for (let i = 0; i < count; i++) {
-        const at = somewhere(region, (x, z) => free(x, z, 3.2));
-        if (at) rock(at.x, at.z, kind, VEIN.size);
-      }
-    // Trees and rocks take turns, so that both get good places.
-    const left: [RockKind, number][] = [
-      ['stone', stone],
-      ['ore', ore],
-      ['iron', iron],
-    ];
-    for (const [kind, count] of left)
-      for (let placed = 0; placed < count;) {
-        const at = somewhere(region, (x, z) => free(x, z, 1.7));
-        if (!at) break;
-        // Rocks stand in twos and threes.
-        for (let i = rng.int(1, 3); i > 0 && placed < count; i--) {
-          const x = at.x + rng.range(-3, 3);
-          const z = at.z + rng.range(-3, 3);
-          if (!free(x, z, 1.5)) continue;
-          rock(x, z, kind);
-          placed += 1;
-        }
-      }
-    for (let i = 0; i < groves; i++) {
-      const at = somewhere(region, (x, z) => free(x, z, 1));
-      if (at) grove(at.x, at.z, rng.range(5, 9), kinds, Math.round(perGrove * rng.range(0.7, 1.3)));
-    }
-  }
-  return { trees, rocks, scenery };
+  for (const thing of landmarks(FORMER_SPOTS)) heart.stand(thing);
+  const growths = (['highlands', 'pines', 'woods', 'meadows'] as const).map(
+    (id) => [id, regionInfo(id).heart!] as const,
+  );
+  for (const [id, growth] of growths) heart.hills(id, growth);
+  for (const id of HOME_REGIONS) heart.grow(id, regionInfo(id).heart!);
+  // The landmarks themselves may stand elsewhere now.
+  const { trees, rocks, scenery } = heart;
+  return { trees, rocks, scenery: scenery.slice(LANDMARK_LIST.length) };
 }

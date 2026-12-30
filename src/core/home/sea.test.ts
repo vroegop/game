@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { DOCK_COST, ISLET_IDS, isletInfo, QUEST_IDS, RAFT_COST, SEA_FISHING, type IsletId } from '../data';
+import {
+  BOATS,
+  DOCK_COST,
+  ISLE_IDS,
+  isleInfo,
+  ISLET_IDS,
+  isletInfo,
+  QUEST_IDS,
+  SEA_FISHING,
+  WORLD,
+  type BoatId,
+  type IsleId,
+  type IsletId,
+} from '../data';
 import { Emitter } from '../events';
 import { Game, newGame, type GameState } from '../game';
 import type { GameEvents } from '../gameEvents';
@@ -7,7 +20,8 @@ import { distance, headingTo, type Vec2 } from '../math';
 import { Rng } from '../rng';
 import { findPath } from '../rules/path';
 import { levelOf } from '../rules/skills';
-import { HOME_ISLAND, START } from './island';
+import { HOME_ISLAND, ISLE_LANDS, START } from './island';
+import { isleLayout, regionAt } from './layout';
 import {
   atDockEnd,
   DOCK,
@@ -18,15 +32,19 @@ import {
   isletLayout,
   isOnDock,
   JETTY,
-  MOORING,
+  mooringOf,
   onDock,
+  outerAt,
 } from './sea';
 
 const DT = 1 / 60;
+const MOORING = mooringOf('raft');
 function start(change: (state: GameState) => void = () => undefined) {
   const state = newGame();
   Object.assign(state.player.gear, { axe: 2, pick: 2 });
-  state.player.quests.done = QUEST_IDS.filter((id) => !['dock', 'sail', 'islets', 'seafish'].includes(id));
+  state.player.quests.done = QUEST_IDS.filter(
+    (id) => !['dock', 'sail', 'islets', 'seafish', 'sailboat', 'isles'].includes(id),
+  );
   state.player.quests.pinned = 'dock';
   Object.assign(state.player.stock, { hasChest: true, upgrades: { wood: 2 } });
   state.player.rod = true;
@@ -61,7 +79,7 @@ function start(change: (state: GameState) => void = () => undefined) {
     run(0.1);
     accept('board');
     run(1);
-    expect(home.raft.aboard).toBe(true);
+    expect(home.boat.aboard).toBe(true);
   };
   return { game, home, player: game.player, events, run, accept, steer, goAboard };
 }
@@ -69,7 +87,7 @@ const withRaft = (state: GameState) => {
   state.home.dock = {};
   state.player.quests.done.push('dock');
   state.player.quests.pinned = 'sail';
-  state.home.raft = true;
+  state.home.boat = { id: 'raft', ...MOORING };
 };
 const middle = (id: IsletId): Vec2 => ({ x: isletInfo(id).at[0], z: isletInfo(id).at[1] });
 
@@ -107,15 +125,15 @@ describe('the raft', () => {
   it('takes the player to an islet to mine it, and back', () => {
     const { home, player, run, accept, steer, goAboard } = start(withRaft);
     goAboard();
-    steer(middle('copper'), () => home.raft.landing !== null && !home.raft.landing.atDock);
+    steer(middle('copper'), () => home.boat.landing !== null && !home.boat.landing.atDock);
     accept('land');
     run(2.4);
-    expect(home.raft.aboard).toBe(false);
+    expect(home.boat.aboard).toBe(false);
     expect(isletAt(home.hero.position)).toBe('copper');
     expect(player.quests.isDone('sail')).toBe(true);
-    expect(home.plants.islets.copper.known).toBe(true);
+    expect(home.plants.outer.copper.known).toBe(true);
 
-    const rocks = () => home.plants.list.filter((p) => p.islet === 'copper' && p.type === 'rock');
+    const rocks = () => home.plants.list.filter((p) => p.outer === 'copper' && p.type === 'rock');
     const before = rocks().length;
     const rock = rocks()[3]!;
     home.hero.place({ x: rock.x + 1.9, z: rock.z });
@@ -126,14 +144,14 @@ describe('the raft', () => {
     expect(rocks().length).toBeLessThan(before);
     expect(player.stock.count('ore') + player.stock.count('stone')).toBeGreaterThan(0);
 
-    steer(home.raft.body.position, () => home.offer?.id === 'board', 20);
+    steer(home.boat.body.position, () => home.offer?.id === 'board', 20);
     accept('board');
     run(1);
-    steer(MOORING, () => home.raft.landing?.atDock === true);
+    steer(MOORING, () => home.boat.landing?.atDock === true);
     accept('land');
     run(1);
     expect(isOnDock(home.hero.position)).toBe(true);
-    expect(home.raft.body.position).toEqual({ x: MOORING.x, z: MOORING.z });
+    expect(home.boat.body.position).toEqual({ x: MOORING.x, z: MOORING.z });
   });
 
   it('never runs onto land or through the dock, and stays near the coast', () => {
@@ -146,12 +164,12 @@ describe('the raft', () => {
       home.input.heading = i < 14 ? -0.1 : rng.range(-3, 3);
       home.input.amount = 1;
       run(2, () => {
-        if (!home.raft.aboard) return;
-        const { x, z } = home.raft.body.position;
+        if (!home.boat.aboard) return;
+        const { x, z } = home.boat.body.position;
         expect(inlandAt(x, z)).toBeLessThan(-1.8);
         expect(inlandAt(x, z)).toBeGreaterThan(-54);
       });
-      if (!home.raft.aboard) {
+      if (!home.boat.aboard) {
         home.input.amount = 0;
         run(0.5);
         home.accept();
@@ -161,14 +179,129 @@ describe('the raft', () => {
     expect(warnings).toBeGreaterThan(0);
   });
 
-  it('is where the player left it, but waits at the dock when the game is opened again', () => {
-    const { game, home, steer, goAboard } = start(withRaft);
+  it('goes on at sea when the game is opened again', () => {
+    const { game, home, run, steer, goAboard } = start(withRaft);
     goAboard();
-    steer(middle('copper'), () => distance(home.raft.body.position, MOORING) > 20);
+    steer(middle('copper'), () => distance(home.boat.body.position, MOORING) > 20);
+    run(3);
+    const { x, z } = home.boat.body.position;
     const again = start((s) => void Object.assign(s, structuredClone(game.save())));
-    expect(again.home.raft).toMatchObject({ built: true, aboard: false });
-    expect(HOME_ISLAND.inland(again.home.hero.position.x, again.home.hero.position.z)).toBeGreaterThan(0);
-    again.goAboard();
+    again.home.play();
+    expect(again.home.boat).toMatchObject({ id: 'raft', aboard: true });
+    expect(distance(again.home.hero.position, { x, z })).toBeLessThan(0.1);
+    again.steer(MOORING, () => again.home.boat.landing?.atDock === true);
+    again.accept('land');
+    again.run(1);
+    expect(isOnDock(again.home.hero.position)).toBe(true);
+  });
+
+  it('comes back to the dock when the player calls it', () => {
+    const { home, run, accept } = start((s) => {
+      withRaft(s);
+      s.home.boat = { id: 'raft', x: MOORING.x - 30, z: MOORING.z + 25, heading: 0 };
+      s.home.outer = {};
+    });
+    expect(home.boat.atDock).toBe(false);
+    home.hero.place(JETTY);
+    run(0.1);
+    accept('fetch');
+    expect(home.boat.atDock).toBe(true);
+  });
+});
+
+describe('the sailboat', () => {
+  const withSailboat = (state: GameState) => {
+    withRaft(state);
+    state.home.boat = { id: 'sailboat', ...mooringOf('sailboat') };
+  };
+  const fire = (id: IsleId): Vec2 => ({ x: isleInfo(id).fire[0], z: isleInfo(id).fire[1] });
+
+  it('is built at the dock, and takes the place of the raft', () => {
+    const { home, player, events, run, accept } = start((s) => {
+      withRaft(s);
+      s.player.quests.done.push('sail');
+      s.player.quests.counts.iron = 1;
+      s.player.stock.chest = { ...BOATS.sailboat.cost };
+    });
+    const built: BoatId[] = [];
+    events.on('boatBuilt', ({ boat }) => built.push(boat));
+    home.hero.place(onDock(DOCK.length - 1));
+    run(0.1);
+    accept('boat');
+    expect(built).toEqual(['sailboat']);
+    expect(home.boat.id).toBe('sailboat');
+    expect(home.boat.next).toBeNull();
+    run(3);
+    expect(player.quests.isDone('sailboat')).toBe(true);
+  });
+
+  it.each(ISLE_IDS)('crosses the open sea to %s, where the player can walk and build', (id) => {
+    const { game, home, run, accept, steer, goAboard } = start(withSailboat);
+    goAboard();
+    // Straight to Frostfell the home island is in the way.
+    if (id === 'frost') {
+      steer({ x: -80, z: 110 }, () => home.hero.position.z > 70);
+      steer({ x: -240, z: -60 }, () => home.hero.position.x < -215);
+    }
+    steer(fire(id), () => home.boat.landing !== null && outerAt(home.boat.landing.at) === id, 200);
+    accept('land');
+    run(1);
+    expect(outerAt(home.hero.position)).toBe(id);
+    expect(home.plants.outer[id].known).toBe(true);
+    expect(regionAt(home.hero.position.x, home.hero.position.z)).toBe(id);
+    expect(findPath(home.ground, home.hero.position, home.freeSpot(fire(id)), 200_000)).not.toBeNull();
+    // Anywhere that is open will do, so look around the fire.
+    const spots = Array.from({ length: 60 }, (_, i) => ({
+      key: 'x',
+      x: fire(id).x + Math.sin(i) * (4 + i / 4),
+      z: fire(id).z + Math.cos(i) * (4 + i / 4),
+      turn: 0 as const,
+    }));
+    expect(spots.some((spot) => home.problemWith('floor', spot) === '')).toBe(true);
+
+    const again = start((s) => void Object.assign(s, structuredClone(game.save())));
+    again.home.play();
+    expect(outerAt(again.home.hero.position)).toBe(id);
+  });
+
+  it('is the only way there: the raft turns back long before', () => {
+    for (const id of ISLE_IDS) {
+      const [x, z] = isleInfo(id).at;
+      const others = [HOME_ISLAND, ...Object.values(ISLET_LANDS)];
+      const { left, right, top, bottom } = ISLE_LANDS[id].box;
+      let gap = Infinity;
+      for (let a = left; a <= right; a += 4)
+        for (let b = top; b <= bottom; b += 4)
+          if (ISLE_LANDS[id].inland(a, b) > 0)
+            gap = Math.min(gap, ...others.map((land) => -land.inland(a, b)));
+      expect(gap, `${id} at ${x}, ${z}`).toBeGreaterThan(BOATS.raft.reach * 2);
+    }
+  });
+
+  it('turns around at the edge of the map', () => {
+    const { home, events, run } = start((s) => {
+      withSailboat(s);
+      s.home.boat = { id: 'sailboat', x: -330, z: 0, heading: 0 };
+      s.home.hero = { x: -330, z: 0, aboard: true };
+    });
+    home.play();
+    let warned = false;
+    events.on('seaTooWide', ({ boat }) => (warned ||= boat === 'sailboat'));
+    home.input.heading = -Math.PI / 2;
+    home.input.amount = 1;
+    run(20);
+    expect(warned).toBe(true);
+    expect(home.hero.position.x).toBeGreaterThan(WORLD.x + 10);
+  });
+});
+
+describe('the far islands', () => {
+  it.each(ISLE_IDS)('%s has trees and rocks of its own, on dry land', (id) => {
+    const { trees, rocks } = isleLayout(id);
+    expect(isleLayout(id).trees).toEqual(trees);
+    expect(trees.length).toBeGreaterThan(80);
+    expect(rocks.filter((rock) => rock.kind === 'ore' || rock.kind === 'iron').length).toBeGreaterThan(8);
+    for (const { x, z } of [...trees, ...rocks]) expect(ISLE_LANDS[id].inland(x, z)).toBeGreaterThan(2);
   });
 });
 
@@ -180,19 +313,19 @@ describe('fishing at sea', () => {
   it('needs a skilled fisher, and goes on until the player sails away', () => {
     const beginner = start(withRaft);
     beginner.goAboard();
-    beginner.steer(middle('copper'), () => distance(beginner.home.raft.body.position, MOORING) > 12);
+    beginner.steer(middle('copper'), () => distance(beginner.home.boat.body.position, MOORING) > 12);
     beginner.run(3);
     expect(beginner.home.offer).toMatchObject({ id: 'cast', ready: false });
 
     const { home, player, run, accept, steer, goAboard } = start(master);
     goAboard();
-    steer(middle('copper'), () => distance(home.raft.body.position, MOORING) > 12);
+    steer(middle('copper'), () => distance(home.boat.body.position, MOORING) > 12);
     run(3);
     accept('cast');
     run(60, () => home.offer?.id === 'pull' && home.offer.ready && home.accept());
     expect(player.stock.count('fish')).toBeGreaterThanOrEqual(SEA_FISHING.catch * 3);
     expect(player.quests.isDone('seafish')).toBe(true);
-    steer(middle('copper'), () => home.raft.speed > 5);
+    steer(middle('copper'), () => home.boat.speed > 5);
     expect(home.fishing.phase).toBeNull();
   });
   it('works from the end of the dock too', () => {
@@ -219,7 +352,7 @@ describe('islets', () => {
 
   it('get new rocks after a night, once they are empty', () => {
     const { game, home } = start(withRaft);
-    const rocksOn = (id: IsletId) => home.plants.list.filter((p) => p.islet === id && p.type === 'rock');
+    const rocksOn = (id: IsletId) => home.plants.list.filter((p) => p.outer === id && p.type === 'rock');
     const [first, ...others] = rocksOn('iron');
     for (const rock of others) home.plants.remove(rock);
     expect(home.highTide()).toEqual([]);
@@ -229,17 +362,19 @@ describe('islets', () => {
     expect(rocksOn('iron')).toHaveLength(others.length + 1);
 
     const again = start((s) => Object.assign(s, saved));
-    expect(again.home.plants.list.some((p) => p.islet === 'iron' && p.type === 'rock')).toBe(false);
+    expect(again.home.plants.list.some((p) => p.outer === 'iron' && p.type === 'rock')).toBe(false);
     expect(again.home.highTide()).toEqual(['iron']);
   });
 
   it('are no place to build', () => {
     const { home } = start(withRaft);
-    expect(home.problemWith('floor', { key: 'x', ...middle('pine'), turn: 0 })).toContain('Build at home');
+    expect(home.problemWith('floor', { key: 'x', ...middle('pine'), turn: 0 })).toContain(
+      'Build on larger land',
+    );
   });
 
   it('are paid for with goods that fit in the first storage', () => {
-    expect(Math.max(...Object.values(RAFT_COST))).toBeLessThanOrEqual(20);
+    expect(Math.max(...Object.values(BOATS.raft.cost))).toBeLessThanOrEqual(20);
     expect(Object.keys(DOCK_COST)).toHaveLength(3);
   });
 });

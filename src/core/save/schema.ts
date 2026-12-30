@@ -2,17 +2,19 @@ import * as z from 'zod/mini';
 import {
   DUTY_IDS,
   GOOD_IDS,
-  ISLET_IDS,
+  BOAT_IDS,
   LANDMARK_IDS,
+  OUTER_IDS,
   PIECE_IDS,
   QUEST_IDS,
   REGION_IDS,
   SKILL_IDS,
+  TREE_KINDS,
   type DutyId,
   type GoodId,
   type Goods,
-  type IsletId,
   type LandmarkId,
+  type OuterId,
   type QuestId,
   type RegionId,
   type Tier,
@@ -25,17 +27,17 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 12;
+export const SAVE_VERSION = 13;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
-const place = z.number().check(z.gte(-300), z.lte(300));
+const place = z.number().check(z.gte(-900), z.lte(900));
 const tier = z.int().check(z.gte(0), z.lte(3)) as unknown as z.ZodMiniType<Tier>;
 const good = z.enum(GOOD_IDS as [GoodId, ...GoodId[]]);
 const goods = z.partialRecord(good, count) as z.ZodMiniType<Goods>;
 const duty = z.enum(DUTY_IDS as [DutyId, ...DutyId[]]);
 const quest = z.enum(QUEST_IDS as [QuestId, ...QuestId[]]);
-const treeKind = z.enum(['pine', 'pineTall', 'round', 'block', 'cone', 'autumnRound', 'autumnBlock']);
+const treeKind = z.enum(TREE_KINDS);
 
 const settings = z.object({
   music: z.boolean(),
@@ -64,17 +66,18 @@ const player = z.object({
   }),
 });
 
-const islet = z.object({ round: count, known: z.boolean(), felled: z.array(count), mined: z.array(count) });
+const outer = z.object({ round: count, known: z.boolean(), felled: z.array(count), mined: z.array(count) });
 const home = z.object({
   felled: z.array(count),
   mined: z.array(count),
   planted: z.array(
     z.object({ x: place, z: place, kind: treeKind, size: amount, turn: z.number(), left: amount }),
   ),
-  islets: z.partialRecord(z.enum(ISLET_IDS as [IsletId, ...IsletId[]]), islet),
+  outer: z.partialRecord(z.enum(OUTER_IDS as [OuterId, ...OuterId[]]), outer),
   gate: goods,
   dock: goods,
-  raft: z.boolean(),
+  boat: z.nullable(z.object({ id: z.enum(BOAT_IDS), x: place, z: place, heading: z.number() })),
+  hero: z.nullable(z.object({ x: place, z: place, aboard: z.boolean() })),
   pieces: z.array(
     z.object({
       id: z.enum(PIECE_IDS),
@@ -162,6 +165,10 @@ export const migrations: Migrations = {
   }),
   11: forGames((save) => {
     ruins(save as unknown as SaveV11);
+    return save;
+  }),
+  12: forGames((save) => {
+    oneWorld(save as unknown as SaveV12);
     return save;
   }),
 };
@@ -358,4 +365,36 @@ interface SaveV11 {
 function ruins({ player, home }: SaveV11): void {
   home.repairs = {};
   for (const id of home.map.found) player.quests.counts[`found:${id}`] = 1;
+}
+
+/** Until version 12 the map showed one island and four islets, and the only boat was a raft. */
+interface SaveV12 {
+  home: {
+    raft?: boolean;
+    islets?: object;
+    boat?: object | null;
+    hero?: null;
+    outer?: object;
+    map: { seen: string };
+  };
+}
+function oneWorld({ home }: SaveV12): void {
+  home.boat = home.raft ? { id: 'raft', x: -40.52, z: 29.85, heading: -0.274 } : null;
+  home.hero = null;
+  home.outer = home.islets ?? {};
+  delete home.raft;
+  delete home.islets;
+  home.map.seen = onLargerMap(home.map.seen);
+}
+/** The old map had 50 by 50 squares. The new one has 110 by 110 of the same size, and starts further out. */
+function onLargerMap(seen: string): string {
+  if (!seen) return '';
+  const [before, now, right, down] = [50, 110, 30, 26];
+  const digits = new Uint8Array(now ** 2 / 4);
+  for (let i = 0; i < before ** 2; i++) {
+    if (!((parseInt(seen[i >> 2] ?? '0', 16) >> (i & 3)) & 1)) continue;
+    const at = (Math.floor(i / before) + down) * now + (i % before) + right;
+    digits[at >> 2]! |= 1 << (at & 3);
+  }
+  return Array.from(digits, (digit) => digit.toString(16)).join('');
 }

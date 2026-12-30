@@ -11,6 +11,7 @@ export const HOME_FOV = 25;
 /** The camera looks from the south-east, so "up" on the screen is north-west. */
 export const HOME_YAW = Math.PI / 4;
 const DUSK = 0.61;
+const FAR_FROM_HOME = 40;
 
 /** The camera from above, the time of day, and the one real lamp. */
 export class HomeCamera implements View, GroundPointer {
@@ -55,10 +56,13 @@ export class HomeCamera implements View, GroundPointer {
   update(): void {
     const { view, goal, stage } = this;
     const title = !stage.game.home.playing;
-    if (this.wasTitle && !title) this.swoop = 1.8;
+    const starts = this.wasTitle && !title;
+    if (starts) this.swoop = 1.8;
     this.wasTitle = title;
     this.swoop -= frame.delta;
     this.aim();
+    // Who left the game far from home goes on there, without a flight over the sea.
+    if (starts && distance(view, goal) > FAR_FROM_HOME) Object.assign(view, { x: goal.x, z: goal.z });
     const k = smooth(this.swoop > 0 ? 2.6 : 6);
     for (const key of Object.keys(view) as (keyof typeof view)[]) view[key] += (goal[key] - view[key]) * k;
     const { camera } = stage;
@@ -96,7 +100,8 @@ export class HomeCamera implements View, GroundPointer {
       goal.tilt = 0.82;
       // Closer while the hero sleeps.
       // On the water there is more to look out for.
-      const far = stage.game.home.raft.aboard ? 66 : 53;
+      const { boat } = stage.game.home;
+      const far = !boat.aboard ? 53 : boat.id === 'raft' ? 66 : 78;
       goal.far = (now === 'bed' ? 34 : now ? 42 : far) * wide;
       goal.up = 0.6;
       goal.ahead = 0;

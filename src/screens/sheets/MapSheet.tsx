@@ -1,13 +1,14 @@
-import { type CSSProperties, useEffect, useRef } from 'react';
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import { useLive } from '../../app/live';
 import { useGame } from '../../app/store';
 import {
-  ISLET_IDS,
+  isIslet,
+  isleInfo,
   isletInfo,
   LANDMARK_IDS,
   LANDMARKS,
+  OUTER_IDS,
   questInfo,
-  REGION_IDS,
   REGIONS,
 } from '../../core/data';
 import type { Explorer } from '../../core/home/explore';
@@ -16,8 +17,19 @@ import { PLAYER } from '../../core/home/home';
 import { CAMP } from '../../core/home/island';
 import { LANDMARK_SPOTS } from '../../core/home/layout';
 import type { Vec2 } from '../../core/math';
-import { chartView, type ChartView, drawChart, drawFog, headingOnChart, onChart } from '../../render/chart';
+import {
+  type ChartView,
+  closeView,
+  drawChart,
+  drawFog,
+  fogOver,
+  headingOnChart,
+  onChart,
+  regionLabels,
+  wholeView,
+} from '../../render/chart';
 import { calm } from '../../render/engine/frame';
+import { Button } from '../../ui/Button';
 import { Icon } from '../../ui/Icon';
 import { Picture } from '../../ui/Picture';
 import { Sheet } from '../../ui/Sheet';
@@ -33,62 +45,85 @@ const FOG_CLEARS = 1100;
 /** How clear every square of a map was when the player last looked at it. */
 const looked = new WeakMap<Explorer, Float32Array>();
 
-/** The world as far as the player has seen it. */
+/** From this size on, the names and signs get smaller. */
+const WIDE = 130;
+/** Signs of places beyond the map stay on its edge. */
+const EDGE = 0.045;
+
+/** The world as far as the player has seen it: one map, that grows with what they explore. */
 export function MapSheet({ leaving, onClose }: SheetProps) {
   const { home, player } = useGame((s) => s.game);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const { found, regions } = useLive((g) => g.home.explorer);
+  const { explorer } = home;
+  const { found } = explorer;
+  const version = useLive((g) => g.home.explorer.version);
+  const [close, setClose] = useState(false);
+  const whole = useMemo(() => ({ version, view: wholeView(explorer) }), [explorer, version]).view;
+  const labels = useMemo(() => ({ version, list: regionLabels(explorer) }), [explorer, version]).list;
+  // Someone who looks closer sees the ground around the place where they opened the map.
+  const around = useMemo(() => closeView(home.hero.position), [home]);
+  const view = close ? around : whole;
   const world = useLive((g) => `${g.home.plants.version} ${g.home.pieces.version} ${g.home.dock.open}`);
   useEffect(() => {
-    if (canvas.current) drawChart(canvas.current, home);
-  }, [home, world]);
-  const view = chartView(home);
-  const fog = useFog(home.explorer, view);
+    if (canvas.current) drawChart(canvas.current, home, view);
+  }, [home, world, view]);
+  const fog = useFog(explorer, view);
 
   const at = (p: Vec2): CSSProperties => {
     const { left, top } = onChart(p, view);
     return { left: `${left * 100}%`, top: `${top * 100}%` };
   };
+  /** Shows the way to a place that lies beyond the map. */
+  const towards = (p: Vec2): CSSProperties => {
+    const { left, top } = onChart(p, view);
+    const k = Math.max(1, Math.abs(left - 0.5) / (0.5 - EDGE), Math.abs(top - 0.5) / (0.5 - EDGE));
+    return { left: `${50 + ((left - 0.5) / k) * 100}%`, top: `${50 + ((top - 0.5) / k) * 100}%` };
+  };
   const { repairs } = home;
-  const { hero, helpers, guide, pieces, raft, plants } = home;
+  const { hero, helpers, guide, pieces, boat, plants } = home;
   const bed = pieces.bedOf(PLAYER);
   const { pinned } = player.quests;
   const target = guide.landmark();
   // The next landmark already has a sign of its own.
   const goal = target && target.type !== 'place' ? placeOf(target) : null;
   return (
-    <Sheet title={raft.built ? 'The sea around you' : 'Homestead Isle'} leaving={leaving} onClose={onClose}>
-      <div className={`map ${raft.built ? 'map--wide' : ''}`}>
-        <canvas ref={canvas} width={PIXELS} height={PIXELS} aria-label="Map of the island" role="img" />
+    <Sheet title="Your world" leaving={leaving} onClose={onClose}>
+      <div className={`map ${view.half > WIDE ? 'map--wide' : ''}`}>
+        <canvas ref={canvas} width={PIXELS} height={PIXELS} aria-label="Map of the world" role="img" />
         <canvas ref={fog} className="map__fog" width={FOG_PIXELS} height={FOG_PIXELS} aria-hidden />
-        {REGION_IDS.filter((id) => regions.includes(id)).map((id) => {
-          const [x, z] = REGIONS[id].label;
+        {labels.map(([id, middle]) => (
+          <span key={id} className="map__region" style={at(middle)}>
+            {REGIONS[id].name}
+          </span>
+        ))}
+        {OUTER_IDS.map((id) => {
+          const { known } = plants.outer[id];
+          if (isIslet(id) && known) {
+            const { name, at: middle, radius } = isletInfo(id);
+            // A name stands above its islet: up on the map is -x and -z.
+            const above = radius * 0.95;
+            return (
+              <span
+                key={id}
+                className="map__region"
+                style={at({ x: middle[0] - above, z: middle[1] - above })}
+              >
+                {name}
+              </span>
+            );
+          }
+          // Land that the boat can reach, and that nobody has set foot on.
+          if (known || !boat.reaches(id)) return null;
+          const [x, z] = (isIslet(id) ? isletInfo(id) : isleInfo(id)).at;
           return (
-            <span key={id} className="map__region" style={at({ x, z })}>
-              {REGIONS[id].name}
+            <span key={id} className="map__sign map__sign--unknown map__sign--sea" style={towards({ x, z })}>
+              <b>?</b>
             </span>
           );
         })}
-        {raft.built &&
-          ISLET_IDS.map((id) => {
-            const { name, at: middle, radius } = isletInfo(id);
-            const [x, z] = middle;
-            const isKnown = plants.islets[id].known;
-            // A name stands above its islet: up on the map is -x and -z.
-            const above = radius * 0.95;
-            return isKnown ? (
-              <span key={id} className="map__region" style={at({ x: x - above, z: z - above })}>
-                {name}
-              </span>
-            ) : (
-              <span key={id} className="map__sign map__sign--unknown" style={at({ x, z })}>
-                <b>?</b>
-              </span>
-            );
-          })}
-        {raft.built && !raft.aboard && (
-          <span className="map__sign" style={at(raft.body.position)}>
-            <Picture id="raft" label="Your raft" />
+        {boat.id && !boat.aboard && (
+          <span className="map__sign" style={towards(boat.body.position)}>
+            <Picture id={boat.id} label="Your boat" />
           </span>
         )}
         {LANDMARK_IDS.map((id) => {
@@ -98,7 +133,7 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
             <span
               key={id}
               className={`map__sign ${isFound ? '' : 'map__sign--unknown'} ${isFound && !repairs.isDone(id) ? 'map__sign--ruin' : ''} ${next ? 'map__sign--goal' : ''}`}
-              style={at(LANDMARK_SPOTS[id])}
+              style={towards(LANDMARK_SPOTS[id])}
             >
               {isFound ? <Picture id={id} label={LANDMARKS[id].name} /> : <b>?</b>}
               {isFound && !repairs.isDone(id) && (
@@ -109,14 +144,14 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
             </span>
           );
         })}
-        <span className="map__sign" style={at(bed ?? CAMP)}>
+        <span className="map__sign" style={towards(bed ?? CAMP)}>
           <Picture id={bed ? 'house' : 'bed'} label={bed ? 'Your house' : 'Your camp'} />
         </span>
         {helpers.map((helper) => (
           <i key={helper.name} className="map__helper" style={at(helper.body.position)} title={helper.name} />
         ))}
         {goal && (
-          <span className="map__sign map__sign--goal" style={at(goal)}>
+          <span className="map__sign map__sign--goal" style={towards(goal)}>
             <Picture id={questInfo(pinned).icon} label="Your quest" />
           </span>
         )}
@@ -127,9 +162,12 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
           <Icon name="here" />
         </span>
       </div>
+      <Button look="plum" className="map__look" onClick={() => setClose(!close)}>
+        {close ? 'See the whole map' : 'Look closer'}
+      </Button>
       <p className="note map__note">
         {found.length < LANDMARK_IDS.length
-          ? `${found.length} of ${LANDMARK_IDS.length} landmarks found. Walk to see more.`
+          ? `${found.length} of ${LANDMARK_IDS.length} landmarks found. The map grows as you explore.`
           : repairs.done < LANDMARK_IDS.length
             ? `${repairs.done} of ${LANDMARK_IDS.length} landmarks repaired. A hammer marks a ruin.`
             : 'You brought every landmark back to life.'}
@@ -142,6 +180,7 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
 function useFog(explorer: Explorer, view: ChartView) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const version = useLive((g) => g.home.explorer.version);
+  const from = useMemo(() => fogOver(view), [view]);
   useEffect(() => {
     const element = canvas.current;
     if (!element) return;
@@ -153,11 +192,11 @@ function useFog(explorer: Explorer, view: ChartView) {
     const draw = (time: number) => {
       const k = calm ? 1 : Math.max(0, Math.min(1, (time - start) / FOG_CLEARS));
       for (let i = 0; i < now.length; i++) now[i] = before[i]! + (explorer.seen[i]! - before[i]!) * k;
-      drawFog(element, now, view);
+      drawFog(element, now, view, from);
       if (k < 1) frame = requestAnimationFrame(draw);
     };
     draw(performance.now());
     return () => cancelAnimationFrame(frame);
-  }, [explorer, version, view]);
+  }, [explorer, version, view, from]);
   return canvas;
 }

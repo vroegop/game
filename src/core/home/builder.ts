@@ -4,7 +4,7 @@ import { follow, snap, swing, type Spot } from '../rules/grid';
 import { PLAYER, type HomeSim } from './home';
 import type { Piece } from './pieces';
 
-/** How far from the middle of the island the ghost can go. */
+/** How far the ghost can go from the player, to each side. */
 const FIELD = 27;
 /** Building one of these ends build mode, because there is something to do with it now. */
 const STATIONS: readonly PieceId[] = ['chest', 'furnace', 'anvil', 'bed'];
@@ -83,8 +83,9 @@ export class Builder {
 
   /** Drag anywhere: the piece moves along with the finger, wherever the finger is. */
   drag(dx: number, dz: number): void {
-    this.loose.x = clamp(this.loose.x + dx, -FIELD, FIELD);
-    this.loose.z = clamp(this.loose.z + dz, -FIELD, FIELD);
+    const { x, z } = this.home.hero.position;
+    this.loose.x = clamp(this.loose.x + dx, x - FIELD, x + FIELD);
+    this.loose.z = clamp(this.loose.z + dz, z - FIELD, z + FIELD);
     this.aim();
   }
   tap(at: Vec2): void {

@@ -220,12 +220,16 @@ export const seeThrough = (parts: readonly Part[]): Part[] =>
     return [geometry, material] as const;
   });
 
-/** The same model with other grass: everything green takes this color, and keeps its light and dark. */
-export const regrass = (parts: readonly Part[], grass: string): Part[] =>
+/**
+ * The same model with other grass: everything green takes this color, and keeps its light and dark.
+ * `light` is how bright the darkest green gets.
+ */
+export const regrass = (parts: readonly Part[], grass: string, light = 0.62): Part[] =>
   parts.map(([geometry, source]) => {
     const material = copyMaterial(source);
     const color = new Color(grass);
-    material.onBeforeCompile = (shader) => {
+    material.onBeforeCompile = (shader, renderer) => {
+      source.onBeforeCompile(shader, renderer);
       shader.uniforms.uGrass = { value: color };
       shader.fragmentShader =
         'uniform vec3 uGrass;\n' +
@@ -233,9 +237,9 @@ export const regrass = (parts: readonly Part[], grass: string): Part[] =>
           '#include <map_fragment>',
           `#include <map_fragment>
           float green = smoothstep(.04, .14, diffuseColor.g - max(diffuseColor.r, diffuseColor.b));
-          diffuseColor.rgb = mix(diffuseColor.rgb, uGrass * (.62 + diffuseColor.g * .8), green);`,
+          diffuseColor.rgb = mix(diffuseColor.rgb, uGrass * (${light.toFixed(2)} + diffuseColor.g * .8), green);`,
         );
     };
-    material.customProgramCacheKey = () => 'regrass';
+    material.customProgramCacheKey = () => `regrass${light}${source.customProgramCacheKey()}`;
     return [geometry, material] as const;
   });

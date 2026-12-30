@@ -1,5 +1,5 @@
 import { GATE, type RegionId } from '../../core/data';
-import { HOME_ISLAND, HOME_RIVER, onLand, SEAT } from '../../core/home/island';
+import { HOME_ISLAND, HOME_RIVER, onLand, SEAT, SETTLED } from '../../core/home/island';
 import { FIRES, footprint, regionAt } from '../../core/home/layout';
 import { FORD_LENGTH } from '../../core/home/river';
 import { distance } from '../../core/math';
@@ -22,6 +22,9 @@ interface Sprig extends Round {
   slot: number;
 }
 
+/** Regions where nothing green grows on the hills. */
+const BARE: readonly RegionId[] = ['golden', 'frost'];
+
 /** Grass, flowers, the fires and the boat: everything that is only there to look nice. */
 export function decor(stage: Stage): View {
   const { models, root } = stage;
@@ -33,14 +36,16 @@ export function decor(stage: Stage): View {
     !rocky.around({ x, z }, 0.2).length &&
     FIRES.every((fire) => Math.hypot(x - fire.x, z - fire.z) > 1.6) &&
     Math.hypot(x - GATE.x, z - GATE.z) > 2;
-  const reach = HOME_ISLAND.radius * 1.15;
-  const spots = (count: number, smallest: number, largest: number, share?: Share): Spot[] => {
+  /** `perPatch` is how many there are in a square of 100 by 100 paces where they grow best. */
+  const spots = (perPatch: number, smallest: number, largest: number, share: Share): Spot[] => {
     const list: Spot[] = [];
-    for (let i = 0; i < count * 6 && list.length < count; i++) {
-      const x = HOME_ISLAND.x + rng.range(-reach, reach);
-      const z = HOME_ISLAND.z + rng.range(-reach, reach);
-      if (share && !rng.chance(share[regionAt(x, z)] ?? 0)) continue;
-      if (isOpen(x, z)) list.push([x, 0, z, rng.range(0, Math.PI * 2), rng.range(smallest, largest)]);
+    for (const { box } of SETTLED) {
+      const tries = (perPatch * (box.right - box.left) * (box.bottom - box.top)) / 1e4;
+      for (let i = 0; i < tries; i++) {
+        const [x, z] = [rng.range(box.left, box.right), rng.range(box.top, box.bottom)];
+        if (rng.chance(share[regionAt(x, z)] ?? 0) && isOpen(x, z))
+          list.push([x, 0, z, rng.range(0, Math.PI * 2), rng.range(smallest, largest)]);
+      }
     }
     return list;
   };
@@ -83,7 +88,7 @@ export function decor(stage: Stage): View {
   /** On top of the hills, so they belong to the land around them. */
   const heights = (perHill: number, smallest: number, largest: number): Spot[] =>
     plants.scenery
-      .filter((thing) => thing.id.startsWith('hill'))
+      .filter((thing) => thing.id.startsWith('hill') && !BARE.includes(regionAt(thing.x, thing.z)))
       .flatMap((hill) =>
         footprint(hill)
           .slice(0, 3)
@@ -101,25 +106,75 @@ export function decor(stage: Stage): View {
             }),
           ),
       );
-  scatter(models.parts('grass'), [...spots(2700, 0.55, 1.05), ...heights(2, 0.6, 1)]);
+  scatter(models.parts('grass'), [
+    ...spots(780, 0.55, 1.05, {
+      vale: 1,
+      pines: 1,
+      meadows: 1,
+      woods: 1,
+      highlands: 1,
+      blossom: 1,
+      golden: 0.16,
+    }),
+    ...heights(2, 0.6, 1),
+  ]);
   scatter(models.parts('grassTall'), [
-    ...spots(850, 0.45, 0.8, { vale: 0.7, meadows: 1, pines: 0.5, woods: 0.5, highlands: 0.3 }),
+    ...spots(410, 0.45, 0.8, {
+      vale: 0.7,
+      meadows: 1,
+      pines: 0.5,
+      woods: 0.5,
+      highlands: 0.3,
+      blossom: 0.6,
+      golden: 0.4,
+    }),
     ...banks(230, 0.5, 0.5, 0.95),
   ]);
-  scatter(models.parts('bush'), [...spots(230, 1, 1.7), ...heights(1, 0.9, 1.6)], true);
+  scatter(
+    models.parts('bush'),
+    [
+      ...spots(66, 1, 1.7, {
+        vale: 1,
+        pines: 1,
+        meadows: 1,
+        woods: 1,
+        highlands: 1,
+        blossom: 1,
+        golden: 0.5,
+      }),
+      ...heights(1, 0.9, 1.6),
+    ],
+    true,
+  );
   scatter(
     models.parts('pebble'),
     [
-      ...spots(330, 0.4, 0.9, { highlands: 1, pines: 0.3, vale: 0.3, meadows: 0.2, woods: 0.3 }),
+      ...spots(170, 0.4, 0.9, {
+        highlands: 1,
+        pines: 0.3,
+        vale: 0.3,
+        meadows: 0.2,
+        woods: 0.3,
+        golden: 0.7,
+        frost: 0.8,
+        blossom: 0.2,
+      }),
       ...banks(190, 0.35, 0.3, 0.75),
     ],
     true,
   );
-  scatter(toadstool(), spots(260, 0.7, 1.3, { pines: 0.7, woods: 1, vale: 0.4 }));
+  scatter(toadstool(), spots(120, 0.7, 1.3, { pines: 0.7, woods: 1, vale: 0.4, blossom: 0.4 }));
   // Flowers grow in patches.
   for (const petal of palette.petals) {
     const list: Spot[] = [];
-    const patches = spots(62, 1, 1, { meadows: 1, vale: 0.5, highlands: 0.12, pines: 0.12, woods: 0.1 });
+    const patches = spots(34, 1, 1, {
+      meadows: 1,
+      blossom: 1,
+      vale: 0.5,
+      highlands: 0.12,
+      pines: 0.12,
+      woods: 0.1,
+    });
     for (const [x, , z] of patches)
       for (let i = 0; i < 7; i++) {
         const [angle, d] = [rng.range(0, Math.PI * 2), rng.range(0, 1.6)];
@@ -163,9 +218,18 @@ export function decor(stage: Stage): View {
         const velocity = [random(-0.3, 0.3), random(1, 2.2), random(-0.3, 0.3)] as const;
         stage.sparks.add(at, palette.embers, { velocity, size: 0.15, life: 1.5, wander: 0.4 });
       }
+      const { x, z } = hero;
+      const region = regionAt(x, z);
+      // Snow and petals drift down where they belong.
+      const falling =
+        region === 'frost' ? palette.snowflake : region === 'blossom' ? palette.fallingPetal : null;
+      if (falling && now(region === 'frost' ? 26 : 9)) {
+        const at = { x: x + random(-11, 11), y: random(5, 8), z: z + random(-11, 11) };
+        const velocity = [random(0.2, 0.9), random(-1.7, -1.1), random(-0.2, 0.4)] as const;
+        stage.sparks.add(at, falling, { velocity, size: 0.2, life: 5, wander: 0.8 });
+      }
       // Pollen by day, fireflies when it gets dark.
-      if (now(5)) {
-        const { x, z } = hero;
+      if (now(5) && region !== 'frost') {
         const at = { x: x + random(-9, 9), y: random(0.4, 2.6), z: z + random(-9, 9) };
         const life = random(3, 6);
         if (stage.glow > 0.6) stage.sparks.add(at, palette.firefly, { size: 0.34, life, wander: 0.9 });

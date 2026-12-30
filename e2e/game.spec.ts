@@ -171,6 +171,20 @@ test('shows what a helper does, and lets the player choose what comes first', as
   await expect(fern.getByRole('status')).toHaveText('Looks for loose stones by the water');
 });
 
+test('goes on at sea where the player left, and finds the whole world on one map', async ({ page }) => {
+  await start(page, ({ player, home }) => {
+    player.quests.done = ['flint', 'tree', 'pick', 'stone', 'chest', 'room', 'bed', 'sleep'];
+    home.dock = {};
+    home.boat = { id: 'sailboat', x: -95, z: 35, heading: 0 };
+    home.hero = { x: -95, z: 35, aboard: true };
+  });
+  expect(await ask(page, (g) => g.home.boat.aboard)).toBe(true);
+  await page.getByRole('button', { name: 'Map' }).tap();
+  await expect(page.getByRole('img', { name: 'Map of the world' })).toBeVisible();
+  await page.getByRole('button', { name: 'Look closer' }).tap();
+  await expect(page.getByRole('button', { name: 'See the whole map' })).toBeVisible();
+});
+
 test('repairs a ruin with the button and what is in the chest', async ({ page }) => {
   await start(page, ({ player, home }) => {
     player.gear = { axe: 1, pick: 1, sword: 0, armor: 0 };

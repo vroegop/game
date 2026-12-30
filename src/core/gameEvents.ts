@@ -1,4 +1,5 @@
 import type {
+  BoatId,
   GearId,
   DutyId,
   GoodId,
@@ -8,6 +9,7 @@ import type {
   LooseId,
   MealId,
   OreId,
+  OuterId,
   RegionId,
   RepairMove,
   SkillId,
@@ -120,12 +122,14 @@ export interface GameEvents {
   // The sea
   dockFed: { delivered: number };
   dockBuilt: undefined;
-  raftBuilt: undefined;
+  boatBuilt: { boat: BoatId };
+  /** It was left on another shore, and lies at the dock again. */
+  boatFetched: undefined;
   boarded: undefined;
   landed: { at: Vec2 };
-  isletReached: { id: IsletId; isNew: boolean };
-  /** The raft is as far from the coast as it can go. */
-  seaTooWide: undefined;
+  outerReached: { id: OuterId; isNew: boolean };
+  /** The boat is as far out as it can go. */
+  seaTooWide: { boat: BoatId };
 
   // Building
   ghostMoved: undefined;
