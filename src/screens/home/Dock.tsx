@@ -8,9 +8,11 @@ import { StationMenu } from './StationMenu';
 
 /** The buttons in reach of the thumb: what you can do here, and building. */
 export function Dock() {
+  const openSheet = useGame((s) => s.openSheet);
   const { home } = useGame((s) => s.game);
   const offer = useLive(() => home.offer);
-  const aboard = useLive(() => home.boat.aboard);
+  const atBoat = useLive(() => home.atBoat);
+  const damaged = useLive(() => home.boat.damaged);
   const buildNow = useLive(() => home.guide.next().step?.do === 'build');
   return (
     <div className="dock">
@@ -29,7 +31,13 @@ export function Dock() {
           {(offer.cost ?? offer.gems) && <Cost goods={offer.cost ?? {}} gems={offer.gems ?? 0} />}
         </Button>
       )}
-      {!aboard && (
+      {atBoat && !buildNow ? (
+        <Button look="plum" cue="open" className="build" onClick={() => openSheet('ship')}>
+          <Picture id={home.boat.id ?? 'dock'} />
+          Ship
+          {damaged && <i className="dot" />}
+        </Button>
+      ) : (
         <Button
           look={buildNow ? 'gold' : 'plum'}
           cue="open"

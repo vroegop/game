@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOOST_IDS, FOES, type Tier } from '../data';
+import { BOOST_IDS, CARRY, FOES, type Tier } from '../data';
 import { Rng } from '../rng';
 import {
   feedFurnace,
@@ -17,14 +17,48 @@ import { Stock } from './stock';
 import { windupAt, kept, isBossWave, newWave, offerBoosts } from './waves';
 
 describe('Stock', () => {
-  it('holds 10 of everything, and one full kind never blocks another', () => {
+  it('has one limit for everything in the backpack, and small things weigh nothing', () => {
     const stock = new Stock();
-    for (let i = 0; i < 12; i++) stock.pick('wood');
-    expect(stock.count('wood')).toBe(10);
-    expect(stock.isFull('wood')).toBe(true);
-    expect(stock.pick('stone')).toBe(true);
-    stock.use('stone');
-    expect(stock.missing({ wood: 12, stone: 1 })).toEqual({ wood: 2, stone: 1 });
+    for (let i = 0; i < 15; i++) stock.pick('wood');
+    for (let i = 0; i < 15; i++) stock.pick('stone');
+    expect([stock.count('wood'), stock.count('stone')]).toEqual([15, CARRY.first - 15]);
+    expect([stock.packFull, stock.isFull('ore'), stock.pick('ore')]).toEqual([true, true, false]);
+    expect([stock.pick('string'), stock.pick('ember')]).toEqual([true, true]);
+    expect(stock.missing({ wood: 18, stone: 1 })).toEqual({ wood: 3 });
+  });
+
+  it('keeps the chests of every island apart, and a boat carries goods between them', () => {
+    const stock = new Stock({ hasChest: true, chest: { wood: 20, stone: 5 } });
+    stock.holdSize = 12;
+    stock.byBoat = true;
+    expect([stock.load('wood', 50), stock.inHold, stock.holdFree]).toEqual([12, 12, 0]);
+    expect(stock.count('wood')).toBe(20);
+
+    stock.land = 'golden';
+    expect([stock.count('wood'), stock.count('stone'), stock.hasChest]).toEqual([12, 0, false]);
+    stock.setChest('golden', true);
+    expect(stock.unload('wood', Infinity)).toBe(12);
+    expect(stock.stored('wood', 'golden')).toBe(12);
+    stock.land = 'home';
+    expect([stock.count('wood'), stock.everywhere('wood')]).toEqual([8, 20]);
+    expect(new Stock(stock.save()).everywhere('wood')).toBe(20);
+  });
+  it('leaves bait with the player, on every shore', () => {
+    const stock = new Stock({ hasChest: true, pack: { worm: 3 } });
+    stock.holdSize = 9;
+    expect([stock.stow(), stock.stowAboard(), stock.inPack]).toEqual([null, null, 0]);
+    stock.land = 'golden';
+    expect(stock.count('worm')).toBe(3);
+  });
+  it('pays with what is on board last, and moves the backpack there piece by piece', () => {
+    const stock = new Stock({ hasChest: true, pack: { wood: 3, string: 1 }, chest: { wood: 4 } });
+    stock.holdSize = 2;
+    stock.byBoat = true;
+    expect([stock.stowAboard(), stock.stowAboard(), stock.stowAboard()]).toEqual(['wood', 'wood', null]);
+    expect(stock.pay({ wood: 6 })).toBe(true);
+    expect([stock.pack.wood, stock.chest.wood, stock.hold.wood]).toEqual([0, 0, 1]);
+    stock.byBoat = false;
+    expect(stock.count('wood')).toBe(0);
   });
 
   it('counts backpack and chest together, and spends the backpack first', () => {

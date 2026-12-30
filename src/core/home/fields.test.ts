@@ -289,6 +289,15 @@ describe('the mill', () => {
     all.home.hero.place(all.home.freeSpot(at));
     return all;
   };
+  it('grinds a backpack full of wheat', () => {
+    const { home, player, run } = beside();
+    player.stock.pack.wheat = player.stock.carry;
+    run(0.1);
+    expect(home.offer).toMatchObject({ id: 'grind' });
+    home.accept();
+    run(4);
+    expect(player.stock.count('flour')).toBeGreaterThan(0);
+  });
   it('grinds wheat until it is gone', () => {
     const { home, run, player } = beside();
     run(0.2);
@@ -344,12 +353,20 @@ describe('the way to a harvest', () => {
     const now = start((s) => void (s.player.quests.pinned = 'soup'));
     expect(now.home.guide.next()).toMatchObject({ step: { do: 'farm' }, landmark: { type: 'piece' } });
     now.run(25);
-    expect(now.home.guide.next().step).toEqual({ do: 'grow' });
+    expect(now.home.guide.next().step).toEqual({ do: 'ripen' });
     Object.assign(now.player.stock.chest, { carrot: 3 });
     expect(now.home.guide.next()).toMatchObject({ step: { do: 'cook' }, landmark: { type: 'fire' } });
     Object.assign(now.player.stock.chest, { carrotsoup: 1 });
     expect(now.home.guide.next()).toMatchObject({ step: { do: 'eat' }, landmark: null });
     expect(player.gear.hoe).toBe(0);
+  });
+  it('goes past the chest first with a full backpack', () => {
+    const { home, player } = start((s) => {
+      s.player.quests.pinned = 'soup';
+      s.home.pieces.push({ id: 'chest', ...snap('thing', -3, 5, 0) });
+    });
+    player.stock.pack.wood = player.stock.carry;
+    expect(home.guide.next()).toMatchObject({ step: { do: 'stow' }, landmark: { type: 'piece' } });
   });
   it('says which level a crop takes, and what to choose', () => {
     const { home } = start((s) => void (s.player.quests.pinned = 'pumpkin'));

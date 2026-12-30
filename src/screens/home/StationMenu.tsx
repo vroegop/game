@@ -6,8 +6,8 @@ import {
   cropInfo,
   GOOD_IDS,
   GOODS,
+  isLight,
   isMeal,
-  isPart,
   pieceInfo,
   SMELT,
   type CropId,
@@ -210,14 +210,14 @@ function Rush() {
 /** First what the player can make room for, then what is full. */
 const firstLook = (stock: Stock, has: readonly GoodId[]): GoodId | null =>
   has.find((good) => stock.canUpgrade(good)) ??
-  has.find((good) => stock.isFull(good) && stock.nextUpgrade(good)) ??
+  has.find((good) => !stock.room(good) && stock.nextUpgrade(good)) ??
   has[0] ??
   null;
 
 /** A quick look at what is there, with the button for more room. The backpack has the rest. */
 function ChestMenu({ piece, leaving }: Props) {
   const stock = useLive((g) => g.player.stock);
-  const has = GOOD_IDS.filter((good) => stock.count(good) > 0 || stock.upgrades[good]);
+  const has = GOOD_IDS.filter((good) => stock.stored(good) > 0 || stock.upgrades[good]);
   const [picked, setPicked] = useState(() => firstLook(stock, has));
   const good = picked && has.includes(picked) ? picked : (has[0] ?? null);
   const top = good ? <About good={good} stock={stock} /> : <p>What you gather is kept here</p>;
@@ -227,7 +227,7 @@ function ChestMenu({ piece, leaving }: Props) {
         <QuickCard
           key={id}
           label={`${GOODS[id].name}, ${amount(stock, id)}`}
-          className={`quick-card--good ${stock.isFull(id) ? 'quick-card--full' : ''}`}
+          className={`quick-card--good ${stock.room(id) ? '' : 'quick-card--full'}`}
           pressed={id === good}
           onPick={() => {
             audio.play('tap');
@@ -236,10 +236,10 @@ function ChestMenu({ piece, leaving }: Props) {
           }}
         >
           <Picture id={id} />
-          <b>{stock.count(id)}</b>
-          {!isPart(id) && (
+          <b>{stock.stored(id)}</b>
+          {!isLight(id) && (
             <span className="bar">
-              <i style={{ width: `${(stock.count(id) / stock.limit(id)) * 100}%` }} />
+              <i style={{ width: `${(stock.stored(id) / stock.limit(id)) * 100}%` }} />
             </span>
           )}
           {stock.canUpgrade(id) && <i className="dot" />}
@@ -255,7 +255,7 @@ function ChestMenu({ piece, leaving }: Props) {
   );
 }
 const amount = (stock: Stock, good: GoodId) =>
-  isPart(good) ? `${stock.count(good)}` : `${stock.count(good)} of ${stock.limit(good)}`;
+  isLight(good) ? `${stock.stored(good)}` : `${stock.stored(good)} of ${stock.limit(good)}`;
 
 function About({ good, stock }: { good: GoodId; stock: Stock }) {
   const { home } = useGame((s) => s.game);
@@ -267,8 +267,8 @@ function About({ good, stock }: { good: GoodId; stock: Stock }) {
     <>
       <p>
         <b>{GOODS[good].name}</b>
-        {!isPart(good) && (
-          <small>{stock.isFull(good) ? 'Storage full' : `Room for ${stock.room(good)} more`}</small>
+        {!isLight(good) && (
+          <small>{stock.room(good) ? `Room for ${stock.room(good)} more` : 'Storage full'}</small>
         )}
       </p>
       {next && (

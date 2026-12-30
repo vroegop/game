@@ -319,6 +319,8 @@ export const palette = {
   snowflake: '#ffffff',
   fallingPetal: '#ffc2dc',
   islet: { grass: ['#8dbb5e', '#76a656'], dry: '#c6bd6a', sand: '#f3dca4' },
+  wind: '#fff8ea',
+  brig: { hull: '#7b3f63', stripe: '#8a5bd0' },
   sail: { cloth: '#fff1d6', stripe: '#e2603f', rope: '#e3c58c' },
   homeLand: { grass: ['#86bb58', '#65a04e'], dry: '#bdc25e', sand: '#f3dca4' },
   homeSea: { shallow: '#5fd0cf', deep: '#2f8fb8', foam: '#f2fffb' },

@@ -136,7 +136,7 @@ describe('mornings', () => {
     player.energy.left = 40;
     run(0.2);
     expect(home.surprises.storm).toBeGreaterThan(0.6);
-    expect(night().surprise).toEqual({ id: 'storm', lucky: true, chest: true });
+    expect(night().surprise).toEqual({ id: 'storm', lucky: true, chest: true, damaged: false });
     expect(seen).toContain('lightning');
     expect(home.surprises.storm).toBe(0);
     // It never breaks anything.
@@ -152,8 +152,9 @@ describe('mornings', () => {
     expect(night().surprise).toBeNull();
   });
 
-  it('bring another surprise to someone who plays on, and never twice as late', () => {
-    for (let seed = 1; seed < 4; seed++) {
+  it.each([1, 2, 3])(
+    'bring another surprise to someone who plays on, never twice as late (world %i)',
+    (seed) => {
       const { night, run, player } = start(lastWas('storm'), seed);
       let nights = 0;
       for (; nights < 5; nights++) {
@@ -164,8 +165,8 @@ describe('mornings', () => {
         if (night().surprise) break;
       }
       expect(nights).toBeLessThan(4);
-    }
-  });
+    },
+  );
 
   it('come back after a week without a loss', () => {
     const { night, home } = start(lastWas('trader', 93));
@@ -377,7 +378,7 @@ describe('a treasure map', () => {
     const lands = Array.from({ length: 40 }, (_, seed) => {
       const { home } = withMap(seed + 1, (s) => {
         withDock(s);
-        s.home.boat = { id: 'raft', x: -40.5, z: 29.8, heading: 0 };
+        s.home.boat = { id: 'raft', x: -40.5, z: 29.8, heading: 0, level: 0, damaged: false };
       });
       return outerAt(home.surprises.treasure.at!);
     });

@@ -79,6 +79,12 @@ function Words({ step }: { step: Step }) {
       );
     case 'build':
       return `Tap Build: ${pieceInfo(step.piece).name.toLowerCase()}`;
+    case 'stow':
+      return step.in === 'chest'
+        ? 'Your backpack is full. Walk past a chest'
+        : 'Your backpack is full. Go on board';
+    case 'grow':
+      return `Make more room for ${GOODS[step.good].name.toLowerCase()} at the chest`;
     case 'goHome':
       return 'Go back to your camp to build';
     case 'bring':
@@ -93,7 +99,7 @@ function Words({ step }: { step: Step }) {
       return 'Stand beside your field';
     case 'fill':
       return 'Fill your watering can at the water';
-    case 'grow':
+    case 'ripen':
       return 'It grows now. Come back later';
     case 'learn':
       return `Opens at ${SKILLS.farming.name.toLowerCase()} level ${CROPS[step.crop].level}`;

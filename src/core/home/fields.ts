@@ -364,7 +364,7 @@ export class Fields {
     return { id: 'field', label: 'Field', ready: true, menu, run: () => undefined };
   }
   /** For the quests: where something can be done, with a crop if it matters which. */
-  goal(crop?: CropId): { do: 'farm' | 'sow' | 'fill' | 'grow'; bed: Bed } | null {
+  goal(crop?: CropId): { do: 'farm' | 'sow' | 'fill' | 'ripen'; bed: Bed } | null {
     const { position } = this.home.hero;
     const closest = (test: (bed: Bed) => boolean) => nearest(this.beds.filter(test), position);
     const chore = (bed: Bed) => this.choreAt(bed);
@@ -377,7 +377,7 @@ export class Fields {
     // What is asked for grows already, but there is room for more.
     if (open) return { do: chore(open) === 'sow' ? 'sow' : 'farm', bed: open };
     const bed = closest(() => true);
-    return bed && { do: grows ? 'grow' : 'farm', bed };
+    return bed && { do: grows ? 'ripen' : 'farm', bed };
   }
 }
 
@@ -391,7 +391,7 @@ export class Mill {
   }
   private get canGrind(): boolean {
     const { stock } = this.home.player;
-    return stock.has(MILLING.takes) && !stock.isFull('flour');
+    return stock.has(MILLING.takes) && stock.room('flour') > 0;
   }
   get offer(): Offer | null {
     const { repairs } = this.home;
@@ -415,7 +415,10 @@ export class Mill {
         player.stock.pay(MILLING.takes);
         this.home.toss('wheat', at, 1, 1);
         this.home.after(0.4, () => events.emit('ground', { at }));
-        this.home.scatter('flour', MILLING.gives.flour, hero.position);
+        // Like a meal it goes where there is room, because the backpack is often full of wheat here.
+        const { flour } = MILLING.gives;
+        for (let i = 0; i < flour; i++) player.stock.receive('flour');
+        events.emit('gained', { what: 'flour', n: flour });
         player.gain('cooking', MILLING.xp);
       },
       onDone: () => {

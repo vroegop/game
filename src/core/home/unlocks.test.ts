@@ -96,7 +96,8 @@ function start(change: (state: GameState) => void = () => undefined) {
 
 describe('what skills open', () => {
   it('gives every skill something every few levels', () => {
-    for (const skill of SKILL_IDS) {
+    // Carrying gives a larger backpack with every level instead.
+    for (const skill of SKILL_IDS.filter((id) => id !== 'carrying')) {
       const levels = unlocksOf(skill).map(({ level }) => level);
       expect(levels.length, skill).toBeGreaterThanOrEqual(3);
       expect(levels).toEqual([...levels].sort((a, b) => a - b));

@@ -215,7 +215,7 @@ export class Surprises {
     if (state.next === 'storm') this.untilThunder = 1.2;
   }
   /** The player wakes up. Returns what came in the night. */
-  dawn(): { id: SurpriseId; lucky: boolean; chest: boolean } | null {
+  dawn(): { id: SurpriseId; lucky: boolean; chest: boolean; damaged: boolean } | null {
     const { state, home } = this;
     const { next } = state;
     const lucky = this.isNewDay;
@@ -231,7 +231,8 @@ export class Surprises {
     Object.assign(state, { last: next, since: 0, day: this.today });
     this.version += 1;
     home.player.reach(next);
-    return { id: next, lucky, chest: next === 'storm' && this.wreck?.chest === 'closed' };
+    const damaged = next === 'storm' && home.boat.weather();
+    return { id: next, lucky, damaged, chest: next === 'storm' && this.wreck?.chest === 'closed' };
   }
 
   // ---------- The beach ----------

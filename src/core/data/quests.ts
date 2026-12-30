@@ -56,6 +56,10 @@ export type DeedId =
   | 'dock'
   | 'islet'
   | 'sailboat'
+  | 'brig'
+  /** Upgraded a boat, and steps of the breakwater. */
+  | 'outfit'
+  | 'harbor'
   | 'isle'
   | 'seafish'
   /** Caught a legend of an island. */
@@ -653,6 +657,36 @@ export const QUESTS = {
     deed: 'sailboat',
     gives: 'The far islands',
   },
+  outfit: {
+    group: 'explore',
+    after: 'sail',
+    icon: 'raft',
+    text: 'Upgrade your boat',
+    hint: 'On the dock, with the button for your boat',
+    deed: 'outfit',
+    gems: 10,
+    gives: 'More speed and room on board',
+  },
+  harbor: {
+    group: 'explore',
+    after: 'sail',
+    icon: 'dock',
+    text: 'Build a breakwater',
+    hint: 'On the dock. Storms damage fewer boats behind it',
+    deed: 'harbor',
+    gems: 5,
+    gives: 'A safer harbor',
+  },
+  brig: {
+    group: 'explore',
+    after: 'gold',
+    icon: 'brig',
+    text: 'Build a brig',
+    hint: 'On the dock, from what the far islands have',
+    deed: 'brig',
+    gems: 30,
+    gives: 'The largest ship',
+  },
   blossom: {
     group: 'explore',
     after: 'sailboat',
@@ -930,6 +964,7 @@ export const QUEST_PATH: readonly QuestId[] = [
   'homeTorben',
   'dock',
   'sail',
+  'outfit',
   'pillars',
   'armor',
   'meetWren',
@@ -945,6 +980,7 @@ export const QUEST_PATH: readonly QuestId[] = [
   'crystal',
   'frosted',
   'isles',
+  'harbor',
   'landmarks',
   'mendOak',
   'mendMine',
@@ -952,6 +988,7 @@ export const QUEST_PATH: readonly QuestId[] = [
   'farmer',
   'bread',
   'restored',
+  'brig',
   'friend',
   'favors',
   'friends',

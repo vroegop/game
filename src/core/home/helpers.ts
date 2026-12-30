@@ -15,7 +15,9 @@ import { placesFor } from './forage';
 import type { HomeSim } from './home';
 import { lieDown } from './night';
 import { CAMP } from './island';
+import { landAt } from './sea';
 import { Walker } from './walker';
+import type { LandId } from '../rules/stock';
 
 /** From the middle of a tree to where they pick up branches. */
 const BESIDE_TREE = 1.4;
@@ -57,6 +59,7 @@ export class Helper {
   private place: Vec2 | null = null;
   private seeking: DutyId | null = null;
   private readonly walker: Walker;
+  private livesAt: { bed: Vec2 | null; land: LandId } = { bed: null, land: 'home' };
 
   /** Their number among the owners of beds. */
   readonly owner: number;
@@ -84,6 +87,12 @@ export class Helper {
   get bed(): Vec2 {
     return this.home.pieces.bedOf(this.owner) ?? CAMP;
   }
+  /** The island they live on, with the chests that they fill. */
+  get land(): LandId {
+    const { bed } = this;
+    if (this.livesAt.bed !== bed) this.livesAt = { bed, land: landAt(bed) ?? 'home' };
+    return this.livesAt.land;
+  }
   /** Where they put things down. Without a chest that is at home. */
   private get store(): Vec2 {
     return this.chest ?? this.bed;
@@ -101,8 +110,8 @@ export class Helper {
     const { player } = this.home;
     const { opens } = DUTIES[duty];
     if (opens && !player.quests.did(opens)) return 'locked';
-    if (!player.stock.hasChest || !this.chest) return 'noChest';
-    if (this.home.wanted(duty) <= 0) return 'full';
+    if (!player.stock.hasChestOn(this.land) || !this.chest) return 'noChest';
+    if (this.home.wanted(duty, this.land) <= 0) return 'full';
     return this.placesOf(duty).length ? null : 'nowhere';
   }
   /** The first thing on the list that they can do. */
@@ -160,7 +169,7 @@ export class Helper {
       const { duty } = this;
       if (!duty) break;
       const rate = this.rate(duty);
-      const goal = Math.floor(this.ready[duty]) + this.home.wanted(duty);
+      const goal = Math.floor(this.ready[duty]) + this.home.wanted(duty, this.land);
       const time = (goal - this.ready[duty]) / rate;
       if (time > left) this.ready[duty] += left * rate;
       else this.ready[duty] = goal;
@@ -174,7 +183,7 @@ export class Helper {
   private unload(): Goods {
     const brought: Goods = {};
     for (const duty of DUTY_IDS) {
-      const n = this.home.bringIn(duty, Math.floor(this.ready[duty]));
+      const n = this.home.bringIn(duty, Math.floor(this.ready[duty]), this.land);
       if (!n) continue;
       this.ready[duty] -= n;
       brought[duty] = n;
@@ -183,7 +192,7 @@ export class Helper {
   }
   /** Something that is ready to be brought in, and that has room. */
   private get load(): DutyId | null {
-    return this.duties.find((duty) => this.ready[duty] >= 1 && this.home.hasRoom(duty)) ?? null;
+    return this.duties.find((duty) => this.ready[duty] >= 1 && this.home.hasRoom(duty, this.land)) ?? null;
   }
 
   // ---------- Day and night ----------

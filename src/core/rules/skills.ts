@@ -1,4 +1,5 @@
 import {
+  CARRY,
   COMBAT_PER_LEVEL,
   HEARTS,
   LEVEL_XP,
@@ -19,6 +20,7 @@ export const noXp = (): Xp => ({
   farming: 0,
   fishing: 0,
   cooking: 0,
+  carrying: 0,
   combat: 0,
 });
 
@@ -38,6 +40,9 @@ export function levelOf(xp: number): { level: number; progress: number } {
 export const meets = (xp: Xp, needs?: Needs) => !needs || levelOf(xp[needs.skill]).level >= needs.level;
 
 export const workSpeed = (xp: number) => 1 + (levelOf(xp).level - 1) * SPEED_PER_LEVEL;
+
+/** Pieces that fit in the backpack. */
+export const carryWith = (xp: number) => CARRY.first + (levelOf(xp).level - 1) * CARRY.perLevel;
 
 /** Levels gained in all skills together. */
 export const levelsGained = (xp: Xp) => SKILL_IDS.reduce((sum, id) => sum + levelOf(xp[id]).level - 1, 0);

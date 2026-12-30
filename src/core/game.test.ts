@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CARRY,
   GATE,
   MOST_LYING,
   PIECES,
@@ -200,13 +201,13 @@ describe('gathering', () => {
   it('leaves trees standing without room for the wood, unless the player insists', () => {
     const { home, game, run, count } = start((s) => {
       withTools(s);
-      s.player.stock.pack = { wood: 10 };
+      s.player.stock.pack = { wood: CARRY.first };
     });
     const refused = count('refused');
     const felled = count('treeFalls');
     stopAt(game, 3.6, 1.1);
     run(2);
-    expect(refused).toEqual([{ good: 'wood' }]);
+    expect(refused).toEqual([{ good: 'wood', packFull: true }]);
     expect(home.offer).toMatchObject({ id: 'clear', label: 'Fell anyway' });
     run(5);
     expect(felled).toHaveLength(0);
@@ -235,7 +236,7 @@ describe('gathering', () => {
   });
   it('says once per visit that there is no room for what lies there', () => {
     const { home, run, count } = start((s) => {
-      s.player.stock.pack = { wood: 10 };
+      s.player.stock.pack = { wood: CARRY.first };
     });
     const refused = count('refused');
     const { x, z } = home.hero.position;
@@ -252,7 +253,7 @@ describe('gathering', () => {
   it('still mines with a full stock of wood', () => {
     const { home, game, run } = start((s) => {
       withTools(s);
-      s.player.stock.pack = { wood: 10 };
+      Object.assign(s.player.stock, { hasChest: true, chest: { wood: 20 } });
     });
     const rock = home.plants.list.find((p) => p.type === 'rock' && p.kind === 'stone')!;
     stopAt(game, rock.x, rock.z + rock.r + 0.6);
@@ -316,7 +317,7 @@ describe('building', () => {
     home.build(id, snap(PIECES[id].kind, x, z, turn));
 
   it('refuses trees, the sea, the camp, the gate and taken places', () => {
-    const { home, give } = start();
+    const { home, give } = start((s) => void (s.player.stock.hasChest = true));
     give({ wood: 100 });
     const why = (id: PieceId, x: number, z: number) => home.problemOnSite(id, snap(PIECES[id].kind, x, z, 0));
     expect(why('chest', 5.6, 0.6)).toMatch(/tree/);
@@ -724,7 +725,7 @@ describe('stations', () => {
   it('feeds the furnace, finishes with gems, and forges', () => {
     const { home, game, give, run } = start((s) => {
       withTools(s);
-      s.player.stock = { pack: {}, chest: {}, hasChest: true, upgrades: {}, seeds: 0, gems: 5 };
+      Object.assign(s.player.stock, { hasChest: true, gems: 5 });
       s.home.pieces = [
         { id: 'furnace', ...snap('thing', 1, 1, 0), furnace: { queue: [], left: 0, out: [] } },
         { id: 'anvil', ...snap('thing', -3, 1, 0) },
@@ -831,4 +832,4 @@ describe('saving', () => {
     expect(again.home.pieces.rooms).toHaveLength(1);
   });
 });
-const settings = () => ({ music: true, sound: true, haptics: true, quality: 'auto' });
+const settings = () => ({ music: true, sound: true, haptics: true, quality: 'auto', seaMap: true });

@@ -6,6 +6,7 @@ export const SKILLS = {
   farming: { name: 'Farming', gives: 'Work the land faster, with more beds' },
   fishing: { name: 'Fishing', gives: 'More time for a perfect pull' },
   cooking: { name: 'Cooking', gives: 'Better meals, and more a day' },
+  carrying: { name: 'Carrying', gives: 'More room in your backpack' },
   combat: { name: 'Combat', gives: 'Hit harder, more hearts' },
 } as const;
 export type SkillId = keyof typeof SKILLS;
@@ -29,6 +30,10 @@ export const XP = {
   build: 10,
   room: 40,
   storage: 20,
+  /** For every piece that the player brings to a chest or on board. */
+  stow: 1,
+  ship: 60,
+  harbor: 100,
   plant: 10,
   dock: 120,
   repairStep: 30,

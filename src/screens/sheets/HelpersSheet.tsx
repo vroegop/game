@@ -86,7 +86,9 @@ function Duty({ helper, duty, place }: { helper: Helper; duty: DutyId; place: nu
       {place > 0 && <i>{place}</i>}
       <Picture id={duty} />
       <b>{name}</b>
-      <small>{whyNot ? notes[whyNot] : `${stock.count(duty)} of ${stock.limit(duty)}`}</small>
+      <small>
+        {whyNot ? notes[whyNot] : `${stock.stored(duty, helper.land)} of ${stock.limit(duty, helper.land)}`}
+      </small>
     </Button>
   );
 }

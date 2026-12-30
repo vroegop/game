@@ -19,6 +19,7 @@ import type { FishBook } from './rules/fishing';
 import { Hunts, newHunts, type HuntState } from './rules/hunts';
 import { newQuests, Quests, type Quest, type QuestState } from './rules/quests';
 import {
+  carryWith,
   levelOf,
   levelsGained,
   maxHearts,
@@ -46,7 +47,7 @@ export interface PlayerState {
   hunts: HuntState;
 }
 export const newPlayer = (): PlayerState => ({
-  stock: { pack: {}, chest: {}, hasChest: false, upgrades: {}, seeds: 0, gems: 0 },
+  stock: { pack: {}, chest: {}, isles: {}, hold: {}, hasChest: false, upgrades: {}, seeds: 0, gems: 0 },
   gear: { axe: 0, pick: 0, hoe: 0, sword: 0, armor: 0 },
   rod: 0,
   fish: {},
@@ -84,6 +85,7 @@ export class Player {
     this.quests = new Quests(state.quests);
     this.energy = new Energy(state.energy);
     this.hunts = new Hunts(state.hunts);
+    this.stock.carry = carryWith(this.xp.carrying);
     this.stock.onChange = () => events.emit('changed', undefined);
     // A quest that was finished in the last moment before closing the game.
     this.checkQuests();
@@ -127,6 +129,7 @@ export class Player {
   gain(skill: SkillId, amount: number): void {
     const before = levelOf(this.xp[skill]).level;
     this.xp[skill] += amount;
+    if (skill === 'carrying') this.stock.carry = carryWith(this.xp.carrying);
     const level = levelOf(this.xp[skill]).level;
     if (level > before) this.events.emit('levelUp', { skill, level, before });
     this.events.emit('changed', undefined);

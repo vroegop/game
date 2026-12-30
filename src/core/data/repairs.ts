@@ -20,7 +20,7 @@ interface RepairInfo {
   steps: readonly RepairStep[];
   /** What the player reads when it works again. */
   title: string;
-  /** The reward in a few words, that also fit in "Repair it for a faster boat". Signs, quests and the map show it. */
+  /** The reward in a few words, that also fit in "Repair it for a stronger boat". Signs, quests and the map show it. */
   gives: string;
   /** What it does for the player from then on. */
   gift: string;
@@ -79,8 +79,8 @@ export const REPAIRS = {
       { label: 'Hoist the sails', move: 'use', blows: 1 },
     ],
     title: 'The ship stands proud again',
-    gives: 'A faster boat',
-    gift: 'You learned to set a sail: your boat is faster',
+    gives: 'A stronger boat',
+    gift: 'You learned how strong ships are built: storms damage your boat half as often',
   },
 } as const satisfies Record<LandmarkId, RepairInfo>;
 export const repairInfo = (id: LandmarkId): RepairInfo => REPAIRS[id];
@@ -97,8 +97,8 @@ export const GIFTS = {
   growth: 2,
   /** Ore from the mine, when it opens and every morning. */
   ore: { ore: 4, iron: 3 } as Goods,
-  /** Speed of the boat with what the ship taught. */
-  sail: 1.3,
+  /** How likely storms damage a boat with what the ship taught, compared to before. */
+  hull: 0.5,
 } as const;
 /** The hero works on a landmark from this close to its edge. */
 export const REPAIR_REACH = 2.4;

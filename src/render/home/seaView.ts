@@ -1,14 +1,13 @@
-import type { Group } from 'three';
-import { BOATS, ISLET_IDS, isletInfo, type BoatId } from '../../core/data';
+import { Group } from 'three';
+import { BOAT_IDS, BOATS, ISLET_IDS, isletInfo, type BoatId } from '../../core/data';
 import { delivered } from '../../core/home/home';
-import { DOCK, ISLET_LANDS, onDock } from '../../core/home/sea';
+import { BREAKWATER, DOCK, ISLET_LANDS, onDock } from '../../core/home/sea';
 import { angleDelta, lerp } from '../../core/math';
 import { Rng } from '../../core/rng';
 import { Near, type Round } from '../../core/rules/near';
 import { harbor, LAMP, plank, plankHeight, PLANK, PLANKS, posts } from '../craft/dock';
 import { flower } from '../craft/nature';
-import { raft, RAFT_TOP } from '../craft/raft';
-import { sailboat, SAILBOAT_DECK } from '../craft/sailboat';
+import { DECKS, ship } from '../craft/ships';
 import type { Flock } from '../engine/flock';
 import { ease, frame, now, random, shaderStorm, smooth } from '../engine/frame';
 import { build, type Part } from '../engine/geometry';
@@ -17,6 +16,16 @@ import { palette } from '../palette';
 import { HullWater } from './hullWater';
 
 const SEA = -0.52;
+/** How far foam comes up along the sides: behind and in front of the captain. */
+const SIDES: Record<BoatId, readonly [stern: number, bow: number]> = {
+  raft: [-2, 2.1],
+  sailboat: [-2.3, 4.6],
+  brig: [-2.9, 5.7],
+};
+/** A damaged boat hangs to one side, and lies deeper. */
+const LISTS = { turn: 0.13, down: 0.1 };
+/** How far the wind pushes a boat over, in radians. */
+const HEEL = 0.13;
 const FOAM = [palette.homeSea.foam, palette.homeSea.shallow];
 
 /** The dock, the boats, and what grows on the islets. */
@@ -26,6 +35,10 @@ export class SeaView implements View {
   private laid = 0;
   private readonly harbor: Group;
   private readonly boats: Record<BoatId, Group>;
+  /** Upgrades that the models show now. */
+  private level = -1;
+  private list = 0;
+  private readonly stones: Flock;
   private readonly water: HullWater;
   private lean = 0;
   private yaw = 0;
@@ -42,7 +55,10 @@ export class SeaView implements View {
     }
     this.harbor.visible = dock.open;
     this.planks = stage.flock(plank(), { room: PLANKS });
-    this.boats = { raft: build(raft()), sailboat: build(sailboat()) };
+    this.boats = { raft: new Group(), sailboat: new Group(), brig: new Group() };
+    this.stones = stage.flock(stage.models.parts('rockRound'), { room: BREAKWATER.length });
+    for (const [i, { x, z, r, step }] of BREAKWATER.entries())
+      if (step <= home.harbor.level) this.pile(x, z, r, i, 1);
     this.water = new HullWater(stage);
     stage.root.add(old, this.harbor, ...Object.values(this.boats), this.water.mesh);
     this.moor();
@@ -73,6 +89,27 @@ export class SeaView implements View {
       stage.pop(this.boats[boat]);
       this.splash(home.boat.body.position, 30);
     });
+    stage.on('boatUpgraded', ({ boat }) => {
+      stage.pop(this.boats[boat]);
+      const { x, z } = home.boat.body.position;
+      stage.sparks.burst({ x, y: 1.6, z }, [palette.gold, palette.goldLight], 26, { up: 5 });
+    });
+    stage.on('boatMended', ({ at: { x, z } }) => {
+      stage.sparks.burst({ x, y: 1.2, z }, [palette.gold, palette.goldLight], 16, { up: 4 });
+      this.splash({ x, z }, 14);
+    });
+    stage.on('harborGrown', ({ level }) => {
+      stage.shake(0.25);
+      for (const [i, stone] of BREAKWATER.entries()) {
+        if (stone.step !== level) continue;
+        const slot = this.pile(stone.x, stone.z, stone.r, i, 0.01);
+        stage.tween(
+          0.5 + (i % 3) * 0.14,
+          (k) => this.set(slot, stone.x, stone.z, stone.r, i, ease.back(k)),
+          () => this.splash(stone, 12),
+        );
+      }
+    });
     stage.on('boatFetched', () => {
       this.moor();
       this.splash(home.boat.body.position, 20);
@@ -85,10 +122,10 @@ export class SeaView implements View {
   update(): void {
     const { boat } = this.stage.game.home;
     const { id, info } = boat;
-    this.boats.raft.visible = id === 'raft';
-    this.boats.sailboat.visible = id === 'sailboat';
+    for (const kind of BOAT_IDS) this.boats[kind].visible = id === kind;
     this.water.mesh.visible = id !== null;
     if (!id) return;
+    if (boat.level !== this.level || !this.boats[id].children.length) this.dress(id, boat.level);
     this.move(id, boat.aboard ? 1 : smooth(5));
     this.water.follow(id, this.boats[id].position, this.yaw, boat.speed);
     if (boat.speed < 1.5) return;
@@ -96,7 +133,7 @@ export class SeaView implements View {
     const { position, heading } = boat.body;
     const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
     const share = boat.speed / 8;
-    const [half, stern, bow] = [info.berth - 1.25, id === 'raft' ? -2 : -2.3, id === 'raft' ? 2.1 : 4.6];
+    const [half, stern, bow] = [info.berth - 1.25, ...SIDES[id]];
     for (const side of [-1, 1])
       if (now(16 * share)) {
         const z = random(stern, bow);
@@ -116,6 +153,27 @@ export class SeaView implements View {
 
   dispose(): void {
     this.water.dispose();
+    for (const id of BOAT_IDS) this.undress(this.boats[id]);
+  }
+
+  /** The model of a boat with its upgrades. */
+  private dress(id: BoatId, level: number): void {
+    const model = this.boats[id];
+    this.undress(model);
+    this.level = level;
+    model.add(build(ship(this.stage.models, id, level)));
+  }
+  private undress(model: Group): void {
+    model.traverse((node) => 'geometry' in node && (node.geometry as { dispose(): void }).dispose());
+    model.clear();
+  }
+  private pile(x: number, z: number, r: number, i: number, k: number): number {
+    const slot = this.stones.add(0, 0, 0);
+    this.set(slot, x, z, r, i, k);
+    return slot;
+  }
+  private set(slot: number, x: number, z: number, r: number, i: number, k: number): void {
+    this.stones.set(slot, x, -1.15 + (k - 1) * 1.4, z, i * 2.3, r * 1.15 * Math.max(0.01, k));
   }
 
   /** Puts the boat where the simulation has it, at once. */
@@ -128,7 +186,8 @@ export class SeaView implements View {
   private move(id: BoatId, k: number): void {
     const { body, speed, aboard } = this.stage.game.home.boat;
     const model = this.boats[id];
-    const top = id === 'raft' ? RAFT_TOP : SAILBOAT_DECK;
+    const { damaged } = this.stage.game.home.boat;
+    this.list += ((damaged ? 1 : 0) - this.list) * smooth(2.5);
     const { previous, position } = body;
     const { time, alpha } = frame;
     const to = model.position;
@@ -136,15 +195,22 @@ export class SeaView implements View {
     const z = aboard ? lerp(previous.z, position.z, alpha) : position.z;
     const rough = 1 + shaderStorm.value * 3;
     const bob = Math.sin(time * 1.7) * 0.035 * rough;
-    to.set(to.x + (x - to.x) * k, BOATS[id].deck - top + bob, to.z + (z - to.z) * k);
+    to.set(
+      to.x + (x - to.x) * k,
+      BOATS[id].deck - DECKS[id] + bob - this.list * LISTS.down,
+      to.z + (z - to.z) * k,
+    );
     const turned = angleDelta(this.yaw, body.heading);
     this.yaw += turned * smooth(12);
     // It leans into a turn and lifts its nose at speed.
-    this.lean += (turned * -0.5 - this.lean) * smooth(5);
+    // The wind pushes a boat under sail over to the other side.
+    const { heading: blows } = this.stage.game.home.wind;
+    const heel = Math.sin(angleDelta(body.heading, blows)) * HEEL * Math.min(1, speed / 5);
+    this.lean += (turned * -0.5 - heel - this.lean) * smooth(3);
     model.rotation.set(
       Math.sin(time * 1.3) * 0.018 * rough - speed * 0.004,
       this.yaw,
-      this.lean + Math.sin(time * 1.1 + 1) * 0.022 * rough,
+      this.lean + this.list * LISTS.turn + Math.sin(time * 1.1 + 1) * 0.022 * rough,
       'YXZ',
     );
   }
