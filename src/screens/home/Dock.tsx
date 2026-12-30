@@ -5,6 +5,7 @@ import type { Offer } from '../../core/home/home';
 import { Button } from '../../ui/Button';
 import { Cost } from '../../ui/Cost';
 import { Picture } from '../../ui/Picture';
+import { StationMenu } from './StationMenu';
 
 /** Under these many seconds a perfect pull is hard, or very hard. */
 const HARD = [0.4, 0.25] as const;
@@ -31,7 +32,8 @@ export function Dock() {
   const buildNow = useLive(() => home.guide.next().step?.do === 'build');
   return (
     <div className="dock">
-      {offer && (
+      <StationMenu />
+      {offer && !offer.menu && (
         <Button
           key={offer.id}
           look={offer.gems ? 'gem' : 'gold'}

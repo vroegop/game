@@ -41,7 +41,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 23;
+export const SAVE_VERSION = 24;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -150,7 +150,6 @@ const home = z.object({
           left: amount,
           twin: z.optional(z.object({ left: amount })),
           out: z.array(good),
-          makes: z.optional(z.enum(ORE_IDS)),
         }),
       ),
     }),
@@ -281,6 +280,11 @@ export const migrations: Migrations = {
     Object.assign(save.home, { surprises: { ...surprises, plans: [] } });
     return save;
   }),
+  // Until version 24 a furnace fed itself with one chosen metal.
+  23: forGames((save) => {
+    for (const { furnace } of (save as unknown as SaveV23).home.pieces) delete furnace?.makes;
+    return save;
+  }),
 };
 
 type AnyGame = { player: object; home: object };
@@ -290,6 +294,10 @@ function hasGame(data: unknown): data is AnyGame {
 /** For changes to the game itself. Saves without one pass through. */
 function forGames(change: (save: AnyGame) => unknown): (data: unknown) => unknown {
   return (data) => (hasGame(data) ? change(data) : data);
+}
+
+interface SaveV23 {
+  home: { pieces: { furnace?: { makes?: string } }[] };
 }
 
 /** Until version 2, one limit was shared by all goods: 10, 30, 60, 120 or 240. */

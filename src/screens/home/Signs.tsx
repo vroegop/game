@@ -1,9 +1,8 @@
 import type { PictureId } from '../../assets/pictures';
-import { entries, LANDMARKS, ORE_IDS, SMELT, TRADER } from '../../core/data';
+import { entries, LANDMARKS, SMELT, TRADER } from '../../core/data';
 import type { Helper } from '../../core/home/helpers';
 import type { Piece } from '../../core/home/pieces';
 import { distance } from '../../core/math';
-import { mustChoose } from '../../core/rules/furnace';
 import { useLive } from '../../app/live';
 import { campSign, overlay } from '../../app/overlay';
 import { useGame } from '../../app/store';
@@ -24,7 +23,6 @@ export function Signs({ hidden }: { hidden: boolean }) {
       <SitePrice id="dock" />
       <HousePrice />
       <RepairPrice />
-      <FurnaceNeed />
       {helpers.map((helper) => (
         <HelperSign key={helper.owner} helper={helper} />
       ))}
@@ -163,22 +161,6 @@ function RepairPrice() {
   return (
     <div ref={overlay.ref('repair-price')} className="sign" hidden={!left.length}>
       <Cost goods={Object.fromEntries(left)} />
-    </div>
-  );
-}
-
-/** Beside an empty furnace: what it wants to have. */
-function FurnaceNeed() {
-  const ore = useLive(({ home, player: { stock } }) => {
-    const furnace = home.hungryFurnace?.furnace;
-    // The button asks for a choice then.
-    if (!furnace || mustChoose(furnace, stock)) return null;
-    if (furnace.makes) return furnace.makes;
-    return ORE_IDS.find((id) => stock.count(id) > 1) ?? ORE_IDS.find((id) => stock.count(id)) ?? 'ore';
-  });
-  return (
-    <div ref={overlay.ref('furnace-need')} className="sign" hidden={!ore}>
-      {ore && <Cost goods={SMELT[ore].needs} />}
     </div>
   );
 }

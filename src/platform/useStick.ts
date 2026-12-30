@@ -69,6 +69,18 @@ export function useStick(
       stick.up();
       show();
     };
+    const take = (e: PointerEvent, from: { x: number; y: number }) => {
+      element.setPointerCapture(e.pointerId);
+      finger = e.pointerId;
+      stick.down(from.x / ui.scale, from.y / ui.scale);
+    };
+    const walkWith = (e: PointerEvent, from: { x: number; y: number }) => {
+      if (finger !== null) return;
+      take(e, from);
+      stick.move(e.clientX / ui.scale, e.clientY / ui.scale);
+      show();
+    };
+    controls.walkWith = walkWith;
     const release = (e: PointerEvent) => {
       pinch.up(e.pointerId);
       controls.zoom = pinch.zoom;
@@ -77,11 +89,9 @@ export function useStick(
     element.addEventListener(
       'pointerdown',
       (e) => {
-        element.setPointerCapture(e.pointerId);
         if (zoom) pinch.down(e.pointerId, e.clientX, e.clientY, zoom.isOut());
-        if (finger !== null) return;
-        finger = e.pointerId;
-        stick.down(e.clientX / ui.scale, e.clientY / ui.scale);
+        if (finger !== null) return element.setPointerCapture(e.pointerId);
+        take(e, { x: e.clientX, y: e.clientY });
         taps.down(sample(e));
         show();
       },
@@ -164,6 +174,7 @@ export function useStick(
       stick.up();
       stick.keys.clear();
       controls.zoom = null;
+      if (controls.walkWith === walkWith) controls.walkWith = null;
       finger = null;
       show();
     };
