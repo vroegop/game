@@ -86,7 +86,9 @@ export class HomeCamera implements View, GroundPointer {
       Object.assign(goal, at, { yaw: 2.7 + sway, tilt: 0.33, far: 30, up: 2, ahead: 0 });
     } else if (builder.active) {
       // The piece stands above the menu, not in the middle of the screen.
-      Object.assign(goal, this.ghost.at, { yaw: HOME_YAW, tilt: 0.98, far: 50 * wide, up: 0, ahead: 3.4 });
+      // For the bed of a helper it moves back, to show the ground around it.
+      const [far, ahead] = builder.helperBed ? [76, 5.2] : [50, 3.4];
+      Object.assign(goal, this.ghost.at, { yaw: HOME_YAW, tilt: 0.98, far: far * wide, up: 0, ahead });
     } else {
       goal.x = hero.previous.x + (hero.position.x - hero.previous.x) * frame.alpha;
       goal.z = hero.previous.z + (hero.position.z - hero.previous.z) * frame.alpha;

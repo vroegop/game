@@ -12,7 +12,7 @@ interface Bank extends Corner {
   edge: number;
 }
 /** Triangles along the river are cut up until they are this small, so that the banks are smooth. */
-const FINE = 0.62;
+const FINE = 0.8;
 /** The grass wears off this close to the water. */
 const WORN = 0.75;
 
@@ -22,6 +22,12 @@ const mix = (a: Triple, b: Triple, k: number): Triple => [
   a[2] + (b[2] - a[2]) * k,
 ];
 const length = (a: Bank, b: Bank) => Math.hypot(a.at[0] - b.at[0], a.at[2] - b.at[2]);
+const longestSide = (a: Bank, b: Bank, c: Bank) => Math.max(length(a, b), length(b, c), length(c, a));
+/** Whether a whole triangle is too far from the water to change. No point is further from a corner than this. */
+const isFar = (a: Bank, b: Bank, c: Bank) => {
+  const reach = longestSide(a, b, c) * 0.58;
+  return a.edge > reach + WORN && b.edge > reach + WORN && c.edge > reach + WORN;
+};
 
 /** Cuts the bed of a river out of the land. Triangles that are far away stay as they are. */
 export function carve(index: readonly number[], corner: (i: number) => Corner, river: River, worn: Color) {
@@ -42,10 +48,8 @@ export function carve(index: readonly number[], corner: (i: number) => Corner, r
   };
 
   const cut = (a: Bank, b: Bank, c: Bank): void => {
-    const longest = Math.max(length(a, b), length(b, c), length(c, a));
-    const nearest = Math.min(a.edge, b.edge, c.edge);
-    if (nearest > longest + WORN) return [a, b, c].forEach(paint);
-    if (longest > FINE) {
+    if (isFar(a, b, c)) return [a, b, c].forEach(paint);
+    if (longestSide(a, b, c) > FINE) {
       const [ab, bc, ca] = [between(a, b, 0.5), between(b, c, 0.5), between(c, a, 0.5)];
       cut(a, ab, ca);
       cut(ab, b, bc);
@@ -67,8 +71,7 @@ export function carve(index: readonly number[], corner: (i: number) => Corner, r
   for (let t = 0; t < index.length; t += 3) {
     const [i, j, k] = [index[t]!, index[t + 1]!, index[t + 2]!];
     const [a, b, c] = [bank(i), bank(j), bank(k)];
-    const longest = Math.max(length(a, b), length(b, c), length(c, a));
-    if (Math.min(a.edge, b.edge, c.edge) > longest + WORN) kept.push(i, j, k);
+    if (isFar(a, b, c)) kept.push(i, j, k);
     else cut(a, b, c);
   }
   return { kept, added };

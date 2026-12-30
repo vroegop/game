@@ -1,13 +1,13 @@
 import { entries, GOODS, pieceInfo, PIECES, type PieceId } from '../data';
 import { clamp, distance, type Vec2 } from '../math';
 import { follow, snap, swing, type Spot } from '../rules/grid';
-import type { HomeSim } from './home';
+import { PLAYER, type HomeSim } from './home';
 import type { Piece } from './pieces';
 
 /** How far from the middle of the island the ghost can go. */
 const FIELD = 27;
 /** Building one of these ends build mode, because there is something to do with it now. */
-const STATIONS: readonly PieceId[] = ['chest', 'furnace', 'anvil'];
+const STATIONS: readonly PieceId[] = ['chest', 'furnace', 'anvil', 'bed'];
 
 /**
  * Build mode: a see-through piece that the player drags into place, turns and confirms.
@@ -43,6 +43,13 @@ export class Builder {
   }
   get canPlace(): boolean {
     return !this.problem && !this.shortage;
+  }
+  /** Where a helper with this bed would gather, or null when it is not a bed for a helper. */
+  get helperBed(): { trees: number } | null {
+    if (this.id !== 'bed') return null;
+    const own = this.home.pieces.bedOf(PLAYER);
+    if (this.moving ? this.moving === own : !own) return null;
+    return { trees: this.home.treesNear(this.spot).length };
   }
   /** Chests are for one only. */
   offers(id: PieceId): boolean {

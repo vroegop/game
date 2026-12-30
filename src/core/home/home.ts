@@ -41,6 +41,7 @@ import type { Rng } from '../rng';
 import { feedFurnace, furnaceTime, gemsFor, newFurnace, runFurnace } from '../rules/furnace';
 import { blockWalls, type Room, type Spot } from '../rules/grid';
 import { helpersRest } from '../rules/helpers';
+import { spoilsHouse, stateOf } from '../rules/houses';
 import { Ground, type Circle } from '../rules/path';
 import { Body, pushOut } from '../sim/body';
 import type { Timers } from '../sim/timers';
@@ -61,7 +62,7 @@ import {
 import { stepLoose, type Loose } from './loose';
 import { Pieces, type Piece } from './pieces';
 import { settle } from './settle';
-import { isOwn, Plants, type Plant, type PlantsState, type Sapling, type Target } from './plants';
+import { isOwn, Plants, type Plant, type PlantsState, type Sapling, type Target, type Tree } from './plants';
 
 export interface HomeState extends PlantsState {
   /** What the gate still needs. */
@@ -115,6 +116,8 @@ export interface World {
   timers: Timers;
 }
 
+/** The owner of the first bed. Helpers come after. */
+export const PLAYER = 0;
 const HERO_RADIUS = 0.32;
 /** How far from the water flint lies. */
 const FLINT_OFF = 0.7;
@@ -162,6 +165,8 @@ export class HomeSim {
 
   private readonly timers: Timers;
   private logsWaiting: number;
+  /** Whether the player had a house a moment ago. */
+  private housed = false;
   /** Seconds since the thumb left the screen. Negative while the hero needs a moment for something else. */
   private still = -0.3;
   /** Where the thumb let go. Work starts from trees around this place. */
@@ -195,8 +200,9 @@ export class HomeSim {
     this.guide = new Guide(this);
     settle(this);
     this.hero.place(this.freeSpot(START));
-    const beds = this.pieces.list.filter((p) => p.id === 'bed');
-    for (let i = 0; i < state.helpers; i++) this.helpers.push(new Helper(this, i, beds[i] ?? CAMP));
+    for (let i = 0; i < state.helpers; i++) this.helpers.push(new Helper(this, i));
+    this.shareBeds();
+    this.housed = this.isHoused;
     this.takeTool('axe');
   }
 
@@ -253,8 +259,9 @@ export class HomeSim {
       sapling.left -= dt;
       this.growUp(sapling);
     }
-    if (this.helpers.length && !helpersRest(this.player.stock)) {
-      const logs = logsGathered(this.helpers.length, this.player.levels, dt);
+    const gatherers = this.gatherers;
+    if (gatherers && !helpersRest(this.player.stock)) {
+      const logs = logsGathered(gatherers, this.player.levels, dt);
       this.logsWaiting = Math.min(HELPER.mostWaiting, this.logsWaiting + logs);
     }
     this.dropSeeds(dt);
@@ -274,7 +281,7 @@ export class HomeSim {
       sapling.left -= seconds;
       if (this.growUp(sapling)) trees += 1;
     }
-    this.logsWaiting += logsGathered(this.helpers.length, this.player.levels, seconds);
+    this.logsWaiting += logsGathered(this.gatherers, this.player.levels, seconds);
     const logs = this.collectLogs();
     this.logsWaiting = Math.min(HELPER.mostWaiting, this.logsWaiting);
     return { logs, bars: stock.count('bar') + stock.count('ironbar') - barsBefore, trees };
@@ -704,7 +711,8 @@ export class HomeSim {
     if (plant) return kind === 'seed' ? 'Too close to a tree' : 'Fell this tree first';
     if (distance(this.gate, at) < 2 + size) return 'Too close to the gate';
     if (CAMP_OBSTACLES.some((o) => distance(o, at) < o.r + size - 0.15)) return 'Too close to your camp';
-    return '';
+    const others = this.pieces.list.filter((p) => p !== moving);
+    return spoilsHouse({ ...at, id }, others, this.pieces.rooms);
   }
 
   /** Whether any part of a piece would hang over the water. */
@@ -731,6 +739,7 @@ export class HomeSim {
     const piece: Piece = { id, key: at.key, x: at.x, z: at.z, turn: at.turn };
     if (id === 'furnace') piece.furnace = newFurnace();
     if (id === 'chest') stock.hasChest = true;
+    if (id === 'bed' && !this.pieces.bedOf(PLAYER)) piece.owner = PLAYER;
     const closed = this.pieces.add(piece);
     events.emit('built', { piece });
     player.gain('building', XP.build);
@@ -759,26 +768,61 @@ export class HomeSim {
   private roomsClosed(rooms: readonly Room[]): void {
     for (const room of rooms) {
       this.timers.after(0.7, () => {
-        this.events.emit('roomClosed', { room });
+        const state = stateOf(room, this.pieces.list);
+        this.events.emit('roomClosed', { room, state });
         this.player.gain('building', XP.room);
-        this.player.reach('room');
+        if (state !== 'small') this.player.reach('room');
       });
     }
-    this.timers.after(rooms.length ? 0.7 : 0, () => this.welcomeHelpers());
+    this.timers.after(rooms.length ? 0.7 : 0, () => this.moveIn());
   }
 
   // ---------- Helpers ----------
 
-  private welcomeHelpers(): void {
-    const { homes } = this.pieces;
-    while (this.helpers.length < Math.min(HELPER_NAMES.length, homes.length)) {
-      const index = this.helpers.length;
-      const helper = new Helper(this, index, homes[index]!);
-      helper.greet(this.hero.position);
-      this.helpers.push(helper);
-      this.player.reach('helper');
-      this.timers.after(0.5, () => this.events.emit('helperMovedIn', { helper }));
+  /** Whether the player has a bed in a house. */
+  get isHoused(): boolean {
+    return this.pieces.homes.some((bed) => bed.owner === PLAYER);
+  }
+  /** The first bed is always the player's. A helper keeps the bed that they moved in with. */
+  private shareBeds(): void {
+    const { pieces, helpers } = this;
+    if (!pieces.bedOf(PLAYER)) {
+      const free = pieces.list.find((p) => p.id === 'bed' && p.owner === undefined);
+      if (free) free.owner = PLAYER;
     }
+    for (const helper of helpers) {
+      if (pieces.bedOf(helper.owner)) continue;
+      const free = pieces.homes.find((bed) => bed.owner === undefined);
+      if (free) free.owner = helper.owner;
+    }
+  }
+  /** Something was built: the player or a helper may have a house now. */
+  private moveIn(): void {
+    this.shareBeds();
+    const { isHoused, helpers, pieces, events, player } = this;
+    if (isHoused && !this.housed) {
+      player.reach('bed');
+      events.emit('playerMovedIn', undefined);
+    }
+    this.housed = isHoused;
+    for (const bed of pieces.homes) {
+      if (bed.owner !== undefined || helpers.length >= HELPER_NAMES.length) continue;
+      const helper = new Helper(this, helpers.length);
+      bed.owner = helper.owner;
+      helper.body.place(this.freeSpot(bed));
+      helper.greet(this.hero.position);
+      helpers.push(helper);
+      player.reach('helper');
+      this.timers.after(0.5, () => events.emit('helperMovedIn', { helper }));
+    }
+  }
+  /** Helpers who have trees to gather beneath. */
+  private get gatherers(): number {
+    return this.helpers.filter((helper) => helper.trees.length).length;
+  }
+  /** Trees that a helper with a bed here would gather beneath. */
+  treesNear(bed: Vec2): Tree[] {
+    return this.plants.trees.filter((tree) => distance(tree, bed) < HELPER.reach);
   }
   /** Brings in the logs that were gathered, as long as there is room. Returns how many. */
   collectLogs(): number {

@@ -4,6 +4,7 @@ import type { Piece } from './home/pieces';
 import type { Rock, Tree } from './home/plants';
 import type { Vec2 } from './math';
 import type { Room } from './rules/grid';
+import type { RoomState } from './rules/houses';
 import type { Foe } from './wild/foe';
 
 export type HintId = 'needs-axe' | 'needs-pickaxe' | 'needs-better-pickaxe';
@@ -62,7 +63,9 @@ export interface GameEvents {
   pieceMoved: { piece: Piece };
   pieceTaken: { piece: Piece };
   storageGrown: { good: GoodId; limit: number };
-  roomClosed: { room: Room };
+  roomClosed: { room: Room; state: RoomState };
+  /** The player has a house with a bed. */
+  playerMovedIn: undefined;
   seedPlanted: { at: Vec2 };
   treeGrown: { tree: Tree; from: number };
   gateFed: { delivered: number };
@@ -71,6 +74,8 @@ export interface GameEvents {
 
   // Helpers
   helperMovedIn: { helper: Helper };
+  /** There are no trees left near their bed. */
+  helperLost: { helper: Helper };
   helperBrought: { helper: Helper; logs: number };
   /** A helper with no way out was set free on the nearest open spot. */
   helperFreed: { from: Vec2; to: Vec2 };

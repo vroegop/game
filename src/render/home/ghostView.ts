@@ -1,7 +1,7 @@
 import { Color, Group, type Material, type MeshLambertMaterial, type Vector2 } from 'three';
-import type { PieceId } from '../../core/data';
+import { HELPER, type PieceId } from '../../core/data';
 import { angleDelta } from '../../core/math';
-import { buildingGrid, disc } from '../craft/marks';
+import { buildingGrid, disc, reachField } from '../craft/marks';
 import { pieceLook } from '../craft/pieces';
 import { frame, smooth } from '../engine/frame';
 import { build, isSolidMesh } from '../engine/geometry';
@@ -33,13 +33,14 @@ export class GhostView implements View {
   private readonly object = new Group();
   private readonly grid = buildingGrid();
   private readonly spot = disc(palette.ring, 0.35, 1.25);
+  private readonly reach = reachField(HELPER.reach);
   private shown: PieceId | null = null;
   private fits: boolean | null = null;
 
   constructor(stage: Stage) {
     this.stage = stage;
     this.grid.visible = this.object.visible = this.spot.visible = false;
-    stage.root.add(this.object, this.grid, this.spot);
+    stage.root.add(this.object, this.grid, this.spot, this.reach);
   }
 
   update(): void {
@@ -48,6 +49,7 @@ export class GhostView implements View {
     show!.value += ((builder.active ? 1 : 0) - show!.value) * smooth(8);
     this.grid.visible = show!.value > 0.02;
     this.object.visible = this.spot.visible = builder.active;
+    this.showReach();
     if (!builder.active) {
       this.shown = null;
       return;
@@ -67,6 +69,18 @@ export class GhostView implements View {
     this.spot.position.set(position.x, 0.04, position.z);
   }
 
+  /** Where a helper with this bed would gather. */
+  private showReach(): void {
+    const { builder } = this.stage.game.home;
+    const bed = builder.active ? builder.helperBed : null;
+    const { show, turn, color } = this.reach.material.uniforms;
+    show!.value += ((bed ? 1 : 0) - show!.value) * smooth(8);
+    turn!.value = frame.time * 0.25;
+    this.reach.visible = show!.value > 0.02;
+    if (!bed) return;
+    (color!.value as Color).set(bed.trees ? palette.fits : palette.blocked);
+    this.reach.position.set(builder.spot.x, 0.03, builder.spot.z);
+  }
   private dress(id: PieceId, fits: boolean): void {
     if (id === this.shown && fits === this.fits) return;
     const { spot } = this.stage.game.home.builder;

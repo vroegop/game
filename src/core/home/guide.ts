@@ -13,6 +13,7 @@ import {
   type RockKind,
 } from '../data';
 import type { Gate, HomeSim } from './home';
+import { stateOf } from '../rules/houses';
 import { HOME_RIVER } from './island';
 import type { Loose } from './loose';
 import type { Piece } from './pieces';
@@ -42,18 +43,27 @@ export class Guide {
       case 'furnace':
       case 'anvil':
         return goals.current.id;
-      case 'room': {
-        const { walls } = this.home.pieces;
-        const enough = walls.filter((w) => w.id === 'wall').length >= 5;
-        return enough && !walls.some((w) => w.id === 'door') ? 'door' : 'wall';
-      }
-      case 'helper':
+      case 'room':
+        return this.wantedForHouse();
+      case 'bed':
         return 'bed';
+      case 'helper':
+        return this.wantedForHouse();
       case 'plant':
         return 'seed';
       default:
         return null;
     }
+  }
+
+  /** The next piece for a house that nobody lives in yet: walls, a doorway, a bed. */
+  private wantedForHouse(): PieceId {
+    const { pieces, helpers } = this.home;
+    const empty = pieces.rooms.some((room) => stateOf(room, pieces.list) === 'empty');
+    if (empty) return 'bed';
+    const lived = pieces.homes.length ? 1 + helpers.length : 0;
+    const count = (id: PieceId) => pieces.list.filter((p) => p.id === id).length;
+    return count('wall') >= 7 * lived + 5 && count('door') <= lived ? 'door' : 'wall';
   }
 
   landmark(): Landmark | null {
@@ -84,8 +94,10 @@ export class Guide {
         return this.sourceOf(FORGE.axe.cost[2]) ?? this.piece('anvil');
       case 'room':
         return this.sourceOf(PIECES.wall.cost);
-      case 'helper':
+      case 'bed':
         return this.sourceOf(PIECES.bed.cost);
+      case 'helper':
+        return this.sourceOf(PIECES[this.wantedForHouse()].cost);
       case 'plant':
         return stock.seeds ? null : (this.lying('seed') ?? this.tree());
       case 'iron':

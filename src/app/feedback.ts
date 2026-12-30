@@ -132,7 +132,25 @@ function connectHome(events: Emitter<GameEvents>): void {
   events.on('storageGrown', ({ good, limit }) =>
     say(`Room for ${limit}`, `${GOODS[good].name} has its own space`, { picture: good }),
   );
-  events.on('roomClosed', () => proud('house', 'A home!', 'Put a bed inside and a helper moves in'));
+  events.on('roomClosed', ({ state }) => {
+    const { home } = useGame.getState().game;
+    if (state === 'small')
+      return say('A small room', 'A house needs four squares of floor', { picture: 'house' });
+    if (state === 'blocked')
+      return say('Nobody can reach the bed', 'Keep a way free from the doorway', {
+        bad: true,
+        picture: 'bed',
+      });
+    if (state === 'house') return;
+    if (home.isHoused) proud('house', 'Another house!', 'Put a bed inside and a helper moves in');
+    else proud('house', 'A home!', 'Now put your bed inside');
+  });
+  events.on('playerMovedIn', () =>
+    proud('bed', 'Your own house', 'A second one, with a bed, brings a helper'),
+  );
+  events.on('helperLost', ({ helper }) =>
+    say(`${helper.name} finds no branches`, 'Plant trees close to the house', { bad: true, picture: 'seed' }),
+  );
   events.on('helperMovedIn', ({ helper }) =>
     proud('bed', `${helper.name} moved in`, 'Helpers gather branches, also while you are away'),
   );
