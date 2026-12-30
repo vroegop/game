@@ -94,6 +94,11 @@ describe('the first minutes', () => {
     home.accept();
     expect(gear.pick).toBe(1);
 
+    // At the campfire a house with the player's bed comes first.
+    for (const [id, x, z, turn] of [...house, ['bed', -3, -3, 0] as const]) {
+      stock.pack.wood = 10;
+      expect(home.build(id, snap(PIECES[id].kind, x, z, turn)), `${id} at ${x},${z}`).toBe(true);
+    }
     stock.pack.wood = 8;
     home.openBuilder();
     expect(home.builder.active).toBe(true);
@@ -275,13 +280,13 @@ describe('building', () => {
   it('refuses trees, the sea, the camp, the gate and taken places', () => {
     const { home, give } = start();
     give({ wood: 100 });
-    const why = (id: PieceId, x: number, z: number) => home.problemWith(id, snap(PIECES[id].kind, x, z, 0));
+    const why = (id: PieceId, x: number, z: number) => home.problemOnSite(id, snap(PIECES[id].kind, x, z, 0));
     expect(why('chest', 5.6, 0.6)).toMatch(/tree/);
     expect(why('chest', -72, 6)).toMatch(/sea/);
     expect(why('chest', CAMP.x, CAMP.z)).toMatch(/camp/);
     expect(why('chest', GATE.x, GATE.z)).toMatch(/gate/);
-    build(home, 'barrel', 1, 1);
-    expect(why('barrel', 1, 1)).toMatch(/Already/);
+    build(home, 'floor', 1, 1);
+    expect(why('floor', 1, 1)).toMatch(/Already/);
   });
 
   it('gives back the full price, but not without room', () => {
@@ -298,9 +303,7 @@ describe('building', () => {
   });
 
   it('puts a moved piece back when the player cancels', () => {
-    const { home, give } = start();
-    give({ wood: 6 });
-    build(home, 'barrel', 1, 1);
+    const { home } = start((s) => (s.home.pieces = [{ id: 'barrel', ...snap('thing', 1, 1, 0) }]));
     const [barrel] = home.pieces.list;
     home.openBuilder();
     home.builder.tap({ x: 1, z: 1 });
@@ -379,6 +382,7 @@ describe('helpers', () => {
       s.home.planted = [{ x: 4, z: 1, kind: 'pine', size: 1, turn: 0, left: 50 }];
       s.home.pieces = [
         { id: 'furnace', ...snap('thing', 1, 1, 0), furnace: { queue: ['ore'], left: 8, out: [] } },
+        { id: 'chest', ...snap('thing', -1, 1, 0) },
       ];
     });
     expect(game.away(36 * 4)).toEqual({ brought: { wood: 4 }, bars: 1, trees: 1 });
@@ -565,6 +569,7 @@ describe('energy', () => {
     const { game, home, run } = start((s) => {
       HOUSED(30)(s);
       s.home.helpers = [newHelper()];
+      s.home.pieces.push({ id: 'chest', ...snap('thing', 1, 3, 0) });
       for (const [id, x, z, turn] of house)
         s.home.pieces.push({ id, owner: 0, ...snap(PIECES[id].kind, x + 6, z, turn) });
       s.home.pieces.push({ id: 'bed', owner: 1, ...snap('thing', 3, -3, 0) });
@@ -708,7 +713,7 @@ describe('saving', () => {
       s.player.stock.upgrades = { wood: 1 };
     });
     give({ wood: 40, stone: 10, ore: 4 });
-    for (const [id, x, z, turn] of [...house, ['furnace', 1, 1, 0] as const])
+    for (const [id, x, z, turn] of [...house, ['bed', -3, -3, 0] as const, ['furnace', 1, 1, 0] as const])
       expect(home.build(id, snap(PIECES[id].kind, x, z, turn)), `${id} at ${x},${z}`).toBe(true);
     walkTo({ x: 3, z: 3 });
     run(20);

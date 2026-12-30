@@ -247,9 +247,9 @@ describe('game save', () => {
     expect(seen.filter(Boolean)).toHaveLength(1);
   });
 
-  it('starts a fresh, shorter day in saves of version 13', () => {
+  it('starts a fresh, shorter day in saves of version 14', () => {
     const { player, home, settings } = defaultSave();
     const old = { settings, home, player: { ...player, energy: { left: 700, nights: 4, meals: 2 } } };
-    expect(parseSave(migrations[13]!(old)).player.energy).toEqual({ left: 240, nights: 4, meals: [] });
+    expect(parseSave(migrations[14]!(old)).player.energy).toEqual({ left: 240, nights: 4, meals: [] });
   });
 });

@@ -56,7 +56,8 @@ export class PiecesView implements View {
     stage.on('pieceMoved', ({ piece }) => this.drop(piece));
     stage.on('pieceTaken', ({ piece: { x, z } }) => stage.dust({ x, y: 0.3, z }, 10));
     stage.on('storageGrown', () => {
-      const chest = stage.game.home.pieces.list.find((p) => p.id === 'chest');
+      const { pieces, hero } = stage.game.home;
+      const chest = pieces.nearest('chest', hero.position);
       if (!chest) return;
       this.wobble(chest, 0.4, (k) => 1 + 0.25 * Math.sin(k * Math.PI));
       stage.sparks.burst({ x: chest.x, y: 1.2, z: chest.z }, [palette.gold, palette.goldLight], 20);

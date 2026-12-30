@@ -3,7 +3,8 @@ import { distance, type Vec2 } from '../math';
 import { dayWith } from '../rules/energy';
 import { inRoom, type Room } from '../rules/grid';
 import type { Body } from '../sim/body';
-import { PLAYER, type HomeSim } from './home';
+import type { HomeSim } from './home';
+import type { Piece } from './pieces';
 
 /** Height of a mattress, and how far from the middle of the bed someone's feet are. */
 const BED_HEIGHT = 0.42;
@@ -24,6 +25,8 @@ export class Night {
   /** What the hero is doing. */
   now: 'bed' | 'fire' | null = null;
   private time = 0;
+  /** Comfort a moment ago, for each house of the player. */
+  private readonly known = new WeakMap<Piece, number>();
   private readonly home: HomeSim;
 
   constructor(home: HomeSim) {
@@ -35,9 +38,8 @@ export class Night {
   }
 
   /** The room with the player's bed. */
-  private get room(): Room | undefined {
-    const { pieces } = this.home;
-    const bed = pieces.bedOf(PLAYER);
+  private get room(): Room | null | undefined {
+    const { pieces, ownBed: bed } = this.home;
     return bed && pieces.rooms.find((r) => inRoom(r, bed));
   }
   /** Kinds of furniture in the player's own house. */
@@ -50,6 +52,15 @@ export class Night {
   /** Furniture does nothing else, and every level makes the day longer. */
   get comfort(): number {
     return comfortOf(this.furniture);
+  }
+  /** Remembers how comfortable the house is. Returns the comfort when it changed, with the way it went. */
+  noteComfort(): { comfort: number; up: boolean } | null {
+    const bed = this.home.ownBed;
+    if (!bed) return null;
+    const { comfort } = this;
+    const before = this.known.get(bed) ?? 0;
+    this.known.set(bed, comfort);
+    return comfort === before ? null : { comfort, up: comfort > before };
   }
   /** What a piece of furniture would add, or why it adds nothing: the house has one, or it is not in the house. */
   comfortAt(id: PieceId, at: Vec2): number | 'double' | 'outside' {
@@ -65,7 +76,7 @@ export class Night {
   get canSleep(): boolean {
     const { home } = this;
     const { energy } = home.player;
-    const bed = home.pieces.bedOf(PLAYER);
+    const bed = home.ownBed;
     return (
       !!bed &&
       home.isHoused &&
@@ -83,7 +94,7 @@ export class Night {
 
   sleep(): void {
     const { home } = this;
-    const bed = home.pieces.bedOf(PLAYER)!;
+    const bed = home.ownBed!;
     this.begin('bed');
     home.player.energy.startRest(this.fullDay);
     lieDown(home.hero, bed);

@@ -29,7 +29,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 14;
+export const SAVE_VERSION = 15;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -106,6 +106,7 @@ const home = z.object({
     found: z.array(z.enum(LANDMARK_IDS as [LandmarkId, ...LandmarkId[]])),
     regions: z.array(z.enum(REGION_IDS as [RegionId, ...RegionId[]])),
   }),
+  needsCamps: z.optional(z.boolean()),
   repairs: z.partialRecord(
     z.enum(LANDMARK_IDS as [LandmarkId, ...LandmarkId[]]),
     z.object({ step: count, left: goods, blows: count }),
@@ -177,8 +178,13 @@ export const migrations: Migrations = {
     oneWorld(save as unknown as SaveV12);
     return save;
   }),
+  // Until version 13 the player could build anywhere.
   13: forGames((save) => {
-    shorterDays(save as unknown as SaveV13);
+    Object.assign(save.home, { needsCamps: true });
+    return save;
+  }),
+  14: forGames((save) => {
+    shorterDays(save as unknown as SaveV14);
     return save;
   }),
 };
@@ -396,11 +402,11 @@ function oneWorld({ home }: SaveV12): void {
   delete home.islets;
   home.map.seen = onLargerMap(home.map.seen);
 }
-/** Until version 13 a day took ten minutes, and meals were only counted. Everyone wakes up fresh. */
-interface SaveV13 {
+/** Until version 14 a day took ten minutes, and meals were only counted. Everyone wakes up fresh. */
+interface SaveV14 {
   player: { energy: object };
 }
-function shorterDays({ player }: SaveV13): void {
+function shorterDays({ player }: SaveV14): void {
   Object.assign(player.energy, { left: 240, meals: [] });
 }
 /** The old map had 50 by 50 squares. The new one has 110 by 110 of the same size, and starts further out. */
