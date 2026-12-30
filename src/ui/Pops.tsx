@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { pictureUrl } from '../assets/pictures';
 import { overlay } from '../app/overlay';
 import { pops } from '../app/pops';
+import { ui } from '../app/scale';
 import { motion } from './hooks';
 
 const FLOAT_MS = 1000;
@@ -19,7 +20,8 @@ export function Pops() {
   const layer = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let recent: { x: number; y: number; at: number }[] = [];
-    const offFloat = pops.on('float', ({ x, y, text, tone }) => {
+    const offFloat = pops.on('float', ({ text, tone, ...page }) => {
+      const [x, y] = [page.x / ui.scale, page.y / ui.scale];
       const now = performance.now();
       recent = recent.filter((w) => now - w.at < CROWDED_MS);
       const taken = (at: number) => recent.some((w) => Math.abs(w.x - x) < 90 && Math.abs(w.y - at) < 24);
@@ -29,17 +31,18 @@ export function Pops() {
       const word = document.createElement('b');
       word.className = `float float--${tone}`;
       word.textContent = text;
-      word.style.left = `${Math.max(SIDE, Math.min(window.innerWidth - SIDE, x))}px`;
+      word.style.left = `${Math.max(SIDE, Math.min(window.innerWidth / ui.scale - SIDE, x))}px`;
       word.style.top = `${Math.max(TOP, top)}px`;
       layer.current?.append(word);
       window.setTimeout(() => word.remove(), tone === 'sleep' ? SLEEP_MS : FLOAT_MS);
     });
-    const offFly = pops.on('fly', ({ x, y, picture }) => {
+    const offFly = pops.on('fly', ({ picture, ...page }) => {
       const target = overlay.get('bag');
       if (!target || !layer.current) return;
       const box = target.getBoundingClientRect();
-      const dx = box.x + box.width / 2 - x;
-      const dy = box.y + box.height / 2 - y;
+      const [x, y] = [page.x / ui.scale, page.y / ui.scale];
+      const dx = (box.x + box.width / 2) / ui.scale - x;
+      const dy = (box.y + box.height / 2) / ui.scale - y;
       const image = new Image();
       image.className = 'fly';
       image.src = pictureUrl(picture);

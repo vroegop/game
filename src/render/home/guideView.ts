@@ -2,6 +2,7 @@ import { pictureUrl, type PictureId } from '../../assets/pictures';
 import type { LandmarkId } from '../../core/data';
 import type { Landmark } from '../../core/home/guide';
 import { overlay } from '../../app/overlay';
+import { ui } from '../../app/scale';
 import { useGame } from '../../app/store';
 import { pointer } from '../craft/marks';
 import { frame } from '../engine/frame';
@@ -137,7 +138,7 @@ export class GuideView implements View {
       if (above) {
         // From high up a sign that points down is easier to find than the arrow.
         const at = stage.toScreen(x, height, z)!;
-        overlay.place('edge', { x: at.x, y: at.y - SIGN_ABOVE });
+        overlay.place('edge', { x: at.x, y: at.y - SIGN_ABOVE * ui.scale });
         overlay.get('edge')?.style.setProperty('--angle', '90deg');
         return this.show(this.pictureOf(landmark));
       }

@@ -17,7 +17,10 @@ rendering, UI or startup.
   Signs that follow something in the world register with `overlay.ref(name)` and a view moves them.
 - **Never commit KayKit source files.** Use the asset pipeline. Do not edit `src/assets/generated.ts` by hand.
 - **Save format changes** need a higher `SAVE_VERSION` and a migration. Never edit a shipped migration.
-- **All buttons use `ui/Button`**, so every tap has sound, vibration and movement. Touch targets are at least 44 px.
+- **All buttons use `ui/Button`**, so every tap has sound, vibration and movement. Touch targets are at least 44 px
+  at the size of the design.
+- **The interface is drawn for a page of 430 by 830 px** and shrinks on smaller ones (`app/scale.ts`). Write plain px, divide
+  `vw`, `vh` and `env()` by `--ui-scale`, and divide points of the page by `ui.scale` before placing something there.
 - **Colors come from** `styles/tokens.css` (UI) and `render/palette.ts` (3D). Do not add loose hex values.
 - Things that repeat use `stage.flock`: one draw call, and only copies in view are drawn. Many kinds with a few copies
   each, such as furniture, use `stage.assortment`: one draw call per material. Things that never move
@@ -133,6 +136,7 @@ overshoots a little and settles fast.
 | Two heights for the camera, with nothing in between     | A pinch follows the fingers and settles close by or high up. Both can be tuned and kept within the budget, and a button does the same for one hand.                                 |
 | Pictures stand on a light plate, icons on dark glass    | Flint, iron and swords are too dark to read on plum.                                                                                                                                |
 | Messages have one place                                 | Right of the column with the day and the map, below the backpack. They cover no button on a phone of 360 px.                                                                        |
+| The interface shrinks with the page                     | Phones as wide as each other call that 360 or 430 px, and a browser takes height. Randy's OnePlus 12R has 360 by 696, and the build panel hid half the view.                        |
 | Clouds hide unseen land from above                      | The view from above would give away what the fog on the map still hides.                                                                                                            |
 | What skills open follows from the XP                    | Nothing is saved, so old saves have what they earned and levels can be tuned. What players could already make is never closed.                                                      |
 | Rocks of far islands only change their kind             | Saves count rocks by number. `turns` in `regions.ts` makes gold from copper and crystal from iron, in the same places.                                                              |

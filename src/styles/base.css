@@ -65,6 +65,8 @@ img {
 .messages {
   position: fixed;
   inset: 0;
+  /* Fits the page, see app/scale.ts. Only env(), vw and vh have to be divided by it. */
+  zoom: var(--ui-scale, 1);
   pointer-events: none;
 }
 .icon {
