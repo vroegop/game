@@ -1,4 +1,4 @@
-import { type Object3D, SkinnedMesh } from 'three';
+import { Object3D } from 'three';
 import type { CharacterId } from '../../assets/generated';
 import type { CaptainId, FoeKind } from '../../core/data';
 import type { Vec2 } from '../../core/math';
@@ -7,7 +7,9 @@ import { pops } from '../../app/pops';
 import { warningPatch } from '../craft/marks';
 import { tool, type ToolId } from '../craft/tools';
 import { Figure } from '../engine/figure';
+import type { Flock } from '../engine/flock';
 import { frame, now, random } from '../engine/frame';
+import { bake } from '../engine/geometry';
 import type { Stage, View } from '../engine/stage';
 import { palette } from '../palette';
 
@@ -37,10 +39,25 @@ export const chestOf = (foe: Foe): number => lookOf(foe).chest + foe.body.lift;
 const SINKING = { seconds: 0.4, speed: 1.6 };
 /** A large one lies on the ground for as long, so it has to sink faster. */
 const HEAVY = 2.4;
+/** Paces around a foe that it and its long shadow need. */
+const ROOM = 4.5;
+
+/** What a foe has in a hand. The hand carries an empty object, and a copy of the thing is drawn there. */
+interface Held {
+  flock: Flock;
+  slot: number;
+  hand: Object3D;
+}
+interface Shown {
+  figure: Figure;
+  held: Held[];
+}
 
 export class FoesView implements View {
   private readonly stage: Stage;
-  private readonly shown = new Map<Foe, Figure>();
+  private readonly shown = new Map<Foe, Shown>();
+  /** Weapons and shields by kind. Nine foes would take a draw call for each of them. */
+  private readonly things = new Map<ToolId | 'shield', Flock>();
   /** One for every blow that is on its way. They are used again. */
   private readonly patches: ReturnType<typeof warningPatch>[] = [];
 
@@ -87,20 +104,29 @@ export class FoesView implements View {
   }
 
   update(): void {
-    const foes = this.stage.game.trip?.foes ?? [];
-    for (const [foe, figure] of this.shown) {
+    const { stage } = this;
+    const foes = stage.game.trip?.foes ?? [];
+    for (const [foe, { figure, held }] of this.shown) {
       if (foes.includes(foe)) continue;
-      this.stage.root.remove(figure.object);
+      stage.root.remove(figure.object);
+      for (const { flock, slot } of held) flock.remove(slot);
       this.shown.delete(foe);
     }
     let used = 0;
     for (const foe of foes) {
-      const figure = this.shown.get(foe) ?? this.show(foe);
+      const { figure, held } = this.shown.get(foe) ?? this.show(foe);
       figure.update();
       if (foe.dead && foe.remains < SINKING.seconds) {
         const speed = SINKING.speed * (foe.isBoss ? HEAVY : 1);
         figure.object.position.y = (foe.remains - SINKING.seconds) * speed;
       }
+      // A skeleton takes draw calls behind the camera, too.
+      const visible = stage.sees(figure.object.position, ROOM * foe.size);
+      figure.object.visible = visible;
+      if (visible) figure.object.updateWorldMatrix(false, true);
+      for (const { flock, slot, hand } of held)
+        if (visible) flock.setMatrix(slot, hand.matrixWorld);
+        else flock.hide(slot);
       for (const warning of foe.warnings) this.mark(used++, warning);
       if (foe.captain && !foe.dead) this.glow(foe, figure);
     }
@@ -184,18 +210,31 @@ export class FoesView implements View {
     this.stage.dust({ x, y: 0.6, z }, 8, 0.4);
   }
 
-  private show(foe: Foe): Figure {
+  private show(foe: Foe): Shown {
     const { models, root } = this.stage;
     const { character, weapon, other, shield, scale = 1 } = lookOf(foe);
     const figure = new Figure(models, foe.body, character);
     figure.object.scale.setScalar(foe.size * scale);
-    figure.hold('right', tool(models, weapon, 3));
-    const left: Object3D | null = shield ? models.make('shieldRound', 0.8, false) : null;
-    figure.hold('left', other ? tool(models, other, 3) : left);
-    // With nine foes, a shadow for every weapon and helmet would nearly double the draw calls.
-    figure.object.traverse((node) => (node.castShadow &&= node instanceof SkinnedMesh));
+    const held = [this.give(figure, 'right', weapon)];
+    const left = other ?? (shield ? 'shield' : null);
+    if (left) held.push(this.give(figure, 'left', left));
     root.add(figure.object);
-    this.shown.set(foe, figure);
-    return figure;
+    const shown = { figure, held };
+    this.shown.set(foe, shown);
+    return shown;
+  }
+  private give(figure: Figure, side: 'right' | 'left', thing: ToolId | 'shield'): Held {
+    let flock = this.things.get(thing);
+    if (!flock) {
+      const { stage } = this;
+      const { models } = stage;
+      const model = thing === 'shield' ? models.make('shieldRound', 0.8, false) : tool(models, thing, 3);
+      // Their shadows would fall into the one of the body.
+      flock = stage.flock(bake(model), { cast: false });
+      this.things.set(thing, flock);
+    }
+    const hand = new Object3D();
+    figure.hold(side, hand);
+    return { flock, slot: flock.add(0, 0, 0), hand };
   }
 }

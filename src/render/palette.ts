@@ -278,7 +278,17 @@ export const palette = {
     blossom: '#ffc2dc',
   },
   wildLand: { grass: ['#7d9a68', '#64856a'], dry: '#9a9a6a', sand: '#a08a72' },
-  wildSea: { shallow: '#5a6bb0', deep: '#33407e', foam: '#c9c4f0' },
+  /** Behind the last trees of the Wildlands: rows of pines from near to far, and the sky above them. */
+  wildSky: {
+    rows: ['#4a3580', '#6b4a94', '#96609f'],
+    glow: '#f58a7e',
+    high: '#8a559f',
+    top: '#2f2366',
+    star: '#ffe9c8',
+    moon: '#ffeccb',
+    moonAt: [-0.5, 0.3, -0.8],
+  },
+  wildSea: { shallow: '#a08cd2', deep: '#8f78c0', foam: '#c9c4f0' },
 } as const;
 
 /** The light of one part of the day. The game glides from one look to the next. */
@@ -365,7 +375,7 @@ export const looks = {
     glow: 0.95,
   },
   wild: {
-    sky: '#4a3a78',
+    sky: '#7d62ad',
     sun: '#ffb98c',
     sunPower: 2.7,
     angle: [-0.7, 0.62, -0.6],

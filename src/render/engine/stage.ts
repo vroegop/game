@@ -53,6 +53,7 @@ const angleA = new Vector3();
 const projected = new Vector3();
 const inView = new Frustum();
 const lens = new Matrix4();
+const seen = new Sphere();
 const CORNERS = [
   [-1, -1],
   [1, -1],
@@ -144,8 +145,11 @@ export class Stage {
   }
 
   /** Different models with a few copies each, together in one draw call per material. */
-  assortment<Id extends string>(models: ReadonlyMap<Id, readonly Part[]>): Assortment<Id> {
-    const assortment = new Assortment(models);
+  assortment<Id extends string>(
+    models: ReadonlyMap<Id, readonly Part[]>,
+    options?: { cast?: boolean },
+  ): Assortment<Id> {
+    const assortment = new Assortment(models, options);
     this.assortments.push(assortment);
     this.root.add(assortment.object);
     return assortment;
@@ -281,6 +285,13 @@ export class Stage {
     const v = projected.set(x, y, z).project(this.camera);
     if (v.z >= 1) return null;
     return { x: ((v.x + 1) / 2) * window.innerWidth, y: ((1 - v.y) / 2) * window.innerHeight };
+  }
+
+  /** Whether something this large was in the last picture. Leave room for its shadow. */
+  sees({ x, y, z }: Point, radius: number): boolean {
+    seen.center.set(x, y, z);
+    seen.radius = radius;
+    return inView.intersectsSphere(seen);
   }
 
   // ---------- Every frame ----------

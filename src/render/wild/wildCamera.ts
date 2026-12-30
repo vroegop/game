@@ -3,6 +3,7 @@ import { controls } from '../../app/controls';
 import { overlay, THREATS } from '../../app/overlay';
 import { RING } from '../../core/data';
 import { angleDelta, clamp, distance, headingTo, lerpAngle } from '../../core/math';
+import type { Vec2 } from '../../core/math';
 import type { Foe } from '../../core/wild/foe';
 import type { WildSim } from '../../core/wild/wild';
 import { frame, smooth } from '../engine/frame';
@@ -10,10 +11,23 @@ import type { Stage, View } from '../engine/stage';
 import type { ArenaView } from './arenaView';
 import type { FighterView } from './fighterView';
 import { chestOf } from './foesView';
+import { clearestYaw, type Seen } from './framing';
 
 export const WILD_FOV = 52;
-const FAR = 12.2;
-const RESTING_PITCH = 0.5;
+/** High enough to see over the hero who stands behind them, and where the red ground ends. */
+const FIGHTING_PITCH = 0.62;
+/** Lower between fights, so the forest and the sky are in the picture. */
+const RESTING_PITCH = 0.42;
+/** Steps back when a fight gets crowded. */
+const FAR = { one: 12.4, many: 14, crowd: 4 };
+/** Foes within this many paces of the hero are part of the fight. */
+const FIGHT = 6.5;
+/** What the camera cares about most. */
+const WEIGHT = { foe: 1, striking: 2, target: 3 };
+/** Radians per second. Faster than this feels like being thrown around, and bends the way that the thumb steers. */
+const FASTEST_TURN = 1.6;
+/** The picture moves this far from the hero to the fight, in paces. */
+const LEAN = 1.1;
 /** Seconds after the player looked around that the camera leaves them alone. */
 const HANDS_OFF = 1.1;
 
@@ -27,6 +41,12 @@ export class WildCamera implements View {
   private readonly at = new Vector3();
   private pitch = 0.45;
   private sinceLook = HANDS_OFF;
+  /** Foes close to the hero. The list is used again every frame. */
+  private readonly fight: (Seen & Vec2)[] = [];
+  private readonly lean = new Vector3();
+  private far = FAR.one;
+  /** Radians per second. It starts and stops softly. */
+  private turning = 0;
   /** Jumps closer for a moment on a perfect strike. */
   private kick = 0;
 
@@ -40,31 +60,59 @@ export class WildCamera implements View {
   }
 
   update(): void {
+    this.watch();
     this.look();
     const { stage, at, yaw, pitch } = this;
     const { camera } = stage;
     const hero = this.fighter.figure.object.position;
     this.kick *= Math.exp(-8 * frame.delta);
     at.lerp(hero, smooth(12));
-    const far = FAR - this.kick;
+    const crowd = clamp((this.fight.length - 1) / (FAR.crowd - 1), 0, 1);
+    this.far += (FAR.one + (FAR.many - FAR.one) * crowd - this.far) * smooth(1.5);
+    const far = this.far - this.kick;
     const flat = far * Math.cos(pitch);
-    camera.position.set(
-      at.x - Math.sin(yaw) * flat,
-      1.6 + far * Math.sin(pitch),
-      at.z - Math.cos(yaw) * flat,
-    );
-    camera.lookAt(at.x + Math.sin(yaw) * 1.6, 1.5, at.z + Math.cos(yaw) * 1.6);
+    const [x, z] = [at.x + this.lean.x, at.z + this.lean.z];
+    camera.position.set(x - Math.sin(yaw) * flat, 1.6 + far * Math.sin(pitch), z - Math.cos(yaw) * flat);
+    camera.lookAt(x + Math.sin(yaw) * 1.6, 1.5, z + Math.cos(yaw) * 1.6);
     camera.updateMatrixWorld();
     stage.lightAt(at.x + Math.sin(yaw) * 7, at.z + Math.cos(yaw) * 7);
-    this.arena.clearView(hero);
+    this.arena.clearView(hero, this.fight);
     this.drawAim();
     this.drawEdges();
+  }
+
+  /** Who is close, and how much each of them matters. The picture leans to where they stand. */
+  private watch(): void {
+    const { trip, fight, lean } = this;
+    const { hero, target, foes } = trip;
+    let n = 0;
+    let [x, z, total] = [0, 0, 1];
+    for (const foe of trip.result ? [] : foes) {
+      const { position } = foe.body;
+      const away = distance(hero.position, position);
+      if (foe.dead || !foe.ready || away > FIGHT) continue;
+      const seen = (fight[n++] ??= { x: 0, z: 0, heading: 0, away: 0, weight: 0 });
+      const matters =
+        foe === target ? WEIGHT.target : foe.striking || foe.isBoss ? WEIGHT.striking : WEIGHT.foe;
+      seen.heading = headingTo(hero.position, position);
+      seen.away = away;
+      seen.x = position.x;
+      seen.z = position.z;
+      seen.weight = matters * clamp((FIGHT - away) / 2, 0, 1);
+      x += (position.x - hero.position.x) * seen.weight;
+      z += (position.z - hero.position.z) * seen.weight;
+      total += seen.weight;
+    }
+    fight.length = n;
+    const length = Math.max(1, Math.hypot(x, z) / total / LEAN);
+    leaning.set(x / total / length, 0, z / total / length);
+    lean.lerp(leaning, smooth(3));
   }
 
   private look(): void {
     const { look, stick } = controls;
     const { trip } = this;
-    const { hero, target } = trip;
+    const { hero } = trip;
     this.sinceLook += frame.delta;
     if (look.x || look.y) {
       this.yaw -= look.x * 0.008;
@@ -72,20 +120,22 @@ export class WildCamera implements View {
       this.sinceLook = 0;
       look.x = look.y = 0;
     }
+    const { turning } = this;
+    this.turning = 0;
     if (this.sinceLook < HANDS_OFF) return;
-    this.pitch += (RESTING_PITCH - this.pitch) * frame.delta * 0.8;
+    const pitch = this.fight.length ? FIGHTING_PITCH : RESTING_PITCH;
+    this.pitch += (pitch - this.pitch) * smooth(this.fight.length ? 2 : 0.8);
     const { boss } = trip;
     if (boss && !boss.ready) {
       // A captain is shown while it climbs up.
       this.yaw = lerpAngle(this.yaw, headingTo(hero.position, boss.body.position), smooth(4));
-    } else if (target ?? boss) {
-      // A captain stays in view whoever else is around. A bit from the side, so the hero does not stand in
-      // front of the foe.
-      const at = (boss ?? target)!.body.position;
-      const angle = headingTo(hero.position, at);
-      const far = clamp(4 / distance(hero.position, at), 0.35, 1);
-      const side = (Math.sin(this.yaw - angle) < 0 ? -0.42 : 0.42) * far;
-      this.yaw = lerpAngle(this.yaw, angle + side, smooth(2));
+    } else if (this.fight.length) {
+      const turn = angleDelta(this.yaw, clearestYaw(this.yaw, this.fight)) * 4;
+      this.turning = turning + (clamp(turn, -FASTEST_TURN, FASTEST_TURN) - turning) * smooth(9);
+      this.yaw += this.turning * frame.delta;
+      return;
+    } else if (boss) {
+      this.yaw = lerpAngle(this.yaw, headingTo(hero.position, boss.body.position), smooth(2));
     } else if (stick.amount && !trip.result && !trip.choice) {
       this.yaw += Math.sin(Math.atan2(-stick.x, -stick.y)) * frame.delta * 1.3 * stick.amount;
     } else {
@@ -155,4 +205,5 @@ export class WildCamera implements View {
     home.style.setProperty('--angle', `${-angle - Math.PI / 2}rad`);
   }
 }
+const leaning = new Vector3();
 const ORIGIN = { x: 0, z: 0 };

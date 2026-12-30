@@ -5,18 +5,22 @@ import { Rng } from '../../core/rng';
 import { arch, portal } from '../craft/gate';
 import { toadstool } from '../craft/nature';
 import { now, random } from '../engine/frame';
-import type { Flock } from '../engine/flock';
+import type { Copies } from '../engine/flock';
 import { bake, build, type Part } from '../engine/geometry';
 import type { Stage, View } from '../engine/stage';
 import { palette } from '../palette';
 
 interface Standing extends Scenery {
-  flock: Flock;
+  copies: Copies;
   slot: number;
   hidden: boolean;
 }
-/** Beyond this, trees stand in the dark and their shadows are never on screen. */
+
+/** Beyond this, trees stand in the dark and nobody misses their shadows. */
 const SHADOWS_WITHIN = 24;
+/** Trees hide more with their leaves than with their trunk. */
+const LEAFY = new Set<SceneryId>(['treePine', 'treePineTall', 'treeBlockAutumn', 'treeRoundAutumn']);
+const CROWN = 1.3;
 
 /** The field: graves, lanterns, dark trees and the gate home. */
 export class ArenaView implements View {
@@ -27,18 +31,31 @@ export class ArenaView implements View {
   constructor(stage: Stage) {
     this.stage = stage;
     const { models, root } = stage;
-    const byLook = new Map<string, Flock>();
-    const flockOf = (id: SceneryId, cast: boolean) => {
-      const key = `${id}${cast}`;
-      const flock = byLook.get(key) ?? stage.flock(models.parts(id), { cast });
-      byLook.set(key, flock);
-      return flock;
+    stage.sparks.covering = false;
+    const layout = arenaLayout();
+    const ids = [...new Set(layout.map(({ id }) => id))];
+    // A few copies of nine kinds, so together they take far fewer draw calls than a flock for each.
+    const kindsOf = (ids: readonly SceneryId[], cast: boolean) => {
+      const things = stage.assortment(new Map(ids.map((id) => [id, models.parts(id)])), { cast });
+      return new Map(ids.map((id) => [id, things.of(id)]));
     };
-    for (const thing of arenaLayout()) {
+    const near = kindsOf(ids, true);
+    const far = kindsOf(
+      ids.filter((id) => id.startsWith('tree')),
+      false,
+    );
+    for (const thing of layout) {
       const { id, x, z, turn, size } = thing;
-      const flock = flockOf(id, Math.hypot(x, z) < SHADOWS_WITHIN);
-      const slot = flock.add(x, 0, z, turn, size);
-      this.standing.push({ ...thing, flock, slot, hidden: false });
+      const isTree = id.startsWith('tree');
+      const copies = (isTree && Math.hypot(x, z) > SHADOWS_WITHIN ? far : near).get(id)!;
+      const slot = copies.add(x, 0, z, turn, size);
+      this.standing.push({
+        ...thing,
+        r: LEAFY.has(id) ? CROWN * size : thing.r,
+        copies,
+        slot,
+        hidden: false,
+      });
       if (id !== 'lantern') continue;
       const lamp = { x: x + Math.sin(turn) * 0.75, y: 2.2, z: z + Math.cos(turn) * 0.75 };
       stage.halo(lamp, palette.lamp, 5.5, true);
@@ -83,24 +100,25 @@ export class ArenaView implements View {
       );
     }
   }
-  /** Whatever stands between the camera and the hero steps aside. */
-  clearView(hero: Vec2): void {
-    const { position: eye } = this.stage.camera;
-    const dx = hero.x - eye.x;
-    const dz = hero.z - eye.z;
-    const length = dx * dx + dz * dz;
-    const between = (at: Vec2, r: number) => {
-      const along = clamp(((at.x - eye.x) * dx + (at.z - eye.z) * dz) / length, 0, 1);
-      return along < 0.93 && Math.hypot(eye.x + dx * along - at.x, eye.z + dz * along - at.z) < r + 0.8;
-    };
+  /** Whatever stands between the camera and the fight steps aside. */
+  clearView(hero: Vec2, foes: readonly Vec2[]): void {
+    const hides = (at: Vec2, r: number) =>
+      this.between(hero, at, r) || foes.some((foe) => this.between(foe, at, r));
     for (const s of this.standing) {
-      const hide = between(s, s.r);
+      const hide = hides(s, s.r);
       if (hide === s.hidden) continue;
       s.hidden = hide;
-      if (hide) s.flock.hide(s.slot);
-      else s.flock.set(s.slot, s.x, 0, s.z, s.turn, s.size);
+      if (hide) s.copies.hide(s.slot);
+      else s.copies.set(s.slot, s.x, 0, s.z, s.turn, s.size);
     }
-    this.gate.visible = !between(ORIGIN, 1.5);
+    this.gate.visible = !hides(ORIGIN, 1.5);
+  }
+  private between(who: Vec2, at: Vec2, r: number): boolean {
+    const { position: eye } = this.stage.camera;
+    const dx = who.x - eye.x;
+    const dz = who.z - eye.z;
+    const along = clamp(((at.x - eye.x) * dx + (at.z - eye.z) * dz) / (dx * dx + dz * dz), 0, 1);
+    return along < 0.93 && Math.hypot(eye.x + dx * along - at.x, eye.z + dz * along - at.z) < r + 0.8;
   }
 }
 const ORIGIN: Vec2 = { x: 0, z: 0 };

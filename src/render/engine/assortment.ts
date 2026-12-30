@@ -24,7 +24,7 @@ export class Assortment<Id extends string> {
   /** Where the parts of each model are. */
   private readonly models = new Map<Id, { batch: Batch; geometry: number }[]>();
 
-  constructor(models: ReadonlyMap<Id, readonly Part[]>, room = 32) {
+  constructor(models: ReadonlyMap<Id, readonly Part[]>, { room = 32, cast = true } = {}) {
     const sizes = new Map<Material, { corners: number; indices: number }>();
     for (const [geometry, material] of [...models.values()].flat()) {
       const size = sizes.get(material) ?? { corners: 0, indices: 0 };
@@ -34,7 +34,8 @@ export class Assortment<Id extends string> {
     }
     for (const [material, { corners, indices }] of sizes) {
       const mesh = new BatchedMesh(room, corners, indices, material);
-      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.castShadow = cast;
+      mesh.receiveShadow = true;
       mesh.sortObjects = false;
       // Every copy is checked on its own.
       mesh.frustumCulled = false;

@@ -71,8 +71,10 @@ function inWind(source: MeshLambertMaterial, amount: number): MeshLambertMateria
       shader.vertexShader.replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
-        #ifdef USE_INSTANCING
+        #if defined(USE_INSTANCING)
           vec3 root = instanceMatrix[3].xyz;
+        #elif defined(USE_BATCHING)
+          vec3 root = batchingMatrix[3].xyz;
         #else
           vec3 root = modelMatrix[3].xyz;
         #endif

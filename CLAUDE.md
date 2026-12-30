@@ -31,8 +31,8 @@ rendering, UI or startup.
 
 For a mid-range Android phone at 60 fps: under 80 draw calls, under 150k triangles including the shadow pass,
 one shadow-casting light, and at most one point light. Check with `?debug`. Home
-uses about 45 to 65 calls and 100k to 130k triangles. The worst case, nine foes with Whisper in wave 15, touches 83 calls for a moment, so add nothing to a fight that
-needs a draw call of its own.
+uses about 45 to 65 calls and 100k to 130k triangles. The worst case, a crowd in wave 14 or 15, touches 80 calls and 160k triangles for a moment, so add nothing to a
+fight that needs a draw call of its own. Weapons of foes are copies in one flock per kind (`FoesView.give`).
 
 Looking from above shows about eight times as much ground. It stays within the budget because of three flags on
 `stage.flock`: `small` things thin out, `many` copies get a coarse shape, and low things lose their shadow. Give
@@ -163,6 +163,10 @@ overshoots a little and settles fast.
 | Parts of captains have no storage limit                 | They are rare and hard to win. Losing one to a full chest would only hurt.                                                                                                          |
 | Parts can also be used up for one trip                  | There is a reason to hunt after everything is built.                                                                                                                                |
 | Nothing on the main path needs a fight                  | The twin furnace, the clockwork chest and the spirit lantern make life easier, but no quest outside the Wildlands asks for them.                                                    |
+| The camera of a fight looks for the clearest side       | `wild/framing.ts` weighs who is hidden or off the page. With a test player the hero hid the target 3.5% of the time, before that 30%.                                               |
+| The camera is high in a fight and low between waves     | From above the hero covers less and the red ground shows. Lower, the forest and the sky are in the picture.                                                                         |
+| Halos only add light in the Wildlands                   | The camera is so close that a halo that covers would hide foes at the gate.                                                                                                         |
+| The forest ends in a picture around the camera          | Rows of pines, mist and sky are one draw call (`HorizonView`), and the fog has the color of the mist, so nobody sees where the trees stop.                                          |
 | Foes that climb up cannot be interrupted                | A shockwave could leave one half in the ground, and the wave never ended.                                                                                                           |
 | Lambert instead of PBR materials                        | KayKit surfaces are matte, so it looks the same and costs less.                                                                                                                     |
 | Resolution adapts to frame time                         | Holds the frame rate on slow phones without a device list.                                                                                                                          |
