@@ -44,7 +44,7 @@ export const HELPER = {
   shoreReach: 30,
 };
 
-export type DutyId = 'wood' | 'stone' | 'ore' | 'iron';
+export type DutyId = 'wood' | 'stone' | 'ore' | 'tin' | 'iron';
 interface DutyInfo {
   /** What the player reads while they do it. */
   doing: string;
@@ -72,6 +72,13 @@ export const DUTIES: Record<DutyId, DutyInfo> = {
     from: 'shore',
     opens: 'bar',
     opensText: 'your first copper bar',
+  },
+  tin: {
+    doing: 'Looks for tin nuggets by the water',
+    seconds: 100,
+    from: 'shore',
+    opens: 'tin',
+    opensText: 'your first tin ore',
   },
   iron: {
     doing: 'Looks for iron nuggets by the water',

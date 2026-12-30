@@ -56,9 +56,18 @@ describe('Homestead Isle', () => {
         .reduce((sum, r) => sum + ROCKS[kind].yields * (r.size > 1 ? VEIN.yields : 1), 0);
     expect(trees.length).toBeGreaterThan(800);
     expect(holds('ore')).toBeGreaterThan(200);
-    expect(holds('iron')).toBeGreaterThan(200);
+    expect(holds('iron')).toBeGreaterThan(120);
+    expect(holds('tin')).toBeGreaterThan(60);
     const regions = new Set(rocks.map((r) => regionAt(r.x, r.z)));
     expect([...regions].sort()).toEqual([...HOME_REGIONS].sort());
+  });
+
+  it('has tin around the camp, and iron only on the outskirts', () => {
+    const away = (kind: string) =>
+      Math.min(...layout.rocks.filter((r) => r.kind === kind).map((r) => distance(r, START)));
+    expect(away('ore')).toBeLessThan(25);
+    expect(away('tin')).toBeLessThan(35);
+    expect(away('iron')).toBeGreaterThan(90);
   });
 
   it('lets the player walk to every landmark', () => {

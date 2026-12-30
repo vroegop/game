@@ -495,7 +495,7 @@ describe('helpers', () => {
     expect(helper.activity).toEqual({ what: 'gather', duty: 'ore' });
     run(200);
     expect(game.player.stock.count('ore')).toBeGreaterThan(0);
-    expect(game.save().home.helpers[0]!.duties).toEqual(['ore', 'wood', 'stone', 'iron']);
+    expect(game.save().home.helpers[0]!.duties).toEqual(['ore', 'wood', 'stone', 'tin', 'iron']);
   });
 
   it('go down their list while the game is closed', () => {

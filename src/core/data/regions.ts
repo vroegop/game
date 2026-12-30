@@ -17,6 +17,11 @@ export interface Growth {
   veins: { ore: number; iron: number };
   hills: number;
 }
+/**
+ * Iron lies on the outskirts of Homestead Isle. In the old middle there is tin in the same places, so
+ * the rocks keep their numbers.
+ */
+export const HEART_TURNS: Partial<Record<RockKind, RockKind>> = { iron: 'tin' };
 interface RegionInfo {
   name: string;
   trees: readonly TreeKind[];

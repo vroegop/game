@@ -91,7 +91,7 @@ export const ISLETS = {
     radius: 14,
     seed: 0.6,
     trees: 6,
-    rocks: { stone: 3, ore: 3, iron: 3 },
+    rocks: { stone: 3, ore: 3, tin: 3 },
     vein: 'ore',
   },
   iron: {

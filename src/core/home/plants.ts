@@ -5,11 +5,13 @@ import {
   PLANTED_KINDS,
   ROCKS,
   OUTER_IDS,
+  TOOL_YIELD,
   TREE,
   VEIN,
   type IsletId,
   type OuterId,
   type RockKind,
+  type Tier,
   type TreeKind,
 } from '../data';
 import type { Vec2 } from '../math';
@@ -55,8 +57,11 @@ export type Target = Tree | Rock;
 export const isOwn = (plant: Plant) => plant.type !== 'rock' && plant.index === null;
 export const hitsNeeded = (t: Target) =>
   t.type === 'tree' ? timberOf(t.kind).hits : ROCKS[t.kind].hits * (t.size > 1 ? VEIN.hits : 1);
-/** What comes out of a rock. */
-export const yieldOf = (rock: Rock) => ROCKS[rock.kind].yields * (rock.size > 1 ? VEIN.yields : 1);
+/** How many times the usual comes out: a vein is a large rock. */
+export const richness = (t: Target) => (t.type === 'rock' && t.size > 1 ? VEIN.yields : 1);
+/** What comes out of a tree or rock with a tool, on average. */
+export const yieldOf = (t: Target, tool: Tier) =>
+  (t.type === 'tree' ? timberOf(t.kind) : ROCKS[t.kind]).yields * richness(t) * TOOL_YIELD[tool];
 /** Saplings grow in small steps, so the player sees that something happened. */
 export const saplingSize = (s: Sapling) =>
   s.size * (0.16 + 0.6 * (Math.floor((1 - Math.max(0, s.left) / TREE.growSeconds) * 6) / 6));

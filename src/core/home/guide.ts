@@ -18,6 +18,9 @@ import {
   ROD_COST,
   SMELT,
   SMELT_ORDER,
+  TIER,
+  BEST_TIER,
+  gearInfo,
   type BarId,
   type GoodId,
   type Goods,
@@ -28,6 +31,7 @@ import {
   type PieceId,
   type PieceRole,
   type RockKind,
+  type Tier,
 } from '../data';
 import type { HomeSim, Site } from './home';
 import type { Vec2 } from '../math';
@@ -189,7 +193,7 @@ export class Guide {
         return this.piece('furnace') ? this.smelting('bar') : this.toBuild('furnace');
       case 'forge':
         if (!this.piece('anvil')) return this.toBuild('anvil');
-        return this.sourceOf(FORGE.axe.tiers[2].cost) ?? this.piece('anvil');
+        return this.sourceOf(FORGE.axe.tiers[TIER.copper].cost) ?? this.piece('anvil');
       case 'fish':
         return this.fish();
       case 'meal':
@@ -246,28 +250,24 @@ export class Guide {
         return this.toHouse();
       case 'plant':
         return stock.seeds ? null : (this.lying('seed') ?? this.tree());
+      case 'bronze':
+        return gear.pick < TIER.bronze
+          ? this.better('pick')
+          : (this.sourceOf(FORGE.axe.tiers[TIER.bronze].cost) ?? this.piece('anvil'));
       case 'iron':
-        return gear.pick >= ROCKS.iron.tier
-          ? this.rock('iron')
-          : (this.sourceOf(FORGE.pick.tiers[2].cost) ?? this.piece('anvil'));
+        return this.mine('iron');
       case 'armor':
-        return this.sourceOf(FORGE.armor.tiers[3].cost) ?? this.piece('anvil');
+        return this.sourceOf(FORGE.armor.tiers[TIER.iron].cost) ?? this.piece('anvil');
       case 'blossom':
-        return gear.axe < timberOf('blossomRound').tier
-          ? (this.sourceOf(FORGE.axe.tiers[3].cost) ?? this.piece('anvil'))
-          : this.abroad('blossom');
+        return gear.axe < timberOf('blossomRound').tier ? this.better('axe') : this.abroad('blossom');
       case 'gold':
-        return gear.pick < ROCKS.gold.tier
-          ? (this.sourceOf(FORGE.pick.tiers[3].cost) ?? this.piece('anvil'))
-          : this.abroad('gold');
+        return gear.pick < ROCKS.gold.tier ? this.better('pick') : this.abroad('gold');
       case 'gilded':
-        return this.sourceOf(FORGE.pick.tiers[4].cost) ?? this.piece('anvil');
+        return this.sourceOf(FORGE.pick.tiers[TIER.gold].cost) ?? this.piece('anvil');
       case 'crystal':
-        return gear.pick < ROCKS.crystal.tier
-          ? (this.sourceOf(FORGE.pick.tiers[4].cost) ?? this.piece('anvil'))
-          : this.abroad('crystal');
+        return gear.pick < ROCKS.crystal.tier ? this.better('pick') : this.abroad('crystal');
       case 'frosted':
-        return this.sourceOf(FORGE.pick.tiers[5].cost) ?? this.piece('anvil');
+        return this.sourceOf(FORGE.pick.tiers[TIER.crystal].cost) ?? this.piece('anvil');
       case 'restyle':
         return this.toBuild('wallStone');
     }
@@ -290,7 +290,7 @@ export class Guide {
       if (good === 'fish') return this.fish();
       if (isBar(good)) return this.smelting(good);
       if (ABROAD[good]) return this.abroad(good);
-      return isRock(good) ? this.rock(good) : null;
+      return isRock(good) ? this.mine(good) : null;
     }
     return null;
   }
@@ -339,6 +339,15 @@ export class Guide {
         !HOME_RIVER.between(hero.position, p),
     );
     return plant?.type === 'tree' ? { type: 'plant', plant } : null;
+  }
+  /** What the next axe or pickaxe still needs, or the anvil. */
+  private better(tool: 'axe' | 'pick'): Landmark | null {
+    const next = Math.min(BEST_TIER, this.home.player.gear[tool] + 1) as Tier;
+    return this.sourceOf(gearInfo(tool).tiers[next]?.cost ?? FLINT_PICK_COST) ?? this.piece('anvil');
+  }
+  /** A rock, or first the pickaxe that breaks it. */
+  private mine(kind: RockKind): Landmark | null {
+    return this.home.player.gear.pick < ROCKS[kind].tier ? this.better('pick') : this.rock(kind);
   }
   private rock(kind: RockKind): Landmark | null {
     const { plants, hero } = this.home;

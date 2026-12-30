@@ -1,4 +1,4 @@
-import { comfortOf, ENERGY, FURNITURE, isIslet, MORNING, type PieceId } from '../data';
+import { comfortOf, ENERGY, FURNITURE, isIslet, MORNING, ROCKS, type PieceId } from '../data';
 import { distance, type Vec2 } from '../math';
 import { dayWith } from '../rules/energy';
 import { inRoom, type Room } from '../rules/grid';
@@ -160,12 +160,12 @@ export class Night {
     events.emit('morning', { day, brought, washedUp, comfort: this.comfort, tide, ore });
   }
 
-  /** The river leaves driftwood, and nuggets of metals that the player has mined before. */
+  /** The river leaves driftwood, and nuggets of metals that the player can mine. */
   private washUp(): number {
     const { home } = this;
     const { gear, quests } = home.player;
     if (!quests.reached('chest')) return 0;
-    const nuggets = gear.pick > 1 ? (['ore', 'iron'] as const) : (['ore'] as const);
+    const nuggets = (['ore', 'tin', 'iron'] as const).filter((kind) => gear.pick >= ROCKS[kind].tier);
     let n = 0;
     for (let i = 0; i < MORNING.driftwood; i++) n += home.washUp('wood', MORNING.most);
     for (let i = 0; i < MORNING.nuggets; i++) n += home.washUp(home.rng.pick(nuggets), MORNING.most);

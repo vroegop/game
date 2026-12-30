@@ -1,7 +1,7 @@
 import { useGame } from '../../app/store';
 import { useLive } from '../../app/live';
 import { gearName, gearPicture } from '../../app/names';
-import { BAR_IDS, FORGE, GEAR_IDS, type GearId } from '../../core/data';
+import { BAR_IDS, GEAR_IDS, gearGives, type GearId } from '../../core/data';
 import { Button } from '../../ui/Button';
 import { Cost } from '../../ui/Cost';
 import { Icon } from '../../ui/Icon';
@@ -37,7 +37,9 @@ function Ware({ gear }: { gear: GearId }) {
     <div className="ware">
       <Picture id={gearPicture(gear, tier)} />
       <b>{gearName(gear, tier)}</b>
-      <small>{next && !next.isOpen ? <Lock skill="smithing" level={next.level} /> : FORGE[gear].gives}</small>
+      <small>
+        {next && !next.isOpen ? <Lock skill="smithing" level={next.level} /> : gearGives(gear, tier)}
+      </small>
       {next ? (
         <Button
           disabled={!next.isOpen || !player.stock.has(next.cost)}

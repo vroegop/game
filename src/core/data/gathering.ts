@@ -1,4 +1,4 @@
-import type { Tier } from './crafting';
+import { TIER, type Tier } from './crafting';
 import type { GoodId } from './goods';
 
 /** How far from a tree or rock the hero starts to work on it by themselves. */
@@ -33,30 +33,34 @@ export type TreeKind = (typeof TREE_KINDS)[number];
 
 interface Timber {
   gives: GoodId;
-  /** How many logs. */
+  /** How many logs with a flint axe. */
   yields: number;
   hits: number;
   /** The axe that is needed at least. Without a tier a sharp flint will do. */
   tier: Tier;
   xp: number;
 }
-const PLAIN: Timber = { gives: 'wood', yields: 4, hits: 6, tier: 0, xp: 40 };
-const BLOSSOM: Timber = { gives: 'blossom', yields: 4, hits: 16, tier: 3, xp: 70 };
+const PLAIN: Timber = { gives: 'wood', yields: 2, hits: 8, tier: 0, xp: 40 };
+const BLOSSOM: Timber = { gives: 'blossom', yields: 2, hits: 15, tier: TIER.iron, xp: 70 };
 /** What comes out of a tree, and what it takes. */
 export const timberOf = (kind: TreeKind): Timber => (kind.startsWith('blossom') ? BLOSSOM : PLAIN);
 /** What a seed grows into on Homestead Isle. On a far island it becomes a tree of that island. */
 export const PLANTED_KINDS: readonly TreeKind[] = ['pine', 'round', 'block'];
 
 /** A sharp flint in the hand fells the first tree, slower than an axe. */
-export const FLINT_POWER = 1.5;
+export const FLINT_POWER = 1.75;
 
-/** `tier` is the pickaxe that is needed at least. */
+/**
+ * `tier` is the pickaxe that is needed at least, and every next kind takes one blow more with that one.
+ * `yields` is an average, before `TOOL_YIELD`. The part behind the point is a chance of one more.
+ */
 export const ROCKS = {
-  stone: { hits: 8, yields: 4, tier: 1, xp: 40 },
-  ore: { hits: 8, yields: 5, tier: 1, xp: 40 },
-  iron: { hits: 14, yields: 5, tier: 2, xp: 40 },
-  gold: { hits: 21, yields: 5, tier: 3, xp: 70 },
-  crystal: { hits: 33, yields: 4, tier: 4, xp: 100 },
+  stone: { hits: 10, yields: 2, tier: TIER.flint, xp: 40 },
+  ore: { hits: 10, yields: 2.5, tier: TIER.flint, xp: 40 },
+  tin: { hits: 12, yields: 1.25, tier: TIER.copper, xp: 45 },
+  iron: { hits: 14, yields: 1.5, tier: TIER.bronze, xp: 55 },
+  gold: { hits: 24, yields: 2.5, tier: TIER.iron, xp: 70 },
+  crystal: { hits: 36, yields: 2, tier: TIER.gold, xp: 100 },
 } as const satisfies Partial<Record<GoodId, { hits: number; yields: number; tier: Tier; xp: number }>>;
 export type RockKind = keyof typeof ROCKS;
 /** A vein is a large rock that takes three times the work and gives four times as much. */

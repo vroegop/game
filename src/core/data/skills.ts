@@ -22,9 +22,9 @@ export const COMBAT_PER_LEVEL = 0.1;
 
 /** What trees and rocks give stands with them, in gathering.ts. */
 export const XP = {
-  smelt: { bar: 10, ironbar: 15, goldbar: 40 },
+  smelt: { bar: 10, bronzebar: 13, ironbar: 15, goldbar: 40 },
   /** By tier. */
-  forge: [0, 0, 40, 60, 110, 160],
+  forge: [0, 0, 40, 50, 60, 110, 160],
   build: 10,
   room: 40,
   storage: 20,
