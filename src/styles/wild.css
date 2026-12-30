@@ -1,14 +1,15 @@
 /* The Wildlands */
 .hearts {
   position: absolute;
-  top: calc(var(--top) + 4px);
-  left: var(--side);
+  top: calc(var(--top) + 50px);
+  left: 50%;
+  translate: -50% 0;
   display: flex;
-  flex-wrap: wrap;
   gap: 1px;
-  max-width: 122px;
+  padding: 5px 9px;
+  border-radius: 17px;
+  background: var(--glass);
   color: var(--rose);
-  filter: drop-shadow(0 2px 0 rgb(29 18 56 / 0.7));
 }
 .hearts .icon {
   width: 23px;
@@ -18,7 +19,7 @@
     scale 0.3s var(--bounce);
 }
 .hearts .hearts__lost {
-  color: rgb(29 18 56 / 0.65);
+  color: var(--light);
   scale: 0.82;
 }
 .hearts--low {
@@ -154,7 +155,7 @@
 .way-home {
   position: absolute;
   left: 50%;
-  top: calc(var(--top) + 58px);
+  top: calc(var(--top) + 90px);
   translate: -50% 0;
   display: flex;
   align-items: center;

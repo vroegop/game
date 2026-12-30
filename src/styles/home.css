@@ -146,9 +146,12 @@
   opacity: 1;
 }
 .bag__good img {
-  width: 34px;
-  height: 34px;
-  margin: 0 5px 0 10px;
+  width: 36px;
+  height: 36px;
+  margin: 0 6px;
+  padding: 3px;
+  border-radius: 50%;
+  background: var(--plate);
 }
 .bag:not(.bag--open) .ring__part {
   stroke-opacity: 0;
@@ -258,7 +261,9 @@
   gap: 9px;
   padding: 6px 12px;
   border-radius: 15px;
-  background: var(--glass);
+  background: var(--cream);
+  box-shadow: 0 3px 0 var(--sand-dark);
+  color: var(--ink);
   font-size: 17px;
 }
 .sign img {

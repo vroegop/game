@@ -1,15 +1,17 @@
 /* Short messages, big moments, and words that rise from the world. */
 .banner {
   position: absolute;
-  top: calc(var(--top) + 104px);
-  left: 50%;
-  translate: -50% 0;
+  /* Right of the column with the day and the map, and below the backpack, so it covers no button. */
+  top: calc(var(--top) + 94px);
+  left: calc(var(--side) + 56px);
+  right: var(--side);
+  margin: 0 auto;
   display: flex;
   align-items: center;
   gap: 10px;
-  width: max-content;
-  max-width: min(86vw, 360px);
-  padding: 9px 20px;
+  width: fit-content;
+  max-width: 360px;
+  padding: 9px 18px;
   border-radius: 22px;
   background: rgb(29 18 56 / 0.9);
   text-align: center;
@@ -20,12 +22,20 @@
 }
 .banner.leaving {
   opacity: 0;
-  translate: -50% -14px;
+  translate: 0 -14px;
+}
+/* In the Wildlands it hangs below the hearts, where the way home is not. */
+:root:has(.hearts) .banner {
+  top: calc(var(--top) + 130px);
+  left: var(--side);
 }
 .banner img {
-  width: 40px;
-  height: 40px;
-  margin: -4px 0 -4px -8px;
+  width: 44px;
+  height: 44px;
+  margin: -3px 0 -3px -10px;
+  padding: 4px;
+  border-radius: 50%;
+  background: var(--plate);
 }
 .banner div {
   flex: 1;
@@ -101,6 +111,16 @@
 .feed--low {
   top: calc(var(--top) + 94px);
 }
+/* Steps down for a message instead of lying under it. */
+.feed {
+  transition: translate 0.25s;
+}
+:root:has(.banner) .feed {
+  translate: 0 110px;
+}
+:root:has(.banner) .feed--low {
+  translate: 0 72px;
+}
 .feed p {
   display: flex;
   align-items: center;
@@ -120,8 +140,11 @@
   translate: 20px 0;
 }
 .feed img {
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
+  padding: 2px;
+  border-radius: 50%;
+  background: var(--plate);
 }
 .feed b {
   font: 400 18px/1 var(--font-display);
