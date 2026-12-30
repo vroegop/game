@@ -27,7 +27,15 @@ function piecesOf(models: Models, id: ModelId): LoosePiece[] {
 }
 
 /** Stones that fell in a heap. */
-function heap(g: Group, seed: number, count: number, x: number, z: number, wide: number, size: number): void {
+export function heap(
+  g: Group,
+  seed: number,
+  count: number,
+  x: number,
+  z: number,
+  wide: number,
+  size: number,
+): void {
   const rng = new Rng(seed);
   for (let i = 0; i < count; i++) {
     const [angle, d] = [rng.range(0, Math.PI * 2), Math.sqrt(rng.next())];
@@ -41,7 +49,15 @@ function heap(g: Group, seed: number, count: number, x: number, z: number, wide:
   }
 }
 /** Planks lying about. */
-function planks(g: Group, seed: number, count: number, x: number, z: number, wide: number, long = 1.8): void {
+export function planks(
+  g: Group,
+  seed: number,
+  count: number,
+  x: number,
+  z: number,
+  wide: number,
+  long = 1.8,
+): void {
   const rng = new Rng(seed);
   for (let i = 0; i < count; i++)
     block(g, shapes.box, {
@@ -51,7 +67,7 @@ function planks(g: Group, seed: number, count: number, x: number, z: number, wid
       turn: [rng.range(-0.06, 0.06), rng.range(0, 3), rng.range(-0.1, 0.1)],
     });
 }
-function pole(
+export function pole(
   g: Group,
   from: readonly [number, number, number],
   to: readonly [number, number, number],

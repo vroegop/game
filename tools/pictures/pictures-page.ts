@@ -28,6 +28,9 @@ import { dock } from '../../src/render/craft/dock';
 import { fishOf } from '../../src/render/craft/food';
 import { goods } from '../../src/render/craft/goods';
 import { pieceLook, type LookId } from '../../src/render/craft/pieces';
+import { board, flameOf, greatFire, heart } from '../../src/render/craft/greatFire';
+import { GreatFlame } from '../../src/render/craft/nature';
+import { LOOKS_OF } from '../../src/render/home/helpersView';
 import { raft } from '../../src/render/craft/raft';
 import { crossMark, trunk } from '../../src/render/craft/shore';
 import { sailboat } from '../../src/render/craft/sailboat';
@@ -35,7 +38,7 @@ import { outfit } from '../../src/render/craft/outfit';
 import { roof } from '../../src/render/craft/roof';
 import { timber } from '../../src/render/craft/timber';
 import { tool } from '../../src/render/craft/tools';
-import { build } from '../../src/render/engine/geometry';
+import { bake, build } from '../../src/render/engine/geometry';
 import { loadModels, type Models, tint } from '../../src/render/engine/models';
 import { LOOKS } from '../../src/render/home/sceneryView';
 import { palette } from '../../src/render/palette';
@@ -49,6 +52,9 @@ const PORTRAITS: Partial<Record<PictureId, number>> = {
   fern: 0.45,
   bram: 0.45,
   trader: 0.45,
+  poppy: 0.45,
+  torben: 0.45,
+  wren: 0.45,
   grumm: 0.58,
   skitter: 0.42,
   whisper: 0.42,
@@ -122,6 +128,22 @@ function subject(models: Models, id: PictureId): readonly [Object3D, Direction] 
       return [models.character('farmerA'), [0.35, 0.15, 1.5]];
     case 'bram':
       return [models.character('farmerB'), [0.35, 0.15, 1.5]];
+    case 'poppy':
+    case 'torben':
+    case 'wren':
+      return [models.character(LOOKS_OF[id]), [0.35, 0.15, 1.5]];
+    case 'greatfire': {
+      const fire = build(greatFire(6, { bench: false }));
+      const { y, size } = flameOf(6)!;
+      const flame = new GreatFlame();
+      flame.object.position.y = y;
+      flame.object.scale.setScalar(size);
+      return [new Group().add(fire, flame.object), [1, 0.45, 1.5]];
+    }
+    case 'board':
+      return [build(bake(board(3))), [0.5, 0.25, 1.5]];
+    case 'heart':
+      return [build(heart()), [0.25, 0.15, 1.5]];
     case 'trader':
       return [models.character('hoarder'), [0.35, 0.15, 1.5]];
     case 'flotsam':

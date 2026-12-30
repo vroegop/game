@@ -1,4 +1,5 @@
 import type { CaptainId } from './captains';
+import type { FolkId } from './folk';
 import { PART_IDS, type Goods } from './goods';
 import type { Needs } from './skills';
 
@@ -37,6 +38,8 @@ interface Piece {
   role?: PieceRole;
   /** Needs a plan, which the trader has. */
   plan?: true;
+  /** A neighbour shows how to build it once they are good friends. */
+  giftOf?: FolkId;
   /** What walls are made of. The roof follows. */
   style?: StyleId;
   /** It does everything that this older piece does, and can take its place. */
@@ -310,6 +313,30 @@ export const PIECES = {
     cost: { stone: 8 },
     plan: true,
     note: 'Looks good near the sea',
+  },
+  cauldron: {
+    name: 'Kitchen table',
+    kind: 'thing',
+    cost: { wood: 12, bar: 3 },
+    comfort: 2,
+    giftOf: 'poppy',
+    note: 'Smells of soup and secrets',
+  },
+  workbench: {
+    name: 'Workbench',
+    kind: 'thing',
+    cost: { wood: 14, bronzebar: 2 },
+    comfort: 2,
+    giftOf: 'torben',
+    note: 'Everything has its place, says Torben',
+  },
+  wheelbarrow: {
+    name: 'Wheelbarrow',
+    kind: 'thing',
+    cost: { wood: 12, bronzebar: 1 },
+    comfort: 2,
+    giftOf: 'wren',
+    note: 'Full of things that will grow',
   },
   floorStone: {
     name: 'Stone floor',

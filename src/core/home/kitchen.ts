@@ -21,8 +21,10 @@ export class Kitchen {
   }
   /** The closest fire. */
   get fire(): Vec2 {
-    const { camps, hero } = this.home;
-    return camps.nearest(hero.position);
+    const { camps, hero, greatFire } = this.home;
+    const camp = camps.nearest(hero.position);
+    const closer = distance(greatFire, hero.position) < distance(camp, hero.position);
+    return greatFire.isLit && closer ? greatFire : camp;
   }
   knows(meal: MealId): boolean {
     return this.level >= MEALS[meal].level;

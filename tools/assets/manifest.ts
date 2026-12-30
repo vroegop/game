@@ -2,6 +2,7 @@
  * Every KayKit asset the game ships. Nothing else from the collection reaches the build.
  * Paths are relative to .assets-src/. Run `npm run assets:build` after a change.
  */
+const ADVENTURERS = 'KayKit Adventurers 2.0/Characters/gltf';
 const ANIMATIONS = 'KayKit Character Animations 1.1/Animations/gltf';
 const FURNITURE = 'KayKit Furniture Bits 1.0/Assets/gltf';
 const FOREST = 'KayKit Forest Nature Pack 1.0/Assets/gltf';
@@ -12,6 +13,8 @@ const HEXAGON = 'KayKit Medieval Hexagon Pack 1.0.1/Assets/gltf';
 const RESOURCES = 'KayKit Resource Bits 1.0/Assets/gltf';
 const RESTAURANT = 'KayKit Restaurant Bits 1.0/Assets/gltf';
 const WITCH = 'KayKit Mystery Monthly Series 5 (1.1)/5 - November 2024 - Witch/assets/gltf';
+const WITCHES = 'KayKit Mystery Monthly Series 5 (1.1)/5 - November 2024 - Witch/characters';
+const ELVES = 'KayKit Mystery Monthly Series 5 (1.1)/6 - December 2024 - Helpers/assets/gltf';
 const TOOLS = 'KayKit RPG Tools Bits 1.0/Assets/gltf';
 const PALADIN = 'KayKit Mystery Monthly Series 4 (1.1)/10 - April 2024 - Paladin/characters/gltf';
 const HOARDER = 'KayKit Mystery Monthly Series 6 (1.1)/8 - February 2026 - Hoarder/characters';
@@ -24,6 +27,9 @@ export const characters = {
   paladin: `${PALADIN}/Paladin_with_Helmet.glb`,
   farmerA: `${FARMERS}/Farmer_A.glb`,
   farmerB: `${FARMERS}/Farmer_B.glb`,
+  witch: `${WITCHES}/Witch.glb`,
+  engineer: `${ADVENTURERS}/Engineer.glb`,
+  druid: `${ADVENTURERS}/Druid.glb`,
   hoarder: `${HOARDER}/Hoarder.glb`,
   skeletonMinion: 'KayKit Skeletons 1.1/characters/gltf/Skeleton_Minion.glb',
   skeletonWarrior: 'KayKit Skeletons 1.1/characters/gltf/Skeleton_Warrior.glb',
@@ -175,6 +181,9 @@ export const kits = {
     sandcastle: 'KayKit Mixed Bag 1/Assets/gltf/sandcastle.gltf',
     lavalamp: 'KayKit Mixed Bag 2/Assets/gltf/lavalamp_B.gltf',
     beacon: 'KayKit Mixed Bag 2/Assets/gltf/lighthouse.gltf',
+    kitchen: `${WITCH}/Potionstation_decorated.gltf`,
+    workbench: `${ELVES}/Toy_Workbench_decorated.gltf`,
+    wheelbarrow: `${FARMERS.replace('characters', 'assets/gltf')}/wheelbarrow.gltf`,
     shovel: `${TOOLS}/shovel.gltf`,
     treasureMap: `${TOOLS}/map.gltf`,
 
@@ -233,6 +242,9 @@ export const simplified: Record<string, number> = {
   textiles: 0.3,
   plush: 0.5,
   beacon: 0.5,
+  kitchen: 0.5,
+  workbench: 0.5,
+  wheelbarrow: 0.5,
   shovel: 0.6,
   treasureMap: 0.5,
   mill: 0.6,

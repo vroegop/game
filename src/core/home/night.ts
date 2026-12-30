@@ -10,7 +10,7 @@ import {
   type PieceId,
 } from '../data';
 import { distance, type Vec2 } from '../math';
-import { dayWith } from '../rules/energy';
+import { awakeWith, dayWith } from '../rules/energy';
 import { inRoom, type Room } from '../rules/grid';
 import type { Body } from '../sim/body';
 import type { HomeSim } from './home';
@@ -97,8 +97,12 @@ export class Night {
     if (!room || !inRoom(room, at)) return 'outside';
     return this.furniture.includes(id) ? 'double' : this.comfortOf(id);
   }
+  /** Seconds that the player works at full speed after a night. */
+  get awake(): number {
+    return awakeWith(this.comfort) + this.home.greatFire.longerDay;
+  }
   get fullDay(): number {
-    return dayWith(this.comfort);
+    return dayWith(this.comfort) + this.home.greatFire.longerDay;
   }
 
   /** Whether the hero can go to bed here and now. */
@@ -130,6 +134,7 @@ export class Night {
     home.player.energy.startRest(this.fullDay);
     lieDown(home.hero, bed);
     for (const helper of home.helpers) helper.sleep();
+    for (const neighbor of home.folk.living) neighbor.sleep();
     home.events.emit('fellAsleep', undefined);
   }
   restByFire(): void {
@@ -179,6 +184,7 @@ export class Night {
     hero.place(home.freeSpot(hero.position), hero.heading);
     hero.perform('cheer', { speed: 1.2 });
     for (const helper of home.helpers) helper.wake();
+    for (const neighbor of home.folk.living) neighbor.wake();
     const isle = outerAt(hero.position);
     const washedUp = isle && !isIslet(isle) ? home.washAshore(isle) : this.washUp();
     const { brought } = home;
@@ -188,7 +194,8 @@ export class Night {
     const ore = home.repairs.morningOre();
     const day = energy.nights + 1;
     const surprise = home.surprises.dawn();
-    events.emit('morning', { day, brought, washedUp, comfort: this.comfort, tide, ore, surprise });
+    const gifts = home.folk.dawn();
+    events.emit('morning', { day, brought, washedUp, comfort: this.comfort, tide, ore, surprise, gifts });
   }
 
   /** The river leaves driftwood, and nuggets of metals that the player can mine. */

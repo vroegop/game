@@ -13,7 +13,6 @@ import {
   type PieceId,
 } from '../../core/data';
 import { trophyPicture } from '../../app/names';
-import { awakeWith } from '../../core/rules/energy';
 import { Icon } from '../../ui/Icon';
 import { Lock, PlanLock } from '../../ui/Lock';
 import { Picture } from '../../ui/Picture';
@@ -25,6 +24,7 @@ export function RestSheet({ leaving, onClose }: SheetProps) {
   const { home, player } = useGame((s) => s.game);
   const { energy } = player;
   const comfort = useLive(() => home.night.comfort);
+  const awake = useLive(() => home.night.awake);
   const furniture = useLive(() => home.night.furniture);
   const trophies = useLive(() => home.night.trophies);
   const boost = useLive(() => energy.boost);
@@ -35,9 +35,7 @@ export function RestSheet({ leaving, onClose }: SheetProps) {
         <Picture id="house" />
         <span>
           <b>Comfort {comfort}</b>
-          <small>
-            {energy.slows ? `Awake for ${duration(awakeWith(comfort))} a day` : 'You have no bed yet'}
-          </small>
+          <small>{energy.slows ? `Awake for ${duration(awake)} a day` : 'You have no bed yet'}</small>
         </span>
       </div>
       <p className="note rest__note">{adviceFor(energy.slows, energy.untilTired)}</p>
@@ -78,7 +76,7 @@ function adviceFor(slows: boolean, left: number): string {
 }
 
 function Kind({ id, has }: { id: PieceId; has: boolean }) {
-  const { name, comfort, needs } = pieceInfo(id);
+  const { name, comfort, needs, giftOf } = pieceInfo(id);
   const lock = useLive((g) => g.home.lockOn(id));
   return (
     <div
@@ -88,7 +86,7 @@ function Kind({ id, has }: { id: PieceId; has: boolean }) {
     >
       <Picture id={id} />
       <b>{name}</b>
-      {lock && (needs ? <Lock {...needs} /> : <PlanLock />)}
+      {lock && (needs ? <Lock {...needs} /> : <PlanLock from={giftOf} />)}
       <i>{has ? <Icon name="check" /> : `+${comfort}`}</i>
     </div>
   );

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { Game, newGame } from '../core/game';
 import type { AwayReport } from '../core/home/home';
+import type { FolkId } from '../core/data';
 import { Rng } from '../core/rng';
 import { defaultSave, type SaveData, type Settings } from '../core/save/schema';
 import { initialScreen, screenReducer, type ScreenAction, type ScreenState } from '../core/screens';
@@ -15,6 +16,8 @@ export type SheetId =
   | 'kitchen'
   | 'helpers'
   | 'talk'
+  | 'folk'
+  | 'board'
   | 'rest'
   | 'trade'
   | 'away'
@@ -27,6 +30,8 @@ interface GameStore {
   settings: Settings;
   screen: ScreenState<ScreenId>;
   sheet: SheetId | null;
+  /** The neighbour that the player talks to. */
+  talkingTo: FolkId | null;
   /** The words beside the quest picture are open. */
   questOpen: boolean;
   /** The camera is up high, to look around. */
@@ -57,6 +62,7 @@ export const useGame = create<GameStore>((set, get) => ({
   settings: defaultSave().settings,
   screen: initialScreen<ScreenId>('title'),
   sheet: null,
+  talkingTo: null,
   questOpen: false,
   overview: false,
   questNews: false,

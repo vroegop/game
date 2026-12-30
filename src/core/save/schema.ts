@@ -4,6 +4,7 @@ import {
   BEST_TIER,
   CAPTAIN_IDS,
   DUTY_IDS,
+  FOLK_IDS,
   HELPER_IDS,
   GOOD_IDS,
   BOAT_IDS,
@@ -41,7 +42,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 24;
+export const SAVE_VERSION = 25;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -51,6 +52,7 @@ const good = z.enum(GOOD_IDS as [GoodId, ...GoodId[]]);
 const goods = z.partialRecord(good, count) as z.ZodMiniType<Goods>;
 const helper = z.enum(HELPER_IDS as [HelperId, ...HelperId[]]);
 const duty = z.enum(DUTY_IDS as [DutyId, ...DutyId[]]);
+const folk = z.enum(FOLK_IDS);
 const quest = z.enum(QUEST_IDS as [QuestId, ...QuestId[]]);
 const treeKind = z.enum(TREE_KINDS);
 
@@ -171,6 +173,18 @@ const home = z.object({
     z.enum(LANDMARK_IDS as [LandmarkId, ...LandmarkId[]]),
     z.object({ step: count, left: goods, blows: count }),
   ),
+  greatFire: z.nullable(z.object({ x: place, z: place, step: count, left: goods, blows: count })),
+  folk: z.object({
+    promised: z.array(folk),
+    living: z.array(
+      z.object({
+        id: folk,
+        done: count,
+        favor: z.nullable(z.object({ index: count, n: count })),
+        last: z.nullable(count),
+      }),
+    ),
+  }),
 });
 
 const saveSchema = z.object({ settings, player, home });
@@ -283,6 +297,11 @@ export const migrations: Migrations = {
   // Until version 24 a furnace fed itself with one chosen metal.
   23: forGames((save) => {
     for (const { furnace } of (save as unknown as SaveV23).home.pieces) delete furnace?.makes;
+    return save;
+  }),
+  // Version 25 brought the Great Fire. It takes a place where the player built nothing.
+  24: forGames((save) => {
+    Object.assign(save.home, { greatFire: null, folk: { promised: [], living: [] } });
     return save;
   }),
 };

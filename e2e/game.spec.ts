@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { DebugInfo } from '../src/app/debug';
-import { GATE } from '../src/core/data';
+import { folkInfo, GATE, GREAT_FIRE, type FolkId } from '../src/core/data';
 import { newHelper } from '../src/core/home/helpers';
 import type { Game } from '../src/core/game';
 import { snap } from '../src/core/rules/grid';
@@ -286,6 +286,61 @@ test('finds Fern by the smoke, and promises them a home', async ({ page }) => {
   expect(await ask(page, (g) => g.save().home.promised)).toEqual(['fern']);
 });
 
+/** After the first copper tool, with the Great Fire at one of its steps. */
+function village({ player, home }: SaveData, step: number, living: readonly FolkId[]): void {
+  const [spot] = GREAT_FIRE.spots;
+  const now = GREAT_FIRE.steps[step]!;
+  home.greatFire = {
+    ...spot!,
+    step,
+    left: 'bring' in now ? { ...now.bring } : {},
+    blows: 'blows' in now ? now.blows : 0,
+  };
+  home.folk.living = living.map((id) => ({ id, done: 0, favor: { index: 0, n: 5 }, last: null }));
+  player.quests = {
+    counts: { forge: 1, fire: step },
+    done: [...FIRST_DAY, 'smelt', 'forge', 'embers'],
+    pinned: 'mendLighthouse',
+  };
+}
+
+test('Poppy comes back to the Great Fire and says what they want in a home', async ({ page }) => {
+  await start(page, (save) => village(save, 2, []));
+  await page.evaluate(({ x, z }) => {
+    (window as unknown as DebugWindow).__game.home.hero.place({ x: x + 1.6, z: z + 1.4 });
+  }, folkInfo('poppy').camp);
+  await page.getByRole('button', { name: 'Say hello' }).tap({ force: true });
+  const sheet = page.getByRole('dialog');
+  await expect(sheet).toContainText('A table to cook on');
+  await sheet.getByRole('button', { name: 'I will build it' }).tap();
+  await expect(sheet).toHaveCount(0);
+  await expect.poll(() => ask(page, (g) => g.home.folk.camper('poppy')?.promised)).toBe(true);
+});
+
+test('does a request from the board, and the neighbour likes the player more', async ({ page }) => {
+  await start(page, (save) => {
+    village(save, 3, ['poppy']);
+    save.player.stock = { ...save.player.stock, hasChest: true, chest: { wood: 12 } };
+  });
+  await ask(page, ({ home }) =>
+    home.hero.place({ x: home.greatFire.board.x + 0.8, z: home.greatFire.board.z + 1.5 }),
+  );
+  await page.getByRole('button', { name: 'Read the board' }).tap({ force: true });
+  const sheet = page.getByRole('dialog');
+  await sheet.getByRole('button', { name: 'Give 5 wood' }).tap();
+  await expect(sheet).toContainText('Done');
+  await expect(sheet.getByRole('img', { name: '1 of 5 hearts' })).toBeVisible();
+  expect(await ask(page, (g) => g.player.stock.count('wood'))).toBe(7);
+});
+
+test('lights the Great Fire with everyone around it', async ({ page }) => {
+  await start(page, (save) => village(save, 5, ['poppy', 'torben', 'wren']));
+  await ask(page, ({ home }) => home.hero.place({ x: home.greatFire.x + 1, z: home.greatFire.z + 3.8 }));
+  await page.getByRole('button', { name: 'Light the Great Fire' }).tap({ force: true });
+  await expect(page.getByText('The Great Fire burns!')).toBeVisible({ timeout: 15_000 });
+  expect(await ask(page, (g) => g.home.greatFire.isLit)).toBe(true);
+});
+
 test('goes on at sea where the player left, and finds the whole world on one map', async ({ page }) => {
   await start(page, ({ player, home }) => {
     player.quests.done = ['flint', 'tree', 'pick', 'stone', 'chest', 'room', 'bed', 'sleep'];
@@ -374,6 +429,7 @@ test('keeps messages off the buttons on a narrow phone', async ({ page }) => {
       'forge',
       'mendLighthouse',
     ];
+    player.quests.pinned = 'bronze';
     player.stock = { ...player.stock, gems: 5 };
   });
   await ask(page, (g) => g.events.emit('regionEntered', { region: 'meadows', isNew: true }));

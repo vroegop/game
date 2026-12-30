@@ -55,6 +55,11 @@ new things that repeat the flag that fits.
   deeds, and how it looks after every step in `render/craft/ruins.ts`.
 - **A helper to find:** `core/data/helpers.ts` with a camp and what they say, a quest, and how they look in
   `render/home/helpersView.ts`.
+- **A neighbour:** `core/data/folk.ts` with a camp, wishes, a gift, requests and thanks, at the end of `FOLK_IDS` because the
+  order numbers their beds. Then `met:` and `home:` quests, a look in `LOOKS_OF`, a move in `core/home/folk.ts`, what they
+  give in `craft`, a portrait and where they camp in `app/feedback.ts`. A request alone is one line in their `favors`.
+- **A step of the Great Fire:** `core/data/greatFire.ts`, a quest with the deed `fire`, and how it looks in
+  `render/craft/greatFire.ts`.
 - **Something for a morning:** `SurpriseId` in `core/data/surprises.ts`, what it does in `core/home/surprises.ts`, its
   picture in `render/home/newsView.ts` and its words in `app/feedback.ts`. What the trader swaps, asks and says, and what
   lies in crates and chests, are lists in the same data file.
@@ -169,6 +174,14 @@ overshoots a little and settles fast.
 | Halos only add light in the Wildlands                   | The camera is so close that a halo that covers would hide foes at the gate.                                                                                                         |
 | The forest ends in a picture around the camera          | Rows of pines, mist and sky are one draw call (`HorizonView`), and the fog has the color of the mist, so nobody sees where the trees stop.                                          |
 | Foes that climb up cannot be interrupted                | A shockwave could leave one half in the ground, and the wave never ended.                                                                                                           |
+| One goal for a whole isle: its Great Fire               | Randy felt the game end after the first buildings. Six steps change one big thing in the middle of the isle, and every metal and most skills have a part in it.                     |
+| Neighbours come because of the fire                     | Each step shows new smoke somewhere, so rebuilding leads to exploring, then to a home, and back to the fire.                                                                        |
+| Neighbours wish for different homes                     | Stone walls or a place by the water make every house another small puzzle, and use pieces that skills opened.                                                                       |
+| Neighbours change nothing in the world                  | Randy's rule for helpers. They walk, work and sit by the fire, and bring something each morning.                                                                                    |
+| Requests wait and never run out                         | Nobody should feel late. New ones come in the morning for whoever has none, and ask only for what the player knows.                                                                 |
+| Hearts give furniture and gifts, no strength            | A friend is a goal of its own. Best friends take 15 requests each, which lasts for weeks.                                                                                           |
+| Poppy's quests come before the lighthouse               | A new player sees the village as the goal right after the anvil, and not only more tools.                                                                                           |
+| The Great Fire takes the first free place of three      | Older homes may stand where it belongs. The place is saved, so it never moves.                                                                                                      |
 | Lambert instead of PBR materials                        | KayKit surfaces are matte, so it looks the same and costs less.                                                                                                                     |
 | Resolution adapts to frame time                         | Holds the frame rate on slow phones without a device list.                                                                                                                          |
 | Feedback goes through the share menu of the phone       | There is no server, and no address in a public repository. Testers read everything that goes along, and Google's form can keep saying that nothing is collected.                    |

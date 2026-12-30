@@ -1,5 +1,6 @@
 import type { PictureId } from '../../assets/pictures';
 import { entries, LANDMARKS, SMELT, TRADER } from '../../core/data';
+import type { Neighbor } from '../../core/home/folk';
 import type { Helper } from '../../core/home/helpers';
 import type { Piece } from '../../core/home/pieces';
 import { distance } from '../../core/math';
@@ -17,21 +18,27 @@ export function Signs({ hidden }: { hidden: boolean }) {
   const helpers = useLive((g) => g.home.helpers);
   const overview = useGame((s) => s.overview);
   const strangers = useLive((g) => g.home.strangers.list);
+  const campers = useLive((g) => g.home.folk.campers);
+  const neighbors = useLive((g) => g.home.folk.living);
   return (
     <div className={`signs ${hidden ? 'signs--hidden' : ''}`}>
       <SitePrice id="gate" />
       <SitePrice id="dock" />
       <HousePrice />
       <RepairPrice />
+      <FirePrice />
       {helpers.map((helper) => (
         <HelperSign key={helper.owner} helper={helper} />
       ))}
-      {strangers.map(({ id }) => (
+      {[...strangers, ...campers].map(({ id }) => (
         <div key={id} ref={overlay.ref(`stranger-${id}`)} className="helper-sign helper-sign--calls">
           <Ring>
             <b>!</b>
           </Ring>
         </div>
+      ))}
+      {neighbors.map((neighbor) => (
+        <FavorSign key={neighbor.id} neighbor={neighbor} />
       ))}
       <div ref={overlay.ref('trader')} className="helper-sign helper-sign--calls">
         <Ring>
@@ -68,7 +75,8 @@ function FarSigns() {
   const camps = useLive(() => home.camps.used);
   const boat = useLive(() => (home.boat.aboard ? null : home.boat.id));
   const found = useLive(() => home.explorer.found.length);
-  const { repairs, explorer } = home;
+  const { repairs, explorer, greatFire } = home;
+  const fire = useLive(() => (greatFire.isLit ? 'lit' : greatFire.isOpen ? 'cold' : null));
   return (
     <>
       {camps.map((camp) => (
@@ -90,6 +98,9 @@ function FarSigns() {
           broken={!repairs.isDone(id)}
         />
       ))}
+      {fire && (
+        <FarSign sign="far-greatfire" picture="greatfire" label="The Great Fire" broken={fire === 'cold'} />
+      )}
       <FarSign sign="far-wreck" picture="flotsam" label="The wreck on the beach" />
       <FarSign sign="far-trader" picture="trader" label={`${TRADER.name} the trader`} />
       <FarSign sign="far-treasure" picture="treasuremap" label="Buried treasure" />
@@ -161,6 +172,33 @@ function RepairPrice() {
   return (
     <div ref={overlay.ref('repair-price')} className="sign" hidden={!left.length}>
       <Cost goods={Object.fromEntries(left)} />
+    </div>
+  );
+}
+
+/** What the Great Fire still needs, also when that is more people. */
+function FirePrice() {
+  const { greatFire } = useGame((s) => s.game.home);
+  const near = useLive(() => greatFire.isNear && greatFire.isOpen);
+  const left = useLive(() => entries(greatFire.left).filter(([, n]) => n > 0));
+  const folk = useLive(() => greatFire.folkNeeded);
+  return (
+    <div ref={overlay.ref('fire-price')} className="sign" hidden={!near || (!left.length && !folk)}>
+      {left.length ? (
+        <Cost goods={Object.fromEntries(left)} />
+      ) : (
+        `Waits for ${folk} more ${folk === 1 ? 'neighbour' : 'neighbours'}`
+      )}
+    </div>
+  );
+}
+/** Above a neighbour who can get what they asked for. */
+function FavorSign({ neighbor }: { neighbor: Neighbor }) {
+  const { folk } = useGame((s) => s.game.home);
+  const good = useLive(() => entries(folk.costOf(neighbor))[0]?.[0]);
+  return (
+    <div ref={overlay.ref(`folk-${neighbor.id}`)} className="helper-sign helper-sign--calls">
+      <Ring>{good && <Picture id={good} />}</Ring>
     </div>
   );
 }

@@ -100,10 +100,13 @@ export class Explorer {
   }
   /** Clears a round part of the map, wherever the player is. */
   reveal({ x, z }: Vec2, radius: number): void {
+    this.revealWhere((u, v) => Math.hypot(u - x, v - z) <= radius);
+  }
+  revealWhere(isPart: (x: number, z: number) => boolean): void {
     for (let i = 0; i < this.seen.length; i++) {
       const u = WORLD.x + ((i % CHART_CELLS) + 0.5) * CELL;
       const v = WORLD.z + (Math.floor(i / CHART_CELLS) + 0.5) * CELL;
-      if (this.seen[i] || Math.hypot(u - x, v - z) > radius) continue;
+      if (this.seen[i] || !isPart(u, v)) continue;
       this.seen[i] = 1;
       this.version += 1;
     }

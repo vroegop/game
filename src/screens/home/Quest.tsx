@@ -82,12 +82,18 @@ function Words({ step }: { step: Step }) {
     case 'goHome':
       return 'Go back to your camp to build';
     case 'bring':
-      return `Bring it to the ${step.to}`;
+      return `Bring it to the ${step.to === 'greatfire' ? 'Great Fire' : step.to}`;
     case 'smelt':
       return `Tap the ${GOODS[step.bar].name.toLowerCase()}`;
     case 'wait':
       return 'The furnace is working';
     case 'forge':
       return 'Go to the anvil';
+    case 'open':
+      return `${pieceInfo(step.piece).name}: ${step.lock.toLowerCase()}`;
+    case 'nearWater':
+      return 'Tap Build, and place a house by the water';
+    case 'welcome':
+      return `It waits for ${step.folk} more ${step.folk === 1 ? 'neighbour' : 'neighbours'}`;
   }
 }

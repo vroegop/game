@@ -1,6 +1,8 @@
 import {
   CELL,
   entries,
+  FOLK_IDS,
+  folkInfo,
   FLINT_PICK_COST,
   FORGE,
   FURNITURE,
@@ -18,6 +20,7 @@ import {
   pieceInfo,
   regionInfo,
   roleOf,
+  total,
   timberOf,
   ROCKS,
   ROD_COST,
@@ -27,9 +30,9 @@ import {
   BEST_TIER,
   gearInfo,
   type BarId,
+  type FolkId,
   type GoodId,
   type Goods,
-  type HelperId,
   type IsleId,
   type LandmarkId,
   type LooseId,
@@ -40,13 +43,15 @@ import {
   type Tier,
 } from '../data';
 import { FIELD } from './builder';
+import { HOME_QUESTS } from './folk';
 import type { HomeSim, Site } from './home';
 import { distance, type Vec2 } from '../math';
 import { stateOf } from '../rules/houses';
-import { inRoom } from '../rules/grid';
+import { inRoom, type Room } from '../rules/grid';
 import { HOME_RIVER } from './island';
 import { LANDMARK_SPOTS } from './layout';
 import type { Loose } from './loose';
+import type { PersonId } from './strangers';
 import { outerAt } from './sea';
 import type { Piece } from './pieces';
 import type { Plant, Rock, Tree } from './plants';
@@ -63,9 +68,11 @@ export type Landmark =
   | { type: 'islet'; at: Vec2 }
   | { type: 'water'; at: Vec2 }
   | { type: 'fire'; at: Vec2 }
-  | { type: 'person'; id: HelperId; at: Vec2 }
+  | { type: 'person'; id: PersonId; at: Vec2 }
   | { type: 'place'; id: LandmarkId; at: Vec2 }
-  | { type: 'wreck' | 'trader' | 'treasure'; at: Vec2 }
+  | { type: 'wreck' | 'trader' | 'treasure' | 'greatfire' | 'board'; at: Vec2 }
+  /** The house that something belongs in. */
+  | { type: 'home'; at: Vec2 }
   /** Where something can be built. */
   | { type: 'camp'; at: Vec2 };
 
@@ -75,10 +82,16 @@ export type Step =
   | { do: 'build'; piece: PieceId }
   /** The player has what it takes, but nothing can be built where they are. */
   | { do: 'goHome' }
-  | { do: 'bring'; to: 'furnace' | 'house' | 'gate' | 'dock' }
+  | { do: 'bring'; to: 'furnace' | 'house' | 'gate' | 'dock' | 'greatfire' }
   /** In the menu of the furnace, which is open. */
   | { do: 'smelt'; bar: BarId }
   | { do: 'wait' }
+  /** A piece is not open yet, and this says what opens it. */
+  | { do: 'open'; piece: PieceId; lock: string }
+  /** A house for this neighbour has to stand somewhere special. */
+  | { do: 'nearWater' }
+  /** This many more neighbours have to live here first. */
+  | { do: 'welcome'; folk: number }
   | { do: 'forge' };
 
 /** From this close the player goes to the furnace with less than everything. */
@@ -105,6 +118,9 @@ export function placeOf(landmark: Landmark): Vec2 {
     case 'wreck':
     case 'trader':
     case 'treasure':
+    case 'greatfire':
+    case 'board':
+    case 'home':
     case 'camp':
       return landmark.at;
   }
@@ -160,6 +176,10 @@ export class Guide {
       case 'room':
       case 'helper':
         return this.wantedForHouse();
+      case 'homePoppy':
+      case 'homeTorben':
+      case 'homeWren':
+        return this.wantedByNeighbor(this.neighborQuest!).piece;
       case 'plant':
         return 'seed';
       case 'hang':
@@ -173,14 +193,63 @@ export class Guide {
 
   /** What a house that nobody lives in yet needs. Null while a planned house only waits for wood. */
   private wantedForHouse(): PieceId | null {
-    const { pieces, helpers, plan } = this.home;
+    const { pieces } = this.home;
     const empty = pieces.rooms.some((room) => stateOf(room, pieces.list) === 'empty');
-    if (empty) return 'bed';
+    return empty ? 'bed' : this.wantedForWalls();
+  }
+  /** What the next part of a house is. */
+  private wantedForWalls(): PieceId | null {
+    const { pieces, helpers, plan, folk } = this.home;
     if (plan.at) return null;
     if (!this.hasLooseWalls) return 'house';
-    const lived = pieces.ownBeds.length + helpers.length;
+    const lived = pieces.ownBeds.length + helpers.length + folk.living.length;
     const count = (role: PieceRole) => pieces.list.filter((p) => roleOf(p.id) === role).length;
     return count('wall') >= 7 * lived + 5 && count('door') <= lived ? 'door' : 'wall';
+  }
+
+  /** The neighbour whose home the pinned quest is about. */
+  private get neighborQuest(): FolkId | undefined {
+    const { pinned } = this.home.player.quests;
+    return FOLK_IDS.find((id) => HOME_QUESTS[id] === pinned);
+  }
+  /** The next thing for the home of a neighbour, and the room where it belongs. */
+  private wantedByNeighbor(id: FolkId): { piece: PieceId | null; room: Room | null } {
+    const { folk } = this.home;
+    const room = folk.homeFor(id);
+    if (!room) return { piece: this.wantedForWalls(), room };
+    const next = folk.wishesOf(id).find(({ granted }) => !granted);
+    if (!next?.wish) return { piece: next ? 'bed' : null, room };
+    const { wish } = next;
+    if ('has' in wish) return { piece: wish.has, room };
+    return { piece: 'style' in wish ? 'wallStone' : null, room };
+  }
+  /** The room where the wanted piece belongs, for build mode to start in. */
+  get wantedRoom(): Room | null {
+    const id = this.neighborQuest;
+    return id ? this.wantedByNeighbor(id).room : null;
+  }
+  private toNeighborHome(id: FolkId): Landmark | null {
+    const { folk, plan } = this.home;
+    const camper = folk.camper(id);
+    if (camper && !camper.promised) return { type: 'person', id, at: camper.body.position };
+    const { piece, room } = this.wantedByNeighbor(id);
+    if (!room) {
+      const byWater = folkInfo(id).wishes.some((wish) => 'near' in wish);
+      if (!byWater || plan.at || this.hasLooseWalls) return this.toHouse(piece);
+      const way = this.toBuild('house');
+      if (!way) this.step = { do: 'nearWater' };
+      return way;
+    }
+    if (!piece) return null;
+    const lock = this.home.lockOn(piece);
+    if (lock) {
+      this.step = { do: 'open', piece, lock };
+      return null;
+    }
+    const way = this.toBuild(piece);
+    if (way) return way;
+    const [x, z] = room.squares[0]!;
+    return { type: 'home', at: { x, z } };
   }
 
   /** Whether the player began a house by hand. */
@@ -194,10 +263,10 @@ export class Guide {
     return pieces.walls.some((p) => roleOf(p.id) && !closed(p));
   }
   /** On to the next house: get as much wood as fits in the backpack, and bring it. */
-  private toHouse(): Landmark | null {
+  private toHouse(next = this.wantedForHouse()): Landmark | null {
     const { plan, player, hero } = this.home;
     const { stock } = player;
-    if (!plan.at) return this.toBuild(this.wantedForHouse());
+    if (!plan.at) return this.toBuild(next);
     const wood = stock.count('wood');
     const canGoOn = wood >= pieceInfo('wall').cost.wood!;
     if (wood >= plan.woodLeft || (canGoOn && (plan.isNear(hero.position) || !stock.room('wood')))) {
@@ -286,6 +355,30 @@ export class Guide {
         const id = this.home.explorer.missing[0];
         return id ? { type: 'place', id, at: LANDMARK_SPOTS[id] } : null;
       }
+      case 'embers':
+      case 'hearth':
+      case 'bowl':
+      case 'pillars':
+      case 'pyre':
+      case 'light':
+        return this.toGreatFire();
+      case 'meetPoppy':
+        return this.camp('poppy');
+      case 'meetTorben':
+        return this.camp('torben');
+      case 'meetWren':
+        return this.camp('wren');
+      case 'homePoppy':
+        return this.toNeighborHome('poppy');
+      case 'homeTorben':
+        return this.toNeighborHome('torben');
+      case 'homeWren':
+        return this.toNeighborHome('wren');
+      case 'favor':
+      case 'favors':
+      case 'friend':
+      case 'friends':
+        return this.toFavor();
       case 'mendLighthouse':
         return this.ruin('lighthouse');
       case 'mendMill':
@@ -381,6 +474,39 @@ export class Guide {
     if (source) return source;
     this.step = { do: 'forge' };
     return this.piece('anvil');
+  }
+
+  /** What the Great Fire still needs, and then the fire itself. */
+  private toGreatFire(): Landmark {
+    const { greatFire } = this.home;
+    const landmark: Landmark = { type: 'greatfire', at: greatFire };
+    if (!total(greatFire.left)) {
+      const folk = greatFire.folkNeeded;
+      if (folk) this.step = { do: 'welcome', folk };
+      return landmark;
+    }
+    const { stock } = this.home.player;
+    // It takes more than anyone can carry, so a full load is enough to go.
+    const load = Object.fromEntries(
+      entries(greatFire.left).map(([good, n]) => [good, Math.min(n, stock.limit(good))]),
+    );
+    const canGive = entries(greatFire.left).some(([good, n]) => n > 0 && stock.count(good));
+    const source = greatFire.isNear && canGive ? null : this.sourceOf(load);
+    if (source) return source;
+    this.step = { do: 'bring', to: 'greatfire' };
+    return landmark;
+  }
+  private camp(id: FolkId): Landmark | null {
+    const camper = this.home.folk.camper(id);
+    return camper ? { type: 'person', id, at: camper.body.position } : null;
+  }
+  /** What the easiest request asks for, and then the board. */
+  private toFavor(): Landmark | null {
+    const { folk, greatFire, player } = this.home;
+    const short = (goods: Goods) => total(player.stock.missing(goods));
+    const [next] = [...folk.asking].sort((a, b) => short(folk.costOf(a)) - short(folk.costOf(b)));
+    if (!next) return null;
+    return this.sourceOf(folk.costOf(next)) ?? { type: 'board', at: greatFire.board };
   }
 
   /** What a ruin still needs, or the ruin itself when the player has all of it. */

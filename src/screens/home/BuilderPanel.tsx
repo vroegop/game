@@ -179,7 +179,7 @@ function Pieces() {
 
 function PieceCard({ id, chosen, wanted }: { id: PieceId; chosen: boolean; wanted: boolean }) {
   const { home, player } = useGame((s) => s.game);
-  const { name, cost, needs, wonFrom } = pieceInfo(id);
+  const { name, cost, needs, wonFrom, giftOf } = pieceInfo(id);
   const rank = wonFrom ? player.hunts.rankOf(wonFrom) : 0;
   const locked = useLive(() => home.lockOn(id) !== '');
   const { seeds } = useLive(() => player.stock);
@@ -199,7 +199,7 @@ function PieceCard({ id, chosen, wanted }: { id: PieceId; chosen: boolean; wante
         needs ? (
           <Lock {...needs} />
         ) : (
-          <PlanLock />
+          <PlanLock from={giftOf} />
         )
       ) : rank ? (
         <Medals rank={rank} />
