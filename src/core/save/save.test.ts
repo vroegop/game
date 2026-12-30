@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { Stock } from '../rules/stock';
 import { defaultSave, migrations, parseSave, SAVE_VERSION } from './schema';
 import { SaveStore, type KeyValueStorage, type SaveOptions } from './store';
 
@@ -122,5 +123,21 @@ describe('game save', () => {
     const loaded = await store.load();
     expect(loaded.status).toBe('migrated');
     expect(loaded.data).toEqual({ ...defaultSave(), settings });
+  });
+
+  it('turns the shared storage of version 2 into room for everything the player had', () => {
+    const { player, home, settings } = defaultSave();
+    const old = {
+      settings,
+      home,
+      player: {
+        ...player,
+        stock: { chestLevel: 2, pack: { wood: 5 }, chest: { wood: 45, stone: 10 }, seeds: 0, gems: 7 },
+      },
+    };
+    const loaded = parseSave(migrations[2]!(old));
+    expect(loaded.player.stock).toMatchObject({ hasChest: true, gems: 7, chest: { wood: 45, stone: 10 } });
+    const now = new Stock(loaded.player.stock);
+    expect([now.limit('wood'), now.limit('stone'), now.count('wood')]).toEqual([80, 40, 50]);
   });
 });

@@ -5,6 +5,6 @@ import type { Stock } from './stock';
 export const helperRate = (levelsGained: number) =>
   (1 + levelsGained * HELPER.perLevel) / HELPER.secondsPerLog;
 
-/** Helpers rest without a chest, or when it is nearly full. */
+/** Wood gatherers rest without a chest, or when there is plenty of wood. */
 export const helpersRest = (stock: Stock) =>
-  !stock.chestLevel || stock.total >= stock.capacity * HELPER.stopAt;
+  !stock.hasChest || stock.count('wood') >= stock.limit('wood') * HELPER.stopAt;

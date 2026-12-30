@@ -19,7 +19,7 @@ interface Piece {
 
 /** The order is the order in the build menu. */
 export const PIECES = {
-  chest: { name: 'Chest', kind: 'thing', cost: { wood: 8 }, note: 'Room for 30' },
+  chest: { name: 'Chest', kind: 'thing', cost: { wood: 8 }, note: 'Room for 20 of everything' },
   furnace: { name: 'Furnace', kind: 'thing', cost: { stone: 4 }, note: 'Melts ore into bars' },
   anvil: { name: 'Anvil', kind: 'thing', cost: { stone: 4, wood: 2 }, note: 'Forges tools' },
   wall: { name: 'Wall', kind: 'edge', cost: { wood: 2 }, note: 'Closed rooms get a roof' },

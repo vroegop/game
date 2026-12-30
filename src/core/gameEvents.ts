@@ -6,7 +6,6 @@ import type { Vec2 } from './math';
 import type { Room } from './rules/grid';
 import type { Foe } from './wild/foe';
 
-export type Refusal = 'chest-full' | 'pack-full' | 'nothing-holds-more';
 export type HintId = 'needs-axe' | 'needs-pickaxe' | 'needs-axe-first' | 'needs-better-pickaxe';
 
 /**
@@ -35,7 +34,8 @@ export interface GameEvents {
   /** Goods start to fly to the hero; `pickedUp` comes when they arrive. */
   gained: { what: LooseId; n: number };
   pickedUp: { what: LooseId };
-  refused: { why: Refusal };
+  /** There is no room for more of this. */
+  refused: { good: GoodId };
   hint: { id: HintId; tier: Tier };
   /** Goods fly from one place to another. For the eye only: the stock has already changed. */
   tossed: {
@@ -61,7 +61,7 @@ export interface GameEvents {
   built: { piece: Piece };
   pieceMoved: { piece: Piece };
   pieceTaken: { piece: Piece };
-  chestGrown: { chest: Piece; capacity: number };
+  storageGrown: { good: GoodId; limit: number };
   roomClosed: { room: Room };
   seedPlanted: { at: Vec2 };
   treeGrown: { tree: Tree; from: number };

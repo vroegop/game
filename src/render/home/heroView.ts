@@ -10,6 +10,9 @@ import { bake, build, isSolidMesh } from '../engine/geometry';
 import type { Stage, View } from '../engine/stage';
 import { palette } from '../palette';
 
+/** A higher stack would cover the hero. */
+const MOST_ON_BACK = 10;
+
 /** The hero on the island, with the backpack, the tool in hand and the ring under what they work on. */
 export class HeroView implements View {
   private readonly stage: Stage;
@@ -73,7 +76,7 @@ export class HeroView implements View {
     this.figure.hold('right', item);
   }
 
-  /** Everything in the backpack shows on the hero's back. It is merged, so ten logs are one mesh. */
+  /** What is in the backpack shows on the hero's back. It is merged, so ten logs are one mesh. */
   private carry(): void {
     const { game, models } = this.stage;
     const { pack } = game.player.stock;
@@ -83,7 +86,9 @@ export class HeroView implements View {
       this.pack.traverse((node: Object3D) => isSolidMesh(node) && node.geometry.dispose());
       this.pack.clear();
       const stack = new Group();
-      const list = GOOD_IDS.flatMap((good) => Array<typeof good>(pack[good] ?? 0).fill(good));
+      const list = GOOD_IDS.flatMap((good) => Array<typeof good>(pack[good] ?? 0).fill(good)).slice(
+        -MOST_ON_BACK,
+      );
       list.forEach((good, i) => {
         const item = goods(models, good);
         const log = good === 'wood';

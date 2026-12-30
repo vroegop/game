@@ -1,4 +1,4 @@
-/** Everything that goes in the backpack and the chest. Stowing follows this order. */
+/** Everything that goes in the backpack and the chest. Lists and stowing follow this order. */
 export const GOODS = {
   wood: { name: 'Wood' },
   stone: { name: 'Stone' },
@@ -20,9 +20,10 @@ export type LooseId = GoodId | 'seed';
 export const entries = (goods: Goods) => Object.entries(goods) as [GoodId, number][];
 export const total = (goods: Goods) => Object.values(goods).reduce((a, b) => a + b, 0);
 
-/** What fits on the hero's back. */
-export const PACK_SIZE = 10;
-/** Backpack and chest together, per chest level. */
-export const CAPACITY = [10, 30, 60, 120, 240] as const;
-/** Wood for chest level 1, 2, 3 and 4. */
-export const CHEST_COST = [8, 20, 40, 80] as const;
+/**
+ * How much of one kind of goods the player can own, carried and stored together: without a chest,
+ * with one, and after each upgrade. Every kind has its own limit, so a lot of wood never blocks stone.
+ */
+export const STORAGE = [10, 20, 40, 80, 160, 320] as const;
+/** Gems for each upgrade, on top of a full stock of the goods themselves. */
+export const UPGRADE_GEMS = [5, 15, 40, 100] as const;

@@ -66,28 +66,55 @@
   right: var(--side);
 }
 .bag {
+  position: relative;
   display: flex;
   align-items: center;
   height: 48px;
-  padding-left: 14px;
   border-radius: 24px;
   background: var(--glass);
   font: 400 21px/1 var(--font-display);
   font-variant-numeric: tabular-nums;
 }
 .bag .round {
-  margin-left: 9px;
   background: none;
 }
 .bag small {
   font-size: 15px;
   opacity: 0.65;
 }
+/* Unfolds while goods come in. */
+.bag__good {
+  display: flex;
+  align-items: center;
+  max-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition:
+    max-width 0.3s cubic-bezier(0.3, 0, 0.1, 1),
+    opacity 0.2s;
+}
+.bag--open .bag__good {
+  max-width: 140px;
+  opacity: 1;
+}
+.bag__good img {
+  width: 34px;
+  height: 34px;
+  margin: 0 5px 0 10px;
+}
+.bag:not(.bag--open) .ring__part {
+  stroke-opacity: 0;
+}
 .bag--full .bag__count {
   color: var(--warn);
 }
 .bag--full .ring__part {
   stroke: var(--coral);
+}
+.bag .dot {
+  top: 0;
+  right: 0;
+  box-shadow: 0 0 0 3px var(--ink-deep);
 }
 .bag__gems {
   position: absolute;

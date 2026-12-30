@@ -11,7 +11,7 @@ import {
   type Tier,
 } from '../core/data';
 import type { Emitter } from '../core/events';
-import type { GameEvents, HintId, Refusal } from '../core/gameEvents';
+import type { GameEvents, HintId } from '../core/gameEvents';
 import { isBossWave, givesBoost, stageOf } from '../core/rules/waves';
 import { audio, type SoundCue } from '../platform/audio';
 import { haptic, type HapticCue } from '../platform/haptics';
@@ -34,7 +34,7 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   ghostMoved: ['snap', 'light'],
   pieceMoved: ['build', 'light'],
   pieceTaken: ['crumble', 'light'],
-  chestGrown: ['level', 'success'],
+  storageGrown: ['level', 'success'],
   seedPlanted: ['build', 'light'],
   gateFed: ['thud', 'light'],
   gateOpened: ['portal', 'success'],
@@ -46,11 +46,6 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   foeWarns: ['warn'],
   gemPicked: ['gem', 'light'],
   heroHurt: ['hurt', 'heavy'],
-};
-const REFUSALS: Record<Refusal, [string, string]> = {
-  'chest-full': ['Storage capacity reached', 'Build something, or make the chest bigger'],
-  'nothing-holds-more': ['Storage capacity reached', 'Build a chest to hold more'],
-  'pack-full': ['Your backpack is full', 'Walk past the chest to empty it'],
 };
 const HINTS: Record<HintId, (tier: Tier) => [string, string]> = {
   'needs-axe': () => ['You need an axe', 'A stick and a piece of flint make one'],
@@ -96,14 +91,21 @@ export function connectFeedback(events: Emitter<GameEvents>): void {
 }
 
 function connectHome(events: Emitter<GameEvents>): void {
-  events.on('gained', ({ what, n }) => got(what, looseName(what), n));
-  events.on('barStored', ({ bar }) => got(bar, GOODS[bar].name));
+  // The backpack itself tells how much there is of everything else.
+  events.on('gained', ({ what, n }) => what === 'seed' && got(what, looseName(what), n));
   events.on('pickedUp', () => {
     audio.playPickup();
     haptic('light');
   });
   events.on('tossed', ({ delay }) => window.setTimeout(() => audio.playPickup(), 320 + delay * 1000));
-  events.on('refused', ({ why }) => say(...REFUSALS[why], { bad: true }));
+  events.on('refused', ({ good }) => {
+    const { stock } = useGame.getState().game.player;
+    const more = stock.nextUpgrade(good) ? 'Make more room at the chest, or use some' : 'Use some first';
+    say(`${GOODS[good].name} storage full`, stock.hasChest ? more : 'Build a chest to hold more', {
+      bad: true,
+      picture: good,
+    });
+  });
   events.on('hint', ({ id, tier }) => say(...HINTS[id](tier)));
   events.on('levelUp', ({ skill, level }) => {
     const { trip } = useGame.getState().game;
@@ -126,10 +128,10 @@ function connectHome(events: Emitter<GameEvents>): void {
       audio.play('build');
       haptic('medium');
     }, 170);
-    if (piece.id === 'chest') proud('chest', 'Room for 30', 'Walk past the chest to empty your backpack');
+    if (piece.id === 'chest') proud('chest', 'Your own chest', 'Room for 20 of everything');
   });
-  events.on('chestGrown', ({ capacity }) =>
-    say(`Your storage holds ${capacity}`, 'Backpack included', { picture: 'chest' }),
+  events.on('storageGrown', ({ good, limit }) =>
+    say(`Room for ${limit}`, `${GOODS[good].name} has its own space`, { picture: good }),
   );
   events.on('roomClosed', () => proud('house', 'A home!', 'Put a bed inside and a helper moves in'));
   events.on('helperMovedIn', ({ helper }) =>

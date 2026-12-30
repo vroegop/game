@@ -1,56 +1,37 @@
 import { useState } from 'react';
 import { useLive } from '../../app/live';
-import { GOOD_IDS, GOODS, PACK_SIZE, type GoodId } from '../../core/data';
+import { useGame } from '../../app/store';
+import { GOOD_IDS, GOODS, type GoodId } from '../../core/data';
+import type { Stock } from '../../core/rules/stock';
 import { Button } from '../../ui/Button';
+import { Cost } from '../../ui/Cost';
 import { Picture } from '../../ui/Picture';
 
 /** The grid never looks emptier than one row. */
-const FEWEST_SLOTS = 4;
+const FEWEST_SLOTS = 3;
 
 export function Backpack() {
   const stock = useLive((g) => g.player.stock);
-  const [picked, setPicked] = useState<GoodId | null>(null);
-  const has = GOOD_IDS.filter((good) => stock.count(good) > 0);
-  const chosen = picked && has.includes(picked) ? picked : null;
+  const has = GOOD_IDS.filter((good) => stock.count(good) > 0 || stock.upgrades[good]);
+  // Whatever the player can make room for is open from the start.
+  const [picked, setPicked] = useState<GoodId | null>(() => has.find((g) => stock.canUpgrade(g)) ?? null);
   const extras = [
     { id: 'seed', name: 'Seeds', n: stock.seeds },
     { id: 'gem', name: 'Gems', n: stock.gems },
   ] as const;
   const shown = extras.filter(({ n }) => n > 0);
   const empty = Math.max(0, FEWEST_SLOTS - has.length - shown.length);
-  const share = (n: number) => ({ width: `${(n / stock.capacity) * 100}%` });
   return (
     <>
-      <div className="gauge">
-        <p>
-          <span className="gauge__key">
-            Backpack {stock.inPack} of {PACK_SIZE}
-          </span>
-          {stock.chestLevel > 0 && (
-            <span className="gauge__key gauge__key--chest">Chest {stock.inChest}</span>
-          )}
-        </p>
-        <div className="bar">
-          <i style={share(stock.inPack)} />
-          <i className="bar__chest" style={share(stock.inChest)} />
-        </div>
-        <p className="note">
-          {stock.total} of {stock.capacity} together
-        </p>
-      </div>
       <div className="slots">
         {has.map((good) => (
-          <Button
+          <Slot
             key={good}
-            look="plain"
-            className="slot"
-            aria-pressed={good === chosen}
-            aria-label={`${GOODS[good].name}, ${stock.count(good)}`}
-            onClick={() => setPicked(good === chosen ? null : good)}
-          >
-            <Picture id={good} />
-            <b>{stock.count(good)}</b>
-          </Button>
+            good={good}
+            stock={stock}
+            picked={good === picked}
+            onPick={() => setPicked(good === picked ? null : good)}
+          />
         ))}
         {shown.map(({ id, name, n }) => (
           <div key={id} className="slot">
@@ -62,25 +43,80 @@ export function Backpack() {
           <div key={i} className="slot slot--empty" />
         ))}
       </div>
-      {chosen ? (
-        <div className="picked">
-          <p>
-            <b>{GOODS[chosen].name}</b>
-            <small>
-              {stock.pack[chosen] ?? 0} in the backpack, {stock.chest[chosen] ?? 0} in the chest
-            </small>
-          </p>
-          <Button look="sand" cue="back" onClick={() => stock.use(chosen)}>
-            Throw one away
-          </Button>
-        </div>
+      {picked && has.includes(picked) ? (
+        <Details good={picked} stock={stock} />
       ) : (
-        <p className="picked note">
-          {has.length
-            ? 'Building uses the backpack first, then the chest. Seeds and gems take no space.'
-            : 'Nothing yet. What you gather ends up here.'}
-        </p>
+        <p className="picked note">{has.length ? hintFor(stock) : 'What you gather ends up here.'}</p>
       )}
     </>
   );
+}
+
+const hintFor = (stock: Stock) =>
+  stock.hasChest
+    ? 'Everything has its own space. Tap something to make more room for it.'
+    : `You can carry ${stock.limit('wood')} of everything. A chest holds more.`;
+
+interface SlotProps {
+  good: GoodId;
+  stock: Stock;
+  picked: boolean;
+  onPick: () => void;
+}
+function Slot({ good, stock, picked, onPick }: SlotProps) {
+  const count = stock.count(good);
+  const limit = stock.limit(good);
+  return (
+    <Button
+      look="plain"
+      className={`slot ${stock.isFull(good) ? 'slot--full' : ''}`}
+      aria-pressed={picked}
+      aria-label={`${GOODS[good].name}, ${count} of ${limit}`}
+      onClick={onPick}
+    >
+      <Picture id={good} />
+      <b>
+        {count}
+        <small>/{limit}</small>
+      </b>
+      <span className="bar">
+        <i style={{ width: `${(count / limit) * 100}%` }} />
+      </span>
+      {stock.canUpgrade(good) && <i className="dot" />}
+    </Button>
+  );
+}
+
+function Details({ good, stock }: { good: GoodId; stock: Stock }) {
+  const home = useGame((s) => s.game.home);
+  const next = stock.nextUpgrade(good);
+  return (
+    <div className="picked">
+      <p>
+        <b>{GOODS[good].name}</b>
+        <small>{about(stock, good)}</small>
+      </p>
+      {next && (
+        <Button
+          className="picked__grow"
+          cue={null}
+          disabled={!stock.canUpgrade(good)}
+          onClick={() => home.expand(good)}
+        >
+          Room for {next.limit}
+          <Cost goods={next.cost} gems={next.gems} />
+        </Button>
+      )}
+      {stock.count(good) > 0 && (
+        <Button look="sand" cue="back" onClick={() => stock.use(good)}>
+          Throw one away
+        </Button>
+      )}
+    </div>
+  );
+}
+function about(stock: Stock, good: GoodId): string {
+  if (!stock.hasChest) return 'Build a chest to hold more';
+  if (!stock.nextUpgrade(good)) return 'This is as much as anyone can store';
+  return 'A full stock and some gems buy more room';
 }

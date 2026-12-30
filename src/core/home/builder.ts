@@ -46,7 +46,7 @@ export class Builder {
   }
   /** Chests are for one only. */
   offers(id: PieceId): boolean {
-    return id !== 'chest' || this.home.player.stock.chestLevel === 0;
+    return id !== 'chest' || !this.home.player.stock.hasChest;
   }
 
   open(wanted: PieceId | null): void {

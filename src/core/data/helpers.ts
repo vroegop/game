@@ -5,7 +5,7 @@ export const HELPER = {
   secondsPerLog: 36,
   /** Extra speed for every level the player has gained, in any skill. */
   perLevel: 0.03,
-  /** They rest when storage is this full, so the player always has room left. */
+  /** They rest when there is this much of what they bring, so the player always has room left. */
   stopAt: 0.8,
   /** Most logs that wait for a helper to bring them in. */
   mostWaiting: 40,

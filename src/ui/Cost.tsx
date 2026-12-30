@@ -14,7 +14,7 @@ export function Cost({ goods = {}, gems = 0 }: { goods?: Goods; gems?: number })
         </i>
       ))}
       {gems > 0 && (
-        <i>
+        <i className={stock.gems < gems ? 'short' : ''}>
           <Picture id="gem" label="Gems" />
           {gems}
         </i>

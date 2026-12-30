@@ -63,7 +63,7 @@ export class GuideView implements View {
     if (hungry) overlay.place('furnace-need', stage.toScreen(hungry.x, 3.1, hungry.z));
 
     const { questOpen } = useGame.getState();
-    const wanted = player.goals.index < GUIDED_GOALS || questOpen || player.stock.packFull;
+    const wanted = player.goals.index < GUIDED_GOALS || questOpen;
     const free = home.playing && !home.builder.active && !home.sheetOpen && !home.offer;
     const landmark = wanted && free ? home.guide.landmark() : null;
     const working = landmark?.type === 'plant' && landmark.plant === home.target;

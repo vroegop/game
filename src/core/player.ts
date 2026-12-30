@@ -17,7 +17,7 @@ export interface PlayerState {
   goals: GoalState;
 }
 export const newPlayer = (): PlayerState => ({
-  stock: { pack: {}, chest: {}, chestLevel: 0, seeds: 0, gems: 0 },
+  stock: { pack: {}, chest: {}, hasChest: false, upgrades: {}, seeds: 0, gems: 0 },
   gear: { axe: 0, pick: 0, sword: 0, armor: 0 },
   xp: noXp(),
   best: 0,
