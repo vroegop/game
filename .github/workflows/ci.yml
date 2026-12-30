@@ -1,8 +1,9 @@
 name: CI
 # Runs on every branch. Pull requests from this repository show the same run.
 on: push
+# A newer push replaces the run of a branch. On main every merge finishes its own run.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: true
 permissions:
   contents: read
@@ -23,6 +24,9 @@ jobs:
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix: { shard: [1, 2, 3] }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -30,15 +34,34 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run build
-      - run: npm run e2e
+      - run: npm run e2e -- --shard=${{ matrix.shard }}/3
       - uses: actions/upload-artifact@v6
         if: failure()
-        with: { name: e2e-results, path: test-results }
+        with: { name: 'e2e-results-${{ matrix.shard }}', path: test-results }
+
+  # The one check that the ruleset of main asks for, so jobs can change without changing the settings.
+  passed:
+    if: ${{ !cancelled() }}
+    needs: [check, e2e, android]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      newest: ${{ steps.main.outputs.newest }}
+    steps:
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
+        run: exit 1
+      # Runs on main can overtake each other. An older one must not replace a newer page.
+      - id: main
+        if: github.ref == 'refs/heads/main'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [ "$head" = "$GITHUB_SHA" ]; then echo newest=true; else echo newest=false; fi >> "$GITHUB_OUTPUT"
 
   # Puts the build that passed on https://vroegop.github.io/game/
   pages:
-    if: github.ref == 'refs/heads/main'
-    needs: [check, e2e]
+    if: github.ref == 'refs/heads/main' && needs.passed.outputs.newest == 'true'
+    needs: passed
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
