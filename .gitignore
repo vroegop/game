@@ -29,3 +29,5 @@ android/app/src/main/assets/public/
 *.aab
 *.keystore
 *.jks
+*.p12
+.store/

@@ -14,7 +14,7 @@
   opacity: 0;
 }
 .title h1 {
-  font-size: clamp(82px, 27vw / var(--ui-scale, 1), 132px);
+  font-size: clamp(60px, 20vw / var(--ui-scale, 1), 98px);
   line-height: 0.86;
   color: var(--gold);
   paint-order: stroke fill;

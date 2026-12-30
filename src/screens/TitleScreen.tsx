@@ -9,7 +9,10 @@ export function TitleScreen({ leaving }: { leaving: boolean }) {
   return (
     <div className={`title ${leaving ? 'title--leaving' : ''}`} inert={leaving}>
       <div>
-        <h1>Ember</h1>
+        <h1>
+          Campfire <br />
+          Isles
+        </h1>
         <p className="title__line">Build a home. Brave the Wildlands.</p>
       </div>
       <div className="title__go">
