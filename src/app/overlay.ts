@@ -1,4 +1,5 @@
 import type { Vec2 } from '../core/math';
+import { ui } from './scale';
 
 /**
  * Labels in the interface that belong to a place in the world. React makes the element and gives it
@@ -25,6 +26,8 @@ export const overlay = {
     const element = elements.get(name);
     if (!element) return;
     element.style.visibility = at ? 'visible' : 'hidden';
-    if (at) element.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px)`;
+    if (!at) return;
+    const [x, y] = [at.x / ui.scale, at.y / ui.scale];
+    element.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
   },
 };

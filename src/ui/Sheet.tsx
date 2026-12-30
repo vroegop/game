@@ -1,4 +1,5 @@
 import { type PointerEvent, type ReactNode, useEffect, useRef } from 'react';
+import { ui } from '../app/scale';
 import { audio } from '../platform/audio';
 import { Button } from './Button';
 import { Icon } from './Icon';
@@ -30,7 +31,7 @@ export function Sheet({ title, leaving, onClose, children }: Props) {
   const move = (e: PointerEvent<HTMLElement>) => {
     const { from } = drag.current;
     if (from === null || !panel.current) return;
-    drag.current.distance = Math.max(0, e.clientY - from);
+    drag.current.distance = Math.max(0, (e.clientY - from) / ui.scale);
     panel.current.style.translate = `0 ${drag.current.distance}px`;
   };
   const end = () => {

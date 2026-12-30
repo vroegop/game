@@ -60,7 +60,7 @@
   translate: -50% -50%;
   display: grid;
   justify-items: center;
-  width: min(92vw, 380px);
+  width: min(92%, 380px);
   text-align: center;
   animation: pop 0.5s var(--bounce);
   transition:

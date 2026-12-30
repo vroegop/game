@@ -1,5 +1,6 @@
 import { type RefObject, useEffect } from 'react';
 import { controls } from '../app/controls';
+import { ui } from '../app/scale';
 import { GestureRecognizer } from '../core/input/gestures';
 import { Pinch } from '../core/input/pinch';
 import { Stick, type StickKey } from '../core/input/stick';
@@ -39,6 +40,7 @@ export function useStick(
   useEffect(() => {
     const element = zone.current;
     if (!enabled || !element) return;
+    /** Works in pixels of the interface, like its picture. */
     const stick = new Stick();
     const pinch = new Pinch();
     const off = new AbortController();
@@ -79,7 +81,7 @@ export function useStick(
         if (zoom) pinch.down(e.pointerId, e.clientX, e.clientY, zoom.isOut());
         if (finger !== null) return;
         finger = e.pointerId;
-        stick.down(e.clientX, e.clientY);
+        stick.down(e.clientX / ui.scale, e.clientY / ui.scale);
         taps.down(sample(e));
         show();
       },
@@ -98,7 +100,7 @@ export function useStick(
           }
         }
         if (e.pointerId !== finger) return;
-        stick.move(e.clientX, e.clientY);
+        stick.move(e.clientX / ui.scale, e.clientY / ui.scale);
         taps.move(sample(e));
         show();
       },
