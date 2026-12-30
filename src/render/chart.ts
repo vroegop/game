@@ -1,8 +1,12 @@
+import { CELL, pieceInfo, ROCKS, type RockKind } from '../core/data';
 import { CHART, CHART_CELLS } from '../core/home/explore';
 import type { HomeSim } from '../core/home/home';
 import { HOME_ISLAND, HOME_RIVER } from '../core/home/island';
 import { regionAt } from '../core/home/layout';
+import type { Plant } from '../core/home/plants';
 import { clamp, type Vec2 } from '../core/math';
+import { Rng } from '../core/rng';
+import { inRoom } from '../core/rules/grid';
 import { palette } from './palette';
 
 /**
@@ -27,28 +31,32 @@ export const headingOnChart = (heading: number) => Math.PI * 1.25 - heading;
 
 const INK = palette.chart.ink;
 const REGION_PIXELS = 110;
+const HALF = CELL / 2;
+const ROCK_KINDS = Object.keys(ROCKS) as RockKind[];
 
+/** Draws the world as it is now: what was felled is gone, and what was planted and built is there. */
 export function drawChart(canvas: HTMLCanvasElement, home: HomeSim): void {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
-  const size = canvas.width;
-  const { chart } = palette;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.fillStyle = chart.sea;
-  ctx.fillRect(0, 0, size, size);
-  // From here on everything is drawn in paces.
+  ctx.fillStyle = palette.chart.sea;
+  ctx.fillRect(0, 0, canvas.width, canvas.width);
+  inPaces(ctx);
+  drawIsland(ctx);
+  drawRiver(ctx);
+  drawPlants(ctx, home);
+  drawBuildings(ctx, home);
+}
+/** From here on everything is drawn in paces. */
+function inPaces(ctx: CanvasRenderingContext2D): void {
+  const size = ctx.canvas.width;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.translate(size / 2, size / 2);
   ctx.scale(size / (2 * VIEW.half), size / (2 * VIEW.half));
   ctx.rotate(TURN);
   ctx.translate(-VIEW.x, -VIEW.z);
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-
-  drawIsland(ctx);
-  drawRiver(ctx);
-  drawPlants(ctx, home);
-  drawHouses(ctx, home);
-  drawUnseen(ctx, home.explorer.seen);
 }
 
 function drawIsland(ctx: CanvasRenderingContext2D): void {
@@ -146,20 +154,27 @@ function drawPlants(ctx: CanvasRenderingContext2D, home: HomeSim): void {
     const reach = thing.id === 'hillSmall' ? 5 : 8;
     hill(ctx, thing.x, thing.z, reach * thing.size);
   }
-  // Every tree casts a small shadow, so a forest reads as a forest.
-  const { trees } = home.plants;
-  const dots = (color: string, dx: number, dz: number, share: number) => {
+  const { trees, saplings, list } = home.plants;
+  const dots = (color: string, plants: readonly Plant[], dx: number, dz: number, share: number) => {
     ctx.fillStyle = color;
     ctx.beginPath();
-    for (const { x, z, size } of trees) {
+    for (const { x, z, size } of plants) {
       const r = 1.25 * size * share;
       ctx.moveTo(x + dx + r, z + dz);
       ctx.arc(x + dx, z + dz, r, 0, Math.PI * 2);
     }
     ctx.fill();
   };
-  dots(chart.treeShade, 0.5, 0.5, 1.15);
-  dots(chart.tree, 0, 0, 1);
+  for (const kind of ROCK_KINDS) {
+    const rocks = list.filter((p) => p.type === 'rock' && p.kind === kind);
+    dots(INK, rocks, 0, 0, 1.15);
+    dots(chart.rocks[kind], rocks, 0, 0, 0.8);
+  }
+  // Every tree casts a small shadow, so a forest reads as a forest.
+  dots(chart.treeShade, trees, 0.5, 0.5, 1.15);
+  dots(chart.tree, trees, 0, 0, 1);
+  dots(chart.treeShade, saplings, 0, 0, 0.9);
+  dots(chart.sapling, saplings, 0, 0, 0.6);
 }
 
 /** Two strokes with the point up, whatever way the map is turned. */
@@ -179,49 +194,107 @@ function hill(ctx: CanvasRenderingContext2D, x: number, z: number, size: number)
   ctx.restore();
 }
 
-function drawHouses(ctx: CanvasRenderingContext2D, home: HomeSim): void {
-  ctx.fillStyle = palette.chart.roof;
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 0.7;
-  for (const { x, z, id } of home.pieces.list) {
-    if (id !== 'floor') continue;
-    ctx.fillRect(x - 1, z - 1, 2, 2);
+function drawBuildings(ctx: CanvasRenderingContext2D, home: HomeSim): void {
+  const { chart } = palette;
+  const { list, rooms } = home.pieces;
+  ctx.fillStyle = chart.sand;
+  for (const { x, z, id } of list) if (id === 'floor') ctx.fillRect(x - HALF, z - HALF, CELL, CELL);
+  ctx.fillStyle = chart.roof;
+  for (const { squares } of rooms) for (const [x, z] of squares) ctx.fillRect(x - HALF, z - HALF, CELL, CELL);
+  for (const { x, z, id, turn } of list) {
+    const { kind } = pieceInfo(id);
+    if (kind === 'edge') {
+      const [dx, dz] = turn % 2 ? [0, HALF] : [HALF, 0];
+      ctx.strokeStyle = id === 'fence' ? chart.trail : chart.wall;
+      ctx.lineWidth = id === 'wall' ? 0.9 : 0.5;
+      ctx.beginPath();
+      ctx.moveTo(x - dx, z - dz);
+      ctx.lineTo(x + dx, z + dz);
+      ctx.stroke();
+    } else if (kind === 'thing' && !rooms.some((room) => inRoom(room, { x, z }))) {
+      ctx.fillStyle = chart.wall;
+      ctx.fillRect(x - 0.7, z - 0.7, 1.4, 1.4);
+    }
   }
 }
 
-/** Blank paper over everything the player did not see yet, with a soft round border instead of squares. */
-const FOG_DETAIL = 4;
+/** Dots of fog per square of the map. */
+const FOG_DETAIL = 8;
+const FOG_SIZE = CHART_CELLS * FOG_DETAIL;
+const PUFFS = 1500;
+/** How far the border of the fog curls, in squares of the map. */
+const CURL = 0.6;
 const ease = (k: number) => k * k * (3 - 2 * k);
-function drawUnseen(ctx: CanvasRenderingContext2D, seen: Uint8Array): void {
-  const size = CHART_CELLS * FOG_DETAIL;
-  const fog = newCanvas(size);
-  const paint = fog.getContext('2d')!;
-  paint.fillStyle = palette.chart.paper;
-  paint.fillRect(0, 0, size, size);
-  const image = paint.getImageData(0, 0, size, size);
-  const cell = (i: number, j: number) =>
-    i < 0 || j < 0 || i >= CHART_CELLS || j >= CHART_CELLS ? 0 : seen[j * CHART_CELLS + i]!;
-  for (let y = 0; y < size; y++)
-    for (let x = 0; x < size; x++) {
-      const [u, v] = [(x + 0.5) / FOG_DETAIL - 0.5, (y + 0.5) / FOG_DETAIL - 0.5];
-      const [i, j] = [Math.floor(u), Math.floor(v)];
-      const [a, b] = [ease(u - i), ease(v - j)];
-      const top = cell(i, j) * (1 - a) + cell(i + 1, j) * a;
-      const bottom = cell(i, j + 1) * (1 - a) + cell(i + 1, j + 1) * a;
-      const clear = ease(clamp((top * (1 - b) + bottom * b - 0.45) / 0.45, 0, 1));
-      image.data[(y * size + x) * 4 + 3] = 255 * (1 - clear);
+interface Fog {
+  picture: HTMLCanvasElement;
+  image: ImageData;
+  /** Where every dot looks for clear squares: a bit beside its own place, so the border curls like a cloud. */
+  from: Float32Array;
+}
+let fog: Fog | null = null;
+/** Puffs of cloud, light on top. They stay the same, only how much of them is left changes. */
+function clouds(): Fog {
+  if (fog) return fog;
+  const picture = newCanvas(FOG_SIZE);
+  const ctx = picture.getContext('2d')!;
+  const [light, middle, dark] = palette.chart.fog;
+  ctx.fillStyle = middle;
+  ctx.fillRect(0, 0, FOG_SIZE, FOG_SIZE);
+  const rng = new Rng(12);
+  const puffs = Array.from({ length: PUFFS }, () => ({
+    x: rng.range(0, FOG_SIZE),
+    y: rng.range(0, FOG_SIZE),
+    r: rng.range(0.9, 2.3) * FOG_DETAIL,
+  }));
+  // Up on the map is where x and y are small. Lower puffs lie over the higher ones.
+  puffs.sort((p, q) => p.x + p.y - q.x - q.y);
+  for (const { x, y, r } of puffs) {
+    const shade = ctx.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r);
+    shade.addColorStop(0, light);
+    shade.addColorStop(0.6, light);
+    shade.addColorStop(0.92, middle);
+    shade.addColorStop(1, dark);
+    ctx.fillStyle = shade;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const from = new Float32Array(FOG_SIZE * FOG_SIZE * 2);
+  for (let y = 0; y < FOG_SIZE; y++)
+    for (let x = 0; x < FOG_SIZE; x++) {
+      const [u, v] = [x / FOG_DETAIL, y / FOG_DETAIL];
+      const i = (y * FOG_SIZE + x) * 2;
+      from[i] = u - 0.5 + CURL * Math.sin(v * 1.7 + 1.2 * Math.sin(u * 0.8));
+      from[i + 1] = v - 0.5 + CURL * Math.sin(u * 1.6 + 1.4 * Math.sin(v * 0.9 + 1));
     }
-  paint.putImageData(image, 0, 0);
-  ctx.imageSmoothingEnabled = true;
+  const image = ctx.getImageData(0, 0, FOG_SIZE, FOG_SIZE);
+  return (fog = { picture, image, from });
+}
+
+/** Fog over everything the player did not see yet. `clear` says for every square how clear it is, 0 to 1. */
+export function drawFog(canvas: HTMLCanvasElement, clear: Float32Array): void {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const { picture, image, from } = clouds();
+  const cell = (i: number, j: number) =>
+    i < 0 || j < 0 || i >= CHART_CELLS || j >= CHART_CELLS ? 0 : clear[j * CHART_CELLS + i]!;
+  for (let n = 0; n < FOG_SIZE * FOG_SIZE; n++) {
+    const u = from[n * 2]!;
+    const v = from[n * 2 + 1]!;
+    const i = Math.floor(u);
+    const j = Math.floor(v);
+    const a = ease(u - i);
+    const top = cell(i, j) * (1 - a) + cell(i + 1, j) * a;
+    const bottom = cell(i, j + 1) * (1 - a) + cell(i + 1, j + 1) * a;
+    const b = ease(v - j);
+    image.data[n * 4 + 3] = 255 * (1 - ease(clamp((top * (1 - b) + bottom * b - 0.3) / 0.45, 0, 1)));
+  }
+  picture.getContext('2d')!.putImageData(image, 0, 0);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, canvas.width, canvas.width);
+  inPaces(ctx);
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(fog, CHART.x, CHART.z, CHART.size, CHART.size);
-  // The map lies in a wider paper sea.
-  ctx.fillStyle = palette.chart.paper;
-  const far = 400;
-  ctx.fillRect(CHART.x - far, CHART.z - far, CHART.size + 2 * far, far);
-  ctx.fillRect(CHART.x - far, CHART.z + CHART.size, CHART.size + 2 * far, far);
-  ctx.fillRect(CHART.x - far, CHART.z, far, CHART.size);
-  ctx.fillRect(CHART.x + CHART.size, CHART.z, far, CHART.size);
+  ctx.drawImage(picture, CHART.x, CHART.z, CHART.size, CHART.size);
 }
 
 function newCanvas(size: number): HTMLCanvasElement {

@@ -2,12 +2,14 @@ import { type CSSProperties, useEffect, useRef } from 'react';
 import { useLive } from '../../app/live';
 import { useGame } from '../../app/store';
 import { LANDMARK_IDS, LANDMARKS, questInfo, REGION_IDS, REGIONS } from '../../core/data';
+import type { Explorer } from '../../core/home/explore';
 import { placeOf } from '../../core/home/guide';
 import { PLAYER } from '../../core/home/home';
 import { CAMP } from '../../core/home/island';
 import { LANDMARK_SPOTS } from '../../core/home/layout';
 import type { Vec2 } from '../../core/math';
-import { drawChart, headingOnChart, onChart } from '../../render/chart';
+import { drawChart, drawFog, headingOnChart, onChart } from '../../render/chart';
+import { calm } from '../../render/engine/frame';
 import { Icon } from '../../ui/Icon';
 import { Picture } from '../../ui/Picture';
 import { Sheet } from '../../ui/Sheet';
@@ -15,6 +17,13 @@ import type { SheetProps } from './SheetLayer';
 
 /** Sharp enough on a phone, and quick to draw. */
 const PIXELS = 1080;
+/** Fog is soft, so it needs fewer. */
+const FOG_PIXELS = 540;
+/** The fog waits until the map is up, and then clears. */
+const FOG_WAIT = 320;
+const FOG_CLEARS = 1100;
+/** How clear every square of a map was when the player last looked at it. */
+const looked = new WeakMap<Explorer, Float32Array>();
 
 const at = (p: Vec2): CSSProperties => {
   const { left, top } = onChart(p);
@@ -26,9 +35,11 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
   const { home, player } = useGame((s) => s.game);
   const canvas = useRef<HTMLCanvasElement>(null);
   const { found, regions } = useLive((g) => g.home.explorer);
+  const world = useLive((g) => `${g.home.plants.version} ${g.home.pieces.version}`);
   useEffect(() => {
     if (canvas.current) drawChart(canvas.current, home);
-  }, [home]);
+  }, [home, world]);
+  const fog = useFog(home.explorer);
 
   const { hero, helpers, guide, pieces } = home;
   const bed = pieces.bedOf(PLAYER);
@@ -40,6 +51,7 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
     <Sheet title="Homestead Isle" leaving={leaving} onClose={onClose}>
       <div className="map">
         <canvas ref={canvas} width={PIXELS} height={PIXELS} aria-label="Map of the island" role="img" />
+        <canvas ref={fog} className="map__fog" width={FOG_PIXELS} height={FOG_PIXELS} aria-hidden />
         {REGION_IDS.filter((id) => regions.includes(id)).map((id) => {
           const [x, z] = REGIONS[id].label;
           return (
@@ -81,9 +93,33 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
       </div>
       <p className="note map__note">
         {found.length < LANDMARK_IDS.length
-          ? `${found.length} of ${LANDMARK_IDS.length} landmarks found. The map fills in where you walk.`
+          ? `${found.length} of ${LANDMARK_IDS.length} landmarks found. Walk to see more.`
           : 'You found every landmark on this island.'}
       </p>
     </Sheet>
   );
+}
+
+/** Fog that clears before the player's eyes from what was explored since the last look. */
+function useFog(explorer: Explorer) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const version = useLive((g) => g.home.explorer.version);
+  useEffect(() => {
+    const element = canvas.current;
+    if (!element) return;
+    const before = looked.get(explorer) ?? new Float32Array(explorer.seen.length);
+    const now = before.slice();
+    looked.set(explorer, now);
+    const start = performance.now() + FOG_WAIT;
+    let frame = 0;
+    const draw = (time: number) => {
+      const k = calm ? 1 : Math.max(0, Math.min(1, (time - start) / FOG_CLEARS));
+      for (let i = 0; i < now.length; i++) now[i] = before[i]! + (explorer.seen[i]! - before[i]!) * k;
+      drawFog(element, now);
+      if (k < 1) frame = requestAnimationFrame(draw);
+    };
+    draw(performance.now());
+    return () => cancelAnimationFrame(frame);
+  }, [explorer, version]);
+  return canvas;
 }

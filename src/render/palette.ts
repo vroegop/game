@@ -101,6 +101,10 @@ export const palette = {
     stone: '#b9b2a4',
     tree: '#5f9a45',
     treeShade: '#4a7c3c',
+    sapling: '#d3ec8a',
+    rocks: { stone: '#8d8f98', ore: '#e0804a', iron: '#7f93c4' },
+    wall: '#7a4d30',
+    fog: ['#f7f6f4', '#e3e8ee', '#c3cedb'],
     roof: '#d8643f',
     regions: {
       vale: '#a5c95a',

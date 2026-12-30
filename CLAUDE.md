@@ -64,6 +64,7 @@ overshoots a little and settles fast.
 | Cooking keeps the player awake longer                 | There is no energy skill: it would grow by waiting. Meals a day are limited, so sleep stays part of the game.                                |
 | The island is the same for everyone                   | It is made from one seed, so a save lists only what the player changed. Changing `layout.ts` moves trees in old saves and needs a migration. |
 | The map is turned like the camera                     | Up on the map is up on the thumb stick.                                                                                                      |
+| The map is drawn from the living world                | What was felled, planted, mined and built shows at once, and nothing about the map is saved but the fog.                                     |
 | Lambert instead of PBR materials                      | KayKit surfaces are matte, so it looks the same and costs less.                                                                              |
 | Resolution adapts to frame time                       | Holds the frame rate on slow phones without a device list.                                                                                   |
 | Capacitor Preferences for saves                       | Android may clear WebView storage. A large world will need a file or database behind `KeyValueStorage`.                                      |
