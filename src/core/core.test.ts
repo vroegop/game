@@ -89,8 +89,18 @@ describe('AdaptiveResolution', () => {
 
   it('ignores loading hitches', () => {
     const q = new AdaptiveResolution({ min: 1, max: 2 });
-    for (let i = 0; i < 10; i++) q.sample(0.8);
+    for (let i = 0; i < 10; i++) {
+      q.sample(0.8);
+      q.sample(0.8);
+      run(q, 60, 0.2);
+    }
     expect(q.value).toBe(2);
+  });
+
+  it('goes to the minimum at once when every frame takes far too long', () => {
+    const q = new AdaptiveResolution({ min: 1, max: 2 });
+    run(q, 3, 2);
+    expect(q.value).toBe(1);
   });
 });
 
