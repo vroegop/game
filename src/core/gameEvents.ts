@@ -83,6 +83,8 @@ export interface GameEvents {
   // Energy
   /** The player got a step more tired. The last step is exhausted. */
   tired: { stage: number };
+  /** The player's house became more or less comfortable. */
+  comfortChanged: { comfort: number; up: boolean };
   fellAsleep: undefined;
   satDown: undefined;
   /** A new day. `brought` is what came from helpers since the last one, `washedUp` what lies on the banks, `ore` what the mine sent. */
@@ -90,7 +92,7 @@ export interface GameEvents {
     day: number;
     brought: Goods;
     washedUp: number;
-    furnishings: number;
+    comfort: number;
     tide: IsletId[];
     ore: number;
   };

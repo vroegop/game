@@ -37,7 +37,7 @@ export type WhyNot = 'locked' | 'noChest' | 'full' | 'nowhere';
 export type Activity =
   { what: 'gather' | 'bring'; duty: DutyId } | { what: 'sleep' } | { what: 'idle'; why: WhyNot };
 
-type Task = 'rest' | 'toPlace' | 'gather' | 'toChest' | 'toBed' | 'asleep';
+type Task = 'rest' | 'toPlace' | 'gather' | 'toChest' | 'asleep';
 
 /** Someone who lives with the player and brings in what lies around. */
 export class Helper {
@@ -111,7 +111,7 @@ export class Helper {
     return this.duties.find((duty) => !this.whyNot(duty)) ?? null;
   }
   get activity(): Activity {
-    if (this.task === 'asleep' || this.task === 'toBed') return { what: 'sleep' };
+    if (this.task === 'asleep') return { what: 'sleep' };
     if (this.carrying) return { what: 'bring', duty: this.carrying };
     const { duty } = this;
     if (duty) return { what: 'gather', duty };
@@ -185,13 +185,12 @@ export class Helper {
 
   // ---------- Day and night ----------
 
-  /** Goes to bed, at once or on foot. */
-  sleep(atOnce: boolean): void {
+  /** Helpers sleep when the player does. The night is short, so they do not walk to bed. */
+  sleep(): void {
     const { body } = this;
     if (this.task === 'asleep') return;
     this.carrying = null;
     body.stop();
-    if (!atOnce) return this.start('toBed');
     const bed = this.home.pieces.bedOf(this.owner);
     this.task = 'asleep';
     if (bed) {
@@ -200,8 +199,7 @@ export class Helper {
   }
   wake(): void {
     const { body, home } = this;
-    if (this.task !== 'asleep' && this.task !== 'toBed') return;
-    this.told = null;
+    if (this.task !== 'asleep') return;
     body.stop();
     if (body.lift) body.place(home.freeSpot(this.bed));
     body.lift = 0;
@@ -225,9 +223,6 @@ export class Helper {
     const { body } = this;
     body.begin();
     this.wait -= dt;
-    const tired = this.home.helpersSleep;
-    if (tired && !body.busy && this.task !== 'toBed') this.sleep(false);
-    if (!tired && (this.task === 'asleep' || this.task === 'toBed')) this.wake();
     if (this.task !== 'asleep' && !body.busy) {
       if (this.wait <= 0) this.work(dt);
       else body.move('idle');
@@ -258,9 +253,6 @@ export class Helper {
       case 'toChest':
         if (this.walk(this.store, 1.7, dt)) this.deliver();
         return;
-      case 'toBed':
-        if (this.walk(this.bed, 1.4, dt)) this.sleep(true);
-        return;
       case 'gather':
         // Something stopped them halfway.
         this.start('rest');
@@ -289,7 +281,7 @@ export class Helper {
     });
     this.start('toPlace');
   }
-  /** Nothing to do. The player hears why, once a day for the same reason. */
+  /** Nothing to do. The player hears why, once for the same reason until they work again. */
   private standStill(): void {
     this.wait = 1;
     const { activity } = this;

@@ -1,63 +1,84 @@
-import { ENERGY } from '../data';
+import { ENERGY, MEALS, type MealId } from '../data';
 import { lerp } from '../math';
 
 export interface EnergyState {
-  /** Seconds of play left today. */
+  /** Seconds of play left today, with the last ones in which the player is tired. */
   left: number;
   /** Nights slept. */
   nights: number;
   /** Eaten since the last night. */
-  meals: number;
+  meals: MealId[];
 }
-export const newEnergy = (): EnergyState => ({ left: ENERGY.day, nights: 0, meals: 0 });
+/** How long the player works at full speed with this much comfort. */
+export const awakeWith = (comfort: number) => ENERGY.awake + comfort * ENERGY.perComfort;
+/** The whole day, with the dusk in which work slows down. */
+export const dayWith = (comfort: number) => awakeWith(comfort) + ENERGY.tired;
+export const newEnergy = (): EnergyState => ({ left: dayWith(0), nights: 0, meals: [] });
 
 /** Where the light turns from day to dusk, and where it is night. Parts of a day, 0 to 1. */
 const DUSK = 0.5;
 const NIGHT = 0.8;
+/** Without a bed there is no night to sleep through, so the sun stays low. */
+const LONG_DUSK = 0.62;
 
 /** How awake the player is. The sky follows it: a fresh player has morning light. */
 export class Energy {
   left: number;
   nights: number;
-  meals: number;
+  meals: MealId[];
+  /** Length of a day, which depends on the comfort of the house. */
+  full: number;
+  /** Whether being tired slows the player down. It starts with their first bed. */
+  slows = false;
   /** How far a rest is, 0 to 1, with the hour it began and how much energy it gives. */
   private rest: { part: number; from: number; to: number } | null = null;
-  /** Length of a day, which depends on the furniture. */
-  full: number = ENERGY.day;
 
   constructor(from: EnergyState = newEnergy()) {
     this.left = from.left;
     this.nights = from.nights;
-    this.meals = from.meals;
+    this.meals = [...from.meals];
+    this.full = Math.max(dayWith(0), from.left);
   }
   save(): EnergyState {
-    return { left: this.left, nights: this.nights, meals: this.meals };
+    return { left: this.left, nights: this.nights, meals: [...this.meals] };
   }
 
   use(dt: number): void {
     this.left = Math.max(0, this.left - dt);
   }
-  /** A meal can take the player past a full day. */
-  eat(seconds: number): void {
-    this.left += seconds;
-    this.meals += 1;
+  /** The first bed is ready: the player gets the time to lie down in it before work slows down. */
+  firstBed(): void {
+    this.slows = true;
+    this.left = Math.max(this.left, ENERGY.tired);
   }
+  /** More comfort makes this day longer too. Less only counts from the next day, or moving a chair would give time. */
+  stretch(full: number): void {
+    if (full <= this.full) return;
+    this.left += full - this.full;
+    this.full = full;
+  }
+  eat(meal: MealId): void {
+    this.meals.push(meal);
+  }
+  /** How much faster the player works because of what they ate today. */
+  get boost(): number {
+    return this.meals.reduce((sum, meal) => sum + MEALS[meal].boost, 0);
+  }
+
   /** 0 is wide awake. Goes up one by one while the player gets tired. */
   get stage(): number {
     return this.left >= ENERGY.tired
       ? 0
       : ENERGY.steps - Math.floor((this.left / ENERGY.tired) * ENERGY.steps);
   }
-  /** How fast the player works: 1, or less when tired. */
+  /** How fast the player works: less when tired, and more after a meal. */
   get pace(): number {
-    return lerp(1, ENERGY.tiredPace, this.stage / ENERGY.steps);
+    const tired = this.slows ? lerp(1, ENERGY.tiredPace, this.stage / ENERGY.steps) : 1;
+    return tired * (1 + this.boost);
   }
-  /** Seconds until work slows down. */
+  /** Seconds until the player is tired. */
   get untilTired(): number {
     return Math.max(0, this.left - ENERGY.tired);
-  }
-  get exhausted(): boolean {
-    return this.left <= 0;
   }
 
   /** Energy at the end of a rest by the fire. */
@@ -85,7 +106,7 @@ export class Energy {
   }
   private hourAt(left: number): number {
     const { tired } = ENERGY;
-    if (left < tired) return lerp(NIGHT, DUSK, left / tired);
+    if (left < tired) return lerp(this.slows ? NIGHT : LONG_DUSK, DUSK, left / tired);
     return DUSK * (1 - Math.min(1, (left - tired) / (this.full - tired)));
   }
 }

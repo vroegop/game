@@ -23,6 +23,7 @@ import {
 import type { Emitter } from '../core/events';
 import type { GameEvents, HintId } from '../core/gameEvents';
 import type { WhyNot } from '../core/home/helpers';
+import { awakeWith } from '../core/rules/energy';
 import { isBossWave, givesBoost, stageOf } from '../core/rules/waves';
 import { audio, type SoundCue } from '../platform/audio';
 import { haptic, type HapticCue } from '../platform/haptics';
@@ -89,6 +90,14 @@ const IDLE: Record<WhyNot, [string, PictureId]> = {
   locked: ['', 'bed'],
 };
 
+/** For example "3 minutes" or "4 min 20 s". */
+export function duration(seconds: number): string {
+  const minutes = Math.floor(seconds / 60);
+  const rest = Math.round(seconds % 60);
+  if (rest) return minutes ? `${minutes} min ${rest} s` : `${rest} seconds`;
+  return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
+}
+
 /** For example "12 wood, 5 stone and 2 copper ore". */
 export function listOf(goods: Goods): string {
   const parts = entries(goods).map(([good, n]) => `${n} ${GOODS[good].name.toLowerCase()}`);
@@ -117,6 +126,7 @@ export function skillPicture(skill: SkillId): PictureId {
       return gear.sword === 3 ? 'sword3' : 'sword2';
   }
 }
+export const percent = (part: number) => `${Math.round(part * 100)}%`;
 export const looseName = (what: LooseId) => (what === 'seed' ? 'Seed' : GOODS[what].name);
 export const gearName = (gear: GearId, tier: Tier) => `${TIERS[tier]} ${FORGE[gear].name}`;
 
@@ -172,7 +182,7 @@ function connectHome(events: Emitter<GameEvents>): void {
     if (!left) say('That was the last one here', 'New fish come with the morning', { picture: 'fish' });
   });
   events.on('ate', ({ meal }) =>
-    say(`${MEALS[meal].energy / 60} minutes more energy`, 'Better cooks eat more often', { picture: meal }),
+    say(`You work ${percent(MEALS[meal].boost)} faster`, 'Until you sleep', { picture: meal }),
   );
   events.on('built', ({ piece }) => {
     window.setTimeout(() => {
@@ -277,19 +287,29 @@ function connectHome(events: Emitter<GameEvents>): void {
     cheer('house', 'Now you choose', 'Tap your quest to see all the others');
   });
   events.on('tired', ({ stage }) => {
-    const { home } = useGame.getState().game;
+    const { home, player } = useGame.getState().game;
+    if (!player.energy.slows) {
+      if (stage === 1 || stage === ENERGY.steps)
+        say('You need some rest', 'Build a house with a bed to sleep in', { picture: 'bed' });
+      return;
+    }
     const where = home.isHoused ? 'Your bed is waiting' : 'Rest by the fire, or build a house with a bed';
     if (stage === 1) say('Getting sleepy', where, { picture: 'bed' });
     if (stage === ENERGY.steps)
       say('Worn out', 'You work at half speed until you sleep', { bad: true, picture: 'bed' });
   });
-  events.on('morning', ({ day, brought, washedUp, furnishings, tide, ore }) => {
+  events.on('comfortChanged', ({ comfort, up }) => {
+    if (!up) return note('house', `Comfort ${comfort}`);
+    audio.play('perfect');
+    say(`Comfort ${comfort}`, `You stay awake for ${duration(awakeWith(comfort))}`, { picture: 'house' });
+  });
+  events.on('morning', ({ day, brought, washedUp, comfort, tide, ore }) => {
     const news = [
       tide[0] && `The tide brought new rocks to ${ISLETS[tide[0]].name}.`,
       ore && `The mine sent ${ore} pieces of ore.`,
       entries(brought).length > 0 && `Your helpers brought ${listOf(brought)}.`,
       washedUp && 'The river left something on its banks.',
-      day > 1 && !furnishings && 'Furniture in your house makes your days longer.',
+      day > 1 && !comfort && 'Furniture in your house makes your days longer.',
     ].filter(Boolean);
     cheer('bed', `Day ${day}`, news.slice(0, 2).join(' ') || 'You feel fresh again');
   });

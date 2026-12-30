@@ -89,6 +89,25 @@
   animation: breathe 2.2s ease-in-out infinite;
 }
 
+.sun .round img {
+  width: 26px;
+  height: 26px;
+}
+.sun__meal {
+  position: absolute;
+  right: -5px;
+  bottom: -2px;
+  display: grid;
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  background: var(--cream);
+}
+.sun__meal img {
+  width: 100%;
+  height: 100%;
+}
+
 .bag-place {
   position: absolute;
   top: var(--top);

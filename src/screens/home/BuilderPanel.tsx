@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useLive } from '../../app/live';
 import { say } from '../../app/messages';
 import { useGame } from '../../app/store';
-import { PIECE_IDS, pieceInfo, type PieceId } from '../../core/data';
+import { FURNITURE, PIECE_IDS, pieceInfo, type PieceId } from '../../core/data';
 import { audio } from '../../platform/audio';
 import { Button } from '../../ui/Button';
 import { Cost } from '../../ui/Cost';
@@ -15,7 +15,14 @@ export function BuilderPanel() {
   const { active, moving, id } = builder;
   const pieces = useLive((g) => g.home.pieces.list.length);
   const helperBed = useLive((g) => g.home.builder.helperBed);
-  const note = helperBed ? gatheringNote(helperBed) : pieceInfo(id).note;
+  const comfort = useLive((g) =>
+    pieceInfo(id).comfort ? g.home.night.comfortAt(id, g.home.builder.spot) : null,
+  );
+  const note = helperBed
+    ? gatheringNote(helperBed)
+    : comfort !== null && !moving
+      ? comfortNote(comfort)
+      : pieceInfo(id).note;
   const about = moving
     ? 'Drag it somewhere else, turn it, or take it back'
     : pieces > 2
@@ -51,6 +58,7 @@ export function BuilderPanel() {
         <Confirm />
       </div>
       <div className="palette">
+        <Shelves />
         <Pieces />
         <p className="palette__about">{about}</p>
       </div>
@@ -62,6 +70,48 @@ const gatheringNote = ({ name, trees }: { name: string; trees: number }) =>
   trees
     ? `${name} would gather beneath ${trees} ${trees === 1 ? 'tree' : 'trees'} here`
     : `No trees here for ${name} to gather beneath`;
+
+const comfortNote = (comfort: number | 'double' | 'outside') =>
+  comfort === 'outside'
+    ? 'Gives comfort inside your own house'
+    : comfort === 'double'
+      ? 'Your house has one. Another kind gives more comfort'
+      : `Makes your house more cosy: +${comfort} comfort`;
+
+/** What is useful, and what is only comfortable. */
+const SHELVES = {
+  build: { name: 'Build', ids: PIECE_IDS.filter((id) => !pieceInfo(id).comfort) },
+  furniture: { name: 'Furniture', ids: FURNITURE },
+};
+type ShelfId = keyof typeof SHELVES;
+const shelfOf = (id: PieceId): ShelfId => (pieceInfo(id).comfort ? 'furniture' : 'build');
+
+/** The shelf follows the chosen piece, so there is nothing to keep in step. */
+function Shelves() {
+  const { builder, guide } = useLive((g) => g.home);
+  const open = shelfOf(builder.id);
+  const show = (shelf: ShelfId) => {
+    if (shelf === open) return;
+    const wanted = guide.wantedPiece();
+    const { ids } = SHELVES[shelf];
+    builder.choose(wanted && ids.includes(wanted) ? wanted : ids.find((id) => builder.offers(id))!);
+  };
+  return (
+    <div className="tabs tabs--small palette__tabs" role="tablist">
+      {(Object.keys(SHELVES) as ShelfId[]).map((shelf) => (
+        <Button
+          key={shelf}
+          look="plain"
+          role="tab"
+          aria-selected={shelf === open}
+          onClick={() => show(shelf)}
+        >
+          {SHELVES[shelf].name}
+        </Button>
+      ))}
+    </div>
+  );
+}
 
 function Confirm() {
   const builder = useLive((g) => g.home.builder);
@@ -88,9 +138,11 @@ function Pieces() {
   }, [id, active]);
   return (
     <div ref={row} className="palette__row">
-      {PIECE_IDS.filter((piece) => builder.offers(piece)).map((piece) => (
-        <PieceCard key={piece} id={piece} chosen={piece === id} wanted={piece === wanted} />
-      ))}
+      {SHELVES[shelfOf(id)].ids
+        .filter((piece) => builder.offers(piece))
+        .map((piece) => (
+          <PieceCard key={piece} id={piece} chosen={piece === id} wanted={piece === wanted} />
+        ))}
     </div>
   );
 }

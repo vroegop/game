@@ -8,7 +8,7 @@ Valheim. The game design lives in its own document; this file is about building 
    storage, building with a ghost, rooms with roofs, helpers, smelting and forging up to iron, goals, day and
    night, the Wildlands with waves, boosts and a captain, time that goes on while the game is closed.
 3. **The larger game.** The changes Randy asked for, in the build order of the design document: quest list (done), a new
-   opening with the river (done), storage per material (done), a house of your own before one for a helper (done), energy and sleep (done), a
+   opening with the river (done), storage per material (done), a house of your own before one for a helper (done), energy and sleep (done), comfort from furniture (done), a
    much larger island with a map (done), fishing in the river and cooking (done), and a dock
    with a raft, sea fishing and four islets (done). One large world: a sailboat to the Golden Coast,
    Frostfell and Blossom Isle, and one map that grows (done). Next: materials and foes of their own
