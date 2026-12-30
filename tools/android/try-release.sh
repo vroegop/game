@@ -19,18 +19,12 @@ running() { adb shell pidof "$app" >/dev/null; }
 adb install "$work/app.apk"
 # Without the hint about full screen, which would cover the game.
 adb shell settings put secure immersive_mode_confirmations confirmed
-# The home screen of a slow emulator may stop answering, and its message would cover the game too.
-adb shell settings put global hide_error_dialogs 1
 adb logcat -c
 adb shell am start -W -n "$app/$app.MainActivity"
 
-# Waits for a button and prints its middle. The interface is web content, which Android describes for screen readers.
-button() {
-  local at
-  for _ in $(seq 24); do
-    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-    adb exec-out cat /sdcard/ui.xml >emulator/ui.xml 2>/dev/null || true
-    at=$(python3 - "$1" <<'PY'
+# Prints the middle of a button, if it is on the screen now.
+middle() {
+  python3 - "$1" <<'PY'
 import re, sys
 import xml.etree.ElementTree as tree
 try:
@@ -43,7 +37,20 @@ for node in nodes:
         print((left + right) // 2, (top + bottom) // 2)
         break
 PY
-    )
+}
+# Waits for a button and prints its middle. The interface is web content, which Android describes for screen readers.
+button() {
+  local at
+  for _ in $(seq 24); do
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb exec-out cat /sdcard/ui.xml >emulator/ui.xml 2>/dev/null || true
+    # The home screen of a slow emulator may stop answering, and its message covers the game.
+    if grep -q "Launcher isn't responding" emulator/ui.xml; then
+      adb shell input tap $(middle 'Close app')
+      sleep 2
+      continue
+    fi
+    at=$(middle "$1")
     [ -n "$at" ] && { echo "$at"; return; }
     sleep 4
   done
