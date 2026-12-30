@@ -1,25 +1,27 @@
 import { useLive } from '../../app/live';
 import { useGame } from '../../app/store';
-import { fishInfo, RARITIES } from '../../core/data';
-import type { Offer } from '../../core/home/home';
+import { fishInfo } from '../../core/data';
+import type { FishChance } from '../../core/rules/fishing';
 import { Button } from '../../ui/Button';
 import { Cost } from '../../ui/Cost';
 import { Picture } from '../../ui/Picture';
 import { StationMenu } from './StationMenu';
 
-/** Under these many seconds a perfect pull is hard, or very hard. */
-const HARD = [0.4, 0.25] as const;
+const percent = (chance: number) => (chance < 0.01 ? '<1%' : `${Math.round(chance * 100)}%`);
 
-/** Which fish swims here, how rare it is, and whether it is a hard one for this player. */
-function Catch({ label, fish: { id, window } }: { label: string; fish: NonNullable<Offer['fish']> }) {
-  const { rarity } = fishInfo(id);
+/** Every fish that may bite here, with its chance in the color of its rarity. */
+function Catch({ label, fishes }: { label: string; fishes: FishChance[] }) {
   return (
     <span className="catch">
       {label}
-      <small>
-        <i className={`rarity rarity--${rarity}`}>{RARITIES[rarity].name}</i>
-        {window < HARD[0] && (window < HARD[1] ? 'Very hard for you' : 'Hard for you')}
-      </small>
+      <span className="catch__fishes">
+        {fishes.map(({ id, chance }) => (
+          <span key={id}>
+            <Picture id={id} label={fishInfo(id).name} />
+            <i className={`rarity rarity--${fishInfo(id).rarity}`}>{percent(chance)}</i>
+          </span>
+        ))}
+      </span>
     </span>
   );
 }
@@ -42,8 +44,7 @@ export function Dock() {
           onClick={(e) => (offer.id !== 'pull' || !e.detail) && home.accept()}
           onPointerDown={() => offer.id === 'pull' && home.accept()}
         >
-          {offer.fish && <Picture id={offer.fish.id} />}
-          {offer.fish ? <Catch label={offer.label} fish={offer.fish} /> : offer.label}
+          {offer.fishes ? <Catch label={offer.label} fishes={offer.fishes} /> : offer.label}
           {(offer.cost ?? offer.gems) && <Cost goods={offer.cost ?? {}} gems={offer.gems ?? 0} />}
         </Button>
       )}
