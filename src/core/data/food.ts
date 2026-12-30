@@ -20,18 +20,18 @@ interface Meal {
   /** Cooking level that opens it. */
   level: number;
   cost: Goods;
-  /** Seconds the player stays awake longer. */
-  energy: number;
+  /** Part that the player works faster until they sleep. Meals of one day add up. */
+  boost: number;
   xp: number;
 }
 export const MEALS = {
-  grilled: { name: 'Grilled fish', level: 1, cost: { fish: 1 }, energy: 120, xp: 40 },
-  stew: { name: 'Fish stew', level: 10, cost: { fish: 3 }, energy: 240, xp: 90 },
-  feast: { name: 'Feast', level: 20, cost: { fish: 6 }, energy: 360, xp: 180 },
+  grilled: { name: 'Grilled fish', level: 1, cost: { fish: 1 }, boost: 0.2, xp: 40 },
+  stew: { name: 'Fish stew', level: 10, cost: { fish: 3 }, boost: 0.25, xp: 90 },
+  feast: { name: 'Feast', level: 20, cost: { fish: 6 }, boost: 0.3, xp: 180 },
 } satisfies Record<string, Meal>;
 export type MealId = keyof typeof MEALS;
 export const MEAL_IDS = Object.keys(MEALS) as MealId[];
 export const isMeal = (id: string): id is MealId => id in MEALS;
 
-/** Meals a day at a cooking level. There is a limit, so that sleep and the morning stay part of the game. */
+/** Meals a day at a cooking level. A new day, a new appetite. */
 export const mealsADay = (level: number) => (level >= 20 ? 3 : level >= 10 ? 2 : 1);

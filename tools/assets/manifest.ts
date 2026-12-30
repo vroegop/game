@@ -3,6 +3,7 @@
  * Paths are relative to .assets-src/. Run `npm run assets:build` after a change.
  */
 const ANIMATIONS = 'KayKit Character Animations 1.1/Animations/gltf';
+const FURNITURE = 'KayKit Furniture Bits 1.0/Assets/gltf';
 const FOREST = 'KayKit Forest Nature Pack 1.0/Assets/gltf';
 const DUNGEON = 'KayKit Dungeon Pack 1.1/Assets/gltf';
 const WEAPONS = 'KayKit Fantasy Weapons Bits 1.0/Assets/gltf';
@@ -107,6 +108,14 @@ export const kits = {
     table: `${DUNGEON}/table_medium.gltf`,
     barrel: `${DUNGEON}/barrel_large.gltf`,
     banner: `${DUNGEON}/banner_red.gltf`,
+    stool: `${DUNGEON}/stool_round.gltf`,
+    bookcase: `${DUNGEON}/bookcase_single_decoratedA.gltf`,
+    keg: `${DUNGEON}/keg.gltf`,
+    dinner: `${DUNGEON}/table_medium_tablecloth_decorated_B.gltf`,
+    rug: `${FURNITURE}/rug_oval_A.gltf`,
+    plant: `${FURNITURE}/cactus_medium_A.gltf`,
+    armchair: `${FURNITURE}/armchair_pillows.gltf`,
+    cabinet: `${FURNITURE}/cabinet_medium_decorated.gltf`,
     woodstove: 'KayKit Mixed Bag 1/Assets/gltf/woodstove.gltf',
     anvil: `${TOOLS}/anvil.gltf`,
     lantern: `${HALLOWEEN}/post_lantern.gltf`,
@@ -140,6 +149,9 @@ export const simplified: Record<string, number> = {
   cauldron: 0.3,
   reeds: 0.5,
   feast: 0.5,
+  bookcase: 0.6,
+  dinner: 0.6,
+  cabinet: 0.7,
   grass: 0.5,
   grassTall: 0.5,
   rockStack: 0.5,

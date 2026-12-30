@@ -1,5 +1,5 @@
 import type { Mesh, MeshLambertMaterial } from 'three';
-import { pieceInfo, SMELT, type PieceId } from '../../core/data';
+import { PIECE_IDS, pieceInfo, SMELT, type PieceId } from '../../core/data';
 import type { Piece } from '../../core/home/pieces';
 import { clamp, distance, type Vec2 } from '../../core/math';
 import { inRoom, type Room } from '../../core/rules/grid';
@@ -8,7 +8,8 @@ import { pops } from '../../app/pops';
 import { pieceLook } from '../craft/pieces';
 import { roof } from '../craft/roof';
 import { frame, now, random, smooth } from '../engine/frame';
-import type { Flock } from '../engine/flock';
+import type { Assortment } from '../engine/assortment';
+import type { Copies } from '../engine/flock';
 import type { Stage, View } from '../engine/stage';
 import { palette } from '../palette';
 
@@ -30,6 +31,7 @@ interface Roof {
   /** 1 is solid, 0 is gone. */
   seen: number;
 }
+const THINGS = PIECE_IDS.filter((id) => pieceInfo(id).kind === 'thing');
 const LOW_WALL = 0.28;
 export const FLOOR_THICKNESS = 0.13;
 
@@ -37,13 +39,18 @@ export const FLOOR_THICKNESS = 0.13;
 export class PiecesView implements View {
   private readonly stage: Stage;
   private readonly copies = new Map<Piece, Copy>();
-  private readonly flocks = new Map<PieceId, Flock>();
+  private readonly flocks = new Map<PieceId, Copies>();
+  /** Things to stand in a house: many kinds with a few of each. */
+  private readonly things: Assortment<PieceId>;
   private readonly roofs = new Map<string, Roof>();
   private readonly lowWalls = new Set<string>();
   private version = -1;
 
   constructor(stage: Stage) {
     this.stage = stage;
+    this.things = stage.assortment(
+      new Map(THINGS.map((id) => [id, pieceLook(stage.models, id).parts] as const)),
+    );
     this.sync();
     stage.on('built', ({ piece }) => this.drop(piece));
     stage.on('pieceMoved', ({ piece }) => this.drop(piece));
@@ -107,10 +114,12 @@ export class PiecesView implements View {
 
   // ---------- Keeping up with the simulation ----------
 
-  private flock(id: PieceId): Flock {
+  private flock(id: PieceId): Copies {
     let flock = this.flocks.get(id);
     if (!flock) {
-      flock = this.stage.flock(pieceLook(this.stage.models, id).parts);
+      flock = THINGS.includes(id)
+        ? this.things.of(id)
+        : this.stage.flock(pieceLook(this.stage.models, id).parts);
       this.flocks.set(id, flock);
     }
     return flock;

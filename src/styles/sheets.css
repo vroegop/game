@@ -475,6 +475,74 @@
   margin-top: 14px;
 }
 
+/* Rest and comfort */
+.rest {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.rest > img {
+  width: 72px;
+  height: 72px;
+}
+.rest b {
+  display: block;
+  font: 400 27px/1.1 var(--font-display);
+}
+.rest small {
+  font-size: 15px;
+  color: var(--muted);
+}
+.rest__note {
+  margin-top: 8px;
+}
+.rest__title {
+  margin: 14px 0 8px;
+  font: 400 18px/1.2 var(--font-display);
+}
+.rest__kinds {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.kind {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  padding: 8px 2px 7px;
+  border-radius: 16px;
+  background: var(--card);
+}
+.kind > img {
+  width: 50px;
+  height: 50px;
+  opacity: 0.4;
+  filter: grayscale(0.7);
+}
+.kind b {
+  font-size: 13px;
+  line-height: 1.2;
+}
+.kind i {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  font: 800 13px/18px var(--font-body);
+  color: var(--muted);
+}
+.kind--has {
+  background: var(--card-chosen);
+}
+.kind--has > img {
+  opacity: 1;
+  filter: none;
+}
+.kind--has .icon {
+  width: 18px;
+  height: 18px;
+  color: var(--mint-dark);
+}
+
 /* The map */
 .map {
   position: relative;

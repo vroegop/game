@@ -4,6 +4,7 @@ import {
   GOOD_IDS,
   BOAT_IDS,
   LANDMARK_IDS,
+  MEAL_IDS,
   OUTER_IDS,
   PIECE_IDS,
   QUEST_IDS,
@@ -14,6 +15,7 @@ import {
   type GoodId,
   type Goods,
   type LandmarkId,
+  type MealId,
   type OuterId,
   type QuestId,
   type RegionId,
@@ -27,7 +29,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 13;
+export const SAVE_VERSION = 14;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -58,7 +60,11 @@ const player = z.object({
   gear: z.object({ axe: tier, pick: tier, sword: tier, armor: tier }),
   rod: z.boolean(),
   xp: z.record(z.enum(SKILL_IDS), amount),
-  energy: z.object({ left: amount, nights: count, meals: count }),
+  energy: z.object({
+    left: amount,
+    nights: count,
+    meals: z.array(z.enum(MEAL_IDS as [MealId, ...MealId[]])),
+  }),
   quests: z.object({
     counts: z.record(z.string(), count) as unknown as z.ZodMiniType<QuestState['counts']>,
     done: z.array(quest),
@@ -169,6 +175,10 @@ export const migrations: Migrations = {
   }),
   12: forGames((save) => {
     oneWorld(save as unknown as SaveV12);
+    return save;
+  }),
+  13: forGames((save) => {
+    shorterDays(save as unknown as SaveV13);
     return save;
   }),
 };
@@ -385,6 +395,13 @@ function oneWorld({ home }: SaveV12): void {
   delete home.raft;
   delete home.islets;
   home.map.seen = onLargerMap(home.map.seen);
+}
+/** Until version 13 a day took ten minutes, and meals were only counted. Everyone wakes up fresh. */
+interface SaveV13 {
+  player: { energy: object };
+}
+function shorterDays({ player }: SaveV13): void {
+  Object.assign(player.energy, { left: 240, meals: [] });
 }
 /** The old map had 50 by 50 squares. The new one has 110 by 110 of the same size, and starts further out. */
 function onLargerMap(seen: string): string {

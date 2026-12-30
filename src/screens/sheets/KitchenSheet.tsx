@@ -1,4 +1,5 @@
 import { useLive } from '../../app/live';
+import { percent } from '../../app/feedback';
 import { useGame } from '../../app/store';
 import { MEAL_IDS, MEALS, type MealId } from '../../core/data';
 import { Button } from '../../ui/Button';
@@ -18,7 +19,7 @@ export function KitchenSheet({ leaving, onClose }: SheetProps) {
   return (
     <Sheet title="Campfire" leaving={leaving} onClose={onClose}>
       <p className="note kitchen__note">
-        A meal keeps you awake longer. <MealsLeft />
+        A meal makes you work faster until you sleep. <MealsLeft />
       </p>
       <div className="dishes">
         {MEAL_IDS.map((meal) => (
@@ -47,7 +48,7 @@ export function MealsLeft() {
 
 function Dish({ meal }: { meal: MealId }) {
   const { home, player } = useGame((s) => s.game);
-  const { name, level, cost, energy } = MEALS[meal];
+  const { name, level, cost, boost } = MEALS[meal];
   const knows = useLive(() => home.kitchen.knows(meal));
   const ready = useLive(() => home.kitchen.canCook(meal));
   const count = useLive(() => player.stock.count(meal));
@@ -62,7 +63,7 @@ function Dish({ meal }: { meal: MealId }) {
       <span>
         <b>{name}</b>
         <small>
-          {knows ? `${energy / 60} minutes longer awake` : `Opens at cooking level ${level}`}
+          {knows ? `${percent(boost)} faster work` : `Opens at cooking level ${level}`}
           {count > 0 && `. You have ${count}`}
         </small>
       </span>

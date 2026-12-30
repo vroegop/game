@@ -16,6 +16,8 @@ interface Piece {
   name: string;
   kind: PieceKind;
   cost: Goods;
+  /** Furniture does nothing but this. Only the first of each kind in a house counts. */
+  comfort?: number;
   note: string;
 }
 
@@ -30,21 +32,60 @@ export const PIECES = {
   floor: { name: 'Floor', kind: 'floor', cost: { wood: 1 }, note: 'Looks good under a roof' },
   seed: { name: 'Seed', kind: 'seed', cost: {}, note: 'Grows into a tree' },
   fence: { name: 'Fence', kind: 'edge', cost: { wood: 1 }, note: 'Keeps things tidy' },
-  light: { name: 'Lantern', kind: 'thing', cost: { wood: 2, stone: 1 }, note: 'Glows at night. Cosy inside' },
-  table: { name: 'Table', kind: 'thing', cost: { wood: 3 }, note: 'Furniture makes your days longer' },
-  barrel: { name: 'Barrel', kind: 'thing', cost: { wood: 3 }, note: 'Furniture makes your days longer' },
+  light: {
+    name: 'Lantern',
+    kind: 'thing',
+    cost: { wood: 2, stone: 1 },
+    comfort: 1,
+    note: 'Glows at night. Cosy inside',
+  },
+  stool: { name: 'Stool', kind: 'thing', cost: { wood: 2 }, comfort: 1, note: 'A place to sit down' },
+  table: { name: 'Table', kind: 'thing', cost: { wood: 3 }, comfort: 1, note: 'Every house needs one' },
+  barrel: { name: 'Barrel', kind: 'thing', cost: { wood: 3 }, comfort: 1, note: 'Smells of apples' },
+  rug: { name: 'Rug', kind: 'thing', cost: { wood: 5 }, comfort: 1, note: 'Soft, and you can walk on it' },
+  plant: {
+    name: 'Cactus',
+    kind: 'thing',
+    cost: { wood: 1, stone: 5 },
+    comfort: 1,
+    note: 'Never asks for water',
+  },
+  bookcase: { name: 'Bookcase', kind: 'thing', cost: { wood: 10 }, comfort: 1, note: 'For long evenings' },
+  armchair: { name: 'Armchair', kind: 'thing', cost: { wood: 12 }, comfort: 1, note: 'The best seat' },
   banner: {
     name: 'Banner',
     kind: 'thing',
     cost: { wood: 2, bar: 1 },
-    note: 'Furniture makes your days longer',
+    comfort: 2,
+    note: 'Your own colors',
+  },
+  cabinet: {
+    name: 'Cabinet',
+    kind: 'thing',
+    cost: { wood: 8, bar: 2 },
+    comfort: 2,
+    note: 'With copper knobs',
+  },
+  keg: { name: 'Keg', kind: 'thing', cost: { wood: 8, ironbar: 1 }, comfort: 2, note: 'Held by iron hoops' },
+  dinner: {
+    name: 'Laid table',
+    kind: 'thing',
+    cost: { wood: 10, ironbar: 2 },
+    comfort: 2,
+    note: 'Ready for guests',
   },
 } satisfies Record<string, Piece>;
 export type PieceId = keyof typeof PIECES;
 export const PIECE_IDS = Object.keys(PIECES) as PieceId[];
 export const pieceInfo = (id: PieceId): Piece => PIECES[id];
 
-/** Slim things leave more room to walk past. */
-export const pieceRadius = (id: PieceId) => (id === 'light' || id === 'banner' ? 0.35 : 0.78);
+/** Everything that only makes a house more comfortable. */
+export const FURNITURE = PIECE_IDS.filter((id) => pieceInfo(id).comfort);
+export const comfortOf = (kinds: readonly PieceId[]) =>
+  kinds.reduce((sum, id) => sum + (pieceInfo(id).comfort ?? 0), 0);
+
+const SLIM: readonly PieceId[] = ['light', 'banner', 'stool', 'plant'];
+/** Slim things leave more room to walk past, and a rug does not stand in the way at all. */
+export const pieceRadius = (id: PieceId) => (id === 'rug' ? 0 : SLIM.includes(id) ? 0.35 : 0.78);
 
 export const GATE = { x: 7, z: -7, cost: { wood: 6, stone: 4 } satisfies Goods };

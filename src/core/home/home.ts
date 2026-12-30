@@ -259,6 +259,8 @@ export class HomeSim {
   private readonly timers: Timers;
   /** Where the player was when the game was closed. Until Play they sit by the fire. */
   private left: HomeState['hero'];
+  /** Comfort of the player's house a moment ago. */
+  private comfort = 0;
   /** Whether the player had a house a moment ago. */
   private housed = false;
   /** Seconds since the thumb left the screen. Negative while the hero needs a moment for something else. */
@@ -315,7 +317,10 @@ export class HomeSim {
     state.helpers.forEach((helper, i) => this.helpers.push(new Helper(this, i, helper)));
     this.shareBeds();
     this.housed = this.isHoused;
-    this.player.energy.full = Math.max(this.night.fullDay, this.player.energy.left);
+    const { energy, quests } = this.player;
+    energy.full = Math.max(this.night.fullDay, energy.left);
+    energy.slows = quests.did('bed') || quests.isDone('bed');
+    this.comfort = this.night.comfort;
     this.takeTool('axe');
   }
 
@@ -339,6 +344,8 @@ export class HomeSim {
   /** The player pressed Play, and goes on where they left. */
   play(): void {
     this.playing = true;
+    // Homes from before there was comfort.
+    if (this.comfort) this.player.reach('furnish', this.comfort);
     const { left, hero } = this;
     this.left = null;
     if (!left) return;
@@ -366,7 +373,8 @@ export class HomeSim {
       for (const helper of this.helpers) helper.step(dt);
       return this.updateOffer();
     }
-    if (this.controllable) this.tire(dt);
+    // A voyage is a rest: only fishing costs energy at sea, or the way to far islands would take the whole day.
+    if (this.controllable && (!this.boat.aboard || this.fishing.phase)) this.tire(dt);
     if (this.boat.hopping || this.boat.aboard) return this.stepAtSea(dt);
 
     const amount = this.controllable && this.still > -2 ? this.input.amount : 0;
@@ -442,7 +450,7 @@ export class HomeSim {
       sapling.left -= dt * this.repairs.growth;
       this.growUp(sapling);
     }
-    if (!this.helpersSleep) for (const helper of this.helpers) helper.pass(dt);
+    for (const helper of this.helpers) helper.pass(dt);
     this.dropSeeds(dt);
     this.dropFlint(dt);
   }
@@ -502,7 +510,7 @@ export class HomeSim {
     for (const id of LANDMARK_IDS)
       if (!this.repairs.stepOf(id)) for (const circle of clutterOf(id)) built.add(circle);
     for (const p of pieces.list)
-      if (pieceInfo(p.id).kind === 'thing' && p !== moving)
+      if (pieceInfo(p.id).kind === 'thing' && pieceRadius(p.id) && p !== moving)
         built.add({ x: p.x, z: p.z, r: pieceRadius(p.id), soft: true });
     this.built = built;
     const inside = (x: number, z: number) => settledInland(x, z) > 1.9;
@@ -593,7 +601,7 @@ export class HomeSim {
       return;
     }
     this.target = this.findTarget();
-    const beyond = !this.offer && this.still > 0.7 ? this.beyondTools() : null;
+    const beyond = (!this.offer || this.offer.id === 'eat') && this.still > 0.7 ? this.beyondTools() : null;
     if (beyond && (!this.target || this.gap(beyond) < this.gap(this.target))) {
       this.target = null;
       this.explain(beyond);
@@ -1052,6 +1060,7 @@ export class HomeSim {
     const tooMuch = stock.tooMuch(cost);
     if (tooMuch) return `No room for the ${GOODS[tooMuch].name.toLowerCase()}`;
     this.pieces.remove(piece);
+    this.feelComfort();
     stock.refund(cost);
     this.events.emit('pieceTaken', { piece });
     return '';
@@ -1092,11 +1101,12 @@ export class HomeSim {
     this.shareBeds();
     const { isHoused, helpers, pieces, events, player } = this;
     if (isHoused && !this.housed) {
+      if (!player.energy.slows) player.energy.firstBed();
       player.reach('bed');
       events.emit('playerMovedIn', undefined);
     }
     this.housed = isHoused;
-    player.reach('furnish', this.night.furnishings);
+    this.feelComfort();
     for (const bed of pieces.homes) {
       if (bed.owner !== undefined || helpers.length >= HELPER_NAMES.length) continue;
       const helper = new Helper(this, helpers.length);
@@ -1108,9 +1118,16 @@ export class HomeSim {
       this.timers.after(0.5, () => events.emit('helperMovedIn', { helper }));
     }
   }
-  /** Helpers are awake for as long as the player is. */
-  get helpersSleep(): boolean {
-    return this.night.now === 'bed' || this.player.energy.exhausted;
+  /** Furniture came or went. */
+  private feelComfort(): void {
+    const { player, night, events } = this;
+    const { comfort } = night;
+    if (comfort === this.comfort) return;
+    const up = comfort > this.comfort;
+    this.comfort = comfort;
+    if (up) player.energy.stretch(night.fullDay);
+    player.reach('furnish', comfort);
+    events.emit('comfortChanged', { comfort, up });
   }
   /** Trees that a helper with a bed here would gather beneath. */
   treesNear(bed: Vec2): Tree[] {
@@ -1245,9 +1262,7 @@ export class HomeSim {
       const offer = 'type' in place ? this.offerAtPlant(place) : this.offerAtPiece(place);
       if (offer) return offer;
     }
-    const meal = this.offerMeal();
-    if (meal) return meal;
-    if (!this.spared) return null;
+    if (!this.spared) return this.offerMeal();
     const { spared } = this;
     const label = spared.type === 'tree' ? 'Fell anyway' : 'Break anyway';
     return { id: 'clear', label, ready: true, run: () => this.askFor(spared) };
@@ -1272,9 +1287,9 @@ export class HomeSim {
     return { id: 'fetch', label: 'Call your boat', ready: true, run };
   }
   private offerMeal(): Offer | null {
-    const { player, kitchen } = this;
+    const { kitchen } = this;
     const meal = kitchen.best;
-    if (!meal || !(player.energy.stage > 0 || player.quests.pinned === 'meal')) return null;
+    if (!meal) return null;
     const label = `Eat ${GOODS[meal].name.toLowerCase()}`;
     return { id: 'eat', label, ready: true, run: () => kitchen.eat(meal) };
   }

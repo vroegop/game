@@ -35,12 +35,20 @@ export interface FlockOptions {
   receive?: boolean;
 }
 
+/** Copies of one model that stand, move, hide and go. */
+export interface Copies {
+  add(x: number, y: number, z: number, turn?: number, size?: number): number;
+  set(slot: number, x: number, y: number, z: number, turn?: number, size?: number, height?: number): void;
+  hide(slot: number): void;
+  remove(slot: number): void;
+}
+
 /**
  * Many copies of one model in one draw call per material. Copies can move, squash, hide and go.
  * Only copies in view are sent to the graphics chip, so the size of a world costs nothing.
  * Make one with `stage.flock`, which takes care of all that.
  */
-export class Flock {
+export class Flock implements Copies {
   readonly object = new Group();
   /** Copies by the square of the world they stand in. */
   private readonly squares = new Map<number, number[]>();

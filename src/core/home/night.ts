@@ -1,6 +1,7 @@
-import { ENERGY, FURNISHINGS, MORNING, type PieceId } from '../data';
+import { comfortOf, ENERGY, FURNITURE, MORNING, type PieceId } from '../data';
 import { distance, type Vec2 } from '../math';
-import { inRoom } from '../rules/grid';
+import { dayWith } from '../rules/energy';
+import { inRoom, type Room } from '../rules/grid';
 import type { Body } from '../sim/body';
 import { PLAYER, type HomeSim } from './home';
 
@@ -33,20 +34,31 @@ export class Night {
     return this.now === 'bed' ? ENERGY.nightSeconds : ENERGY.restSeconds;
   }
 
-  /** Kinds of furniture in the player's own house. Each one makes the day longer. */
-  get furniture(): PieceId[] {
+  /** The room with the player's bed. */
+  private get room(): Room | undefined {
     const { pieces } = this.home;
     const bed = pieces.bedOf(PLAYER);
-    const room = bed && pieces.rooms.find((r) => inRoom(r, bed));
+    return bed && pieces.rooms.find((r) => inRoom(r, bed));
+  }
+  /** Kinds of furniture in the player's own house. */
+  get furniture(): PieceId[] {
+    const { pieces } = this.home;
+    const { room } = this;
     if (!room) return [];
-    return FURNISHINGS.filter((id) => pieces.list.some((p) => p.id === id && inRoom(room, p)));
+    return FURNITURE.filter((id) => pieces.list.some((p) => p.id === id && inRoom(room, p)));
   }
-  get furnishings(): number {
-    return this.furniture.length;
+  /** Furniture does nothing else, and every level makes the day longer. */
+  get comfort(): number {
+    return comfortOf(this.furniture);
   }
-  readonly mostFurnishings = FURNISHINGS.length;
+  /** What a piece of furniture would add, or why it adds nothing: the house has one, or it is not in the house. */
+  comfortAt(id: PieceId, at: Vec2): number | 'double' | 'outside' {
+    const room = this.room;
+    if (!room || !inRoom(room, at)) return 'outside';
+    return this.furniture.includes(id) ? 'double' : comfortOf([id]);
+  }
   get fullDay(): number {
-    return ENERGY.day + this.furnishings * ENERGY.perFurnishing;
+    return dayWith(this.comfort);
   }
 
   /** Whether the hero can go to bed here and now. */
@@ -58,13 +70,15 @@ export class Night {
       !!bed &&
       home.isHoused &&
       distance(bed, home.hero.position) < 2.4 &&
-      energy.left <= energy.full - ENERGY.sleepAfter
+      // The first night can start right away.
+      (!energy.nights || energy.left <= energy.full - ENERGY.sleepAfter)
     );
   }
   get canRest(): boolean {
     const { player } = this.home;
-    const { left, fireGives } = player.energy;
-    return this.home.kitchen.atFire && left < fireGives - ENERGY.sleepAfter;
+    const { left, fireGives, slows } = player.energy;
+    // Without a bed being tired costs nothing, so there is nothing to win here.
+    return slows && this.home.kitchen.atFire && left < fireGives - ENERGY.sleepAfter;
   }
 
   sleep(): void {
@@ -73,7 +87,7 @@ export class Night {
     this.begin('bed');
     home.player.energy.startRest(this.fullDay);
     lieDown(home.hero, bed);
-    for (const helper of home.helpers) helper.sleep(true);
+    for (const helper of home.helpers) helper.sleep();
     home.events.emit('fellAsleep', undefined);
   }
   restByFire(): void {
@@ -117,7 +131,7 @@ export class Night {
     energy.full = this.fullDay;
     energy.endRest();
     energy.nights += 1;
-    energy.meals = 0;
+    energy.meals = [];
     home.fishing.refill();
     hero.lift = 0;
     hero.place(home.freeSpot(hero.position), hero.heading);
@@ -130,7 +144,7 @@ export class Night {
     const tide = home.highTide();
     const ore = home.repairs.morningOre();
     const day = energy.nights + 1;
-    events.emit('morning', { day, brought, washedUp, furnishings: this.furnishings, tide, ore });
+    events.emit('morning', { day, brought, washedUp, comfort: this.comfort, tide, ore });
   }
 
   /** The river leaves driftwood, and nuggets of metals that the player has mined before. */

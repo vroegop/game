@@ -60,7 +60,7 @@ export class Kitchen {
 
   get mealsLeft(): number {
     const { repairs, player } = this.home;
-    return Math.max(0, mealsADay(this.level) + repairs.moreMeals - player.energy.meals);
+    return Math.max(0, mealsADay(this.level) + repairs.moreMeals - player.energy.meals.length);
   }
   canEat(meal: MealId): boolean {
     return this.mealsLeft > 0 && this.home.player.stock.count(meal) > 0;
@@ -69,7 +69,7 @@ export class Kitchen {
     const { player, events, hero } = this.home;
     if (!this.canEat(meal)) return;
     player.stock.use(meal);
-    player.energy.eat(MEALS[meal].energy);
+    player.energy.eat(meal);
     if (!hero.busy) hero.perform('use', { speed: 1.2 });
     events.emit('ate', { meal, left: this.mealsLeft });
     player.reach('eat');

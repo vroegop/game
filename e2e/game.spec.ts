@@ -209,3 +209,24 @@ test('repairs a ruin with the button and what is in the chest', async ({ page })
   expect(await ask(page, (g) => g.home.repairs.isDone('mill'))).toBe(true);
   expect(await ask(page, (g) => g.player.stock.count('wood'))).toBe(7);
 });
+
+test('shows how rested the player is, and offers furniture for more comfort', async ({ page }) => {
+  await start(page, ({ player }) => {
+    player.energy.left = 0;
+    player.stock = { ...player.stock, hasChest: true, chest: { grilled: 1 } };
+  });
+  await page.getByRole('button', { name: 'Eat grilled fish' }).tap({ force: true });
+  await expect(page.getByText('You work 20% faster')).toBeVisible();
+  // No bed yet: tired, but as quick as ever.
+  expect(await ask(page, (g) => g.player.energy.pace)).toBeCloseTo(1.2);
+  await page.getByRole('button', { name: 'You need a bed' }).tap({ force: true });
+  const sheet = page.getByRole('dialog', { name: 'Rest and comfort' });
+  await expect(sheet.getByRole('img', { name: 'Bookcase, gives 1 comfort' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Build', exact: true }).tap({ force: true });
+  await page.getByRole('tab', { name: 'Furniture' }).tap();
+  await expect(page.locator('[data-piece="armchair"]')).toBeAttached();
+  await expect(page.locator('[data-piece="wall"]')).toHaveCount(0);
+});
