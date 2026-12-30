@@ -6,6 +6,7 @@ import {
   captainInfo,
   ENERGY,
   FURNITURE,
+  GIFTS,
   MEDALS,
   pieceInfo,
   trophyOf,
@@ -44,6 +45,9 @@ export function RestSheet({ leaving, onClose }: SheetProps) {
           <Icon name="storm" />A storm comes tonight. Your home is safe, and the sea leaves something on the
           beach.
         </p>
+      )}
+      {home.repairs.isDone('lighthouse') && (
+        <p className="note rest__note">The lighthouse makes every day {GIFTS.longerDay} seconds longer.</p>
       )}
       {boost > 0 && (
         <p className="note rest__note">Your meal makes you work {percent(boost)} faster today.</p>

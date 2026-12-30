@@ -58,12 +58,13 @@ export function cheer(picture: PictureId, title: string, text: string): void {
   if (useMessages.getState().cheer) return void queue.push({ picture, title, text });
   const shown: Cheer = { id: ++lastId, picture, title, text, leaving: false };
   useMessages.setState({ cheer: shown, banner: null });
-  window.setTimeout(() => useMessages.setState({ cheer: { ...shown, leaving: true } }), 2300);
+  const time = 2300 + Math.max(0, text.length - 40) * 35;
+  window.setTimeout(() => useMessages.setState({ cheer: { ...shown, leaving: true } }), time);
   window.setTimeout(() => {
     useMessages.setState({ cheer: null });
     const next = queue.shift();
     if (next) cheer(next.picture, next.title, next.text);
-  }, 2650);
+  }, time + 350);
 }
 
 /** More of the same adds to the line that is already there. */
@@ -76,7 +77,11 @@ export function got(picture: PictureId, text: string, n = 1): void {
   addLine(picture, text, n, 1700);
 }
 /** Something that is nice to know, in the same place. */
-export const note = (picture: PictureId, text: string) => addLine(picture, text, 0, 3000);
+export function note(picture: PictureId, text: string): void {
+  const known = useMessages.getState().feed.find((l) => l.text === text && !l.n && !l.leaving);
+  if (known) return leaveAfter(known.id, 3000);
+  addLine(picture, text, 0, 3000);
+}
 
 function addLine(picture: PictureId, text: string, n: number, ms: number): void {
   const id = ++lastId;

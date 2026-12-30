@@ -1,10 +1,11 @@
 import type { PictureId } from '../../assets/pictures';
-import { entries, LANDMARKS, SMELT, TRADER } from '../../core/data';
+import { entries, LANDMARKS, REPAIRS, SMELT, TRADER } from '../../core/data';
 import type { Neighbor } from '../../core/home/folk';
 import type { Helper } from '../../core/home/helpers';
 import type { Piece } from '../../core/home/pieces';
 import { distance } from '../../core/math';
 import { useLive } from '../../app/live';
+import { useMessages } from '../../app/messages';
 import { campSign, overlay } from '../../app/overlay';
 import { useGame } from '../../app/store';
 import { Cost } from '../../ui/Cost';
@@ -164,14 +165,22 @@ function HousePrice() {
   );
 }
 
-/** What the ruin beside the hero still needs. */
+/** What the player gets for the ruin beside the hero, and what it still needs. */
 function RepairPrice() {
   const { repairs } = useGame((s) => s.game.home);
   const near = useLive((g) => g.home.repairs.near);
+  // A big message about the same landmark stands in the same place.
+  const cheering = useMessages((s) => !!s.cheer);
   const left = useLive(() => (near ? entries(repairs.needs(near)).filter(([, n]) => n > 0) : []));
   return (
-    <div ref={overlay.ref('repair-price')} className="sign" hidden={!left.length}>
-      <Cost goods={Object.fromEntries(left)} />
+    <div ref={overlay.ref('repair-price')} className="sign" hidden={!near || cheering}>
+      {near && (
+        <div className="reward-sign">
+          <small>Your reward</small>
+          <b>{REPAIRS[near].gives}</b>
+          {left.length > 0 && <Cost goods={Object.fromEntries(left)} />}
+        </div>
+      )}
     </div>
   );
 }

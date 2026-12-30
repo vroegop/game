@@ -129,14 +129,21 @@ describe('Repairs', () => {
     expect(home.kitchen.mealsLeft).toBe(meals + 1);
 
     const before = seen();
+    const { awake, fullDay: day } = home.night;
     repair('lighthouse');
     expect(seen()).toBeGreaterThan(before + 100);
+    expect(home.night.awake).toBe(awake + GIFTS.longerDay);
+    expect(home.night.fullDay).toBe(day + GIFTS.longerDay);
 
     expect(home.repairs.sail).toBe(1);
     repair('wreck');
     expect(home.repairs.sail).toBe(GIFTS.sail);
 
+    const count = () => player.stock.count('ore') + home.loose.filter((l) => l.what === 'ore').length;
+    const had = count();
     repair('mine');
+    expect(count()).toBe(had + 4);
+    home.loose.length = 0;
     let ore = 0;
     events.on('morning', (e) => (ore = e.ore));
     player.stock.use('ore', player.stock.count('ore'));

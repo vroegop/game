@@ -910,6 +910,65 @@
   margin-top: 12px;
 }
 
+/* Landmarks under the map, with what each one gives */
+.gifts {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gift {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 8px 12px;
+  border-radius: 16px;
+  background: var(--card);
+}
+.gift > img,
+.gift__unknown {
+  width: 46px;
+  height: 46px;
+}
+.gift > img {
+  filter: grayscale(0.85);
+}
+.gift__unknown {
+  font: 400 27px/46px var(--font-display);
+  color: var(--muted);
+  text-align: center;
+}
+.gift span {
+  flex: 1;
+}
+.gift span b,
+.gift span small {
+  display: block;
+}
+.gift small {
+  font-size: 14px;
+  line-height: 1.25;
+}
+.gift small,
+.gift > i {
+  color: var(--muted);
+}
+.gift > i {
+  font: 800 13px/1 var(--font-body);
+}
+.gift--has {
+  background: var(--card-chosen);
+}
+.gift--has > img {
+  filter: none;
+}
+.gift--has .icon {
+  width: 24px;
+  height: 24px;
+  color: var(--mint-dark);
+}
+
 /* Helpers */
 .helper + .helper {
   margin-top: 22px;
