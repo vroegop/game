@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useLive } from '../../app/live';
 import { useGame } from '../../app/store';
-import { GOOD_IDS, GOODS, isMeal, type GoodId, type MealId } from '../../core/data';
+import { GOOD_IDS, GOODS, isMeal, isPart, PARTS, pieceInfo, type GoodId, type MealId } from '../../core/data';
+import { captainName } from '../../app/names';
 import { MealsLeft } from './KitchenSheet';
 import type { Stock } from '../../core/rules/stock';
 import { Button } from '../../ui/Button';
@@ -72,17 +73,19 @@ function Slot({ good, stock, picked, onPick }: SlotProps) {
       look="plain"
       className={`slot ${stock.isFull(good) ? 'slot--full' : ''}`}
       aria-pressed={picked}
-      aria-label={`${GOODS[good].name}, ${count} of ${limit}`}
+      aria-label={`${GOODS[good].name}, ${count}${isPart(good) ? '' : ` of ${limit}`}`}
       onClick={onPick}
     >
       <Picture id={good} />
       <b>
         {count}
-        <small>/{limit}</small>
+        {!isPart(good) && <small>/{limit}</small>}
       </b>
-      <span className="bar">
-        <i style={{ width: `${(count / limit) * 100}%` }} />
-      </span>
+      {!isPart(good) && (
+        <span className="bar">
+          <i style={{ width: `${(count / limit) * 100}%` }} />
+        </span>
+      )}
       {stock.canUpgrade(good) && <i className="dot" />}
     </Button>
   );
@@ -109,7 +112,7 @@ function Details({ good, stock }: { good: GoodId; stock: Stock }) {
         </Button>
       )}
       {isMeal(good) && <EatButton meal={good} />}
-      {stock.count(good) > 0 && (
+      {stock.count(good) > 0 && !isPart(good) && (
         <Button look="sand" cue="back" onClick={() => stock.use(good)}>
           Throw one away
         </Button>
@@ -127,7 +130,12 @@ function EatButton({ meal }: { meal: MealId }) {
   );
 }
 function about(stock: Stock, good: GoodId): string {
+  if (isPart(good)) {
+    const { from, builds } = PARTS[good];
+    return `${captainName(from)} drops these. For a ${pieceInfo(builds).name.toLowerCase()}, or to take along on a hunt`;
+  }
   if (!stock.hasChest) return 'Build a chest to hold more';
-  if (!stock.nextUpgrade(good)) return 'This is as much as anyone can store';
+  if (!stock.nextUpgrade(good))
+    return stock.great ? 'This is as much as anyone can store' : 'Only a clockwork chest holds more';
   return 'A full stock and some gems buy more room';
 }

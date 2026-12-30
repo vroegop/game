@@ -1,4 +1,15 @@
-import { entries, GOOD_IDS, isMeal, STORAGE, total, UPGRADE_GEMS, type GoodId, type Goods } from '../data';
+import {
+  entries,
+  GOOD_IDS,
+  GREAT_CHEST,
+  isMeal,
+  isPart,
+  STORAGE,
+  total,
+  UPGRADE_GEMS,
+  type GoodId,
+  type Goods,
+} from '../data';
 
 export interface StockState {
   pack: Goods;
@@ -21,7 +32,7 @@ export interface Upgrade {
 
 /**
  * What the player owns. Every kind of goods has its own limit for backpack and chest together, and the
- * backpack is always spent first. Seeds and gems have no limit.
+ * backpack is always spent first. Seeds, gems and the parts of captains have no limit.
  */
 export class Stock {
   readonly pack: Goods;
@@ -30,6 +41,8 @@ export class Stock {
   hasChest: boolean;
   seeds: number;
   gems: number;
+  /** Whether a clockwork chest stands somewhere, which holds more of everything. It follows from the pieces. */
+  great = false;
   /** Called after every change, for the HUD and for saving. */
   onChange: () => void = () => undefined;
 
@@ -54,7 +67,8 @@ export class Stock {
     return (this.pack[good] ?? 0) + (this.chest[good] ?? 0);
   }
   limit(good: GoodId): number {
-    return STORAGE[this.level(good)] ?? STORAGE[STORAGE.length - 1]!;
+    if (isPart(good)) return Infinity;
+    return this.sizeOf(STORAGE[this.level(good)] ?? STORAGE[STORAGE.length - 1]!);
   }
   room(good: GoodId): number {
     return Math.max(0, this.limit(good) - this.count(good));
@@ -130,8 +144,9 @@ export class Stock {
   nextUpgrade(good: GoodId): Upgrade | null {
     const gems = UPGRADE_GEMS[this.upgrades[good] ?? 0];
     const limit = STORAGE[this.level(good) + 1];
-    if (!this.hasChest || !gems || !limit || isMeal(good)) return null;
-    return { cost: { [good]: this.limit(good) }, gems, limit };
+    if (!this.hasChest || !gems || !limit || isMeal(good) || isPart(good)) return null;
+    // A clockwork chest makes nothing more expensive.
+    return { cost: { [good]: STORAGE[this.level(good)]! }, gems, limit: this.sizeOf(limit) };
   }
   canUpgrade(good: GoodId): boolean {
     const next = this.nextUpgrade(good);
@@ -146,6 +161,9 @@ export class Stock {
     return true;
   }
 
+  private sizeOf(limit: number): number {
+    return this.great ? limit * GREAT_CHEST : limit;
+  }
   private level(good: GoodId): number {
     return this.hasChest ? 1 + (this.upgrades[good] ?? 0) : 0;
   }

@@ -1,4 +1,4 @@
-import { CAMPFIRE, HOUSE_PIECES, pieceInfo, type PieceId } from '../data';
+import { CAMPFIRE, HOUSE_PIECES, pieceInfo, worksAs, type PieceId } from '../data';
 import { distance, type Vec2 } from '../math';
 import { inRoom, type Spot } from '../rules/grid';
 import { FIRES } from './layout';
@@ -33,7 +33,7 @@ function campAround(fire: Vec2, near: Piece[], homes: readonly Piece[]): Camp {
     radius,
     items,
     bed: housed ?? own[0] ?? null,
-    chest: items.find((p) => p.id === 'chest') ?? null,
+    chest: items.find((p) => worksAs(p.id, 'chest')) ?? null,
     open: !!housed,
   };
 }
@@ -90,10 +90,11 @@ export class Camps {
     if (id === 'campfire') return this.problemWithFire(at, moving);
     const camp = this.at(at);
     if (!camp) return 'Too far from a campfire';
-    const others = (kind: PieceId) => camp.items.filter((p) => p.id === kind && p !== moving);
+    const others = (kind: PieceId) => camp.items.filter((p) => worksAs(p.id, kind) && p !== moving);
     if (!this.allows(id, at) && !(moving && camp.items.includes(moving)))
       return 'First a house with your bed here';
-    if (id === 'chest' && others('chest').length) return 'One chest for each campfire';
+    if (worksAs(id, 'chest') && others('chest').length) return 'One chest for each campfire';
+    if (id === 'spiritlamp' && others(id).length) return 'One spirit lantern lights the whole camp';
     if (id !== 'bed' || !moving) return '';
     const hasOwn = others('bed').some((bed) => bed.owner === PLAYER);
     if (moving.owner === PLAYER) return hasOwn ? 'You already have a bed here' : '';

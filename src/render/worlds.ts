@@ -34,9 +34,9 @@ import { StorageView } from './home/storageView';
 import { StrangersView } from './home/strangersView';
 import { palette } from './palette';
 import { ArenaView } from './wild/arenaView';
+import { DropsView } from './wild/dropsView';
 import { FighterView } from './wild/fighterView';
 import { FoesView } from './wild/foesView';
-import { GemsView } from './wild/gemsView';
 import { WILD_FOV, WildCamera } from './wild/wildCamera';
 
 /** A world is a stage with views on it, in the order in which they update. */
@@ -111,7 +111,7 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
     const camera = new WildCamera(stage, trip, arena, fighter);
     return {
       stage,
-      views: [arena, fighter, new FoesView(stage), new GemsView(stage), camera],
+      views: [arena, fighter, new FoesView(stage), new DropsView(stage), camera],
       steer() {
         const { x, y, amount } = controls.stick;
         trip.input.heading = camera.yaw + Math.atan2(-x, -y);

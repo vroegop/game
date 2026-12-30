@@ -5,6 +5,7 @@ import { AnvilSheet } from './AnvilSheet';
 import { AwaySheet } from './AwaySheet';
 import { FurnaceSheet } from './FurnaceSheet';
 import { HelpersSheet } from './HelpersSheet';
+import { HuntSheet } from './HuntSheet';
 import { KitchenSheet } from './KitchenSheet';
 import { MapSheet } from './MapSheet';
 import { MenuSheet } from './MenuSheet';
@@ -27,6 +28,7 @@ const sheets: Record<SheetId, ComponentType<SheetProps>> = {
   rest: RestSheet,
   talk: TalkSheet,
   away: AwaySheet,
+  hunt: HuntSheet,
 };
 
 /** As long as the way out in CSS. */

@@ -12,6 +12,7 @@ import type { Emitter } from './events';
 import type { GameEvents } from './gameEvents';
 import { Energy, newEnergy, type EnergyState } from './rules/energy';
 import type { FishBook } from './rules/fishing';
+import { Hunts, newHunts, type HuntState } from './rules/hunts';
 import { newQuests, Quests, type Quest, type QuestState } from './rules/quests';
 import {
   levelOf,
@@ -36,6 +37,7 @@ export interface PlayerState {
   xp: Xp;
   energy: EnergyState;
   quests: QuestState;
+  hunts: HuntState;
 }
 export const newPlayer = (): PlayerState => ({
   stock: { pack: {}, chest: {}, hasChest: false, upgrades: {}, seeds: 0, gems: 0 },
@@ -45,6 +47,7 @@ export const newPlayer = (): PlayerState => ({
   xp: noXp(),
   energy: newEnergy(),
   quests: newQuests(),
+  hunts: newHunts(),
 });
 
 /** What the player has and knows. The same at home and in the Wildlands. */
@@ -56,6 +59,7 @@ export class Player {
   readonly xp: Xp;
   readonly quests: Quests;
   readonly energy: Energy;
+  readonly hunts: Hunts;
   private readonly events: Emitter<GameEvents>;
   private readonly timers: Timers;
   private readonly closing = new Set<QuestId>();
@@ -70,6 +74,7 @@ export class Player {
     this.xp = { ...state.xp };
     this.quests = new Quests(state.quests);
     this.energy = new Energy(state.energy);
+    this.hunts = new Hunts(state.hunts);
     this.stock.onChange = () => events.emit('changed', undefined);
     // A quest that was finished in the last moment before closing the game.
     this.checkQuests();
@@ -84,6 +89,7 @@ export class Player {
       xp: { ...this.xp },
       energy: this.energy.save(),
       quests: this.quests.save(),
+      hunts: this.hunts.save(),
     };
   }
 

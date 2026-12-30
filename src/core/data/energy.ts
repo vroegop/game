@@ -11,6 +11,8 @@ export const ENERGY = {
   tired: 60,
   steps: 4,
   tiredPace: 0.5,
+  /** The same in a camp with a spirit lantern. */
+  litPace: 0.8,
   /** The player can go to bed after this much of the day. */
   sleepAfter: 45,
   /** A rest by the fire helps up to this part of a day. */
