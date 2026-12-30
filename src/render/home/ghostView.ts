@@ -9,8 +9,8 @@ import { copyMaterial } from '../engine/models';
 import type { Stage, View } from '../engine/stage';
 import { palette } from '../palette';
 
-/** Points of the building map that are looked up in one frame, so that dragging stays smooth. */
-const LOOKUPS = 420;
+/** Milliseconds for the building map in one frame, so that dragging stays smooth on a slow phone. */
+const SURVEY_TIME = 2;
 const KINDS = { floor: 0, thing: 0, edge: 1, seed: 2 };
 
 const ghosts = new Map<string, Material>();
@@ -44,6 +44,9 @@ export class GhostView implements View {
   /** What the building map was made for, and how many points still have to be looked up. */
   private surveyed = '';
   private toSurvey = 0;
+  /** What was found out before, also in places that the piece has left. */
+  private readonly known = new Map<number, number>();
+  private knownFor = '';
 
   constructor(stage: Stage) {
     this.stage = stage;
@@ -86,7 +89,12 @@ export class GhostView implements View {
     const { camp, kind } = material.uniforms;
     const [x, z] = [Math.round(this.at.x / 2) * 2, Math.round(this.at.z / 2) * 2];
     const { id, moving } = builder;
-    const key = [id, moving?.key, x, z, plants.version, pieces.version, home.gate.open].join();
+    const ground = [id, moving?.key, plants.version, pieces.version, home.gate.open].join();
+    if (ground !== this.knownFor) {
+      this.knownFor = ground;
+      this.known.clear();
+    }
+    const key = `${ground},${x},${z}`;
     if (key !== this.surveyed) {
       this.surveyed = key;
       this.toSurvey = FOOTING_SIZE ** 2;
@@ -98,13 +106,20 @@ export class GhostView implements View {
     if (!this.toSurvey) return;
     const data = footing.image.data as Uint8Array;
     const wrap = (v: number) => ((v % FOOTING_SIZE) + FOOTING_SIZE) % FOOTING_SIZE;
-    for (let n = 0; n < LOOKUPS && this.toSurvey; n++, this.toSurvey--) {
+    const until = performance.now() + SURVEY_TIME;
+    for (; this.toSurvey && (this.toSurvey % 8 || performance.now() < until); this.toSurvey--) {
       const i = FOOTING_SIZE ** 2 - this.toSurvey;
       // Rows go 0, 1, -1, 2, -2 and so on from the piece.
       const row = Math.floor(i / FOOTING_SIZE);
       const px = x + (i % FOOTING_SIZE) - FOOTING_SIZE / 2;
       const pz = z + (row % 2 ? (row + 1) / 2 : -row / 2);
-      data[wrap(pz) * FOOTING_SIZE + wrap(px)] = FOOTING_INK[builder.footing(px, pz)];
+      const place = (px + 1024) * 2048 + pz + 1024;
+      let ink = this.known.get(place);
+      if (ink === undefined) {
+        ink = FOOTING_INK[builder.footing(px, pz)];
+        this.known.set(place, ink);
+      }
+      data[wrap(pz) * FOOTING_SIZE + wrap(px)] = ink;
     }
     footing.needsUpdate = true;
   }

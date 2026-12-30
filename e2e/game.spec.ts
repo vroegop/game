@@ -89,10 +89,10 @@ test('builds a wall where the finger puts it', async ({ page }) => {
   await drag(page, [200, 200], [260, 330], { restMs: 600 });
   expect(await spot()).not.toBe(first);
 
-  // Find open ground, whatever grows here.
+  // Find open ground near the campfire, whatever grows here.
   await ask(page, (g) => {
     const { builder } = g.home;
-    for (let i = 0; i < 40 && builder.problem; i++) builder.drag(i % 2 ? 2 : 0, i % 2 ? 0 : -2);
+    for (let i = 0; i < 6 && (i === 0 || builder.problem); i++) builder.tap({ x: -3 + 2 * i, z: 0 });
   });
   await page.getByRole('button', { name: 'Place' }).tap();
   await expect.poll(() => ask(page, (g) => g.home.pieces.list.length)).toBe(1);
