@@ -79,6 +79,12 @@ function Words({ step }: { step: Step }) {
       );
     case 'build':
       return `Tap Build: ${pieceInfo(step.piece).name.toLowerCase()}`;
+    case 'stow':
+      return step.in === 'chest'
+        ? 'Your backpack is full. Walk past a chest'
+        : 'Your backpack is full. Go on board';
+    case 'grow':
+      return `Make more room for ${GOODS[step.good].name.toLowerCase()} at the chest`;
     case 'goHome':
       return 'Go back to your camp to build';
     case 'bring':

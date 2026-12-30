@@ -22,6 +22,7 @@ import {
   type PieceId,
   type Tier,
 } from '../../src/core/data';
+import { block, shapes } from '../../src/render/craft/block';
 import { arch, portal } from '../../src/render/craft/gate';
 import { chart } from '../../src/render/craft/chart';
 import { dock } from '../../src/render/craft/dock';
@@ -31,9 +32,8 @@ import { pieceLook, type LookId } from '../../src/render/craft/pieces';
 import { board, flameOf, greatFire, heart } from '../../src/render/craft/greatFire';
 import { GreatFlame } from '../../src/render/craft/nature';
 import { LOOKS_OF } from '../../src/render/home/helpersView';
-import { raft } from '../../src/render/craft/raft';
 import { crossMark, trunk } from '../../src/render/craft/shore';
-import { sailboat } from '../../src/render/craft/sailboat';
+import { ship } from '../../src/render/craft/ships';
 import { outfit } from '../../src/render/craft/outfit';
 import { roof } from '../../src/render/craft/roof';
 import { timber } from '../../src/render/craft/timber';
@@ -83,6 +83,45 @@ function house(): Group {
       [3, 3],
     ]),
   );
+  return group;
+}
+
+/** Stones in the sea with a lantern on top, for the harbor. */
+function breakwater(models: Models): Group {
+  const group = new Group();
+  for (const [x, z, size] of [
+    [-1.7, 0.7, 1.1],
+    [-0.6, 0, 1.4],
+    [0.7, 0.1, 1.5],
+    [1.8, 0.8, 1.1],
+    [0, 1, 0.9],
+  ] as const) {
+    const stone = models.make('rockRound', size);
+    stone.position.set(x, 0, z);
+    stone.rotation.y = x * 2;
+    group.add(stone);
+  }
+  const { post, gold, goldLight } = palette;
+  block(group, shapes.cylinder, { color: post, at: [0.1, 2, 0], size: [0.12, 2.2, 0.12] });
+  block(group, shapes.box, { color: goldLight, at: [0.1, 3.2, 0], size: [0.6, 0.7, 0.6] });
+  block(group, shapes.box, { color: gold, at: [0.1, 3.65, 0], size: [0.9, 0.2, 0.9] });
+  return group;
+}
+
+function backpack(): Group {
+  const group = new Group();
+  const { wood, gold, sail, styles } = palette;
+  block(group, shapes.box, { color: wood[0], at: [0, 1, 0], size: [1.5, 1.8, 0.85] });
+  block(group, shapes.box, { color: wood[2], at: [0, 1.75, 0.06], size: [1.62, 0.65, 1] });
+  block(group, shapes.box, { color: wood[2], at: [0, 0.6, 0.5], size: [1, 0.7, 0.3] });
+  block(group, shapes.box, { color: gold, at: [0, 1.4, 0.6], size: [0.26, 0.34, 0.1] });
+  block(group, shapes.cylinder, {
+    color: styles.blossom.petals[0],
+    ends: sail.cloth,
+    at: [0, 2.35, 0],
+    size: [0.3, 1.9, 0.3],
+    turn: [0, 0, Math.PI / 2],
+  });
   return group;
 }
 
@@ -187,9 +226,15 @@ function subject(models: Models, id: PictureId): readonly [Object3D, Direction] 
     case 'dock':
       return [build(dock()), [1.2, 0.9, 1.2]];
     case 'raft':
-      return [build(raft()), [1.3, 0.7, 1.2]];
+      return [build(ship(models, 'raft', 0)), [1.3, 0.7, 1.2]];
     case 'sailboat':
-      return [build(sailboat()), [1.4, 0.55, 1.1]];
+      return [build(ship(models, 'sailboat', 0)), [1.4, 0.55, 1.1]];
+    case 'brig':
+      return [build(ship(models, 'brig', 1)), [1.4, 0.55, 1.1]];
+    case 'harbor':
+      return [breakwater(models), [1.2, 0.8, 1.2]];
+    case 'pack':
+      return [backpack(), [0.7, 0.5, 1.5]];
     case 'rod':
       return [tilted(models.make('rod')), [1.5, 0.3, 0.2]];
     case 'shieldLong':

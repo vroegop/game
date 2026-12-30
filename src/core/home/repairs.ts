@@ -107,15 +107,15 @@ export class Repairs {
   get growth(): number {
     return this.isDone('oak') ? GIFTS.growth : 1;
   }
-  get sail(): number {
-    return this.isDone('wreck') ? GIFTS.sail : 1;
+  get hull(): number {
+    return this.isDone('wreck') ? GIFTS.hull : 1;
   }
   /** What the mine sent in the night, as far as there is room. */
   morningOre(): number {
     if (!this.isDone('mine')) return 0;
     let sent = 0;
     for (const [good, n] of entries(GIFTS.ore))
-      for (let i = 0; i < n; i++) if (this.home.player.stock.receive(good)) sent += 1;
+      for (let i = 0; i < n; i++) if (this.home.player.stock.receive(good, 'home')) sent += 1;
     return sent;
   }
 

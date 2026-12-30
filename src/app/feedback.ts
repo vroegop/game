@@ -20,10 +20,13 @@ import {
   UNLOCKS,
   unlocksOf,
   fishInfo,
+  boatInfo,
   FAVORS,
+  HARBOR,
   folkInfo,
   gearGives,
   TRADER,
+  type BoatId,
   type FolkId,
   type GearId,
   type Goods,
@@ -36,7 +39,7 @@ import {
 import type { Emitter } from '../core/events';
 import type { GameEvents, HintId } from '../core/gameEvents';
 import type { WhyNot } from '../core/home/helpers';
-import { outerAt } from '../core/home/sea';
+import { landAt, outerAt } from '../core/home/sea';
 import { captainAt, givesBoost, isBossWave, rankAt, stageOf } from '../core/rules/waves';
 import { audio, type SoundCue } from '../platform/audio';
 import { haptic, type HapticCue } from '../platform/haptics';
@@ -77,6 +80,9 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   dockFed: ['thud', 'light'],
   boatBuilt: ['build', 'medium'],
   boatFetched: ['plop', 'light'],
+  boatUpgraded: ['build', 'success'],
+  boatMended: ['build', 'medium'],
+  harborGrown: ['crash', 'success'],
   repairFed: ['thud', 'light'],
   fireFed: ['thud', 'light'],
   favorDone: ['perfect', 'success'],
@@ -151,6 +157,8 @@ export function skillPicture(skill: SkillId): PictureId {
       return 'rod';
     case 'cooking':
       return 'grilled';
+    case 'carrying':
+      return 'pack';
     case 'combat':
       return gearPicture('sword', Math.max(2, gear.sword) as Tier);
   }
@@ -190,18 +198,21 @@ function connectHome(events: Emitter<GameEvents>): void {
     haptic('light');
   });
   events.on('tossed', ({ delay }) => window.setTimeout(() => audio.playPickup(), 320 + delay * 1000));
-  events.on('refused', ({ good }) => {
+  events.on('refused', ({ good, packFull }) => {
     const { player, home } = useGame.getState().game;
     const { stock } = player;
+    if (packFull) {
+      const where = stock.hasChest
+        ? 'Walk past your chest to empty it'
+        : stock.byBoat && stock.holdFree
+          ? 'Go on board to put it in the hold'
+          : home.isHoused
+            ? 'Bring it to a chest, or build one here'
+            : 'Build with it. A chest comes after your house';
+      return say('Your backpack is full', where, { bad: true, picture: 'pack' });
+    }
     const more = stock.nextUpgrade(good) ? 'Make more room at the chest, or use some' : 'Use some first';
-    // Only a camp with a house can have a chest.
-    const chest = home.isHoused
-      ? 'Build a chest to hold more'
-      : 'Build with it. A chest comes after your house';
-    say(`${GOODS[good].name} storage full`, stock.hasChest ? more : chest, {
-      bad: true,
-      picture: good,
-    });
+    say(`${GOODS[good].name} storage full`, more, { bad: true, picture: good });
   });
   events.on('autoWorkSet', ({ on }) =>
     say(
@@ -218,6 +229,10 @@ function connectHome(events: Emitter<GameEvents>): void {
     const title = `${SKILLS[skill].name} level ${level}`;
     const opens = unlocksOf(skill).filter((unlock) => unlock.level > before && unlock.level <= level);
     const [first] = opens;
+    if (skill === 'carrying')
+      return say(title, `Your backpack holds ${useGame.getState().game.player.stock.carry} now`, {
+        picture: 'pack',
+      });
     if (first) {
       const names = opens.map(unlockName).join(' and ');
       say(title, trip ? `Next time: ${names}` : `Opens: ${names}`, { picture: unlockPicture(first) });
@@ -275,9 +290,12 @@ function connectHome(events: Emitter<GameEvents>): void {
       note(trophyPicture(wonFrom, hunts.rankOf(wonFrom)), `${captainInfo(wonFrom).name} on your wall`);
     }
     if (piece.id !== 'chest') return;
-    if (pieces.list.some((p) => worksAs(p.id, 'chest') && p !== piece))
-      proud('chest', 'Another chest', 'It opens the same storage');
-    else proud('chest', 'Your own chest', 'Room for 20 of everything');
+    const others = pieces.list.filter((p) => worksAs(p.id, 'chest') && p !== piece);
+    if (others.some((p) => landAt(p) === landAt(piece)))
+      proud('chest', 'Another chest', 'It opens the same storage as the others on this island');
+    else if (others.length)
+      proud('chest', 'A chest on a new island', 'What is in it stays here, until you ship it');
+    else proud('chest', 'Your own chest', 'Walk past it to empty your backpack');
   });
   events.on('trophyFell', ({ piece }) =>
     say('The trophy came down', 'Hang it again from the build menu', { picture: piece.id }),
@@ -338,11 +356,33 @@ function connectHome(events: Emitter<GameEvents>): void {
     if (step < of) say(LANDMARKS[id].name, `Step ${step} of ${of} done`, { picture: id });
   });
   events.on('repaired', ({ id }) => proud(id, REPAIRS[id].title, REPAIRS[id].gift));
-  events.on('dockBuilt', () => proud('dock', 'The dock is ready', 'Build a raft from 20 wood'));
+  events.on('dockBuilt', () =>
+    proud('dock', 'The dock is ready', `Build a raft from ${listOf(boatInfo('raft').cost)}`),
+  );
   events.on('boatBuilt', ({ boat }) =>
-    boat === 'raft'
-      ? proud('raft', 'Your own raft', 'Go on board, and steer with your thumb')
-      : proud('sailboat', 'Your own sailboat', 'Now you can cross the open sea'),
+    onceClosed(() => proud(boat, `Your own ${boatInfo(boat).name.toLowerCase()}`, BOAT_NEWS[boat])),
+  );
+  events.on('boatUpgraded', ({ boat, name }) => {
+    const { speed, hold } = useGame.getState().game.home.boat.now;
+    onceClosed(() => proud(boat, name, `Speed ${speed.toFixed(1)}, and room for ${hold} on board`));
+  });
+  events.on('boatMended', () => {
+    const { id } = useGame.getState().game.home.boat;
+    say('As good as new', 'Your boat sails at full speed again', { picture: id! });
+  });
+  events.on('windAgainst', () =>
+    say(
+      'Straight into the wind',
+      'No boat can do that. Sail at an angle, first to one side, then to the other',
+      {
+        picture: useGame.getState().game.home.boat.id!,
+      },
+    ),
+  );
+  events.on('harborGrown', ({ level }) =>
+    onceClosed(() =>
+      proud('harbor', HARBOR[level]!.name, 'Storms damage a boat at your dock less often now'),
+    ),
   );
   events.on('outerReached', ({ id, isNew }) => {
     const name = outerName(id);
@@ -358,7 +398,7 @@ function connectHome(events: Emitter<GameEvents>): void {
   });
   events.on('seaTooWide', ({ boat }) => {
     if (boat === 'raft') say('The open sea', 'It takes a sailboat to go on', { bad: true, picture: 'raft' });
-    else say('Nothing but mist', 'The wind turns you back', { bad: true, picture: 'sailboat' });
+    else say('Nothing but mist', 'The wind turns you back', { bad: true, picture: boat });
   });
   events.on('questDone', ({ quest: { icon, text, gems }, pinned }) => {
     // In the Wildlands the news of the wave goes first.
@@ -481,6 +521,11 @@ function connectHome(events: Emitter<GameEvents>): void {
   events.on('huntOpened', () => useGame.getState().openSheet('hunt'));
   events.on('gateEntered', () => useGame.getState().dispatchScreen({ type: 'go', to: 'wild' }));
 }
+const BOAT_NEWS: Record<BoatId, string> = {
+  raft: 'Go on board, and steer with your thumb. What you carry goes in the hold',
+  sailboat: 'Now you can cross the open sea',
+  brig: 'No storm and no island is too far for this one',
+};
 /** What each step of the Great Fire means. */
 const FIRE_NEWS: Record<number, [title: string, text: string]> = {
   1: ['The old stones are gone', 'Now the hearth can come back'],
@@ -513,11 +558,18 @@ function proud(picture: PictureId, title: string, text: string): void {
 }
 
 const SURPRISE_PICTURES: Record<SurpriseId, PictureId> = { storm: 'flotsam', trader: 'trader' };
-function aboutSurprise({ id, lucky, chest }: NonNullable<GameEvents['morning']['surprise']>): string {
+function aboutSurprise({
+  id,
+  lucky,
+  chest,
+  damaged,
+}: NonNullable<GameEvents['morning']['surprise']>): string {
   if (id === 'trader')
     return lucky
       ? `${TRADER.name} the trader is at your dock, with a gift for you.`
       : `${TRADER.name} the trader is at your dock until tonight.`;
+  if (damaged)
+    return `The storm damaged your boat. It sails slowly until you repair it.${chest ? ' But there is a treasure chest on the beach!' : ''}`;
   return chest
     ? 'The storm left a wreck on the beach, with a treasure chest!'
     : 'The storm left a wreck on the beach.';
@@ -531,7 +583,15 @@ function connectSurprises(events: Emitter<GameEvents>): void {
     // In bed they hear it by themselves.
     if (useGame.getState().game.home.night.now) return;
     audio.play('rumble');
-    say('Clouds over the sea', 'A storm comes tonight. Your home is safe', { picture: 'flotsam' });
+    const { boat } = useGame.getState().game.home;
+    const risky = boat.built && !boat.atDock;
+    say(
+      'Clouds over the sea',
+      risky
+        ? 'A storm comes tonight. Your boat is safer at the dock'
+        : 'A storm comes tonight. Your home is safe',
+      { picture: 'flotsam' },
+    );
   });
   events.on('lightning', ({ near }) => {
     const seconds = (1 - near) * THUNDER_FAR;

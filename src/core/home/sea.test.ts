@@ -87,7 +87,7 @@ const withRaft = (state: GameState) => {
   state.home.dock = {};
   state.player.quests.done.push('dock');
   state.player.quests.pinned = 'sail';
-  state.home.boat = { id: 'raft', ...MOORING };
+  state.home.boat = { id: 'raft', ...MOORING, level: 0, damaged: false };
 };
 const middle = (id: IsletId): Vec2 => ({ x: isletInfo(id).at[0], z: isletInfo(id).at[1] });
 
@@ -133,6 +133,7 @@ describe('the raft', () => {
     expect(player.quests.isDone('sail')).toBe(true);
     expect(home.plants.outer.copper.known).toBe(true);
 
+    const beach = { ...home.hero.position };
     const rocks = () => home.plants.list.filter((p) => p.outer === 'copper' && p.type === 'rock');
     const before = rocks().length;
     const rock = rocks()[3]!;
@@ -144,6 +145,8 @@ describe('the raft', () => {
     expect(rocks().length).toBeLessThan(before);
     expect(player.stock.count('ore') + player.stock.count('stone')).toBeGreaterThan(0);
 
+    // Rocks can be in the way from here.
+    home.hero.place(beach);
     steer(home.boat.body.position, () => home.offer?.id === 'board', 20);
     accept('board');
     run(1);
@@ -198,7 +201,14 @@ describe('the raft', () => {
   it('comes back to the dock when the player calls it', () => {
     const { home, run, accept } = start((s) => {
       withRaft(s);
-      s.home.boat = { id: 'raft', x: MOORING.x - 30, z: MOORING.z + 25, heading: 0 };
+      s.home.boat = {
+        id: 'raft',
+        x: MOORING.x - 30,
+        z: MOORING.z + 25,
+        heading: 0,
+        level: 0,
+        damaged: false,
+      };
       s.home.outer = {};
     });
     expect(home.boat.atDock).toBe(false);
@@ -212,7 +222,7 @@ describe('the raft', () => {
 describe('the sailboat', () => {
   const withSailboat = (state: GameState) => {
     withRaft(state);
-    state.home.boat = { id: 'sailboat', ...mooringOf('sailboat') };
+    state.home.boat = { id: 'sailboat', ...mooringOf('sailboat'), level: 0, damaged: false };
   };
   const fire = (id: IsleId): Vec2 => ({ x: isleInfo(id).fire[0], z: isleInfo(id).fire[1] });
 
@@ -230,7 +240,7 @@ describe('the sailboat', () => {
     accept('boat');
     expect(built).toEqual(['sailboat']);
     expect(home.boat.id).toBe('sailboat');
-    expect(home.boat.next).toBeNull();
+    expect(home.boat.next).toBe('brig');
     run(3);
     expect(player.quests.isDone('sailboat')).toBe(true);
   });
@@ -281,7 +291,7 @@ describe('the sailboat', () => {
   it('turns around at the edge of the map', () => {
     const { home, events, run } = start((s) => {
       withSailboat(s);
-      s.home.boat = { id: 'sailboat', x: -330, z: 0, heading: 0 };
+      s.home.boat = { id: 'sailboat', x: -330, z: 0, heading: 0, level: 0, damaged: false };
       s.home.hero = { x: -330, z: 0, aboard: true };
     });
     home.play();

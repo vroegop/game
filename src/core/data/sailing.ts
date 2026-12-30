@@ -6,7 +6,14 @@ export const DOCK_COST: Goods = { wood: 40, stone: 20, bar: 6 };
 interface BoatInfo {
   name: string;
   cost: Goods;
+  /** Paces per second. */
   speed: number;
+  /** Pieces that fit on board. */
+  hold: number;
+  /** What makes it better, one after the other. */
+  upgrades: readonly BoatUpgrade[];
+  /** What it takes to repair it after a storm. */
+  mend: Goods;
   /** Radians per second. */
   turn: number;
   /** Paces from the closest coast. Further out needs a better boat. */
@@ -18,12 +25,28 @@ interface BoatInfo {
   /** Height of the deck, seen from the ground. */
   deck: number;
 }
-/** Every boat is better than the one before it, and takes its place. */
+interface BoatUpgrade {
+  name: string;
+  cost: Goods;
+  /** On top of what it had. */
+  speed: number;
+  hold: number;
+}
+/**
+ * Every boat takes the place of the one before it. A new one is always a little faster and larger than the old one
+ * with every upgrade, and has one more upgrade itself.
+ */
 export const BOATS = {
   raft: {
     name: 'Raft',
-    cost: { wood: 20 },
-    speed: 8.5,
+    cost: { wood: 20, stone: 10 },
+    speed: 5,
+    hold: 20,
+    upgrades: [
+      { name: 'A larger sail', cost: { wood: 30, bar: 8 }, speed: 0.4, hold: 8 },
+      { name: 'A deck of planks', cost: { wood: 40, bronzebar: 8 }, speed: 0.4, hold: 8 },
+    ],
+    mend: { wood: 12 },
     turn: 2.6,
     reach: 52,
     draught: 1.9,
@@ -32,18 +55,73 @@ export const BOATS = {
   },
   sailboat: {
     name: 'Sailboat',
-    cost: { wood: 40, ironbar: 8 },
-    speed: 14,
+    cost: { wood: 60, ironbar: 12 },
+    speed: 6.4,
+    hold: 42,
+    upgrades: [
+      { name: 'A deeper hold', cost: { wood: 60, bronzebar: 12 }, speed: 0.5, hold: 12 },
+      { name: 'A copper hull', cost: { wood: 40, bar: 40 }, speed: 0.5, hold: 12 },
+      { name: 'Masts of blossom wood', cost: { blossom: 30, ironbar: 16 }, speed: 0.5, hold: 12 },
+    ],
+    mend: { wood: 24, bar: 4 },
     turn: 2.2,
     reach: Infinity,
     draught: 2.4,
     berth: 3.5,
     deck: 0.3,
   },
+  brig: {
+    name: 'Brig',
+    cost: { blossom: 60, ironbar: 30, goldbar: 12 },
+    speed: 8.5,
+    hold: 84,
+    upgrades: [
+      { name: 'Iron ribs', cost: { wood: 120, ironbar: 30 }, speed: 0.5, hold: 14 },
+      { name: 'Sails from the south', cost: { blossom: 60, goldbar: 16 }, speed: 0.5, hold: 14 },
+      { name: 'An ice breaker', cost: { ironbar: 40, crystal: 30 }, speed: 0.5, hold: 14 },
+      { name: 'A golden figurehead', cost: { goldbar: 40, crystal: 40 }, speed: 0.5, hold: 14 },
+    ],
+    mend: { wood: 40, ironbar: 6 },
+    turn: 1.9,
+    reach: Infinity,
+    draught: 2.8,
+    berth: 4.4,
+    deck: 0.42,
+  },
 } as const satisfies Record<string, BoatInfo>;
 export type BoatId = keyof typeof BOATS;
 export const BOAT_IDS = Object.keys(BOATS) as BoatId[];
 export const boatInfo = (id: BoatId): BoatInfo => BOATS[id];
+/** How fast a boat is and how much it holds, after so many upgrades. */
+export function boatWith(id: BoatId, level: number): { speed: number; hold: number } {
+  const { speed, hold, upgrades } = boatInfo(id);
+  const done = upgrades.slice(0, level);
+  return {
+    speed: done.reduce((sum, upgrade) => sum + upgrade.speed, speed),
+    hold: done.reduce((sum, upgrade) => sum + upgrade.hold, hold),
+  };
+}
+
+interface HarborInfo {
+  name: string;
+  /** What it took to build. */
+  cost: Goods;
+  /** How likely a storm damages a boat at the dock, 0 to 1. */
+  damage: number;
+}
+/** The dock, and the breakwater in front of it that grows with every step. */
+export const HARBOR: readonly HarborInfo[] = [
+  { name: 'An open dock', cost: {}, damage: 0.6 },
+  { name: 'A breakwater', cost: { stone: 40, wood: 20 }, damage: 0.4 },
+  { name: 'A longer breakwater', cost: { stone: 80, bronzebar: 12 }, damage: 0.2 },
+  { name: 'A sea wall', cost: { stone: 160, ironbar: 24 }, damage: 0.05 },
+];
+export const STORM = {
+  /** How likely a boat is damaged that lies at any other shore. */
+  damage: 0.75,
+  /** How fast a damaged boat still is. It always brings the player home. */
+  pace: 0.5,
+} as const;
 
 interface IsletInfo {
   name: string;
@@ -125,3 +203,24 @@ export const outerName = (id: OuterId): string => (isIslet(id) ? isletInfo(id) :
 
 /** The part of the sea that can be explored, in paces. The map clears up in squares of `cell`. */
 export const WORLD = { x: -410, z: -438, size: 880, cell: 8 } as const;
+
+/** The wind at sea. Angles are in radians. */
+export const WIND = {
+  /** Seconds between two turns, and how far it turns. */
+  every: 30,
+  turns: [0.5, 1.3],
+  /** How quickly it turns, per second. */
+  settles: 0.7,
+  /** No boat sails closer to where the wind comes from than this: about 40 degrees. */
+  closest: 0.7,
+  /** Steering almost straight into it, a boat stays on the side where it is. */
+  keeps: 0.18,
+  /** Part of its speed that a boat gets: as close to the wind as it can, and along with it. */
+  pace: [0.6, 1.25],
+  /** What is left of it straight into the wind, in a turn. */
+  stalled: 0.2,
+  /** How quickly it gets to its speed, per second, for the same two courses. */
+  gain: [0.35, 0.8],
+  /** The crew rows the last bit to the shore, whatever the wind does. */
+  rowing: 0.45,
+} as const;

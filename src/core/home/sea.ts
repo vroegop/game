@@ -1,5 +1,6 @@
 import {
   boatInfo,
+  isIslet,
   ISLE_IDS,
   ISLET_IDS,
   isletInfo,
@@ -13,8 +14,9 @@ import {
 import type { Vec2 } from '../math';
 import { Rng } from '../rng';
 import { Near, type Round } from '../rules/near';
+import type { LandId } from '../rules/stock';
 import { Island } from './coast';
-import { ISLE_LANDS, SETTLED } from './island';
+import { HOME_ISLAND, ISLE_LANDS, SETTLED } from './island';
 import type { RockSpot, TreeSpot } from './layout';
 
 /** The islets, in the order of the save. */
@@ -38,6 +40,25 @@ export const isletAt = ({ x, z }: Vec2): IsletId | null =>
 /** The land across the water that a place belongs to, or null for Homestead Isle and open water. */
 export const outerAt = ({ x, z }: Vec2): OuterId | null =>
   ISLE_IDS.find((id) => ISLE_LANDS[id].inland(x, z) > 0) ?? isletAt({ x, z });
+
+/** The land that is closest to a place at sea. */
+export function shoreAt({ x, z }: Vec2): OuterId | 'home' {
+  let best: OuterId | 'home' = 'home';
+  let most = HOME_ISLAND.inland(x, z);
+  for (const [id, land] of Object.entries({ ...ISLE_LANDS, ...ISLET_LANDS }) as [OuterId, Island][]) {
+    const inland = land.inland(x, z);
+    if (inland <= most) continue;
+    most = inland;
+    best = id;
+  }
+  return best;
+}
+/** The island whose chests someone can use at a place, or null at sea and on islets. */
+export function landAt(at: Vec2): LandId | null {
+  const outer = outerAt(at);
+  if (!outer) return 'home';
+  return isIslet(outer) ? null : outer;
+}
 
 const TREES: readonly TreeKind[] = ['pine', 'pineTall', 'round'];
 
@@ -98,5 +119,27 @@ export function dockHeight(p: Vec2): number {
 export const atDockEnd = (p: Vec2) => isOnDock(p, 0.2) && dockAt(p).along > DOCK.length - 3;
 /** Where a boat lies, beside the dock. */
 export const mooringOf = (boat: BoatId) => ({ ...onDock(8, boatInfo(boat).berth), heading: DOCK.heading });
+/** The stones of the breakwater, seen from the start of the dock: along it, to the right, and their size. */
+const STONES: readonly (readonly [step: number, along: number, right: number, r: number])[] = [
+  [1, 15.6, -7.6, 1.15],
+  [1, 17.3, -6, 1.3],
+  [1, 18.7, -4.2, 1.1],
+  [2, 14, -9.2, 1.2],
+  [2, 19.7, -2.3, 1.25],
+  [2, 12, -10.4, 1.1],
+  [3, 20.2, -0.3, 1.2],
+  [3, 9.9, -11.2, 1.25],
+  [3, 7.7, -11.7, 1.1],
+];
+export interface Stone extends Vec2 {
+  r: number;
+  /** The step of the harbor that brings it. */
+  step: number;
+}
+export const BREAKWATER: readonly Stone[] = STONES.map(([step, along, right, r]) => ({
+  ...onDock(along, right),
+  r,
+  step,
+}));
 /** Where the player steps from the boat onto the dock. */
 export const JETTY = onDock(8, 0.5);

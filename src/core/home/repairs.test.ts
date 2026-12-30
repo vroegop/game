@@ -132,9 +132,9 @@ describe('Repairs', () => {
     repair('lighthouse');
     expect(seen()).toBeGreaterThan(before + 100);
 
-    expect(home.repairs.sail).toBe(1);
+    expect(home.repairs.hull).toBe(1);
     repair('wreck');
-    expect(home.repairs.sail).toBe(GIFTS.sail);
+    expect(home.repairs.hull).toBe(GIFTS.hull);
 
     repair('mine');
     let ore = 0;

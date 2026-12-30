@@ -136,7 +136,7 @@ describe('mornings', () => {
     player.energy.left = 40;
     run(0.2);
     expect(home.surprises.storm).toBeGreaterThan(0.6);
-    expect(night().surprise).toEqual({ id: 'storm', lucky: true, chest: true });
+    expect(night().surprise).toEqual({ id: 'storm', lucky: true, chest: true, damaged: false });
     expect(seen).toContain('lightning');
     expect(home.surprises.storm).toBe(0);
     // It never breaks anything.
@@ -377,7 +377,7 @@ describe('a treasure map', () => {
     const lands = Array.from({ length: 40 }, (_, seed) => {
       const { home } = withMap(seed + 1, (s) => {
         withDock(s);
-        s.home.boat = { id: 'raft', x: -40.5, z: 29.8, heading: 0 };
+        s.home.boat = { id: 'raft', x: -40.5, z: 29.8, heading: 0, level: 0, damaged: false };
       });
       return outerAt(home.surprises.treasure.at!);
     });

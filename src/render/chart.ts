@@ -413,6 +413,24 @@ export function drawFog(
   ctx.drawImage(picture, left, top, size, size);
 }
 
+/** Fog for a small map: soft squares instead of clouds, which is quick enough to draw at sea. */
+let haze: HTMLCanvasElement | null = null;
+export function drawHaze(canvas: HTMLCanvasElement, { seen }: Explorer, view: ChartView): void {
+  const ctx = canvas.getContext('2d');
+  haze ??= newCanvas(CHART_CELLS);
+  const small = haze.getContext('2d');
+  if (!ctx || !small) return;
+  small.clearRect(0, 0, CHART_CELLS, CHART_CELLS);
+  [, , small.fillStyle] = palette.chart.fog;
+  for (let i = 0; i < seen.length; i++)
+    if (!seen[i]) small.fillRect(i % CHART_CELLS, Math.floor(i / CHART_CELLS), 1, 1);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, canvas.width, canvas.width);
+  inPaces(ctx, view);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(haze, WORLD.x, WORLD.z, WORLD.size, WORLD.size);
+}
+
 function newCanvas(width: number, height = width): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = width;

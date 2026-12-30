@@ -31,7 +31,7 @@ export class Kitchen {
   }
   canCook(meal: MealId): boolean {
     const { stock } = this.home.player;
-    return this.knows(meal) && stock.has(MEALS[meal].cost) && !stock.isFull(meal);
+    return this.knows(meal) && stock.has(MEALS[meal].cost) && stock.room(meal) > 0;
   }
 
   /** Cooks one after the other, until the fish is gone or the player walks away. */
@@ -46,7 +46,7 @@ export class Kitchen {
       speed: 1.1,
       onDone: () => {
         if (this.cooking !== meal || !player.stock.pay(MEALS[meal].cost)) return this.stop();
-        player.stock.pick(meal);
+        player.stock.receive(meal);
         events.emit('cooked', { meal, at: this.fire });
         events.emit('gained', { what: meal, n: 1 });
         player.gain('cooking', MEALS[meal].xp);

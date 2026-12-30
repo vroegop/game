@@ -38,7 +38,7 @@ function start(change: (state: GameState) => void = () => undefined) {
 describe('what build mode shows', () => {
   const shown = ({ builder }: Game['home']) => PIECE_IDS.filter((id) => builder.offers(id));
   it('is a house at first, then what is useful, and furniture after the first night', () => {
-    const { home, run } = start((s) => void (s.player.stock.chest = { wood: 60 }));
+    const { home, run } = start((s) => void (s.player.stock.pack = { wood: 60 }));
     expect(shown(home).sort()).toEqual([...FIRST_PIECES].sort());
     for (const part of partsOf(home.plan.findSpot(home.hero.position)!)) home.pieces.add(part);
     const [room] = home.pieces.rooms;
@@ -105,7 +105,7 @@ describe('a planned house', () => {
   it('takes nothing from a player who is far away', () => {
     const { home, run, plan } = start();
     const { x, z } = plan();
-    home.player.stock.pack.wood = 10;
+    home.player.stock.pack.wood = 20;
     home.hero.place(home.freeSpot({ x: x + 9, z }));
     run(0.3);
     expect(home.pieces.list).toHaveLength(0);

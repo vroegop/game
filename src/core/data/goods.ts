@@ -36,14 +36,23 @@ export type Goods = Partial<Record<GoodId, number>>;
 /** What can lie on the ground. Seeds are not goods: they take no space. */
 export type LooseId = GoodId | 'seed';
 
+/** These weigh nothing in the backpack. */
+const LIGHT: readonly GoodId[] = [...PART_IDS, 'flint', 'string'];
+export const isLight = (good: GoodId) => LIGHT.includes(good);
+
 export const entries = (goods: Goods) => Object.entries(goods) as [GoodId, number][];
 export const total = (goods: Goods) => Object.values(goods).reduce((a, b) => a + b, 0);
+/** Pieces that take room in a backpack or on a boat. */
+export const loadOf = (goods: Goods) =>
+  entries(goods).reduce((sum, [good, n]) => sum + (isLight(good) ? 0 : n), 0);
 
+/** Pieces that fit in the backpack, of all kinds together. Every level of carrying adds some. */
+export const CARRY = { first: 20, perLevel: 2 } as const;
 /**
- * How much of one kind of goods the player can own, carried and stored together: without a chest,
- * with one, and after each upgrade. Every kind has its own limit, so a lot of wood never blocks stone.
+ * How much of one kind of goods the chests on an island hold: at first, and after each upgrade. Every kind has
+ * its own limit, so a lot of wood never blocks stone. What is in the backpack counts too.
  */
-export const STORAGE = [10, 20, 40, 80, 160, 320] as const;
+export const STORAGE = [20, 40, 80, 160, 320] as const;
 /** A clockwork chest holds this many times as much of everything. */
 export const GREAT_CHEST = 1.5;
 /** Gems for each upgrade, on top of a full stock of the goods themselves. */

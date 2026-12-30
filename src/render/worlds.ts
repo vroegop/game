@@ -16,6 +16,7 @@ import { GateView } from './home/gateView';
 import { GhostView } from './home/ghostView';
 import { HousePlanView } from './home/housePlanView';
 import { GroundView } from './home/groundView';
+import { WindView } from './home/windView';
 import { WindowsView } from './home/windowsView';
 import { GuideView } from './home/guideView';
 import { HelpersView } from './home/helpersView';
@@ -23,6 +24,7 @@ import { HeroView } from './home/heroView';
 import { HOME_FOV, HOME_SHADOW, HOME_YAW, HomeCamera } from './home/homeCamera';
 import { KitchenView } from './home/kitchenView';
 import { LooseView } from './home/looseView';
+import { MiniMapView } from './home/miniMapView';
 import { NewsView } from './home/newsView';
 import { OverviewView } from './home/overviewView';
 import { PiecesView } from './home/piecesView';
@@ -106,6 +108,8 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
         new GuideView(stage),
         new NewsView(stage),
         new OverviewView(stage),
+        new MiniMapView(stage),
+        new WindView(stage),
       ],
       steer() {
         const { x, y, amount } = controls.stick;

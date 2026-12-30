@@ -73,7 +73,7 @@ export const REPAIRS = {
       { label: 'Hoist the sails', move: 'use', blows: 1 },
     ],
     title: 'The ship stands proud again',
-    gift: 'You learned to set a sail: your boat is faster',
+    gift: 'You learned how strong ships are built: storms damage your boat half as often',
   },
 } as const satisfies Record<LandmarkId, RepairInfo>;
 export const repairInfo = (id: LandmarkId): RepairInfo => REPAIRS[id];
@@ -88,8 +88,8 @@ export const GIFTS = {
   growth: 2,
   /** Ore from the mine, every morning. */
   ore: { ore: 4, iron: 3 } as Goods,
-  /** Speed of the boat with what the ship taught. */
-  sail: 1.3,
+  /** How likely storms damage a boat with what the ship taught, compared to before. */
+  hull: 0.5,
 } as const;
 /** The hero works on a landmark from this close to its edge. */
 export const REPAIR_REACH = 2.4;
