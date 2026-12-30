@@ -45,7 +45,7 @@ export interface GameEvents {
   questDone: { quest: Quest; pinned: boolean };
   /** Another quest is pinned now. */
   questNext: undefined;
-  /** The first day is over: from now on the player chooses. */
+  /** The first copper tool is made: from now on the player chooses. */
   questsOpened: undefined;
   /** The first steps ever: the coach mark can go. */
   walked: undefined;

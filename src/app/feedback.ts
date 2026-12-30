@@ -14,6 +14,7 @@ import {
   regionInfo,
   SKILLS,
   TIERS,
+  UNLOCKS,
   unlocksOf,
   fishInfo,
   gearGives,
@@ -136,6 +137,12 @@ export function skillPicture(skill: SkillId): PictureId {
 export const percent = (part: number) => `${Math.round(part * 100)}%`;
 export const looseName = (what: LooseId) => (what === 'seed' ? 'Seed' : GOODS[what].name);
 
+/** The new tool, the choice of quests and the level of the smith go first. */
+const SKILLS_AFTER_MS = 7500;
+
+/** Until the first copper tool, messages that can wait stay away from the next step. */
+const isLearning = () => useGame.getState().game.player.quests.learning;
+
 /** Events of the simulation in; sound, vibration and messages out. */
 export function connectFeedback(events: Emitter<GameEvents>): void {
   for (const type of Object.keys(CUES) as (keyof GameEvents)[]) {
@@ -184,6 +191,8 @@ function connectHome(events: Emitter<GameEvents>): void {
   events.on('hint', ({ id, tier }) => say(...HINTS[id](tier)));
   events.on('levelUp', ({ skill, level, before }) => {
     const { trip } = useGame.getState().game;
+    // Smithing opens what the next quest is about, and the rest is told after the first copper tool.
+    if (isLearning() && skill !== 'smithing') return;
     const title = `${SKILLS[skill].name} level ${level}`;
     const opens = unlocksOf(skill).filter((unlock) => unlock.level > before && unlock.level <= level);
     const [first] = opens;
@@ -270,7 +279,8 @@ function connectHome(events: Emitter<GameEvents>): void {
     say('Build a chest here too', 'A helper needs one nearby to put things in', { picture: 'chest' }),
   );
   events.on('regionEntered', ({ region, isNew }) => {
-    say(REGIONS[region].name, isNew ? 'A new part of your map' : '', { picture: 'map' });
+    if (isLearning()) note('map', REGIONS[region].name);
+    else say(REGIONS[region].name, isNew ? 'A new part of your map' : '', { picture: 'map' });
     if (isNew) audio.play('perfect');
   });
   events.on('landmarkFound', ({ id, found }) => {
@@ -328,6 +338,12 @@ function connectHome(events: Emitter<GameEvents>): void {
   events.on('questsOpened', () => {
     useGame.setState({ questNews: true });
     cheer('house', 'Now you choose', 'Tap your quest to see all the others');
+    const { player } = useGame.getState().game;
+    const opened = UNLOCKS.filter((unlock) => unlock.type === 'piece' && player.meets(unlock)).length;
+    if (!opened) return;
+    const tell = () =>
+      say('Your skills grew', `They opened ${opened} things to build`, { picture: 'hammer' });
+    window.setTimeout(tell, SKILLS_AFTER_MS);
   });
   events.on('tired', ({ stage }) => {
     const { home, player } = useGame.getState().game;
@@ -356,7 +372,8 @@ function connectHome(events: Emitter<GameEvents>): void {
         (abroad ? 'The sea left something on the beach.' : 'The river left something on its banks.'),
       day > 1 && !comfort && 'Furniture in your house makes your days longer.',
     ].filter(Boolean);
-    cheer('bed', `Day ${day}`, news.slice(0, 2).join(' ') || 'You feel fresh again');
+    // The quest says enough in the first mornings.
+    cheer('bed', `Day ${day}`, (isLearning() ? [] : news).slice(0, 2).join(' ') || 'You feel fresh again');
   });
   events.on('helperIdle', ({ helper, why }) => {
     const [text, picture] = IDLE[why];

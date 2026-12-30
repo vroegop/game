@@ -351,7 +351,18 @@ test('repairs a ruin with the button and what is in the chest', async ({ page })
 test('keeps messages off the buttons on a narrow phone', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await start(page, ({ player }) => {
-    player.quests.done = ['flint', 'tree', 'pick', 'stone', 'chest', 'room', 'bed', 'sleep'];
+    player.quests.done = [
+      'flint',
+      'tree',
+      'pick',
+      'stone',
+      'chest',
+      'room',
+      'bed',
+      'sleep',
+      'smelt',
+      'forge',
+    ];
     player.stock = { ...player.stock, gems: 5 };
   });
   await ask(page, (g) => g.events.emit('regionEntered', { region: 'meadows', isNew: true }));
