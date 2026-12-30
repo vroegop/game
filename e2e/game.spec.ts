@@ -407,10 +407,13 @@ test('repairs a ruin with the button and what is in the chest', async ({ page })
     hero.place({ x: edge.x + 0.8, z: edge.z });
   });
   await expect(page.getByRole('button', { name: /^Current quest: Make the red mill turn/ })).toBeVisible();
+  await expect(page.locator('.reward-sign')).toContainText('One more meal every day');
   await page.getByRole('button', { name: 'Release the brake' }).tap({ force: true, timeout: 30_000 });
   await expect(page.getByText('The mill turns again')).toBeVisible({ timeout: 20_000 });
   expect(await ask(page, (g) => g.home.repairs.isDone('mill'))).toBe(true);
   expect(await ask(page, (g) => g.player.stock.count('wood'))).toBe(7);
+  await page.locator('.map-button').tap({ force: true });
+  await expect(page.locator('.gift--has')).toContainText('One more meal every day');
 });
 
 test('keeps messages off the buttons on a narrow phone', async ({ page }) => {

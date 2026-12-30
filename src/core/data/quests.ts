@@ -1,5 +1,6 @@
 import type { FolkId } from './folk';
 import type { LandmarkId } from './regions';
+import { REPAIRS } from './repairs';
 
 /** Things the player does that quests count. They count from the start, also when no quest asks for them yet. */
 export type DeedId =
@@ -465,7 +466,7 @@ export const QUESTS = {
     deed: 'mend:lighthouse',
     of: 4,
     gems: 10,
-    gives: 'A clearer map',
+    gives: REPAIRS.lighthouse.gives,
   },
   mendMill: {
     group: 'mend',
@@ -476,7 +477,7 @@ export const QUESTS = {
     deed: 'mend:mill',
     of: 4,
     gems: 10,
-    gives: 'A meal more a day',
+    gives: REPAIRS.mill.gives,
   },
   mendOak: {
     group: 'mend',
@@ -488,7 +489,7 @@ export const QUESTS = {
     deed: 'mend:oak',
     of: 4,
     gems: 10,
-    gives: 'Trees grow faster',
+    gives: REPAIRS.oak.gives,
   },
   mendMine: {
     group: 'mend',
@@ -500,7 +501,7 @@ export const QUESTS = {
     deed: 'mend:mine',
     of: 4,
     gems: 10,
-    gives: 'Ore every morning',
+    gives: REPAIRS.mine.gives,
   },
   mendWreck: {
     group: 'mend',
@@ -512,7 +513,7 @@ export const QUESTS = {
     deed: 'mend:wreck',
     of: 4,
     gems: 10,
-    gives: 'A faster boat',
+    gives: REPAIRS.wreck.gives,
   },
   restored: {
     group: 'mend',

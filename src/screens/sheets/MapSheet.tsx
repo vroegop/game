@@ -10,7 +10,9 @@ import {
   OUTER_IDS,
   questInfo,
   REGIONS,
+  REPAIRS,
   TRADER,
+  type LandmarkId,
 } from '../../core/data';
 import type { Explorer } from '../../core/home/explore';
 import { placeOf } from '../../core/home/guide';
@@ -221,7 +223,43 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
               ? `${repairs.done} of ${LANDMARK_IDS.length} landmarks repaired. A hammer marks a ruin.`
               : 'You brought every landmark back to life.'}
       </p>
+      <h3 className="rest__title">What landmarks give you</h3>
+      <ul className="gifts">
+        {LANDMARK_IDS.filter((id) => found.includes(id)).map((id) => (
+          <Gift key={id} id={id} />
+        ))}
+        {found.length < LANDMARK_IDS.length && (
+          <li className="gift">
+            <b className="gift__unknown">?</b>
+            <span>
+              <b>{LANDMARK_IDS.length - found.length} still to find</b>
+              <small>Every one of them has a reward</small>
+            </span>
+          </li>
+        )}
+      </ul>
     </Sheet>
+  );
+}
+
+/** A landmark with its reward, and how far the repair is. */
+function Gift({ id }: { id: LandmarkId }) {
+  const { repairs } = useGame((s) => s.game.home);
+  const step = useLive(() => repairs.stepOf(id));
+  const { steps, gives } = REPAIRS[id];
+  const isDone = step >= steps.length;
+  return (
+    <li
+      className={`gift ${isDone ? 'gift--has' : ''}`}
+      aria-label={`${LANDMARKS[id].name}, ${isDone ? 'repaired' : 'a ruin'}: ${gives}`}
+    >
+      <Picture id={id} />
+      <span>
+        <b>{LANDMARKS[id].name}</b>
+        <small>{gives}</small>
+      </span>
+      {isDone ? <Icon name="check" /> : <i>{step ? `${step} of ${steps.length}` : 'Repair'}</i>}
+    </li>
   );
 }
 

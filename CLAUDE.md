@@ -56,7 +56,7 @@ new things that repeat the flag that fits.
   Rarity decides how hard it is, how much food it gives and where it is likely. `isle`, `when` and `bait` narrow it down.
 - **A bait:** `BAITS` in `core/data/fishing.ts` with the good that it uses up, and fish that like it.
 - **A legend:** a fish with the rarity `legend`, a piece with `caught` in `building.ts`, and one more in the quest `legends`.
-- **A landmark:** `core/data/regions.ts`, its repair and gift in `core/data/repairs.ts`, a quest with `found:` and `mend:`
+- **A landmark:** `core/data/regions.ts`, its repair and reward in `core/data/repairs.ts`, a quest with `found:` and `mend:`
   deeds, and how it looks after every step in `render/craft/ruins.ts`.
 - **A helper to find:** `core/data/helpers.ts` with a camp and what they say, a quest, and how they look in
   `render/home/helpersView.ts`.
@@ -184,6 +184,8 @@ overshoots a little and settles fast.
 | The forest ends in a picture around the camera          | Rows of pines, mist and sky are one draw call (`HorizonView`), and the fog has the color of the mist, so nobody sees where the trees stop.                                          |
 | Foes that climb up cannot be interrupted                | A shockwave could leave one half in the ground, and the wave never ended.                                                                                                           |
 | One goal for a whole isle: its Great Fire               | Randy felt the game end after the first buildings. Six steps change one big thing in the middle of the isle, and every metal and most skills have a part in it.                     |
+| A ruin shows its reward before the work                 | Randy could not tell that landmarks give anything. The sign, message, quest and list under the map read `gives`.                                                                    |
+| The lighthouse also makes days longer                   | A clearer map is worth nothing once the isle is explored, and every reward should last.                                                                                             |
 | Neighbours come because of the fire                     | Each step shows new smoke somewhere, so rebuilding leads to exploring, then to a home, and back to the fire.                                                                        |
 | Neighbours wish for different homes                     | Stone walls or a place by the water make every house another small puzzle, and use pieces that skills opened.                                                                       |
 | Neighbours change nothing in the world                  | Randy's rule for helpers. They walk, work and sit by the fire, and bring something each morning.                                                                                    |
