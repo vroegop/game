@@ -174,6 +174,13 @@ function connectHome(events: Emitter<GameEvents>): void {
       picture: good,
     });
   });
+  events.on('autoWorkSet', ({ on }) =>
+    say(
+      on ? 'Automatic work on' : 'Automatic work off',
+      on ? 'You chop and mine when you stand still' : 'Tap a tree or rock to work on it',
+      { picture: 'axe2' },
+    ),
+  );
   events.on('hint', ({ id, tier }) => say(...HINTS[id](tier)));
   events.on('levelUp', ({ skill, level, before }) => {
     const { trip } = useGame.getState().game;
@@ -362,6 +369,7 @@ function connectHome(events: Emitter<GameEvents>): void {
   events.on('gateOpened', () =>
     say('The gate is open', 'Your island stays safe while you fight', { picture: 'gate' }),
   );
+  events.on('furnaceOpened', () => useGame.getState().openSheet('furnace'));
   events.on('anvilOpened', () => useGame.getState().openSheet('anvil'));
   events.on('gateEntered', () => useGame.getState().dispatchScreen({ type: 'go', to: 'wild' }));
 }

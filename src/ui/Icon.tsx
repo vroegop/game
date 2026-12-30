@@ -102,6 +102,15 @@ const icons = {
       />
     </>
   ),
+  axe: (
+    <>
+      <path d="M5.500 21 14.500 3.500" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+      <path
+        d="M14.800 5.200c2.600.6 4.600.2 6.700-1.700 1.700 4.700.3 9.800-4.200 12.700-.3-2.800-1.700-4.400-4.700-5.900z"
+        fill="currentColor"
+      />
+    </>
+  ),
   bag: (
     <>
       <path

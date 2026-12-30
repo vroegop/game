@@ -7,7 +7,8 @@ import { initialScreen, screenReducer, type ScreenAction, type ScreenState } fro
 import { clearBanner } from './messages';
 import { screenDefs, type ScreenId } from './screens';
 
-export type SheetId = 'menu' | 'quests' | 'map' | 'anvil' | 'kitchen' | 'helpers' | 'talk' | 'rest' | 'away';
+export type SheetId =
+  'menu' | 'quests' | 'map' | 'anvil' | 'furnace' | 'kitchen' | 'helpers' | 'talk' | 'rest' | 'away';
 
 interface GameStore {
   /** The simulation. Read it in the interface with `useLive`. */

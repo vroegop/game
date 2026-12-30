@@ -1,5 +1,6 @@
 import { type RefObject, useEffect } from 'react';
 import { controls } from '../app/controls';
+import { GestureRecognizer } from '../core/input/gestures';
 import { Pinch } from '../core/input/pinch';
 import { Stick, type StickKey } from '../core/input/stick';
 
@@ -33,6 +34,7 @@ export function useStick(
   picture: RefObject<HTMLElement | null>,
   enabled: boolean,
   zoom?: Zoom,
+  onTap?: (x: number, y: number) => void,
 ): void {
   useEffect(() => {
     const element = zone.current;
@@ -42,6 +44,14 @@ export function useStick(
     const off = new AbortController();
     const { signal } = off;
     let finger: number | null = null;
+    /** Tells a tap from a thumb that walks. */
+    const taps = new GestureRecognizer((g) => g.type === 'tap' && onTap?.(g.x, g.y));
+    const sample = (e: PointerEvent) => ({
+      id: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      time: e.timeStamp / 1000,
+    });
 
     const show = () => {
       stick.read(controls.stick);
@@ -70,6 +80,7 @@ export function useStick(
         if (finger !== null) return;
         finger = e.pointerId;
         stick.down(e.clientX, e.clientY);
+        taps.down(sample(e));
         show();
       },
       { signal },
@@ -81,16 +92,35 @@ export function useStick(
         controls.zoom = pinch.zoom;
         if (pinch.zoom !== null) {
           zoom?.set(pinch.isOut);
-          if (finger !== null) letGo();
+          if (finger !== null) {
+            taps.cancel(finger);
+            letGo();
+          }
         }
         if (e.pointerId !== finger) return;
         stick.move(e.clientX, e.clientY);
+        taps.move(sample(e));
         show();
       },
       { signal },
     );
-    element.addEventListener('pointerup', release, { signal });
-    element.addEventListener('pointercancel', release, { signal });
+    element.addEventListener(
+      'pointerup',
+      (e) => {
+        release(e);
+        taps.tick(e.timeStamp / 1000);
+        taps.up(sample(e));
+      },
+      { signal },
+    );
+    element.addEventListener(
+      'pointercancel',
+      (e) => {
+        release(e);
+        taps.cancel(e.pointerId);
+      },
+      { signal },
+    );
     element.addEventListener(
       'wheel',
       (e) => {
@@ -135,5 +165,5 @@ export function useStick(
       finger = null;
       show();
     };
-  }, [zone, picture, enabled, zoom]);
+  }, [zone, picture, enabled, zoom, onTap]);
 }

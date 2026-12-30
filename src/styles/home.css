@@ -382,7 +382,8 @@
 
 /* The map and the helpers, under the day. */
 .map-button,
-.helpers-button {
+.helpers-button,
+.work-switch {
   position: absolute;
   top: calc(var(--top) + 106px);
   left: var(--side);
@@ -394,22 +395,45 @@
   animation: slide 0.4s var(--bounce);
 }
 .map-button .round,
-.helpers-button .round {
+.helpers-button .round,
+.work-switch .round {
   width: 36px;
   height: 36px;
 }
 .map-button .icon,
-.helpers-button .icon {
+.helpers-button .icon,
+.work-switch .icon {
   width: 20px;
   height: 20px;
 }
 .helpers-button {
-  top: calc(var(--top) + 152px);
+  top: calc(var(--top) + 198px);
 }
 .helpers-button .dot {
   top: 2px;
   right: 4px;
   box-shadow: 0 0 0 3px var(--ink-deep);
+}
+
+/* Gold while the hero works by themselves, and struck through while they wait. */
+.work-switch {
+  top: calc(var(--top) + 152px);
+  color: var(--gold);
+}
+.work-switch[aria-checked='false'] {
+  color: var(--cream);
+}
+.work-switch[aria-checked='false'] .icon {
+  opacity: 0.55;
+}
+.work-switch[aria-checked='false'] .round::after {
+  content: '';
+  position: absolute;
+  width: 26px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--cream);
+  rotate: 45deg;
 }
 
 /* Above the button to build, where the thumb is. */

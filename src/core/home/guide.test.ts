@@ -64,6 +64,8 @@ describe('the way to copper', () => {
     expect(at({ x: 3, z: 3 }).step).toEqual({ do: 'bring', to: 'furnace' });
     const { home, at: later } = start({ ore: 6, wood: 3 }, ['furnace']);
     expect(later(FAR)).toMatchObject({ step: { do: 'bring', to: 'furnace' }, landmark: { type: 'piece' } });
+    home.pieces.furnaces[0]!.furnace.makes = 'iron';
+    expect(later(FAR).step).toEqual({ do: 'choose', bar: 'bar' });
     home.pieces.furnaces[0]!.furnace.queue.push('ore', 'ore', 'ore');
     expect(later(FAR).step).toEqual({ do: 'wait' });
   });

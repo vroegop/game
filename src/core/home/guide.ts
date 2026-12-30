@@ -38,6 +38,7 @@ import { FIELD } from './builder';
 import type { HomeSim, Site } from './home';
 import { distance, type Vec2 } from '../math';
 import { stateOf } from '../rules/houses';
+import { mustChoose } from '../rules/furnace';
 import { inRoom } from '../rules/grid';
 import { HOME_RIVER } from './island';
 import { LANDMARK_SPOTS } from './layout';
@@ -70,6 +71,8 @@ export type Step =
   /** The player has what it takes, but nothing can be built where they are. */
   | { do: 'goHome' }
   | { do: 'bring'; to: 'furnace' | 'house' | 'gate' | 'dock' }
+  /** The furnace makes something else, or does not know what to make. */
+  | { do: 'choose'; bar: BarId }
   | { do: 'wait' }
   | { do: 'forge' };
 
@@ -390,12 +393,15 @@ export class Guide {
       this.step = { do: 'wait' };
       return { type: 'piece', piece };
     }
-    const { needs } = SMELT[SMELT_ORDER.find((ore) => SMELT[ore].gives === bar)!];
+    const wanted = SMELT_ORDER.find((ore) => SMELT[ore].gives === bar)!;
+    const { needs } = SMELT[wanted];
     const loads = entries(needs).map(([good, n]) => Math.floor(stock.limit(good) / n));
     const load = Math.min(bars - coming, ...loads);
     const all = Object.fromEntries(entries(needs).map(([good, n]) => [good, n * load]));
     if (stock.has(all) || (stock.has(needs) && distance(piece, hero.position) < AT_FURNACE)) {
-      this.step = { do: 'bring', to: 'furnace' };
+      const { makes } = piece.furnace!;
+      const isSet = makes ? makes === wanted : !mustChoose(piece.furnace!, stock);
+      this.step = isSet ? { do: 'bring', to: 'furnace' } : { do: 'choose', bar };
       return { type: 'piece', piece };
     }
     return this.sourceOf(all);

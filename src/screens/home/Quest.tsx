@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useLive } from '../../app/live';
 import { useGame } from '../../app/store';
-import { entries, pieceInfo } from '../../core/data';
+import { entries, GOODS, pieceInfo } from '../../core/data';
 import type { Step } from '../../core/home/guide';
 import { Button } from '../../ui/Button';
 import { Cost } from '../../ui/Cost';
@@ -83,6 +83,8 @@ function Words({ step }: { step: Step }) {
       return 'Go back to your camp to build';
     case 'bring':
       return `Bring it to the ${step.to}`;
+    case 'choose':
+      return `Furnace: choose ${GOODS[step.bar].name.toLowerCase()}`;
     case 'wait':
       return 'The furnace is working';
     case 'forge':

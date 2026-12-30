@@ -2,7 +2,8 @@ import type { Vec2 } from '../core/math';
 
 /** Turns places on the page into places on the ground. */
 export interface GroundPointer {
-  under: (x: number, y: number) => Vec2;
+  /** `height` is for the top of things, in paces above the ground. */
+  under: (x: number, y: number, height?: number) => Vec2;
   /** The distance on the ground for a distance on the page. */
   drag: (dx: number, dy: number) => Vec2;
 }

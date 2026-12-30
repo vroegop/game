@@ -105,6 +105,10 @@ describe('bronze', () => {
   it('is made of two copper ore and one tin, and forged between copper and iron', () => {
     const { home, player, run } = smithy({ ore: 6, tin: 3, wood: 3 });
     home.hero.place({ x: 1, z: 2.8 });
+    run(2);
+    expect(player.stock.count('ore')).toBe(6);
+    expect(home.offer).toMatchObject({ id: 'smelt', label: 'Choose a metal' });
+    home.smelt('tin');
     run(60, () => player.stock.count('bronzebar') === 3);
     expect(player.stock.count('bronzebar')).toBe(3);
     expect([player.stock.count('ore'), player.stock.count('tin')]).toEqual([0, 0]);
@@ -115,6 +119,25 @@ describe('bronze', () => {
     expect(player.gear.pick).toBe(TIER.bronze);
     expect(player.quests.did('forge:bronze')).toBe(true);
     expect(home.nextTier('pick')).toMatchObject({ tier: TIER.iron, cost: { ironbar: 3 } });
+  });
+
+  it('leaves a new player with one metal alone, and gives waiting ore back after another choice', () => {
+    const { home, player, run, game } = smithy({ ore: 6, wood: 6 });
+    home.hero.place({ x: 1, z: 2.8 });
+    run(3);
+    expect(player.stock.count('ore')).toBe(0);
+    expect(home.offer?.id).not.toBe('smelt');
+    player.stock.pick('tin');
+    run(0.1);
+    expect(home.offer).toMatchObject({ id: 'smelt', label: 'Change metal' });
+    home.sheetOpen = true;
+    home.smelt('tin');
+    run(1);
+    expect(player.stock.count('ore')).toBe(4);
+    home.sheetOpen = false;
+    run(1);
+    expect(player.stock.count('tin')).toBe(0);
+    expect(game.save().home.pieces[0]!.furnace).toMatchObject({ makes: 'tin', queue: ['ore', 'tin'] });
   });
 
   it('leaves the copper alone when there is no room for more bronze', () => {
@@ -140,5 +163,80 @@ describe('bronze', () => {
     expect(guided(TIER.flint, { bar: 3 })).toMatchObject({ piece: { id: 'anvil' } });
     expect(guided(TIER.copper, { ore: 10, wood: 10 })).toMatchObject({ plant: { kind: 'tin' } });
     expect(guided(TIER.copper, { bronzebar: 3 })).toMatchObject({ piece: { id: 'anvil' } });
+  });
+});
+
+describe('the switch for automatic work', () => {
+  /** Beside a lone tree, just after the thumb let go. */
+  function byTree(on: boolean, gear = 1) {
+    const world = start((s) => {
+      s.home.autoWork = on;
+      Object.assign(s.player.gear, { axe: gear, pick: gear });
+    });
+    const { home } = world;
+    const tree = home.plants.list.find((p): p is Target => p.type === 'tree' && !p.outer)!;
+    for (const p of home.plants.near.around(tree, 12)) if (p !== tree) home.plants.remove(p);
+    const rock = home.plants.list.find((p): p is Target => p.type === 'rock' && !p.outer)!;
+    const stop = (at: Target, away: number) => {
+      home.hero.place({ x: at.x + at.r + away, z: at.z }, -Math.PI / 2);
+      Object.assign(home.input, { amount: 0.01, heading: -Math.PI / 2 });
+      world.run(0.05);
+      home.input.amount = 0;
+    };
+    stop(tree, 1.2);
+    return { ...world, tree, rock, stop };
+  }
+
+  it('is on for a new player, and is kept', () => {
+    const { game, home } = start();
+    expect(home.autoWork).toBe(true);
+    home.setAutoWork(false);
+    expect(game.save().home.autoWork).toBe(false);
+  });
+
+  it('leaves a tree alone until the player presses the button, and then stops again', () => {
+    const { home, tree, run } = byTree(false);
+    run(4);
+    expect(home.plants.has(tree)).toBe(true);
+    expect(tree.hits).toBe(byTree(false).tree.hits);
+    expect(home.offer).toMatchObject({ id: 'work', label: 'Chop' });
+    home.accept();
+    run(10);
+    expect(home.plants.has(tree)).toBe(false);
+    expect(home.target).toBe(null);
+  });
+
+  it('works on what the player taps, also on its leaves', () => {
+    const { home, tree, run } = byTree(false);
+    home.tapAt({ x: tree.x + 9, z: tree.z }, { x: tree.x + 9, z: tree.z + 3 });
+    run(1);
+    expect(home.hero.busy).toBe(false);
+    home.tapAt({ x: tree.x - 2, z: tree.z }, { x: tree.x + 0.5, z: tree.z });
+    run(10);
+    expect(home.plants.has(tree)).toBe(false);
+  });
+
+  it('says which tool is missing after a tap, not while standing', () => {
+    const { home, rock, events, run, stop } = byTree(false, 0);
+    const hints: string[] = [];
+    events.on('hint', ({ id }) => hints.push(id));
+    stop(rock, 0.6);
+    run(2);
+    expect(hints).toEqual([]);
+    home.tapAt(rock, rock);
+    expect(hints).toEqual(['needs-pickaxe']);
+  });
+
+  it('stops at once when it is switched off, and goes on when it is switched on', () => {
+    const { home, tree, run } = byTree(true);
+    run(5, () => home.hero.busy);
+    expect(home.hero.busy).toBe(true);
+    home.setAutoWork(false);
+    expect(home.hero.busy).toBe(false);
+    run(3);
+    expect(home.plants.has(tree)).toBe(true);
+    home.setAutoWork(true);
+    run(10);
+    expect(home.plants.has(tree)).toBe(false);
   });
 });

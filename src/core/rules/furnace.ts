@@ -7,20 +7,38 @@ export interface Furnace {
   left: number;
   /** Finished bars that found no room. */
   out: GoodId[];
+  /** What the player chose to make. Without a choice it takes what there is, if that is one metal. */
+  makes?: OreId | undefined;
 }
 export const newFurnace = (): Furnace => ({ queue: [], left: 0, out: [] });
 
 /** Takes ore and wood from the stock for one more bar. Returns what it took, or null. */
 export function feedFurnace(f: Furnace, stock: Stock): OreId | null {
   if (f.queue.length >= FURNACE_QUEUE) return null;
-  const can = SMELT_ORDER.filter((o) => stock.has(SMELT[o].needs));
-  // Without this, bronze that nobody needs would eat all the copper.
-  const ore = can.find((o) => hasRoom(f, stock, SMELT[o].gives)) ?? can[0];
-  if (!ore) return null;
+  const ore = nextOre(f, stock);
+  if (!ore || ore === 'choose') return null;
   stock.pay(SMELT[ore].needs);
   if (!f.queue.length) f.left = SMELT[ore].time;
   f.queue.push(ore);
   return ore;
+}
+
+/** What goes in next. With several metals possible the player has to choose first. */
+function nextOre(f: Furnace, stock: Stock): OreId | 'choose' | null {
+  if (f.makes) return stock.has(SMELT[f.makes].needs) ? f.makes : null;
+  const can = SMELT_ORDER.filter((o) => stock.has(SMELT[o].needs));
+  const useful = can.filter((o) => hasRoom(f, stock, SMELT[o].gives));
+  return useful.length > 1 ? 'choose' : (useful[0] ?? can[0] ?? null);
+}
+export const mustChoose = (f: Furnace, stock: Stock) => nextOre(f, stock) === 'choose';
+
+/** From now on it makes this. Returns what comes back: the ore that was not melting yet. */
+export function chooseOre(f: Furnace, ore: OreId): OreId[] {
+  f.makes = ore;
+  // The same bars may as well stay in line.
+  const back = f.queue.slice(1).filter((o) => o !== ore);
+  f.queue = f.queue.filter((o, i) => !i || o === ore);
+  return back;
 }
 
 function hasRoom(f: Furnace, stock: Stock, bar: BarId): boolean {

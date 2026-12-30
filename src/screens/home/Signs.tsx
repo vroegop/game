@@ -3,6 +3,7 @@ import { entries, LANDMARKS, ORE_IDS, SMELT } from '../../core/data';
 import type { Helper } from '../../core/home/helpers';
 import type { Piece } from '../../core/home/pieces';
 import { distance } from '../../core/math';
+import { mustChoose } from '../../core/rules/furnace';
 import { useLive } from '../../app/live';
 import { campSign, overlay } from '../../app/overlay';
 import { useGame } from '../../app/store';
@@ -159,7 +160,10 @@ function RepairPrice() {
 /** Beside an empty furnace: what it wants to have. */
 function FurnaceNeed() {
   const ore = useLive(({ home, player: { stock } }) => {
-    if (!home.hungryFurnace) return null;
+    const furnace = home.hungryFurnace?.furnace;
+    // The button asks for a choice then.
+    if (!furnace || mustChoose(furnace, stock)) return null;
+    if (furnace.makes) return furnace.makes;
     return ORE_IDS.find((id) => stock.count(id) > 1) ?? ORE_IDS.find((id) => stock.count(id)) ?? 'ore';
   });
   return (
