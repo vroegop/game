@@ -3,6 +3,7 @@ import '@fontsource-variable/nunito/index.css';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/home.css';
+import './styles/quick.css';
 import './styles/messages.css';
 import './styles/builder.css';
 import './styles/wild.css';

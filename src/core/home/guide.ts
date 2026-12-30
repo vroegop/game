@@ -43,7 +43,6 @@ import { FIELD } from './builder';
 import type { HomeSim, Site } from './home';
 import { distance, type Vec2 } from '../math';
 import { stateOf } from '../rules/houses';
-import { mustChoose } from '../rules/furnace';
 import { inRoom } from '../rules/grid';
 import { HOME_RIVER } from './island';
 import { LANDMARK_SPOTS } from './layout';
@@ -77,8 +76,8 @@ export type Step =
   /** The player has what it takes, but nothing can be built where they are. */
   | { do: 'goHome' }
   | { do: 'bring'; to: 'furnace' | 'house' | 'gate' | 'dock' }
-  /** The furnace makes something else, or does not know what to make. */
-  | { do: 'choose'; bar: BarId }
+  /** In the menu of the furnace, which is open. */
+  | { do: 'smelt'; bar: BarId }
   | { do: 'wait' }
   | { do: 'forge' };
 
@@ -443,9 +442,8 @@ export class Guide {
     const load = Math.min(bars - coming, ...loads);
     const all = Object.fromEntries(entries(needs).map(([good, n]) => [good, n * load]));
     if (stock.has(all) || (stock.has(needs) && distance(piece, hero.position) < AT_FURNACE)) {
-      const { makes } = piece.furnace!;
-      const isSet = makes ? makes === wanted : !mustChoose(piece.furnace!, stock);
-      this.step = isSet ? { do: 'bring', to: 'furnace' } : { do: 'choose', bar };
+      const isOpen = this.home.menu?.piece === piece;
+      this.step = isOpen ? { do: 'smelt', bar } : { do: 'bring', to: 'furnace' };
       return { type: 'piece', piece };
     }
     return this.sourceOf(all);

@@ -107,8 +107,8 @@ describe('bronze', () => {
     home.hero.place({ x: 1, z: 2.8 });
     run(2);
     expect(player.stock.count('ore')).toBe(6);
-    expect(home.offer).toMatchObject({ id: 'smelt', label: 'Choose a metal' });
-    home.smelt('tin');
+    expect(home.menu).toMatchObject({ id: 'furnace' });
+    for (let i = 0; i < 3; i++) expect(home.smelt('tin')).toBe(true);
     run(60, () => player.stock.count('bronzebar') === 3);
     expect(player.stock.count('bronzebar')).toBe(3);
     expect([player.stock.count('ore'), player.stock.count('tin')]).toEqual([0, 0]);
@@ -121,31 +121,25 @@ describe('bronze', () => {
     expect(home.nextTier('pick')).toMatchObject({ tier: TIER.iron, cost: { ironbar: 3 } });
   });
 
-  it('leaves a new player with one metal alone, and gives waiting ore back after another choice', () => {
-    const { home, player, run, game } = smithy({ ore: 6, wood: 6 });
+  it('mixes metals in one queue, a bar for every tap, and takes the last one back', () => {
+    const { home, player, run, game } = smithy({ ore: 8, tin: 2, iron: 4, wood: 6 });
+    // Too far away nothing goes in.
+    home.hero.place({ x: 1, z: 6 });
+    run(0.5);
+    expect(home.menu).toBeNull();
+    expect(home.smelt('ore')).toBe(false);
     home.hero.place({ x: 1, z: 2.8 });
-    run(3);
-    expect(player.stock.count('ore')).toBe(0);
-    expect(home.offer?.id).not.toBe('smelt');
-    player.stock.pick('tin');
-    run(0.1);
-    expect(home.offer).toMatchObject({ id: 'smelt', label: 'Change metal' });
-    home.sheetOpen = true;
-    home.smelt('tin');
-    run(1);
-    expect(player.stock.count('ore')).toBe(4);
-    home.sheetOpen = false;
-    run(1);
-    expect(player.stock.count('tin')).toBe(0);
-    expect(game.save().home.pieces[0]!.furnace).toMatchObject({ makes: 'tin', queue: ['ore', 'tin'] });
-  });
-
-  it('leaves the copper alone when there is no room for more bronze', () => {
-    const { home, player, run } = smithy({ ore: 4, tin: 4, wood: 4, bronzebar: 20 });
-    home.hero.place({ x: 1, z: 2.8 });
-    run(30);
-    expect(player.stock.count('bar')).toBe(2);
-    expect(player.stock.count('tin')).toBe(4);
+    run(0.5);
+    for (const ore of ['ore', 'ore', 'tin', 'tin', 'iron', 'iron'] as const)
+      expect(home.smelt(ore)).toBe(true);
+    expect(home.smelt('ore')).toBe(false);
+    expect(['ore', 'tin', 'iron', 'wood'].map((g) => player.stock.count(g as 'ore'))).toEqual([0, 0, 0, 0]);
+    home.unsmelt();
+    expect([player.stock.count('iron'), player.stock.count('wood')]).toEqual([2, 1]);
+    const queue = ['ore', 'ore', 'tin', 'tin', 'iron'];
+    expect(game.save().home.pieces[0]!.furnace).toMatchObject({ queue });
+    run(70);
+    expect(['bar', 'bronzebar', 'ironbar'].map((g) => player.stock.count(g as 'bar'))).toEqual([2, 2, 1]);
   });
 
   it('shows the way: the pickaxe for tin first, then tin', () => {

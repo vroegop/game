@@ -639,3 +639,90 @@ test.describe('in the browser of a phone with a narrow page', () => {
     expect(696 - panel!.y).toBeLessThan(696 * 0.4);
   });
 });
+
+/** One finger that comes down, slides and lets go, as a touch screen reports it. */
+async function swipe(
+  page: Page,
+  from: [number, number],
+  to: [number, number],
+  { restMs = 0, holdMs = 0 } = {},
+): Promise<void> {
+  const touch = await page.context().newCDPSession(page);
+  const finger = (type: 'touchStart' | 'touchMove', part: number) =>
+    touch.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: [{ x: from[0] + (to[0] - from[0]) * part, y: from[1] + (to[1] - from[1]) * part, id: 0 }],
+    });
+  await finger('touchStart', 0);
+  await page.waitForTimeout(restMs);
+  for (let i = 1; i <= 8; i++) await finger('touchMove', i / 8);
+  await page.waitForTimeout(holdMs);
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await touch.detach();
+}
+
+test('fills the furnace with taps, scrolls the metals, and walks on with a drag over the menu', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 696 });
+  await start(page, ({ player, home }) => {
+    player.quests.done = ['flint', 'tree', 'pick', 'stone', 'chest', 'room', 'bed', 'sleep', 'smelt'];
+    player.stock = {
+      ...player.stock,
+      hasChest: true,
+      chest: { ore: 20, tin: 8, iron: 9, gold: 4, wood: 20 },
+    };
+    const furnace = { queue: [], left: 0, out: [] };
+    home.pieces = [{ id: 'furnace', ...snap('thing', 1, 1, 0), furnace }];
+  });
+  await ask(page, (g) => {
+    g.home.hero.place({ x: 1, z: 2.6 });
+    // Nothing melts, or a slow machine would see fewer bars in the queue.
+    g.home.pass = () => undefined;
+  });
+  const menu = page.getByRole('region', { name: 'Furnace' });
+  for (const metal of ['copper', 'bronze', 'iron']) {
+    const card = menu.getByRole('button', { name: `Add a ${metal} bar` });
+    await card.tap();
+    await card.tap();
+  }
+  const queue = () => ask(page, (g) => g.home.pieces.furnaces[0]!.furnace.queue.join(' '));
+  expect(await queue()).toBe('ore ore tin tin iron iron');
+  await menu.getByRole('button', { name: /^6 of 6 in the furnace/ }).tap();
+  expect(await queue()).toBe('ore ore tin tin iron');
+
+  const row = menu.locator('.quick__row');
+  const box = (await row.boundingBox())!;
+  const [left, right, middle] = [box.x + 30, box.x + box.width - 40, box.y + box.height / 2];
+  const place = () => ask(page, (g) => ({ ...g.home.hero.position }));
+  const ore = () => ask(page, (g) => g.player.stock.count('ore') + g.player.stock.count('iron'));
+  const ores = await ore();
+  const before = await place();
+  await swipe(page, [right, middle], [left, middle]);
+  await expect.poll(() => row.evaluate((e) => e.scrollLeft)).toBeGreaterThan(20);
+  await expect(menu).toBeVisible();
+  expect(await place()).toEqual(before);
+
+  await swipe(page, [left + 40, middle], [left + 40, middle - 70], { restMs: 700, holdMs: 700 });
+  const after = await place();
+  expect(Math.hypot(after.x - before.x, after.z - before.z)).toBeGreaterThan(1);
+  // The card under the finger was not picked, although the thumb rested on it first.
+  expect(await ore()).toBe(ores);
+  await expect(menu).toHaveCount(0);
+});
+
+test('shows what is in the chest while the hero stands there, and makes more room', async ({ page }) => {
+  await start(page, ({ player, home }) => {
+    player.stock = { ...player.stock, hasChest: true, gems: 5, chest: { wood: 20, stone: 7 } };
+    home.pieces = [{ id: 'chest', ...snap('thing', 1, 1, 0) }];
+  });
+  await ask(page, (g) => g.home.hero.place({ x: 1, z: 2.6 }));
+  const menu = page.getByRole('region', { name: 'Chest' });
+  await expect(menu.getByRole('button', { name: 'Wood, 20 of 20' })).toHaveAttribute('aria-pressed', 'true');
+  await menu.getByRole('button', { name: /^Room for 40/ }).tap();
+  await expect.poll(() => ask(page, (g) => g.player.stock.limit('wood'))).toBe(40);
+  await menu.getByRole('button', { name: 'Stone, 7 of 20' }).tap();
+  await expect(menu).toContainText('Room for 13 more');
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+});

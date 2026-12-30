@@ -8,18 +8,7 @@ import { clearBanner } from './messages';
 import { screenDefs, type ScreenId } from './screens';
 
 export type SheetId =
-  | 'menu'
-  | 'quests'
-  | 'map'
-  | 'anvil'
-  | 'furnace'
-  | 'kitchen'
-  | 'helpers'
-  | 'talk'
-  | 'rest'
-  | 'trade'
-  | 'away'
-  | 'hunt';
+  'menu' | 'quests' | 'map' | 'anvil' | 'kitchen' | 'helpers' | 'talk' | 'rest' | 'trade' | 'away' | 'hunt';
 
 interface GameStore {
   /** The simulation. Read it in the interface with `useLive`. */
@@ -85,7 +74,7 @@ export const useGame = create<GameStore>((set, get) => ({
     get().dispatchScreen({ type: 'go', to: 'home' });
   },
   openSheet: (sheet) => {
-    // An open sheet stops the hero, but the furnace burns on.
+    // An open sheet stops the hero, but a furnace burns on.
     get().game.home.sheetOpen = sheet !== null;
     // An old message would hang over the sheet.
     if (sheet) clearBanner();
@@ -98,6 +87,7 @@ export const useGame = create<GameStore>((set, get) => ({
     if (sheet) openSheet(null);
     else if (builder.moving) builder.cancel();
     else if (builder.active) builder.close();
+    else if (game.home.closeMenu()) return true;
     else if (get().overview) set({ overview: false });
     else return false;
     return true;

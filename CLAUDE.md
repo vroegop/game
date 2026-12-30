@@ -67,6 +67,9 @@ new things that repeat the flag that fits.
   `stage.on`, animate with `stage.tween`. The stage cleans both up.
 - **A screen or world:** `app/screens.ts` and `screens/ScreenLayer.tsx`. Screens that share a `world` glide between
   camera poses. A new world goes in `render/worlds.ts` and gets a wipe with loading for free.
+- **A menu for something to stand at:** `QuickMenu` in `core/home/home.ts` with an offer that has `menu`, and its cards in
+  `screens/home/StationMenu.tsx`. `ui/QuickMenu` has the touch rules: a tap picks, a swipe along the cards scrolls, and
+  every other drag walks. Use a sheet only for what needs reading or cannot be undone.
 - **A sheet:** `screens/sheets/SheetLayer.tsx`. The Android back button closes it without extra work.
 
 ## Art direction
@@ -142,7 +145,9 @@ overshoots a little and settles fast.
 | Rocks of far islands only change their kind             | Saves count rocks by number. `turns` in `regions.ts` makes gold from copper and crystal from iron, in the same places.                                                              |
 | Bronze between copper and iron                          | Randy wants copper, bronze, iron. Tin lies where iron was in the old middle (`HEART_TURNS`), so saves count the same rocks, and iron is a reason to go to the outskirts.            |
 | Copper and bronze give more, iron works faster          | Randy's rule. Yields are averages (`TOOL_YIELD`), so a small bonus shows as one piece more now and then.                                                                            |
-| The player chooses the metal, from the second one on    | Bronze and copper bars need the same ore. With one metal the furnace feeds itself, so a new player has no extra step. The furnace remembers the choice.                             |
+| Furnaces and chests open a small menu, not a sheet      | Randy wants no menu in the way of walking. It opens when the hero stands still, closes with the first step, and time of day waits meanwhile.                                        |
+| Every tap on a metal is one bar in the queue            | Randy wants to mix metals in one go. Nothing goes in by itself, also with one metal, so the furnace works the same from the first bar on.                                           |
+| A tap on the queue takes the last bar back              | A wrong tap next to a moving thumb is easily made, so it costs nothing, not even for a bar that melts already.                                                                      |
 | Automatic work can be switched off                      | Randy wants to stand still without hitting a tree. It is on by default. A tap or the button then works on one tree or rock, and nothing more, so the hero never starts alone.       |
 | Island materials come back in two ways                  | A seed grows into a tree of the island, and the sea leaves ore on the beach after a night there. That is a reason to live there.                                                    |
 | A style is a piece of its own, and replaces an old one  | The save needs no new field, and a house changes wall by wall. The roof follows most of the walls.                                                                                  |

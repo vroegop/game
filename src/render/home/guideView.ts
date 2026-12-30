@@ -117,15 +117,14 @@ export class GuideView implements View {
       const at = home.repairs.edgeOf(ruin);
       overlay.place('repair-price', stage.toScreen(at.x, 2.9, at.z));
     }
-    const hungry = home.hungryFurnace;
-    if (hungry) overlay.place('furnace-need', stage.toScreen(hungry.x, 3.1, hungry.z));
 
     const { questOpen } = useGame.getState();
     // The arrow always helps until the first copper tool. After that it shows for a while with every step.
     const above = stage.overview > SIGNS_FROM;
     const wanted = player.quests.learning || questOpen || above;
-    const busy =
-      home.isWaiting || home.fishing.phase || home.builder.active || home.sheetOpen || home.night.now;
+    // A look in the chest hides nothing.
+    const waiting = home.isWaiting && home.menu?.id !== 'chest';
+    const busy = waiting || home.fishing.phase || home.builder.active || home.sheetOpen || home.night.now;
     const free = home.playing && !busy;
     const landmark = wanted && free ? home.guide.landmark() : null;
     const working = landmark?.type === 'plant' && landmark.plant === home.target;

@@ -1,10 +1,11 @@
-import type { ButtonHTMLAttributes, PointerEvent } from 'react';
+import type { ButtonHTMLAttributes, PointerEvent, Ref } from 'react';
 import { audio, type SoundCue } from '../platform/audio';
 import { haptic } from '../platform/haptics';
 
 interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
   /** `plain` has the behaviour of a button without the looks. */
   look?: 'gold' | 'plum' | 'sand' | 'cream' | 'gem' | 'plain';
+  ref?: Ref<HTMLButtonElement>;
   /** Null for a button whose action makes its own sound. */
   cue?: SoundCue | null;
 }

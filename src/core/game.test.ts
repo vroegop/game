@@ -226,17 +226,14 @@ describe('gathering', () => {
     });
     const grown = count('storageGrown');
     home.hero.place({ x: 1, z: 2.5 });
-    give({ wood: 12 });
-    run(0.5);
-    expect(home.offer).toBeNull();
     give({ wood: 20, stone: 20 });
     run(0.5);
-    expect(home.offer).toMatchObject({ id: 'store', label: 'Wood: room for 40', gems: 5, ready: true });
-    home.accept();
+    expect(home.menu).toMatchObject({ id: 'chest' });
+    expect(home.expand('wood')).toBe(true);
     expect(grown).toEqual([{ good: 'wood', limit: 40 }]);
     expect(game.player.stock.count('wood')).toBe(0);
     // Stone is full too, but there are no gems left.
-    expect(home.offer).toMatchObject({ label: 'Stone: room for 40', ready: false });
+    expect(home.expand('stone')).toBe(false);
   });
 
   it('fells own trees only on request', () => {
@@ -521,6 +518,8 @@ describe('quests', () => {
     const done = count('questDone');
     give({ ore: 6, wood: 3 });
     home.hero.place({ x: 1, z: 2.5 });
+    run(0.5);
+    for (let i = 0; i < 3; i++) home.smelt('ore');
     run(30);
     expect(done).toMatchObject([{ pinned: false, quest: { id: 'smelt' } }]);
     expect(game.player.stock.gems).toBe(3);
@@ -693,9 +692,11 @@ describe('stations', () => {
     give({ ore: 6, wood: 3 });
     home.hero.place({ x: 1, z: 2.5 });
     run(3);
-    expect(game.player.stock.count('ore')).toBe(0);
-    expect(home.offer).toMatchObject({ id: 'rush', gems: 3 });
-    home.accept();
+    // Nothing goes in by itself.
+    expect(game.player.stock.count('ore')).toBe(6);
+    for (let i = 0; i < 3; i++) home.smelt('ore');
+    expect(home.rushPrice).toBe(3);
+    home.rushFurnace();
     expect(game.player.stock.count('bar')).toBe(3);
     expect(game.player.stock.gems).toBe(2);
 
@@ -707,6 +708,43 @@ describe('stations', () => {
     run(5);
     expect(game.player.gear.pick).toBe(2);
     expect(home.nextTier('pick')?.tier).toBe(3);
+  });
+
+  it('open a menu for whoever stands still, and walking on closes it', () => {
+    const { home, run } = start((s) => {
+      withTools(s);
+      s.player.stock.hasChest = true;
+      s.home.pieces = [
+        { id: 'furnace', ...snap('thing', 1, 1, 0), furnace: { queue: [], left: 0, out: [] } },
+        { id: 'chest', ...snap('thing', -3, 1, 0) },
+      ];
+    });
+    home.hero.place({ x: 1, z: 2.5 });
+    run(0.5);
+    expect(home.menu).toMatchObject({ id: 'furnace', piece: { id: 'furnace' } });
+    // Walking past does not open one, however slow.
+    home.input.heading = Math.PI / 2;
+    home.input.amount = 0.3;
+    run(0.1);
+    expect(home.menu).toBeNull();
+    home.input.amount = 0;
+    run(0.2);
+    expect(home.menu).toMatchObject({ id: 'furnace' });
+    // The back button puts it away until the next step.
+    expect(home.closeMenu()).toBe(true);
+    expect(home.closeMenu()).toBe(false);
+    run(1);
+    expect(home.menu).toBeNull();
+    home.hero.place({ x: -3, z: 2.6 });
+    home.input.amount = 0.1;
+    run(0.05);
+    home.input.amount = 0;
+    run(0.2);
+    expect(home.menu).toMatchObject({ id: 'chest' });
+    // Looking costs no time of the day.
+    const { left } = home.player.energy;
+    run(5);
+    expect(home.player.energy.left).toBe(left);
   });
 
   it('repairs the gate from the stock, and the gate leads to the Wildlands and back', () => {

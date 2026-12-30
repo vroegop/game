@@ -16,6 +16,11 @@ export const controls = {
   look: { x: 0, y: 0 },
   /** How far out two fingers hold the camera, 0 to 1. Null without them: then the store decides. */
   zoom: null as number | null,
+  /**
+   * Set by the thumb stick. Something that lies over it gives it a finger that turned out to walk, with the
+   * point where the finger came down.
+   */
+  walkWith: null as ((e: PointerEvent, from: { x: number; y: number }) => void) | null,
   /** Set by the home world, for build mode. */
   ground: null as GroundPointer | null,
 };
