@@ -1,6 +1,7 @@
 import { XP, type Gear, type GoalId, type SkillId } from './data';
 import type { Emitter } from './events';
 import type { GameEvents } from './gameEvents';
+import { Energy, newEnergy, type EnergyState } from './rules/energy';
 import { Goals, type GoalState } from './rules/goals';
 import { levelOf, levelsGained, maxHearts, noXp, strikePower, workSpeed, type Xp } from './rules/skills';
 import { Stock, type StockState } from './rules/stock';
@@ -12,8 +13,7 @@ export interface PlayerState {
   xp: Xp;
   /** Highest wave beaten in the Wildlands. */
   best: number;
-  /** Seconds played, which is also the time of day. */
-  clock: number;
+  energy: EnergyState;
   goals: GoalState;
 }
 export const newPlayer = (): PlayerState => ({
@@ -21,7 +21,7 @@ export const newPlayer = (): PlayerState => ({
   gear: { axe: 0, pick: 0, sword: 0, armor: 0 },
   xp: noXp(),
   best: 0,
-  clock: 0,
+  energy: newEnergy(),
   goals: { index: 0, count: 0, early: {} },
 });
 
@@ -31,7 +31,7 @@ export class Player {
   readonly gear: Gear;
   readonly xp: Xp;
   readonly goals: Goals;
-  clock: number;
+  readonly energy: Energy;
   private readonly events: Emitter<GameEvents>;
   private readonly timers: Timers;
   private goalClosing = false;
@@ -43,7 +43,7 @@ export class Player {
     this.gear = { ...state.gear };
     this.xp = { ...state.xp };
     this.goals = new Goals(state.goals, state.best);
-    this.clock = state.clock;
+    this.energy = new Energy(state.energy);
     this.stock.onChange = () => events.emit('changed', undefined);
     // A goal that was finished in the last moment before closing the game.
     this.checkGoal();
@@ -55,7 +55,7 @@ export class Player {
       gear: { ...this.gear },
       xp: { ...this.xp },
       best: this.goals.best,
-      clock: this.clock,
+      energy: this.energy.save(),
       goals: this.goals.save(),
     };
   }
@@ -74,7 +74,7 @@ export class Player {
     return levelsGained(this.xp);
   }
   speed(skill: SkillId): number {
-    return workSpeed(this.xp[skill]);
+    return workSpeed(this.xp[skill]) * this.energy.pace;
   }
 
   gain(skill: SkillId, amount: number): void {

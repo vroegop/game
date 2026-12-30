@@ -10,6 +10,7 @@ import { Bag } from './Bag';
 import { BuilderPanel } from './BuilderPanel';
 import { Dock } from './Dock';
 import { Quest } from './Quest';
+import { Sun } from './Sun';
 import { Signs } from './Signs';
 
 /** The camera first swoops down to the hero. */
@@ -19,7 +20,8 @@ export function HomeScreen() {
   const building = useLive((g) => g.home.builder.active);
   const hasGems = useLive((g) => g.player.stock.gems > 0);
   const sheet = useGame((s) => s.sheet);
-  const busy = building || sheet !== null;
+  const resting = useLive((g) => g.home.night.now !== null);
+  const busy = building || resting || sheet !== null;
   useWelcome();
   return (
     <>
@@ -28,6 +30,7 @@ export function HomeScreen() {
       <Signs hidden={busy} />
       <div className={`home ${busy ? 'home--away' : ''}`} inert={busy}>
         <Quest />
+        <Sun />
         <Bag />
         <Feed low={hasGems} />
         <Dock />

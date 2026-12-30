@@ -154,7 +154,7 @@ describe('game save', () => {
         goals: { index, count: 0, early: {} },
       },
     });
-    const latest = (data: unknown) => parseSave(migrations[4]!(migrations[3]!(data)));
+    const latest = (data: unknown) => parseSave(migrations[5]!(migrations[4]!(migrations[3]!(data))));
     const goalOf = (data: unknown) => new Goals(latest(data).player.goals);
     const fresh = latest(old(0, {}));
     expect(fresh.player.stock.pack).toEqual({ wood: 3 });
@@ -165,7 +165,7 @@ describe('game save', () => {
     const goals = goalOf(old(9, { axe: 1, pick: 1 }, true));
     expect(goals.current.id).toBe('room');
     // Gate, wave 2, helper, furnace and anvil.
-    const done = [7, 8, 9, 10, 12].map((before) => {
+    const done = [8, 9, 10, 11, 13].map((before) => {
       goals.index = before - 1;
       goals.next();
       return goals.done;

@@ -130,6 +130,19 @@ export const looks = {
     sea: '#ffffff',
     glow: 0.3,
   },
+  dawn: {
+    sky: '#f7d3b0',
+    sun: '#ffd9a0',
+    sunPower: 2.6,
+    angle: [-0.62, 0.8, -0.35],
+    up: '#ffe6d8',
+    down: '#9a7f66',
+    fill: 1.5,
+    rim: '#ffd0a8',
+    rimPower: 0.6,
+    sea: '#ffeede',
+    glow: 0.4,
+  },
   dusk: {
     sky: '#f2a987',
     sun: '#ffb070',
@@ -171,13 +184,14 @@ export const looks = {
   },
 } as const satisfies Record<string, Look>;
 export type LookId = keyof typeof looks;
-/** Part of the day (0 to 1) and its look. Night is the shortest part. */
+/** Part of the day (0 to 1) and its look. */
 export const HOURS: readonly (readonly [number, LookId])[] = [
-  [0, 'day'],
+  [0, 'dawn'],
+  [0.09, 'day'],
   [0.42, 'day'],
   [0.56, 'dusk'],
   [0.66, 'dusk'],
   [0.76, 'night'],
   [0.9, 'night'],
-  [1, 'day'],
+  [1, 'dawn'],
 ];

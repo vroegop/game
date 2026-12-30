@@ -42,6 +42,23 @@ const icons = {
       />
     </>
   ),
+  sun: (
+    <>
+      <circle cx="12" cy="12" r="5.200" fill="currentColor" />
+      <path
+        d="M12 1.800v2.400M12 19.800v2.400M1.800 12h2.400M19.800 12h2.400M4.800 4.800l1.700 1.700M17.500 17.500l1.700 1.700M4.800 19.200l1.700-1.700M17.500 6.500l1.700-1.700"
+        stroke="currentColor"
+        strokeWidth="2.600"
+        strokeLinecap="round"
+      />
+    </>
+  ),
+  moon: (
+    <path
+      d="M9.500 2.800a7.800 7.800 0 0 0 11.700 11.300A9.600 9.600 0 1 1 9.500 2.800z"
+      fill="currentColor"
+    />
+  ),
   arrow: (
     <>
       <path d="M4 4.500 21 12 4 19.500 8 12z" fill="currentColor" />

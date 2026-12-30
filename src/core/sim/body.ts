@@ -15,13 +15,17 @@ export const MOVES = {
   pickUp: { clip: 'pickUp', from: 0, to: 1.3, impact: 0.5 },
   hurt: { clip: 'hit', from: 0, to: 0.67, impact: 0.1 },
   cheer: { clip: 'cheer', from: 0, to: 1.67, impact: 0.5 },
+  lieDown: { clip: 'lieDown', from: 0, to: 3, impact: 2 },
+  getUp: { clip: 'getUp', from: 0, to: 2.33, impact: 1 },
+  sitDown: { clip: 'sitDown', from: 0, to: 1, impact: 0.8 },
+  sitUp: { clip: 'sitUp', from: 0, to: 1.13, impact: 0.8 },
   wave: { clip: 'wave', from: 0, to: 2.13, impact: 0.5 },
   use: { clip: 'interact', from: 0, to: 1.3, impact: 0.5 },
   rise: { clip: 'skeletonRise', from: 0, to: 3.57, impact: 3 },
   fall: { clip: 'skeletonFall', from: 0, to: 2, impact: 1.9 },
 } as const;
 export type MoveId = keyof typeof MOVES;
-export type Gait = 'idle' | 'walk' | 'run' | 'skeletonIdle' | 'skeletonWalk';
+export type Gait = 'lie' | 'sit' | 'idle' | 'walk' | 'run' | 'skeletonIdle' | 'skeletonWalk';
 
 /** One move in progress. The renderer starts its clip when it sees a new object here. */
 export interface Action {
@@ -53,6 +57,8 @@ export class Body {
   heading: number;
   yaw: number;
   gait: Gait = 'idle';
+  /** Height above the ground, such as on a bed. */
+  lift = 0;
   /** Playback speed of the gait. */
   pace = 1;
   private current: RunningAction | null = null;

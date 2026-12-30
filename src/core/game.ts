@@ -47,7 +47,6 @@ export class Game {
   }
 
   step(dt: number): void {
-    this.player.clock += dt;
     this.timers.step(dt);
     if (!this.trip) return this.home.step(dt);
     // The furnace at home burns on, also in slow motion.

@@ -57,6 +57,14 @@ export interface GameEvents {
   barStored: { furnace: Piece; bar: GoodId };
   gemsSpent: { at: Vec2; n: number };
 
+  // Energy
+  /** The player got a step more tired. The last step is exhausted. */
+  tired: { stage: number };
+  fellAsleep: undefined;
+  satDown: undefined;
+  /** A new day. `brought` is the wood from helpers since the last one, `washedUp` what lies on the banks. */
+  morning: { day: number; brought: number; washedUp: number; furnishings: number };
+
   // Building
   ghostMoved: undefined;
   built: { piece: Piece };

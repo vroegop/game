@@ -4,10 +4,11 @@ import { helperRate, helpersRest } from '../rules/helpers';
 import { findPath, type Ground } from '../rules/path';
 import { Body } from '../sim/body';
 import type { HomeSim } from './home';
+import { lieDown } from './night';
 import { CAMP } from './island';
 import type { Tree } from './plants';
 
-type Task = 'rest' | 'toTree' | 'gather' | 'toChest';
+type Task = 'rest' | 'toTree' | 'gather' | 'toChest' | 'toBed' | 'asleep';
 
 /** Someone who lives with the player and brings in fallen branches. */
 export class Helper {
@@ -50,6 +51,33 @@ export class Helper {
     return this.near.trees;
   }
 
+  /** Goes to bed, at once or on foot. */
+  sleep(atOnce: boolean): void {
+    const { body } = this;
+    if (this.task === 'asleep') return;
+    this.carrying = false;
+    body.stop();
+    if (!atOnce) return this.start('toBed');
+    const bed = this.home.pieces.bedOf(this.owner);
+    this.task = 'asleep';
+    if (bed) {
+      lieDown(body, bed);
+    } else body.perform('sitDown', { onDone: () => body.move('sit') });
+  }
+  wake(): void {
+    const { body, home } = this;
+    if (this.task !== 'asleep' && this.task !== 'toBed') return;
+    body.stop();
+    if (body.lift) body.place(home.freeSpot(this.bed));
+    body.lift = 0;
+    body.move('idle');
+    this.start('rest');
+    this.wait = home.rng.range(0.5, 2.5);
+  }
+  get asleep(): boolean {
+    return this.task === 'asleep';
+  }
+
   /** Says hello to the player before starting to work. */
   greet(hero: Vec2): void {
     this.body.look(hero);
@@ -62,6 +90,10 @@ export class Helper {
     const { body } = this;
     body.begin();
     this.wait -= dt;
+    const tired = this.home.helpersSleep;
+    if (tired && !body.busy && this.task !== 'toBed') this.sleep(false);
+    if (!tired && (this.task === 'asleep' || this.task === 'toBed')) this.wake();
+    if (this.task === 'asleep') return body.step(dt);
     if (!body.busy && this.wait <= 0) this.work(dt);
     else if (!body.busy) body.move('idle');
     body.step(dt);
@@ -81,7 +113,11 @@ export class Helper {
       case 'toChest':
         if (this.walk(home.pieces.nearest('chest', body.position) ?? CAMP, 1.7, dt)) this.deliver();
         return;
+      case 'toBed':
+        if (this.walk(this.bed, 1.4, dt)) this.sleep(true);
+        return;
       case 'gather':
+      case 'asleep':
         return;
     }
   }

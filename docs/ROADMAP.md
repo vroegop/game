@@ -8,7 +8,7 @@ Valheim. The game design lives in its own document; this file is about building 
    storage, building with a ghost, rooms with roofs, helpers, smelting and forging up to iron, goals, day and
    night, the Wildlands with waves, boosts and a captain, time that goes on while the game is closed.
 3. **The larger game.** The changes Randy asked for, in the build order of the design document: quest list, a new
-   opening with the river (done), storage per material (done), a house of your own before one for a helper, energy and sleep, a
+   opening with the river (done), storage per material (done), a house of your own before one for a helper (done), energy and sleep (done), a
    much larger island, fishing, and a dock with ships. Before the larger island:
    - `HOME_ISLAND` in `core/home/island.ts` is one round shape. A larger island needs another outline and regions.
    - the simulation looks through all plants every step. That is fine for hundreds, and needs a grid for thousands.

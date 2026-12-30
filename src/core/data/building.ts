@@ -30,10 +30,15 @@ export const PIECES = {
   floor: { name: 'Floor', kind: 'floor', cost: { wood: 1 }, note: 'Looks good under a roof' },
   seed: { name: 'Seed', kind: 'seed', cost: {}, note: 'Grows into a tree' },
   fence: { name: 'Fence', kind: 'edge', cost: { wood: 1 }, note: 'Keeps things tidy' },
-  light: { name: 'Lantern', kind: 'thing', cost: { wood: 2, stone: 1 }, note: 'Glows at night' },
-  table: { name: 'Table', kind: 'thing', cost: { wood: 3 }, note: 'Every home needs one' },
-  barrel: { name: 'Barrel', kind: 'thing', cost: { wood: 3 }, note: 'Just for looks' },
-  banner: { name: 'Banner', kind: 'thing', cost: { wood: 2, bar: 1 }, note: 'Show who lives here' },
+  light: { name: 'Lantern', kind: 'thing', cost: { wood: 2, stone: 1 }, note: 'Glows at night. Cosy inside' },
+  table: { name: 'Table', kind: 'thing', cost: { wood: 3 }, note: 'Furniture makes your days longer' },
+  barrel: { name: 'Barrel', kind: 'thing', cost: { wood: 3 }, note: 'Furniture makes your days longer' },
+  banner: {
+    name: 'Banner',
+    kind: 'thing',
+    cost: { wood: 2, bar: 1 },
+    note: 'Furniture makes your days longer',
+  },
 } satisfies Record<string, Piece>;
 export type PieceId = keyof typeof PIECES;
 export const PIECE_IDS = Object.keys(PIECES) as PieceId[];

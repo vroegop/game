@@ -5,6 +5,7 @@ import { pops } from '../app/pops';
 import { motion } from './hooks';
 
 const FLOAT_MS = 1000;
+const SLEEP_MS = 2200;
 /** Words that appear near each other within this time step aside. */
 const CROWDED_MS = 650;
 const TOP = 110;
@@ -31,7 +32,7 @@ export function Pops() {
       word.style.left = `${Math.max(SIDE, Math.min(window.innerWidth - SIDE, x))}px`;
       word.style.top = `${Math.max(TOP, top)}px`;
       layer.current?.append(word);
-      window.setTimeout(() => word.remove(), FLOAT_MS);
+      window.setTimeout(() => word.remove(), tone === 'sleep' ? SLEEP_MS : FLOAT_MS);
     });
     const offFly = pops.on('fly', ({ x, y, picture }) => {
       const target = overlay.get('bag');

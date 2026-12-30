@@ -1,6 +1,7 @@
 import type { Helper } from '../../core/home/helpers';
 import { pops } from '../../app/pops';
 import { fallenBranch } from '../craft/goods';
+import { snore } from './snore';
 import { Figure } from '../engine/figure';
 import type { Stage, View } from '../engine/stage';
 
@@ -32,6 +33,7 @@ export class HelpersView implements View {
         shown.carrying = helper.carrying;
         shown.figure.hold('right', helper.carrying ? fallenBranch(models) : null);
       }
+      if (helper.asleep) snore(this.stage, helper.body);
       shown.figure.update();
     });
   }

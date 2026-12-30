@@ -2,7 +2,9 @@ import { CAMP, HOME_ISLAND, HOME_RIVER, onLand, SEAT } from '../../core/home/isl
 import { FORD_LENGTH } from '../../core/home/river';
 import { GATE } from '../../core/data';
 import { Rng } from '../../core/rng';
+import { inRoom, snap } from '../../core/rules/grid';
 import { flower, hearth, toadstool, Flame } from '../craft/nature';
+import type { Flock } from '../engine/flock';
 import { frame, now, random } from '../engine/frame';
 import { build, type Part } from '../engine/geometry';
 import type { Stage, View } from '../engine/stage';
@@ -26,9 +28,25 @@ export function decor(stage: Stage): View {
     }
     return list;
   };
+  const plants: { flock: Flock; spot: Spot; slot: number }[] = [];
   const scatter = (parts: readonly Part[], list: Spot[], cast = false) => {
     const flock = stage.flock(parts, { room: list.length, cast });
-    for (const spot of list) flock.add(...spot);
+    for (const spot of list) plants.push({ flock, spot, slot: flock.add(...spot) });
+  };
+  /** Nothing grows through a floor or a bed. */
+  let mown = -1;
+  const mow = () => {
+    const { pieces } = stage.game.home;
+    if (pieces.version === mown) return;
+    mown = pieces.version;
+    for (const { flock, spot, slot } of plants) {
+      const [x, , z] = spot;
+      const covered =
+        (['floor', 'thing'] as const).some((kind) => pieces.at(snap(kind, x, z, 0).key)) ||
+        pieces.rooms.some((room) => inRoom(room, { x, z }));
+      if (covered) flock.hide(slot);
+      else flock.set(slot, ...spot);
+    }
   };
   /** Along the water, where more grows. */
   const banks = (count: number, off: number, smallest: number, largest: number): Spot[] =>
@@ -77,6 +95,7 @@ export function decor(stage: Stage): View {
     update() {
       const { time } = frame;
       flame.update();
+      mow();
       boat.position.y = -0.62 + Math.sin(time * 1.2) * 0.06;
       boat.rotation.z = Math.sin(time * 0.9) * 0.03;
       if (now(9)) {

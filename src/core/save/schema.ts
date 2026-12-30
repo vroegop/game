@@ -7,7 +7,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -36,7 +36,7 @@ const player = z.object({
   gear: z.object({ axe: tier, pick: tier, sword: tier, armor: tier }),
   xp: z.record(z.enum(SKILL_IDS), amount),
   best: count,
-  clock: amount,
+  energy: z.object({ left: amount, nights: count }),
   goals: z.object({ index: count, count, early: z.record(z.string(), count) }),
 });
 
@@ -63,6 +63,7 @@ const home = z.object({
   loose: z.array(z.object({ what: z.enum([...GOOD_IDS, 'seed']), x: place, z: place })),
   helpers: count,
   logsWaiting: amount,
+  brought: count,
 });
 
 const saveSchema = z.object({ settings, player, home });
@@ -96,6 +97,10 @@ export const migrations: Migrations = {
   }),
   4: forGames((save) => {
     houseForTwo(save as unknown as SaveV4);
+    return save;
+  }),
+  5: forGames((save) => {
+    firstMorning(save as unknown as SaveV5);
     return save;
   }),
 };
@@ -179,4 +184,17 @@ function houseForTwo({ player: { goals }, home }: SaveV4): void {
   if (goals.index === 6) goals.count = home.helpers ? 1 : 0;
   // The goal of a second house comes before the furnace.
   if (goals.index >= 9) goals.index += 1;
+}
+
+/** Until version 5 the day was a clock. Everyone wakes up fresh. */
+interface SaveV5 {
+  player: { clock?: number; energy?: object; goals: { index: number; early: Record<string, number> } };
+  home: { brought?: number };
+}
+function firstMorning({ player, home }: SaveV5): void {
+  delete player.clock;
+  player.energy = { left: 600, nights: 0 };
+  home.brought = 0;
+  // Sleeping is a goal of its own, right after the bed.
+  if (player.goals.index >= 7) player.goals.index += 1;
 }
