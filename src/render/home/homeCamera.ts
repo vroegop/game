@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import { controls, type GroundPointer } from '../../app/controls';
 import { useGame } from '../../app/store';
+import { pieceInfo, roleOf } from '../../core/data';
 import { CAMP } from '../../core/home/island';
 import { distance, lerp, type Vec2 } from '../../core/math';
 import { calm, ease, frame, smooth } from '../engine/frame';
@@ -8,11 +9,14 @@ import type { Stage, View } from '../engine/stage';
 import { palette } from '../palette';
 import type { GhostView } from './ghostView';
 import type { PiecesView } from './piecesView';
+import { TITLE_FAR, titleView, type Screen, type TitleView } from './titleView';
 
 export const HOME_FOV = 25;
 /** The camera looks from the south-east, so "up" on the screen is north-west. */
 export const HOME_YAW = Math.PI / 4;
 const DUSK = 0.61;
+/** What the title screen shows. */
+const TITLE_AT = { x: CAMP.x + 1, z: CAMP.z };
 const FAR_FROM_HOME = 40;
 /** Zoomed out: higher, steeper and with a wider lens, so the ground around the hero reads like a plan. */
 const OVERVIEW = { fov: 42, tilt: 1.12, far: 100 };
@@ -43,6 +47,7 @@ export class HomeCamera implements View, GroundPointer {
   /** After Play the camera comes down slowly for a moment. */
   private swoop = 0;
   private wasTitle: boolean;
+  private readonly title: TitleView;
   /** 1 on the title screen, which always shows the evening. Then it glides to the real hour. */
   private evening: number;
 
@@ -52,9 +57,21 @@ export class HomeCamera implements View, GroundPointer {
     this.pieces = pieces;
     this.wasTitle = !stage.game.home.playing;
     this.evening = this.wasTitle ? 1 : 0;
+    this.title = titleView(TITLE_AT, this.standing());
     this.aim();
     Object.assign(this.view, this.goal);
     this.light();
+  }
+
+  /** Everything around the first campfire that the title screen could show. */
+  private standing(): Screen[] {
+    const { pieces, plants, hero } = this.stage.game.home;
+    const things: Screen[] = [{ ...hero.position, what: 'hero' }];
+    for (const { x, z, id } of pieces.list)
+      if (roleOf(id) !== 'floor' && pieceInfo(id).kind !== 'hung')
+        things.push({ x, z, what: roleOf(id) ? 'wall' : 'thing' });
+    for (const { x, z, type } of plants.list) if (type !== 'sapling') things.push({ x, z, what: type });
+    return things;
   }
 
   /** Things in the world move along with the finger. */
@@ -114,8 +131,8 @@ export class HomeCamera implements View, GroundPointer {
     const wide = window.innerWidth > window.innerHeight ? 0.72 : 1;
     if (!playing) {
       const sway = calm ? 0 : Math.sin(frame.time * 0.12) * 0.2;
-      const at = { x: CAMP.x + 1, z: CAMP.z };
-      Object.assign(goal, at, { yaw: 2.7 + sway, tilt: 0.33, far: 30, up: 2, ahead: 0 });
+      const { yaw, tilt } = this.title;
+      Object.assign(goal, TITLE_AT, { yaw: yaw + sway, tilt, far: TITLE_FAR, up: 2, ahead: 0 });
     } else if (builder.active) {
       // The piece stands above the menu, not in the middle of the screen.
       // For the bed of a helper it moves back, to show the ground around it.

@@ -14,6 +14,7 @@ import { ease, frame, now, random, shaderStorm, smooth } from '../engine/frame';
 import { build, type Part } from '../engine/geometry';
 import type { Stage, View } from '../engine/stage';
 import { palette } from '../palette';
+import { HullWater } from './hullWater';
 
 const SEA = -0.52;
 const FOAM = [palette.homeSea.foam, palette.homeSea.shallow];
@@ -25,6 +26,7 @@ export class SeaView implements View {
   private laid = 0;
   private readonly harbor: Group;
   private readonly boats: Record<BoatId, Group>;
+  private readonly water: HullWater;
   private lean = 0;
   private yaw = 0;
 
@@ -41,7 +43,8 @@ export class SeaView implements View {
     this.harbor.visible = dock.open;
     this.planks = stage.flock(plank(), { room: PLANKS });
     this.boats = { raft: build(raft()), sailboat: build(sailboat()) };
-    stage.root.add(old, this.harbor, ...Object.values(this.boats));
+    this.water = new HullWater(stage);
+    stage.root.add(old, this.harbor, ...Object.values(this.boats), this.water.mesh);
     this.moor();
 
     const count = (part: number) => Math.floor(part * PLANKS + 0.001);
@@ -84,8 +87,10 @@ export class SeaView implements View {
     const { id, info } = boat;
     this.boats.raft.visible = id === 'raft';
     this.boats.sailboat.visible = id === 'sailboat';
+    this.water.mesh.visible = id !== null;
     if (!id) return;
     this.move(id, boat.aboard ? 1 : smooth(5));
+    this.water.follow(id, this.boats[id].position, this.yaw, boat.speed);
     if (boat.speed < 1.5) return;
     // Foam along the sides and a wake behind it.
     const { position, heading } = boat.body;
@@ -107,6 +112,10 @@ export class SeaView implements View {
           gravity: 5,
         });
       }
+  }
+
+  dispose(): void {
+    this.water.dispose();
   }
 
   /** Puts the boat where the simulation has it, at once. */

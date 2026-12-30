@@ -460,6 +460,8 @@ export const pieceRadius = (id: PieceId) => (id === 'rug' ? 0 : SLIM.includes(id
 
 /** What can be built at a campfire before the player has a house with a bed there. */
 export const HOUSE_PIECES = PIECE_IDS.filter((id) => id === 'house' || id === 'bed' || roleOf(id));
+/** What build mode shows until the player's first bed stands. The rest would only be in the way. */
+export const FIRST_PIECES: readonly PieceId[] = ['house', 'wall', 'door', 'bed'];
 export const CAMPFIRE = {
   /** How far from a new campfire the player can build. */
   radius: 14,

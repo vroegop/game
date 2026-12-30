@@ -15,6 +15,9 @@ const debug = (page: Page) => page.evaluate(() => (window as unknown as DebugWin
 const ask = <T>(page: Page, question: (game: Game) => T) =>
   page.evaluate<T>(`(${question.toString()})(window.__game)`);
 
+/** After the first night there is more to build. */
+const FIRST_DAY = ['flint', 'tree', 'pick', 'stone', 'room', 'bed', 'chest', 'sleep'] as const;
+
 const errors: string[] = [];
 test.beforeEach(({ page }) => {
   errors.length = 0;
@@ -109,6 +112,9 @@ test('builds the first house from one plan, with wood that the player brings', a
   });
   await page.getByRole('button', { name: 'Build', exact: true }).tap({ force: true });
   await expect(page.locator('[data-piece="house"]')).toHaveAttribute('aria-pressed', 'true');
+  // On the first day only a house shows.
+  await expect(page.locator('[data-piece]')).toHaveCount(4);
+  await expect(page.getByRole('tab', { name: 'Furniture' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Build here' }).tap();
   const beside = () =>
     ask(page, (g) => {
@@ -144,9 +150,10 @@ test('keeps saying what to do, and names the wood for the copper bars', async ({
 
 test('shows where a campfire lets the player build, and what comes first', async ({ page }) => {
   await start(page, ({ player }) => {
+    player.quests.done = [...FIRST_DAY];
     player.stock = { ...player.stock, hasChest: true, chest: { wood: 20, stone: 20 } };
   });
-  await page.getByRole('button', { name: 'Build', exact: true }).tap();
+  await page.getByRole('button', { name: 'Build', exact: true }).tap({ force: true });
   await page.getByRole('tab', { name: 'Furniture' }).tap();
   await page.locator('[data-piece="barrel"]').tap();
   await expect(page.getByRole('button', { name: 'First a house with your bed here' })).toBeDisabled();
@@ -154,7 +161,7 @@ test('shows where a campfire lets the player build, and what comes first', async
 
   // Far from every fire, a new campfire is the first choice.
   await ask(page, (g) => g.home.hero.place(g.home.freeSpot({ x: 40, z: 0 })));
-  await page.getByRole('button', { name: 'Build', exact: true }).tap();
+  await page.getByRole('button', { name: 'Build', exact: true }).tap({ force: true });
   await expect(page.locator('[data-piece="campfire"]')).toHaveAttribute('aria-pressed', 'true');
   await page.locator('[data-piece="wall"]').tap();
   await expect(page.getByRole('button', { name: 'Too far from a campfire' })).toBeDisabled();
@@ -164,12 +171,13 @@ test('an old save has the styles that its skills earned, and a wall changes with
   page,
 }) => {
   await start(page, ({ player, home }) => {
+    player.quests.done = [...FIRST_DAY];
     player.stock = { ...player.stock, hasChest: true, chest: { stone: 10 } };
     // Mining level 10: enough for stone, not for gold.
     player.xp.mining = 700;
     home.pieces = [{ id: 'wall', ...snap('edge', -3, 0, 0) }];
   });
-  await page.getByRole('button', { name: 'Build', exact: true }).tap();
+  await page.getByRole('button', { name: 'Build', exact: true }).tap({ force: true });
   await page.getByRole('tab', { name: 'Styles' }).tap();
   await expect(page.locator('[data-piece="wallGolden"]')).toContainText('Mining 14');
   await page.locator('[data-piece="wallStone"]').tap();
@@ -383,6 +391,7 @@ test('keeps messages off the buttons on a narrow phone', async ({ page }) => {
 
 test('shows how rested the player is, and offers furniture for more comfort', async ({ page }) => {
   await start(page, ({ player }) => {
+    player.quests.done = [...FIRST_DAY];
     player.energy.left = 0;
     player.stock = { ...player.stock, hasChest: true, chest: { grilled: 1 } };
   });

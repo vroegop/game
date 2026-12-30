@@ -32,6 +32,7 @@ import {
   REACH,
   ROD_COST,
   ROCKS,
+  MOST_LYING,
   SEED_FALL,
   SETTLE,
   TAP_REACH,
@@ -908,6 +909,14 @@ export class HomeSim {
       const dry = inlandAt(spot.x, spot.z) > 1.9 && HOME_RIVER.edge(spot.x, spot.z) > 0.2;
       this.lay(what, dry ? spot : at, 0.8, true);
     }
+    this.clearOldest();
+  }
+  private clearOldest(): void {
+    const { loose } = this;
+    // Seeds have a limit of their own, and there is only one string.
+    const isLeft = (l: Loose) => l.what !== 'seed' && l.what !== 'string' && l.taken === null;
+    for (let extra = loose.filter(isLeft).length - MOST_LYING; extra > 0; extra--)
+      loose.splice(loose.findIndex(isLeft), 1);
   }
 
   private stepLoose(dt: number): void {

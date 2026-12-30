@@ -1,5 +1,6 @@
 import {
   entries,
+  FIRST_PIECES,
   GOODS,
   PART_IDS,
   pieceInfo,
@@ -7,6 +8,7 @@ import {
   RARE_PIECES,
   restyles,
   roleOf,
+  STYLED,
   TROPHIES,
   type PieceId,
 } from '../data';
@@ -98,8 +100,18 @@ export class Builder {
   get camp(): Camp {
     return this.home.camps.nearest(this.home.hero.position);
   }
+  /**
+   * On the first day only a house shows, then what is useful, and after the first night all the rest.
+   * What is in hand always shows, such as a campfire far from every camp.
+   */
+  private isForLater(id: PieceId): boolean {
+    if (!this.home.player.quests.firstDay || id === this.id) return false;
+    if (this.home.ownBed) return !!pieceInfo(id).comfort || STYLED.includes(id);
+    return !FIRST_PIECES.includes(id);
+  }
   /** One chest is enough for a camp, and what comes from the Wildlands shows once the player has been there. */
   offers(id: PieceId): boolean {
+    if (this.isForLater(id)) return false;
     const { hunts, stock } = this.home.player;
     const { wonFrom, cost } = pieceInfo(id);
     if (wonFrom) return !!hunts.rankOf(wonFrom) && !this.home.pieces.has(id);
