@@ -8,8 +8,6 @@ import type { HomeSim } from './home';
 import { lieDown } from './night';
 import { CAMP } from './island';
 
-/** Nobody carries anything further than this. */
-const FAR = 32;
 /** From the middle of a tree to where they pick up branches. */
 const BESIDE_TREE = 1.4;
 
@@ -73,10 +71,14 @@ export class Helper {
   get bed(): Vec2 {
     return this.home.pieces.bedOf(this.owner) ?? CAMP;
   }
-  /** Where they put things down: the chest, or their own house when that is far away. */
+  /** Where they put things down. Without a chest that is at home. */
   private get store(): Vec2 {
+    return this.chest ?? this.bed;
+  }
+  /** The chest that they bring things to. */
+  private get chest(): Vec2 | null {
     const chest = this.home.pieces.nearest('chest', this.bed);
-    return chest && distance(chest, this.bed) < FAR ? chest : this.bed;
+    return chest && distance(chest, this.bed) < HELPER.toChest ? chest : null;
   }
 
   // ---------- What to do ----------
@@ -86,7 +88,7 @@ export class Helper {
     const { player } = this.home;
     const { opens } = DUTIES[duty];
     if (opens && !player.quests.did(opens)) return 'locked';
-    if (!player.stock.hasChest) return 'noChest';
+    if (!player.stock.hasChest || !this.chest) return 'noChest';
     if (this.home.wanted(duty) <= 0) return 'full';
     return this.placesOf(duty).length ? null : 'nowhere';
   }

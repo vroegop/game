@@ -1,13 +1,17 @@
-import { Color, Group, type Material, type MeshLambertMaterial, type Vector2 } from 'three';
+import { Color, Group, type Material, type MeshLambertMaterial, type Vector2, type Vector3 } from 'three';
 import { HELPER, type PieceId } from '../../core/data';
 import { angleDelta } from '../../core/math';
-import { buildingGrid, disc, reachField } from '../craft/marks';
+import { buildingGrid, disc, FOOTING_INK, FOOTING_SIZE, reachField } from '../craft/marks';
 import { pieceLook } from '../craft/pieces';
 import { frame, smooth } from '../engine/frame';
 import { build, isSolidMesh } from '../engine/geometry';
 import { copyMaterial } from '../engine/models';
 import type { Stage, View } from '../engine/stage';
 import { palette } from '../palette';
+
+/** Points of the building map that are looked up in one frame, so that dragging stays smooth. */
+const LOOKUPS = 420;
+const KINDS = { floor: 0, thing: 0, edge: 1, seed: 2 };
 
 const ghosts = new Map<string, Material>();
 /** The see-through version of a material, green where the piece fits and red where it does not. */
@@ -36,6 +40,10 @@ export class GhostView implements View {
   private readonly reach = reachField(HELPER.reach);
   private shown: PieceId | null = null;
   private fits: boolean | null = null;
+
+  /** What the building map was made for, and how many points still have to be looked up. */
+  private surveyed = '';
+  private toSurvey = 0;
 
   constructor(stage: Stage) {
     this.stage = stage;
@@ -67,6 +75,38 @@ export class GhostView implements View {
     (middle!.value as Vector2).set(position.x, position.z);
     this.grid.position.set(Math.round(position.x / 2) * 2, 0.035, Math.round(position.z / 2) * 2);
     this.spot.position.set(position.x, 0.04, position.z);
+    this.survey();
+  }
+
+  /** Finds out where the piece can go in the ground around it, closest rows first. */
+  private survey(): void {
+    const { home } = this.stage.game;
+    const { builder, plants, pieces } = home;
+    const { footing, material } = this.grid;
+    const { camp, kind } = material.uniforms;
+    const [x, z] = [Math.round(this.at.x / 2) * 2, Math.round(this.at.z / 2) * 2];
+    const { id, moving } = builder;
+    const key = [id, moving?.key, x, z, plants.version, pieces.version, home.gate.open].join();
+    if (key !== this.surveyed) {
+      this.surveyed = key;
+      this.toSurvey = FOOTING_SIZE ** 2;
+      kind!.value = KINDS[builder.kind];
+      const { x: fireX, z: fireZ, radius } = home.camps.nearest(builder.spot);
+      const bounded = builder.kind !== 'seed' && id !== 'campfire';
+      (camp!.value as Vector3).set(fireX, fireZ, bounded ? radius : -1);
+    }
+    if (!this.toSurvey) return;
+    const data = footing.image.data as Uint8Array;
+    const wrap = (v: number) => ((v % FOOTING_SIZE) + FOOTING_SIZE) % FOOTING_SIZE;
+    for (let n = 0; n < LOOKUPS && this.toSurvey; n++, this.toSurvey--) {
+      const i = FOOTING_SIZE ** 2 - this.toSurvey;
+      // Rows go 0, 1, -1, 2, -2 and so on from the piece.
+      const row = Math.floor(i / FOOTING_SIZE);
+      const px = x + (i % FOOTING_SIZE) - FOOTING_SIZE / 2;
+      const pz = z + (row % 2 ? (row + 1) / 2 : -row / 2);
+      data[wrap(pz) * FOOTING_SIZE + wrap(px)] = FOOTING_INK[builder.footing(px, pz)];
+    }
+    footing.needsUpdate = true;
   }
 
   /** Where a helper with this bed would gather. */

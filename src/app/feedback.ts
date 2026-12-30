@@ -179,7 +179,13 @@ function connectHome(events: Emitter<GameEvents>): void {
       audio.play('build');
       haptic('medium');
     }, 170);
-    if (piece.id === 'chest') proud('chest', 'Your own chest', 'Room for 20 of everything');
+    const { pieces } = useGame.getState().game.home;
+    if (piece.id === 'campfire')
+      proud('campfire', 'A new camp', 'Build a house with your bed beside the fire');
+    if (piece.id !== 'chest') return;
+    if (pieces.list.some((p) => p.id === 'chest' && p !== piece))
+      proud('chest', 'Another chest', 'It opens the same storage');
+    else proud('chest', 'Your own chest', 'Room for 20 of everything');
   });
   events.on('storageGrown', ({ good, limit }) =>
     say(`Room for ${limit}`, `${GOODS[good].name} has its own space`, { picture: good }),
@@ -198,7 +204,13 @@ function connectHome(events: Emitter<GameEvents>): void {
     else proud('house', 'A home!', 'Now put your bed inside');
   });
   events.on('playerMovedIn', () =>
-    proud('bed', 'Your own house', 'A second one, with a bed, brings a helper'),
+    proud('bed', 'Your own house', 'Now you can build everything around this fire'),
+  );
+  events.on('campOpened', () =>
+    proud('house', 'This camp is yours too', 'Now you can build everything around this fire'),
+  );
+  events.on('chestAdvised', () =>
+    say('Build a chest here too', 'A helper needs one nearby to put things in', { picture: 'chest' }),
   );
   events.on('regionEntered', ({ region, isNew }) => {
     say(REGIONS[region].name, isNew ? 'A new part of your map' : '', { picture: 'map' });

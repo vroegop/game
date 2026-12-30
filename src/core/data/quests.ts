@@ -116,20 +116,12 @@ export const QUESTS = {
     hint: 'Stand beside it and let go',
     deed: 'stone',
   },
-  chest: {
-    group: 'start',
-    after: 'stone',
-    icon: 'chest',
-    text: 'Build a chest',
-    hint: 'It holds more of everything',
-    deed: 'chest',
-  },
   room: {
     group: 'start',
-    after: 'chest',
+    after: 'stone',
     icon: 'house',
     text: 'Build walls and a doorway',
-    hint: 'All the way round four squares',
+    hint: 'All the way round four squares, near the campfire',
     deed: 'room',
   },
   bed: {
@@ -140,9 +132,17 @@ export const QUESTS = {
     hint: 'This house is yours',
     deed: 'bed',
   },
-  sleep: {
+  chest: {
     group: 'start',
     after: 'bed',
+    icon: 'chest',
+    text: 'Build a chest',
+    hint: 'It holds more of everything',
+    deed: 'chest',
+  },
+  sleep: {
+    group: 'start',
+    after: 'chest',
     icon: 'bed',
     text: 'Sleep in your bed',
     hint: 'A new day brings new energy',
