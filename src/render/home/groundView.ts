@@ -1,0 +1,57 @@
+import { GATE, pieceInfo, roleOf } from '../../core/data';
+import { CAMP, HOME_RIVER } from '../../core/home/island';
+import { FIRES, footprint } from '../../core/home/layout';
+import type { Vec2 } from '../../core/math';
+import type { Wear } from '../engine/land';
+import type { Stage, View } from '../engine/stage';
+
+/** Where people walk to from the fire, so a path wears in. */
+const VISITED = ['chest', 'furnace', 'anvil'];
+
+/**
+ * The ground tells what happens on it: bare earth around fires and inside houses, paths between them, and
+ * darker grass beneath trees and beside walls.
+ */
+export class GroundView implements View {
+  private readonly stage: Stage;
+  private readonly wear: Wear;
+  private version = -1;
+
+  constructor(stage: Stage, wear: Wear) {
+    this.stage = stage;
+    this.wear = wear;
+    const { plants } = stage.game.home;
+    for (const { x, z, size, type } of plants.list)
+      wear.shade({ x, z }, type === 'rock' ? 1.7 * size : 2 * size, type === 'rock' ? 0.9 : 0.75);
+    for (const thing of plants.scenery) for (const c of footprint(thing)) wear.shade(c, c.r + 1.3, 1);
+    for (const fire of FIRES) wear.dig(fire, 2.7, 1);
+    wear.dig(GATE, 2.6, 0.9);
+    if (!HOME_RIVER.between(CAMP, GATE)) wear.path(CAMP, GATE, 0.75, 0.7);
+    wear.keep();
+  }
+
+  update(): void {
+    const { pieces, camps } = this.stage.game.home;
+    if (pieces.version === this.version) return;
+    this.version = pieces.version;
+    const { wear } = this;
+    wear.reset();
+    for (const room of pieces.rooms) for (const [x, z] of room.squares) wear.dig({ x, z }, 1.7, 1);
+    for (const piece of pieces.list) {
+      const { kind } = pieceInfo(piece.id);
+      if (kind === 'floor') continue;
+      if (piece.id === 'campfire') wear.dig(piece, 2.7, 1);
+      else if (kind === 'edge') {
+        const [dx, dz] = piece.turn % 2 ? [0, 1] : [1, 0];
+        const end = (k: number): Vec2 => ({ x: piece.x + dx * k, z: piece.z + dz * k });
+        if (roleOf(piece.id)) wear.shadeAlong(end(-1), end(1), 0.95, 0.9);
+      } else wear.shade(piece, 1.4, 0.8);
+      if (roleOf(piece.id) !== 'door' && !VISITED.includes(piece.id)) continue;
+      const camp = camps.of(piece);
+      if (!camp || HOME_RIVER.between(camp, piece)) continue;
+      wear.dig(piece, 1.5, 0.8);
+      wear.path(camp, piece, 0.8, 0.75);
+    }
+    wear.done();
+  }
+}

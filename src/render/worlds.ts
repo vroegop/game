@@ -15,6 +15,8 @@ import { FishingView } from './home/fishingView';
 import { GateView } from './home/gateView';
 import { GhostView } from './home/ghostView';
 import { HousePlanView } from './home/housePlanView';
+import { GroundView } from './home/groundView';
+import { WindowsView } from './home/windowsView';
 import { GuideView } from './home/guideView';
 import { HelpersView } from './home/helpersView';
 import { HeroView } from './home/heroView';
@@ -57,6 +59,7 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
     const stage = new Stage({ ...setting, fov: HOME_FOV, shadow: HOME_SHADOW });
     stage.land = new Land(LANDS, meadow, palette.homeSea, HOME_RIVER);
     stage.root.add(stage.land.object);
+    const ground = new GroundView(stage, stage.land.wear);
     const pieces = new PiecesView(stage);
     const ghost = new GhostView(stage);
     const hero = new HeroView(stage);
@@ -71,7 +74,9 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
         new PlantsView(stage),
         new SceneryView(stage),
         new SeaView(stage),
+        ground,
         pieces,
+        new WindowsView(stage, pieces),
         new StorageView(stage),
         new LooseView(stage),
         hero,
