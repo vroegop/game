@@ -1,5 +1,4 @@
-import { LANDMARK_IDS, WORLD } from '../../core/data';
-import { CHART_CELLS } from '../../core/home/explore';
+import { LANDMARK_IDS } from '../../core/data';
 import { placeOf } from '../../core/home/guide';
 import { PLAYER } from '../../core/home/home';
 import { CAMP } from '../../core/home/island';
@@ -42,10 +41,6 @@ export class OverviewView implements View {
 
   private place(sign: string, at: Vec2 | null, height: number): void {
     const { stage } = this;
-    overlay.place(sign, at && this.isSeen(at) ? stage.toScreen(at.x, height, at.z) : null);
-  }
-  private isSeen({ x, z }: Vec2): boolean {
-    const [i, j] = [Math.floor((x - WORLD.x) / WORLD.cell), Math.floor((z - WORLD.z) / WORLD.cell)];
-    return this.stage.game.home.explorer.seen[j * CHART_CELLS + i] === 1;
+    overlay.place(sign, at && stage.game.home.explorer.knows(at) ? stage.toScreen(at.x, height, at.z) : null);
   }
 }

@@ -1,4 +1,5 @@
-import type { DutyId } from '../../core/data';
+import type { CharacterId } from '../../assets/generated';
+import type { DutyId, HelperId } from '../../core/data';
 import type { Helper } from '../../core/home/helpers';
 import { listOf } from '../../app/feedback';
 import { overlay } from '../../app/overlay';
@@ -12,6 +13,7 @@ import type { Stage, View } from '../engine/stage';
 
 /** Paces between the hero and a helper with a sign. */
 const SIGN_DISTANCE = 11;
+export const HELPER_LOOKS: Record<HelperId, CharacterId> = { fern: 'farmerA', bram: 'farmerB' };
 
 export class HelpersView implements View {
   private readonly stage: Stage;
@@ -30,10 +32,10 @@ export class HelpersView implements View {
   }
   update(): void {
     const { models, root, game } = this.stage;
-    game.home.helpers.forEach((helper, i) => {
+    game.home.helpers.forEach((helper) => {
       let shown = this.figures.get(helper);
       if (!shown) {
-        shown = { figure: new Figure(models, helper.body, i ? 'farmerB' : 'farmerA'), carrying: null };
+        shown = { figure: new Figure(models, helper.body, HELPER_LOOKS[helper.id]), carrying: null };
         this.figures.set(helper, shown);
         root.add(shown.figure.object);
       }

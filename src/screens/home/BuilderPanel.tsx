@@ -14,8 +14,8 @@ export function BuilderPanel() {
   const builder = useLive((g) => g.home.builder);
   const { active, moving, id } = builder;
   const pieces = useLive((g) => g.home.pieces.list.length);
-  const helperBed = useLive((g) => g.home.builder.helperBed?.trees ?? null);
-  const note = helperBed === null ? pieceInfo(id).note : gatheringNote(helperBed);
+  const helperBed = useLive((g) => g.home.builder.helperBed);
+  const note = helperBed ? gatheringNote(helperBed) : pieceInfo(id).note;
   const about = moving
     ? 'Drag it somewhere else, turn it, or take it back'
     : pieces > 2
@@ -58,10 +58,10 @@ export function BuilderPanel() {
   );
 }
 
-const gatheringNote = (trees: number) =>
+const gatheringNote = ({ name, trees }: { name: string; trees: number }) =>
   trees
-    ? `A helper would gather beneath ${trees} ${trees === 1 ? 'tree' : 'trees'} here`
-    : 'No trees here for a helper to gather beneath';
+    ? `${name} would gather beneath ${trees} ${trees === 1 ? 'tree' : 'trees'} here`
+    : `No trees here for ${name} to gather beneath`;
 
 function Confirm() {
   const builder = useLive((g) => g.home.builder);

@@ -80,6 +80,11 @@ export class Explorer {
     this.name(regionAt(position.x, position.z), dt);
   }
 
+  /** Whether the player has seen this place. */
+  knows({ x, z }: Vec2): boolean {
+    const [a, b] = [Math.floor((x - WORLD.x) / CELL), Math.floor((z - WORLD.z) / CELL)];
+    return this.seen[b * CHART_CELLS + a] === 1;
+  }
   private look({ x, z }: Vec2, sight = SIGHT): void {
     const [a, b] = [Math.floor((x - WORLD.x) / CELL), Math.floor((z - WORLD.z) / CELL)];
     const here = b * CHART_CELLS + a;

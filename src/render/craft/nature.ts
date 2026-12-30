@@ -1,4 +1,12 @@
-import { ConeGeometry, Group, Mesh, MeshBasicMaterial } from 'three';
+import {
+  ConeGeometry,
+  Group,
+  IcosahedronGeometry,
+  InstancedMesh,
+  Mesh,
+  MeshBasicMaterial,
+  Object3D,
+} from 'three';
 import { Rng } from '../../core/rng';
 import { frame } from '../engine/frame';
 import { bake, type Part } from '../engine/geometry';
@@ -83,5 +91,39 @@ export class Flame {
       cone.rotation.y = time * 2 + i;
       cone.rotation.z = Math.sin(time * 5 + i) * 0.07;
     });
+  }
+}
+
+const PUFFS = 30;
+const puff = new Object3D();
+/** A tall column of smoke that the wind bends. It shows from far away where someone is. One draw call. */
+export class Smoke {
+  readonly object: InstancedMesh;
+  constructor() {
+    const material = new MeshBasicMaterial({
+      color: palette.smoke[1],
+      transparent: true,
+      opacity: 0.13,
+      depthWrite: false,
+    });
+    this.object = new InstancedMesh(new IcosahedronGeometry(1, 2), material, PUFFS);
+    this.object.frustumCulled = false;
+    this.update();
+  }
+  update(): void {
+    for (let i = 0; i < PUFFS; i++) {
+      // 0 at the fire, 1 where it is gone.
+      const k = (frame.time * 0.11 + i / PUFFS) % 1;
+      puff.position.set(k * k * 3.4 + Math.sin(k * 9 + i) * 0.16, k * 11, -k * k * 3.4);
+      puff.scale.setScalar((0.22 + k * 1.1) * Math.min(1, (1 - k) * 2.5));
+      puff.updateMatrix();
+      this.object.setMatrixAt(i, puff.matrix);
+    }
+    this.object.instanceMatrix.needsUpdate = true;
+  }
+  dispose(): void {
+    this.object.geometry.dispose();
+    (this.object.material as MeshBasicMaterial).dispose();
+    this.object.dispose();
   }
 }

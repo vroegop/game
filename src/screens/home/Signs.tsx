@@ -17,6 +17,7 @@ export function Signs({ hidden }: { hidden: boolean }) {
   const furnaces = useLive((g) => g.home.pieces.furnaces);
   const helpers = useLive((g) => g.home.helpers);
   const overview = useGame((s) => s.overview);
+  const strangers = useLive((g) => g.home.strangers.list);
   return (
     <div className={`signs ${hidden ? 'signs--hidden' : ''}`}>
       <SitePrice id="gate" />
@@ -25,6 +26,13 @@ export function Signs({ hidden }: { hidden: boolean }) {
       <FurnaceNeed />
       {helpers.map((helper) => (
         <HelperSign key={helper.owner} helper={helper} />
+      ))}
+      {strangers.map(({ id }) => (
+        <div key={id} ref={overlay.ref(`stranger-${id}`)} className="helper-sign helper-sign--calls">
+          <Ring>
+            <b>!</b>
+          </Ring>
+        </div>
       ))}
       {furnaces.map((piece) => (
         <FurnaceSign key={piece.key} piece={piece} />
