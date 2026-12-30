@@ -68,6 +68,8 @@ const CELL = 2;
 /** Cells on the beach are split into this many, each way. */
 const FINER = 3;
 const FINE = CELL / FINER;
+/** This far from the grass there is nothing but sand. */
+const SANDY = 1.6;
 /** The land goes on this far under water. */
 const UNDER = -4.6;
 
@@ -95,10 +97,13 @@ function tile(
     const before = known.get(key);
     if (before !== undefined) return before;
     const [x, z] = [left + i * FINE, top + j * FINE];
-    const { grass, dry } = meadow(x, z);
-    color.set(grass[0]).lerp(other.set(grass[1]), 0.5 + 0.5 * patches(x, z, 0.3));
-    const worn = patches(x + 9, z - 4, 0.17);
-    if (worn > 0.35) color.lerp(other.set(dry), Math.min(1, (worn - 0.35) * 2) * 0.6);
+    // Sand hides the color of the grass, and a coast has many corners.
+    if (island.inland(x, z) > island.beach - SANDY) {
+      const { grass, dry } = meadow(x, z);
+      color.set(grass[0]).lerp(other.set(grass[1]), 0.5 + 0.5 * patches(x, z, 0.3));
+      const worn = patches(x + 9, z - 4, 0.17);
+      if (worn > 0.35) color.lerp(other.set(dry), Math.min(1, (worn - 0.35) * 2) * 0.6);
+    }
     const n = positions.length / 3;
     positions.push(x, landHeight(island, x, z), z);
     colors.push(color.r, color.g, color.b);

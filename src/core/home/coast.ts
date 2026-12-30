@@ -67,13 +67,15 @@ export class Island {
   }
   /** Paces from the water, about. Below 0 is in the sea. */
   inland(x: number, z: number): number {
-    const [dx, dz] = [x - this.x, z - this.z];
+    const dx = x - this.x;
+    const dz = z - this.z;
     const angle = Math.atan2(dz, dx);
-    return (this.read(this.line, angle) - Math.hypot(dx, dz)) * this.read(this.slant, angle);
+    return (this.read(this.line, angle) - Math.sqrt(dx * dx + dz * dz)) * this.read(this.slant, angle);
   }
 
   private read(values: Float32Array, angle: number): number {
-    const at = ((((angle / TURN) % 1) + 1) % 1) * STEPS;
+    const turns = angle / TURN;
+    const at = (turns - Math.floor(turns)) * STEPS;
     const i = Math.floor(at);
     const a = values[i % STEPS]!;
     return a + (values[(i + 1) % STEPS]! - a) * (at - i);

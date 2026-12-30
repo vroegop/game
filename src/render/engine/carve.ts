@@ -15,6 +15,10 @@ interface Bank extends Corner {
 const FINE = 0.8;
 /** The grass wears off this close to the water. */
 const WORN = 0.75;
+/** Sides of the triangles that come in are at most this long. */
+const COARSE = 2.9;
+/** The furthest from the water that still matters. */
+const NEAR = COARSE * 0.58 + WORN + 0.01;
 
 const mix = (a: Triple, b: Triple, k: number): Triple => [
   a[0] + (b[0] - a[0]) * k,
@@ -34,7 +38,7 @@ export function carve(index: readonly number[], corner: (i: number) => Corner, r
   const kept: number[] = [];
   const added: Corner[] = [];
   const measured = new Map<number, Bank>();
-  const measure = (c: Corner): Bank => ({ ...c, edge: river.edge(c.at[0], c.at[2]) });
+  const measure = ({ at, color }: Corner): Bank => ({ at, color, edge: river.edge(at[0], at[2], NEAR) });
   const bank = (i: number): Bank => {
     const known = measured.get(i) ?? measure(corner(i));
     measured.set(i, known);
@@ -42,6 +46,16 @@ export function carve(index: readonly number[], corner: (i: number) => Corner, r
   };
   const between = (a: Bank, b: Bank, k: number) =>
     measure({ at: mix(a.at, b.at, k), color: mix(a.color, b.color, k) });
+  /** Triangles share their sides, so most halves are asked for twice. */
+  const halves = new Map<Bank, Map<Bank, Bank>>();
+  const half = (a: Bank, b: Bank): Bank => {
+    const known = halves.get(b)?.get(a) ?? halves.get(a)?.get(b);
+    if (known) return known;
+    const made = between(a, b, 0.5);
+    if (!halves.has(a)) halves.set(a, new Map());
+    halves.get(a)!.set(b, made);
+    return made;
+  };
   const paint = ({ at, color, edge }: Bank) => {
     const k = Math.max(0, 1 - edge / WORN) ** 1.5 * 0.85;
     added.push({ at, color: mix(color, [worn.r, worn.g, worn.b], k) });
@@ -50,7 +64,7 @@ export function carve(index: readonly number[], corner: (i: number) => Corner, r
   const cut = (a: Bank, b: Bank, c: Bank): void => {
     if (isFar(a, b, c)) return [a, b, c].forEach(paint);
     if (longestSide(a, b, c) > FINE) {
-      const [ab, bc, ca] = [between(a, b, 0.5), between(b, c, 0.5), between(c, a, 0.5)];
+      const [ab, bc, ca] = [half(a, b), half(b, c), half(c, a)];
       cut(a, ab, ca);
       cut(ab, b, bc);
       cut(ca, bc, c);

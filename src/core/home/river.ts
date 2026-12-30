@@ -78,15 +78,17 @@ export class River {
     return best;
   }
 
-  /** Distance to the water's edge. Below 0 is in the river. */
-  edge(x: number, z: number): number {
-    let least = Infinity;
+  /** Distance to the water's edge. Below 0 is in the river. Further than `within` is not measured. */
+  edge(x: number, z: number, within = Infinity): number {
+    let least = within;
     for (const reach of this.reaches) {
-      if (Math.hypot(reach.x - x, reach.z - z) - reach.r >= least) continue;
+      const near = least + reach.r;
+      if (near < 0 || (reach.x - x) ** 2 + (reach.z - z) ** 2 >= near * near) continue;
       for (let i = reach.from; i < reach.to; i++) {
         const a = this.points[i]!;
         const b = this.points[i + 1]!;
-        const [dx, dz] = [b.x - a.x, b.z - a.z];
+        const dx = b.x - a.x;
+        const dz = b.z - a.z;
         const k = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz)));
         const d = Math.hypot(a.x + dx * k - x, a.z + dz * k - z) - (a.half + (b.half - a.half) * k);
         if (d < least) least = d;
