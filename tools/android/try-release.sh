@@ -17,7 +17,13 @@ picture() { adb exec-out screencap -p >"emulator/$1.png"; }
 running() { adb shell pidof "$app" >/dev/null; }
 
 # Only an emulator allows this. It lets the script look at the saved game.
-adb root
+# Right after the start it may not answer yet.
+for attempt in 1 2 3 4 5; do
+  adb wait-for-device
+  adb root && break
+  [ "$attempt" -lt 5 ] || exit 1
+  sleep 3
+done
 adb wait-for-device
 adb install "$work/app.apk"
 # Without the hint about full screen, which would cover the game.
