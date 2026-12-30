@@ -22,9 +22,12 @@ export type DeedId =
   | 'eat'
   | 'cooking'
   | 'landmark'
+  | 'dock'
+  | 'islet'
+  | 'seafish'
   | 'wave';
 /** For these the highest number counts, and not the sum. */
-export const BEST_DEEDS: readonly DeedId[] = ['wave', 'helper', 'furnish', 'cooking', 'landmark'];
+export const BEST_DEEDS: readonly DeedId[] = ['wave', 'helper', 'furnish', 'cooking', 'landmark', 'islet'];
 
 export const QUEST_GROUPS = {
   start: 'The first day',
@@ -208,6 +211,44 @@ export const QUESTS = {
     deed: 'landmark',
     of: 5,
     gems: 10,
+  },
+  dock: {
+    group: 'explore',
+    after: 'iron',
+    icon: 'dock',
+    text: 'Build the dock',
+    hint: 'In the harbor bay. Bring the material bit by bit',
+    deed: 'dock',
+    gives: 'The plan for a raft',
+  },
+  sail: {
+    group: 'explore',
+    after: 'dock',
+    icon: 'raft',
+    text: 'Sail to an islet',
+    hint: 'Build a raft at the dock and go on board',
+    deed: 'islet',
+    gems: 10,
+  },
+  islets: {
+    group: 'explore',
+    after: 'sail',
+    icon: 'map',
+    text: 'Set foot on all four islets',
+    hint: 'Each has other rocks, and new ones after a night',
+    deed: 'islet',
+    of: 4,
+    gems: 10,
+  },
+  seafish: {
+    group: 'river',
+    after: 'dock',
+    icon: 'fish',
+    text: 'Catch three times at sea',
+    hint: 'From the raft or the end of the dock, at fishing level 10',
+    deed: 'seafish',
+    of: 3,
+    gems: 5,
   },
   furnish: {
     group: 'home',

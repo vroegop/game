@@ -3,6 +3,8 @@ import { CHART, CHART_CELLS } from '../core/home/explore';
 import type { HomeSim } from '../core/home/home';
 import { HOME_ISLAND, HOME_RIVER } from '../core/home/island';
 import { regionAt } from '../core/home/layout';
+import type { Island } from '../core/home/coast';
+import { DOCK, LANDS, onDock } from '../core/home/sea';
 import type { Plant } from '../core/home/plants';
 import { clamp, type Vec2 } from '../core/math';
 import { Rng } from '../core/rng';
@@ -15,15 +17,21 @@ import { palette } from './palette';
  */
 const TURN = Math.PI / 4;
 const COS = Math.cos(TURN);
-/** The part of the world on the map, in paces from the middle to the edge. */
-export const VIEW = { x: 30, z: -30, half: 119 } as const;
+/** The part of the world on the map: the middle, and the paces from there to the edge. */
+export interface ChartView extends Vec2 {
+  half: number;
+}
+const ISLAND_VIEW: ChartView = { x: 30, z: -30, half: 119 };
+const SEA_VIEW: ChartView = { x: -20, z: -29, half: 158 };
+/** With a raft the map shows the islets too. */
+export const chartView = (home: HomeSim) => (home.raft.built ? SEA_VIEW : ISLAND_VIEW);
 
 /** Where a place is on the map: from 0 to 1, from the left and from the top. */
-export function onChart({ x, z }: Vec2): { left: number; top: number } {
-  const [dx, dz] = [x - VIEW.x, z - VIEW.z];
+export function onChart({ x, z }: Vec2, view: ChartView): { left: number; top: number } {
+  const [dx, dz] = [x - view.x, z - view.z];
   return {
-    left: 0.5 + ((dx - dz) * COS) / (2 * VIEW.half),
-    top: 0.5 + ((dx + dz) * COS) / (2 * VIEW.half),
+    left: 0.5 + ((dx - dz) * COS) / (2 * view.half),
+    top: 0.5 + ((dx + dz) * COS) / (2 * view.half),
   };
 }
 /** The turn of an arrow that points up when it is not turned. `heading` is as in the simulation. */
@@ -41,25 +49,25 @@ export function drawChart(canvas: HTMLCanvasElement, home: HomeSim): void {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = palette.chart.sea;
   ctx.fillRect(0, 0, canvas.width, canvas.width);
-  inPaces(ctx);
-  drawIsland(ctx);
+  inPaces(ctx, chartView(home));
+  drawIslands(ctx);
   drawRiver(ctx);
   drawPlants(ctx, home);
   drawBuildings(ctx, home);
 }
 /** From here on everything is drawn in paces. */
-function inPaces(ctx: CanvasRenderingContext2D): void {
+function inPaces(ctx: CanvasRenderingContext2D, view: ChartView): void {
   const size = ctx.canvas.width;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.translate(size / 2, size / 2);
-  ctx.scale(size / (2 * VIEW.half), size / (2 * VIEW.half));
+  ctx.scale(size / (2 * view.half), size / (2 * view.half));
   ctx.rotate(TURN);
-  ctx.translate(-VIEW.x, -VIEW.z);
+  ctx.translate(-view.x, -view.z);
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
 }
 
-function drawIsland(ctx: CanvasRenderingContext2D): void {
+function drawIslands(ctx: CanvasRenderingContext2D): void {
   const { chart } = palette;
   // Rings in the water, as on old maps.
   for (const [width, alpha] of [
@@ -69,31 +77,36 @@ function drawIsland(ctx: CanvasRenderingContext2D): void {
     ctx.globalAlpha = alpha;
     ctx.strokeStyle = chart.shallow;
     ctx.lineWidth = width * 2;
-    ctx.stroke(outline(0));
+    for (const land of LANDS) ctx.stroke(outline(land, 0));
   }
   ctx.globalAlpha = 1;
-  const coast = outline(0);
-  ctx.fillStyle = chart.sand;
-  ctx.fill(coast);
-  ctx.save();
-  ctx.clip(outline(HOME_ISLAND.beach));
-  const { x, z, radius } = HOME_ISLAND;
-  const reach = radius * 1.3;
-  ctx.drawImage(regions(), x - reach, z - reach, reach * 2, reach * 2);
-  ctx.restore();
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 1.1;
-  ctx.stroke(coast);
+  for (const land of LANDS) {
+    const coast = outline(land, 0);
+    ctx.fillStyle = chart.sand;
+    ctx.fill(coast);
+    ctx.save();
+    ctx.clip(outline(land, land.beach));
+    if (land === HOME_ISLAND) {
+      const reach = land.radius * 1.3;
+      ctx.drawImage(regions(), land.x - reach, land.z - reach, reach * 2, reach * 2);
+    } else {
+      ctx.fillStyle = chart.land;
+      ctx.fill(coast);
+    }
+    ctx.restore();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.1;
+    ctx.stroke(coast);
+  }
 }
 
 /** The coast, or a line some paces inland. */
-function outline(inland: number): Path2D {
+function outline(land: Island, inland: number): Path2D {
   const path = new Path2D();
-  const { x, z } = HOME_ISLAND;
   for (let i = 0; i < 360; i++) {
     const angle = (i / 180) * Math.PI;
-    const d = HOME_ISLAND.coast(angle) - inland;
-    path.lineTo(x + Math.cos(angle) * d, z + Math.sin(angle) * d);
+    const d = land.coast(angle) - inland;
+    path.lineTo(land.x + Math.cos(angle) * d, land.z + Math.sin(angle) * d);
   }
   path.closePath();
   return path;
@@ -197,6 +210,15 @@ function hill(ctx: CanvasRenderingContext2D, x: number, z: number, size: number)
 function drawBuildings(ctx: CanvasRenderingContext2D, home: HomeSim): void {
   const { chart } = palette;
   const { list, rooms } = home.pieces;
+  if (home.dock.open) {
+    const end = onDock(DOCK.length);
+    ctx.strokeStyle = chart.trail;
+    ctx.lineWidth = DOCK.half * 2;
+    ctx.beginPath();
+    ctx.moveTo(DOCK.x, DOCK.z);
+    ctx.lineTo(end.x, end.z);
+    ctx.stroke();
+  }
   ctx.fillStyle = chart.sand;
   for (const { x, z, id } of list) if (id === 'floor') ctx.fillRect(x - HALF, z - HALF, CELL, CELL);
   ctx.fillStyle = chart.roof;
@@ -226,6 +248,8 @@ const PUFFS = 1500;
 const CURL = 0.6;
 const ease = (k: number) => k * k * (3 - 2 * k);
 interface Fog {
+  /** Nothing but clouds. They run on from one side to the other. */
+  sky: HTMLCanvasElement;
   picture: HTMLCanvasElement;
   image: ImageData;
   /** Where every dot looks for clear squares: a bit beside its own place, so the border curls like a cloud. */
@@ -235,8 +259,8 @@ let fog: Fog | null = null;
 /** Puffs of cloud, light on top. They stay the same, only how much of them is left changes. */
 function clouds(): Fog {
   if (fog) return fog;
-  const picture = newCanvas(FOG_SIZE);
-  const ctx = picture.getContext('2d')!;
+  const sky = newCanvas(FOG_SIZE);
+  const ctx = sky.getContext('2d')!;
   const [light, middle, dark] = palette.chart.fog;
   ctx.fillStyle = middle;
   ctx.fillRect(0, 0, FOG_SIZE, FOG_SIZE);
@@ -245,10 +269,15 @@ function clouds(): Fog {
     x: rng.range(0, FOG_SIZE),
     y: rng.range(0, FOG_SIZE),
     r: rng.range(0.9, 2.3) * FOG_DETAIL,
-  }));
+  })).flatMap((puff) =>
+    [-1, 0, 1].flatMap((i) =>
+      [-1, 0, 1].map((k) => ({ ...puff, x: puff.x + i * FOG_SIZE, y: puff.y + k * FOG_SIZE })),
+    ),
+  );
   // Up on the map is where x and y are small. Lower puffs lie over the higher ones.
   puffs.sort((p, q) => p.x + p.y - q.x - q.y);
   for (const { x, y, r } of puffs) {
+    if (Math.min(x, y) < -r || Math.max(x, y) > FOG_SIZE + r) continue;
     const shade = ctx.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r);
     shade.addColorStop(0, light);
     shade.addColorStop(0.6, light);
@@ -268,14 +297,14 @@ function clouds(): Fog {
       from[i + 1] = v - 0.5 + CURL * Math.sin(u * 1.6 + 1.4 * Math.sin(v * 0.9 + 1));
     }
   const image = ctx.getImageData(0, 0, FOG_SIZE, FOG_SIZE);
-  return (fog = { picture, image, from });
+  return (fog = { sky, picture: newCanvas(FOG_SIZE), image, from });
 }
 
 /** Fog over everything the player did not see yet. `clear` says for every square how clear it is, 0 to 1. */
-export function drawFog(canvas: HTMLCanvasElement, clear: Float32Array): void {
+export function drawFog(canvas: HTMLCanvasElement, clear: Float32Array, view: ChartView): void {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
-  const { picture, image, from } = clouds();
+  const { sky, picture, image, from } = clouds();
   const cell = (i: number, j: number) =>
     i < 0 || j < 0 || i >= CHART_CELLS || j >= CHART_CELLS ? 0 : clear[j * CHART_CELLS + i]!;
   for (let n = 0; n < FOG_SIZE * FOG_SIZE; n++) {
@@ -292,9 +321,17 @@ export function drawFog(canvas: HTMLCanvasElement, clear: Float32Array): void {
   picture.getContext('2d')!.putImageData(image, 0, 0);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, canvas.width, canvas.width);
-  inPaces(ctx);
+  inPaces(ctx, view);
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(picture, CHART.x, CHART.z, CHART.size, CHART.size);
+  // A wide view shows more than can be explored. The clouds go on there.
+  for (const [i, j] of [
+    [-1, 0],
+    [1, 0],
+    [0, -1],
+    [0, 1],
+  ] as const)
+    ctx.drawImage(sky, CHART.x + i * CHART.size, CHART.z + j * CHART.size, CHART.size, CHART.size);
 }
 
 function newCanvas(size: number): HTMLCanvasElement {

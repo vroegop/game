@@ -1,5 +1,6 @@
 import { Color } from 'three';
 import { REGION_IDS, type RegionId } from '../../core/data';
+import { HOME_ISLAND } from '../../core/home/island';
 import { regionAt } from '../../core/home/layout';
 import type { Meadow } from '../engine/land';
 import { palette } from '../palette';
@@ -26,6 +27,7 @@ const cache = new Map<RegionId, ReturnType<Meadow>>();
 
 /** The grass of Homestead Isle. Every region has its own, and they run into each other. */
 export const meadow: Meadow = (x, z) => {
+  if (HOME_ISLAND.inland(x, z) < -8) return palette.islet;
   const here = AROUND.map(([u, v]) => regionAt(x + u * SOFT, z + v * SOFT));
   const { sand } = palette.homeLand;
   if (here.every((id) => id === here[0])) {

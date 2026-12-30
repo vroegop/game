@@ -122,6 +122,8 @@ export const palette = {
     woods: { grass: ['#b9b04c', '#a3a348'], dry: '#d9a04c' },
     highlands: { grass: ['#94a873', '#829a6c'], dry: '#b3ad7c' },
   },
+  islet: { grass: ['#8dbb5e', '#76a656'], dry: '#c6bd6a', sand: '#f3dca4' },
+  sail: { cloth: '#fff1d6', stripe: '#e2603f', rope: '#e3c58c' },
   homeLand: { grass: ['#8fbe52', '#79a84a'], dry: '#bcc25c', sand: '#f3dca4' },
   homeSea: { shallow: '#5fd0cf', deep: '#2f8fb8', foam: '#f2fffb' },
   river: {

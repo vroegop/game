@@ -9,6 +9,7 @@ import { Picture } from '../../ui/Picture';
 export function Dock() {
   const { home, player } = useGame((s) => s.game);
   const offer = useLive(() => home.offer);
+  const aboard = useLive(() => home.raft.aboard);
   const buildNow = useLive(() => {
     const wanted = home.guide.wantedPiece();
     if (!wanted) return false;
@@ -28,15 +29,17 @@ export function Dock() {
           {(offer.cost ?? offer.gems) && <Cost goods={offer.cost ?? {}} gems={offer.gems ?? 0} />}
         </Button>
       )}
-      <Button
-        look="plum"
-        cue="open"
-        className={`build ${buildNow ? 'build--now' : ''}`}
-        onClick={() => home.openBuilder()}
-      >
-        <Picture id="hammer" />
-        Build
-      </Button>
+      {!aboard && (
+        <Button
+          look="plum"
+          cue="open"
+          className={`build ${buildNow ? 'build--now' : ''}`}
+          onClick={() => home.openBuilder()}
+        >
+          <Picture id="hammer" />
+          Build
+        </Button>
+      )}
     </div>
   );
 }

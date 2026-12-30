@@ -1,4 +1,15 @@
-import type { GearId, GoodId, LandmarkId, LooseId, MealId, OreId, RegionId, SkillId, Tier } from './data';
+import type {
+  GearId,
+  GoodId,
+  IsletId,
+  LandmarkId,
+  LooseId,
+  MealId,
+  OreId,
+  RegionId,
+  SkillId,
+  Tier,
+} from './data';
 import type { Helper } from './home/helpers';
 import type { Piece } from './home/pieces';
 import type { Rock, Tree } from './home/plants';
@@ -69,7 +80,7 @@ export interface GameEvents {
   fellAsleep: undefined;
   satDown: undefined;
   /** A new day. `brought` is the wood from helpers since the last one, `washedUp` what lies on the banks. */
-  morning: { day: number; brought: number; washedUp: number; furnishings: number };
+  morning: { day: number; brought: number; washedUp: number; furnishings: number; tide: IsletId[] };
 
   // River and kitchen
   rodMade: undefined;
@@ -78,7 +89,7 @@ export interface GameEvents {
   /** The player was too late. */
   fishGone: { at: Vec2 };
   /** `left` is how many are still in this spot. */
-  fishCaught: { at: Vec2; to: Vec2; left: number };
+  fishCaught: { at: Vec2; to: Vec2; left: number; atSea: boolean };
   kitchenOpened: undefined;
   cookingStarted: { meal: MealId };
   cooked: { meal: MealId; at: Vec2 };
@@ -89,6 +100,16 @@ export interface GameEvents {
   regionEntered: { region: RegionId; isNew: boolean };
   /** `found` is how many the player knows now. */
   landmarkFound: { id: LandmarkId; found: number };
+
+  // The sea
+  dockFed: { delivered: number };
+  dockBuilt: undefined;
+  raftBuilt: undefined;
+  boarded: undefined;
+  landed: { at: Vec2 };
+  isletReached: { id: IsletId; isNew: boolean };
+  /** The raft is as far from the coast as it can go. */
+  seaTooWide: undefined;
 
   // Building
   ghostMoved: undefined;

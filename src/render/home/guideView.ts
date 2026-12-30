@@ -27,6 +27,12 @@ function spotOf(landmark: Landmark): { x: number; z: number; height: number; sma
       return { ...landmark.at, height: 1.1, small: true };
     case 'fire':
       return { ...landmark.at, height: 2, small: true };
+    case 'dock':
+      return { ...landmark.at, height: 2.6, small: false };
+    case 'raft':
+      return { ...landmark.at, height: 3.6, small: false };
+    case 'islet':
+      return { ...landmark.at, height: 5, small: false };
     case 'place':
       return { ...landmark.at, height: LOOKS[landmark.id].height + 1, small: false };
     case 'gate':
@@ -46,6 +52,11 @@ function pictureOf(landmark: Landmark): PictureId {
       return 'fish';
     case 'fire':
       return 'grilled';
+    case 'dock':
+      return 'dock';
+    case 'raft':
+      return 'raft';
+    case 'islet':
     case 'place':
       return 'map';
     case 'gate':
@@ -68,8 +79,9 @@ export class GuideView implements View {
   update(): void {
     const { stage, arrow } = this;
     const { home, player } = stage.game;
-    const { gate } = home;
+    const { gate, dock } = home;
     overlay.place('gate-price', stage.toScreen(gate.x, 4.4, gate.z));
+    overlay.place('dock-price', stage.toScreen(dock.x, 3, dock.z));
     const hungry = home.hungryFurnace;
     if (hungry) overlay.place('furnace-need', stage.toScreen(hungry.x, 3.1, hungry.z));
 

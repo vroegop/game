@@ -170,13 +170,16 @@ function slopes(island: Island, positions: readonly number[]): number[] {
 /** Paces per dot of the picture with the distance to the coast. */
 const DOT = 0.5;
 const DEEPEST = -17;
+/** How far from the end of the river its water can be sea. */
+const MOUTH = 34;
 interface Coast {
   picture: DataTexture;
   /** Corner and size of the part of the world that it shows. */
   area: Vector4;
 }
 /** The distance to the closest coast as a picture, so the water and the beach know where they are. */
-function coastPicture(islands: readonly Island[]): Coast {
+function coastPicture(islands: readonly Island[], river?: River): Coast {
+  const mouth = river?.points.at(-1);
   const reach = (island: Island) => island.radius * 1.35 + 20;
   const left = Math.min(...islands.map((o) => o.x - reach(o)));
   const top = Math.min(...islands.map((o) => o.z - reach(o)));
@@ -191,8 +194,12 @@ function coastPicture(islands: readonly Island[]): Coast {
     const to = (at: number, start: number) => Math.min(dots, Math.ceil((at + reach(island) - start) / DOT));
     for (let j = from(island.z, top); j < to(island.z, top); j++)
       for (let i = from(island.x, left); i < to(island.x, left); i++) {
-        const d = island.inland(left + (i + 0.5) * DOT, top + (j + 0.5) * DOT);
+        const [x, z] = [left + (i + 0.5) * DOT, top + (j + 0.5) * DOT];
+        let d = island.inland(x, z);
         if (d <= DEEPEST) continue;
+        // Where the river comes out, the sea runs a little way into it.
+        if (river && mouth && d < 11 && Math.hypot(mouth.x - x, mouth.z - z) < MOUTH)
+          d = Math.min(d, river.edge(x, z) + Math.max(0, d - 6) * 2);
         const at = j * dots + i;
         const value = Math.min(9, d);
         if (islands.length > 1 && DataUtils.fromHalfFloat(data[at]!) > value) continue;
@@ -300,7 +307,7 @@ export class Land {
   private readonly coast: Coast;
 
   constructor(islands: readonly Island[], meadow: Meadow, sea: SeaColors, river?: River) {
-    this.coast = coastPicture(islands);
+    this.coast = coastPicture(islands, river);
     const coast = { uCoast: { value: this.coast.picture }, uArea: { value: this.coast.area } };
     this.uniforms = {
       light: { value: this.light },

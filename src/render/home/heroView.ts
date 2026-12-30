@@ -115,7 +115,7 @@ export class HeroView implements View {
     const { position, rotation } = this.figure.object;
     this.pack.position.set(
       position.x - Math.sin(rotation.y) * 0.55,
-      0.95,
+      0.95 + position.y,
       position.z - Math.cos(rotation.y) * 0.55,
     );
     this.pack.rotation.set(0, rotation.y, Math.sin(frame.time * 9) * 0.03 * game.home.walking);

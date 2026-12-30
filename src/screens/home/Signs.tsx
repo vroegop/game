@@ -14,7 +14,8 @@ export function Signs({ hidden }: { hidden: boolean }) {
   const furnaces = useLive((g) => g.home.pieces.furnaces);
   return (
     <div className={`signs ${hidden ? 'signs--hidden' : ''}`}>
-      <GatePrice />
+      <SitePrice id="gate" />
+      <SitePrice id="dock" />
       <FurnaceNeed />
       {furnaces.map((piece) => (
         <FurnaceSign key={piece.key} piece={piece} />
@@ -31,16 +32,18 @@ export function Signs({ hidden }: { hidden: boolean }) {
   );
 }
 
-/** What the old gate still needs. */
-function GatePrice() {
+/** What the old gate or the dock still needs. */
+function SitePrice({ id }: { id: 'gate' | 'dock' }) {
   const { home, player } = useGame((s) => s.game);
   const shown = useLive(() => {
-    const near = distance(home.gate, home.hero.position) < 9;
-    return !home.gate.open && (near || player.quests.pinned === 'gate');
+    const site = home[id];
+    const near = distance(site, home.hero.position) < 9;
+    const known = id === 'gate' || player.quests.reached('dock');
+    return !site.open && known && (near || player.quests.pinned === id);
   });
-  const left = Object.fromEntries(entries(home.gate.left).filter(([, n]) => n > 0));
+  const left = Object.fromEntries(entries(home[id].left).filter(([, n]) => n > 0));
   return (
-    <div ref={overlay.ref('gate-price')} className="sign" hidden={!shown}>
+    <div ref={overlay.ref(`${id}-price`)} className="sign" hidden={!shown}>
       <Cost goods={left} />
     </div>
   );

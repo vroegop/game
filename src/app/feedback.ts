@@ -1,6 +1,7 @@
 import type { PictureId } from '../assets/pictures';
 import {
   GOODS,
+  ISLETS,
   LANDMARK_IDS,
   LANDMARKS,
   REGIONS,
@@ -48,6 +49,10 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   fishGone: ['no'],
   fishCaught: ['splash', 'success'],
   cookingStarted: ['fire'],
+  dockFed: ['thud', 'light'],
+  raftBuilt: ['build', 'medium'],
+  boarded: ['splash', 'light'],
+  landed: ['thud', 'light'],
   cooked: ['perfect', 'light'],
   ate: ['eat', 'light'],
   fellAsleep: ['lullaby'],
@@ -185,6 +190,16 @@ function connectHome(events: Emitter<GameEvents>): void {
       left ? `${left} more to find. There is a fire to rest at` : 'You found them all',
     );
   });
+  events.on('dockBuilt', () => proud('dock', 'The dock is ready', 'Build a raft from 20 wood'));
+  events.on('raftBuilt', () => proud('raft', 'Your own raft', 'Go on board, and steer with your thumb'));
+  events.on('isletReached', ({ id, isNew }) => {
+    const { name } = ISLETS[id];
+    if (isNew) proud('map', name, 'Fresh rocks, and nobody else around');
+    else say(name, '', { picture: 'map' });
+  });
+  events.on('seaTooWide', () =>
+    say('The open sea', 'It is too wild for a raft', { bad: true, picture: 'raft' }),
+  );
   events.on('questDone', ({ quest: { icon, text, gems }, pinned }) => {
     // In the Wildlands the news of the wave goes first.
     if (useGame.getState().game.trip)
@@ -206,8 +221,9 @@ function connectHome(events: Emitter<GameEvents>): void {
     if (stage === ENERGY.steps)
       say('Worn out', 'You work at half speed until you sleep', { bad: true, picture: 'bed' });
   });
-  events.on('morning', ({ day, brought, washedUp, furnishings }) => {
+  events.on('morning', ({ day, brought, washedUp, furnishings, tide }) => {
     const news = [
+      tide[0] && `The tide brought new rocks to ${ISLETS[tide[0]].name}.`,
       brought && `Your helpers brought ${brought} wood.`,
       washedUp && 'The river left something on its banks.',
       day > 1 && !furnishings && 'Furniture in your house makes your days longer.',

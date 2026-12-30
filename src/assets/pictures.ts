@@ -26,6 +26,8 @@ const EXTRA = [
   'oak',
   'mine',
   'wreck',
+  'dock',
+  'raft',
 ] as const;
 
 export type PictureId = GoodId | PieceId | QuestIcon | (typeof EXTRA)[number];
