@@ -61,13 +61,19 @@ export function RestSheet({ leaving, onClose }: SheetProps) {
       )}
       <h3 className="rest__title">Furniture in your house</h3>
       <div className="rest__kinds">
-        {FURNITURE.map((id) => (
+        {FURNITURE.filter((id) => !isUncaught(id)).map((id) => (
           <Kind key={id} id={id} has={furniture.includes(id)} />
         ))}
       </div>
     </Sheet>
   );
 }
+
+/** Legends stay a surprise until they are caught. */
+const isUncaught = (id: PieceId) => {
+  const { caught } = pieceInfo(id);
+  return !!caught && !useGame.getState().game.player.fish[caught];
+};
 
 function adviceFor(slows: boolean, left: number): string {
   if (!slows) return 'Work as long as you like for now. Build a house with a bed to get some sleep.';

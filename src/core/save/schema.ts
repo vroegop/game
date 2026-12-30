@@ -42,7 +42,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 25;
+export const SAVE_VERSION = 26;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -76,7 +76,7 @@ const player = z.object({
     gems: count,
   }),
   gear: z.object({ axe: tier, pick: tier, sword: tier, armor: tier }),
-  rod: z.boolean(),
+  rod: tier,
   fish: z.partialRecord(z.enum(FISH_IDS as [FishId, ...FishId[]]), z.object({ n: count, best: count })),
   xp: z.record(z.enum(SKILL_IDS), amount),
   energy: z.object({
@@ -146,6 +146,7 @@ const home = z.object({
       z: place,
       turn: count,
       owner: z.optional(count),
+      pot: z.optional(z.object({ fish: count, left: amount })),
       furnace: z.optional(
         z.object({
           queue: z.array(z.enum(ORE_IDS)),
@@ -302,6 +303,12 @@ export const migrations: Migrations = {
   // Version 25 brought the Great Fire. It takes a place where the player built nothing.
   24: forGames((save) => {
     Object.assign(save.home, { greatFire: null, folk: { promised: [], living: [] } });
+    return save;
+  }),
+  // Until version 26 all rods were the same.
+  25: forGames((save) => {
+    const { player } = save as unknown as { player: { rod: boolean | number } };
+    player.rod = player.rod ? 1 : 0;
     return save;
   }),
 };

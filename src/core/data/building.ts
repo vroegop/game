@@ -1,4 +1,5 @@
 import type { CaptainId } from './captains';
+import type { FishId } from './fishing';
 import type { FolkId } from './folk';
 import { PART_IDS, type Goods } from './goods';
 import type { Needs } from './skills';
@@ -46,6 +47,8 @@ interface Piece {
   betterThan?: 'furnace' | 'chest';
   /** Won from this captain instead of built. Its comfort is the rank of the trophy. */
   wonFrom?: CaptainId;
+  /** The legend that hangs here. It was caught, and costs nothing. */
+  caught?: FishId;
 }
 
 /** The order is the order in the build menu. */
@@ -103,6 +106,53 @@ export const PIECES = {
     cost: {},
     wonFrom: 'whisper',
     note: 'Hang it on a wall in your house',
+  },
+  catchMossback: {
+    name: 'Old Mossback',
+    kind: 'hung',
+    cost: {},
+    caught: 'mossback',
+    comfort: 2,
+    note: 'Hang it on a wall in your house',
+  },
+  catchSunscale: {
+    name: 'Sunscale',
+    kind: 'hung',
+    cost: {},
+    caught: 'sunscale',
+    comfort: 2,
+    note: 'Hang it on a wall in your house',
+  },
+  catchFrostfang: {
+    name: 'Frostfang',
+    kind: 'hung',
+    cost: {},
+    caught: 'frostfang',
+    comfort: 2,
+    note: 'Hang it on a wall in your house',
+  },
+  catchPetalqueen: {
+    name: 'The Petal Queen',
+    kind: 'hung',
+    cost: {},
+    caught: 'petalqueen',
+    comfort: 2,
+    note: 'Hang it on a wall in your house',
+  },
+  catchDeepking: {
+    name: 'King of the Deep',
+    kind: 'hung',
+    cost: {},
+    caught: 'deepking',
+    comfort: 2,
+    note: 'Hang it on a wall in your house',
+  },
+  fishpot: {
+    name: 'Fish pot',
+    kind: 'thing',
+    cost: { wood: 10, ironbar: 1 },
+    needs: { skill: 'fishing', level: 25 },
+    note: 'Place it by the water. It catches fish while you are away',
   },
   anvil: { name: 'Anvil', kind: 'thing', cost: { stone: 4, wood: 2 }, note: 'Forges tools' },
   wall: {
@@ -465,6 +515,8 @@ export const FURNITURE = PIECE_IDS.filter((id) => pieceInfo(id).comfort);
 /** From the captains of the Wildlands, for on a wall. */
 export const TROPHIES = PIECE_IDS.filter((id) => pieceInfo(id).wonFrom);
 export const trophyOf = (captain: CaptainId) => TROPHIES.find((id) => pieceInfo(id).wonFrom === captain)!;
+/** The legends of the islands, for on a wall. They count as furniture. */
+export const CATCH_TROPHIES = PIECE_IDS.filter((id) => pieceInfo(id).caught);
 /** What needs a part that only a captain has. */
 export const RARE_PIECES = PIECE_IDS.filter((id) => PART_IDS.some((part) => pieceInfo(id).cost[part]));
 
