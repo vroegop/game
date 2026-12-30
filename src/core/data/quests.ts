@@ -52,14 +52,15 @@ export const BEST_DEEDS: readonly DeedId[] = [
   'isle',
 ];
 
+/** In the order of the quest list: what brings the player further comes first. */
 export const QUEST_GROUPS = {
   start: 'The first day',
-  home: 'Home',
   craft: 'Craft',
-  river: 'River and kitchen',
   explore: 'Explore',
-  mend: 'Landmarks to repair',
   wild: 'Wildlands',
+  mend: 'Landmarks to repair',
+  home: 'Home',
+  river: 'River and kitchen',
 } as const;
 export type QuestGroup = keyof typeof QUEST_GROUPS;
 
@@ -82,7 +83,7 @@ interface QuestInfo {
 
 /**
  * The first day is a chain that teaches the game. The first night opens the rest, in any order.
- * When a quest is done, the first open one of this list is next, unless the player picks another.
+ * When a quest is done, `QUEST_PATH` says what is next, unless the player picks another.
  */
 export const QUESTS = {
   flint: {
@@ -457,4 +458,30 @@ export const QUESTS = {
 export type QuestId = keyof typeof QUESTS;
 export type QuestIcon = (typeof QUESTS)[QuestId]['icon'];
 export const QUEST_IDS = Object.keys(QUESTS) as QuestId[];
+
+/**
+ * What the game suggests after the first day: the first open quest of this path. These open new materials,
+ * tools and places. Quests that are not on it, such as fishing, are only suggested when nothing here is open.
+ */
+export const QUEST_PATH: readonly QuestId[] = [
+  'smelt',
+  'forge',
+  'gate',
+  'wave2',
+  'iron',
+  'dock',
+  'sail',
+  'armor',
+  'sailboat',
+  'isles',
+  'wave5',
+  'landmarks',
+  'mendLighthouse',
+  'mendMill',
+  'mendOak',
+  'mendMine',
+  'mendWreck',
+  'restored',
+  'wave10',
+];
 export const questInfo = (id: QuestId): QuestInfo & { icon: QuestIcon; after?: QuestId } => QUESTS[id];
