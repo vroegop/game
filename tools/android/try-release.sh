@@ -46,6 +46,14 @@ PY
   picture missing
   adb logcat -d >emulator/log.txt
   echo "::error::No button '$1' on the screen" >&2
+  {
+    echo "::warning::uiautomator: $(adb shell uiautomator dump /sdcard/ui.xml 2>&1 | tr '\n' ' ')"
+    echo "::warning::texts: $(grep -oE '(text|content-desc|class)="[^"]+"' emulator/ui.xml | sort | uniq -c | tr '\n' ' ' | cut -c1-1500)"
+    echo "::warning::log: $(grep -iE 'chromium|capacitor|AndroidRuntime|WebGL' emulator/log.txt | tail -15 | cut -c1-240 | tr '\n' '|')"
+    (command -v magick || command -v convert || command -v ffmpeg || true)
+    convert emulator/missing.png -resize 150x -quality 35 emulator/small.jpg || ffmpeg -loglevel error -y -i emulator/missing.png -vf scale=150:-1 -q:v 14 emulator/small.jpg || true
+    [ -f emulator/small.jpg ] && base64 -w 3000 emulator/small.jpg | sed 's/^/::warning::jpg /' || true
+  } >&2
   return 1
 }
 
