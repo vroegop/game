@@ -1,5 +1,6 @@
 import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Mesh, MeshLambertMaterial } from 'three';
 import { Rng } from '../../core/rng';
+import type { StyleId } from '../../core/data';
 import type { Square } from '../../core/rules/grid';
 import { palette } from '../palette';
 import { WALL_HEIGHT } from './timber';
@@ -19,8 +20,11 @@ interface Corner {
 }
 const NEIGHBOURS = [-1, 0, 1].flatMap((x) => [-1, 0, 1].map((z) => [x, z] as const));
 
-/** A thatched roof over any group of squares. It rises toward the middle, like a hip roof. */
-export function roof(squares: readonly Square[]): Mesh<BufferGeometry, MeshLambertMaterial> {
+/** A tiled roof over any group of squares. It rises toward the middle, like a hip roof. */
+export function roof(
+  squares: readonly Square[],
+  style: StyleId = 'timber',
+): Mesh<BufferGeometry, MeshLambertMaterial> {
   const names = new Set(squares.map(String));
   const covers = (x: number, z: number) =>
     names.has(`${Math.floor(x / 2) * 2 + 1},${Math.floor(z / 2) * 2 + 1}`);
@@ -65,7 +69,7 @@ export function roof(squares: readonly Square[]): Mesh<BufferGeometry, MeshLambe
   };
   const rng = new Rng(squares.length * 7 + 3);
   const color = new Color();
-  const edge = new Color(palette.thatchEdge);
+  const edge = new Color(palette.styles[style].edge);
   for (let x = x0; x < x1; x += TILE)
     for (let z = z0; z < z1; z += TILE) {
       if (!covers(x + TILE / 2, z + TILE / 2)) continue;
@@ -74,7 +78,7 @@ export function roof(squares: readonly Square[]): Mesh<BufferGeometry, MeshLambe
       const c = corner(x + TILE, z + TILE);
       const d = corner(x + TILE, z);
       const row = Math.round(Math.min(a.depth, b.depth, c.depth, d.depth) / TILE);
-      color.set(palette.thatch[row % 2]!).offsetHSL(0, 0, (rng.next() - 0.5) * 0.035);
+      color.set(palette.styles[style].roof[row % 2]!).offsetHSL(0, 0, (rng.next() - 0.5) * 0.035);
       // The fold runs along the slope at the corners of a hip.
       if (Math.abs(a.depth - c.depth) >= Math.abs(b.depth - d.depth)) {
         triangle(color, a, b, c);

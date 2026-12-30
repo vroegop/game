@@ -3,7 +3,7 @@ import type { CharacterId } from '../../assets/generated';
 import { angleDelta, lerp } from '../../core/math';
 import type { Action, Body, Gait } from '../../core/sim/body';
 import { frame } from './frame';
-import type { Models } from './models';
+import { tint, type Models, type Tint } from './models';
 
 type Hand = 'right' | 'left';
 
@@ -14,29 +14,31 @@ export class Figure {
   private readonly body: Body;
   private readonly items: Record<Hand, Object3D | null> = { right: null, left: null };
   private readonly hands: Record<Hand, Object3D | null> = { right: null, left: null };
-  private wearing: CharacterId | null = null;
+  private wearing = '';
   private skin: Object3D | null = null;
   private mixer!: AnimationMixer;
   private playing: AnimationAction | null = null;
   private action: Action | null = null;
   private gait: Gait | null = null;
 
-  constructor(models: Models, body: Body, character: CharacterId) {
+  constructor(models: Models, body: Body, character: CharacterId, color?: Tint) {
     this.models = models;
     this.body = body;
-    this.wear(character);
+    this.wear(character, color);
     this.update();
   }
 
   /** Changes the whole body, for example into armour, and keeps what is in the hands. */
-  wear(character: CharacterId): void {
-    if (this.wearing === character) return;
-    this.wearing = character;
+  wear(character: CharacterId, color?: Tint): void {
+    const wearing = `${character}${String(color)}`;
+    if (this.wearing === wearing) return;
+    this.wearing = wearing;
     if (this.skin) {
       this.mixer.stopAllAction();
       this.object.remove(this.skin);
     }
     this.skin = this.models.character(character);
+    if (color) tint(this.skin, color);
     this.object.add(this.skin);
     this.mixer = new AnimationMixer(this.skin);
     this.playing = null;

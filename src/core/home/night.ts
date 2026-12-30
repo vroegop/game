@@ -1,10 +1,11 @@
-import { comfortOf, ENERGY, FURNITURE, MORNING, type PieceId } from '../data';
+import { comfortOf, ENERGY, FURNITURE, isIslet, MORNING, type PieceId } from '../data';
 import { distance, type Vec2 } from '../math';
 import { dayWith } from '../rules/energy';
 import { inRoom, type Room } from '../rules/grid';
 import type { Body } from '../sim/body';
 import type { HomeSim } from './home';
 import type { Piece } from './pieces';
+import { outerAt } from './sea';
 
 /** Height of a mattress, and how far from the middle of the bed someone's feet are. */
 const BED_HEIGHT = 0.42;
@@ -148,7 +149,8 @@ export class Night {
     hero.place(home.freeSpot(hero.position), hero.heading);
     hero.perform('cheer', { speed: 1.2 });
     for (const helper of home.helpers) helper.wake();
-    const washedUp = this.washUp();
+    const isle = outerAt(hero.position);
+    const washedUp = isle && !isIslet(isle) ? home.washAshore(isle) : this.washUp();
     const { brought } = home;
     home.brought = {};
     player.reach('sleep');

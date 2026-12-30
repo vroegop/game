@@ -167,9 +167,14 @@ export class Fishing {
     const { player, events, hero } = this.home;
     const { spot, float } = this;
     if (!spot) return;
+    const most = spot.sea
+      ? SEA_FISHING.catch
+      : player.meets({ skill: 'fishing', level: FISHING.pair })
+        ? 2
+        : 1;
     if (!spot.sea) spot.fish -= 1;
     let n = 0;
-    while (n < (spot.sea ? SEA_FISHING.catch : 1) && player.stock.pick('fish')) n += 1;
+    while (n < most && player.stock.pick('fish')) n += 1;
     events.emit('fishCaught', { at: float, to: hero.position, left: spot.fish, atSea: !!spot.sea });
     events.emit('gained', { what: 'fish', n });
     player.gain('fishing', XP.fish * n);

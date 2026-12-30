@@ -1,4 +1,5 @@
 import type { Goods } from './goods';
+import type { Needs } from './skills';
 
 /** Side of a building square. */
 export const CELL = 2;
@@ -12,6 +13,17 @@ export const MIN_HOUSE = 4;
  * seed: goes anywhere.
  */
 export type PieceKind = 'edge' | 'floor' | 'thing' | 'seed';
+/** What a piece does in a house, whatever it is made of. */
+export type PieceRole = 'wall' | 'door' | 'floor';
+/** What a house can be made of. */
+export const STYLES = {
+  timber: 'Wooden house',
+  stone: 'Stone house',
+  blossom: 'Blossom house',
+  golden: 'Golden house',
+  ice: 'Ice house',
+} as const;
+export type StyleId = keyof typeof STYLES;
 interface Piece {
   name: string;
   kind: PieceKind;
@@ -19,6 +31,11 @@ interface Piece {
   /** Furniture does nothing but this. Only the first of each kind in a house counts. */
   comfort?: number;
   note: string;
+  /** A skill level that opens it. */
+  needs?: Needs;
+  role?: PieceRole;
+  /** What walls are made of. The roof follows. */
+  style?: StyleId;
 }
 
 /** The order is the order in the build menu. */
@@ -31,8 +48,22 @@ export const PIECES = {
   },
   furnace: { name: 'Furnace', kind: 'thing', cost: { stone: 4 }, note: 'Melts ore into bars' },
   anvil: { name: 'Anvil', kind: 'thing', cost: { stone: 4, wood: 2 }, note: 'Forges tools' },
-  wall: { name: 'Wall', kind: 'edge', cost: { wood: 2 }, note: 'Closed rooms get a roof' },
-  door: { name: 'Doorway', kind: 'edge', cost: { wood: 2 }, note: 'A room needs one' },
+  wall: {
+    name: 'Wall',
+    kind: 'edge',
+    role: 'wall',
+    style: 'timber',
+    cost: { wood: 2 },
+    note: 'Closed rooms get a roof',
+  },
+  door: {
+    name: 'Doorway',
+    kind: 'edge',
+    role: 'door',
+    style: 'timber',
+    cost: { wood: 2 },
+    note: 'A room needs one',
+  },
   bed: { name: 'Bed', kind: 'thing', cost: { wood: 6 }, note: 'Makes a room a house. The first is yours' },
   campfire: {
     name: 'Campfire',
@@ -40,7 +71,14 @@ export const PIECES = {
     cost: { wood: 4, stone: 4 },
     note: 'Start a new camp. A house with your bed comes first',
   },
-  floor: { name: 'Floor', kind: 'floor', cost: { wood: 1 }, note: 'Looks good under a roof' },
+  floor: {
+    name: 'Floor',
+    kind: 'floor',
+    role: 'floor',
+    style: 'timber',
+    cost: { wood: 1 },
+    note: 'Looks good under a roof',
+  },
   seed: { name: 'Seed', kind: 'seed', cost: {}, note: 'Grows into a tree' },
   fence: { name: 'Fence', kind: 'edge', cost: { wood: 1 }, note: 'Keeps things tidy' },
   light: {
@@ -85,22 +123,232 @@ export const PIECES = {
     comfort: 2,
     note: 'Ready for guests',
   },
+  candles: {
+    name: 'Candle table',
+    kind: 'thing',
+    cost: { wood: 4, stone: 2 },
+    comfort: 1,
+    needs: { skill: 'building', level: 3 },
+    note: 'For reading in the evening',
+  },
+  logs: {
+    name: 'Firewood',
+    kind: 'thing',
+    cost: { wood: 12 },
+    comfort: 1,
+    needs: { skill: 'woodcutting', level: 4 },
+    note: 'Ready for a cold night',
+  },
+  fishbarrel: {
+    name: 'Fish barrel',
+    kind: 'thing',
+    cost: { wood: 4, fish: 5 },
+    comfort: 1,
+    needs: { skill: 'fishing', level: 5 },
+    note: 'The catch of the day',
+  },
+  grindstone: {
+    name: 'Grindstone',
+    kind: 'thing',
+    cost: { wood: 4, stone: 6, bar: 2 },
+    comfort: 1,
+    needs: { skill: 'smithing', level: 5 },
+    note: 'Every smith wants one',
+  },
+  crates: {
+    name: 'Crates',
+    kind: 'thing',
+    cost: { wood: 8 },
+    comfort: 1,
+    needs: { skill: 'building', level: 6 },
+    note: 'You never know when you need them',
+  },
+  trophy: {
+    name: 'Trophy',
+    kind: 'thing',
+    cost: { wood: 4, ironbar: 2 },
+    comfort: 2,
+    needs: { skill: 'combat', level: 6 },
+    note: 'From the Wildlands',
+  },
+  sofa: {
+    name: 'Sofa',
+    kind: 'thing',
+    cost: { wood: 14, bar: 2 },
+    comfort: 2,
+    needs: { skill: 'building', level: 10 },
+    note: 'Room for a friend',
+  },
+  lamp: {
+    name: 'Floor lamp',
+    kind: 'thing',
+    cost: { wood: 4, ironbar: 2 },
+    comfort: 2,
+    needs: { skill: 'building', level: 14 },
+    note: 'Soft light in a corner',
+  },
+  idol: {
+    name: 'Golden statue',
+    kind: 'thing',
+    cost: { goldbar: 4, stone: 6 },
+    comfort: 3,
+    needs: { skill: 'smithing', level: 14 },
+    note: 'Nobody knows who it is',
+  },
+  cluster: {
+    name: 'Crystals',
+    kind: 'thing',
+    cost: { crystal: 8 },
+    comfort: 3,
+    needs: { skill: 'mining', level: 17 },
+    note: 'They shine like the north',
+  },
+  bonsai: {
+    name: 'Blossom bonsai',
+    kind: 'thing',
+    cost: { blossom: 6, stone: 4 },
+    comfort: 3,
+    needs: { skill: 'woodcutting', level: 16 },
+    note: 'A small tree with great patience',
+  },
+  treasure: {
+    name: 'Treasure',
+    kind: 'thing',
+    cost: { wood: 6, goldbar: 3 },
+    comfort: 3,
+    needs: { skill: 'building', level: 18 },
+    note: 'More than a few coins',
+  },
+  floorStone: {
+    name: 'Stone floor',
+    kind: 'floor',
+    role: 'floor',
+    style: 'stone',
+    cost: { stone: 1 },
+    needs: { skill: 'mining', level: 4 },
+    note: 'Also makes a good path',
+  },
+  wallStone: {
+    name: 'Stone wall',
+    kind: 'edge',
+    role: 'wall',
+    style: 'stone',
+    cost: { stone: 3 },
+    needs: { skill: 'mining', level: 8 },
+    note: 'Place it over an old wall to change it',
+  },
+  doorStone: {
+    name: 'Stone doorway',
+    kind: 'edge',
+    role: 'door',
+    style: 'stone',
+    cost: { stone: 3 },
+    needs: { skill: 'mining', level: 8 },
+    note: 'Place it over an old doorway to change it',
+  },
+  wallBlossom: {
+    name: 'Blossom wall',
+    kind: 'edge',
+    role: 'wall',
+    style: 'blossom',
+    cost: { blossom: 2 },
+    needs: { skill: 'woodcutting', level: 10 },
+    note: 'Place it over an old wall to change it',
+  },
+  doorBlossom: {
+    name: 'Blossom door',
+    kind: 'edge',
+    role: 'door',
+    style: 'blossom',
+    cost: { blossom: 2 },
+    needs: { skill: 'woodcutting', level: 10 },
+    note: 'Place it over an old doorway to change it',
+  },
+  floorBlossom: {
+    name: 'Blossom floor',
+    kind: 'floor',
+    role: 'floor',
+    style: 'blossom',
+    cost: { blossom: 1 },
+    needs: { skill: 'woodcutting', level: 10 },
+    note: 'Place it over an old floor to change it',
+  },
+  wallGolden: {
+    name: 'Golden wall',
+    kind: 'edge',
+    role: 'wall',
+    style: 'golden',
+    cost: { stone: 2, gold: 1 },
+    needs: { skill: 'mining', level: 14 },
+    note: 'Place it over an old wall to change it',
+  },
+  doorGolden: {
+    name: 'Golden door',
+    kind: 'edge',
+    role: 'door',
+    style: 'golden',
+    cost: { stone: 2, gold: 1 },
+    needs: { skill: 'mining', level: 14 },
+    note: 'Place it over an old doorway to change it',
+  },
+  floorGolden: {
+    name: 'Golden floor',
+    kind: 'floor',
+    role: 'floor',
+    style: 'golden',
+    cost: { stone: 1, gold: 1 },
+    needs: { skill: 'mining', level: 14 },
+    note: 'Place it over an old floor to change it',
+  },
+  wallIce: {
+    name: 'Ice wall',
+    kind: 'edge',
+    role: 'wall',
+    style: 'ice',
+    cost: { stone: 2, crystal: 1 },
+    needs: { skill: 'mining', level: 20 },
+    note: 'Place it over an old wall to change it',
+  },
+  doorIce: {
+    name: 'Ice doorway',
+    kind: 'edge',
+    role: 'door',
+    style: 'ice',
+    cost: { stone: 2, crystal: 1 },
+    needs: { skill: 'mining', level: 20 },
+    note: 'Place it over an old doorway to change it',
+  },
+  floorIce: {
+    name: 'Ice floor',
+    kind: 'floor',
+    role: 'floor',
+    style: 'ice',
+    cost: { stone: 1, crystal: 1 },
+    needs: { skill: 'mining', level: 20 },
+    note: 'Place it over an old floor to change it',
+  },
 } satisfies Record<string, Piece>;
 export type PieceId = keyof typeof PIECES;
 export const PIECE_IDS = Object.keys(PIECES) as PieceId[];
 export const pieceInfo = (id: PieceId): Piece => PIECES[id];
+export const roleOf = (id: PieceId) => pieceInfo(id).role;
+/** The same part of a house in another style can take its place, wherever it stands. */
+export const restyles = (id: PieceId, old: PieceId) =>
+  id !== old && !!roleOf(id) && roleOf(id) === roleOf(old);
+/** Parts of a house that are not made of plain wood. */
+export const STYLED = PIECE_IDS.filter((id) => (pieceInfo(id).style ?? 'timber') !== 'timber');
 
 /** Everything that only makes a house more comfortable. */
 export const FURNITURE = PIECE_IDS.filter((id) => pieceInfo(id).comfort);
 export const comfortOf = (kinds: readonly PieceId[]) =>
   kinds.reduce((sum, id) => sum + (pieceInfo(id).comfort ?? 0), 0);
 
-const SLIM: readonly PieceId[] = ['light', 'banner', 'stool', 'plant'];
+const SLIM: readonly PieceId[] = ['light', 'banner', 'stool', 'plant', 'trophy', 'lamp', 'bonsai', 'idol'];
 /** Slim things leave more room to walk past, and a rug does not stand in the way at all. */
 export const pieceRadius = (id: PieceId) => (id === 'rug' ? 0 : SLIM.includes(id) ? 0.35 : 0.78);
 
 /** What can be built at a campfire before the player has a house with a bed there. */
-export const HOUSE_PIECES: readonly PieceId[] = ['wall', 'door', 'bed', 'floor'];
+export const HOUSE_PIECES = PIECE_IDS.filter((id) => id === 'bed' || roleOf(id));
 export const CAMPFIRE = {
   /** How far from a new campfire the player can build. */
   radius: 14,

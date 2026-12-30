@@ -13,6 +13,8 @@ export const FISHING = {
   quicker: 0.02,
   /** Seconds to pull once it bites. */
   bite: 1.5,
+  /** Fishing level from which two bite at once. */
+  pair: 15,
 } as const;
 
 interface Meal {
@@ -26,7 +28,9 @@ interface Meal {
 }
 export const MEALS = {
   grilled: { name: 'Grilled fish', level: 1, cost: { fish: 1 }, boost: 0.2, xp: 40 },
+  platter: { name: 'Fish platter', level: 5, cost: { fish: 2 }, boost: 0.22, xp: 65 },
   stew: { name: 'Fish stew', level: 10, cost: { fish: 3 }, boost: 0.25, xp: 90 },
+  roast: { name: 'Blossom roast', level: 15, cost: { fish: 4, blossom: 1 }, boost: 0.28, xp: 130 },
   feast: { name: 'Feast', level: 20, cost: { fish: 6 }, boost: 0.3, xp: 180 },
 } satisfies Record<string, Meal>;
 export type MealId = keyof typeof MEALS;

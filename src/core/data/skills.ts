@@ -8,6 +8,11 @@ export const SKILLS = {
   combat: { name: 'Combat', gives: 'Hit harder, more hearts' },
 } as const;
 export type SkillId = keyof typeof SKILLS;
+/** What a skill has to be before something opens. */
+export interface Needs {
+  skill: SkillId;
+  level: number;
+}
 export const SKILL_IDS = Object.keys(SKILLS) as SkillId[];
 
 /** XP for the next level = base * growth^(level - 1). */
@@ -15,11 +20,11 @@ export const LEVEL_XP = { base: 50, growth: 1.1 };
 export const SPEED_PER_LEVEL = 0.04;
 export const COMBAT_PER_LEVEL = 0.1;
 
+/** What trees and rocks give stands with them, in gathering.ts. */
 export const XP = {
-  tree: 40,
-  rock: 40,
-  smelt: 10,
-  forge: 40,
+  smelt: { bar: 10, ironbar: 15, goldbar: 40 },
+  /** By tier. */
+  forge: [0, 0, 40, 60, 110, 160],
   build: 10,
   room: 40,
   storage: 20,

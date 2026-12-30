@@ -1,5 +1,7 @@
 import {
   isIslet,
+  regionInfo,
+  timberOf,
   PLANTED_KINDS,
   ROCKS,
   OUTER_IDS,
@@ -14,7 +16,7 @@ import type { Vec2 } from '../math';
 import type { Rng } from '../rng';
 import { Near } from '../rules/near';
 import { homeLayout, isleLayout, type RockSpot, type Scenery, type TreeSpot } from './layout';
-import { isletLayout } from './sea';
+import { isletLayout, outerAt } from './sea';
 
 interface PlantBase extends Vec2 {
   /** Number in the island layout, or null for what the player planted. */
@@ -52,7 +54,7 @@ export type Target = Tree | Rock;
 
 export const isOwn = (plant: Plant) => plant.type !== 'rock' && plant.index === null;
 export const hitsNeeded = (t: Target) =>
-  t.type === 'tree' ? TREE.hits : ROCKS[t.kind].hits * (t.size > 1 ? VEIN.hits : 1);
+  t.type === 'tree' ? timberOf(t.kind).hits : ROCKS[t.kind].hits * (t.size > 1 ? VEIN.hits : 1);
 /** What comes out of a rock. */
 export const yieldOf = (rock: Rock) => ROCKS[rock.kind].yields * (rock.size > 1 ? VEIN.yields : 1);
 /** Saplings grow in small steps, so the player sees that something happened. */
@@ -144,14 +146,17 @@ export class Plants {
     return this.near.around(plant, 0.1).includes(plant);
   }
 
+  /** A seed grows into a tree of the land it is planted on. */
   plant(at: Vec2, rng: Rng): Sapling {
+    const isle = outerAt(at);
+    const kinds = isle && !isIslet(isle) ? regionInfo(isle).trees : PLANTED_KINDS;
     const sapling: Sapling = {
       type: 'sapling',
       index: null,
       x: at.x,
       z: at.z,
       r: 0.2,
-      kind: rng.pick(PLANTED_KINDS),
+      kind: rng.pick(kinds),
       size: rng.range(0.85, 1.05),
       turn: rng.range(0, Math.PI * 2),
       left: TREE.growSeconds,
@@ -231,7 +236,7 @@ export class Plants {
   private addTree(t: TreeSpot, index: number | null, outer?: OuterId): Tree {
     const { x, z, kind, size, turn } = t;
     const at = { x, z, kind, size, turn, ...(outer && { outer }) };
-    const tree: Tree = { type: 'tree', index, ...at, r: 0.42, hits: TREE.hits };
+    const tree: Tree = { type: 'tree', index, ...at, r: 0.42, hits: timberOf(kind).hits };
     this.put(tree);
     return tree;
   }

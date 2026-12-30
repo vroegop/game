@@ -1,7 +1,7 @@
 import {
   BOOST_EVERY,
   BOOST_IDS,
-  BOOSTS,
+  boostInfo,
   BOSS_EVERY,
   FOES,
   TOUGHER,
@@ -44,8 +44,14 @@ export const foeWindup = (kind: FoeKind, n: number) =>
   FOES[kind].windup * Math.max(TOUGHER.fastest, 1 - n * TOUGHER.haste);
 export const bossGems = (n: number) => 3 + stageOf(n);
 
-export const offerBoosts = (rng: Rng, taken: readonly BoostId[]): BoostId[] =>
-  rng.shuffle(BOOST_IDS.filter((id) => !BOOSTS[id].once || !taken.includes(id))).slice(0, 3);
+/** Three to choose from. Some open with the combat level. */
+export function offerBoosts(rng: Rng, taken: readonly BoostId[], level: number): BoostId[] {
+  const open = BOOST_IDS.filter((id) => {
+    const { once, level: needed = 1 } = boostInfo(id);
+    return level >= needed && !(once && taken.includes(id));
+  });
+  return rng.shuffle(open).slice(0, 3);
+}
 
 /** What the player takes home. Being overwhelmed costs half the gems. */
 export const gemsKept = (gems: number, safe: boolean) => (safe ? gems : Math.ceil(gems / 2));

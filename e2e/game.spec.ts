@@ -120,6 +120,31 @@ test('shows where a campfire lets the player build, and what comes first', async
   await expect(page.getByRole('button', { name: 'Too far from a campfire' })).toBeDisabled();
 });
 
+test('an old save has the styles that its skills earned, and a wall changes with one tap', async ({
+  page,
+}) => {
+  await start(page, ({ player, home }) => {
+    player.stock = { ...player.stock, hasChest: true, chest: { stone: 10 } };
+    // Mining level 10: enough for stone, not for gold.
+    player.xp.mining = 700;
+    home.pieces = [{ id: 'wall', ...snap('edge', -3, 0, 0) }];
+  });
+  await page.getByRole('button', { name: 'Build', exact: true }).tap();
+  await page.getByRole('tab', { name: 'Styles' }).tap();
+  await expect(page.locator('[data-piece="wallGolden"]')).toContainText('Mining 14');
+  await page.locator('[data-piece="wallStone"]').tap();
+  await ask(page, (g) => g.home.builder.tap({ x: -3, z: 0 }));
+  await page.getByRole('button', { name: 'Place' }).tap();
+  await expect.poll(() => ask(page, (g) => g.home.pieces.list.map((p) => p.id))).toEqual(['wallStone']);
+  expect(await ask(page, (g) => g.player.stock.count('wood'))).toBe(2);
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: /^Backpack/ }).tap();
+  await page.getByRole('tab', { name: 'Skills' }).tap();
+  await expect(page.getByText('Level 14 opens: Golden house')).toBeVisible();
+  await expect(page.getByLabel('Stone house, open')).toBeVisible();
+});
+
 test('goes to the Wildlands, strikes, and comes home through the gate', async ({ page }) => {
   await start(page, ({ player, home }) => {
     player.gear = { axe: 1, pick: 1, sword: 0, armor: 0 };

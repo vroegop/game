@@ -28,6 +28,12 @@ const icons = {
   ),
   further: line('M14 4h6v6M20 4l-6.500 6.500M10 20H4v-6M4 20l6.500-6.500'),
   closer: line('M20 10h-6V4M14 10l6.500-6.500M4 14h6v6M10 14l-6.500 6.500'),
+  lock: (
+    <>
+      <path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" strokeWidth="2.800" />
+      <rect x="4.500" y="10.500" width="15" height="11" rx="3" fill="currentColor" />
+    </>
+  ),
   heart: (
     <>
       <path

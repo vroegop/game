@@ -207,6 +207,19 @@ img {
 .cost .short {
   color: var(--short);
 }
+.lock {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 18px;
+  font: 800 13px/1 var(--font-body);
+  color: var(--muted);
+}
+.lock .icon {
+  width: 13px;
+  height: 13px;
+}
 .sign .cost .short {
   color: var(--warn);
 }

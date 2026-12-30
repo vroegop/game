@@ -3,6 +3,7 @@ import { entries, GOOD_IDS } from '../../core/data';
 import { hitsNeeded } from '../../core/home/plants';
 import { goods } from '../craft/goods';
 import { dial } from '../craft/marks';
+import { outfit } from '../craft/outfit';
 import { ROD_TIP, tool } from '../craft/tools';
 import { snore } from './snore';
 import { Figure } from '../engine/figure';
@@ -29,7 +30,7 @@ export class HeroView implements View {
     this.stage = stage;
     const { game, models, root } = stage;
     const { hero } = game.home;
-    this.figure = new Figure(models, hero, game.player.gear.armor ? 'knight' : 'barbarian');
+    this.figure = new Figure(models, hero, ...outfit(game.player.gear.armor));
     root.add(this.figure.object, this.pack, this.ring);
     const celebrate = () =>
       stage.sparks.burst(this.chest(), [palette.gold, palette.goldLight], 24, { up: 5 });
@@ -37,9 +38,9 @@ export class HeroView implements View {
       stage.sparks.burst(this.chest(), [palette.gold, palette.goldLight, palette.goldDeep], 22, { up: 6 }),
     );
     stage.on('toolMade', celebrate);
-    stage.on('forged', ({ gear }) => {
+    stage.on('forged', ({ gear, tier }) => {
       if (gear !== 'armor') return;
-      this.figure.wear('knight');
+      this.figure.wear(...outfit(tier));
       stage.sparks.burst(this.chest(), palette.armor, 30, { speed: 6, up: 6 });
     });
   }
@@ -103,7 +104,7 @@ export class HeroView implements View {
       );
       list.forEach((good, i) => {
         const item = goods(models, good);
-        const log = good === 'wood';
+        const log = good === 'wood' || good === 'blossom';
         item.scale.multiplyScalar(log ? 0.92 : 0.6);
         const slot = new Group().add(item);
         if (log) slot.rotation.y = Math.PI / 2;

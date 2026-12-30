@@ -1,0 +1,51 @@
+import type { PictureId } from '../assets/pictures';
+import { BOOSTS, GOODS, pieceInfo, STYLES, type BoostId, type Unlock } from '../core/data';
+import { gearName, gearPicture } from './names';
+
+export const BOOST_PICTURES: Record<BoostId, PictureId> = {
+  blade: 'sword2',
+  heal: 'barrel',
+  reach: 'sabre',
+  calm: 'shieldLong',
+  feet: 'banner',
+  wave: 'hammer',
+  luck: 'gem',
+  guard: 'armor3',
+  fury: 'sword4',
+  thief: 'trophy',
+  frost: 'sword5',
+};
+const CATCHES = {
+  sea: ['Fishing at sea', 'raft'],
+  pair: ['Two fish at a time', 'fish'],
+} as const;
+
+/** What a skill level opens, in words. */
+export function unlockName(unlock: Unlock): string {
+  switch (unlock.type) {
+    case 'piece': {
+      const { name, role, style } = pieceInfo(unlock.id);
+      return role === 'wall' && style ? STYLES[style] : name;
+    }
+    case 'gear':
+      return gearName(unlock.id, unlock.tier);
+    case 'meal':
+      return GOODS[unlock.id].name;
+    case 'boost':
+      return `${BOOSTS[unlock.id].name} in the Wildlands`;
+    case 'catch':
+      return CATCHES[unlock.id][0];
+  }
+}
+export function unlockPicture(unlock: Unlock): PictureId {
+  switch (unlock.type) {
+    case 'gear':
+      return gearPicture(unlock.id, unlock.tier);
+    case 'boost':
+      return BOOST_PICTURES[unlock.id];
+    case 'catch':
+      return CATCHES[unlock.id][1];
+    default:
+      return unlock.id;
+  }
+}

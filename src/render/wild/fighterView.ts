@@ -1,3 +1,4 @@
+import { outfit, shield } from '../craft/outfit';
 import { tool } from '../craft/tools';
 import { Figure } from '../engine/figure';
 import { frame, now } from '../engine/frame';
@@ -17,12 +18,12 @@ export class FighterView implements View {
     this.trip = trip;
     const { models, game } = stage;
     const { gear } = game.player;
-    this.figure = new Figure(models, trip.hero, gear.armor ? 'knight' : 'barbarian');
+    this.figure = new Figure(models, trip.hero, ...outfit(gear.armor));
     this.figure.hold(
       'right',
       gear.sword > 1 ? tool(models, 'sword', gear.sword) : tool(models, 'axe', gear.axe),
     );
-    this.figure.hold('left', models.make(gear.armor ? 'shieldLong' : 'shieldRound', 0.8));
+    this.figure.hold('left', shield(models, gear.armor));
     stage.root.add(this.figure.object);
 
     const gold = [palette.gold, palette.goldLight];
@@ -30,6 +31,12 @@ export class FighterView implements View {
     const at = (y: number) => ({ x: position.x, y, z: position.z });
     stage.on('levelUp', () => stage.sparks.burst(at(1.6), gold, 22, { up: 6 }));
     stage.on('boostTaken', () => stage.sparks.burst(at(1.6), gold, 26, { speed: 5, up: 6 }));
+    stage.on('blowGuarded', () => {
+      stage.shake(0.15);
+      stage.sparks.burst(at(1.2), palette.armor, 24, { speed: 6, up: 3 });
+      const screen = stage.toScreen(position.x, 3.2, position.z);
+      if (screen) pops.emit('float', { ...screen, text: 'Blocked!', tone: 'gold' });
+    });
     stage.on('heroHurt', () => stage.shake(0.4));
     stage.on('shockwave', () =>
       stage.sparks.burst(at(0.5), palette.shockwave, 30, { speed: 11, up: 1, life: 0.5 }),

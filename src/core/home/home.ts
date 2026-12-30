@@ -1,4 +1,5 @@
 import {
+  BAR_IDS,
   CELL,
   DOCK_COST,
   entries,
@@ -6,15 +7,21 @@ import {
   ISLE_IDS,
   ISLET_IDS,
   isIslet,
+  regionInfo,
+  restyles,
+  SKILLS,
+  timberOf,
   FLINT_PICK_COST,
   FLINT_POWER,
-  FORGE,
+  BEST_TIER,
+  gearInfo,
   FORGE_BLOWS,
   GOOD_IDS,
   GOODS,
   GATE,
   HELPER,
   LANDMARK_IDS,
+  type DeedId,
   type DutyId,
   PICKUP,
   PICKUP_OWN,
@@ -35,6 +42,7 @@ import {
   type GearId,
   type GoodId,
   type HelperId,
+  type IsleId,
   type Goods,
   type BoatId,
   type IsletId,
@@ -191,6 +199,15 @@ const WAITS_AT: readonly Offer['id'][] = [
   'cast',
   'repair',
 ];
+
+/** What the anvil can make of a tool. */
+export interface NextTier {
+  tier: Tier;
+  cost: Goods;
+  /** The smithing level that opens it. */
+  level: number;
+  isOpen: boolean;
+}
 
 export interface AwayReport {
   /** From the helpers. */
@@ -486,7 +503,8 @@ export class HomeSim {
   /** One big step for the time the game was closed. */
   away(seconds: number): AwayReport {
     const { stock } = this.player;
-    const barsBefore = stock.count('bar') + stock.count('ironbar');
+    const countBars = () => BAR_IDS.reduce((sum, bar) => sum + stock.count(bar), 0);
+    const barsBefore = countBars();
     let trees = 0;
     for (const p of this.pieces.furnaces) {
       this.player.barsMade(runFurnace(p.furnace, seconds));
@@ -499,7 +517,7 @@ export class HomeSim {
     const brought: Goods = {};
     for (const helper of this.helpers)
       for (const [good, n] of entries(helper.away(seconds))) brought[good] = (brought[good] ?? 0) + n;
-    return { brought, bars: stock.count('bar') + stock.count('ironbar') - barsBefore, trees };
+    return { brought, bars: countBars() - barsBefore, trees };
   }
 
   /** Back from the Wildlands, in front of the gate. */
@@ -663,7 +681,8 @@ export class HomeSim {
   }
   private canWorkOn(plant: Plant): plant is Target {
     const { gear } = this.player;
-    if (plant.type === 'tree') return this.canFell && (!isOwn(plant) || plant === this.asked);
+    if (plant.type === 'tree')
+      return this.canFell && gear.axe >= timberOf(plant.kind).tier && (!isOwn(plant) || plant === this.asked);
     return plant.type === 'rock' && gear.pick >= ROCKS[plant.kind].tier;
   }
   /** With an axe, or with the first flint in the hand. */
@@ -703,7 +722,8 @@ export class HomeSim {
   }
   private explain(plant: Target): void {
     const { gear } = this.player;
-    if (plant.type === 'tree') this.hint('needs-axe');
+    if (plant.type === 'tree')
+      this.hint(this.canFell ? 'needs-better-axe' : 'needs-axe', timberOf(plant.kind).tier);
     else if (!gear.pick) this.hint('needs-pickaxe');
     else this.hint('needs-better-pickaxe', ROCKS[plant.kind].tier);
   }
@@ -737,7 +757,8 @@ export class HomeSim {
       events.emit('rockBreaks', { rock: target });
       const yields = yieldOf(target);
       this.scatter(target.kind, yields, target);
-      player.gain('mining', (XP.rock * yields) / ROCKS[target.kind].yields);
+      const { xp, yields: usual } = ROCKS[target.kind];
+      player.gain('mining', (xp * yields) / usual);
       if (target.kind !== 'ore') player.reach(target.kind);
       return;
     }
@@ -749,9 +770,11 @@ export class HomeSim {
     events.emit('treeFalls', { tree: target, away });
     this.timers.after(TREE_FALL_SECONDS, () => {
       events.emit('treeDown', { tree: target, away });
-      this.scatter('wood', TREE.wood, target, away);
-      player.gain('woodcutting', XP.tree);
+      const { gives, yields, xp } = timberOf(target.kind);
+      this.scatter(gives, yields, target, away);
+      player.gain('woodcutting', xp);
       player.reach('tree');
+      if (gives === 'blossom') player.reach('blossom');
       if (!player.gear.axe) this.makeAxe();
       const lastOne = !plants.trees.some((t) => !t.outer) && !plants.saplings.length;
       const stranded = lastOne && !player.stock.seeds && !this.lying('seed');
@@ -920,6 +943,38 @@ export class HomeSim {
     return 0;
   }
 
+  /** The sea leaves something of a far island on its beach, on the side closest to the hero. Returns how many. */
+  washAshore(isle: IsleId): number {
+    const { tide } = regionInfo(isle);
+    if (!tide || !this.player.quests.did(tide.good as DeedId)) return 0;
+    const { hero, rng } = this;
+    const beaches: (Vec2 & { away: number })[] = [];
+    for (let i = 0; i < 48; i++) {
+      const angle = (i / 48) * Math.PI * 2;
+      for (let away = 3; away < 160; away += 0.8) {
+        const at = {
+          x: hero.position.x + Math.sin(angle) * away,
+          z: hero.position.z + Math.cos(angle) * away,
+        };
+        if (inlandAt(at.x, at.z) > 3) continue;
+        beaches.push({ ...at, away });
+        break;
+      }
+    }
+    const closest = Math.min(...beaches.map(({ away }) => away));
+    const free = beaches.filter(
+      (at) =>
+        at.away < closest + 12 &&
+        outerAt(at) === isle &&
+        !this.isBlocked(at, 0.4) &&
+        this.loose.every((l) => distance(l, at) > 0.8),
+    );
+    const lying = this.loose.filter((l) => l.what === tide.good && outerAt(l) === isle).length;
+    const spots = rng.shuffle(free).slice(0, Math.max(0, Math.min(tide.n, tide.n * 2 - lying)));
+    for (const at of spots) this.lay(tide.good, at);
+    return spots.length;
+  }
+
   // ---------- The gate and the dock ----------
 
   /** They take what they need, a piece at a time. */
@@ -1011,8 +1066,20 @@ export class HomeSim {
     this.still = -0.4;
   }
 
+  /** The skill level that a piece still needs, or an empty string. */
+  lockOn(id: PieceId): string {
+    const { needs } = pieceInfo(id);
+    if (!needs || this.player.meets(needs)) return '';
+    return `Opens at ${SKILLS[needs.skill].name.toLowerCase()} level ${needs.level}`;
+  }
+  /** The wall, doorway or floor that a piece would take the place of. */
+  replaces(id: PieceId, at: Spot): Piece | null {
+    const old = this.pieces.at(at.key);
+    return old && restyles(id, old.id) ? old : null;
+  }
   /** Why a piece cannot be built somewhere, or an empty string. */
   problemWith(id: PieceId, at: Spot, moving: Piece | null = null): string {
+    if (!moving && this.replaces(id, at)) return '';
     if (isletAt(at)) return 'The tide washes over islets. Build on larger land';
     return this.camps.problemWith(id, at, moving) || this.problemOnSite(id, at, moving);
   }
@@ -1061,7 +1128,7 @@ export class HomeSim {
   build(id: PieceId, at: Spot): boolean {
     const { player, events } = this;
     const { stock } = player;
-    if (this.problemWith(id, at)) return false;
+    if (this.lockOn(id) || this.problemWith(id, at)) return false;
     if (id === 'seed') {
       if (!stock.useSeed()) return false;
       this.plants.plant(at, this.rng);
@@ -1071,6 +1138,8 @@ export class HomeSim {
       return true;
     }
     if (!stock.pay(pieceInfo(id).cost)) return false;
+    const old = this.replaces(id, at);
+    if (old) return this.restyle(old, id);
     const piece: Piece = { id, key: at.key, x: at.x, z: at.z, turn: at.turn };
     if (id === 'furnace') piece.furnace = newFurnace();
     if (id === 'chest') stock.hasChest = true;
@@ -1083,6 +1152,17 @@ export class HomeSim {
     if (id === 'chest') player.reach('chest');
     if (id === 'bed' && piece.owner !== PLAYER) this.adviseChest(piece);
     this.roomsClosed(closed);
+    return true;
+  }
+  /** Another style for a part of a house. What it was made of comes back, and what has no room lies beside it. */
+  private restyle(piece: Piece, id: PieceId): true {
+    const { player, events } = this;
+    for (const [good, n] of entries(pieceInfo(piece.id).cost))
+      for (let i = 0; i < n; i++) if (!player.stock.receive(good)) this.lay(good, piece, 0.8);
+    this.pieces.restyle(piece, id);
+    events.emit('built', { piece });
+    player.gain('building', XP.build);
+    player.reach('restyle');
     return true;
   }
   /** Helpers put things in a chest. The player hears so with the first bed for a helper at every campfire. */
@@ -1443,7 +1523,13 @@ export class HomeSim {
       };
       return { id: 'grow', label: 'Grow now', gems, ready: true, run };
     }
-    if (plant.type !== 'tree' || !gear.axe || plant === this.asked || this.hero.busy) return null;
+    if (
+      plant.type !== 'tree' ||
+      gear.axe < Math.max(1, timberOf(plant.kind).tier) ||
+      plant === this.asked ||
+      this.hero.busy
+    )
+      return null;
     return { id: 'fell', label: 'Fell your tree', ready: true, run: () => this.askFor(plant) };
   }
 
@@ -1465,11 +1551,14 @@ export class HomeSim {
   }
 
   /** The next tier for a tool at the anvil, with its price. Null when it is the best there is. */
-  nextTier(gear: GearId): { tier: Tier; cost: Goods } | null {
-    const { cost } = FORGE[gear] as { cost: Partial<Record<Tier, Goods>> };
-    for (const tier of [1, 2, 3] as const) {
-      const price = cost[tier];
-      if (tier > this.player.gear[gear] && price) return { tier, cost: price };
+  nextTier(gear: GearId): NextTier | null {
+    const { tiers } = gearInfo(gear);
+    for (let tier = this.player.gear[gear] + 1; tier <= BEST_TIER; tier++) {
+      const info = tiers[tier as Tier];
+      if (!info) continue;
+      const { cost, level = 1 } = info;
+      const isOpen = this.player.meets({ skill: 'smithing', level });
+      return { tier: tier as Tier, cost, level, isOpen };
     }
     return null;
   }
@@ -1477,7 +1566,7 @@ export class HomeSim {
     const { hero, player, events } = this;
     const next = this.nextTier(gear);
     const anvil = this.pieces.nearest('anvil', hero.position);
-    if (!next || !anvil || !player.stock.pay(next.cost)) return false;
+    if (!next?.isOpen || !anvil || !player.stock.pay(next.cost)) return false;
     hero.look(anvil);
     this.holding = 'hammer';
     // Below -2 the stick is off, so the work at the anvil is always finished.
@@ -1498,8 +1587,10 @@ export class HomeSim {
     this.still = 0;
     this.takeTool(gear === 'armor' ? 'axe' : gear);
     this.events.emit('forged', { gear, tier });
-    player.gain('smithing', XP.forge);
+    player.gain('smithing', XP.forge[tier]!);
     player.reach('forge');
+    if (tier === 4) player.reach('forge:gold');
+    if (tier === 5) player.reach('forge:crystal');
     if (gear === 'armor') player.reach('armor');
     hero.perform('cheer', { speed: 1.2 });
   }
@@ -1513,7 +1604,7 @@ const site = ({ x, z }: Vec2, cost: Goods, left: Goods): Site => ({
   left: { ...left },
   open: total(left) === 0,
 });
-const goodsOf = (plant: Target): GoodId => (plant.type === 'tree' ? 'wood' : plant.kind);
+const goodsOf = (plant: Target): GoodId => (plant.type === 'tree' ? timberOf(plant.kind).gives : plant.kind);
 
 /** After the news that a helper moved in. */
 const CHEST_ADVICE_AFTER = 1.2;

@@ -6,10 +6,16 @@ export const GOODS = {
   bar: { name: 'Copper bar' },
   iron: { name: 'Iron ore' },
   ironbar: { name: 'Iron bar' },
+  blossom: { name: 'Blossom wood' },
+  gold: { name: 'Gold ore' },
+  goldbar: { name: 'Gold bar' },
+  crystal: { name: 'Ice crystal' },
   flint: { name: 'Flint' },
   fish: { name: 'Fish' },
   grilled: { name: 'Grilled fish' },
+  platter: { name: 'Fish platter' },
   stew: { name: 'Fish stew' },
+  roast: { name: 'Blossom roast' },
   feast: { name: 'Feast' },
 } as const;
 

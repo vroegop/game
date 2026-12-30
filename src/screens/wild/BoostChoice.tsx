@@ -1,20 +1,10 @@
 import { useEffect } from 'react';
 import { clearBanner } from '../../app/messages';
-import type { PictureId } from '../../assets/pictures';
+import { BOOST_PICTURES } from '../../app/unlocks';
 import { BOOSTS, type BoostId } from '../../core/data';
 import type { WildSim } from '../../core/wild/wild';
 import { Button } from '../../ui/Button';
 import { Picture } from '../../ui/Picture';
-
-const PICTURES: Record<BoostId, PictureId> = {
-  blade: 'sword2',
-  heal: 'barrel',
-  reach: 'sabre',
-  calm: 'shieldLong',
-  feet: 'banner',
-  wave: 'hammer',
-  luck: 'gem',
-};
 
 /** The fight waits until the player picks one. */
 export function BoostChoice({ trip, choice }: { trip: WildSim; choice: readonly BoostId[] }) {
@@ -25,7 +15,7 @@ export function BoostChoice({ trip, choice }: { trip: WildSim; choice: readonly 
       <p>Pick one for this trip</p>
       {choice.map((id) => (
         <Button key={id} look="plain" cue={null} className="boost" onClick={() => trip.takeBoost(id)}>
-          <Picture id={PICTURES[id]} />
+          <Picture id={BOOST_PICTURES[id]} />
           <b>{BOOSTS[id].name}</b>
           <span>{BOOSTS[id].gives}</span>
         </Button>

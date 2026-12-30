@@ -1,29 +1,56 @@
 import { useLive } from '../../app/live';
 import { skillPicture } from '../../app/feedback';
-import { SKILL_IDS, SKILLS } from '../../core/data';
+import { unlockName, unlockPicture } from '../../app/unlocks';
+import { SKILL_IDS, SKILLS, unlocksOf, type SkillId } from '../../core/data';
 import { levelOf } from '../../core/rules/skills';
+import { Icon } from '../../ui/Icon';
 import { Picture } from '../../ui/Picture';
 
 export function Skills() {
-  const { xp, quests } = useLive((g) => g.player);
+  const { quests } = useLive((g) => g.player);
   return (
     <>
-      {SKILL_IDS.map((id) => {
-        const { level, progress } = levelOf(xp[id]);
-        return (
-          <div key={id} className="skill">
-            <Picture id={skillPicture(id)} />
-            <b>
-              {SKILLS[id].name} {level}
-            </b>
-            <span>{SKILLS[id].gives}</span>
-            <div className="bar">
-              <i style={{ width: `${progress * 100}%` }} />
-            </div>
-          </div>
-        );
-      })}
+      {SKILL_IDS.map((id) => (
+        <Skill key={id} id={id} />
+      ))}
       {quests.best > 0 && <p className="note">Best trip to the Wildlands: wave {quests.best}</p>}
     </>
+  );
+}
+
+/** One skill, with everything that it opens. What is still closed shows its level. */
+function Skill({ id }: { id: SkillId }) {
+  const xp = useLive((g) => g.player.xp[id]);
+  const { level, progress } = levelOf(xp);
+  const unlocks = unlocksOf(id);
+  const next = unlocks.find((unlock) => unlock.level > level);
+  return (
+    <div className="skill">
+      <Picture id={skillPicture(id)} />
+      <b>
+        {SKILLS[id].name} {level}
+      </b>
+      <span>{SKILLS[id].gives}</span>
+      <div className="bar">
+        <i style={{ width: `${progress * 100}%` }} />
+      </div>
+      <p>{next ? `Level ${next.level} opens: ${unlockName(next)}` : 'You have opened everything here'}</p>
+      <ul className="unlocks">
+        {unlocks.map((unlock) => {
+          const isOpen = unlock.level <= level;
+          const name = unlockName(unlock);
+          return (
+            <li
+              key={name}
+              className={isOpen ? 'unlock' : 'unlock unlock--closed'}
+              aria-label={`${name}, ${isOpen ? 'open' : `opens at level ${unlock.level}`}`}
+            >
+              <Picture id={unlockPicture(unlock)} />
+              <i>{isOpen ? <Icon name="check" /> : unlock.level}</i>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }

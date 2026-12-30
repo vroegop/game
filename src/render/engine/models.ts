@@ -192,7 +192,7 @@ export function loadModels(): Promise<Models> {
 }
 
 const tinted = new Map<string, MeshLambertMaterial>();
-type Tint = string | readonly [number, number, number];
+export type Tint = string | readonly [number, number, number];
 /** Multiplies the colors of a model. `solid` drops the texture, so the model gets exactly this color. */
 export function tint<T extends Object3D>(object: T, color: Tint, solid = false): T {
   object.traverse((node) => {

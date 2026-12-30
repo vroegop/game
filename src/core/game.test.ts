@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GATE, PIECES, QUEST_IDS, TREE, type GoodId, type PieceId, type QuestId } from './data';
+import { GATE, PIECES, QUEST_IDS, timberOf, type GoodId, type PieceId, type QuestId } from './data';
 import { Emitter } from './events';
 import { Game, newGame, type GameState } from './game';
 import type { GameEvents } from './gameEvents';
@@ -84,7 +84,7 @@ describe('the first minutes', () => {
     run(12);
     expect(felled.length).toBeGreaterThanOrEqual(1);
     expect([gear.axe, stock.count('flint')]).toEqual([1, 0]);
-    expect(stock.count('wood')).toBeGreaterThanOrEqual(TREE.wood);
+    expect(stock.count('wood')).toBeGreaterThanOrEqual(timberOf('pine').yields);
 
     // The second flint has washed up in the meantime.
     const { loose } = home.guide.landmark() as { loose: Vec2 };

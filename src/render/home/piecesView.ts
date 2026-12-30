@@ -1,8 +1,9 @@
 import type { Mesh, MeshLambertMaterial } from 'three';
-import { PIECE_IDS, pieceInfo, SMELT, type PieceId } from '../../core/data';
+import { PIECE_IDS, pieceInfo, SMELT, STYLED, type PieceId, type StyleId } from '../../core/data';
 import type { Piece } from '../../core/home/pieces';
 import { clamp, distance, type Vec2 } from '../../core/math';
 import { inRoom, type Room } from '../../core/rules/grid';
+import { styleOf } from '../../core/rules/houses';
 import { overlay } from '../../app/overlay';
 import { pops } from '../../app/pops';
 import { pieceLook } from '../craft/pieces';
@@ -15,6 +16,8 @@ import { palette } from '../palette';
 
 interface Copy {
   slot: number;
+  /** What it was when it was drawn. A wall can get another style. */
+  id: PieceId;
   /** Where it was drawn last. A moved piece is drawn again. */
   key: string;
   /** 1 is full height. Walls sink when the hero is behind them. */
@@ -26,12 +29,20 @@ interface Copy {
 }
 interface Roof {
   room: Room;
+  style: StyleId;
   mesh: Mesh;
   material: MeshLambertMaterial;
   /** 1 is solid, 0 is gone. */
   seen: number;
 }
-const THINGS = PIECE_IDS.filter((id) => pieceInfo(id).kind === 'thing');
+/** Walls in all styles are painted the same way, so a house of any of them costs one draw call. */
+const THINGS = PIECE_IDS.filter((id) => pieceInfo(id).kind === 'thing' || STYLED.includes(id));
+/** What shines by itself, how high, and how far to the side. */
+const LIGHTS: Partial<Record<PieceId, { y: number; side: number; size: number }>> = {
+  light: { y: 1.85, side: 0.62, size: 4.6 },
+  lamp: { y: 1.6, side: 0, size: 3.4 },
+  candles: { y: 1.1, side: 0, size: 2.4 },
+};
 const LOW_WALL = 0.28;
 export const FLOOR_THICKNESS = 0.13;
 
@@ -85,7 +96,9 @@ export class PiecesView implements View {
   update(): void {
     const { home } = this.stage.game;
     if (home.pieces.version !== this.version) this.sync();
-    const { moving } = home.builder;
+    const { builder } = home;
+    // The ghost stands in the place of what it will replace.
+    const moving = builder.moving ?? (builder.active ? home.replaces(builder.id, builder.spot) : null);
     this.updateRoofs(home.hero.position, home.builder.active);
     for (const [piece, copy] of this.copies) {
       if (piece === moving) {
@@ -109,8 +122,8 @@ export class PiecesView implements View {
   lampNear(from: Vec2): Vec2 | null {
     let best: Piece | null = null;
     for (const piece of this.copies.keys())
-      if (piece.id === 'light' && distance(piece, from) < (best ? distance(best, from) : 9)) best = piece;
-    return best && lanternOf(best);
+      if (LIGHTS[piece.id] && distance(piece, from) < (best ? distance(best, from) : 9)) best = piece;
+    return best && lightOf(best);
   }
 
   // ---------- Keeping up with the simulation ----------
@@ -133,25 +146,30 @@ export class PiecesView implements View {
     for (const [piece, copy] of this.copies) {
       // Everything is placed again, because a floor may have come or gone under it.
       copy.key = '';
-      if (standing.has(piece)) continue;
-      this.flock(piece.id).remove(copy.slot);
+      if (standing.has(piece) && copy.id === piece.id) continue;
+      this.flock(copy.id).remove(copy.slot);
       copy.dark?.();
       this.copies.delete(piece);
     }
     for (const piece of pieces.list) {
       if (this.copies.has(piece)) continue;
       const slot = this.flock(piece.id).add(0, 0, 0);
-      this.copies.set(piece, { slot, key: '', height: 1, drop: 0, squash: 1, dark: null });
+      this.copies.set(piece, { slot, id: piece.id, key: '', height: 1, drop: 0, squash: 1, dark: null });
     }
-    const rooms = new Set(pieces.rooms.map((r) => r.key));
-    for (const [key, { mesh, material }] of this.roofs) {
-      if (rooms.has(key)) continue;
+    const rooms = new Map(pieces.rooms.map((r) => [r.key, styleOf(r, pieces.list)]));
+    const seen = new Map<string, number>();
+    for (const [key, { mesh, material, style, seen: before }] of this.roofs) {
+      if (rooms.get(key) === style) continue;
+      // The same house with other tiles.
+      if (rooms.has(key)) seen.set(key, before);
       this.stage.root.remove(mesh);
       mesh.geometry.dispose();
       material.dispose();
       this.roofs.delete(key);
     }
-    for (const room of pieces.rooms) if (!this.roofs.has(room.key)) this.addRoof(room, opening);
+    for (const room of pieces.rooms)
+      if (!this.roofs.has(room.key))
+        this.addRoof(room, rooms.get(room.key)!, opening ? 1 : (seen.get(room.key) ?? null));
   }
   private place(piece: Piece, copy: Copy): void {
     const { stage } = this;
@@ -164,10 +182,10 @@ export class PiecesView implements View {
     this.flock(piece.id).set(copy.slot, piece.x, y, piece.z, turn, size, height);
     if (copy.key === piece.key) return;
     copy.key = piece.key;
-    if (piece.id !== 'light') return;
+    const light = LIGHTS[piece.id];
+    if (!light) return;
     copy.dark?.();
-    const { x, z } = lanternOf(piece);
-    copy.dark = stage.halo({ x, y: 1.85, z }, palette.lamp, 4.6);
+    copy.dark = stage.halo({ ...lightOf(piece), y: light.y }, palette.lamp, light.size);
   }
 
   // ---------- Movement ----------
@@ -236,11 +254,12 @@ export class PiecesView implements View {
 
   // ---------- Roofs ----------
 
-  private addRoof(room: Room, standing: boolean): void {
-    const mesh = roof(room.squares);
-    this.roofs.set(room.key, { room, mesh, material: mesh.material, seen: standing ? 1 : 0 });
+  /** `seen` is how solid it is. A new one is null, and comes down from above. */
+  private addRoof(room: Room, style: StyleId, seen: number | null): void {
+    const mesh = roof(room.squares, style);
+    this.roofs.set(room.key, { room, style, mesh, material: mesh.material, seen: seen ?? 0 });
     this.stage.root.add(mesh);
-    if (standing) return;
+    if (seen !== null) return;
     this.stage.tween(0.7, (k) => (mesh.position.y = 5 * (1 - k) ** 3));
   }
   /** Roofs lift and the near walls sink when the hero is inside, and roofs vanish while building. */
@@ -263,10 +282,11 @@ export class PiecesView implements View {
   }
 }
 
-/** The lamp hangs beside its post. */
-function lanternOf({ x, z, turn }: Piece): Vec2 {
+/** A lantern hangs beside its post. */
+function lightOf({ id, x, z, turn }: Piece): Vec2 {
   const angle = (turn * Math.PI) / 2;
-  return { x: x + Math.sin(angle) * 0.62, z: z + Math.cos(angle) * 0.62 };
+  const { side } = LIGHTS[id]!;
+  return { x: x + Math.sin(angle) * side, z: z + Math.cos(angle) * side };
 }
 /** Whether a house stands between the camera and the hero. */
 const hidesBehind = (room: Room, hero: Vec2) =>
