@@ -21,6 +21,14 @@ const HALF = CELL / 2;
 const middle = (v: number) => Math.floor(v / CELL) * CELL + HALF;
 const line = (v: number) => Math.round(v / CELL) * CELL;
 
+/** How far from the middle of a wall something hangs. */
+const HANGS = 0.26;
+/** Trophies hang on the sides of walls that the camera sees: the ones that look along +z or +x. */
+export function hungOn(wall: Spot): Spot {
+  const { x, z, turn } = wall;
+  return { x: x + (turn ? HANGS : 0), z: z + (turn ? 0 : HANGS), turn, key: `w${x},${z}` };
+}
+
 /** Snaps a loose position to where the piece would stand. */
 export function snap(kind: PieceKind, x: number, z: number, turn: number): Spot {
   if (kind === 'seed') {
@@ -34,6 +42,10 @@ export function snap(kind: PieceKind, x: number, z: number, turn: number): Spot 
     x = turn ? line(x) : middle(x);
     z = turn ? middle(z) : line(z);
     return { x, z, turn, key: `e${x},${z}` };
+  }
+  if (kind === 'hung') {
+    const alongX = Math.abs(z - line(z)) <= Math.abs(x - line(x));
+    return hungOn(snap('edge', x, z, alongX ? 0 : 1));
   }
   if (kind === 'plan') {
     x = line(x);

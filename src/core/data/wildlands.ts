@@ -11,9 +11,9 @@ export const PERFECT_POWER = 3;
 export const FOES = {
   minion: { hp: 2, speed: 2.8, reach: 1.75, windup: 0.75, rest: 0.9, size: 1 },
   warrior: { hp: 4, speed: 2.4, reach: 1.95, windup: 0.85, rest: 1.1, size: 1.06 },
-  boss: { hp: 24, speed: 2.1, reach: 3.3, windup: 1.25, rest: 1.7, size: 1.75 },
 } as const;
-export type FoeKind = keyof typeof FOES;
+/** Captains have their own numbers in captains.ts. */
+export type FoeKind = keyof typeof FOES | 'boss';
 /** Per wave: more health and quicker blows, down to `fastest` of the normal windup. */
 export const TOUGHER = { hp: 0.12, haste: 0.025, fastest: 0.62 };
 export const BOSS_EVERY = 5;

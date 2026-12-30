@@ -5,6 +5,7 @@ import { CAMP } from '../../core/home/island';
 import { distance, lerp, type Vec2 } from '../../core/math';
 import { calm, ease, frame, smooth } from '../engine/frame';
 import type { Stage, View } from '../engine/stage';
+import { palette } from '../palette';
 import type { GhostView } from './ghostView';
 import type { PiecesView } from './piecesView';
 
@@ -153,11 +154,18 @@ export class HomeCamera implements View, GroundPointer {
     const { lamp, glow, game } = stage;
     const hero = game.home.hero.position;
     const { fire } = game.home.kitchen;
-    const at = this.pieces.lampNear(hero) ?? (distance(hero, fire) < 9 ? fire : null);
-    const height = at === fire ? 1.2 : 1.9;
-    if (at && lamp.intensity < 0.3) lamp.position.set(at.x, height, at.z);
+    const near = this.pieces.lampNear(hero);
+    const at = near?.at ?? (distance(hero, fire) < 9 ? fire : null);
+    const height = near?.spirit ? 3.2 : at === fire ? 1.2 : 1.9;
+    if (at && lamp.intensity < 0.3) {
+      lamp.position.set(at.x, height, at.z);
+      lamp.distance = near?.spirit ? 19 : 11;
+      lamp.color.set(near?.spirit ? palette.captains.whisper.glow : palette.pointLight);
+    }
     const here = at !== null && Math.hypot(lamp.position.x - at.x, lamp.position.z - at.z) < 0.1;
-    const wanted = here ? glow * 15 * (0.94 + 0.06 * Math.sin(frame.time * 10)) : 0;
+    const wanted = here
+      ? (near?.spirit ? glow * glow * 24 : glow * 15) * (0.94 + 0.06 * Math.sin(frame.time * 10))
+      : 0;
     lamp.intensity += (wanted - lamp.intensity) * smooth(5);
   }
 }

@@ -40,6 +40,9 @@ import {
   TAP_SLACK,
   SMELT,
   ORE_IDS,
+  RARE_PIECES,
+  roleOf,
+  worksAs,
   total,
   TOOL_POWER,
   TREE,
@@ -60,6 +63,8 @@ import {
   type RepairMove,
   type Tier,
   TRADER,
+  type CaptainId,
+  type PartId,
 } from '../data';
 import type { Emitter } from '../events';
 import type { GameEvents, HintId } from '../gameEvents';
@@ -71,6 +76,7 @@ import {
   feedFurnace,
   furnaceTime,
   gemsFor,
+  makeTwin,
   mustChoose,
   newFurnace,
   runFurnace,
@@ -403,6 +409,7 @@ export class HomeSim {
     this.shareBeds();
     if (state.needsCamps) settleCamps(this);
     this.housed = this.isHoused;
+    this.checkChest();
     const { energy, quests } = this.player;
     energy.full = Math.max(this.night.fullDay, energy.left);
     energy.slows = quests.did('bed') || quests.isDone('bed');
@@ -532,6 +539,8 @@ export class HomeSim {
 
   private tire(dt: number): void {
     const { energy } = this.player;
+    // By the light of a spirit lantern the player can work on.
+    energy.lit = !!this.camps.at(this.hero.position)?.items.some((p) => p.id === 'spiritlamp');
     const before = energy.stage;
     energy.use(dt);
     if (energy.stage !== before) this.events.emit('tired', { stage: energy.stage });
@@ -1179,11 +1188,25 @@ export class HomeSim {
     if (!moving && this.replaces(id, at)) return '';
     if (isletAt(at)) return 'The tide washes over islets. Build on larger land';
     if (pieceInfo(id).kind === 'plan') return this.plan.problemWith(at);
+    if (pieceInfo(id).kind === 'hung') return this.problemOnWall(id, at, moving);
+    if (id === 'greatchest' && !moving && this.player.stock.great) return 'You have one already';
     return (
       this.camps.problemWith(id, at, moving) ||
       this.plan.keepsFree(id, at) ||
       this.problemOnSite(id, at, moving)
     );
+  }
+  /** Why a trophy cannot hang somewhere, or an empty string. */
+  private problemOnWall(id: PieceId, at: Spot, moving: Piece | null): string {
+    const { pieces } = this;
+    const wall = pieces.at(`e${at.key.slice(1)}`);
+    if (!wall || roleOf(wall.id) !== 'wall') return 'Hang it on a wall';
+    if (!this.camps.allows(id, at) && !moving) return this.camps.problemWith(id, at, moving);
+    const there = pieces.at(at.key);
+    if (there && there !== moving) return 'Something hangs here already';
+    if (!moving && pieces.has(id)) return 'It hangs on another wall already';
+    const { wonFrom } = pieceInfo(id);
+    return wonFrom && !this.player.hunts.rankOf(wonFrom) ? 'Beat this captain first' : '';
   }
   /** Why there is no room for a piece, or an empty string. */
   problemOnSite(id: PieceId, at: Spot, moving: Piece | null = null): string {
@@ -1245,28 +1268,38 @@ export class HomeSim {
     const old = this.replaces(id, at);
     if (old) return this.restyle(old, id);
     const piece: Piece = { id, key: at.key, x: at.x, z: at.z, turn: at.turn };
-    if (id === 'furnace') piece.furnace = newFurnace();
-    if (id === 'chest') stock.hasChest = true;
+    if (worksAs(id, 'furnace')) piece.furnace = newFurnace();
+    if (piece.furnace && id === 'greatfurnace') makeTwin(piece.furnace);
+    if (worksAs(id, 'chest')) stock.hasChest = true;
     const camp = this.camps.at(at);
     // The first bed at a campfire is always the player's.
     if (id === 'bed' && !camp?.bed) piece.owner = PLAYER;
     const closed = this.pieces.add(piece);
+    this.checkChest();
     events.emit('built', { piece });
-    player.gain('building', XP.build);
-    if (id === 'chest') player.reach('chest');
+    if (pieceInfo(id).wonFrom) player.reach('hang');
+    else player.gain('building', XP.build);
+    if (RARE_PIECES.includes(id)) player.reach('rare');
+    if (worksAs(id, 'chest')) player.reach('chest');
     if (id === 'bed' && piece.owner !== PLAYER) this.adviseChest(piece);
     this.roomsClosed(closed);
     return true;
   }
-  /** Another style for a part of a house. What it was made of comes back, and what has no room lies beside it. */
+  /** A clockwork chest makes room for more of everything, wherever it stands. */
+  private checkChest(): void {
+    this.player.stock.great = this.pieces.list.some((p) => p.id === 'greatchest');
+  }
+  /** Another style for a part of a house, or something better for an older piece. What it was made of comes back, and what has no room lies beside it. */
   private restyle(piece: Piece, id: PieceId): true {
     const { player, events } = this;
     for (const [good, n] of entries(pieceInfo(piece.id).cost))
       for (let i = 0; i < n; i++) if (!player.stock.receive(good)) this.lay(good, piece, 0.8);
     this.pieces.restyle(piece, id);
+    this.checkChest();
+    if (piece.furnace) makeTwin(piece.furnace);
     events.emit('built', { piece });
     player.gain('building', XP.build);
-    player.reach('restyle');
+    player.reach(roleOf(id) ? 'restyle' : 'rare');
     return true;
   }
   /** Helpers put things in a chest. The player hears so with the first bed for a helper at every campfire. */
@@ -1278,8 +1311,23 @@ export class HomeSim {
       if (forHelpers.length === 1) this.events.emit('chestAdvised', { bed });
     });
   }
+  /** The captain that comes first on the next trip. */
+  hunt(id: CaptainId): void {
+    this.player.hunts.prey = id;
+    this.player.stock.onChange();
+  }
+  /** Takes a part along on the next trip, or leaves it at home. */
+  pack(part: PartId): void {
+    this.player.hunts.pack(part, this.player.stock);
+    this.player.stock.onChange();
+  }
+  enterGate(): void {
+    this.events.emit('gateEntered', undefined);
+  }
   movePiece(piece: Piece, to: Spot): void {
+    const from = this.pieces.hungOn(piece);
     const closed = this.pieces.move(piece, to);
+    if (from) this.takeDown(from);
     this.events.emit('pieceMoved', { piece });
     this.roomsClosed(closed);
   }
@@ -1287,17 +1335,25 @@ export class HomeSim {
   takePiece(piece: Piece): string {
     const { stock } = this.player;
     const { cost } = pieceInfo(piece.id);
-    if (piece.id === 'chest' && this.pieces.list.filter((p) => p.id === 'chest').length === 1)
+    if (worksAs(piece.id, 'chest') && this.pieces.list.filter((p) => worksAs(p.id, 'chest')).length === 1)
       return 'Your storage has to stay somewhere';
     if (piece.id === 'campfire' && this.camps.isUsed(piece)) return 'Things were built around this fire';
     if (piece.furnace?.queue.length || piece.furnace?.out.length) return 'The furnace is still working';
     const tooMuch = stock.tooMuch(cost);
     if (tooMuch) return `No room for the ${GOODS[tooMuch].name.toLowerCase()}`;
+    const hung = roleOf(piece.id) && this.pieces.hungOn(piece);
     this.pieces.remove(piece);
+    if (hung) this.takeDown(hung);
+    this.checkChest();
     this.feelComfort();
     stock.refund(cost);
     this.events.emit('pieceTaken', { piece });
     return '';
+  }
+  /** The wall behind a trophy is gone. It waits in the build menu to be hung again. */
+  private takeDown(trophy: Piece): void {
+    this.pieces.remove(trophy);
+    this.events.emit('trophyFell', { piece: trophy });
   }
   private roomsClosed(rooms: readonly Room[]): void {
     for (const room of rooms) {
@@ -1512,7 +1568,9 @@ export class HomeSim {
       return { id: 'make', label: 'Make a pickaxe', cost: FLINT_PICK_COST, ready: true, run };
     }
     if (gate.open && distance(gate, hero.position) < 3.3) {
-      const run = () => this.events.emit('gateEntered', undefined);
+      // Whoever met a captain chooses which one to hunt.
+      const hunts = player.hunts.known.length > 0;
+      const run = () => (hunts ? this.events.emit('huntOpened', undefined) : this.enterGate());
       return { id: 'enter', label: 'Enter the Wildlands', ready: true, run };
     }
     if (this.night.canSleep)

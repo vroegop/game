@@ -1,6 +1,8 @@
 import * as z from 'zod/mini';
 import {
+  BEST_RANK,
   BEST_TIER,
+  CAPTAIN_IDS,
   DUTY_IDS,
   HELPER_IDS,
   GOOD_IDS,
@@ -15,6 +17,7 @@ import {
   REGION_IDS,
   SKILL_IDS,
   TREE_KINDS,
+  type CaptainId,
   type DutyId,
   type FishId,
   type GoodId,
@@ -26,6 +29,7 @@ import {
   type OuterId,
   type QuestId,
   type RegionId,
+  type Rank,
   type Tier,
 } from '../data';
 import { newGame, type GameState } from '../game';
@@ -37,7 +41,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 22;
+export const SAVE_VERSION = 23;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -49,6 +53,9 @@ const helper = z.enum(HELPER_IDS as [HelperId, ...HelperId[]]);
 const duty = z.enum(DUTY_IDS as [DutyId, ...DutyId[]]);
 const quest = z.enum(QUEST_IDS as [QuestId, ...QuestId[]]);
 const treeKind = z.enum(TREE_KINDS);
+
+const captain = z.enum(CAPTAIN_IDS as [CaptainId, ...CaptainId[]]);
+const rank = z.int().check(z.gte(1), z.lte(BEST_RANK)) as unknown as z.ZodMiniType<Rank>;
 
 const settings = z.object({
   music: z.boolean(),
@@ -79,6 +86,10 @@ const player = z.object({
     counts: z.record(z.string(), count) as unknown as z.ZodMiniType<QuestState['counts']>,
     done: z.array(quest),
     pinned: quest,
+  }),
+  hunts: z.object({
+    prey: captain,
+    beaten: z.partialRecord(captain, z.object({ n: count, rank })),
   }),
 });
 
@@ -137,6 +148,7 @@ const home = z.object({
         z.object({
           queue: z.array(z.enum(ORE_IDS)),
           left: amount,
+          twin: z.optional(z.object({ left: amount })),
           out: z.array(good),
           makes: z.optional(z.enum(ORE_IDS)),
         }),
@@ -259,8 +271,12 @@ export const migrations: Migrations = {
     Object.assign(save.home, { autoWork: true });
     return save;
   }),
-  // Until version 22 every morning was the same.
   21: forGames((save) => {
+    oldCaptain(save as unknown as SaveV21);
+    return save;
+  }),
+  // Until version 23 every morning was the same.
+  22: forGames((save) => {
     const surprises = { next: null, last: null, since: 0, day: 0, wreck: null, trader: null, treasure: null };
     Object.assign(save.home, { surprises: { ...surprises, plans: [] } });
     return save;
@@ -514,6 +530,20 @@ function bronzeAge({ player: { gear, quests } }: SaveV18): void {
     quests.counts['forge:bronze'] = 1;
     quests.done.push('bronze');
   } else if (quests.pinned === 'iron') quests.pinned = 'bronze';
+}
+
+/** Until version 21 every captain was the same, and beating one was only counted as a wave. */
+interface SaveV21 {
+  player: { quests: { counts: Record<string, number> }; hunts?: unknown };
+}
+/** The captain of before is Grumm now. Whoever beat it has its trophy, as good as the best wave. */
+function oldCaptain({ player }: SaveV21): void {
+  const { counts } = player.quests;
+  const n = Math.floor((counts.wave ?? 0) / 5);
+  const rank = Math.min(3, n);
+  player.hunts = { prey: 'grumm', beaten: n ? { grumm: { n, rank } } : {} };
+  if (n) counts.captains = 1;
+  if (rank === 3) counts.golden = 1;
 }
 
 /** Until version 13 a second house brought a helper by itself. Now the player meets them first. */

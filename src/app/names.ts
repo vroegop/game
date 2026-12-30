@@ -1,13 +1,18 @@
 import type { PictureId } from '../assets/pictures';
 import {
+  captainInfo,
   entries,
   FORGE,
   GOODS,
+  MEDALS,
   pieceInfo,
   TIER,
   TIERS,
+  trophyOf,
+  type CaptainId,
   type GearId,
   type Loot,
+  type Rank,
   type Tier,
 } from '../core/data';
 
@@ -41,3 +46,9 @@ export function lootWords({ plan, map, ...rest }: Loot): string {
   const last = parts.pop() ?? '';
   return parts.length ? `${parts.join(', ')} and ${last}` : last;
 }
+
+/** The trophy of a captain, with the rim of its rank. */
+export const trophyPicture = (captain: CaptainId, rank: Rank | 0): PictureId =>
+  `${trophyOf(captain)}${rank > 1 ? rank : ''}` as PictureId;
+export const captainName = (id: CaptainId) => `${captainInfo(id).name} ${captainInfo(id).title}`;
+export const trophyName = (id: CaptainId, rank: Rank) => `${MEDALS[rank]} trophy of ${captainInfo(id).name}`;

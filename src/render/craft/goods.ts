@@ -6,6 +6,7 @@ import { tint, type Models } from '../engine/models';
 import { palette } from '../palette';
 import { crystal, crystalRock } from './crystal';
 import { blossomRoast, fish, fishPlatter, grilledFish } from './food';
+import { emberStone, oldGear, spiritGlass } from './rare';
 import { coil } from './string';
 import { timber } from './timber';
 
@@ -16,6 +17,12 @@ export function goods(models: Models, what: LooseId): Group {
       return tint(models.make('rockSharp', 0.42), palette.flintGoodTint);
     case 'string':
       return coil();
+    case 'ember':
+      return emberStone();
+    case 'cog':
+      return oldGear(models);
+    case 'glass':
+      return spiritGlass();
     case 'wood':
       return models.make('woodLog', 0.62);
     case 'stone':

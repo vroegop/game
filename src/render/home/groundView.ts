@@ -6,7 +6,7 @@ import type { Wear } from '../engine/land';
 import type { Stage, View } from '../engine/stage';
 
 /** Where people walk to from the fire, so a path wears in. */
-const VISITED = ['chest', 'furnace', 'anvil'];
+const VISITED = ['chest', 'greatchest', 'furnace', 'greatfurnace', 'anvil'];
 
 /**
  * The ground tells what happens on it: bare earth around fires and inside houses, paths between them, and
@@ -39,7 +39,7 @@ export class GroundView implements View {
     for (const room of pieces.rooms) for (const [x, z] of room.squares) wear.dig({ x, z }, 1.7, 1);
     for (const piece of pieces.list) {
       const { kind } = pieceInfo(piece.id);
-      if (kind === 'floor') continue;
+      if (kind === 'floor' || kind === 'hung') continue;
       if (piece.id === 'campfire') wear.dig(piece, 2.7, 1);
       else if (kind === 'edge') {
         const [dx, dz] = piece.turn % 2 ? [0, 1] : [1, 0];

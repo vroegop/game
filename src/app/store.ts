@@ -18,7 +18,8 @@ export type SheetId =
   | 'talk'
   | 'rest'
   | 'trade'
-  | 'away';
+  | 'away'
+  | 'hunt';
 
 interface GameStore {
   /** The simulation. Read it in the interface with `useLive`. */

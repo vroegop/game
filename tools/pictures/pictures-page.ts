@@ -27,7 +27,7 @@ import { chart } from '../../src/render/craft/chart';
 import { dock } from '../../src/render/craft/dock';
 import { fishOf } from '../../src/render/craft/food';
 import { goods } from '../../src/render/craft/goods';
-import { pieceLook } from '../../src/render/craft/pieces';
+import { pieceLook, type LookId } from '../../src/render/craft/pieces';
 import { raft } from '../../src/render/craft/raft';
 import { crossMark, trunk } from '../../src/render/craft/shore';
 import { sailboat } from '../../src/render/craft/sailboat';
@@ -44,7 +44,15 @@ type Direction = readonly [number, number, number];
 const USUAL: Direction = [1, 0.9, 1.5];
 const FLAT: Direction = [0.7, 0.5, 1.5];
 
-const PORTRAITS: readonly PictureId[] = ['fern', 'bram', 'trader'];
+/** Of people, only the head and shoulders. The number is the part of them that is left out. */
+const PORTRAITS: Partial<Record<PictureId, number>> = {
+  fern: 0.45,
+  bram: 0.45,
+  trader: 0.45,
+  grumm: 0.58,
+  skitter: 0.42,
+  whisper: 0.42,
+};
 
 function house(): Group {
   const group = new Group();
@@ -129,6 +137,12 @@ function subject(models: Models, id: PictureId): readonly [Object3D, Direction] 
     }
     case 'shovel':
       return [tilted(models.make('shovel')), [1.2, 0.3, 1.2]];
+    case 'grumm':
+      return [models.character('skeletonGolem'), [0.35, 0.1, 1.5]];
+    case 'skitter':
+      return [models.character('skeletonRogue'), [0.35, 0.1, 1.5]];
+    case 'whisper':
+      return [models.character('skeletonMage'), [0.35, 0.1, 1.5]];
     case 'gate':
       return [new Group().add(arch(true).object, portal(palette.portalHome, 1.2)), [0.5, 0.35, 1.5]];
     case 'house':
@@ -167,6 +181,7 @@ function subject(models: Models, id: PictureId): readonly [Object3D, Direction] 
     case 'fence':
       return [build(timber(id)), FLAT];
   }
+  if (/^trophy[A-Z]/.test(id)) return [build(pieceLook(models, id as LookId).parts), [0.45, 0.3, 1.5]];
   if (STYLED.includes(id as PieceId) && pieceInfo(id as PieceId).kind === 'edge')
     return [build(pieceLook(models, id as PieceId).parts), FLAT];
   if (id === 'fish' || id === 'grilled') return [goods(models, id), [0.3, 1.4, 1.2]];
@@ -189,8 +204,13 @@ async function renderPictures(size: number): Promise<Record<string, string>> {
     const scene = new Scene().add(object, new HemisphereLight('#ffffff', '#c7a4a0', 2.3), sun);
     scene.updateMatrixWorld(true);
     const box = new Box3().setFromObject(object, true);
-    // Of people, only the head and shoulders.
-    if (PORTRAITS.includes(id)) box.min.y += (box.max.y - box.min.y) * 0.45;
+    const leftOut = PORTRAITS[id];
+    if (leftOut) box.min.y += (box.max.y - box.min.y) * leftOut;
+    // Captains stretch out their arms, which would leave little room for the face.
+    if (id === 'grumm' || id === 'skitter' || id === 'whisper') {
+      box.min.x *= 0.5;
+      box.max.x *= 0.5;
+    }
     const center = box.getCenter(new Vector3());
     const r = (box.getSize(new Vector3()).length() / 2) * 0.96;
     const camera = new OrthographicCamera(-r, r, r, -r, 0.01, 60);

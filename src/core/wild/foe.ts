@@ -1,34 +1,68 @@
 import type { FoeKind } from '../data';
 import type { Vec2 } from '../math';
-import { Body } from '../sim/body';
+import { Body, type Gait, type MoveId } from '../sim/body';
+import type { Captain } from './captain';
 
 /** A blow on its way. The red patch fills up from 0 to 1, and hits whoever still stands in it. */
 export interface Warning extends Vec2 {
   /** Direction of the blow. */
   heading: number;
   radius: number;
+  /** Within this it is safe. 0 for everything but a ring. */
+  inner: number;
   /** Half the angle it covers, in radians. */
   spread: number;
+  /** Seconds it takes to fill. */
+  time: number;
   filled: number;
+  /** The swing that ends when it is full, until that has started. */
+  swing: { move: MoveId; speed: number } | null;
 }
+
+/** The animations of a kind of foe. */
+export interface FoeMoves {
+  rise: MoveId;
+  hurt: MoveId;
+  fall: MoveId;
+  idle: Gait;
+  walk: Gait;
+}
+const SKELETON: FoeMoves = {
+  rise: 'rise',
+  hurt: 'hurt',
+  fall: 'fall',
+  idle: 'skeletonIdle',
+  walk: 'skeletonWalk',
+};
+/** Grumm is twice as large, and has a skeleton of its own. */
+const GOLEM: FoeMoves = {
+  rise: 'golemRoar',
+  hurt: 'golemHurt',
+  fall: 'golemFall',
+  idle: 'golemIdle',
+  walk: 'golemWalk',
+};
 
 export class Foe {
   readonly body: Body;
   readonly kind: FoeKind;
+  /** Which captain it is, and what it does. */
+  readonly captain: Captain | null;
   readonly gem: boolean;
+  /** Called by a captain. It gives nothing, and falls together with who called it. */
+  readonly called: boolean;
   /** Body size: 1 is as tall as the hero. */
   readonly size: number;
   readonly speed: number;
   readonly fullHealth: number;
+  readonly moves: FoeMoves;
   health: number;
   /** False while it climbs out of the ground. */
   ready = false;
   dead = false;
   /** Seconds until the fallen body has sunk away. */
   remains = 1.7;
-  warning: Warning | null = null;
-  /** Whether the swing of the current warning has started. */
-  swinging = false;
+  readonly warnings: Warning[] = [];
   /** Hit by a cold blade, so it walks slower. */
   cold = false;
   /** Seconds before it does something again. */
@@ -38,26 +72,42 @@ export class Foe {
 
   constructor(options: {
     kind: FoeKind;
+    captain?: Captain | null;
     gem: boolean;
+    called?: boolean;
     at: Vec2;
     size: number;
     speed: number;
     health: number;
   }) {
     this.kind = options.kind;
+    this.captain = options.captain ?? null;
     this.gem = options.gem;
+    this.called = options.called ?? false;
     this.size = options.size;
     this.speed = options.speed;
     this.health = this.fullHealth = options.health;
+    this.moves = this.captain?.id === 'grumm' ? GOLEM : SKELETON;
     this.body = new Body(options.at);
   }
 
   get isBoss(): boolean {
-    return this.kind === 'boss';
+    return this.captain !== null;
+  }
+  /** Whether a blow of it is on its way. */
+  get striking(): boolean {
+    return this.warnings.length > 0;
+  }
+  /** Whether the hero can hit it: not while it climbs up, and not in the middle of a leap. */
+  get inReach(): boolean {
+    return this.ready && !this.dead && this.body.lift < 0.9;
+  }
+  warn(warning: Omit<Warning, 'filled' | 'inner' | 'swing'> & Partial<Warning>): void {
+    this.warnings.push({ filled: 0, inner: 0, swing: null, ...warning });
   }
   /** Breaks off what it was doing. */
   interrupt(): void {
-    this.warning = null;
+    this.warnings.length = 0;
     if (!this.dead) this.body.stop();
   }
 }

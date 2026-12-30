@@ -55,10 +55,17 @@ export type DeedId =
   | 'salvage'
   | 'trade'
   | 'dig'
-  | 'wave';
+  | 'wave'
+  /** Captains that were beaten, those at their strongest, trophies on a wall, and pieces made of their parts. */
+  | 'captains'
+  | 'golden'
+  | 'hang'
+  | 'rare';
 /** For these the highest number counts, and not the sum. */
 export const BEST_DEEDS: readonly DeedId[] = [
   'wave',
+  'captains',
+  'golden',
   'meet',
   'helper',
   'furnish',
@@ -543,11 +550,49 @@ export const QUESTS = {
     group: 'wild',
     after: 'wave2',
     icon: 'gem',
-    text: 'Beat the bone captain at wave 5',
+    text: 'Beat a bone captain at wave 5',
     hint: 'A copper sword and more combat levels help',
     deed: 'wave',
     of: 5,
     gems: 5,
+  },
+  hang: {
+    group: 'wild',
+    after: 'wave5',
+    icon: 'trophyGrumm',
+    text: 'Hang your first trophy',
+    hint: 'On a wall in your house. It gives comfort',
+    deed: 'hang',
+    gives: 'Longer days',
+  },
+  rare: {
+    group: 'wild',
+    after: 'wave5',
+    icon: 'ember',
+    text: 'Build with parts of a captain',
+    hint: 'Each captain drops its own. Choose at the gate which one comes first',
+    deed: 'rare',
+    gems: 5,
+  },
+  hunt: {
+    group: 'wild',
+    after: 'hang',
+    icon: 'trophySkitter',
+    text: 'Beat all three captains',
+    hint: 'They take turns at waves 5, 10 and 15. Choose at the gate who comes first',
+    deed: 'captains',
+    of: 3,
+    gems: 15,
+  },
+  golden: {
+    group: 'wild',
+    after: 'hunt',
+    icon: 'trophyWhisper',
+    text: 'Win three golden trophies',
+    hint: 'Captains are at their strongest from wave 15 on',
+    deed: 'golden',
+    of: 3,
+    gems: 50,
   },
   armor: {
     group: 'craft',
@@ -605,6 +650,9 @@ export const QUEST_PATH: readonly QuestId[] = [
   'frosted',
   'isles',
   'wave5',
+  'hang',
+  'rare',
+  'hunt',
   'landmarks',
   'mendLighthouse',
   'mendMill',

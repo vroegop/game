@@ -12,6 +12,7 @@ import { Icon } from '../../ui/Icon';
 import { Picture } from '../../ui/Picture';
 import { StickZone } from '../../ui/StickZone';
 import { BoostChoice } from './BoostChoice';
+import { Crossroads } from './Crossroads';
 import { Result } from './Result';
 import { Status } from './Status';
 
@@ -22,8 +23,8 @@ export function WildScreen() {
 }
 
 function Trip({ trip }: { trip: WildSim }) {
-  const { choice, result } = useLive(() => trip);
-  const fighting = !choice && !result;
+  const { choice, crossroads, result } = useLive(() => trip);
+  const fighting = !choice && !crossroads && !result;
   return (
     <>
       <StickZone enabled={fighting} half />
@@ -50,6 +51,7 @@ function Trip({ trip }: { trip: WildSim }) {
       <Hurt />
       {fighting && <Coach />}
       {choice && <BoostChoice trip={trip} choice={choice} />}
+      {crossroads && <Crossroads trip={trip} win={crossroads} />}
       {result && <Result result={result} />}
     </>
   );

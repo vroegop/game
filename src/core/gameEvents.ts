@@ -1,5 +1,6 @@
 import type {
   BoatId,
+  CaptainId,
   GearId,
   DutyId,
   FishId,
@@ -11,6 +12,8 @@ import type {
   MealId,
   OreId,
   OuterId,
+  PartId,
+  Rank,
   RegionId,
   RepairMove,
   SkillId,
@@ -26,7 +29,7 @@ import type { Vec2 } from './math';
 import type { Room } from './rules/grid';
 import type { RoomState } from './rules/houses';
 import type { Quest } from './rules/quests';
-import type { Foe } from './wild/foe';
+import type { Foe, Warning } from './wild/foe';
 
 export type HintId = 'needs-axe' | 'needs-pickaxe' | 'needs-better-pickaxe' | 'needs-better-axe';
 
@@ -179,6 +182,8 @@ export interface GameEvents {
   built: { piece: Piece };
   pieceMoved: { piece: Piece };
   pieceTaken: { piece: Piece };
+  /** The wall behind a trophy is gone. */
+  trophyFell: { piece: Piece };
   storageGrown: { good: GoodId; limit: number };
   roomClosed: { room: Room; state: RoomState };
   /** The player has a house with a bed. */
@@ -194,6 +199,8 @@ export interface GameEvents {
   gateFed: { delivered: number };
   gateOpened: undefined;
   gateEntered: undefined;
+  /** The hunt board at the gate: which captain comes first, and what to take along. */
+  huntOpened: undefined;
 
   // Helpers
   /** Someone in the world has something to say. */
@@ -218,9 +225,19 @@ export interface GameEvents {
   shockwave: undefined;
   foeRises: { foe: Foe };
   foeWarns: { foe: Foe };
-  foeStrikes: { foe: Foe };
+  /** A blow of a foe falls, on the hero or on empty ground. */
+  foeStrikes: { foe: Foe; blow: Warning };
+  /** A captain jumps, and one vanishes and comes back somewhere else. */
+  foeLeaps: { foe: Foe };
+  foeBlinks: { foe: Foe; from: Vec2 };
   foeFalls: { foe: Foe };
   gemPicked: undefined;
+  partPicked: { part: PartId };
+  /** A captain fell that was stronger than all of its kind before. */
+  trophyWon: { captain: CaptainId; rank: Rank };
+  /** A captain fell, and the player chooses between home and the next wave. */
+  crossroads: { wave: number };
+  foughtOn: undefined;
   heroHurt: undefined;
   /** The shield took the blow. */
   blowGuarded: undefined;

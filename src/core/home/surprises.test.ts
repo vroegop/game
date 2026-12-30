@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   CHESTS,
-  comfortOf,
   FURNITURE,
   GOOD_IDS,
   PIECE_IDS,
@@ -330,7 +329,7 @@ describe('the trader', () => {
   it('is the only one with plans, for no more than three comfort in all', () => {
     const plans = PIECE_IDS.filter((id) => pieceInfo(id).plan);
     expect(plans.length).toBeGreaterThan(3);
-    expect(comfortOf(plans)).toBeLessThanOrEqual(3);
+    expect(plans.reduce((sum, id) => sum + (pieceInfo(id).comfort ?? 0), 0)).toBeLessThanOrEqual(3);
     for (const id of plans) expect(pieceInfo(id).needs).toBeUndefined();
     expect(FURNITURE.some((id) => plans.includes(id))).toBe(true);
   });

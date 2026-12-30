@@ -1,4 +1,4 @@
-import { pieceInfo, type PieceId } from '../data';
+import { pieceInfo, worksAs, type PieceId } from '../data';
 import { distance, type Vec2 } from '../math';
 import type { Furnace } from '../rules/furnace';
 import { stateOf } from '../rules/houses';
@@ -62,10 +62,19 @@ export class Pieces {
   at(key: string): Piece | undefined {
     return this.byKey.get(key);
   }
+  /** Whether there is one of these, or something better that does the same. */
+  has(id: PieceId): boolean {
+    return this.list.some((p) => worksAs(p.id, id));
+  }
+  /** What hangs on a wall. */
+  hungOn(wall: Piece): Piece | undefined {
+    return this.at(`w${wall.x},${wall.z}`);
+  }
+  /** The nearest one, or something better that does the same. */
   nearest(id: PieceId, from: Vec2): Piece | null {
     let best: Piece | null = null;
     for (const p of this.list)
-      if (p.id === id && (!best || distance(p, from) < distance(best, from))) best = p;
+      if (worksAs(p.id, id) && (!best || distance(p, from) < distance(best, from))) best = p;
     return best;
   }
 

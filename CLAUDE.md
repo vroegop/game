@@ -28,7 +28,8 @@ rendering, UI or startup.
 
 For a mid-range Android phone at 60 fps: under 80 draw calls, under 150k triangles including the shadow pass,
 one shadow-casting light, and at most one point light. Check with `?debug`. Home
-uses about 45 to 65 calls and 100k to 130k triangles. The worst case, nine foes in wave 10, is right at the limit.
+uses about 45 to 65 calls and 100k to 130k triangles. The worst case, nine foes with Whisper in wave 15, touches 83 calls for a moment, so add nothing to a fight that
+needs a draw call of its own.
 
 Looking from above shows about eight times as much ground. It stays within the budget because of three flags on
 `stage.flock`: `small` things thin out, `many` copies get a coarse shape, and low things lose their shadow. Give
@@ -55,6 +56,10 @@ new things that repeat the flag that fits.
   picture in `render/home/newsView.ts` and its words in `app/feedback.ts`. What the trader swaps, asks and says, and what
   lies in crates and chests, are lists in the same data file.
 - **Furniture from the trader:** a piece with `plan: true`. It can be built once the player has the plan.
+- **A captain:** `core/data/captains.ts` for its numbers, words, part and piece, how it fights in `core/wild/captain.ts`,
+  its look in `render/wild/foesView.ts`, and its trophy (`wonFrom`) in `building.ts` and `render/craft/rare.ts`.
+- **Something better than an older piece:** `betterThan` in `building.ts`. It is placed over the old one, and `worksAs`
+  and `pieces.nearest` treat it as that piece.
 - **A view:** a class with `update()` and maybe `dispose()`, added to its world in `render/worlds.ts`. Listen with
   `stage.on`, animate with `stage.tween`. The stage cleans both up.
 - **A screen or world:** `app/screens.ts` and `screens/ScreenLayer.tsx`. Screens that share a `world` glide between
@@ -138,6 +143,14 @@ overshoots a little and settles fast.
 | Island materials come back in two ways                  | A seed grows into a tree of the island, and the sea leaves ore on the beach after a night there. That is a reason to live there.                                                    |
 | A style is a piece of its own, and replaces an old one  | The save needs no new field, and a house changes wall by wall. The roof follows most of the walls.                                                                                  |
 | Everything built shares one `assortment`                | Walls, doorways and floors of all styles have the same painted material, so many houses cost one draw call.                                                                         |
+| Captains take turns, and the player picks the first     | Each drops its own part, so a player hunts for what they want to build. The others still come at waves 10 and 15.                                                                   |
+| A choice after every captain, home or on                | Going home keeps everything and falling costs half, so fighting on is a real risk. Before, the gate alone was easy to miss.                                                         |
+| A trophy gives as much comfort as its rank              | Bronze, silver and gold come from waves 5, 10 and 15. The one on the wall changes by itself, so nothing is won twice.                                                               |
+| Trophies cost nothing and hang on a wall                | They are won, not built. They only hang on the sides that the camera sees.                                                                                                          |
+| Parts of captains have no storage limit                 | They are rare and hard to win. Losing one to a full chest would only hurt.                                                                                                          |
+| Parts can also be used up for one trip                  | There is a reason to hunt after everything is built.                                                                                                                                |
+| Nothing on the main path needs a fight                  | The twin furnace, the clockwork chest and the spirit lantern make life easier, but no quest outside the Wildlands asks for them.                                                    |
+| Foes that climb up cannot be interrupted                | A shockwave could leave one half in the ground, and the wave never ended.                                                                                                           |
 | Lambert instead of PBR materials                        | KayKit surfaces are matte, so it looks the same and costs less.                                                                                                                     |
 | Resolution adapts to frame time                         | Holds the frame rate on slow phones without a device list.                                                                                                                          |
 | Capacitor Preferences for saves                         | Android may clear WebView storage. A large world will need a file or database behind `KeyValueStorage`.                                                                             |

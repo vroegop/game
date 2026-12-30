@@ -9,6 +9,7 @@ import { frame, smooth } from '../engine/frame';
 import type { Stage, View } from '../engine/stage';
 import type { ArenaView } from './arenaView';
 import type { FighterView } from './fighterView';
+import { chestOf } from './foesView';
 
 export const WILD_FOV = 52;
 const FAR = 12.2;
@@ -73,10 +74,17 @@ export class WildCamera implements View {
     }
     if (this.sinceLook < HANDS_OFF) return;
     this.pitch += (RESTING_PITCH - this.pitch) * frame.delta * 0.8;
-    if (target) {
-      // A bit from the side, so the hero does not stand in front of the foe.
-      const angle = headingTo(hero.position, target.body.position);
-      const side = Math.sin(this.yaw - angle) < 0 ? -0.42 : 0.42;
+    const { boss } = trip;
+    if (boss && !boss.ready) {
+      // A captain is shown while it climbs up.
+      this.yaw = lerpAngle(this.yaw, headingTo(hero.position, boss.body.position), smooth(4));
+    } else if (target ?? boss) {
+      // A captain stays in view whoever else is around. A bit from the side, so the hero does not stand in
+      // front of the foe.
+      const at = (boss ?? target)!.body.position;
+      const angle = headingTo(hero.position, at);
+      const far = clamp(4 / distance(hero.position, at), 0.35, 1);
+      const side = (Math.sin(this.yaw - angle) < 0 ? -0.42 : 0.42) * far;
       this.yaw = lerpAngle(this.yaw, angle + side, smooth(2));
     } else if (stick.amount && !trip.result && !trip.choice) {
       this.yaw += Math.sin(Math.atan2(-stick.x, -stick.y)) * frame.delta * 1.3 * stick.amount;
@@ -108,9 +116,9 @@ export class WildCamera implements View {
     strike?.classList.toggle('ready', perfect);
     overlay.get('leaving')?.style.setProperty('--part', String(trip.result ? 0 : Math.min(1, trip.leaving)));
     overlay.get('leaving')?.toggleAttribute('hidden', !trip.leaving || !!trip.result);
-    if (!target || trip.choice) return overlay.place('aim', null);
+    if (!target || trip.choice || trip.crossroads) return overlay.place('aim', null);
     const { x, z } = target.body.position;
-    overlay.place('aim', stage.toScreen(x, target.isBoss ? 2.5 : 1.35, z));
+    overlay.place('aim', stage.toScreen(x, chestOf(target), z));
     const aim = overlay.get('aim');
     if (!aim) return;
     const middle = (RING.from + RING.to) / 2;
@@ -132,7 +140,7 @@ export class WildCamera implements View {
       if (Math.abs(angle) < half + 0.15) continue;
       const mark = overlay.get(`threat-${n++}`);
       if (!mark) continue;
-      mark.className = `threat threat--${angle > 0 ? 'left' : 'right'}${foe.warning ? ' threat--now' : ''}`;
+      mark.className = `threat threat--${angle > 0 ? 'left' : 'right'}${foe.striking ? ' threat--now' : ''}`;
       mark.hidden = false;
       const down = clamp((Math.abs(angle) - half) / (Math.PI - half), 0, 1);
       mark.style.top = `${30 + down * 32}%`;

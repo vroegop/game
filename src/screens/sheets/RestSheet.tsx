@@ -1,7 +1,18 @@
 import { duration, percent } from '../../app/feedback';
 import { useLive } from '../../app/live';
 import { useGame } from '../../app/store';
-import { ENERGY, FURNITURE, pieceInfo, type PieceId } from '../../core/data';
+import {
+  CAPTAIN_IDS,
+  captainInfo,
+  ENERGY,
+  FURNITURE,
+  MEDALS,
+  pieceInfo,
+  trophyOf,
+  type CaptainId,
+  type PieceId,
+} from '../../core/data';
+import { trophyPicture } from '../../app/names';
 import { awakeWith } from '../../core/rules/energy';
 import { Icon } from '../../ui/Icon';
 import { Lock, PlanLock } from '../../ui/Lock';
@@ -15,6 +26,7 @@ export function RestSheet({ leaving, onClose }: SheetProps) {
   const { energy } = player;
   const comfort = useLive(() => home.night.comfort);
   const furniture = useLive(() => home.night.furniture);
+  const trophies = useLive(() => home.night.trophies);
   const boost = useLive(() => energy.boost);
   const stormy = useLive(() => home.surprises.isStormy);
   return (
@@ -37,6 +49,17 @@ export function RestSheet({ leaving, onClose }: SheetProps) {
       )}
       {boost > 0 && (
         <p className="note rest__note">Your meal makes you work {percent(boost)} faster today.</p>
+      )}
+      {player.hunts.known.length > 0 && (
+        <>
+          <h3 className="rest__title">Trophies on your walls</h3>
+          <div className="rest__kinds rest__kinds--trophies">
+            {CAPTAIN_IDS.map((id) => (
+              <Trophy key={id} id={id} has={trophies.includes(trophyOf(id))} />
+            ))}
+          </div>
+          <p className="note rest__note">Captains that you beat at a later wave give a better trophy.</p>
+        </>
       )}
       <h3 className="rest__title">Furniture in your house</h3>
       <div className="rest__kinds">
@@ -67,6 +90,24 @@ function Kind({ id, has }: { id: PieceId; has: boolean }) {
       <b>{name}</b>
       {lock && (needs ? <Lock {...needs} /> : <PlanLock />)}
       <i>{has ? <Icon name="check" /> : `+${comfort}`}</i>
+    </div>
+  );
+}
+
+/** How a trophy looks now. It gives as much comfort as its rank. */
+function Trophy({ id, has }: { id: CaptainId; has: boolean }) {
+  const rank = useLive((g) => g.player.hunts.rankOf(id));
+  const { name } = captainInfo(id);
+  const state = has ? 'on your wall' : rank ? `gives ${rank} comfort on a wall` : 'not won yet';
+  return (
+    <div
+      className={`kind ${has ? 'kind--has' : ''}`}
+      role="img"
+      aria-label={rank ? `${MEDALS[rank]} trophy of ${name}, ${state}` : 'A captain you never beat'}
+    >
+      <Picture id={trophyPicture(id, rank)} />
+      <b>{rank ? name : '???'}</b>
+      <i>{has ? <Icon name="check" /> : rank ? `+${rank}` : ''}</i>
     </div>
   );
 }

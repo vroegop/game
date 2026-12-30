@@ -11,6 +11,10 @@ import {
   boatInfo,
   ISLE_IDS,
   isIslet,
+  isPart,
+  PART_IDS,
+  PARTS,
+  TROPHIES,
   pieceInfo,
   regionInfo,
   roleOf,
@@ -29,6 +33,7 @@ import {
   type IsleId,
   type LandmarkId,
   type LooseId,
+  type PartId,
   type PieceId,
   type PieceRole,
   type RockKind,
@@ -138,7 +143,7 @@ export class Guide {
   /** The piece that the pinned quest asks for, to put first in the build menu. */
   wantedPiece(): PieceId | null {
     const { pieces, player } = this.home;
-    const missing = (id: PieceId) => (pieces.list.some((p) => p.id === id) ? null : id);
+    const missing = (id: PieceId) => (pieces.has(id) ? null : id);
     switch (player.quests.pinned) {
       case 'chest':
         return 'chest';
@@ -155,6 +160,10 @@ export class Guide {
         return this.wantedForHouse();
       case 'plant':
         return 'seed';
+      case 'hang':
+        return this.wantedTrophy;
+      case 'rare':
+        return this.wantedRare;
       default:
         return null;
     }
@@ -202,6 +211,18 @@ export class Guide {
     const has = this.home.night.furniture;
     return FURNITURE.find((id) => !has.includes(id) && !this.home.lockOn(id)) ?? null;
   }
+  /** A trophy that was won and does not hang anywhere yet. */
+  private get wantedTrophy(): PieceId | null {
+    const { player, pieces } = this.home;
+    return TROPHIES.find((id) => player.hunts.rankOf(pieceInfo(id).wonFrom!) && !pieces.has(id)) ?? null;
+  }
+  /** What the player has the most parts for. */
+  private get wantedRare(): PieceId {
+    const { stock } = this.home.player;
+    const share = (part: PartId) => stock.count(part) / pieceInfo(PARTS[part].builds).cost[part]!;
+    const best = PART_IDS.reduce((a, b) => (share(b) > share(a) ? b : a));
+    return PARTS[best].builds;
+  }
   /** What a piece still needs, and then the way to a camp where it can stand. */
   private toBuild(id: PieceId | null): Landmark | null {
     if (!id) return null;
@@ -240,6 +261,8 @@ export class Guide {
       case 'wave2':
       case 'wave5':
       case 'wave10':
+      case 'hunt':
+      case 'golden':
       case 'beyond':
         return { type: 'gate', gate };
       case 'smelt': {
@@ -339,6 +362,10 @@ export class Guide {
       }
       case 'restyle':
         return this.toBuild('wallStone');
+      case 'hang':
+        return this.toBuild(this.wantedTrophy);
+      case 'rare':
+        return this.toBuild(this.wantedRare);
     }
   }
 
@@ -372,6 +399,7 @@ export class Guide {
       if (lying) return lying;
       if (good === 'wood') return this.tree();
       if (good === 'fish') return this.fish();
+      if (isPart(good)) return { type: 'gate', gate: this.home.gate };
       if (isBar(good)) return this.smelting(good, n);
       if (ABROAD[good]) return this.abroad(good);
       return isRock(good) ? this.mine(good) : null;

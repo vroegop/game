@@ -29,10 +29,29 @@ export const MOVES = {
   use: { clip: 'interact', from: 0, to: 1.3, impact: 0.5 },
   rise: { clip: 'skeletonRise', from: 0, to: 3.57, impact: 3 },
   fall: { clip: 'skeletonFall', from: 0, to: 2, impact: 1.9 },
+  /** Of the captains. */
+  taunt: { clip: 'taunt', from: 0, to: 1.03, impact: 0.7 },
+  leap: { clip: 'leap', from: 0, to: 1.33, impact: 0.78 },
+  conjure: { clip: 'conjure', from: 0, to: 2.1, impact: 0.4 },
+  call: { clip: 'summon', from: 2.2, to: 4.3, impact: 3.05 },
+  golemRoar: { clip: 'golemRoar', from: 0, to: 2.2, impact: 1 },
+  golemSlam: { clip: 'golemSlam', from: 0, to: 2.83, impact: 1 },
+  golemHurt: { clip: 'golemHurt', from: 0, to: 0.7, impact: 0.13 },
+  golemFall: { clip: 'golemFall', from: 0, to: 1.67, impact: 1.2 },
 } as const;
 export type MoveId = keyof typeof MOVES;
 export type Gait =
-  'fishIdle' | 'fishStruggle' | 'lie' | 'sit' | 'idle' | 'walk' | 'run' | 'skeletonIdle' | 'skeletonWalk';
+  | 'fishIdle'
+  | 'fishStruggle'
+  | 'lie'
+  | 'sit'
+  | 'idle'
+  | 'walk'
+  | 'run'
+  | 'skeletonIdle'
+  | 'skeletonWalk'
+  | 'golemIdle'
+  | 'golemWalk';
 
 /** One move in progress. The renderer starts its clip when it sees a new object here. */
 export interface Action {
@@ -59,7 +78,7 @@ const TURN_SPEED = 14;
 export class Body {
   readonly position: Vec2;
   /** Where they were one step ago, so the renderer can draw in between. */
-  readonly previous: Vec2 & { yaw: number };
+  readonly previous: Vec2 & { yaw: number; lift: number };
   /** Where they want to look. `yaw` turns towards it. */
   heading: number;
   yaw: number;
@@ -74,7 +93,7 @@ export class Body {
     this.position = { x: at.x, z: at.z };
     this.heading = heading;
     this.yaw = heading;
-    this.previous = { x: at.x, z: at.z, yaw: heading };
+    this.previous = { x: at.x, z: at.z, yaw: heading, lift: 0 };
   }
 
   get action(): Action | null {
@@ -89,7 +108,7 @@ export class Body {
     this.position.x = at.x;
     this.position.z = at.z;
     this.heading = this.yaw = heading;
-    Object.assign(this.previous, this.position, { yaw: heading });
+    Object.assign(this.previous, this.position, { yaw: heading, lift: this.lift });
   }
   look(at: Vec2): void {
     this.heading = headingTo(this.position, at);
@@ -112,7 +131,10 @@ export class Body {
 
   /** Call before anything moves in a step. */
   begin(): void {
-    Object.assign(this.previous, this.position, { yaw: this.yaw });
+    this.previous.x = this.position.x;
+    this.previous.z = this.position.z;
+    this.previous.yaw = this.yaw;
+    this.previous.lift = this.lift;
   }
   step(dt: number): void {
     this.yaw = lerpAngle(this.yaw, this.heading, 1 - Math.exp(-TURN_SPEED * dt));

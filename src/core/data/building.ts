@@ -1,4 +1,5 @@
-import type { Goods } from './goods';
+import type { CaptainId } from './captains';
+import { PART_IDS, type Goods } from './goods';
 import type { Needs } from './skills';
 
 /** Side of a building square. */
@@ -10,9 +11,9 @@ export const MIN_HOUSE = 4;
 
 /**
  * edge: along the side of a square. floor: lies in a square. thing: stands in a square.
- * seed: goes anywhere. plan: a whole house, around a corner of four squares.
+ * seed: goes anywhere. plan: a whole house, around a corner of four squares. hung: on one side of a wall.
  */
-export type PieceKind = 'edge' | 'floor' | 'thing' | 'seed' | 'plan';
+export type PieceKind = 'edge' | 'floor' | 'thing' | 'seed' | 'plan' | 'hung';
 /** What a piece does in a house, whatever it is made of. */
 export type PieceRole = 'wall' | 'door' | 'floor';
 /** What a house can be made of. */
@@ -38,6 +39,10 @@ interface Piece {
   plan?: true;
   /** What walls are made of. The roof follows. */
   style?: StyleId;
+  /** It does everything that this older piece does, and can take its place. */
+  betterThan?: 'furnace' | 'chest';
+  /** Won from this captain instead of built. Its comfort is the rank of the trophy. */
+  wonFrom?: CaptainId;
 }
 
 /** The order is the order in the build menu. */
@@ -55,6 +60,47 @@ export const PIECES = {
     note: 'One for each campfire. All open the same storage',
   },
   furnace: { name: 'Furnace', kind: 'thing', cost: { stone: 4 }, note: 'Melts ore into bars' },
+  greatfurnace: {
+    name: 'Twin furnace',
+    kind: 'thing',
+    cost: { ember: 4, stone: 12, bar: 4 },
+    betterThan: 'furnace',
+    note: 'Melts two bars at once. Fits over your old furnace',
+  },
+  greatchest: {
+    name: 'Clockwork chest',
+    kind: 'thing',
+    cost: { cog: 4, wood: 20, bar: 4 },
+    betterThan: 'chest',
+    note: 'Half as much room again. Fits over an old chest',
+  },
+  spiritlamp: {
+    name: 'Spirit lantern',
+    kind: 'thing',
+    cost: { glass: 3, stone: 6, bar: 2 },
+    note: 'Lights a whole camp. You work on there when tired',
+  },
+  trophyGrumm: {
+    name: 'Trophy of Grumm',
+    kind: 'hung',
+    cost: {},
+    wonFrom: 'grumm',
+    note: 'Hang it on a wall in your house',
+  },
+  trophySkitter: {
+    name: 'Trophy of Skitter',
+    kind: 'hung',
+    cost: {},
+    wonFrom: 'skitter',
+    note: 'Hang it on a wall in your house',
+  },
+  trophyWhisper: {
+    name: 'Trophy of Whisper',
+    kind: 'hung',
+    cost: {},
+    wonFrom: 'whisper',
+    note: 'Hang it on a wall in your house',
+  },
   anvil: { name: 'Anvil', kind: 'thing', cost: { stone: 4, wood: 2 }, note: 'Forges tools' },
   wall: {
     name: 'Wall',
@@ -172,12 +218,12 @@ export const PIECES = {
     note: 'You never know when you need them',
   },
   trophy: {
-    name: 'Trophy',
+    name: 'Shield banner',
     kind: 'thing',
     cost: { wood: 4, ironbar: 2 },
     comfort: 2,
     needs: { skill: 'combat', level: 6 },
-    note: 'From the Wildlands',
+    note: 'The colors of a fighter',
   },
   sofa: {
     name: 'Sofa',
@@ -380,14 +426,20 @@ export const pieceInfo = (id: PieceId): Piece => PIECES[id];
 export const roleOf = (id: PieceId) => pieceInfo(id).role;
 /** The same part of a house in another style can take its place, wherever it stands. */
 export const restyles = (id: PieceId, old: PieceId) =>
-  id !== old && !!roleOf(id) && roleOf(id) === roleOf(old);
+  id !== old && ((!!roleOf(id) && roleOf(id) === roleOf(old)) || pieceInfo(id).betterThan === old);
+/** Whether a piece does what another one does: a twin furnace is a furnace too. */
+export const worksAs = (id: PieceId, as: PieceId) => id === as || pieceInfo(id).betterThan === as;
 /** Parts of a house that are not made of plain wood. */
 export const STYLED = PIECE_IDS.filter((id) => (pieceInfo(id).style ?? 'timber') !== 'timber');
 
 /** Everything that only makes a house more comfortable. */
 export const FURNITURE = PIECE_IDS.filter((id) => pieceInfo(id).comfort);
-export const comfortOf = (kinds: readonly PieceId[]) =>
-  kinds.reduce((sum, id) => sum + (pieceInfo(id).comfort ?? 0), 0);
+
+/** From the captains of the Wildlands, for on a wall. */
+export const TROPHIES = PIECE_IDS.filter((id) => pieceInfo(id).wonFrom);
+export const trophyOf = (captain: CaptainId) => TROPHIES.find((id) => pieceInfo(id).wonFrom === captain)!;
+/** What needs a part that only a captain has. */
+export const RARE_PIECES = PIECE_IDS.filter((id) => PART_IDS.some((part) => pieceInfo(id).cost[part]));
 
 const SLIM: readonly PieceId[] = [
   'light',
@@ -401,6 +453,7 @@ const SLIM: readonly PieceId[] = [
   'plush',
   'lavalamp',
   'parasol',
+  'spiritlamp',
 ];
 /** Slim things leave more room to walk past, and a rug does not stand in the way at all. */
 export const pieceRadius = (id: PieceId) => (id === 'rug' ? 0 : SLIM.includes(id) ? 0.35 : 0.78);

@@ -2,12 +2,24 @@ import { useEffect, useRef } from 'react';
 import { useLive } from '../../app/live';
 import { say } from '../../app/messages';
 import { useGame } from '../../app/store';
-import { FURNITURE, PIECE_IDS, pieceInfo, STYLED, type PieceId } from '../../core/data';
+import {
+  captainInfo,
+  FURNITURE,
+  PART_IDS,
+  PARTS,
+  PIECE_IDS,
+  pieceInfo,
+  STYLED,
+  TROPHIES,
+  type PieceId,
+} from '../../core/data';
+import { captainName, trophyPicture } from '../../app/names';
 import { audio } from '../../platform/audio';
 import { Button } from '../../ui/Button';
 import { Cost } from '../../ui/Cost';
 import { Icon } from '../../ui/Icon';
 import { Lock, PlanLock } from '../../ui/Lock';
+import { Medals } from '../../ui/Medals';
 import { Picture } from '../../ui/Picture';
 
 /** Choose a piece, turn it, and confirm. Dragging happens on the rest of the screen. */
@@ -16,14 +28,12 @@ export function BuilderPanel() {
   const { active, moving, id, canTakeBack } = builder;
   const pieces = useLive((g) => g.home.pieces.list.length);
   const helperBed = useLive((g) => g.home.builder.helperBed);
-  const comfort = useLive((g) =>
-    pieceInfo(id).comfort ? g.home.night.comfortAt(id, g.home.builder.spot) : null,
-  );
+  const comfort = useLive((g) => (isCosy(id) ? g.home.night.comfortAt(id, g.home.builder.spot) : null));
   const note = helperBed
     ? gatheringNote(helperBed)
     : comfort !== null && !moving
       ? comfortNote(comfort)
-      : pieceInfo(id).note;
+      : (lackingNote(id) ?? pieceInfo(id).note);
   const about = moving
     ? 'Drag it somewhere else, turn it, or take it back'
     : pieces > 2 && !STYLED.includes(id)
@@ -72,6 +82,16 @@ const gatheringNote = ({ name, trees }: { name: string; trees: number }) =>
     ? `${name} would gather beneath ${trees} ${trees === 1 ? 'tree' : 'trees'} here`
     : `No trees here for ${name} to gather beneath`;
 
+/** Furniture and trophies. */
+const isCosy = (id: PieceId) => !!pieceInfo(id).comfort || TROPHIES.includes(id);
+/** Who has the rare parts that the player is short of. */
+function lackingNote(id: PieceId): string | null {
+  const part = PART_IDS.find((p) => PARTS[p].builds === id);
+  const { stock } = useGame.getState().game.player;
+  if (!part || stock.count(part) >= pieceInfo(id).cost[part]!) return null;
+  return `${captainName(PARTS[part].from)} drops ${PARTS[part].many}, in the Wildlands`;
+}
+
 const comfortNote = (comfort: number | 'double' | 'outside') =>
   comfort === 'outside'
     ? 'Gives comfort inside your own house'
@@ -81,13 +101,13 @@ const comfortNote = (comfort: number | 'double' | 'outside') =>
 
 /** What is useful, what is only comfortable, and other materials for a house. */
 const SHELVES = {
-  build: { name: 'Build', ids: PIECE_IDS.filter((id) => !pieceInfo(id).comfort && !STYLED.includes(id)) },
-  furniture: { name: 'Furniture', ids: FURNITURE },
+  build: { name: 'Build', ids: PIECE_IDS.filter((id) => !isCosy(id) && !STYLED.includes(id)) },
+  furniture: { name: 'Furniture', ids: [...TROPHIES, ...FURNITURE] },
   styles: { name: 'Styles', ids: STYLED },
 };
 type ShelfId = keyof typeof SHELVES;
 const shelfOf = (id: PieceId): ShelfId =>
-  STYLED.includes(id) ? 'styles' : pieceInfo(id).comfort ? 'furniture' : 'build';
+  STYLED.includes(id) ? 'styles' : isCosy(id) ? 'furniture' : 'build';
 
 /** The shelf follows the chosen piece, so there is nothing to keep in step. */
 function Shelves() {
@@ -155,7 +175,8 @@ function Pieces() {
 
 function PieceCard({ id, chosen, wanted }: { id: PieceId; chosen: boolean; wanted: boolean }) {
   const { home, player } = useGame((s) => s.game);
-  const { name, cost, needs } = pieceInfo(id);
+  const { name, cost, needs, wonFrom } = pieceInfo(id);
+  const rank = wonFrom ? player.hunts.rankOf(wonFrom) : 0;
   const locked = useLive(() => home.lockOn(id) !== '');
   const { seeds } = useLive(() => player.stock);
   const later = id === 'house';
@@ -168,14 +189,16 @@ function PieceCard({ id, chosen, wanted }: { id: PieceId; chosen: boolean; wante
       aria-pressed={chosen}
       onClick={() => home.builder.choose(id)}
     >
-      <Picture id={id} />
-      <b>{name}</b>
+      <Picture id={wonFrom ? trophyPicture(wonFrom, rank) : id} />
+      <b>{wonFrom ? captainInfo(wonFrom).name : name}</b>
       {locked ? (
         needs ? (
           <Lock {...needs} />
         ) : (
           <PlanLock />
         )
+      ) : rank ? (
+        <Medals rank={rank} />
       ) : id === 'seed' ? (
         <span className="cost">
           <i className={seeds ? '' : 'short'}>{seeds} left</i>

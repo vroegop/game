@@ -26,7 +26,7 @@ import { bake, build, isSolidMesh, type Part } from './geometry';
 import { calm, shaderStorm, shaderTime } from './frame';
 
 export type ModelId = KitItems['world'];
-export type ClipId = RigClips['medium'];
+export type ClipId = RigClips['medium'] | RigClips['large'];
 
 const lamberts = new Map<Material, MeshLambertMaterial>();
 /**
@@ -132,7 +132,7 @@ export class Models {
   private readonly clips: Record<string, AnimationClip> = {};
   private readonly moves = new Map<MoveId, AnimationClip>();
 
-  constructor(kit: GLTF, rig: GLTF, characters: Record<CharacterId, Group>) {
+  constructor(kit: GLTF, rigs: readonly GLTF[], characters: Record<CharacterId, Group>) {
     const windy = new Map<string, MeshLambertMaterial>();
     for (const item of [...kit.scene.children]) {
       const wind = calm ? 0 : windOn(item.name);
@@ -145,7 +145,8 @@ export class Models {
         return known;
       });
     }
-    for (const clip of rig.animations) this.clips[clip.name] = clip;
+    // Clips of the large rig have names of their own, and only fit the character that is made for it.
+    for (const { animations } of rigs) for (const clip of animations) this.clips[clip.name] = clip;
     this.characters = characters;
   }
 
@@ -183,13 +184,13 @@ export function loadModels(): Promise<Models> {
   loading ??= (async () => {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     const ids = Object.keys(characterUrls) as CharacterId[];
-    const [kit, rig, ...people] = await Promise.all(
-      [kitUrls.world, rigUrls.medium, ...ids.map((id) => characterUrls[id])].map((url) =>
+    const [kit, medium, large, ...people] = await Promise.all(
+      [kitUrls.world, rigUrls.medium, rigUrls.large, ...ids.map((id) => characterUrls[id])].map((url) =>
         loader.loadAsync(url),
       ),
     );
     const characters = Object.fromEntries(ids.map((id, i) => [id, mergeCharacter(people[i]!.scene)]));
-    return new Models(kit!, rig!, characters as Record<CharacterId, Group>);
+    return new Models(kit!, [medium!, large!], characters as Record<CharacterId, Group>);
   })();
   return loading;
 }

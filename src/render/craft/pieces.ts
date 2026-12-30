@@ -1,4 +1,13 @@
-import { pieceInfo, STYLED, type PieceId, type PieceRole, type StyleId } from '../../core/data';
+import {
+  pieceInfo,
+  STYLED,
+  TROPHIES,
+  type CaptainId,
+  type PieceId,
+  type PieceRole,
+  type Rank,
+  type StyleId,
+} from '../../core/data';
 import { Group } from 'three';
 import { partsOf } from '../../core/home/housePlan';
 import type { Vec2 } from '../../core/math';
@@ -7,18 +16,34 @@ import { bake, build, type Part } from '../engine/geometry';
 import type { ModelId, Models } from '../engine/models';
 import { rock } from './goods';
 import { hearth } from './nature';
+import { clockworkChest, spiritLantern, twinFurnace, wallTrophy } from './rare';
 import { styled, type MadeStyle } from './styles';
 import { timber, type TimberId } from './timber';
 
 /** `back` moves something against the wall behind it, in paces. */
 type Look =
-  { model: ModelId; size: number; back?: number } | { timber: TimberId } | 'hearth' | 'crystals' | 'plan';
+  | { model: ModelId; size: number; back?: number }
+  | { timber: TimberId }
+  | 'hearth'
+  | 'crystals'
+  | 'plan'
+  | 'made';
 type InStyle = `${PieceRole}${Capitalize<Exclude<StyleId, 'timber'>>}`;
-const LOOKS: Record<Exclude<PieceId, InStyle>, Look> = {
+type Trophy = Extract<PieceId, `trophy${string}`>;
+type WallTrophy = Exclude<Trophy, 'trophy'>;
+/** A trophy looks better with every rank, so it has a look for each. */
+export type LookId = PieceId | `${WallTrophy}${2 | 3}`;
+export const lookOf = (id: PieceId, rank: Rank | 0): LookId =>
+  isTrophy(id) && rank > 1 ? `${id}${rank as 2 | 3}` : id;
+const isTrophy = (id: PieceId): id is WallTrophy => TROPHIES.includes(id);
+const LOOKS: Record<Exclude<PieceId, InStyle | WallTrophy>, Look> = {
   house: 'plan',
   chest: { model: 'chest', size: 0.78 },
   furnace: { model: 'woodstove', size: 1 },
   anvil: { model: 'anvil', size: 1 },
+  greatfurnace: 'made',
+  greatchest: 'made',
+  spiritlamp: 'made',
   wall: { timber: 'wall' },
   door: { timber: 'door' },
   bed: { model: 'bed', size: 0.66 },
@@ -73,7 +98,27 @@ let wholePlan: readonly Part[] | null = null;
 const isStyled = (id: PieceId): id is InStyle => STYLED.includes(id);
 const stones = hearth();
 /** How something the player can build looks. */
-export function pieceLook(models: Models, id: PieceId): { parts: readonly Part[]; size: number } {
+export function pieceLook(models: Models, id: LookId): { parts: readonly Part[]; size: number } {
+  const parts = made.get(id) ?? make(models, id);
+  if (parts) {
+    made.set(id, parts);
+    return { parts, size: 1 };
+  }
+  return simpleLook(models, id as Exclude<PieceId, WallTrophy>);
+}
+const made = new Map<LookId, readonly Part[]>();
+/** What is put together from several models. */
+function make(models: Models, id: LookId): readonly Part[] | null {
+  if (id === 'greatfurnace') return twinFurnace(models);
+  if (id === 'greatchest') return clockworkChest(models);
+  if (id === 'spiritlamp') return spiritLantern(models);
+  const [, captain, rank = '1'] = /^trophy([A-Z][a-z]+)([23]?)$/.exec(id) ?? [];
+  return captain ? wallTrophy(models, captain.toLowerCase() as CaptainId, Number(rank || 1) as Rank) : null;
+}
+function simpleLook(
+  models: Models,
+  id: Exclude<PieceId, WallTrophy>,
+): { parts: readonly Part[]; size: number } {
   if (isStyled(id)) {
     const { style, role } = pieceInfo(id);
     return { parts: styled(style as MadeStyle, role!), size: 1 };
@@ -85,6 +130,7 @@ export function pieceLook(models: Models, id: PieceId): { parts: readonly Part[]
     wholePlan ??= planned(partsOf(at), at);
     return { parts: wholePlan, size: 1 };
   }
+  if (look === 'made') throw new Error(`${id} is not made`);
   if (look === 'crystals') return { ...rock(models, 'crystal'), size: 0.55 };
   if ('timber' in look) return { parts: timber(look.timber), size: 1 };
   const { model, size, back } = look;

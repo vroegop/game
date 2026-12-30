@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLive } from '../../app/live';
 import { overlay } from '../../app/overlay';
 import { useGame } from '../../app/store';
-import { entries, GOOD_IDS, GOODS, type GoodId } from '../../core/data';
+import { entries, GOOD_IDS, GOODS, isPart, type GoodId } from '../../core/data';
 import { Button } from '../../ui/Button';
 import { motion, useGameEvent, useLinger } from '../../ui/hooks';
 import { Icon } from '../../ui/Icon';
@@ -43,7 +43,7 @@ export function Bag() {
             <>
               <Picture id={good} label={GOODS[good].name} />
               <span className="bag__count">{stock.count(good)}</span>
-              <small>/{stock.limit(good)}</small>
+              {!isPart(good) && <small>/{stock.limit(good)}</small>}
             </>
           )}
         </span>

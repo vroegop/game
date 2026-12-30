@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useLive } from '../../app/live';
+import { captainName } from '../../app/names';
+import { GOODS, PART_IDS } from '../../core/data';
 import type { WildSim } from '../../core/wild/wild';
 import { motion } from '../../ui/hooks';
 import { Icon } from '../../ui/Icon';
@@ -7,9 +9,11 @@ import { Picture } from '../../ui/Picture';
 
 const LOW_HEARTS = 2;
 
-/** Hearts, the wave, and the gems of this trip. */
+/** Hearts, the wave, and what was found on this trip. */
 export function Status({ trip }: { trip: WildSim }) {
-  const { hearts, mostHearts, wave, waveLeft, boss, foesLeft, gemCount } = useLive(() => trip);
+  const { hearts, mostHearts, wave, waveLeft, boss, foesLeft, gemCount, parts } = useLive(() => trip);
+  const found = PART_IDS.filter((part) => parts[part]);
+  const captain = boss?.captain;
   const gems = useRef<HTMLDivElement>(null);
   useEffect(() => void (gemCount && motion.bump(gems.current)), [gemCount]);
   return (
@@ -25,7 +29,7 @@ export function Status({ trip }: { trip: WildSim }) {
       </div>
       {wave > 0 && (
         <div className={`wave ${boss ? 'wave--boss' : ''}`}>
-          <b>{boss ? 'Bone captain' : `Wave ${wave}`}</b>
+          <b>{captain ? captainName(captain.id) : `Wave ${wave}`}</b>
           {foesLeft > 0 && (
             <div className="bar">
               <i style={{ width: `${waveLeft * 100}%` }} />
@@ -37,6 +41,16 @@ export function Status({ trip }: { trip: WildSim }) {
         <Picture id="gem" />
         <b>{gemCount}</b>
       </div>
+      {found.length > 0 && (
+        <div className="spoils spoils--parts">
+          {found.map((part) => (
+            <span key={part}>
+              <Picture id={part} label={GOODS[part].name} />
+              <b>{parts[part]}</b>
+            </span>
+          ))}
+        </div>
+      )}
     </>
   );
 }
