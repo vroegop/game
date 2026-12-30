@@ -1,7 +1,10 @@
 import type { PictureId } from '../assets/pictures';
 import {
+  captainInfo,
   entries,
   GOODS,
+  pieceInfo,
+  worksAs,
   ISLETS,
   isIslet,
   outerName,
@@ -29,10 +32,10 @@ import type { GameEvents, HintId } from '../core/gameEvents';
 import type { WhyNot } from '../core/home/helpers';
 import { outerAt } from '../core/home/sea';
 import { awakeWith } from '../core/rules/energy';
-import { isBossWave, givesBoost, stageOf } from '../core/rules/waves';
+import { captainAt, givesBoost, isBossWave, rankAt, stageOf } from '../core/rules/waves';
 import { audio, type SoundCue } from '../platform/audio';
 import { haptic, type HapticCue } from '../platform/haptics';
-import { gearName, gearPicture } from './names';
+import { captainName, gearName, gearPicture, trophyPicture } from './names';
 import { cheer, got, note, say } from './messages';
 import { useGame } from './store';
 import { unlockName, unlockPicture } from './unlocks';
@@ -81,6 +84,10 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   foeRises: ['crumble'],
   foeWarns: ['warn'],
   gemPicked: ['gem', 'light'],
+  partPicked: ['part', 'medium'],
+  foeLeaps: ['leap'],
+  foeBlinks: ['magic'],
+  crossroads: ['open'],
   heroHurt: ['hurt', 'heavy'],
   blowGuarded: ['forge', 'medium'],
 };
@@ -242,11 +249,24 @@ function connectHome(events: Emitter<GameEvents>): void {
     const { pieces } = useGame.getState().game.home;
     if (piece.id === 'campfire')
       proud('campfire', 'A new camp', 'Build a house with your bed beside the fire');
+    if (piece.id === 'greatfurnace') proud(piece.id, 'Twin furnace', 'Two bars melt at the same time now');
+    if (piece.id === 'greatchest')
+      proud(piece.id, 'Clockwork chest', 'Half as much room again, for everything');
+    if (piece.id === 'spiritlamp')
+      proud(piece.id, 'Spirit lantern', 'A bright camp all night. You work on here when you are tired');
+    const { wonFrom } = pieceInfo(piece.id);
+    if (wonFrom) {
+      const { hunts } = useGame.getState().game.player;
+      note(trophyPicture(wonFrom, hunts.rankOf(wonFrom)), `${captainInfo(wonFrom).name} on your wall`);
+    }
     if (piece.id !== 'chest') return;
-    if (pieces.list.some((p) => p.id === 'chest' && p !== piece))
+    if (pieces.list.some((p) => worksAs(p.id, 'chest') && p !== piece))
       proud('chest', 'Another chest', 'It opens the same storage');
     else proud('chest', 'Your own chest', 'Room for 20 of everything');
   });
+  events.on('trophyFell', ({ piece }) =>
+    say('The trophy came down', 'Hang it again from the build menu', { picture: piece.id }),
+  );
   events.on('storageGrown', ({ good, limit }) =>
     say(`Room for ${limit}`, `${GOODS[good].name} has its own space`, { picture: good }),
   );
@@ -388,6 +408,7 @@ function connectHome(events: Emitter<GameEvents>): void {
   );
   events.on('furnaceOpened', () => useGame.getState().openSheet('furnace'));
   events.on('anvilOpened', () => useGame.getState().openSheet('anvil'));
+  events.on('huntOpened', () => useGame.getState().openSheet('hunt'));
   events.on('gateEntered', () => useGame.getState().dispatchScreen({ type: 'go', to: 'wild' }));
 }
 /** A big moment, with music. */
@@ -402,7 +423,13 @@ function connectWild(events: Emitter<GameEvents>): void {
     const boss = isBossWave(wave);
     audio.play(boss ? 'roar' : 'horn');
     audio.setHeat(Math.min(1, 0.3 + wave * 0.08 + (boss ? 0.3 : 0)));
-    if (boss) return say('The bone captain', 'Step out of the red before it falls');
+    if (boss) {
+      const { hunts } = useGame.getState().game.player;
+      const id = captainAt(wave, hunts.prey);
+      const { tip, later } = captainInfo(id);
+      // Who beat it before knows how it fights, and hears what is new.
+      return say(captainName(id), rankAt(wave) > 1 && hunts.rankOf(id) ? later : tip, { picture: id });
+    }
     const tougher = wave > 1 && stageOf(wave) > stageOf(wave - 1);
     say(`Wave ${wave}`, tougher ? 'They are tougher now' : '');
   });
@@ -422,7 +449,9 @@ function connectWild(events: Emitter<GameEvents>): void {
     audio.play('bones');
     haptic('light');
   });
-  events.on('foeStrikes', ({ foe }) => audio.play(foe.isBoss ? 'crash' : 'swing'));
+  events.on('foeStrikes', ({ foe }) =>
+    audio.play(!foe.captain ? 'swing' : foe.captain.id === 'whisper' ? 'magic' : 'crash'),
+  );
   events.on('foeFalls', ({ foe }) => {
     if (!foe.isBoss) return;
     audio.play('crash');

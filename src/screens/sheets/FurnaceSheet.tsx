@@ -13,13 +13,18 @@ export function FurnaceSheet({ leaving, onClose }: SheetProps) {
   const { home, player } = useGame((s) => s.game);
   const ores = useLive(() => home.knownOres);
   const gems = useLive(() => home.rushPrice);
+  const isTwin = useLive(() => !!home.nearFurnace?.furnace?.twin);
   const rush = () => {
     onClose();
     home.rushFurnace();
   };
   return (
-    <Sheet title="Furnace" leaving={leaving} onClose={onClose}>
-      <p className="note">Choose what to melt. It goes on with that while you stand close.</p>
+    <Sheet title={isTwin ? 'Twin furnace' : 'Furnace'} leaving={leaving} onClose={onClose}>
+      <p className="note">
+        {isTwin
+          ? 'Choose what to melt. Two bars melt at the same time.'
+          : 'Choose what to melt. It goes on with that while you stand close.'}
+      </p>
       <div className="forge forge--metals">
         {ores.map((ore) => (
           <Metal key={ore} ore={ore} onClose={onClose} />

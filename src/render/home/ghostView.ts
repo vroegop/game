@@ -1,8 +1,8 @@
 import { Color, Group, type Material, type MeshLambertMaterial, type Vector2, type Vector3 } from 'three';
-import { HELPER, type PieceId } from '../../core/data';
+import { HELPER, pieceInfo, type PieceId } from '../../core/data';
 import { angleDelta } from '../../core/math';
 import { buildingGrid, disc, FOOTING_INK, FOOTING_SIZE, reachField } from '../craft/marks';
-import { pieceLook } from '../craft/pieces';
+import { lookOf, pieceLook } from '../craft/pieces';
 import { frame, smooth } from '../engine/frame';
 import { build, isSolidMesh } from '../engine/geometry';
 import { copyMaterial } from '../engine/models';
@@ -11,7 +11,7 @@ import { palette } from '../palette';
 
 /** Milliseconds for the building map in one frame, so that dragging stays smooth on a slow phone. */
 const SURVEY_TIME = 2;
-const KINDS = { floor: 0, thing: 0, edge: 1, plan: 1, seed: 2 };
+const KINDS = { floor: 0, thing: 0, edge: 1, plan: 1, seed: 2, hung: 1 };
 
 /** Green where a piece fits, red where it does not, and pale for what is only planned. */
 const TONES = {
@@ -78,7 +78,8 @@ export class GhostView implements View {
     const k = smooth(20);
     position.x += (spot.x - position.x) * k;
     position.z += (spot.z - position.z) * k;
-    position.y += (0.14 + Math.sin(frame.time * 4) * 0.05 - position.y) * k;
+    const lifted = builder.kind === 'hung' ? 0.06 : 0.14;
+    position.y += (lifted + Math.sin(frame.time * 4) * 0.05 - position.y) * k;
     rotation.y += angleDelta(rotation.y, (spot.turn * Math.PI) / 2) * k;
     this.at.x = position.x;
     this.at.z = position.z;
@@ -157,7 +158,9 @@ export class GhostView implements View {
     if (id !== this.shown) this.object.rotation.y = (spot.turn * Math.PI) / 2;
     this.shown = id;
     this.fits = fits;
-    const { parts, size } = pieceLook(this.stage.models, id);
+    const { wonFrom } = pieceInfo(id);
+    const rank = wonFrom ? this.stage.game.player.hunts.rankOf(wonFrom) : 0;
+    const { parts, size } = pieceLook(this.stage.models, lookOf(id, rank));
     const model = build(parts);
     model.scale.setScalar(size);
     model.traverse((node) => {

@@ -1,6 +1,17 @@
-import { entries, GOODS, pieceInfo, PIECES, restyles, type PieceId } from '../data';
+import {
+  entries,
+  GOODS,
+  PART_IDS,
+  pieceInfo,
+  PIECES,
+  RARE_PIECES,
+  restyles,
+  roleOf,
+  TROPHIES,
+  type PieceId,
+} from '../data';
 import { clamp, distance, type Vec2 } from '../math';
-import { follow, snap, swing, type Spot } from '../rules/grid';
+import { follow, hungOn, inRoom, snap, swing, type Spot } from '../rules/grid';
 import { stateOf } from '../rules/houses';
 import type { Camp } from './camps';
 import type { HomeSim } from './home';
@@ -20,7 +31,19 @@ const REPAINT_REACH = 7;
 const AROUND = [-10, -8, -6, -4, -2, 0, 2, 4, 6, 8, 10];
 
 /** Building one of these ends build mode, because there is something to do with it now. */
-const STATIONS: readonly PieceId[] = ['chest', 'furnace', 'anvil', 'bed'];
+const STATIONS: readonly PieceId[] = [
+  'chest',
+  'greatchest',
+  'furnace',
+  'greatfurnace',
+  'spiritlamp',
+  'anvil',
+  'bed',
+];
+/** How far behind a wall the ground lies that a trophy covers on the screen. */
+const BEHIND = 0.6;
+/** From this close a trophy jumps to a wall. */
+const HOOK_REACH = 3;
 
 /**
  * Build mode: a see-through piece that the player drags into place, turns and confirms.
@@ -75,8 +98,14 @@ export class Builder {
   get camp(): Camp {
     return this.home.camps.nearest(this.home.hero.position);
   }
-  /** One chest is enough for a camp. */
+  /** One chest is enough for a camp, and what comes from the Wildlands shows once the player has been there. */
   offers(id: PieceId): boolean {
+    const { hunts, stock } = this.home.player;
+    const { wonFrom, cost } = pieceInfo(id);
+    if (wonFrom) return !!hunts.rankOf(wonFrom) && !this.home.pieces.has(id);
+    if (id === 'greatchest' && stock.great) return false;
+    if (RARE_PIECES.includes(id))
+      return hunts.known.length > 0 || PART_IDS.some((part) => cost[part] && stock.count(part));
     return id !== 'chest' || !this.camp.chest || !this.home.camps.at(this.home.hero.position);
   }
   /**
@@ -85,6 +114,8 @@ export class Builder {
    */
   footing(x: number, z: number): Footing {
     const { kind, home, id, moving } = this;
+    // What hangs on walls says nothing about the ground.
+    if (kind === 'hung') return 'free';
     const [oddX, oddZ] = [x % 2 !== 0, z % 2 !== 0];
     // A house only fits where all of its walls do.
     const onSides = kind === 'edge' || kind === 'plan';
@@ -112,6 +143,7 @@ export class Builder {
   /** A bed starts in the house that needs one, and the rest on the nearest open ground. */
   private startWhereItFits(): void {
     const { home, id, kind, loose } = this;
+    if (kind === 'hung') return this.startOnWall();
     if (kind !== 'thing' || id === 'campfire') return;
     const { rooms, list } = home.pieces;
     const empty = id === 'bed' ? rooms.filter((room) => stateOf(room, list) === 'empty') : [];
@@ -128,6 +160,21 @@ export class Builder {
     loose.x = at.x;
     loose.z = at.z;
     this.aim();
+  }
+  /** A trophy starts on a free wall in the player's own house. */
+  private startOnWall(): void {
+    const { home, loose, id } = this;
+    const bed = home.ownBed;
+    const room = bed && home.pieces.rooms.find((r) => inRoom(r, bed));
+    const free = home.pieces.walls
+      .map(hungOn)
+      .filter((at) => !home.problemWith(id, at, this.moving))
+      .sort((a, b) => distance(a, loose) - distance(b, loose));
+    const at = free.find((spot) => room && inRoom(room, spot)) ?? free[0];
+    if (!at) return;
+    loose.x = at.x;
+    loose.z = at.z;
+    this.reset();
   }
   private firstChoice(wanted: PieceId | null): PieceId {
     const { camp, home } = this;
@@ -151,6 +198,21 @@ export class Builder {
     this.id = id;
     if (id === 'house') this.startPlan();
     this.reset();
+    if (this.kind === 'hung') this.startOnWall();
+    this.startOnOld();
+  }
+  /** Something better starts over the old piece that it can take the place of. */
+  private startOnOld(): void {
+    const { loose, home } = this;
+    if (!pieceInfo(this.id).betterThan) return;
+    const [old] = home.pieces.list
+      .filter((p) => restyles(this.id, p.id) && distance(p, home.hero.position) < FIELD)
+      .sort((a, b) => distance(a, loose) - distance(b, loose));
+    if (!old) return;
+    loose.x = old.x;
+    loose.z = old.z;
+    this.turn = old.turn;
+    this.reset();
   }
   /** The house starts where it was planned before, or on the nearest open ground. */
   private startPlan(): void {
@@ -172,7 +234,14 @@ export class Builder {
   tap(at: Vec2): void {
     const hit = this.pieceAt(at);
     if (hit && !this.moving && restyles(this.id, hit.id)) this.turn = hit.turn;
+    else if (hit && this.kind === 'hung' && roleOf(hit.id) === 'wall') return this.hangOn(hit);
     else if (hit && hit !== this.moving) return this.grab(hit);
+    this.loose.x = at.x;
+    this.loose.z = at.z;
+    this.aim();
+  }
+  private hangOn(wall: Piece): void {
+    const at = hungOn(wall);
     this.loose.x = at.x;
     this.loose.z = at.z;
     this.aim();
@@ -211,8 +280,9 @@ export class Builder {
     }
     const old = home.replaces(this.id, spot);
     if (!home.build(this.id, spot)) return;
-    if (old && this.aimAtOld(spot)) return;
+    if (old && roleOf(this.id) && this.aimAtOld(spot)) return;
     if (STATIONS.includes(this.id)) return this.close();
+    if (kind === 'hung') return this.hangNext();
     // A house comes next.
     if (this.id === 'campfire') return this.choose('wall');
     if (kind === 'seed') {
@@ -276,17 +346,33 @@ export class Builder {
   }
   private reset(): void {
     if (this.kind === 'edge') this.turn %= 2;
-    this.spot = snap(this.kind, this.loose.x, this.loose.z, this.turn);
+    this.spot = this.snapped();
     this.check();
   }
+  private snapped(): Spot {
+    const { loose, kind } = this;
+    if (kind === 'hung') {
+      const near = this.home.pieces.walls
+        .filter((wall) => roleOf(wall.id) === 'wall' && distance(wall, loose) < HOOK_REACH)
+        .sort((a, b) => distance(a, loose) - distance(b, loose))[0];
+      if (near) return hungOn(near);
+    }
+    return snap(kind, loose.x, loose.z, this.turn);
+  }
   private aim(): void {
-    const spot = snap(this.kind, this.loose.x, this.loose.z, this.turn);
+    const spot = this.snapped();
     if (spot.key === this.spot.key) return;
     this.spot = spot;
     this.home.events.emit('ghostMoved', undefined);
     this.check();
   }
 
+  /** After a trophy comes the next one, if there is any. */
+  private hangNext(): void {
+    const next = TROPHIES.find((id) => id !== this.id && this.offers(id));
+    if (next) this.choose(next);
+    else this.close();
+  }
   /** After one part of a house in a new style comes the next one that is still in another. */
   private aimAtOld(from: Vec2): boolean {
     let next: Piece | null = null;
@@ -312,6 +398,8 @@ export class Builder {
       const { kind } = PIECES[p.id];
       let score = Infinity;
       if (kind === 'thing' && off < 0.85) score = off;
+      // On the screen a trophy is above the ground behind its wall.
+      if (kind === 'hung' && distance(at, { x: p.x - BEHIND, z: p.z - BEHIND }) < 0.75) score = 0;
       if (kind === 'edge' && (p.turn ? dz : dx) < 0.95 && (p.turn ? dx : dz) < 0.42)
         score = 1 + (p.turn ? dx : dz);
       // Floors lie under everything, so they only answer while the player is laying floors.

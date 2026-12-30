@@ -1,28 +1,46 @@
-import { BOOST_POWER, FOES, PERFECT_POWER, RING, STRIKE_REACH, XP, type BoostId } from '../data';
+import {
+  BOOST_POWER,
+  FOES,
+  PART_IDS,
+  PERFECT_POWER,
+  RING,
+  STRIKE_REACH,
+  XP,
+  type BoostId,
+  type CaptainId,
+  type PartId,
+  type Rank,
+} from '../data';
 import type { Emitter } from '../events';
 import type { GameEvents } from '../gameEvents';
-import { angleDelta, distance, headingTo, type Vec2 } from '../math';
+import { angleDelta, clamp, distance, headingTo, type Vec2 } from '../math';
 import type { Player } from '../player';
 import type { Rng } from '../rng';
 import { levelOf } from '../rules/skills';
 import {
   arrivalGap,
   bossGems,
-  foeHealth,
-  foeWindup,
-  gemsKept,
   givesBoost,
+  healthAt,
+  isBossWave,
+  kept,
   mostAtOnce,
   newWave,
   offerBoosts,
+  partsAt,
+  rankAt,
   stageOf,
+  windupAt,
   type Newcomer,
 } from '../rules/waves';
 import { Body, MOVES, pushOut } from '../sim/body';
 import { ARENA, arenaLayout, WILD_GATE_POSTS, WILD_START } from './arena';
-import { Foe } from './foe';
+import { Captain, type Field } from './captain';
+import { Foe, type Warning } from './foe';
 
-export interface Gem extends Vec2 {
+/** Something that a foe dropped. */
+export interface Drop extends Vec2 {
+  readonly what: 'gem' | PartId;
   y: number;
   readonly speed: { x: number; y: number; z: number };
   age: number;
@@ -30,6 +48,13 @@ export interface Gem extends Vec2 {
   called: boolean;
 }
 
+export type Parts = Partial<Record<PartId, number>>;
+/** A captain that fell, and whether that is a better trophy than the player had. */
+export interface Win {
+  captain: CaptainId;
+  rank: Rank;
+  isNew: boolean;
+}
 export interface TripResult {
   safe: boolean;
   /** Waves beaten on this trip. */
@@ -37,6 +62,11 @@ export interface TripResult {
   kills: number;
   gems: number;
   kept: number;
+  /** Parts that came home, and how many were lost on the way. */
+  parts: Parts;
+  lost: number;
+  /** Every better trophy of this trip. */
+  trophies: Win[];
   record: boolean;
 }
 
@@ -45,6 +75,8 @@ const WALK_SPEED = 5.9;
 /** Seconds to stand in the gate before going home. */
 const LEAVE_SECONDS = 1.6;
 const HURT_SAFE_SECONDS = 1;
+/** Seconds in which the largest captain climbs up, and how deep it starts. */
+const CLIMB = { seconds: 1, depth: 3.4 };
 /** Everything around the field. It never changes, so one list serves every trip. */
 const SCENERY = arenaLayout();
 
@@ -52,12 +84,13 @@ const SCENERY = arenaLayout();
 export class WildSim {
   readonly hero = new Body(WILD_START, 0.35);
   readonly foes: Foe[] = [];
-  readonly gems: Gem[] = [];
+  readonly drops: Drop[] = [];
   readonly boosts: BoostId[] = [];
   readonly input = { heading: 0, amount: 0 };
 
   hearts: number;
   gemCount = 0;
+  readonly parts: Parts = {};
   kills = 0;
   wave = 0;
   waveSize = 0;
@@ -75,6 +108,8 @@ export class WildSim {
   slowMotion = 0;
   /** Set while the player picks a boost. Nothing else moves. */
   choice: BoostId[] | null = null;
+  /** Set after a captain fell, while the player chooses to go home or to fight on. Nothing else moves. */
+  crossroads: Win | null = null;
   /** Set when the trip is over. */
   result: TripResult | null = null;
 
@@ -93,6 +128,8 @@ export class WildSim {
   private celebration = 0;
   private ringTime = 0;
   private otherSide = false;
+  private readonly wins: Win[] = [];
+  private readonly field: Field;
 
   constructor(world: { player: Player; events: Emitter<GameEvents>; rng: Rng }) {
     this.player = world.player;
@@ -100,6 +137,26 @@ export class WildSim {
     this.rng = world.rng;
     this.bestBefore = world.player.quests.best;
     this.hearts = this.player.hearts;
+    this.boosts.push(...world.player.hunts.unpack(world.player.stock));
+    this.field = this.fieldFor();
+  }
+  /** What captains see of the fight. */
+  private fieldFor(): Field {
+    const { events, hero } = this;
+    const wave = () => this.wave;
+    return {
+      hero: hero.position,
+      get wave() {
+        return wave();
+      },
+      walk: (foe, dt, pace) => this.approach(foe, dt, pace),
+      followers: () => this.foes.filter((f) => f.called && !f.dead).length,
+      call: (foe, n) => this.callUp(foe, n),
+      openSpot: (d) => this.openSpot(d, d + 2),
+      warned: (foe) => events.emit('foeWarns', { foe }),
+      leapt: (foe) => events.emit('foeLeaps', { foe }),
+      blinked: (foe, from) => events.emit('foeBlinks', { foe, from }),
+    };
   }
 
   // ---------- What the player sees ----------
@@ -109,6 +166,15 @@ export class WildSim {
   }
   get boss(): Foe | null {
     return this.foes.find((f) => f.isBoss && !f.dead) ?? null;
+  }
+  /** Gems and parts that are the player's if they go home now. */
+  get haul(): { gems: number; parts: Parts } {
+    const parts = { ...this.parts };
+    let gems = this.gemCount;
+    for (const { what } of this.drops)
+      if (what === 'gem') gems += 1;
+      else parts[what] = (parts[what] ?? 0) + 1;
+    return { gems, parts };
   }
   /** Part of the wave, or of the captain's health, that is left. */
   get waveLeft(): number {
@@ -140,18 +206,18 @@ export class WildSim {
     const { hero } = this;
     hero.begin();
     for (const foe of this.foes) foe.body.begin();
-    if (this.choice) return hero.step(dt);
+    if (this.choice || this.crossroads) return hero.step(dt);
     this.safe = Math.max(0, this.safe - dt);
 
     if (this.celebration > 0 && !this.result) {
       this.celebration -= dt;
       if (this.celebration <= 0) this.celebrate();
-      if (this.choice) return;
+      if (this.choice || this.crossroads) return;
     }
     if (!this.result) this.runWave(dt);
     this.walk(dt);
     this.leaveThroughGate(dt);
-    this.stepGems(dt);
+    this.stepDrops(dt);
     for (const foe of [...this.foes]) this.stepFoe(foe, dt);
 
     const before = this.target;
@@ -203,21 +269,21 @@ export class WildSim {
   }
   private startWave(): void {
     this.wave += 1;
-    this.queue = newWave(this.wave, this.rng);
+    this.queue = newWave(this.wave, this.rng, this.player.hunts.prey);
     this.waveSize = this.foesLeft = this.queue.length;
     this.arrival = 0;
     this.guarded = this.count('guard') > 0;
     this.events.emit('waveStarted', { wave: this.wave });
   }
-  private spawn({ kind, gem }: Newcomer): void {
-    const { rng, hero, wave } = this;
-    const boss = kind === 'boss';
+  /** A place on the field where someone can climb up, this far from the hero or from someone else. */
+  private openSpot(least: number, most: number, from: Vec2 = this.hero.position): Vec2 {
+    const { rng } = this;
     const at = { x: 0, z: 0 };
     for (let tries = 0; tries < 80; tries++) {
       const angle = rng.range(0, Math.PI * 2);
-      const d = boss ? rng.range(6, 8) : rng.range(7, 12);
-      at.x = hero.position.x + Math.cos(angle) * d;
-      at.z = hero.position.z + Math.sin(angle) * d;
+      const d = rng.range(least, most);
+      at.x = from.x + Math.cos(angle) * d;
+      at.z = from.z + Math.sin(angle) * d;
       const fromGate = Math.hypot(at.x, at.z);
       const free =
         ARENA.inland(at.x, at.z) > 7.5 &&
@@ -226,32 +292,83 @@ export class WildSim {
         SCENERY.every((o) => distance(o, at) >= o.r + 0.8);
       if (free) break;
     }
+    return at;
+  }
+  private spawn({ kind, gem, captain: id }: Newcomer, caller: Foe | null = null): void {
+    const { rng, hero, wave } = this;
+    const captain = id ? new Captain(id, rankAt(wave)) : null;
+    const info = kind === 'boss' ? captain!.info : FOES[kind];
+    const at = caller
+      ? this.openSpot(1.8, 3.2, caller.body.position)
+      : this.openSpot(captain ? 6 : 7, captain ? 8 : 12);
     const stage = stageOf(wave);
     const foe = new Foe({
       kind,
+      captain,
       gem,
+      called: caller !== null,
       at,
-      size: FOES[kind].size * (1 + stage * 0.05),
-      speed: FOES[kind].speed * (1 + stage * 0.08) * rng.range(0.92, 1.08),
-      health: foeHealth(kind, wave),
+      size: info.size * (1 + stage * 0.05),
+      speed: info.speed * (1 + stage * 0.08) * (captain ? 1 : rng.range(0.92, 1.08)),
+      health: healthAt(info.hp, wave),
     });
-    foe.body.place(at, headingTo(at, hero.position));
-    foe.body.move('skeletonIdle');
-    foe.body.perform('rise', { speed: 2, onDone: () => (foe.ready = true) });
+    const { body, moves } = foe;
+    body.place(at, headingTo(at, hero.position));
+    body.move(moves.idle);
+    const stands = () => (foe.ready = true);
+    // The captain shows itself before the fight begins.
+    const showsUp = () => (captain ? body.perform('taunt', { speed: 1.1, onDone: stands }) : stands());
+    body.perform(moves.rise, {
+      speed: moves.rise === 'rise' ? 2 : 1,
+      onDone: this.climbs(foe) ? stands : showsUp,
+    });
+    if (this.climbs(foe)) body.lift = body.previous.lift = -CLIMB.depth;
     this.foes.push(foe);
     this.events.emit('foeRises', { foe });
+  }
+  /** Grumm has no animation for it, so it comes up as it is. */
+  private climbs(foe: Foe): boolean {
+    return foe.captain?.id === 'grumm';
+  }
+  /** Skeletons that a captain calls belong to the wave, but nobody has to wait for them. */
+  private callUp(caller: Foe, n: number): void {
+    if (caller.dead || this.result) return;
+    for (let i = 0; i < n; i++) this.spawn({ kind: 'minion', gem: false }, caller);
+    this.foesLeft += n;
+    this.waveSize += n;
   }
   private waveBeaten(): void {
     const { wave } = this;
     this.rest = 3.4;
     this.celebration = 0.7;
     if (givesBoost(wave) && this.hearts < this.mostHearts) this.hearts += 1;
-    for (const gem of this.gems) gem.called = true;
+    for (const drop of this.drops) drop.called = true;
     this.player.reach('wave', wave);
   }
   private celebrate(): void {
     const { wave } = this;
     this.events.emit('waveBeaten', { wave });
+    const win = this.wins.at(-1);
+    if (isBossWave(wave) && win) {
+      this.crossroads = win;
+      this.events.emit('crossroads', { wave });
+    } else this.offerChoice();
+  }
+  /** At the crossroads: home with everything, or on to more. */
+  goHome(): void {
+    if (!this.crossroads) return;
+    this.crossroads = null;
+    this.end(true);
+  }
+  fightOn(): void {
+    if (!this.crossroads) return;
+    this.crossroads = null;
+    this.rest = 2.6;
+    this.offerChoice();
+    this.events.emit('foughtOn', undefined);
+  }
+  private offerChoice(): void {
+    const { wave } = this;
     if (!givesBoost(wave)) return;
     this.choice = offerBoosts(this.rng, this.boosts, levelOf(this.player.xp.combat).level);
     this.events.emit('boostsOffered', { wave });
@@ -272,7 +389,7 @@ export class WildSim {
     let best: Foe | null = null;
     let lowest = Infinity;
     for (const foe of this.foes) {
-      if (foe.dead || !foe.ready) continue;
+      if (!foe.inReach) continue;
       const d = distance(foe.body.position, hero.position);
       if (d > this.reach + (foe.isBoss ? 0.8 : 0)) continue;
       const ahead = Math.cos(headingTo(hero.position, foe.body.position) - hero.heading);
@@ -286,7 +403,7 @@ export class WildSim {
 
   strike(): void {
     const { hero, target, perfect } = this;
-    if (this.result || this.choice || (hero.busy && hero.action?.move !== 'hurt')) return;
+    if (this.result || this.choice || this.crossroads || (hero.busy && hero.action?.move !== 'hurt')) return;
     if (target) hero.look(target.body.position);
     this.otherSide = !this.otherSide;
     this.events.emit('swung', { perfect });
@@ -297,7 +414,7 @@ export class WildSim {
   }
   private land(target: Foe | null, perfect: boolean): void {
     this.ringTime = 0;
-    if (!target || target.dead) return;
+    if (!target?.inReach) return;
     this.combo = perfect ? this.combo + 1 : 0;
     if (perfect) {
       this.slowMotion = 0.06;
@@ -308,7 +425,7 @@ export class WildSim {
     const power = this.power * (perfect ? PERFECT_POWER * (1 + fury) : 1);
     // A perfect strike goes through everyone within reach.
     for (const foe of [...this.foes]) {
-      if (foe.dead || !foe.ready) continue;
+      if (!foe.inReach) continue;
       const swept = perfect && distance(foe.body.position, position) < this.reach + 0.3;
       if (foe === target || swept) this.hit(foe, power, perfect);
     }
@@ -320,25 +437,25 @@ export class WildSim {
     this.pushBack(foe, foe.isBoss ? 1.5 : perfect ? 9 : 5);
     this.events.emit('struck', { foe, damage, perfect });
     if (foe.health <= 0) return this.kill(foe);
+    if (foe.captain?.vanishes(foe, this.field)) return;
     // Only a perfect strike stops a warrior in the middle of a blow, and nothing stops the captain.
-    if (foe.isBoss && (!perfect || foe.warning)) return;
-    if (foe.kind === 'warrior' && foe.warning && !perfect) return;
+    if (foe.isBoss && (!perfect || foe.striking)) return;
+    if (foe.kind === 'warrior' && foe.striking && !perfect) return;
     foe.interrupt();
-    foe.wait = foe.isBoss ? 0.3 : 0.55;
-    foe.body.perform('hurt', { speed: 1.4 });
+    foe.wait = foe.isBoss ? Math.max(foe.wait, 0.3) : 0.55;
+    foe.body.perform(foe.moves.hurt, { speed: 1.4 });
   }
   private kill(foe: Foe): void {
     const { rng } = this;
     foe.dead = true;
     foe.interrupt();
-    foe.body.perform('fall', { speed: 1.4, hold: true });
+    foe.body.perform(foe.moves.fall, { speed: 1.4, hold: true });
     this.kills += 1;
     this.foesLeft -= 1;
     this.events.emit('foeFalls', { foe });
-    if (foe.isBoss) this.slowMotion = 0.12;
 
     const heartsBefore = this.mostHearts;
-    this.player.gain('combat', foe.isBoss ? XP.boss : XP.kill);
+    if (!foe.called) this.player.gain('combat', foe.isBoss ? XP.boss : XP.kill);
     if (this.mostHearts > heartsBefore) {
       this.hearts += 1;
       this.events.emit('heartGained', undefined);
@@ -348,18 +465,38 @@ export class WildSim {
       this.events.emit('heartGained', undefined);
     }
     let gems = foe.gem ? (foe.isBoss ? bossGems(this.wave) : 1) : 0;
-    if (rng.chance(0.25 * this.count('luck'))) gems += 1;
-    const spread = gems > 1 ? 3 : 1;
-    for (let i = 0; i < gems; i++) {
-      const speed = { x: rng.range(-spread, spread), y: 5, z: rng.range(-spread, spread) };
-      this.gems.push({ ...foe.body.position, y: 1.2, speed, age: 0, called: false });
-    }
-    if (!this.foesLeft && !this.result) this.waveBeaten();
+    if (!foe.called && rng.chance(0.25 * this.count('luck'))) gems += 1;
+    for (let i = 0; i < gems; i++) this.drop('gem', foe, gems > 1 ? 3 : 1);
+    if (foe.captain) this.captainFalls(foe, foe.captain);
+    // With a captain, those it called may have been the last.
+    if (!this.foesLeft && !this.result && this.celebration <= 0) this.waveBeaten();
+  }
+  /** A trophy, parts, and the end of everyone that it called. */
+  private captainFalls(foe: Foe, { id, rank, info }: Captain): void {
+    const { hunts } = this.player;
+    this.slowMotion = 0.16;
+    const isNew = hunts.win(id, rank);
+    this.wins.push({ captain: id, rank, isNew });
+    for (let i = 0; i < partsAt(this.wave); i++) this.drop(info.drops, foe, 3.4);
+    if (isNew) this.events.emit('trophyWon', { captain: id, rank });
+    this.player.reach('captains', hunts.known.length);
+    this.player.reach('golden', hunts.golden);
+    for (const other of [...this.foes]) if (other.called && !other.dead) this.kill(other);
+  }
+  private drop(what: Drop['what'], foe: Foe, spread: number): void {
+    const { rng } = this;
+    const speed = {
+      x: rng.range(-spread, spread),
+      y: what === 'gem' ? 5 : 6.5,
+      z: rng.range(-spread, spread),
+    };
+    this.drops.push({ what, ...foe.body.position, y: 1.2, speed, age: 0, called: false });
   }
   private shockwave(): void {
     this.events.emit('shockwave', undefined);
     for (const foe of this.foes) {
-      if (foe.dead || distance(foe.body.position, this.hero.position) >= 5.5) continue;
+      // Who still climbs up has to finish that, or it would never stand.
+      if (!foe.inReach || distance(foe.body.position, this.hero.position) >= 5.5) continue;
       this.pushBack(foe, foe.isBoss ? 4 : 15);
       if (foe.isBoss) continue;
       foe.wait = 0.9;
@@ -384,9 +521,13 @@ export class WildSim {
     if (foe.dead) {
       foe.remains -= dt;
       if (foe.remains <= 0) this.foes.splice(this.foes.indexOf(foe), 1);
+      if (body.lift) body.lift = Math.max(0, body.lift - 9 * dt);
     } else if (foe.ready) {
       this.act(foe, dt);
-      this.keepApart(foe);
+      if (!foe.captain?.leaping) this.keepApart(foe);
+    } else if (this.climbs(foe)) {
+      const left = 1 - clamp((body.action?.time ?? 0) / CLIMB.seconds, 0, 1);
+      body.lift = -CLIMB.depth * left * left;
     }
     body.step(dt);
   }
@@ -394,51 +535,58 @@ export class WildSim {
   private act(foe: Foe, dt: number): void {
     const { body } = foe;
     const hero = this.hero.position;
-    const info = FOES[foe.kind];
     foe.wait -= dt;
-    if (foe.warning) return this.windUp(foe, foe.warning, dt);
-    if (body.busy) return;
-    body.look(hero);
-    if (foe.wait > 0 || this.result) return body.move('skeletonIdle');
-    const d = distance(body.position, hero);
-    if (d > info.reach * (foe.isBoss ? 0.72 : 0.9)) {
-      const speed = foe.speed * (foe.cold ? BOOST_POWER.frost : 1);
-      body.advance(speed * dt * (d > 7 ? 1.35 : 1));
-      body.move('skeletonWalk', 1.6 / Math.sqrt(foe.size));
+    for (const warning of [...foe.warnings]) this.windUp(foe, warning, dt);
+    if (this.result) {
+      if (!body.busy) body.move(foe.moves.idle);
       return;
     }
-    body.move('skeletonIdle');
-    // The captain hits a whole circle in front of him, the others a slice.
-    const ahead = foe.isBoss ? 1.3 : 0;
-    foe.warning = {
-      x: body.position.x + Math.sin(body.heading) * ahead,
-      z: body.position.z + Math.cos(body.heading) * ahead,
+    if (foe.captain) return foe.captain.step(foe, this.field, dt);
+    if (foe.kind === 'boss' || foe.striking || body.busy) return;
+    const info = FOES[foe.kind];
+    body.look(hero);
+    if (foe.wait > 0) return body.move(foe.moves.idle);
+    if (distance(body.position, hero) > info.reach * 0.9) return this.approach(foe, dt, 1);
+    body.move(foe.moves.idle);
+    foe.warn({
+      ...body.position,
       heading: body.heading,
       radius: info.reach,
-      spread: foe.isBoss ? Math.PI : 0.95,
-      filled: 0,
-    };
-    foe.swinging = false;
+      spread: 0.95,
+      time: windupAt(info.windup, this.wave),
+      swing: { move: 'slash', speed: 1.5 },
+    });
     this.events.emit('foeWarns', { foe });
+  }
+  /** A step towards the hero, or backwards with a negative pace. From far away they hurry. */
+  private approach(foe: Foe, dt: number, pace: number): void {
+    const { body } = foe;
+    const { x, z } = body.position;
+    const speed = foe.speed * (foe.cold ? BOOST_POWER.frost : 1) * pace;
+    body.advance(speed * dt * (distance(body.position, this.hero.position) > 7 ? 1.35 : 1));
+    if (pace < 0 && ARENA.inland(body.position.x, body.position.z) < 6)
+      Object.assign(body.position, { x, z });
+    body.move(foe.moves.walk, foe.moves.walk === 'golemWalk' ? 1 : 1.6 / Math.sqrt(foe.size));
   }
 
   /** The blow falls when the red is full. Whoever left it in time is safe. */
-  private windUp(foe: Foe, warning: NonNullable<Foe['warning']>, dt: number): void {
-    const time = foeWindup(foe.kind, this.wave);
-    const move = foe.isBoss ? 'slam' : 'slash';
-    const speed = foe.isBoss ? 1.15 : 1.5;
+  private windUp(foe: Foe, warning: Warning, dt: number): void {
+    const { swing, time } = warning;
     warning.filled += dt / time;
-    if (!foe.swinging && (1 - warning.filled) * time < MOVES[move].impact / speed) {
-      foe.swinging = true;
-      foe.body.perform(move, { speed });
+    if (swing && (1 - warning.filled) * time < MOVES[swing.move].impact / swing.speed) {
+      warning.swing = null;
+      foe.body.perform(swing.move, { speed: swing.speed });
     }
     if (warning.filled < 1) return;
-    foe.warning = null;
-    foe.wait = FOES[foe.kind].rest * this.rng.range(0.8, 1.2);
-    this.events.emit('foeStrikes', { foe });
+    foe.warnings.splice(foe.warnings.indexOf(warning), 1);
+    const rest = foe.kind === 'boss' ? foe.captain!.info.rest : FOES[foe.kind].rest;
+    foe.wait = rest * this.rng.range(0.8, 1.2);
+    foe.captain?.landed(foe, warning, this.field);
+    this.events.emit('foeStrikes', { foe, blow: warning });
     const hero = this.hero.position;
     const off = Math.abs(angleDelta(warning.heading, headingTo(warning, hero)));
-    if (distance(warning, hero) < warning.radius + 0.15 && off <= warning.spread) this.hurt();
+    const d = distance(warning, hero);
+    if (d < warning.radius + 0.15 && d >= warning.inner && off <= warning.spread) this.hurt();
   }
 
   private keepApart(foe: Foe): void {
@@ -471,40 +619,58 @@ export class WildSim {
     if (!this.hero.busy) this.hero.perform('hurt', { speed: 1.6 });
   }
 
-  // ---------- Gems and the end ----------
+  // ---------- What lies on the ground, and the end ----------
 
-  private stepGems(dt: number): void {
-    const { gems, hero } = this;
-    for (let i = gems.length - 1; i >= 0; i--) {
-      const gem = gems[i]!;
-      gem.age += dt;
-      const d = distance(gem, hero.position);
-      if (gem.age > 0.55 && !this.result && (d < 3.4 || gem.called)) {
-        const k = 1 - Math.exp(-(6 + gem.age) * dt);
-        gem.x += (hero.position.x - gem.x) * k;
-        gem.y += (1.2 - gem.y) * k;
-        gem.z += (hero.position.z - gem.z) * k;
+  private stepDrops(dt: number): void {
+    const { drops, hero } = this;
+    for (let i = drops.length - 1; i >= 0; i--) {
+      const drop = drops[i]!;
+      drop.age += dt;
+      const d = distance(drop, hero.position);
+      if (drop.age > 0.55 && !this.result && (d < 3.4 || drop.called)) {
+        const k = 1 - Math.exp(-(6 + drop.age) * dt);
+        drop.x += (hero.position.x - drop.x) * k;
+        drop.y += (1.2 - drop.y) * k;
+        drop.z += (hero.position.z - drop.z) * k;
         if (d >= 0.7) continue;
-        gems.splice(i, 1);
-        this.gemCount += 1;
-        this.events.emit('gemPicked', undefined);
+        drops.splice(i, 1);
+        this.pick(drop.what);
         continue;
       }
-      gem.speed.y -= 14 * dt;
-      gem.x += gem.speed.x * dt;
-      gem.y += gem.speed.y * dt;
-      gem.z += gem.speed.z * dt;
-      if (gem.y >= 0.75) continue;
-      gem.y = 0.75;
-      gem.speed.x *= 0.3;
-      gem.speed.y = 0;
-      gem.speed.z *= 0.3;
+      drop.speed.y -= 14 * dt;
+      drop.x += drop.speed.x * dt;
+      drop.y += drop.speed.y * dt;
+      drop.z += drop.speed.z * dt;
+      if (drop.y >= 0.75) continue;
+      drop.y = 0.75;
+      drop.speed.x *= 0.3;
+      drop.speed.y = 0;
+      drop.speed.z *= 0.3;
     }
   }
 
+  private pick(what: Drop['what']): void {
+    if (what === 'gem') {
+      this.gemCount += 1;
+      return this.events.emit('gemPicked', undefined);
+    }
+    this.parts[what] = (this.parts[what] ?? 0) + 1;
+    this.events.emit('partPicked', { part: what });
+  }
+
   private end(safe: boolean): void {
-    if (safe) this.gemCount += this.gems.length;
-    const kept = gemsKept(this.gemCount, safe);
+    const { stock } = this.player;
+    if (safe) for (const { what } of this.drops.splice(0)) this.pick(what);
+    const gemsKept = kept(this.gemCount, safe);
+    const parts: Parts = {};
+    let lost = 0;
+    for (const part of PART_IDS) {
+      const n = this.parts[part] ?? 0;
+      if (!n) continue;
+      parts[part] = kept(n, safe);
+      lost += n - parts[part];
+      for (let i = 0; i < parts[part]; i++) stock.receive(part);
+    }
     const waves = this.foesLeft ? this.wave - 1 : this.wave;
     const { best } = this.player.quests;
     this.result = {
@@ -512,7 +678,12 @@ export class WildSim {
       waves,
       kills: this.kills,
       gems: this.gemCount,
-      kept,
+      kept: gemsKept,
+      parts,
+      lost,
+      trophies: this.wins.filter(
+        (win, i) => win.isNew && !this.wins.slice(i + 1).some((w) => w.isNew && w.captain === win.captain),
+      ),
       record: this.bestBefore > 0 && best > this.bestBefore,
     };
     this.leaving = 0;
@@ -522,8 +693,8 @@ export class WildSim {
       this.slowMotion = 0.12;
       this.hero.perform('collapse', { speed: 1.6, hold: true });
     }
-    this.player.stock.gems += kept;
-    this.player.stock.onChange();
+    stock.gems += gemsKept;
+    stock.onChange();
     this.events.emit('tripEnded', { safe });
   }
 }

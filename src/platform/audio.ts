@@ -79,6 +79,20 @@ const CUES = {
     for (const delay of [0, 0.16, 0.32]) s.noise(0.07, 900, { q: 1.4, gain: 0.4, delay });
     s.tone(523, 0.3, { type: 'triangle', gain: 0.16, to: 784, delay: 0.45 });
   },
+  leap: (s) => {
+    s.noise(0.3, 700, { q: 0.7, gain: 0.22 });
+    s.tone(180, 0.28, { type: 'triangle', gain: 0.2, to: 420 });
+  },
+  magic: (s, j) => {
+    for (const [i, f] of [622, 784, 1109].entries())
+      s.tone(f * j, 0.4, { gain: 0.1, to: f * j * 0.7, delay: i * 0.05 });
+    s.noise(0.35, 3200, { q: 1.5, gain: 0.12 });
+  },
+  part: (s) => {
+    s.tone(784, 0.14, { type: 'triangle', gain: 0.22 });
+    s.tone(1175, 0.18, { type: 'triangle', gain: 0.2, delay: 0.07 });
+    s.tone(1568, 0.36, { gain: 0.14, delay: 0.14 });
+  },
   swing: (s) => s.noise(0.14, 1100, { q: 0.7, gain: 0.16 }),
   hit: (s) => {
     s.noise(0.1, 700, { q: 0.8, gain: 0.8 });

@@ -1,4 +1,4 @@
-import { CAMPFIRE, CELL, HELPER, pieceInfo, roleOf, type PieceId } from '../data';
+import { CAMPFIRE, CELL, HELPER, pieceInfo, roleOf, worksAs, type PieceId } from '../data';
 import { distance, type Vec2 } from '../math';
 import { snap } from '../rules/grid';
 import type { HomeSim } from './home';
@@ -20,8 +20,9 @@ export function settle(home: HomeSim): void {
     )
       plants.remove(plant);
   for (const piece of [...pieces.list]) {
+    if (pieceInfo(piece.id).kind === 'hung') continue;
     if (!home.problemOnSite(piece.id, piece, piece)) continue;
-    if (piece.id === 'chest' || piece.furnace) moveClose(home, piece);
+    if (worksAs(piece.id, 'chest') || piece.furnace) moveClose(home, piece);
     else {
       pieces.remove(piece);
       player.stock.refund(pieceInfo(piece.id).cost);

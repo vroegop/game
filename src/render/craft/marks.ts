@@ -88,23 +88,30 @@ export function reachField(radius: number) {
   return onGround(new Mesh(new PlaneGeometry(radius * 2, radius * 2), material), 1);
 }
 
-/** Red ground that fills up while a blow is on its way. */
+/** Red ground that fills up while a blow is on its way. With an `inner` part it is a ring, safe in the middle. */
 export function warningPatch() {
   const material = new ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    uniforms: { color: { value: new Color(palette.warning) }, filled: { value: 0 }, spread: { value: 1 } },
+    uniforms: {
+      color: { value: new Color(palette.warning) },
+      filled: { value: 0 },
+      spread: { value: 1 },
+      inner: { value: 0 },
+    },
     vertexShader: FLAT,
     fragmentShader: `
       uniform vec3 color;
-      uniform float filled, spread;
+      uniform float filled, spread, inner;
       varying vec2 vAt;
       void main() {
         float r = length(vAt), a = abs(atan(vAt.x, -vAt.y));
         float inside = (1. - smoothstep(.97, 1., r)) * (1. - smoothstep(spread - .04, spread, a));
-        float rim = smoothstep(.9, .95, r);
-        float full = 1. - smoothstep(filled - .02, filled, r);
-        gl_FragColor = vec4(color, inside * (.22 + .42 * full + .5 * rim));
+        inside *= inner > 0. ? smoothstep(inner - .02, inner + .01, r) : 1.;
+        float rim = smoothstep(.9, .95, r) + (inner > 0. ? 1. - smoothstep(inner + .02, inner + .05, r) : 0.);
+        float front = mix(inner, 1., filled);
+        float full = 1. - smoothstep(front - .02, front, r);
+        gl_FragColor = vec4(color, inside * (.22 + .42 * full + .5 * min(rim, 1.)));
         #include <colorspace_fragment>
       }`,
   });

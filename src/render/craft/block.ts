@@ -1,14 +1,16 @@
 import {
   BoxGeometry,
   BufferAttribute,
-  type BufferGeometry,
+  BufferGeometry,
   Color,
   CylinderGeometry,
   type Group,
   IcosahedronGeometry,
   Mesh,
   MeshLambertMaterial,
+  type Object3D,
 } from 'three';
+import { isSolidMesh } from '../engine/geometry';
 
 /** KayKit has no log walls, roofs or flint tools. They are made of these shapes to match its style. */
 export const shapes = {
@@ -49,4 +51,22 @@ export function block(
   mesh.castShadow = mesh.receiveShadow = true;
   group.add(mesh);
   return mesh;
+}
+
+/** Gives a model of one plain color the shared material, so it needs no draw call of its own. */
+export function repaint<T extends Object3D>(object: T, color: string): T {
+  const rgb = new Color(color).toArray();
+  object.traverse((node) => {
+    if (!isSolidMesh(node)) return;
+    const { position, normal } = node.geometry.attributes;
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', position!);
+    geometry.setAttribute('normal', normal!);
+    geometry.setIndex(node.geometry.index);
+    const colors = Float32Array.from({ length: position!.count * 3 }, (_, i) => rgb[i % 3]!);
+    geometry.setAttribute('color', new BufferAttribute(colors, 3));
+    node.geometry = geometry;
+    node.material = paint;
+  });
+  return object;
 }

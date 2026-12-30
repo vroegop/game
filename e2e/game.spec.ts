@@ -475,3 +475,49 @@ test('leaves trees alone with automatic work off, and chops with the button', as
   await page.getByRole('button', { name: 'Continue' }).tap();
   await expect(auto).toHaveAttribute('aria-checked', 'false');
 });
+
+test('hunts a captain and goes home with its parts and a trophy', async ({ page }) => {
+  await start(page, ({ player }) => {
+    player.gear = { axe: 4, pick: 4, sword: 4, armor: 4 };
+    player.stock.pack = { cog: 1 };
+    player.hunts = { prey: 'grumm', beaten: { grumm: { n: 1, rank: 1 } } };
+  });
+  await ask(page, (g) => g.events.emit('huntOpened', undefined));
+  const sheet = page.getByRole('dialog', { name: 'Who do you hunt?' });
+  await sheet.getByRole('radio', { name: /Someone new, wave 10/ }).tap();
+  await expect(sheet.getByRole('radio', { name: /Someone new, wave 5/ })).toBeChecked();
+  await sheet.getByRole('checkbox', { name: /old gear/ }).tap();
+  await sheet.getByRole('button', { name: 'Enter the Wildlands' }).tap();
+  await expect.poll(() => ask(page, (g) => g.trip?.boosts), { timeout: 40_000 }).toEqual(['guard']);
+  await loaded(page);
+
+  // The waves before it are a matter of time, so this goes straight to the captain and makes it weak.
+  await ask(page, (g) => {
+    const trip = g.trip!;
+    trip.wave = 4;
+    trip.safe = 1e6;
+  });
+  await expect.poll(() => ask(page, (g) => g.trip!.boss?.captain?.id), { timeout: 30_000 }).toBe('skitter');
+  await expect(page.getByText('Skitter the Leaper').first()).toBeVisible();
+  await expect
+    .poll(
+      async () => {
+        await ask(page, (g) => {
+          const trip = g.trip!;
+          for (const foe of trip.foes) if (foe.ready && !foe.dead) foe.health = 0.01;
+          const [foe] = trip.foes.filter((f) => f.inReach);
+          if (foe) trip.hero.place({ x: foe.body.position.x + 1, z: foe.body.position.z });
+          trip.strike();
+        });
+        return ask(page, (g) => g.trip!.crossroads !== null);
+      },
+      { timeout: 60_000, intervals: [250] },
+    )
+    .toBe(true);
+  await expect(page.getByText('Bronze trophy of Skitter, for your wall')).toBeVisible();
+  await page.getByRole('button', { name: 'Go home now' }).tap();
+  await expect(page.getByText('You keep everything.')).toBeVisible({ timeout: 15_000 });
+  await page.getByRole('button', { name: 'Back to my island' }).tap();
+  await loaded(page);
+  expect(await ask(page, (g) => g.player.stock.count('cog'))).toBe(2);
+});

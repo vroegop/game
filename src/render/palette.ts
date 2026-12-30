@@ -112,6 +112,27 @@ export const palette = {
     iron: ['#e4eefb', '#a9bbd6'],
     gold: ['#ffd862', '#e0a02c'],
   },
+  /** What captains leave behind. */
+  parts: {
+    ember: ['#ff6a24', '#ffc25a'],
+    crust: '#4a3a44',
+    brass: '#d99f3e',
+    glass: ['#a98bff'],
+    glassTip: '#efe2ff',
+  },
+  /** Bronze, silver and gold. */
+  medals: [
+    ['#d08a4c', '#96592b'],
+    ['#dfe6f2', '#a3aec4'],
+    ['#ffd257', '#d9922b'],
+  ],
+  trophyWood: '#7a4a2c',
+  /** `glow` is for sparks and patches, `color` for the band under the trophy. */
+  captains: {
+    grumm: { color: '#e2603f', glow: '#ff9a4a' },
+    skitter: { color: '#3f9d8c', glow: '#8ff0c4' },
+    whisper: { color: '#7d5fe0', glow: '#b79cff' },
+  },
   hilt: '#f4b93c',
   grip: '#6b3f2a',
 

@@ -1,4 +1,4 @@
-import { comfortOf, ENERGY, FURNITURE, isIslet, MORNING, ROCKS, type PieceId } from '../data';
+import { ENERGY, FURNITURE, isIslet, MORNING, pieceInfo, ROCKS, TROPHIES, type PieceId } from '../data';
 import { distance, type Vec2 } from '../math';
 import { dayWith } from '../rules/energy';
 import { inRoom, type Room } from '../rules/grid';
@@ -50,9 +50,20 @@ export class Night {
     if (!room) return [];
     return FURNITURE.filter((id) => pieces.list.some((p) => p.id === id && inRoom(room, p)));
   }
-  /** Furniture does nothing else, and every level makes the day longer. */
+  /** Trophies on the walls of that house. */
+  get trophies(): PieceId[] {
+    const { list } = this.home.pieces;
+    const { room } = this;
+    return TROPHIES.filter((id) => room && list.some((p) => p.id === id && inRoom(room, p)));
+  }
+  /** What one piece adds. A trophy of a stronger captain gives more. */
+  comfortOf(id: PieceId): number {
+    const { comfort = 0, wonFrom } = pieceInfo(id);
+    return wonFrom ? this.home.player.hunts.rankOf(wonFrom) : comfort;
+  }
+  /** Furniture and trophies do nothing else, and every level makes the day longer. */
   get comfort(): number {
-    return comfortOf(this.furniture);
+    return [...this.furniture, ...this.trophies].reduce((sum, id) => sum + this.comfortOf(id), 0);
   }
   /** Remembers how comfortable the house is. Returns the comfort when it changed, with the way it went. */
   noteComfort(): { comfort: number; up: boolean } | null {
@@ -67,7 +78,7 @@ export class Night {
   comfortAt(id: PieceId, at: Vec2): number | 'double' | 'outside' {
     const room = this.room;
     if (!room || !inRoom(room, at)) return 'outside';
-    return this.furniture.includes(id) ? 'double' : comfortOf([id]);
+    return this.furniture.includes(id) ? 'double' : this.comfortOf(id);
   }
   get fullDay(): number {
     return dayWith(this.comfort);

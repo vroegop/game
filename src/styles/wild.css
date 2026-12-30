@@ -296,7 +296,7 @@
 }
 .tally {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 9px;
   margin: 16px 0;
 }
@@ -314,6 +314,86 @@
 .tally dt {
   font-size: 14px;
   color: var(--muted);
+}
+
+.spoils--parts {
+  top: calc(var(--top) + 45px);
+  gap: 8px;
+  padding: 0 12px 0 7px;
+}
+.spoils span {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  animation: pop 0.45s var(--bounce);
+}
+.haul {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin: 14px 0;
+}
+.haul span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 14px 5px 8px;
+  border-radius: 18px;
+  background: var(--card);
+  font: 400 23px/1 var(--font-display);
+}
+.haul img {
+  width: 40px;
+  height: 40px;
+}
+.prize {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 6px 14px 6px 8px;
+  border-radius: 18px;
+  background: var(--card-chosen);
+  font-size: 16px;
+  text-align: left;
+}
+.prize img {
+  width: 52px;
+  height: 52px;
+}
+.crossroads {
+  padding-top: 12px;
+}
+.crossroads h2 {
+  font-size: 30px;
+}
+.crossroads__prize img {
+  display: block;
+  margin: 0 auto 4px;
+  width: 128px;
+  height: 128px;
+  animation: pop 0.6s 0.1s var(--bounce) both;
+}
+.result .choice {
+  display: grid;
+  align-content: center;
+  gap: 3px;
+  min-height: 68px;
+}
+.choice small {
+  font: 700 14px/1.1 var(--font-body);
+}
+.result .crossroads__next {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 20px;
+  font-size: 14px;
+}
+.crossroads__next img {
+  width: 34px;
+  height: 34px;
 }
 
 @keyframes fade {

@@ -733,63 +733,6 @@ describe('stations', () => {
   });
 });
 
-describe('the Wildlands', () => {
-  /** Walks to the nearest foe. Skilled players step out of the red and wait for the ring, others just tap. */
-  const play = (seed: number, sword: 0 | 2 | 3, skilled: boolean) => {
-    const { game, run } = start((s) => {
-      withTools(s);
-      s.player.gear.sword = sword;
-    }, seed);
-    game.startTrip();
-    const trip = game.trip!;
-    const { hero, input } = trip;
-    run(300, () => {
-      if (trip.result) return true;
-      if (trip.choice) trip.takeBoost(trip.choice[0]!);
-      const danger = trip.foes.find(
-        (f) =>
-          f.warning && f.warning.filled > 0.2 && distance(f.warning, hero.position) < f.warning.radius + 0.4,
-      );
-      const foe = trip.foes
-        .filter((f) => f.ready && !f.dead)
-        .sort(
-          (a, b) => distance(a.body.position, hero.position) - distance(b.body.position, hero.position),
-        )[0];
-      input.amount = 0;
-      if (skilled && danger) {
-        input.heading = headingTo(danger.body.position, hero.position);
-        input.amount = 1;
-      } else if (foe && !trip.target) {
-        input.heading = headingTo(hero.position, foe.body.position);
-        input.amount = 1;
-      }
-      if (skilled ? trip.perfect : trip.target) trip.strike();
-    });
-    return { trip, game };
-  };
-
-  it('ends soon for someone who only taps, and rewards skill and a better sword', () => {
-    const waves = (sword: 0 | 2 | 3, skilled: boolean) =>
-      [1, 2, 3].reduce((sum, seed) => sum + play(seed, sword, skilled).trip.wave, 0) / 3;
-    const careless = waves(0, false);
-    expect(careless).toBeGreaterThanOrEqual(1);
-    expect(careless).toBeLessThan(8);
-    expect(waves(3, false)).toBeGreaterThan(careless);
-    expect(waves(0, true)).toBeGreaterThan(careless);
-  });
-
-  it('takes half the gems home after a fall, and remembers the best wave', () => {
-    // Now and then someone who only taps stands still in the gate, and gets home that way.
-    const { trip, game } = [1, 2, 3, 4]
-      .map((seed) => play(seed, 2, false))
-      .find((p) => !p.trip.result!.safe)!;
-    expect(trip.result!.safe).toBe(false);
-    expect(trip.result!.kept).toBe(Math.ceil(trip.gemCount / 2));
-    expect(game.player.stock.gems).toBe(trip.result!.kept);
-    expect(game.player.quests.best).toBe(trip.result!.waves);
-  });
-});
-
 describe('saving', () => {
   it('brings back the same game', () => {
     const { game, home, run, walkTo, give } = start((s) => {

@@ -8,7 +8,8 @@ import { block, shapes } from './block';
 /** The end of the fishing rod, where the line starts. */
 export const ROD_TIP = [0, 2.35, 0.98] as const;
 
-export type ToolId = Exclude<GearId, 'armor'> | 'hammer' | 'sabre' | 'battleAxe' | 'flint' | 'rod';
+export type ToolId =
+  Exclude<GearId, 'armor'> | 'hammer' | 'sabre' | 'maul' | 'dagger' | 'staff' | 'flint' | 'rod';
 
 const inGroup = (child: Group, turn: number) => {
   child.rotation.y = turn;
@@ -76,8 +77,12 @@ export function tool(models: Models, id: ToolId, tier: Tier = 1): Group {
       return models.make('rod');
     case 'hammer':
       return models.make('hammer');
-    case 'battleAxe':
-      return models.make('battleAxe', 0.95);
+    case 'maul':
+      return models.make('maul', 1.55);
+    case 'dagger':
+      return inGroup(models.make('dagger', 1.15), Math.PI);
+    case 'staff':
+      return models.make('staff');
     case 'sabre':
       return inGroup(models.make('sabre', 0.9), Math.PI);
     case 'sword':

@@ -30,6 +30,8 @@ export class Energy {
   full: number;
   /** Whether being tired slows the player down. It starts with their first bed. */
   slows = false;
+  /** Whether a spirit lantern shines on the work, so being tired slows it down less. */
+  lit = false;
   /** How far a rest is, 0 to 1, with the hour it began and how much energy it gives. */
   private rest: { part: number; from: number; to: number } | null = null;
 
@@ -73,7 +75,8 @@ export class Energy {
   }
   /** How fast the player works: less when tired, and more after a meal. */
   get pace(): number {
-    const tired = this.slows ? lerp(1, ENERGY.tiredPace, this.stage / ENERGY.steps) : 1;
+    const slowest = this.lit ? ENERGY.litPace : ENERGY.tiredPace;
+    const tired = this.slows ? lerp(1, slowest, this.stage / ENERGY.steps) : 1;
     return tired * (1 + this.boost);
   }
   /** Seconds until the player is tired. */

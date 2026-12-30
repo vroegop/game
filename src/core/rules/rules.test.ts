@@ -1,11 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { BOOST_IDS, type Tier } from '../data';
+import { BOOST_IDS, FOES, type Tier } from '../data';
 import { Rng } from '../rng';
-import { chooseOre, feedFurnace, furnaceTime, gemsFor, mustChoose, newFurnace, runFurnace } from './furnace';
+import {
+  chooseOre,
+  feedFurnace,
+  furnaceTime,
+  gemsFor,
+  makeTwin,
+  mustChoose,
+  newFurnace,
+  runFurnace,
+} from './furnace';
 import { dutiesWith, helpersWant } from './helpers';
 import { levelOf, maxHearts, strikePower } from './skills';
 import { Stock } from './stock';
-import { foeWindup, gemsKept, isBossWave, newWave, offerBoosts } from './waves';
+import { windupAt, kept, isBossWave, newWave, offerBoosts } from './waves';
 
 describe('Stock', () => {
   it('holds 10 of everything, and one full kind never blocks another', () => {
@@ -75,6 +84,20 @@ describe('skills', () => {
   });
 });
 
+describe('a clockwork chest', () => {
+  it('holds half as much again, for the same price of an upgrade, and parts never fill it', () => {
+    const stock = new Stock({ hasChest: true, chest: { wood: 20, ember: 99 } });
+    stock.great = true;
+    expect(stock.limit('wood')).toBe(30);
+    expect(stock.nextUpgrade('wood')).toEqual({ cost: { wood: 20 }, gems: 5, limit: 60 });
+    expect([stock.isFull('ember'), stock.pick('ember'), stock.nextUpgrade('ember')]).toEqual([
+      false,
+      true,
+      null,
+    ]);
+  });
+});
+
 describe('furnace', () => {
   it('waits for a choice between two metals, and then only takes that one', () => {
     const stock = new Stock({ hasChest: true, chest: { ore: 6, tin: 1, wood: 6 } });
@@ -104,16 +127,43 @@ describe('furnace', () => {
     expect(runFurnace(furnace, Infinity)).toEqual(['bar']);
     expect(furnace).toEqual({ queue: [], left: 0, out: ['ironbar', 'bar'], makes: 'ore' });
   });
+  it('melts two at a time in a twin furnace, and goes on with what was in the old one', () => {
+    const stock = new Stock({ hasChest: true, chest: { ore: 20, wood: 20 } });
+    const furnace = newFurnace();
+    for (let i = 0; i < 3; i++) feedFurnace(furnace, stock);
+    runFurnace(furnace, 5);
+    makeTwin(furnace);
+    // Lanes: 3 + 8 for the third, and 8 for the second.
+    expect(furnaceTime(furnace)).toBe(11);
+    expect(runFurnace(furnace, 3)).toEqual(['bar']);
+    expect(runFurnace(furnace, 5)).toEqual(['bar']);
+    expect(runFurnace(furnace, 2.9)).toEqual([]);
+    expect(runFurnace(furnace, 0.2)).toEqual(['bar']);
+    for (let i = 0; i < 7; i++) expect(feedFurnace(furnace, stock)).toBe('ore');
+    expect(furnaceTime(furnace)).toBe(32);
+    let steps = 0;
+    while (furnace.queue.length) {
+      runFurnace(furnace, 0.1);
+      steps += 1;
+    }
+    expect(steps / 10).toBeCloseTo(32, 0);
+    // In one go it is the same as step by step.
+    furnace.queue = ['iron', 'ore', 'ore', 'iron'];
+    furnace.left = 14;
+    furnace.twin!.left = 8;
+    expect(furnaceTime(furnace)).toBe(28);
+    expect(runFurnace(furnace, Infinity)).toEqual(['bar', 'ironbar', 'bar', 'ironbar']);
+  });
 });
 
 describe('waves', () => {
   it('always brings gems, and a captain every five waves', () => {
     const rng = new Rng(1);
     for (let n = 1; n < 30; n++) {
-      const wave = newWave(n, rng);
+      const wave = newWave(n, rng, 'grumm');
       expect(wave.filter((f) => f.gem).length).toBeGreaterThanOrEqual(1);
       expect(wave[0]!.kind === 'boss').toBe(isBossWave(n));
-      expect(foeWindup('minion', n)).toBeGreaterThan(0.4);
+      expect(windupAt(FOES.minion.windup, n)).toBeGreaterThan(0.4);
     }
   });
   it('offers three different boosts and no single-use boost twice', () => {
@@ -125,8 +175,8 @@ describe('waves', () => {
       for (const id of offer) expect(BOOST_IDS).toContain(id);
     }
   });
-  it('costs half the gems to be overwhelmed', () => {
-    expect([gemsKept(7, true), gemsKept(7, false), gemsKept(0, false)]).toEqual([7, 4, 0]);
+  it('costs half of everything to be overwhelmed', () => {
+    expect([kept(7, true), kept(7, false), kept(0, false)]).toEqual([7, 4, 0]);
   });
 });
 

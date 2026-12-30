@@ -330,4 +330,17 @@ describe('game save', () => {
     expect(other.rod).toBe(false);
     expect(new Quests(other.quests).pinned).toBe('string');
   });
+
+  it('gives whoever beat captains in version 21 the trophy of Grumm', () => {
+    const old = (wave: number) => {
+      const { player, home, settings } = defaultSave();
+      const quests = { counts: { wave }, done: ['sleep'], pinned: 'smelt' };
+      return { settings, home, player: { ...player, hunts: undefined, quests } };
+    };
+    expect(fromVersion(21, old(4)).player.hunts).toEqual({ prey: 'grumm', beaten: {} });
+    expect(fromVersion(21, old(12)).player.hunts.beaten).toEqual({ grumm: { n: 2, rank: 2 } });
+    const best = fromVersion(21, old(23)).player;
+    expect(best.hunts.beaten).toEqual({ grumm: { n: 4, rank: 3 } });
+    expect(best.quests.counts).toMatchObject({ captains: 1, golden: 1 });
+  });
 });

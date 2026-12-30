@@ -1,12 +1,13 @@
 import type { Mesh, MeshLambertMaterial } from 'three';
-import { PIECE_IDS, pieceInfo, SMELT, type PieceId, type StyleId } from '../../core/data';
+import { PIECE_IDS, pieceInfo, SMELT, TROPHIES, type PieceId, type StyleId } from '../../core/data';
 import type { Piece } from '../../core/home/pieces';
 import { clamp, distance, type Vec2 } from '../../core/math';
 import { inRoom, type Room } from '../../core/rules/grid';
 import { styleOf } from '../../core/rules/houses';
 import { overlay } from '../../app/overlay';
 import { pops } from '../../app/pops';
-import { pieceLook } from '../craft/pieces';
+import { lookOf, pieceLook, type LookId } from '../craft/pieces';
+import { SPIRIT_LIGHT } from '../craft/rare';
 import { roof } from '../craft/roof';
 import { frame, now, random, smooth } from '../engine/frame';
 import type { Assortment } from '../engine/assortment';
@@ -16,8 +17,8 @@ import { palette } from '../palette';
 
 interface Copy {
   slot: number;
-  /** What it was when it was drawn. A wall can get another style. */
-  id: PieceId;
+  /** How it looked when it was drawn. A wall can get another style, and a trophy another rim. */
+  look: LookId;
   /** Where it was drawn last. A moved piece is drawn again. */
   key: string;
   /** 1 is full height. Walls sink when the hero is behind them. */
@@ -36,11 +37,16 @@ interface Roof {
   seen: number;
 }
 /** What shines by itself, how high, and how far to the side. */
-const LIGHTS: Partial<Record<PieceId, { y: number; side: number; size: number }>> = {
+const LIGHTS: Partial<Record<PieceId, { y: number; side: number; size: number; color?: string }>> = {
   light: { y: 1.85, side: 0.62, size: 4.6 },
   lamp: { y: 1.6, side: 0, size: 3.4 },
   candles: { y: 1.1, side: 0, size: 2.4 },
+  spiritlamp: { y: SPIRIT_LIGHT, side: 0, size: 6.5, color: palette.captains.whisper.glow },
 };
+/** From this far the real light goes to a lamp. A spirit lantern reaches further. */
+const LAMP_REACH = 9;
+const SPIRIT_REACH = 15;
+const RANKS = [1, 2, 3] as const;
 const LOW_WALL = 0.28;
 export const FLOOR_THICKNESS = 0.13;
 
@@ -48,9 +54,9 @@ export const FLOOR_THICKNESS = 0.13;
 export class PiecesView implements View {
   private readonly stage: Stage;
   private readonly copies = new Map<Piece, Copy>();
-  private readonly flocks = new Map<PieceId, Copies>();
+  private readonly flocks = new Map<LookId, Copies>();
   /** Many kinds with a few of each. All walls are painted the same way, so houses in every style cost one draw call. */
-  private readonly things: Assortment<PieceId>;
+  private readonly things: Assortment<LookId>;
   private readonly roofs = new Map<string, Roof>();
   private readonly lowWalls = new Set<string>();
   private version = -1;
@@ -58,7 +64,11 @@ export class PiecesView implements View {
   constructor(stage: Stage) {
     this.stage = stage;
     this.things = stage.assortment(
-      new Map(PIECE_IDS.map((id) => [id, pieceLook(stage.models, id).parts] as const)),
+      new Map(
+        PIECE_IDS.flatMap((id) => (TROPHIES.includes(id) ? RANKS.map((rank) => lookOf(id, rank)) : [id])).map(
+          (look) => [look, pieceLook(stage.models, look).parts] as const,
+        ),
+      ),
     );
     this.sync();
     stage.on('built', ({ piece }) => this.drop(piece));
@@ -100,12 +110,13 @@ export class PiecesView implements View {
     this.updateRoofs(home.hero.position, home.builder.active);
     for (const [piece, copy] of this.copies) {
       if (piece === moving) {
-        this.flock(piece.id).hide(copy.slot);
+        this.flock(copy.look).hide(copy.slot);
         copy.key = '';
         continue;
       }
       if (piece.furnace) this.runFurnace(piece, copy);
       this.lowerWall(piece, copy);
+      if (piece.id === 'spiritlamp') this.shine(piece);
       if (copy.key !== piece.key) this.place(piece, copy);
     }
   }
@@ -122,16 +133,22 @@ export class PiecesView implements View {
     return copy?.key && !copy.drop ? copy.height * copy.squash : 0;
   }
   /** The lamp that is nearest to a place, for the one real light. */
-  lampNear(from: Vec2): Vec2 | null {
+  lampNear(from: Vec2): { at: Vec2; spirit: boolean } | null {
     let best: Piece | null = null;
     for (const piece of this.copies.keys())
-      if (LIGHTS[piece.id] && distance(piece, from) < (best ? distance(best, from) : 9)) best = piece;
-    return best && lightOf(best);
+      if (LIGHTS[piece.id] && distance(piece, from) < (best ? distance(best, from) : reachOf(piece)))
+        best = piece;
+    return best && { at: lightOf(best), spirit: best.id === 'spiritlamp' };
   }
 
   // ---------- Keeping up with the simulation ----------
 
-  private flock(id: PieceId): Copies {
+  /** How a piece looks now. */
+  private lookOf({ id }: Piece): LookId {
+    const { wonFrom } = pieceInfo(id);
+    return lookOf(id, wonFrom ? this.stage.game.player.hunts.rankOf(wonFrom) : 0);
+  }
+  private flock(id: LookId): Copies {
     let flock = this.flocks.get(id);
     if (!flock) {
       flock = this.things.of(id);
@@ -147,15 +164,16 @@ export class PiecesView implements View {
     for (const [piece, copy] of this.copies) {
       // Everything is placed again, because a floor may have come or gone under it.
       copy.key = '';
-      if (standing.has(piece) && copy.id === piece.id) continue;
-      this.flock(copy.id).remove(copy.slot);
+      if (standing.has(piece) && copy.look === this.lookOf(piece)) continue;
+      this.flock(copy.look).remove(copy.slot);
       copy.dark?.();
       this.copies.delete(piece);
     }
     for (const piece of pieces.list) {
       if (this.copies.has(piece)) continue;
-      const slot = this.flock(piece.id).add(0, 0, 0);
-      this.copies.set(piece, { slot, id: piece.id, key: '', height: 1, drop: 0, squash: 1, dark: null });
+      const look = this.lookOf(piece);
+      const slot = this.flock(look).add(0, 0, 0);
+      this.copies.set(piece, { slot, look, key: '', height: 1, drop: 0, squash: 1, dark: null });
     }
     const rooms = new Map(pieces.rooms.map((r) => [r.key, styleOf(r, pieces.list)]));
     const seen = new Map<string, number>();
@@ -174,19 +192,19 @@ export class PiecesView implements View {
   }
   private place(piece: Piece, copy: Copy): void {
     const { stage } = this;
-    const { size } = pieceLook(stage.models, piece.id);
+    const { size } = pieceLook(stage.models, copy.look);
     const onFloor =
       pieceInfo(piece.id).kind === 'thing' && stage.game.home.pieces.at(`f${piece.x},${piece.z}`);
     const y = (onFloor ? FLOOR_THICKNESS : 0) + copy.drop;
     const turn = (piece.turn * Math.PI) / 2;
     const height = size * copy.height * copy.squash;
-    this.flock(piece.id).set(copy.slot, piece.x, y, piece.z, turn, size, height);
+    this.flock(copy.look).set(copy.slot, piece.x, y, piece.z, turn, size, height);
     if (copy.key === piece.key) return;
     copy.key = piece.key;
     const light = LIGHTS[piece.id];
     if (!light) return;
     copy.dark?.();
-    copy.dark = stage.halo({ ...lightOf(piece), y: light.y }, palette.lamp, light.size);
+    copy.dark = stage.halo({ ...lightOf(piece), y: light.y }, light.color ?? palette.lamp, light.size);
   }
 
   // ---------- Movement ----------
@@ -212,14 +230,29 @@ export class PiecesView implements View {
     });
   }
   private lowerWall(piece: Piece, copy: Copy): void {
-    if (pieceInfo(piece.id).kind !== 'edge') return;
-    const goal = this.lowWalls.has(piece.key) ? LOW_WALL : 1;
+    const { kind } = pieceInfo(piece.id);
+    if (kind !== 'edge' && kind !== 'hung') return;
+    // What hangs on a wall sinks with it.
+    const goal = this.lowWalls.has(kind === 'hung' ? `e${piece.key.slice(1)}` : piece.key) ? LOW_WALL : 1;
     if (copy.height === goal) return;
     copy.height += (goal - copy.height) * smooth(9);
     if (Math.abs(copy.height - goal) < 0.004) copy.height = goal;
     this.place(piece, copy);
   }
 
+  /** Sparks of spirit light rise around its lantern. */
+  private shine({ x, z }: Piece): void {
+    if (!now(5 * this.stage.glow)) return;
+    this.stage.sparks.add(
+      { x: x + random(-0.5, 0.5), y: 1.6 + random(0, 1), z: z + random(-0.5, 0.5) },
+      palette.captains.whisper.glow,
+      {
+        velocity: [random(-0.2, 0.2), random(0.3, 0.8), random(-0.2, 0.2)],
+        size: 0.1,
+        life: 1.4,
+      },
+    );
+  }
   private runFurnace(piece: Piece, copy: Copy): void {
     const { stage } = this;
     const { queue, left } = piece.furnace!;
@@ -283,6 +316,7 @@ export class PiecesView implements View {
   }
 }
 
+const reachOf = ({ id }: Piece) => (id === 'spiritlamp' ? SPIRIT_REACH : LAMP_REACH);
 /** A lantern hangs beside its post. */
 function lightOf({ id, x, z, turn }: Piece): Vec2 {
   const angle = (turn * Math.PI) / 2;

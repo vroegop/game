@@ -25,6 +25,9 @@ export const characters = {
   farmerB: `${FARMERS}/Farmer_B.glb`,
   skeletonMinion: 'KayKit Skeletons 1.1/characters/gltf/Skeleton_Minion.glb',
   skeletonWarrior: 'KayKit Skeletons 1.1/characters/gltf/Skeleton_Warrior.glb',
+  skeletonGolem: 'KayKit Skeletons 1.1/characters/gltf/Skeleton_Golem.glb',
+  skeletonRogue: 'KayKit Skeletons 1.1/characters/gltf/Skeleton_Rogue.glb',
+  skeletonMage: 'KayKit Skeletons 1.1/characters/gltf/Skeleton_Mage.glb',
 } satisfies Record<string, string>;
 
 /**
@@ -65,6 +68,22 @@ export const rigs = {
       skeletonWalk: ['Rig_Medium_Special.glb', 'Skeletons_Walking'],
       skeletonRise: ['Rig_Medium_Special.glb', 'Skeletons_Spawn_Ground'],
       skeletonFall: ['Rig_Medium_Special.glb', 'Skeletons_Death'],
+      taunt: ['Rig_Medium_Special.glb', 'Skeletons_Taunt'],
+      leap: ['Rig_Medium_CombatMelee.glb', 'Melee_1H_Attack_Jump_Chop'],
+      conjure: ['Rig_Medium_CombatRanged.glb', 'Ranged_Magic_Raise'],
+      summon: ['Rig_Medium_CombatRanged.glb', 'Ranged_Magic_Summon'],
+    },
+  },
+  /** For the one character that is twice as large. Its clips have names of their own. */
+  large: {
+    dir: `${ANIMATIONS}/Rig_Large`,
+    clips: {
+      golemIdle: ['Rig_Large_General.glb', 'Idle_A'],
+      golemWalk: ['Rig_Large_MovementBasic.glb', 'Walking_A'],
+      golemHurt: ['Rig_Large_General.glb', 'Hit_A'],
+      golemFall: ['Rig_Large_General.glb', 'Death_A'],
+      golemRoar: ['Rig_Large_Simulation.glb', 'Flexing'],
+      golemSlam: ['Rig_Large_CombatMelee.glb', 'Melee_2H_Slam'],
     },
   },
 } satisfies Record<string, { dir: string; clips: Record<string, [file: string, clip: string]> }>;
@@ -146,12 +165,18 @@ export const kits = {
     rod: `${TOOLS}/fishing_rod_base.gltf`,
     float: `${TOOLS}/fishing_floater.gltf`,
     hammer: `${TOOLS}/hammer.gltf`,
-    battleAxe: `${WEAPONS}/axe_B.gltf`,
+    maul: `${WEAPONS}/hammer_A.gltf`,
+    dagger: `${WEAPONS}/dagger_A.gltf`,
+    staff: `${WEAPONS}/staff_B.gltf`,
     sword: `${WEAPONS}/sword_A.gltf`,
     sabre: `${WEAPONS}/sword_C.gltf`,
     iceSword: `${WEAPONS}/sword_G.gltf`,
     shieldRound: `${WEAPONS}/shield_A.gltf`,
     shieldLong: `${WEAPONS}/shield_B.gltf`,
+
+    cog: `${RESOURCES}/Parts_Cog.gltf`,
+    chestLarge: `${DUNGEON}/chest_large.gltf`,
+    skull: `${HALLOWEEN}/skull.gltf`,
 
     crypt: `${HALLOWEEN}/crypt.gltf`,
     grave: `${HALLOWEEN}/grave_A.gltf`,

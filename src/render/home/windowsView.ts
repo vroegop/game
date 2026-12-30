@@ -104,7 +104,8 @@ export class WindowsView implements View {
         ] as const) {
           if (inside.has(String([x + dx * 2, z + dz * 2]))) continue;
           const piece = pieces.at(`e${x + dx},${z + dz}`);
-          if (!piece || roleOf(piece.id) !== 'wall') continue;
+          // A trophy needs the wall for itself.
+          if (!piece || roleOf(piece.id) !== 'wall' || pieces.hungOn(piece)) continue;
           const row = `${dx},${dz},${dx ? x : z}`;
           rows.set(row, [...(rows.get(row) ?? []), piece]);
         }

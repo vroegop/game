@@ -95,10 +95,13 @@
 }
 .piece b {
   font-size: 14px;
-  line-height: 1.25;
+  line-height: 1.15;
+  text-align: center;
 }
 .piece .cost {
-  gap: 4px;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 4px;
   min-height: 18px;
   font-size: 14px;
 }

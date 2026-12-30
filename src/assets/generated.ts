@@ -6,7 +6,11 @@ import characterFarmerA from './models/character-farmerA.glb?url';
 import characterFarmerB from './models/character-farmerB.glb?url';
 import characterSkeletonMinion from './models/character-skeletonMinion.glb?url';
 import characterSkeletonWarrior from './models/character-skeletonWarrior.glb?url';
+import characterSkeletonGolem from './models/character-skeletonGolem.glb?url';
+import characterSkeletonRogue from './models/character-skeletonRogue.glb?url';
+import characterSkeletonMage from './models/character-skeletonMage.glb?url';
 import rigMedium from './models/rig-medium.glb?url';
+import rigLarge from './models/rig-large.glb?url';
 import kitWorld from './models/kit-world.glb?url';
 
 export const characterUrls = {
@@ -17,10 +21,14 @@ export const characterUrls = {
   farmerB: characterFarmerB,
   skeletonMinion: characterSkeletonMinion,
   skeletonWarrior: characterSkeletonWarrior,
+  skeletonGolem: characterSkeletonGolem,
+  skeletonRogue: characterSkeletonRogue,
+  skeletonMage: characterSkeletonMage,
 } as const;
 
 export const rigUrls = {
   medium: rigMedium,
+  large: rigLarge,
 } as const;
 
 export const kitUrls = {
@@ -32,9 +40,10 @@ export type RigId = keyof typeof rigUrls;
 export type KitId = keyof typeof kitUrls;
 
 export interface RigClips {
-  medium: 'idle' | 'walk' | 'run' | 'chopping' | 'pickaxing' | 'hammering' | 'pickUp' | 'interact' | 'hit' | 'cheer' | 'lieDown' | 'lie' | 'getUp' | 'sitDown' | 'sit' | 'fishCast' | 'fishIdle' | 'fishStruggle' | 'fishCatch' | 'working' | 'sitUp' | 'wave' | 'sliceDiagonal' | 'sliceHorizontal' | 'chopAttack' | 'slam' | 'skeletonIdle' | 'skeletonWalk' | 'skeletonRise' | 'skeletonFall';
+  medium: 'idle' | 'walk' | 'run' | 'chopping' | 'pickaxing' | 'hammering' | 'pickUp' | 'interact' | 'hit' | 'cheer' | 'lieDown' | 'lie' | 'getUp' | 'sitDown' | 'sit' | 'fishCast' | 'fishIdle' | 'fishStruggle' | 'fishCatch' | 'working' | 'sitUp' | 'wave' | 'sliceDiagonal' | 'sliceHorizontal' | 'chopAttack' | 'slam' | 'skeletonIdle' | 'skeletonWalk' | 'skeletonRise' | 'skeletonFall' | 'taunt' | 'leap' | 'conjure' | 'summon';
+  large: 'golemIdle' | 'golemWalk' | 'golemHurt' | 'golemFall' | 'golemRoar' | 'golemSlam';
 }
 
 export interface KitItems {
-  world: 'treePine' | 'treePineTall' | 'treeRound' | 'treeBlock' | 'treeCone' | 'treeRoundAutumn' | 'treeBlockAutumn' | 'treeBare' | 'branch' | 'stump' | 'bush' | 'grass' | 'grassTall' | 'pebble' | 'rockStack' | 'rockSharp' | 'rockRound' | 'hillSmall' | 'hillSquare' | 'hillLong' | 'woodLog' | 'stoneChunks' | 'copperNugget' | 'ironNugget' | 'bar' | 'goldNugget' | 'goldBar' | 'gemPile' | 'gem' | 'stew' | 'feast' | 'cauldron' | 'chest' | 'bed' | 'floor' | 'table' | 'barrel' | 'banner' | 'stool' | 'bookcase' | 'keg' | 'dinner' | 'rug' | 'plant' | 'armchair' | 'cabinet' | 'candles' | 'logStack' | 'fishBarrel' | 'grindstone' | 'crates' | 'trophy' | 'couch' | 'lamp' | 'idol' | 'bonsai' | 'treasure' | 'woodstove' | 'anvil' | 'lantern' | 'reeds' | 'boat' | 'mill' | 'mine' | 'ship' | 'axe' | 'pickaxe' | 'rod' | 'float' | 'hammer' | 'battleAxe' | 'sword' | 'sabre' | 'iceSword' | 'shieldRound' | 'shieldLong' | 'crypt' | 'grave' | 'gravestone';
+  world: 'treePine' | 'treePineTall' | 'treeRound' | 'treeBlock' | 'treeCone' | 'treeRoundAutumn' | 'treeBlockAutumn' | 'treeBare' | 'branch' | 'stump' | 'bush' | 'grass' | 'grassTall' | 'pebble' | 'rockStack' | 'rockSharp' | 'rockRound' | 'hillSmall' | 'hillSquare' | 'hillLong' | 'woodLog' | 'stoneChunks' | 'copperNugget' | 'ironNugget' | 'bar' | 'goldNugget' | 'goldBar' | 'gemPile' | 'gem' | 'stew' | 'feast' | 'cauldron' | 'chest' | 'bed' | 'floor' | 'table' | 'barrel' | 'banner' | 'stool' | 'bookcase' | 'keg' | 'dinner' | 'rug' | 'plant' | 'armchair' | 'cabinet' | 'candles' | 'logStack' | 'fishBarrel' | 'grindstone' | 'crates' | 'trophy' | 'couch' | 'lamp' | 'idol' | 'bonsai' | 'treasure' | 'woodstove' | 'anvil' | 'lantern' | 'reeds' | 'boat' | 'mill' | 'mine' | 'ship' | 'axe' | 'pickaxe' | 'rod' | 'float' | 'hammer' | 'maul' | 'dagger' | 'staff' | 'sword' | 'sabre' | 'iceSword' | 'shieldRound' | 'shieldLong' | 'cog' | 'chestLarge' | 'skull' | 'crypt' | 'grave' | 'gravestone';
 }
