@@ -86,9 +86,9 @@ export const QUEST_GROUPS = {
   start: 'The first day',
   craft: 'Craft',
   explore: 'Explore',
-  wild: 'Wildlands',
   mend: 'Landmarks to repair',
   home: 'Home',
+  wild: 'Wildlands',
   river: 'River and kitchen',
 } as const;
 export type QuestGroup = keyof typeof QUEST_GROUPS;
@@ -287,10 +287,9 @@ export const QUESTS = {
   mendLighthouse: {
     group: 'mend',
     after: 'sleep',
-    needs: 'found:lighthouse',
     icon: 'lighthouse',
     text: 'Light the old lighthouse',
-    hint: 'Clear it, rebuild the tower, and give it a new lamp',
+    hint: 'By the sea, not far from your camp. Clear it, rebuild the tower, and give it a new lamp',
     deed: 'mend:lighthouse',
     of: 4,
     gems: 10,
@@ -299,10 +298,9 @@ export const QUESTS = {
   mendMill: {
     group: 'mend',
     after: 'sleep',
-    needs: 'found:mill',
     icon: 'mill',
     text: 'Make the red mill turn',
-    hint: 'It lost its sails. Wood and copper make new ones',
+    hint: 'In the meadows close to your camp. Wood and copper make new sails',
     deed: 'mend:mill',
     of: 4,
     gems: 10,
@@ -630,17 +628,24 @@ export const QUEST_IDS = Object.keys(QUESTS) as QuestId[];
 
 /**
  * What the game suggests after the first day: the first open quest of this path. These open new materials,
- * tools and places. Quests that are not on it, such as fishing, are only suggested when nothing here is open.
+ * tools and places, or bring something on the island back to life. The Wildlands are a side road, so they never
+ * stand between the player and the next place. Quests that are not here, such as fishing, are only suggested when
+ * nothing on the path is open.
  */
 export const QUEST_PATH: readonly QuestId[] = [
   'smelt',
   'forge',
-  'gate',
-  'wave2',
+  'mendLighthouse',
   'bronze',
+  'meet',
+  'helper',
+  'mendMill',
   'iron',
+  'furnish',
   'dock',
   'sail',
+  'gate',
+  'wave2',
   'armor',
   'sailboat',
   'blossom',
@@ -649,17 +654,15 @@ export const QUEST_PATH: readonly QuestId[] = [
   'crystal',
   'frosted',
   'isles',
-  'wave5',
-  'hang',
-  'rare',
-  'hunt',
   'landmarks',
-  'mendLighthouse',
-  'mendMill',
   'mendOak',
   'mendMine',
   'mendWreck',
   'restored',
+  'wave5',
+  'hang',
+  'rare',
+  'hunt',
   'wave10',
 ];
 export const questInfo = (id: QuestId): QuestInfo & { icon: QuestIcon; after?: QuestId } => QUESTS[id];

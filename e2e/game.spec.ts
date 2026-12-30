@@ -372,6 +372,7 @@ test('keeps messages off the buttons on a narrow phone', async ({ page }) => {
       'sleep',
       'smelt',
       'forge',
+      'mendLighthouse',
     ];
     player.stock = { ...player.stock, gems: 5 };
   });
