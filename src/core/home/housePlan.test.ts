@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { FIRST_PIECES, PIECE_IDS } from '../data';
 import { Emitter } from '../events';
 import { Game, newGame, type GameState } from '../game';
 import type { GameEvents } from '../gameEvents';
@@ -33,6 +34,32 @@ function start(change: (state: GameState) => void = () => undefined) {
   };
   return { game, home, run, plan, bring };
 }
+
+describe('what build mode shows', () => {
+  const shown = ({ builder }: Game['home']) => PIECE_IDS.filter((id) => builder.offers(id));
+  it('is a house at first, then what is useful, and furniture after the first night', () => {
+    const { home, run } = start((s) => void (s.player.stock.chest = { wood: 60 }));
+    expect(shown(home).sort()).toEqual([...FIRST_PIECES].sort());
+    for (const part of partsOf(home.plan.findSpot(home.hero.position)!)) home.pieces.add(part);
+    const [room] = home.pieces.rooms;
+    const [x, z] = room!.squares[0]!;
+    expect(home.build('bed', snap('thing', x, z, 0))).toBe(true);
+    run(0.1);
+    expect(shown(home)).toEqual(expect.arrayContaining(['chest', 'furnace', 'campfire']));
+    expect(shown(home)).not.toContain('stool');
+    expect(shown(home)).not.toContain('wallStone');
+    expect(shown(start((s) => void s.player.quests.done.push('sleep')).home)).toEqual(
+      expect.arrayContaining(['chest', 'stool', 'wallStone']),
+    );
+  });
+  it('is a campfire far from every camp, also on the first day', () => {
+    const { home } = start();
+    home.hero.place(home.freeSpot({ x: 40, z: 0 }));
+    home.builder.open(null);
+    expect(home.builder.id).toBe('campfire');
+    expect(shown(home)).toContain('campfire');
+  });
+});
 
 describe('a planned house', () => {
   it('has seven walls and a doorway around four squares, whichever way it is turned', () => {

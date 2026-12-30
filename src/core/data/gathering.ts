@@ -74,3 +74,5 @@ export const VEIN = { hits: 3, yields: 4, size: 1.65 };
 
 /** A standing tree drops a seed on the ground now and then, so a felled forest can always come back. */
 export const SEED_FALL = { every: 30, most: 4, reach: 30 };
+/** So many goods stay on the ground. Beyond that the oldest go, or a save would grow without end. */
+export const MOST_LYING = 120;

@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { GATE, PIECES, QUEST_IDS, timberOf, type GoodId, type PieceId, type QuestId } from './data';
+import {
+  GATE,
+  MOST_LYING,
+  PIECES,
+  QUEST_IDS,
+  timberOf,
+  type GoodId,
+  type PieceId,
+  type QuestId,
+} from './data';
 import { Emitter } from './events';
 import { Game, newGame, type GameState } from './game';
 import type { GameEvents } from './gameEvents';
@@ -215,6 +224,14 @@ describe('gathering', () => {
     run(2);
     expect(logs()).toBe(0);
     expect(game.player.stock.count('wood')).toBeGreaterThanOrEqual(left);
+  });
+  it('keeps a limited number of goods on the ground, and the newest of them', () => {
+    const { home } = start(withTools);
+    home.scatter('stone', 3, { x: 2, z: 2 });
+    home.scatter('wood', MOST_LYING, { x: 3, z: 3 });
+    const count = (what: string) => home.loose.filter((l) => l.what === what).length;
+    expect([count('stone'), count('wood')]).toEqual([0, MOST_LYING]);
+    expect(count('string')).toBeGreaterThan(0);
   });
   it('says once per visit that there is no room for what lies there', () => {
     const { home, run, count } = start((s) => {

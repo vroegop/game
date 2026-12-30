@@ -113,6 +113,10 @@ const shelfOf = (id: PieceId): ShelfId =>
 function Shelves() {
   const { builder, guide } = useLive((g) => g.home);
   const open = shelfOf(builder.id);
+  const shelves = (Object.keys(SHELVES) as ShelfId[]).filter(
+    (shelf) => shelf === open || SHELVES[shelf].ids.some((id) => builder.offers(id)),
+  );
+  if (shelves.length < 2) return null;
   const show = (shelf: ShelfId) => {
     if (shelf === open) return;
     const wanted = guide.wantedPiece();
@@ -121,7 +125,7 @@ function Shelves() {
   };
   return (
     <div className="tabs tabs--small palette__tabs" role="tablist">
-      {(Object.keys(SHELVES) as ShelfId[]).map((shelf) => (
+      {shelves.map((shelf) => (
         <Button
           key={shelf}
           look="plain"
