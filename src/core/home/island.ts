@@ -1,6 +1,7 @@
 import { GATE, type RockKind, type TreeKind } from '../data';
 import type { Vec2 } from '../math';
 import { Rng } from '../rng';
+import { River } from './river';
 
 const TURN = Math.PI * 2;
 
@@ -31,15 +32,38 @@ export const HOME_ISLAND = new Island(27, 1.4);
 export const WALKABLE = 0.95;
 export const BUILDABLE = 0.885;
 
-/** The fire everything starts around. */
-export const CAMP: Vec2 = { x: -3, z: -1 };
-export const TENT: Vec2 = { x: CAMP.x - 2.6, z: CAMP.z - 1.8 };
-export const SEAT: Vec2 = { x: CAMP.x + 0.4, z: CAMP.z + 1.75 };
-export const START: Vec2 = { x: -0.9, z: 1 };
+/** From the pines in the north-east to the bay in the south-west, past the camp. The only place with flint. */
+export const HOME_RIVER = new River({
+  bends: [
+    [17.6, -14.5, 0.9],
+    [15.4, -9, 1.2],
+    [12.6, -3.4, 1.35],
+    [8.4, 1.8, 1.45],
+    [4.4, 6, 1.5],
+    [-1, 8.9, 1.55],
+    [-6.6, 11.4, 1.6],
+    [-11.4, 15.6, 1.9],
+    [-15.2, 20.4, 2.6],
+    [-20, 26.5, 3.6],
+  ],
+  fords: [
+    { x: 11, z: -1.2 },
+    { x: -3.6, z: 10 },
+  ],
+});
+/** Dry land. `share` is as in `Island.contains`, `bank` the least distance to the river. */
+export const onLand = (x: number, z: number, share: number, bank = 0) =>
+  HOME_ISLAND.contains(x, z, share) && HOME_RIVER.edge(x, z) >= bank;
+
+/** The fire everything starts around. It stands aside, so there is open ground to build on. */
+export const CAMP: Vec2 = { x: -6, z: 5.6 };
+export const SEAT: Vec2 = { x: CAMP.x - 1.7, z: CAMP.z - 0.3 };
+export const START: Vec2 = { x: -3.7, z: 5.4 };
+/** The first flint, in sight of the start. */
+export const FIRST_FLINT: Vec2 = { x: 1.2, z: 5.3 };
 /** What stands at the camp and cannot be moved. */
 export const CAMP_OBSTACLES = [
   { ...CAMP, r: 0.95 },
-  { ...TENT, r: 1.35 },
   { ...SEAT, r: 0.6 },
 ];
 
@@ -60,10 +84,12 @@ export function homeLayout(): { trees: TreeSpot[]; rocks: RockSpot[] } {
   const rocks: RockSpot[] = [];
   const taken: { x: number; z: number; r: number }[] = [
     { x: GATE.x, z: GATE.z, r: 3 },
-    { ...CAMP, r: 2.4 },
+    { ...CAMP, r: 2.8 },
+    // Open ground for the first house.
+    { x: -3, z: -1, r: 3.6 },
   ];
   const free = (x: number, z: number, r: number) =>
-    HOME_ISLAND.contains(x, z, 0.89) && taken.every((o) => Math.hypot(o.x - x, o.z - z) >= o.r + r);
+    onLand(x, z, 0.89, r) && taken.every((o) => Math.hypot(o.x - x, o.z - z) >= o.r + r);
   const tree = (x: number, z: number, kind: TreeKind, size: number) => {
     trees.push({ x, z, kind, size, turn: rng.next() * TURN });
     taken.push({ x, z, r: 0.8 });
@@ -77,8 +103,8 @@ export function homeLayout(): { trees: TreeSpot[]; rocks: RockSpot[] } {
   tree(3.6, -2.2, 'pine', 0.95);
   tree(5.6, 0.6, 'pine', 1);
   tree(1, -6.4, 'pine', 1.05);
-  tree(-6.2, 3.4, 'round', 0.9);
-  tree(3.6, 6.8, 'block', 0.95);
+  tree(-9.6, 3.2, 'round', 0.9);
+  tree(-5, -5.2, 'pine', 0.9);
   for (const [x, z] of [
     [-7.4, -4.6],
     [-9.8, -1.4],

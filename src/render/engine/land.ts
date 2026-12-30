@@ -10,9 +10,11 @@ import {
   Vector2,
 } from 'three';
 import type { Island } from '../../core/home/island';
+import type { River } from '../../core/home/river';
+import { carve, type Corner } from './carve';
 import { shaderTime } from './frame';
 
-const NOISE = `
+export const NOISE = `
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float noise(vec2 p) {
     vec2 i = floor(p), f = fract(p);
@@ -50,7 +52,16 @@ function heightAt(ring: number): number {
   return ring <= 1.05 ? -0.85 : -2.5;
 }
 
-function ground(island: Island, { grass, dry, sand }: LandColors): BufferGeometry {
+/** Height of the land, also between the rings. */
+export function landHeight(island: Island, x: number, z: number): number {
+  const share = Math.hypot(x, z) / island.coast(Math.atan2(z, x));
+  const i = RINGS.findIndex((ring) => ring >= share);
+  if (i < 1) return i ? heightAt(2) : 0;
+  const [a, b] = [RINGS[i - 1]!, RINGS[i]!];
+  return heightAt(a) + ((heightAt(b) - heightAt(a)) * (share - a)) / (b - a);
+}
+
+function ground(island: Island, { grass, dry, sand }: LandColors, river?: River): BufferGeometry {
   const positions: number[] = [];
   const colors: number[] = [];
   const index: number[] = [];
@@ -80,6 +91,20 @@ function ground(island: Island, { grass, dry, sand }: LandColors): BufferGeometr
       const b = a + AROUND + 1;
       index.push(a, a + 1, b, b, a + 1, b + 1);
     }
+  if (river) {
+    const corner = (i: number): Corner => ({
+      at: [positions[i * 3]!, positions[i * 3 + 1]!, positions[i * 3 + 2]!],
+      color: [colors[i * 3]!, colors[i * 3 + 1]!, colors[i * 3 + 2]!],
+    });
+    const cut = carve(index, corner, river, new Color(sand).lerp(dryGrass, 0.35));
+    index.length = 0;
+    for (const i of cut.kept) index.push(i);
+    for (const { at, color } of cut.added) {
+      index.push(positions.length / 3);
+      positions.push(...at);
+      colors.push(...color);
+    }
+  }
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
   geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
@@ -173,17 +198,19 @@ export class Land {
   readonly fogColor = new Color();
   /** Without fog in the scene, only the horizon fades. */
   readonly fogRange = new Vector2(60, 140);
+  /** What all water shares: the light on it, and the horizon. */
+  readonly uniforms: ShaderMaterial['uniforms'];
   private readonly parts: Mesh[];
 
-  constructor(island: Island, land: LandColors, sea: SeaColors) {
-    const soilMesh = new Mesh(ground(island, land), soil());
+  constructor(island: Island, land: LandColors, sea: SeaColors, river?: River) {
+    const soilMesh = new Mesh(ground(island, land, river), soil());
     soilMesh.receiveShadow = true;
-    const uniforms = {
+    this.uniforms = {
       light: { value: this.light },
       fogColor: { value: this.fogColor },
       fogRange: { value: this.fogRange },
     };
-    const seaMesh = new Mesh(new CircleGeometry(240, 64), water(island, sea, uniforms));
+    const seaMesh = new Mesh(new CircleGeometry(240, 64), water(island, sea, this.uniforms));
     seaMesh.rotation.x = -Math.PI / 2;
     seaMesh.position.y = -0.55;
     this.parts = [soilMesh, seaMesh];

@@ -6,7 +6,6 @@ export const GOODS = {
   bar: { name: 'Copper bar' },
   iron: { name: 'Iron ore' },
   ironbar: { name: 'Iron bar' },
-  stick: { name: 'Stick' },
   flint: { name: 'Flint' },
 } as const;
 

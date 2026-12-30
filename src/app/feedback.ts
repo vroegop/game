@@ -48,9 +48,8 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   heroHurt: ['hurt', 'heavy'],
 };
 const HINTS: Record<HintId, (tier: Tier) => [string, string]> = {
-  'needs-axe': () => ['You need an axe', 'A stick and a piece of flint make one'],
-  'needs-pickaxe': () => ['You need a pickaxe', 'Another stick and flint make one'],
-  'needs-axe-first': () => ['You need a pickaxe', 'Make an axe first'],
+  'needs-axe': () => ['You need something sharp', 'Look for flint by the river'],
+  'needs-pickaxe': () => ['You need a pickaxe', 'Flint from the river and two wood make one'],
   'needs-better-pickaxe': (tier) => [
     `You need ${tier === 3 ? 'an' : 'a'} ${TIERS[tier].toLowerCase()} pickaxe`,
     'Forge one at the anvil',
@@ -117,7 +116,7 @@ function connectHome(events: Emitter<GameEvents>): void {
     proud(
       gearPicture(gear, tier),
       gearName(gear, tier),
-      gear === 'axe' ? 'Walk up to a tree and let go' : 'Walk up to a rock and let go',
+      gear === 'axe' ? 'Your flint has a handle now' : 'Walk up to a rock and let go',
     ),
   );
   events.on('forged', ({ gear, tier }) =>

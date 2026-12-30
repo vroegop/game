@@ -60,7 +60,7 @@ export class Player {
     };
   }
 
-  /** Flint tools the hero still has to make. */
+  /** Flint tools the hero still has to make, with one flint each. */
   get toolsToMake(): number {
     return (this.gear.axe ? 0 : 1) + (this.gear.pick ? 0 : 1);
   }

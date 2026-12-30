@@ -39,6 +39,10 @@ export class Goals {
     const next = this.best + 1;
     return { id: 'wave', icon: 'sword2', text: `Beat wave ${next}`, of: next };
   }
+  /** Whether the player got as far as this goal. */
+  reached(id: GoalId): boolean {
+    return this.index >= GOALS.findIndex((goal) => goal.id === id);
+  }
   get done(): boolean {
     return this.count >= this.current.of;
   }

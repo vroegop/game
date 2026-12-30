@@ -5,7 +5,7 @@ import { tint, type Models } from '../engine/models';
 import { palette } from '../palette';
 import { block, shapes } from './block';
 
-export type ToolId = Exclude<GearId, 'armor'> | 'hammer' | 'sabre' | 'battleAxe';
+export type ToolId = Exclude<GearId, 'armor'> | 'hammer' | 'sabre' | 'battleAxe' | 'flint';
 
 const inGroup = (child: Group, turn: number) => {
   child.rotation.y = turn;
@@ -22,6 +22,15 @@ function sword(tier: Tier): Group {
   block(group, shapes.cylinder, { color: palette.grip, at: [0, 0.06, 0], size: [0.05, 0.36, 0.05] });
   block(group, shapes.ball, { color: palette.hilt, at: [0, -0.16, 0], size: [0.085, 0.085, 0.085] });
   return build(bake(group));
+}
+
+/** The first tool: a flint in the bare hand. */
+function sharpFlint(models: Models): Group {
+  const flint = tint(models.make('rockSharp'), palette.flintTint);
+  const size = new Box3().setFromObject(flint).getSize(new Vector3());
+  flint.scale.set(0.3 / size.x, 0.55 / size.y, 0.18 / size.z);
+  flint.position.y = 0.05;
+  return new Group().add(flint);
 }
 
 /** A stick with a sharp stone tied to it. */
@@ -45,6 +54,8 @@ function flintTool(models: Models, kind: 'axe' | 'pick'): Group {
  */
 export function tool(models: Models, id: ToolId, tier: Tier = 1): Group {
   switch (id) {
+    case 'flint':
+      return sharpFlint(models);
     case 'hammer':
       return models.make('hammer');
     case 'battleAxe':

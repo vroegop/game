@@ -6,7 +6,7 @@ export const WORK_DISTANCE = 0.72;
 export const SETTLE = 0.14;
 /** Loose goods fly to the hero from this far. */
 export const PICKUP = 3.6;
-/** Sticks, flint: small things are picked up by walking close. */
+/** Flint is small and is picked up by walking close. */
 export const PICKUP_SMALL = 1.9;
 /** Goods from the hero's own work come from further, as long as they stand still. */
 export const PICKUP_OWN = 9;
@@ -14,6 +14,9 @@ export const PICKUP_OWN = 9;
 export const TREE = { hits: 6, wood: 4, seedChance: 0.1, growSeconds: 90 };
 export type TreeKind = 'pine' | 'pineTall' | 'round' | 'block' | 'cone';
 export const PLANTED_KINDS: readonly TreeKind[] = ['pine', 'round', 'block'];
+
+/** A sharp flint in the hand fells the first tree, slower than an axe. */
+export const FLINT_POWER = 1.5;
 
 /** `tier` is the pickaxe that is needed at least. */
 export const ROCKS = {

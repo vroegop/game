@@ -6,7 +6,7 @@ import type { Vec2 } from './math';
 import type { Room } from './rules/grid';
 import type { Foe } from './wild/foe';
 
-export type HintId = 'needs-axe' | 'needs-pickaxe' | 'needs-axe-first' | 'needs-better-pickaxe';
+export type HintId = 'needs-axe' | 'needs-pickaxe' | 'needs-better-pickaxe';
 
 /**
  * Everything the simulation reports. Rendering, sound, vibration, messages and saving hang on these,

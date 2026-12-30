@@ -87,6 +87,14 @@ export const palette = {
 
   homeLand: { grass: ['#8fbe52', '#79a84a'], dry: '#bcc25c', sand: '#f3dca4' },
   homeSea: { shallow: '#5fd0cf', deep: '#2f8fb8', foam: '#f2fffb' },
+  river: {
+    shallow: '#7fdcd2',
+    deep: '#3fa3c0',
+    foam: '#f2fffb',
+    bank: ['#b98f5e', '#8a6a4a'],
+    lily: ['#5fae4a', '#79c257'],
+    blossom: '#ffc2dc',
+  },
   wildLand: { grass: ['#7d9a68', '#64856a'], dry: '#9a9a6a', sand: '#a08a72' },
   wildSea: { shallow: '#5a6bb0', deep: '#33407e', foam: '#c9c4f0' },
 } as const;

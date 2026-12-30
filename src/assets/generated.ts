@@ -34,5 +34,5 @@ export interface RigClips {
 }
 
 export interface KitItems {
-  world: 'treePine' | 'treePineTall' | 'treeRound' | 'treeBlock' | 'treeCone' | 'treeRoundAutumn' | 'treeBlockAutumn' | 'treeBare' | 'branch' | 'stump' | 'bush' | 'grass' | 'grassTall' | 'pebble' | 'rockStack' | 'rockSharp' | 'rockRound' | 'woodLog' | 'stoneChunks' | 'copperNugget' | 'ironNugget' | 'bar' | 'gem' | 'chest' | 'bed' | 'floor' | 'table' | 'barrel' | 'banner' | 'woodstove' | 'anvil' | 'lantern' | 'tent' | 'boat' | 'axe' | 'pickaxe' | 'hammer' | 'battleAxe' | 'sword' | 'sabre' | 'shieldRound' | 'shieldLong' | 'crypt' | 'grave' | 'gravestone';
+  world: 'treePine' | 'treePineTall' | 'treeRound' | 'treeBlock' | 'treeCone' | 'treeRoundAutumn' | 'treeBlockAutumn' | 'treeBare' | 'branch' | 'stump' | 'bush' | 'grass' | 'grassTall' | 'pebble' | 'rockStack' | 'rockSharp' | 'rockRound' | 'woodLog' | 'stoneChunks' | 'copperNugget' | 'ironNugget' | 'bar' | 'gem' | 'chest' | 'bed' | 'floor' | 'table' | 'barrel' | 'banner' | 'woodstove' | 'anvil' | 'lantern' | 'boat' | 'axe' | 'pickaxe' | 'hammer' | 'battleAxe' | 'sword' | 'sabre' | 'shieldRound' | 'shieldLong' | 'crypt' | 'grave' | 'gravestone';
 }
