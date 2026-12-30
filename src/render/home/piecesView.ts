@@ -2,6 +2,7 @@ import type { Mesh, MeshLambertMaterial } from 'three';
 import { PIECE_IDS, pieceInfo, SMELT, TROPHIES, type PieceId, type StyleId } from '../../core/data';
 import type { Piece } from '../../core/home/pieces';
 import { clamp, distance, type Vec2 } from '../../core/math';
+import type { Furnace } from '../../core/rules/furnace';
 import { inRoom, type Room } from '../../core/rules/grid';
 import { styleOf } from '../../core/rules/houses';
 import { overlay } from '../../app/overlay';
@@ -253,6 +254,14 @@ export class PiecesView implements View {
       },
     );
   }
+  /** How far the bars are, in the menu of the furnace. */
+  private showMelting({ queue, left, twin }: Furnace): void {
+    [left, twin?.left ?? 0].forEach((seconds, i) => {
+      const ore = queue[i];
+      if (!ore) return;
+      overlay.get(`melting-${i}`)?.style.setProperty('--part', (1 - seconds / SMELT[ore].time).toFixed(3));
+    });
+  }
   private runFurnace(piece: Piece, copy: Copy): void {
     const { stage } = this;
     const { queue, left } = piece.furnace!;
@@ -268,6 +277,7 @@ export class PiecesView implements View {
     if (!first) return;
     const part = 1 - left / SMELT[first].time;
     overlay.get(sign)?.style.setProperty('--part', part.toFixed(3));
+    if (stage.game.home.openFurnace === piece) this.showMelting(piece.furnace!);
     copy.squash = 1 + Math.sin(frame.time * 11) * 0.012;
     this.place(piece, copy);
     if (now(9))

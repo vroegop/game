@@ -83,8 +83,8 @@ function Words({ step }: { step: Step }) {
       return 'Go back to your camp to build';
     case 'bring':
       return `Bring it to the ${step.to}`;
-    case 'choose':
-      return `Furnace: choose ${GOODS[step.bar].name.toLowerCase()}`;
+    case 'smelt':
+      return `Tap the ${GOODS[step.bar].name.toLowerCase()}`;
     case 'wait':
       return 'The furnace is working';
     case 'forge':

@@ -82,9 +82,10 @@ export interface GameEvents {
   forgeBlow: { at: Vec2 };
   forged: { gear: GearId; tier: Tier };
   anvilOpened: undefined;
-  furnaceOpened: undefined;
   autoWorkSet: { on: boolean };
   furnaceFed: { furnace: Piece; ore: OreId };
+  /** The player took a bar out of the queue again. */
+  oreTakenBack: { furnace: Piece; ore: OreId };
   barsDone: { furnace: Piece };
   barStored: { furnace: Piece; bar: GoodId };
   gemsSpent: { at: Vec2; n: number };

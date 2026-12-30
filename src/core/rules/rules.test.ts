@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { BOOST_IDS, FOES, type Tier } from '../data';
 import { Rng } from '../rng';
 import {
-  chooseOre,
   feedFurnace,
   furnaceTime,
   gemsFor,
   makeTwin,
-  mustChoose,
+  isFilled,
   newFurnace,
   runFurnace,
+  takeBack,
 } from './furnace';
 import { dutiesWith, helpersWant } from './helpers';
 import { levelOf, maxHearts, strikePower } from './skills';
@@ -99,38 +99,55 @@ describe('a clockwork chest', () => {
 });
 
 describe('furnace', () => {
-  it('waits for a choice between two metals, and then only takes that one', () => {
-    const stock = new Stock({ hasChest: true, chest: { ore: 6, tin: 1, wood: 6 } });
+  it('takes one bar after the other, in the order that the player chose', () => {
+    const stock = new Stock({ hasChest: true, chest: { ore: 7, tin: 1, wood: 9, iron: 20 } });
     const furnace = newFurnace();
-    expect(mustChoose(furnace, stock)).toBe(true);
-    expect(feedFurnace(furnace, stock)).toBeNull();
-    chooseOre(furnace, 'ore');
-    expect(mustChoose(furnace, stock)).toBe(false);
-    for (let i = 0; i < 3; i++) expect(feedFurnace(furnace, stock)).toBe('ore');
-    expect(feedFurnace(furnace, stock)).toBeNull();
-    expect(stock.count('tin')).toBe(1);
-    // What melts already is finished, and the rest comes back.
-    expect(chooseOre(furnace, 'tin')).toEqual(['ore', 'ore']);
-    expect(furnace.queue).toEqual(['ore']);
+    expect(feedFurnace(furnace, 'ore', stock)).toBe(true);
+    expect(feedFurnace(furnace, 'tin', stock)).toBe(true);
+    // There is no tin left, and nothing else is taken.
+    expect(feedFurnace(furnace, 'tin', stock)).toBe(false);
+    expect([stock.count('ore'), stock.count('wood')]).toEqual([3, 7]);
+    for (let i = 0; i < 4; i++) expect(feedFurnace(furnace, 'iron', stock)).toBe(true);
+    expect(isFilled(furnace)).toBe(true);
+    expect(feedFurnace(furnace, 'iron', stock)).toBe(false);
+    expect(furnace.queue).toEqual(['ore', 'tin', 'iron', 'iron', 'iron', 'iron']);
+    expect(stock.count('iron')).toBe(12);
+  });
+  it('gives back the last bar, also one that melts already', () => {
+    const stock = new Stock({ hasChest: true, chest: { ore: 6, wood: 4, iron: 2 } });
+    const furnace = newFurnace();
+    expect(takeBack(furnace)).toBeNull();
+    feedFurnace(furnace, 'ore', stock);
+    feedFurnace(furnace, 'iron', stock);
+    runFurnace(furnace, 3);
+    expect(takeBack(furnace)).toBe('iron');
+    expect(furnace).toEqual({ queue: ['ore'], left: 5, out: [] });
+    expect(takeBack(furnace)).toBe('ore');
+    expect(furnace).toEqual(newFurnace());
+
+    makeTwin(furnace);
+    feedFurnace(furnace, 'ore', stock);
+    feedFurnace(furnace, 'ore', stock);
+    expect(takeBack(furnace)).toBe('ore');
+    expect(furnaceTime(furnace)).toBe(8);
+    expect(runFurnace(furnace, 8)).toEqual(['bar']);
   });
   it('works through its queue, and keeps bars without room', () => {
     const stock = new Stock({ hasChest: true, chest: { ore: 4, wood: 3, iron: 2 } });
     const furnace = newFurnace();
-    chooseOre(furnace, 'iron');
-    expect(feedFurnace(furnace, stock)).toBe('iron');
-    chooseOre(furnace, 'ore');
-    expect(feedFurnace(furnace, stock)).toBe('ore');
+    feedFurnace(furnace, 'iron', stock);
+    feedFurnace(furnace, 'ore', stock);
     expect(furnaceTime(furnace)).toBe(22);
     expect(gemsFor(furnaceTime(furnace))).toBe(3);
     expect(runFurnace(furnace, 15)).toEqual(['ironbar']);
     expect(furnaceTime(furnace)).toBeCloseTo(7);
     expect(runFurnace(furnace, Infinity)).toEqual(['bar']);
-    expect(furnace).toEqual({ queue: [], left: 0, out: ['ironbar', 'bar'], makes: 'ore' });
+    expect(furnace).toEqual({ queue: [], left: 0, out: ['ironbar', 'bar'] });
   });
   it('melts two at a time in a twin furnace, and goes on with what was in the old one', () => {
     const stock = new Stock({ hasChest: true, chest: { ore: 20, wood: 20 } });
     const furnace = newFurnace();
-    for (let i = 0; i < 3; i++) feedFurnace(furnace, stock);
+    for (let i = 0; i < 3; i++) feedFurnace(furnace, 'ore', stock);
     runFurnace(furnace, 5);
     makeTwin(furnace);
     // Lanes: 3 + 8 for the third, and 8 for the second.
@@ -139,7 +156,7 @@ describe('furnace', () => {
     expect(runFurnace(furnace, 5)).toEqual(['bar']);
     expect(runFurnace(furnace, 2.9)).toEqual([]);
     expect(runFurnace(furnace, 0.2)).toEqual(['bar']);
-    for (let i = 0; i < 7; i++) expect(feedFurnace(furnace, stock)).toBe('ore');
+    for (let i = 0; i < 7; i++) expect(feedFurnace(furnace, 'ore', stock)).toBe(true);
     expect(furnaceTime(furnace)).toBe(32);
     let steps = 0;
     while (furnace.queue.length) {

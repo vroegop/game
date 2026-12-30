@@ -17,7 +17,6 @@ import {
   BEST_TIER,
   gearInfo,
   FORGE_BLOWS,
-  GOOD_IDS,
   GOODS,
   GATE,
   HELPER,
@@ -72,14 +71,13 @@ import { distance, distanceToLine, headingTo, lerp, type Vec2 } from '../math';
 import type { Player } from '../player';
 import type { Rng } from '../rng';
 import {
-  chooseOre,
   feedFurnace,
   furnaceTime,
   gemsFor,
   makeTwin,
-  mustChoose,
   newFurnace,
   runFurnace,
+  takeBack,
 } from '../rules/furnace';
 import { blockWalls, inRoom, snap, type Room, type Spot } from '../rules/grid';
 import { Near } from '../rules/near';
@@ -188,6 +186,12 @@ export interface Site extends Vec2 {
   open: boolean;
 }
 
+/** The menu of something that the hero stands at. The player can walk on without closing it first. */
+export interface QuickMenu {
+  id: 'furnace' | 'chest';
+  piece: Piece;
+}
+
 /** What the button beside the thumb does right now. */
 export interface Offer {
   id:
@@ -205,10 +209,8 @@ export interface Offer {
     | 'sleep'
     | 'rest'
     | 'enter'
-    | 'rush'
     | 'forge'
-    | 'smelt'
-    | 'store'
+    | 'menu'
     | 'grow'
     | 'fell'
     | 'work'
@@ -222,6 +224,8 @@ export interface Offer {
   gems?: number;
   /** What swims here, and the seconds in which a pull will be perfect. */
   fish?: { id: FishId; window: number };
+  /** Instead of a button: what stands here opens a small menu, and walking on closes it. */
+  menu?: QuickMenu;
   /** False shows the button greyed out, with its price. */
   ready: boolean;
   run: () => void;
@@ -233,9 +237,8 @@ const WAITS_AT: readonly Offer['id'][] = [
   'sleep',
   'rest',
   'enter',
-  'rush',
   'forge',
-  'smelt',
+  'menu',
   'grow',
   'boat',
   'cast',
@@ -269,6 +272,10 @@ export interface World {
 }
 
 const HERO_RADIUS = 0.32;
+/** From this close the hero uses a furnace, an anvil or a chest. */
+const STATION_REACH = 2.5;
+/** Seconds of standing still before a menu opens. Less than `SETTLE`, or the hero would start to chop first. */
+const MENU_AFTER = 0.08;
 /** From this close the player sees someone leave their camp. */
 const SEES_LEAVE = 12;
 /** How far from the water flint lies. */
@@ -331,9 +338,6 @@ export class HomeSim {
   walking = 0;
   /** In the hero's right hand. */
   holding: GearId | 'hammer' | 'flint' | 'rod' | 'shovel' | null = null;
-  /** A furnace the hero stands at with nothing to put in, so the renderer can show what it needs. */
-  hungryFurnace: Piece | null = null;
-
   /** Since the game was opened. A new player gets a hint until then. */
   hasWalked = false;
 
@@ -360,7 +364,9 @@ export class HomeSim {
   private asked: Target | null = null;
   /** What the hero leaves standing, because its goods have no room. */
   private spared: Target | null = null;
-  private readonly cooldown = { stow: 0, gate: 0, furnace: 0, seed: 15, flint: 0 };
+  /** The player put the menu away. It comes back after some steps. */
+  private menuShut = false;
+  private readonly cooldown = { stow: 0, gate: 0, seed: 15, flint: 0 };
   private groundCache: { key: string; ground: Ground } | null = null;
   /** What never moves: water, hills, landmarks and fires. */
   private readonly fixed: Near<Circle>;
@@ -474,7 +480,8 @@ export class HomeSim {
       return this.updateOffer();
     }
     // A voyage is a rest: only fishing costs energy at sea, or the way to far islands would take the whole day.
-    if (this.controllable && (!this.boat.aboard || this.fishing.phase)) this.tire(dt);
+    // Nobody has to hurry in a menu.
+    if (this.controllable && !this.menu && (!this.boat.aboard || this.fishing.phase)) this.tire(dt);
     if (this.boat.hopping || this.boat.aboard) return this.stepAtSea(dt);
 
     const amount = this.controllable && this.still > -2 ? this.input.amount : 0;
@@ -501,7 +508,6 @@ export class HomeSim {
     this.feedSites(dt);
     this.plan.update(dt);
     if (this.controllable) this.repairs.step(dt);
-    this.tendFurnaces(dt);
     this.stepOthers(dt);
     this.updateOffer();
   }
@@ -683,6 +689,7 @@ export class HomeSim {
     this.repairs.stop();
     this.surprises.stop();
     this.still = 0;
+    this.menuShut = false;
     if (this.hero.busy) this.hero.stop();
     Object.assign(this.anchor, this.hero.position);
     this.unreachable.clear();
@@ -1476,59 +1483,45 @@ export class HomeSim {
     return true;
   }
 
-  // ---------- Furnaces, the anvil and the action button ----------
+  // ---------- Furnaces ----------
 
-  /** A furnace feeds itself while the hero stands next to it. */
-  private tendFurnaces(dt: number): void {
-    const { stock } = this.player;
-    this.cooldown.furnace -= dt;
-    this.hungryFurnace = null;
-    // It waits while the player chooses a metal.
-    if (!this.playing || this.builder.active || this.sheetOpen) return;
-    for (const p of this.pieces.furnaces) {
-      const { furnace } = p;
-      if (distance(p, this.hero.position) >= 2.9) continue;
-      if (this.still > 0.1 && this.cooldown.furnace <= 0) {
-        const ore = feedFurnace(furnace, stock);
-        if (ore) {
-          this.cooldown.furnace = 0.45;
-          this.events.emit('furnaceFed', { furnace: p, ore });
-          const goods = entries(SMELT[ore].needs).flatMap(([good, n]) =>
-            Array.from({ length: n }, (_, i) => ({ good, delay: i * 0.09 })),
-          );
-          for (const { good, delay } of goods) this.toss(good, p, 0.9, 1, delay);
-        }
-      }
-      if (!furnace.queue.length && !furnace.out.length) this.hungryFurnace = p;
-    }
-  }
-  /** Metals that the player has seen. The furnace offers a choice from the second one on. */
+  /** Metals that the player has seen. The furnace offers these. */
   get knownOres(): OreId[] {
     const { stock, quests } = this.player;
     return ORE_IDS.filter(
       (ore) => ore === 'ore' || quests.did(ore) || stock.count(ore) || stock.count(SMELT[ore].gives),
     );
   }
-  /** The furnace that the hero stands at. */
-  get nearFurnace(): Piece | null {
-    return this.pieces.nearest('furnace', this.hero.position);
+  /** The furnace whose menu is open. */
+  get openFurnace(): Piece | null {
+    return this.menu?.id === 'furnace' ? this.menu.piece : null;
   }
-  /** What the furnace here makes from now on. Ore that waits for something else comes back. */
-  smelt(ore: OreId): void {
-    const p = this.nearFurnace;
-    if (!p?.furnace) return;
-    for (const old of chooseOre(p.furnace, ore))
-      for (const [good, n] of entries(SMELT[old].needs))
-        for (let i = 0; i < n; i++) if (!this.player.stock.receive(good)) this.lay(good, p, 0.8);
-    this.events.emit('changed', undefined);
+  /** One more bar in the queue of the open furnace. Returns false when that is not possible. */
+  smelt(ore: OreId): boolean {
+    const p = this.openFurnace;
+    if (!p?.furnace || !feedFurnace(p.furnace, ore, this.player.stock)) return false;
+    this.events.emit('furnaceFed', { furnace: p, ore });
+    entries(SMELT[ore].needs)
+      .flatMap(([good, n]) => Array.from({ length: n }, () => good))
+      .forEach((good, i) => this.toss(good, p, 0.9, 1, i * 0.09));
+    return true;
   }
-  /** Gems that finish everything in the furnace here, or 0 when there is nothing to finish. */
+  /** Takes the last bar out of the queue. What has no room in the stock lies beside the furnace. */
+  unsmelt(): void {
+    const p = this.openFurnace;
+    const ore = p?.furnace && takeBack(p.furnace);
+    if (!ore) return;
+    for (const [good, n] of entries(SMELT[ore].needs))
+      for (let i = 0; i < n; i++) if (!this.player.stock.receive(good)) this.lay(good, p, 0.8);
+    this.events.emit('oreTakenBack', { furnace: p, ore });
+  }
+  /** Gems that finish everything in the open furnace, or 0 when there is nothing to finish. */
   get rushPrice(): number {
-    const furnace = this.nearFurnace?.furnace;
+    const furnace = this.openFurnace?.furnace;
     return furnace ? gemsFor(furnaceTime(furnace)) : 0;
   }
   rushFurnace(): void {
-    const p = this.nearFurnace;
+    const p = this.openFurnace;
     const gems = this.rushPrice;
     if (!p?.furnace || !gems || !this.player.stock.payGems(gems)) return;
     this.events.emit('gemsSpent', { at: p, n: gems });
@@ -1543,6 +1536,40 @@ export class HomeSim {
     }
   }
 
+  // ---------- The action button and menus ----------
+
+  /** The small menu that is open. */
+  get menu(): QuickMenu | null {
+    return this.offer?.menu ?? null;
+  }
+  /** Puts it away without walking. Returns false when none is open. */
+  closeMenu(): boolean {
+    if (!this.menu) return false;
+    this.menuShut = true;
+    this.updateOffer();
+    return true;
+  }
+  /** What the hero stands at, when nothing to sleep or to cook at is closer. */
+  private get stationFirst(): Piece | null {
+    const { night, kitchen, fishing, hero, ownBed } = this;
+    if (kitchen.cooking || fishing.phase || this.asked) return null;
+    const near = (p: Vec2) => distance(p, hero.position);
+    const [first] = this.placesHere;
+    if (!first || 'type' in first) return null;
+    if (night.canSleep && ownBed && near(ownBed) < near(first)) return null;
+    return kitchen.atFire && near(kitchen.fire) < near(first) ? null : first;
+  }
+  /** Stations and planted trees within reach, the closest first. */
+  private get placesHere(): (Piece | Plant)[] {
+    const near = (p: Vec2) => distance(p, this.hero.position);
+    const places: (Piece | Plant)[] = (['furnace', 'anvil', 'chest'] as const)
+      .map((id) => this.pieces.nearest(id, this.hero.position))
+      .filter((p): p is Piece => p !== null && near(p) < STATION_REACH);
+    const own = this.plants.near.around(this.hero.position, 2.4).find((p) => isOwn(p) && near(p) < 2.4);
+    if (own) places.push(own);
+    return places.sort((a, b) => near(a) - near(b));
+  }
+
   /** Runs what the action button offers. */
   accept(): void {
     if (this.offer?.ready) this.offer.run();
@@ -1555,7 +1582,8 @@ export class HomeSim {
       before?.id === this.offer?.id &&
       before?.label === this.offer?.label &&
       before?.gems === this.offer?.gems &&
-      before?.ready === this.offer?.ready;
+      before?.ready === this.offer?.ready &&
+      before?.menu?.piece === this.offer?.menu?.piece;
     if (!same) this.events.emit('changed', undefined);
   }
   private findOffer(): Offer | null {
@@ -1572,6 +1600,11 @@ export class HomeSim {
       const hunts = player.hunts.known.length > 0;
       const run = () => (hunts ? this.events.emit('huntOpened', undefined) : this.enterGate());
       return { id: 'enter', label: 'Enter the Wildlands', ready: true, run };
+    }
+    const station = this.stationFirst;
+    if (station) {
+      const offer = this.offerAtPiece(station);
+      if (offer || !this.menuShut) return offer;
     }
     if (this.night.canSleep)
       return { id: 'sleep', label: 'Sleep', ready: true, run: () => this.night.sleep() };
@@ -1607,14 +1640,7 @@ export class HomeSim {
     }
     if (this.night.canRest)
       return { id: 'rest', label: 'Rest by the fire', ready: true, run: () => this.night.restByFire() };
-    const near = (p: Vec2) => distance(p, hero.position);
-    const stations: (Piece | Plant)[] = (['furnace', 'anvil', 'chest'] as const)
-      .map((id) => this.pieces.nearest(id, hero.position))
-      .filter((p): p is Piece => p !== null && near(p) < 2.7);
-    const own = this.plants.near.around(hero.position, 2.4).find((p) => isOwn(p) && near(p) < 2.4);
-    if (own) stations.push(own);
-    stations.sort((a, b) => near(a) - near(b));
-    for (const place of stations) {
+    for (const place of this.placesHere) {
       const offer = 'type' in place ? this.offerAtPlant(place) : this.offerAtPiece(place);
       if (offer) return offer;
     }
@@ -1684,7 +1710,8 @@ export class HomeSim {
     if (!this.controllable || this.boat.aboard || this.boat.hopping || this.fishing.phase || this.still < 0)
       return;
     const plant = this.plantUnder(foot, top);
-    if (!plant || plant === this.asked) return;
+    if (!plant) return void this.closeMenu();
+    if (plant === this.asked) return;
     this.stopWork();
     if (this.canWorkOn(plant, true)) this.askFor(plant);
     else this.explain(plant);
@@ -1711,33 +1738,16 @@ export class HomeSim {
     this.still = 1;
     Object.assign(this.anchor, this.hero.position);
   }
-  private offerAtPiece(p: Piece): Offer | null {
-    const { stock } = this.player;
-    if (p.furnace) {
-      if (this.knownOres.length > 1) {
-        const label = mustChoose(p.furnace, stock) ? 'Choose a metal' : 'Change metal';
-        return { id: 'smelt', label, ready: true, run: () => this.events.emit('furnaceOpened', undefined) };
-      }
-      const gems = this.rushPrice;
-      if (!gems || stock.gems < gems) return null;
-      return { id: 'rush', label: 'Finish now', gems, ready: true, run: () => this.rushFurnace() };
-    }
-    if (p.id === 'anvil') {
+  private offerAtPiece(piece: Piece): Offer | null {
+    if (piece.id === 'anvil') {
       const run = () => this.events.emit('anvilOpened', undefined);
       return { id: 'forge', label: 'Forge', ready: true, run };
     }
-    return this.offerAtChest();
-  }
-  /** More room for something that is full, best of all something the player can pay for. */
-  private offerAtChest(): Offer | null {
-    const { stock } = this.player;
-    const full = GOOD_IDS.filter((good) => stock.isFull(good) && stock.nextUpgrade(good));
-    const good = full.find((g) => stock.canUpgrade(g)) ?? full[0];
-    const next = good && stock.nextUpgrade(good);
-    if (!next) return null;
-    const label = `${GOODS[good].name}: room for ${next.limit}`;
-    const ready = stock.canUpgrade(good);
-    return { id: 'store', label, cost: next.cost, gems: next.gems, ready, run: () => this.expand(good) };
+    if (this.menuShut || this.asked || this.still < MENU_AFTER) return null;
+    const menu: QuickMenu = { id: piece.furnace ? 'furnace' : 'chest', piece };
+    // The price is here because it changes while the player looks.
+    const gems = piece.furnace ? gemsFor(furnaceTime(piece.furnace)) : 0;
+    return { id: 'menu', label: pieceInfo(piece.id).name, gems, ready: true, menu, run: () => undefined };
   }
   /** Gives up a full stock of something, and gems, for more room. */
   expand(good: GoodId): boolean {

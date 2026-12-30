@@ -343,4 +343,12 @@ describe('game save', () => {
     expect(best.hunts.beaten).toEqual({ grumm: { n: 4, rank: 3 } });
     expect(best.quests.counts).toMatchObject({ captains: 1, golden: 1 });
   });
+
+  it('keeps what is in a furnace of version 23, which fed itself', () => {
+    const { player, home, settings } = defaultSave();
+    const furnace = { queue: ['ore', 'tin'], left: 5, out: [], makes: 'tin' };
+    const pieces = [{ id: 'furnace', key: 'c0,0', x: 1, z: 1, turn: 0, furnace }];
+    const now = fromVersion(23, { settings, player, home: { ...home, pieces } });
+    expect(now.home.pieces[0]!.furnace).toEqual({ queue: ['ore', 'tin'], left: 5, out: [] });
+  });
 });

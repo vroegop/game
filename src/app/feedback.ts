@@ -53,7 +53,8 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   hint: ['no'],
   refused: ['no', 'medium'],
   forgeBlow: ['forge', 'medium'],
-  furnaceFed: ['fire'],
+  furnaceFed: ['fire', 'light'],
+  oreTakenBack: ['back', 'light'],
   barsDone: ['fire'],
   gemsSpent: ['gem', 'light'],
   ghostMoved: ['snap', 'light'],
@@ -422,7 +423,6 @@ function connectHome(events: Emitter<GameEvents>): void {
   events.on('gateOpened', () =>
     say('The gate is open', 'Your island stays safe while you fight', { picture: 'gate' }),
   );
-  events.on('furnaceOpened', () => useGame.getState().openSheet('furnace'));
   events.on('anvilOpened', () => useGame.getState().openSheet('anvil'));
   events.on('huntOpened', () => useGame.getState().openSheet('hunt'));
   events.on('gateEntered', () => useGame.getState().dispatchScreen({ type: 'go', to: 'wild' }));

@@ -1,0 +1,274 @@
+/* A small menu beside the thumb, for what the hero stands at. The world stays in view and can be walked in. */
+.quick {
+  flex: 1;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 8px 0 9px;
+  border-radius: 24px;
+  background: var(--glass);
+  pointer-events: auto;
+  /* Every drag walks, but for a swipe along the cards. */
+  touch-action: none;
+  transform-origin: 50% 100%;
+  animation: quick-in 0.24s var(--bounce);
+}
+.quick--leaving {
+  pointer-events: none;
+  opacity: 0;
+  translate: 0 14px;
+  transition:
+    opacity 0.14s,
+    translate 0.16s ease-in;
+}
+.quick--leaving * {
+  pointer-events: none;
+}
+.quick .btn,
+.quick .btn-plain {
+  touch-action: inherit;
+}
+.quick__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 10px;
+}
+.quick__top p {
+  min-width: 0;
+  padding-left: 4px;
+  font-size: 14px;
+  line-height: 1.15;
+}
+.quick__top p b {
+  display: block;
+  font: 400 18px/1.1 var(--font-display);
+}
+.quick__top p small {
+  font-size: 13px;
+  opacity: 0.8;
+}
+.quick__row {
+  --left: 0px;
+  --right: 0px;
+  display: flex;
+  gap: 6px;
+  overflow: auto hidden;
+  padding: 2px 10px;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+  /* The cards fade out on the side where there are more. */
+  mask: linear-gradient(90deg, transparent, black var(--left), black calc(100% - var(--right)), transparent);
+}
+.quick__row::-webkit-scrollbar {
+  display: none;
+}
+.quick__row:empty {
+  display: none;
+}
+.quick__row--left {
+  --left: 26px;
+}
+.quick__row--right {
+  --right: 26px;
+}
+.quick__row--left,
+.quick__row--right {
+  touch-action: pan-x;
+}
+
+.quick-card {
+  position: relative;
+  flex: 1 0 88px;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 2px;
+  padding: 5px 3px 7px;
+  border-radius: 17px;
+  background: var(--card);
+  color: var(--ink);
+  text-align: center;
+  transition:
+    scale 0.2s var(--bounce),
+    background 0.15s;
+}
+button.quick-card:active {
+  scale: 0.93;
+  background: var(--card-chosen);
+  transition-duration: 0.04s;
+}
+.quick-card > img {
+  width: 44px;
+  height: 44px;
+}
+.quick-card > b {
+  font-size: 13px;
+  line-height: 1.1;
+}
+.quick-card .cost {
+  gap: 3px;
+  font-size: 13px;
+}
+.quick-card .cost i {
+  gap: 0;
+}
+.quick-card .cost img {
+  width: 19px;
+  height: 19px;
+}
+.quick-card[aria-disabled='true'] > img {
+  opacity: 0.45;
+}
+/* How many the player has. */
+.quick-card__count {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  min-width: 20px;
+  padding: 3px 5px;
+  border-radius: 10px;
+  background: var(--ink);
+  color: var(--cream);
+  font: 400 13px/1 var(--font-display);
+}
+.quick-card--wanted {
+  background: var(--gold);
+  animation: breathe 1.6s ease-in-out infinite;
+}
+
+.quick-card--good {
+  flex: 0 0 62px;
+  gap: 3px;
+  padding: 5px 7px 8px;
+}
+.quick-card--good > img {
+  width: 40px;
+  height: 40px;
+}
+.quick-card--good > b {
+  font: 400 17px/1 var(--font-display);
+}
+.quick-card--good .bar {
+  width: 100%;
+  height: 6px;
+}
+.quick-card--full .bar i {
+  background: var(--coral);
+}
+.quick-card--good[aria-pressed='true'] {
+  background: var(--card-chosen);
+  box-shadow: inset 0 0 0 3px var(--gold-dark);
+}
+.quick-card .dot {
+  top: 4px;
+  right: 4px;
+}
+
+/* The queue of the furnace: one button, that takes the last bar back. */
+.queue {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(6, 32px);
+  align-items: center;
+  gap: 4px;
+  height: 48px;
+}
+.queue__bar,
+.queue__free {
+  position: relative;
+  width: 32px;
+  height: 32px;
+}
+.queue__free {
+  scale: 0.8;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px var(--light);
+  background: rgb(0 0 0 / 0.18);
+}
+.queue__bar {
+  animation: queue-in 0.26s var(--bounce);
+}
+.queue .round {
+  width: 100%;
+  height: 100%;
+}
+.queue .round img {
+  width: 82%;
+  height: 82%;
+}
+.queue__undo {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--coral);
+  color: var(--white);
+}
+.queue__undo .icon {
+  width: 11px;
+  height: 11px;
+}
+/* Twice as many in the same place. */
+.queue--twin {
+  grid-template-columns: repeat(6, 32px);
+  gap: 2px 4px;
+}
+.queue--twin .queue__bar,
+.queue--twin .queue__free {
+  width: 23px;
+  height: 23px;
+  justify-self: center;
+}
+
+.quick__top .btn {
+  flex: none;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 15px;
+  font-size: 15px;
+}
+.quick__top .btn[aria-disabled='true'] {
+  --face: var(--off);
+  --edge: var(--off-edge);
+  color: var(--off-text);
+}
+.quick__top .quick__rush,
+.quick__top .quick__grow {
+  flex-direction: column;
+  gap: 2px;
+}
+.quick__rush span {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 7px 0 4px;
+  border-radius: 9px;
+  background: rgb(0 0 0 / 0.22);
+}
+.quick__rush img {
+  width: 18px;
+  height: 18px;
+}
+
+@keyframes quick-in {
+  from {
+    opacity: 0;
+    translate: 0 18px;
+    scale: 0.94;
+  }
+}
+@keyframes queue-in {
+  from {
+    scale: 0.3;
+    translate: 0 12px;
+  }
+}
