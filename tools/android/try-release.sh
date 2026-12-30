@@ -19,6 +19,8 @@ running() { adb shell pidof "$app" >/dev/null; }
 adb install "$work/app.apk"
 # Without the hint about full screen, which would cover the game.
 adb shell settings put secure immersive_mode_confirmations confirmed
+# The home screen of a slow emulator may stop answering, and its message would cover the game too.
+adb shell settings put global hide_error_dialogs 1
 adb logcat -c
 adb shell am start -W -n "$app/$app.MainActivity"
 
