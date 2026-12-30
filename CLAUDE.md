@@ -61,6 +61,7 @@ overshoots a little and settles fast.
 | Helpers find paths on a grid                          | Straight walking got them stuck in houses. A helper that is locked in anyway is set free.                                |
 | Energy is the time of day                             | The light shows how tired the player is without another bar, and only play at home uses it.                              |
 | Quests only read counted deeds                        | Whatever the player does counts from the start, so quests can open in any order and nothing is done twice.               |
+| Cooking keeps the player awake longer                 | There is no energy skill: it would grow by waiting. Meals a day are limited, so sleep stays part of the game.            |
 | Lambert instead of PBR materials                      | KayKit surfaces are matte, so it looks the same and costs less.                                                          |
 | Resolution adapts to frame time                       | Holds the frame rate on slow phones without a device list.                                                               |
 | Capacitor Preferences for saves                       | Android may clear WebView storage. A large world will need a file or database behind `KeyValueStorage`.                  |

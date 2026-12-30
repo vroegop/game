@@ -8,12 +8,14 @@ import { Land } from './engine/land';
 import type { Models } from './engine/models';
 import { Stage, type View } from './engine/stage';
 import { decor } from './home/decor';
+import { FishingView } from './home/fishingView';
 import { GateView } from './home/gateView';
 import { GhostView } from './home/ghostView';
 import { GuideView } from './home/guideView';
 import { HelpersView } from './home/helpersView';
 import { HeroView } from './home/heroView';
 import { HOME_FOV, HOME_YAW, HomeCamera } from './home/homeCamera';
+import { KitchenView } from './home/kitchenView';
 import { LooseView } from './home/looseView';
 import { PiecesView } from './home/piecesView';
 import { PlantsView } from './home/plantsView';
@@ -48,6 +50,7 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
     stage.root.add(stage.land.object);
     const pieces = new PiecesView(stage);
     const ghost = new GhostView(stage);
+    const hero = new HeroView(stage);
     const camera = new HomeCamera(stage, ghost, pieces);
     controls.ground = camera;
     return {
@@ -59,7 +62,9 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
         pieces,
         new StorageView(stage),
         new LooseView(stage),
-        new HeroView(stage),
+        hero,
+        new FishingView(stage, hero),
+        new KitchenView(stage),
         new HelpersView(stage),
         new GateView(stage),
         ghost,

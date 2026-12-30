@@ -30,9 +30,9 @@ export type RigId = keyof typeof rigUrls;
 export type KitId = keyof typeof kitUrls;
 
 export interface RigClips {
-  medium: 'idle' | 'walk' | 'run' | 'chopping' | 'pickaxing' | 'hammering' | 'pickUp' | 'interact' | 'hit' | 'cheer' | 'lieDown' | 'lie' | 'getUp' | 'sitDown' | 'sit' | 'sitUp' | 'wave' | 'sliceDiagonal' | 'sliceHorizontal' | 'chopAttack' | 'slam' | 'skeletonIdle' | 'skeletonWalk' | 'skeletonRise' | 'skeletonFall';
+  medium: 'idle' | 'walk' | 'run' | 'chopping' | 'pickaxing' | 'hammering' | 'pickUp' | 'interact' | 'hit' | 'cheer' | 'lieDown' | 'lie' | 'getUp' | 'sitDown' | 'sit' | 'fishCast' | 'fishIdle' | 'fishStruggle' | 'fishCatch' | 'working' | 'sitUp' | 'wave' | 'sliceDiagonal' | 'sliceHorizontal' | 'chopAttack' | 'slam' | 'skeletonIdle' | 'skeletonWalk' | 'skeletonRise' | 'skeletonFall';
 }
 
 export interface KitItems {
-  world: 'treePine' | 'treePineTall' | 'treeRound' | 'treeBlock' | 'treeCone' | 'treeRoundAutumn' | 'treeBlockAutumn' | 'treeBare' | 'branch' | 'stump' | 'bush' | 'grass' | 'grassTall' | 'pebble' | 'rockStack' | 'rockSharp' | 'rockRound' | 'woodLog' | 'stoneChunks' | 'copperNugget' | 'ironNugget' | 'bar' | 'gem' | 'chest' | 'bed' | 'floor' | 'table' | 'barrel' | 'banner' | 'woodstove' | 'anvil' | 'lantern' | 'boat' | 'axe' | 'pickaxe' | 'hammer' | 'battleAxe' | 'sword' | 'sabre' | 'shieldRound' | 'shieldLong' | 'crypt' | 'grave' | 'gravestone';
+  world: 'treePine' | 'treePineTall' | 'treeRound' | 'treeBlock' | 'treeCone' | 'treeRoundAutumn' | 'treeBlockAutumn' | 'treeBare' | 'branch' | 'stump' | 'bush' | 'grass' | 'grassTall' | 'pebble' | 'rockStack' | 'rockSharp' | 'rockRound' | 'woodLog' | 'stoneChunks' | 'copperNugget' | 'ironNugget' | 'bar' | 'gem' | 'stew' | 'feast' | 'cauldron' | 'chest' | 'bed' | 'floor' | 'table' | 'barrel' | 'banner' | 'woodstove' | 'anvil' | 'lantern' | 'reeds' | 'boat' | 'axe' | 'pickaxe' | 'rod' | 'float' | 'hammer' | 'battleAxe' | 'sword' | 'sabre' | 'shieldRound' | 'shieldLong' | 'crypt' | 'grave' | 'gravestone';
 }

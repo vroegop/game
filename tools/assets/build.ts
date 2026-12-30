@@ -23,7 +23,7 @@ import {
 } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
-import { characters, kits, rigs } from './manifest.ts';
+import { characters, kits, rigs, simplified } from './manifest.ts';
 import { requireSource, ROOT, SOURCE_DIR } from './source.ts';
 
 const OUT = path.join(ROOT, 'src/assets/models');
@@ -155,6 +155,8 @@ async function buildKit(name: string, items: Record<string, string>): Promise<st
   for (const [item, src] of Object.entries(items)) {
     const doc = await read(src);
     await doc.transform(flatten(), join({ keepNamed: false }), weld());
+    const ratio = simplified[item];
+    if (ratio) await doc.transform(simplify({ simplifier: MeshoptSimplifier, ratio, error: 0.02 }));
     const scene = doc.getRoot().listScenes()[0]!;
     const wrapper = doc.createNode(item);
     for (const child of scene.listChildren()) wrapper.addChild(child);

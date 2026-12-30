@@ -5,7 +5,10 @@ import { tint, type Models } from '../engine/models';
 import { palette } from '../palette';
 import { block, shapes } from './block';
 
-export type ToolId = Exclude<GearId, 'armor'> | 'hammer' | 'sabre' | 'battleAxe' | 'flint';
+/** The end of the fishing rod, where the line starts. */
+export const ROD_TIP = [0, 2.35, 0.98] as const;
+
+export type ToolId = Exclude<GearId, 'armor'> | 'hammer' | 'sabre' | 'battleAxe' | 'flint' | 'rod';
 
 const inGroup = (child: Group, turn: number) => {
   child.rotation.y = turn;
@@ -56,6 +59,8 @@ export function tool(models: Models, id: ToolId, tier: Tier = 1): Group {
   switch (id) {
     case 'flint':
       return sharpFlint(models);
+    case 'rod':
+      return models.make('rod');
     case 'hammer':
       return models.make('hammer');
     case 'battleAxe':

@@ -52,6 +52,9 @@ export const palette = {
   hilt: '#f4b93c',
   grip: '#6b3f2a',
 
+  fish: { back: '#5b8fb0', belly: '#cfe3ea', fin: '#3f6f92', eye: '#1d1238' },
+  grilled: { back: '#b8672f', belly: '#d98f4a', fin: '#8a4a22', eye: '#1d1238', stripe: '#6b3a1d' },
+
   seedShell: '#8a5a33',
   sprout: '#8fcf4a',
   sproutLeaves: ['#9ddb52', '#7fc43f'],

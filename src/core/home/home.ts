@@ -16,6 +16,7 @@ import {
   pieceInfo,
   pieceRadius,
   REACH,
+  ROD_COST,
   ROCKS,
   SEED_FALL,
   SETTLE,
@@ -46,6 +47,7 @@ import { Ground, type Circle } from '../rules/path';
 import { Body, pushOut } from '../sim/body';
 import type { Timers } from '../sim/timers';
 import { Builder } from './builder';
+import { Fishing, newFish } from './fishing';
 import { Guide } from './guide';
 import { Helper, logsGathered } from './helpers';
 import {
@@ -60,6 +62,7 @@ import {
   WALKABLE,
 } from './island';
 import { stepLoose, type Loose } from './loose';
+import { Kitchen } from './kitchen';
 import { Night } from './night';
 import { Pieces, type Piece } from './pieces';
 import { settle } from './settle';
@@ -76,6 +79,8 @@ export interface HomeState extends PlantsState {
   logsWaiting: number;
   /** Wood that helpers brought in since the morning. */
   brought: number;
+  /** Fish left at each fishing spot. */
+  fish: number[];
 }
 export const newHome = (): HomeState => ({
   felled: [],
@@ -87,6 +92,7 @@ export const newHome = (): HomeState => ({
   helpers: 0,
   logsWaiting: 0,
   brought: 0,
+  fish: newFish(),
 });
 
 export interface Gate extends Vec2 {
@@ -96,7 +102,21 @@ export interface Gate extends Vec2 {
 
 /** What the button beside the thumb does right now. */
 export interface Offer {
-  id: 'make' | 'sleep' | 'rest' | 'enter' | 'rush' | 'forge' | 'store' | 'grow' | 'fell' | 'clear';
+  id:
+    | 'make'
+    | 'rod'
+    | 'pull'
+    | 'cook'
+    | 'eat'
+    | 'sleep'
+    | 'rest'
+    | 'enter'
+    | 'rush'
+    | 'forge'
+    | 'store'
+    | 'grow'
+    | 'fell'
+    | 'clear';
   label: string;
   cost?: Goods;
   gems?: number;
@@ -105,7 +125,7 @@ export interface Offer {
   run: () => void;
 }
 /** At these the hero waits for the player instead of wandering off to a tree. */
-const WAITS_AT: readonly Offer['id'][] = ['sleep', 'rest', 'enter', 'rush', 'forge', 'grow'];
+const WAITS_AT: readonly Offer['id'][] = ['cook', 'sleep', 'rest', 'enter', 'rush', 'forge', 'grow'];
 
 export interface AwayReport {
   logs: number;
@@ -148,6 +168,8 @@ export class HomeSim {
   readonly builder: Builder;
   readonly guide: Guide;
   readonly night: Night;
+  readonly fishing: Fishing;
+  readonly kitchen: Kitchen;
   brought: number;
 
   /** From the thumb stick: where to walk, and how fast (0 to 1). */
@@ -162,7 +184,7 @@ export class HomeSim {
   /** 0 to 1. For dust, the bouncing backpack, and picking up. */
   walking = 0;
   /** In the hero's right hand. */
-  holding: GearId | 'hammer' | 'flint' | null = null;
+  holding: GearId | 'hammer' | 'flint' | 'rod' | null = null;
   /** A furnace the hero stands at with nothing to put in, so the renderer can show what it needs. */
   hungryFurnace: Piece | null = null;
 
@@ -206,6 +228,8 @@ export class HomeSim {
     this.builder = new Builder(this);
     this.guide = new Guide(this);
     this.night = new Night(this);
+    this.fishing = new Fishing(this, state.fish);
+    this.kitchen = new Kitchen(this);
     settle(this);
     this.hero.place(this.freeSpot(START));
     for (let i = 0; i < state.helpers; i++) this.helpers.push(new Helper(this, i));
@@ -224,6 +248,7 @@ export class HomeSim {
       helpers: this.helpers.length,
       logsWaiting: this.logsWaiting,
       brought: this.brought,
+      fish: this.fishing.save(),
     };
   }
 
@@ -245,13 +270,15 @@ export class HomeSim {
     const amount = this.controllable && this.still > -2 ? this.input.amount : 0;
     this.walking = amount;
     if (amount) this.walk(amount, dt);
+    if (this.builder.active) this.fishing.stop();
     if (this.playing && !this.builder.active) {
       if (amount) this.stopWork();
       else this.work(dt);
     }
     if (this.walking > 0.5) hero.move('run', 0.75 + this.walking * 0.5);
     else if (this.walking) hero.move('walk', 1.3);
-    else hero.move('idle');
+    else if (!this.fishing.phase) hero.move('idle');
+    if (this.controllable) this.fishing.step(dt);
     pushOut(hero.position, HERO_RADIUS, this.obstacles);
     blockWalls(hero.position, 0.3, this.pieces.walls);
     hero.step(dt);
@@ -377,6 +404,8 @@ export class HomeSim {
   }
 
   private stopWork(): void {
+    this.fishing.stop();
+    this.kitchen.stop();
     this.still = 0;
     if (this.hero.busy) this.hero.stop();
     Object.assign(this.anchor, this.hero.position);
@@ -399,6 +428,11 @@ export class HomeSim {
     const waits = this.offer && WAITS_AT.includes(this.offer.id);
     if (waits || distance(this.gate, hero.position) < 3.6) {
       this.target = null;
+      return;
+    }
+    if (this.fishing.tryHere()) {
+      this.target = null;
+      this.holding = 'rod';
       return;
     }
     this.target = this.findTarget();
@@ -939,6 +973,25 @@ export class HomeSim {
     }
     if (this.night.canSleep)
       return { id: 'sleep', label: 'Sleep', ready: true, run: () => this.night.sleep() };
+    const { fishing, kitchen } = this;
+    if (fishing.phase) {
+      const biting = fishing.phase === 'bite';
+      const label = biting ? 'Pull!' : fishing.phase === 'reel' ? 'Got it!' : 'Wait for a bite';
+      return { id: 'pull', label, ready: biting, run: () => fishing.pull() };
+    }
+    if (kitchen.cooking) return null;
+    if (!player.rod && player.quests.reached('fish') && fishing.near)
+      return {
+        id: 'rod',
+        label: 'Make a rod',
+        cost: ROD_COST,
+        ready: stock.has(ROD_COST),
+        run: () => this.makeRod(),
+      };
+    if (kitchen.atFire && kitchen.hasFood) {
+      const label = this.night.canRest ? 'Cook or rest' : 'Cook';
+      return { id: 'cook', label, ready: true, run: () => this.events.emit('kitchenOpened', undefined) };
+    }
     if (this.night.canRest)
       return { id: 'rest', label: 'Rest by the fire', ready: true, run: () => this.night.restByFire() };
     const near = (p: Vec2) => distance(p, hero.position);
@@ -952,10 +1005,26 @@ export class HomeSim {
       const offer = 'type' in place ? this.offerAtPlant(place) : this.offerAtPiece(place);
       if (offer) return offer;
     }
+    const meal = kitchen.best;
+    if (meal && (player.energy.stage > 0 || player.quests.pinned === 'meal'))
+      return {
+        id: 'eat',
+        label: `Eat ${GOODS[meal].name.toLowerCase()}`,
+        ready: true,
+        run: () => kitchen.eat(meal),
+      };
     if (!this.spared) return null;
     const { spared } = this;
     const label = spared.type === 'tree' ? 'Fell anyway' : 'Break anyway';
     return { id: 'clear', label, ready: true, run: () => this.askFor(spared) };
+  }
+  private makeRod(): void {
+    const { player, hero, events } = this;
+    if (!player.stock.pay(ROD_COST)) return;
+    player.rod = true;
+    this.holding = 'rod';
+    hero.perform('cheer', { speed: 1.4 });
+    events.emit('rodMade', undefined);
   }
   /** Works on something that is left alone otherwise. */
   private askFor(target: Target): void {

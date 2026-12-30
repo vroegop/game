@@ -1,4 +1,4 @@
-import type { GearId, GoodId, LooseId, OreId, SkillId, Tier } from './data';
+import type { GearId, GoodId, LooseId, MealId, OreId, SkillId, Tier } from './data';
 import type { Helper } from './home/helpers';
 import type { Piece } from './home/pieces';
 import type { Rock, Tree } from './home/plants';
@@ -70,6 +70,20 @@ export interface GameEvents {
   satDown: undefined;
   /** A new day. `brought` is the wood from helpers since the last one, `washedUp` what lies on the banks. */
   morning: { day: number; brought: number; washedUp: number; furnishings: number };
+
+  // River and kitchen
+  rodMade: undefined;
+  floatLands: { at: Vec2 };
+  fishBites: { at: Vec2 };
+  /** The player was too late. */
+  fishGone: { at: Vec2 };
+  /** `left` is how many are still in this spot. */
+  fishCaught: { at: Vec2; to: Vec2; left: number };
+  kitchenOpened: undefined;
+  cookingStarted: { meal: MealId };
+  cooked: { meal: MealId; at: Vec2 };
+  /** `left` is how many more meals the player can eat today. */
+  ate: { meal: MealId; left: number };
 
   // Building
   ghostMoved: undefined;

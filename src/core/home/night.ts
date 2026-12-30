@@ -63,9 +63,9 @@ export class Night {
     );
   }
   get canRest(): boolean {
-    const { hero, player } = this.home;
+    const { player } = this.home;
     const { left, fireGives } = player.energy;
-    return distance(CAMP, hero.position) < 2.8 && left < fireGives - ENERGY.sleepAfter;
+    return this.home.kitchen.atFire && left < fireGives - ENERGY.sleepAfter;
   }
 
   sleep(): void {
@@ -118,6 +118,8 @@ export class Night {
     energy.full = this.fullDay;
     energy.endRest();
     energy.nights += 1;
+    energy.meals = 0;
+    home.fishing.refill();
     hero.lift = 0;
     hero.place(home.freeSpot(hero.position), hero.heading);
     hero.perform('cheer', { speed: 1.2 });

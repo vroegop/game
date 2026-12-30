@@ -213,6 +213,11 @@
   background: rgb(0 0 0 / 0.22);
 }
 
+/* A bite does not last long, so the button stays where the thumb waits. */
+.action--pull {
+  min-width: 176px;
+}
+
 /* Signs that hang in the world. The views put them in place, and until then they stay hidden. */
 .signs {
   position: absolute;

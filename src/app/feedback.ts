@@ -2,6 +2,7 @@ import type { PictureId } from '../assets/pictures';
 import {
   GOODS,
   ENERGY,
+  MEALS,
   SKILLS,
   TIERS,
   FORGE,
@@ -39,6 +40,13 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   gateFed: ['thud', 'light'],
   gateOpened: ['portal', 'success'],
   gateEntered: ['portal', 'medium'],
+  floatLands: ['plop'],
+  fishBites: ['splash', 'heavy'],
+  fishGone: ['no'],
+  fishCaught: ['splash', 'success'],
+  cookingStarted: ['fire'],
+  cooked: ['perfect', 'light'],
+  ate: ['eat', 'light'],
   fellAsleep: ['lullaby'],
   morning: ['morning', 'light'],
   questDone: ['perfect', 'light'],
@@ -71,6 +79,10 @@ export function skillPicture(skill: SkillId): PictureId {
       return 'anvil';
     case 'building':
       return 'hammer';
+    case 'fishing':
+      return 'rod';
+    case 'cooking':
+      return 'grilled';
     case 'combat':
       return gear.sword === 3 ? 'sword3' : 'sword2';
   }
@@ -123,6 +135,14 @@ function connectHome(events: Emitter<GameEvents>): void {
   );
   events.on('forged', ({ gear, tier }) =>
     proud(gearPicture(gear, tier), gearName(gear, tier), FORGE[gear].gives),
+  );
+  events.on('rodMade', () => proud('rod', 'Fishing rod', 'Stand by the ripples, and pull when it bites'));
+  events.on('kitchenOpened', () => useGame.getState().openSheet('kitchen'));
+  events.on('fishCaught', ({ left }) => {
+    if (!left) say('That was the last one here', 'New fish come with the morning', { picture: 'fish' });
+  });
+  events.on('ate', ({ meal }) =>
+    say(`${MEALS[meal].energy / 60} minutes more energy`, 'Better cooks eat more often', { picture: meal }),
   );
   events.on('built', ({ piece }) => {
     window.setTimeout(() => {
