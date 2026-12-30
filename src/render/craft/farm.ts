@@ -123,8 +123,8 @@ const PLANTS: Record<CropId, (g: Group, ripe: boolean) => void> = {
         ] as const)
           block(g, lump, {
             color: crops.tomato,
-            at: [x + Math.cos(a) * 0.18, y, z + Math.sin(a) * 0.18],
-            size: [0.085, 0.085, 0.085],
+            at: [x + Math.cos(a) * 0.2, y, z + Math.sin(a) * 0.2],
+            size: [0.12, 0.12, 0.12],
           });
       },
       [-0.42, 0.42],

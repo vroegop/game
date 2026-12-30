@@ -51,6 +51,10 @@ new things that repeat the flag that fits.
 - **A material:** `core/data/goods.ts`, then how it lies on the ground in `render/craft/goods.ts`, then the pictures.
 - **A fish:** `core/data/fishing.ts`, its colors in `palette.fishes`, its shape in `render/craft/food.ts`, then the pictures.
   Rarity decides how hard it is, how much food it gives and where it is likely.
+- **A crop:** `core/data/farming.ts` and a good with the same id, its worth in `surprises.ts`, a young and a ripe plant and
+  the good itself in `render/craft/farm.ts`, then the pictures. The level opens it, and the field menu shows it by itself.
+- **A meal from the fields:** `core/data/food.ts`. Give it a `perk` instead of the most speed, which is for fish. Read a
+  perk with `energy.perk()` where the work happens.
 - **A landmark:** `core/data/regions.ts`, its repair and gift in `core/data/repairs.ts`, a quest with `found:` and `mend:`
   deeds, and how it looks after every step in `render/craft/ruins.ts`.
 - **A helper to find:** `core/data/helpers.ts` with a camp and what they say, a quest, and how they look in
@@ -182,6 +186,14 @@ overshoots a little and settles fast.
 | Hearts give furniture and gifts, no strength            | A friend is a goal of its own. Best friends take 15 requests each, which lasts for weeks.                                                                                           |
 | Poppy's quests come before the lighthouse               | A new player sees the village as the goal right after the anvil, and not only more tools.                                                                                           |
 | The Great Fire takes the first free place of three      | Older homes may stand where it belongs. The place is saved, so it never moves.                                                                                                      |
+| The hero works a field by standing there                | Randy wants to work the land by hand, and a tap for each of forty beds is no fun with a thumb. Till, sow, water, harvest, always the next bed.                                      |
+| Seeds are free, and time is the price                   | Nobody can run out of what they need to start again. A crop costs a stroke of the hoe and the wait.                                                                                 |
+| Ripe crops wait forever, and water only helps           | Nobody should feel late, and closing the game for a week costs nothing. Water halves the wait and gives a chance of a perfect crop.                                                 |
+| The choice of seeds also changes what was just sown     | The hero starts sowing before the player has read the menu, so a late tap must cost nothing.                                                                                        |
+| Meals from the fields give a perk, not the most speed   | Fish stays the fastest food, so both skills are worth it. Food still never makes a day longer.                                                                                      |
+| Farming sets how many beds there are                    | A field that grows with the skill is something to look forward to, and it keeps the triangles within the budget.                                                                    |
+| Beds do not make a camp larger                          | Forty of them would push the border of a camp over the whole vale.                                                                                                                  |
+| Crops are part of the assortment of pieces              | They share its painted material, so a field of six crops costs no draw call.                                                                                                        |
 | Lambert instead of PBR materials                        | KayKit surfaces are matte, so it looks the same and costs less.                                                                                                                     |
 | Resolution adapts to frame time                         | Holds the frame rate on slow phones without a device list.                                                                                                                          |
 | Feedback goes through the share menu of the phone       | There is no server, and no address in a public repository. Testers read everything that goes along, and Google's form can keep saying that nothing is collected.                    |

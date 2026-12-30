@@ -815,3 +815,40 @@ test('hands feedback to the share menu, with what helps to find the fault', asyn
   expect(shared?.text).toMatch(/^Campfire Isles: idea\n\nThe tree fell on my hat\.\n\nVersion \d/);
   expect(shared?.text).toContain('Harbor Vale');
 });
+
+test('works a field with the thumb on the seeds, and harvests it after a while', async ({ page }) => {
+  await start(page, ({ player, home }) => {
+    player.gear = { axe: 2, pick: 2, hoe: 4, sword: 0, armor: 0 };
+    player.xp.farming = 400;
+    player.quests = {
+      counts: { hoe: 1, field: 3 },
+      done: [...FIRST_DAY, 'smelt', 'forge', 'hoe'],
+      pinned: 'field',
+    };
+    home.fields.can = 24;
+    home.pieces = [-9, -7, -5].map((x) => ({
+      id: 'field',
+      ...snap('thing', x, 1, 0),
+      soil: { tilled: false, crop: null, left: 0, wet: false, perfect: false },
+    }));
+  });
+  await ask(page, (g) => g.home.hero.place({ x: -7, z: 2.4 }));
+  const menu = page.getByRole('region', { name: 'Field' });
+  await expect(menu).toBeVisible({ timeout: 20_000 });
+  await menu.getByRole('button', { name: /^Sow potatoes/ }).tap();
+  await expect(menu.getByRole('button', { name: /^Sow potatoes/ })).toHaveAttribute('aria-pressed', 'true');
+  const wet = () =>
+    ask(page, (g) => g.home.fields.beds.filter((b) => b.soil.wet && b.soil.crop === 'potato').length);
+  await expect.poll(wet, { timeout: 40_000 }).toBe(3);
+
+  await ask(page, (g) => g.home.fields.pass(3600));
+  await expect
+    .poll(() => ask(page, (g) => g.player.crops.potato?.n ?? 0), { timeout: 30_000 })
+    .toBeGreaterThan(5);
+  // Walking away closes the menu.
+  await drag(page, [180, 460], [180, 380], { holdMs: 900 });
+  await expect(menu).toHaveCount(0);
+  await page.getByRole('button', { name: /^Backpack/ }).tap();
+  await page.getByRole('tab', { name: 'Crops' }).tap();
+  await expect(page.getByText(/grown, \d+ perfect/)).toBeVisible();
+});

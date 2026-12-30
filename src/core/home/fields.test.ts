@@ -281,7 +281,7 @@ describe('field beds', () => {
 describe('the mill', () => {
   const beside = (change?: (s: GameState) => void) => {
     const all = start((s) => {
-      s.home.repairs.mill = { step: 99, paid: {} } as never;
+      s.home.repairs.mill = { step: 4, left: {}, blows: 0 };
       s.player.stock.chest = { wheat: 5 };
       change?.(s);
     });
