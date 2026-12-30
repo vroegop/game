@@ -95,7 +95,7 @@ const SHOTS: Record<string, Shot> = {
     game: (g) => void (g.player.energy.left = 45),
     then: async (page) => {
       await page.addStyleTag({
-        content: `.ui, .edge { visibility: hidden }
+        content: `.ui { display: none }
           .title { padding: 60px 0 0 48px; align-items: start; justify-content: start; text-align: left;
             background: linear-gradient(90deg, rgb(29 18 56 / 0.6), transparent 60%) }
           .title h1 { font-size: 118px; max-width: 5em }
