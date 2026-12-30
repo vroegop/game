@@ -42,6 +42,7 @@ import { ArenaView } from './wild/arenaView';
 import { DropsView } from './wild/dropsView';
 import { FighterView } from './wild/fighterView';
 import { FoesView } from './wild/foesView';
+import { HORIZON, HorizonView } from './wild/horizonView';
 import { WILD_FOV, WildCamera } from './wild/wildCamera';
 
 /** A world is a stage with views on it, in the order in which they update. */
@@ -112,7 +113,7 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
   wild(setting) {
     const { trip } = setting.game;
     if (!trip) throw new Error('There is no trip to show');
-    const stage = new Stage({ ...setting, fov: WILD_FOV, shadow: 17, fog: [15, 52] });
+    const stage = new Stage({ ...setting, fov: WILD_FOV, shadow: 17, fog: [14, HORIZON] });
     stage.land = new Land([ARENA], () => palette.wildLand, palette.wildSea);
     stage.root.add(stage.land.object);
     stage.blend('wild', 'wild', 0);
@@ -121,7 +122,7 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
     const camera = new WildCamera(stage, trip, arena, fighter);
     return {
       stage,
-      views: [arena, fighter, new FoesView(stage), new DropsView(stage), camera],
+      views: [arena, fighter, new FoesView(stage), new DropsView(stage), camera, new HorizonView(stage)],
       steer() {
         const { x, y, amount } = controls.stick;
         trip.input.heading = camera.yaw + Math.atan2(-x, -y);

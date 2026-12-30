@@ -168,6 +168,8 @@ const MAX_POINT_SIZE = 400;
 export class Sparks {
   readonly object: Points<BufferGeometry, ShaderMaterial>;
   readonly halos: Halo[] = [];
+  /** Whether halos cover what is behind them. Where the camera is close to them, that would hide a fight. */
+  covering = true;
   private readonly pool = new Pool(220);
 
   constructor() {
@@ -288,7 +290,7 @@ export class Sparks {
       const k = (h.always ? 0.35 + 0.65 * dark : dark) * flicker * 0.5;
       positions.setXYZ(n, h.x, h.y, h.z);
       tints.setXYZ(n, h.color.r * k, h.color.g * k, h.color.b * k);
-      covers.setX(n, k * 0.65);
+      covers.setX(n, this.covering ? k * 0.65 : 0);
       sizes.setX(n++, h.size);
     }
     pool.step();
