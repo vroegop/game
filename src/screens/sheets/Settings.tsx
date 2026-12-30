@@ -4,6 +4,9 @@ import { useGame } from '../../app/store';
 import type { Quality } from '../../core/save/schema';
 import { Button } from '../../ui/Button';
 
+/** Google Play wants this inside the app too. Always the published page, so that every version shows the latest text. */
+const PRIVACY = 'https://vroegop.github.io/game/privacy.html';
+
 const TOGGLES = [
   { key: 'sound', label: 'Sound' },
   { key: 'music', label: 'Music' },
@@ -56,6 +59,12 @@ export function Settings() {
         <span>{sure ? 'Everything will be gone' : 'Start over'}</span>
         <Button look={sure ? 'gem' : 'sand'} onClick={() => (sure ? void startOver() : setSure(true))}>
           {sure ? 'Yes, start over' : 'Start over'}
+        </Button>
+      </div>
+      <div className="row">
+        <span>Privacy</span>
+        <Button look="sand" onClick={() => window.open(PRIVACY, '_blank', 'noopener')}>
+          Read
         </Button>
       </div>
       <p className="note">

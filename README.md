@@ -35,7 +35,8 @@ production build on a real phone. It also puts the running game on `window.__gam
 | `npm run android:open` | Open the project in Android Studio                            |
 
 The browser tests need Chromium once: `npx playwright install chromium`. An Android build needs JDK 21
-and the Android SDK. CI also builds a debug APK, which you can download from the run.
+and the Android SDK. CI also builds a debug APK, which you can download from the run. [docs/RELEASE.md](docs/RELEASE.md)
+tells how a release gets to Google Play.
 
 ## Add an asset
 

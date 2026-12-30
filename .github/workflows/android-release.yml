@@ -1,0 +1,85 @@
+name: Android release
+# Start it by hand on main to get a signed bundle for Google Play. A change to the Android project also builds the
+# release and starts it on an emulator, without signing. See docs/RELEASE.md.
+on:
+  workflow_dispatch:
+  push:
+    paths: ['android/**', 'capacitor.config.ts', 'tools/android/**', '.github/workflows/android-release.yml']
+concurrency:
+  group: android-release-${{ github.ref }}
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version-file: .nvmrc, cache: npm }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: npm ci
+      - run: npm run android:sync
+      # Play refuses a version code it has seen before. The run number only goes up.
+      - run: ./gradlew bundleRelease assembleRelease --no-daemon -PversionCode=${{ github.run_number }}
+        working-directory: android
+      - uses: actions/upload-artifact@v6
+        with:
+          name: unsigned
+          path: |
+            android/app/build/outputs/bundle/release/app-release.aab
+            android/app/build/outputs/apk/release/app-release-unsigned.apk
+
+  # The release build is shrunk, which can break what works in the debug build. So start the real thing once.
+  try:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v8
+        with: { name: unsigned, path: unsigned }
+      - name: Let the emulator use the processor directly
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: true
+          script: bash tools/android/try-release.sh unsigned/apk/release/app-release-unsigned.apk
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with: { name: emulator, path: emulator }
+
+  # Apart from the build, so that no package of ours ever runs where the key is.
+  sign:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: [build, try]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { name: unsigned, path: unsigned }
+      - name: Sign with the upload key
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE" ] || [ -z "$PASSWORD" ]; then
+            echo '::error::There is no upload key yet. docs/RELEASE.md tells how to make one.'
+            exit 1
+          fi
+          printf %s "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/upload.keystore"
+          jarsigner -keystore "$RUNNER_TEMP/upload.keystore" -storetype PKCS12 -storepass:env PASSWORD \
+            -signedjar app-release.aab unsigned/bundle/release/app-release.aab upload
+          jarsigner -verify app-release.aab | grep 'jar verified'
+          rm "$RUNNER_TEMP/upload.keystore"
+      - uses: actions/upload-artifact@v6
+        with: { name: 'google-play-${{ github.run_number }}', path: app-release.aab }

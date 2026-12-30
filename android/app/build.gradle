@@ -7,14 +7,18 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
+// The version people see is the one in package.json. Every upload to Google Play needs a higher code, which the
+// release workflow passes along: ./gradlew bundleRelease -PversionCode=12
+def appVersion = new groovy.json.JsonSlurper().parse(file('../../package.json')).version
+
 android {
     namespace = "com.vroegop.ember"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "com.vroegop.ember"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode((project.findProperty("versionCode") ?: "1") as Integer)
+        versionName appVersion
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
