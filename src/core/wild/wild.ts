@@ -150,6 +150,7 @@ export class WildSim {
         return wave();
       },
       walk: (foe, dt, pace) => this.approach(foe, dt, pace),
+      room: () => mostAtOnce(this.wave) - this.standing,
       followers: () => this.foes.filter((f) => f.called && !f.dead).length,
       call: (foe, n) => this.callUp(foe, n),
       openSpot: (d) => this.openSpot(d, d + 2),
@@ -161,6 +162,9 @@ export class WildSim {
 
   // ---------- What the player sees ----------
 
+  private get standing(): number {
+    return this.foes.filter((f) => !f.dead).length;
+  }
   get mostHearts(): number {
     return this.player.hearts;
   }
@@ -261,7 +265,7 @@ export class WildSim {
       if (this.rest <= 0) this.startWave();
       return;
     }
-    if (!this.queue.length || this.foes.filter((f) => !f.dead).length >= mostAtOnce(this.wave)) return;
+    if (!this.queue.length || this.standing >= mostAtOnce(this.wave)) return;
     this.arrival -= dt;
     if (this.arrival > 0) return;
     this.spawn(this.queue.shift()!);

@@ -12,6 +12,8 @@ export interface Field {
   walk(foe: Foe, dt: number, pace: number): void;
   /** Skeletons that this captain called and that still stand. */
   followers(): number;
+  /** How many more can stand on the field. */
+  room(): number;
   /** More skeletons climb up around it. */
   call(foe: Foe, n: number): void;
   /** An open place about this far from the hero. */
@@ -164,9 +166,10 @@ export class Captain {
 
   private haunt(foe: Foe, field: Field, dt: number): void {
     const { keeps, callEvery, calls, most, thriceFrom } = CAPTAIN_MOVES.whisper;
-    if (this.untilCall <= 0 && field.followers() < most) {
+    const free = Math.min(most - field.followers(), field.room());
+    if (this.untilCall <= 0 && free > 0) {
       this.untilCall = callEvery;
-      const n = Math.min(most - field.followers(), calls + this.rank - 1);
+      const n = Math.min(free, calls + this.rank - 1);
       return foe.body.perform('call', { speed: 1.4, onImpact: () => field.call(foe, n) });
     }
     const d = distance(foe.body.position, field.hero);

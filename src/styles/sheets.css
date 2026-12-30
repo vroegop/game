@@ -725,7 +725,10 @@
   width: 28px;
   height: 28px;
 }
+/* Always in reach, also when the list is longer than the screen. */
 .hunt__enter {
+  position: sticky;
+  bottom: 0;
   margin-top: 16px;
 }
 .charms {

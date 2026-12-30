@@ -74,14 +74,17 @@ export class WildCamera implements View {
     }
     if (this.sinceLook < HANDS_OFF) return;
     this.pitch += (RESTING_PITCH - this.pitch) * frame.delta * 0.8;
-    // A captain is shown while it climbs up.
-    const captain = trip.foes.find((foe) => foe.isBoss && !foe.ready && !foe.dead);
-    if (captain) {
-      this.yaw = lerpAngle(this.yaw, headingTo(hero.position, captain.body.position), smooth(4));
-    } else if (target) {
-      // A bit from the side, so the hero does not stand in front of the foe.
-      const angle = headingTo(hero.position, target.body.position);
-      const side = Math.sin(this.yaw - angle) < 0 ? -0.42 : 0.42;
+    const { boss } = trip;
+    if (boss && !boss.ready) {
+      // A captain is shown while it climbs up.
+      this.yaw = lerpAngle(this.yaw, headingTo(hero.position, boss.body.position), smooth(4));
+    } else if (target ?? boss) {
+      // A captain stays in view whoever else is around. A bit from the side, so the hero does not stand in
+      // front of the foe.
+      const at = (boss ?? target)!.body.position;
+      const angle = headingTo(hero.position, at);
+      const far = clamp(4 / distance(hero.position, at), 0.35, 1);
+      const side = (Math.sin(this.yaw - angle) < 0 ? -0.42 : 0.42) * far;
       this.yaw = lerpAngle(this.yaw, angle + side, smooth(2));
     } else if (stick.amount && !trip.result && !trip.choice) {
       this.yaw += Math.sin(Math.atan2(-stick.x, -stick.y)) * frame.delta * 1.3 * stick.amount;
