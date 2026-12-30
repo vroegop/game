@@ -26,6 +26,8 @@ export class GroundView implements View {
     for (const thing of plants.scenery) for (const c of footprint(thing)) wear.shade(c, c.r + 1.3, 1);
     for (const fire of FIRES) wear.dig(fire, 2.7, 1);
     wear.dig(GATE, 2.6, 0.9);
+    // People danced around the Great Fire once.
+    wear.dig(stage.game.home.greatFire, 6.2, 0.95);
     if (!HOME_RIVER.between(CAMP, GATE)) wear.path(CAMP, GATE, 0.75, 0.7);
     wear.keep();
   }

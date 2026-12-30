@@ -3,7 +3,9 @@ import { type SheetId, useGame } from '../../app/store';
 import { useLinger } from '../../ui/hooks';
 import { AnvilSheet } from './AnvilSheet';
 import { AwaySheet } from './AwaySheet';
+import { BoardSheet } from './BoardSheet';
 import { FeedbackSheet } from './FeedbackSheet';
+import { FolkSheet } from './FolkSheet';
 import { HelpersSheet } from './HelpersSheet';
 import { HuntSheet } from './HuntSheet';
 import { KitchenSheet } from './KitchenSheet';
@@ -27,6 +29,8 @@ const sheets: Record<SheetId, ComponentType<SheetProps>> = {
   helpers: HelpersSheet,
   rest: RestSheet,
   talk: TalkSheet,
+  folk: FolkSheet,
+  board: BoardSheet,
   trade: TradeSheet,
   away: AwaySheet,
   hunt: HuntSheet,

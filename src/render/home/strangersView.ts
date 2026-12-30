@@ -7,7 +7,7 @@ import { Figure } from '../engine/figure';
 import { build } from '../engine/geometry';
 import type { Stage, View } from '../engine/stage';
 import { palette } from '../palette';
-import { HELPER_LOOKS } from './helpersView';
+import { LOOKS_OF } from './helpersView';
 import { SIGNS_FROM } from './overviewView';
 
 /** Paces between the hero and a camp that is drawn. The smoke reaches the screen first. */
@@ -27,16 +27,27 @@ interface Camp {
 /** People who camp in the world: a fire with a tall column of smoke, and someone beside it. */
 export class StrangersView implements View {
   private readonly stage: Stage;
+  private version = 0;
   private readonly camps = new Map<Stranger, Camp>();
 
   constructor(stage: Stage) {
     this.stage = stage;
-    for (const stranger of stage.game.home.strangers.list) this.camps.set(stranger, this.pitch(stranger));
+    this.findNew();
+  }
+
+  /** Helpers to meet, and neighbours who came back to the isle. */
+  private get campers(): readonly Stranger[] {
+    const { strangers, folk } = this.stage.game.home;
+    return [...strangers.list, ...folk.campers];
+  }
+  private findNew(): void {
+    for (const stranger of this.campers)
+      if (!this.camps.has(stranger)) this.camps.set(stranger, this.pitch(stranger));
   }
 
   private pitch({ id, body, fire, log }: Stranger): Camp {
     const { stage } = this;
-    const figure = new Figure(stage.models, body, HELPER_LOOKS[id]);
+    const figure = new Figure(stage.models, body, LOOKS_OF[id]);
     const stones = build(hearth());
     stones.position.set(fire.x, 0, fire.z);
     const flame = new Flame();
@@ -54,13 +65,17 @@ export class StrangersView implements View {
 
   update(): void {
     const { stage } = this;
-    const { strangers, hero, explorer, guide } = stage.game.home;
+    const { strangers, folk, hero, explorer, guide } = stage.game.home;
+    if (folk.version !== this.version) {
+      this.version = folk.version;
+      this.findNew();
+    }
     const above = stage.overview > SIGNS_FROM;
     // The quest has a sign of its own above whoever it leads to.
     const goal = above ? guide.landmark() : null;
     for (const [stranger, camp] of this.camps) {
       const { fire, body, id } = stranger;
-      if (!strangers.list.includes(stranger)) {
+      if (!strangers.list.some((s) => s === stranger) && !folk.campers.some((s) => s === stranger)) {
         // The fire goes out behind them.
         stage.root.remove(...camp.things);
         camp.darken();

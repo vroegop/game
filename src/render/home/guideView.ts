@@ -48,6 +48,12 @@ function spotOf(landmark: Landmark): { x: number; z: number; height: number; sma
       return { ...landmark.at, height: 4, small: true };
     case 'treasure':
       return { ...landmark.at, height: 1.9, small: true };
+    case 'greatfire':
+      return { x: landmark.at.x, z: landmark.at.z, height: 5.4, small: false };
+    case 'board':
+      return { ...landmark.at, height: 3.6, small: false };
+    case 'home':
+      return { ...landmark.at, height: 4.6, small: false };
     case 'place':
       return { ...landmark.at, height: LOOKS[landmark.id].height + 1, small: false };
     case 'gate':
@@ -83,6 +89,12 @@ function pictureOf(landmark: Landmark, isKnown: (id: LandmarkId) => boolean): Pi
       return 'trader';
     case 'treasure':
       return 'treasuremap';
+    case 'greatfire':
+      return 'greatfire';
+    case 'board':
+      return 'board';
+    case 'home':
+      return 'house';
     case 'place':
       return isKnown(landmark.id) ? landmark.id : 'map';
     case 'camp':
@@ -117,6 +129,9 @@ export class GuideView implements View {
       const at = home.repairs.edgeOf(ruin);
       overlay.place('repair-price', stage.toScreen(at.x, 2.9, at.z));
     }
+
+    const { greatFire } = home;
+    if (greatFire.isNear) overlay.place('fire-price', stage.toScreen(greatFire.x, 4.2, greatFire.z));
 
     const { questOpen } = useGame.getState();
     // The arrow always helps until the first copper tool. After that it shows for a while with every step.

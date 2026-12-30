@@ -79,6 +79,9 @@ const LOOKS: Record<Exclude<PieceId, InStyle | WallTrophy>, Look> = {
   lavalamp: { model: 'lavalamp', size: 1.45 },
   beacon: { model: 'beacon', size: 0.46 },
   parasol: { model: 'parasol', size: 1.6 },
+  cauldron: { model: 'kitchen', size: 0.8 },
+  workbench: { model: 'workbench', size: 0.8 },
+  wheelbarrow: { model: 'wheelbarrow', size: 1 },
   sandcastle: { model: 'sandcastle', size: 1.35 },
 };
 

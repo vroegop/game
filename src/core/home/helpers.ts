@@ -10,12 +10,12 @@ import {
 } from '../data';
 import { distance, type Vec2 } from '../math';
 import { dutiesWith, helperRate } from '../rules/helpers';
-import { findPath, type Ground } from '../rules/path';
 import { Body } from '../sim/body';
 import { placesFor } from './forage';
 import type { HomeSim } from './home';
 import { lieDown } from './night';
 import { CAMP } from './island';
+import { Walker } from './walker';
 
 /** From the middle of a tree to where they pick up branches. */
 const BESIDE_TREE = 1.4;
@@ -56,9 +56,7 @@ export class Helper {
   /** Where they pick something up, and what. */
   private place: Vec2 | null = null;
   private seeking: DutyId | null = null;
-  private path: Vec2[] | null = null;
-  /** The ground the path was made for. Building or felling something makes a new one. */
-  private ground: Ground | null = null;
+  private readonly walker: Walker;
 
   /** Their number among the owners of beds. */
   readonly owner: number;
@@ -76,6 +74,7 @@ export class Helper {
     this.duties = dutiesWith(null, from.duties);
     this.ready = { wood: 0, stone: 0, ore: 0, tin: 0, iron: 0, ...from.ready };
     this.body = new Body(home.freeSpot(this.bed));
+    this.walker = new Walker(home, this.body, HELPER.speed);
   }
   save(): HelperState {
     return { id: this.id, duties: [...this.duties], ready: { ...this.ready } };
@@ -248,10 +247,10 @@ export class Helper {
         return;
       case 'toPlace':
         if (this.duty !== this.seeking) this.start('rest');
-        else if (this.walk(this.goal, 0.5, dt)) this.gather();
+        else if (this.walker.walk(this.goal, 0.5, dt)) this.gather();
         return;
       case 'toChest':
-        if (this.walk(this.store, 1.7, dt)) this.deliver();
+        if (this.walker.walk(this.store, 1.7, dt)) this.deliver();
         return;
       case 'gather':
         // Something stopped them halfway.
@@ -313,42 +312,6 @@ export class Helper {
 
   private start(task: Task): void {
     this.task = task;
-    this.path = null;
-  }
-
-  /** Follows a path and says when it has arrived. */
-  private walk(to: Vec2, near: number, dt: number): boolean {
-    const { home, body } = this;
-    const at = body.position;
-    if (distance(to, at) < near) return true;
-    const ground = home.ground;
-    if (!this.path || this.ground !== ground) {
-      this.ground = ground;
-      const spot = home.freeSpot(to);
-      this.path = findPath(ground, at, spot);
-      if (!this.path) {
-        // Walled in completely. Better a small wonder than a helper who is lost for good.
-        const from = { ...at };
-        body.place(spot);
-        home.events.emit('helperFreed', { from, to: spot });
-        return true;
-      }
-    }
-    for (let left = HELPER.speed * dt; left > 0 && this.path.length;) {
-      const next = this.path[0]!;
-      const d = distance(next, at);
-      if (d > left) {
-        body.look(next);
-        at.x += ((next.x - at.x) / d) * left;
-        at.z += ((next.z - at.z) / d) * left;
-        break;
-      }
-      at.x = next.x;
-      at.z = next.z;
-      left -= d;
-      this.path.shift();
-    }
-    body.move('walk', HELPER.speed / 2);
-    return !this.path.length;
+    this.walker.forget();
   }
 }

@@ -47,6 +47,7 @@ describe('Quests', () => {
     const quests = afterFirstDay();
     quests.hit('iron');
     quests.hit('meet');
+    quests.hit('home:wren');
     for (const id of ['lighthouse', 'mill', 'oak', 'mine', 'wreck'] as const) quests.hit(`found:${id}`);
     for (const id of QUEST_PATH) {
       expect(quests.pinned).toBe(id);

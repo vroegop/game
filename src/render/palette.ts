@@ -163,6 +163,15 @@ export const palette = {
   flowerHeartOnYellow: '#e2803a',
   toadstool: { stem: '#fbeed6', cap: '#e2503c' },
 
+  /** The Great Fire: its cloths between the pillars, and paper on the board. */
+  greatFire: {
+    flames: ['#f4431c', '#ff7d1f', '#ffb836', '#ffe895'],
+    cloths: ['#e2503c', '#ffd34d', '#5fa8d8', '#8fcf4a'],
+    paper: ['#fff3d6', '#ffe6b8', '#f6ecdf'],
+    coal: '#3a3340',
+    ash: '#6d6675',
+  },
+
   fire: '#ff7a2e',
   furnace: '#ff7a2b',
   lamp: '#ff9a3c',
@@ -182,6 +191,7 @@ export const palette = {
   portalWildGlow: '#4fd1a5',
   portalWildSpark: '#8ff0c4',
   wildFireflies: ['#ff9a5e', '#ffcf7a', '#c79bff'],
+  hearts: ['#ff3d68', '#ff9ec7'],
   soul: '#8fe8ff',
   shockwave: ['#a6c8ff', '#ffffff'],
   bossFalls: ['#ffd257', '#ff8bd8', '#ffffff'],

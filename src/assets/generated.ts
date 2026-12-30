@@ -4,6 +4,9 @@ import characterKnight from './models/character-knight.glb?url';
 import characterPaladin from './models/character-paladin.glb?url';
 import characterFarmerA from './models/character-farmerA.glb?url';
 import characterFarmerB from './models/character-farmerB.glb?url';
+import characterWitch from './models/character-witch.glb?url';
+import characterEngineer from './models/character-engineer.glb?url';
+import characterDruid from './models/character-druid.glb?url';
 import characterHoarder from './models/character-hoarder.glb?url';
 import characterSkeletonMinion from './models/character-skeletonMinion.glb?url';
 import characterSkeletonWarrior from './models/character-skeletonWarrior.glb?url';
@@ -20,6 +23,9 @@ export const characterUrls = {
   paladin: characterPaladin,
   farmerA: characterFarmerA,
   farmerB: characterFarmerB,
+  witch: characterWitch,
+  engineer: characterEngineer,
+  druid: characterDruid,
   hoarder: characterHoarder,
   skeletonMinion: characterSkeletonMinion,
   skeletonWarrior: characterSkeletonWarrior,
@@ -47,5 +53,5 @@ export interface RigClips {
 }
 
 export interface KitItems {
-  world: 'treePine' | 'treePineTall' | 'treeRound' | 'treeBlock' | 'treeCone' | 'treeRoundAutumn' | 'treeBlockAutumn' | 'treeBare' | 'branch' | 'stump' | 'bush' | 'grass' | 'grassTall' | 'pebble' | 'rockStack' | 'rockSharp' | 'rockRound' | 'hillSmall' | 'hillSquare' | 'hillLong' | 'woodLog' | 'stoneChunks' | 'copperNugget' | 'ironNugget' | 'bar' | 'goldNugget' | 'goldBar' | 'gemPile' | 'gem' | 'stew' | 'feast' | 'cauldron' | 'chest' | 'bed' | 'floor' | 'table' | 'barrel' | 'banner' | 'stool' | 'bookcase' | 'keg' | 'dinner' | 'rug' | 'plant' | 'armchair' | 'cabinet' | 'candles' | 'logStack' | 'fishBarrel' | 'grindstone' | 'crates' | 'trophy' | 'couch' | 'lamp' | 'idol' | 'bonsai' | 'treasure' | 'woodstove' | 'anvil' | 'lantern' | 'reeds' | 'boat' | 'mill' | 'mine' | 'ship' | 'crate' | 'trunk' | 'trunkLid' | 'textiles' | 'plush' | 'parasol' | 'sandcastle' | 'lavalamp' | 'beacon' | 'shovel' | 'treasureMap' | 'axe' | 'pickaxe' | 'rod' | 'float' | 'hammer' | 'maul' | 'dagger' | 'staff' | 'sword' | 'sabre' | 'iceSword' | 'shieldRound' | 'shieldLong' | 'cog' | 'chestLarge' | 'skull' | 'crypt' | 'grave' | 'gravestone';
+  world: 'treePine' | 'treePineTall' | 'treeRound' | 'treeBlock' | 'treeCone' | 'treeRoundAutumn' | 'treeBlockAutumn' | 'treeBare' | 'branch' | 'stump' | 'bush' | 'grass' | 'grassTall' | 'pebble' | 'rockStack' | 'rockSharp' | 'rockRound' | 'hillSmall' | 'hillSquare' | 'hillLong' | 'woodLog' | 'stoneChunks' | 'copperNugget' | 'ironNugget' | 'bar' | 'goldNugget' | 'goldBar' | 'gemPile' | 'gem' | 'stew' | 'feast' | 'cauldron' | 'chest' | 'bed' | 'floor' | 'table' | 'barrel' | 'banner' | 'stool' | 'bookcase' | 'keg' | 'dinner' | 'rug' | 'plant' | 'armchair' | 'cabinet' | 'candles' | 'logStack' | 'fishBarrel' | 'grindstone' | 'crates' | 'trophy' | 'couch' | 'lamp' | 'idol' | 'bonsai' | 'treasure' | 'woodstove' | 'anvil' | 'lantern' | 'reeds' | 'boat' | 'mill' | 'mine' | 'ship' | 'crate' | 'trunk' | 'trunkLid' | 'textiles' | 'plush' | 'parasol' | 'sandcastle' | 'lavalamp' | 'beacon' | 'kitchen' | 'workbench' | 'wheelbarrow' | 'shovel' | 'treasureMap' | 'axe' | 'pickaxe' | 'rod' | 'float' | 'hammer' | 'maul' | 'dagger' | 'staff' | 'sword' | 'sabre' | 'iceSword' | 'shieldRound' | 'shieldLong' | 'cog' | 'chestLarge' | 'skull' | 'crypt' | 'grave' | 'gravestone';
 }

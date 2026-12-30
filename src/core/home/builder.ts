@@ -113,8 +113,10 @@ export class Builder {
   offers(id: PieceId): boolean {
     if (this.isForLater(id)) return false;
     const { hunts, stock } = this.home.player;
-    const { wonFrom, cost } = pieceInfo(id);
+    const { wonFrom, cost, giftOf } = pieceInfo(id);
     if (wonFrom) return !!hunts.rankOf(wonFrom) && !this.home.pieces.has(id);
+    // Neighbours who live here show what they could teach.
+    if (giftOf && !this.home.folk.neighbor(giftOf)) return false;
     if (id === 'greatchest' && stock.great) return false;
     if (RARE_PIECES.includes(id))
       return hunts.known.length > 0 || PART_IDS.some((part) => cost[part] && stock.count(part));
@@ -158,8 +160,11 @@ export class Builder {
     if (kind === 'hung') return this.startOnWall();
     if (kind !== 'thing' || id === 'campfire') return;
     const { rooms, list } = home.pieces;
+    const { wantedRoom } = home.guide;
+    // What a neighbour wants belongs in the house that is meant for them.
+    const forThem = wantedRoom && home.guide.wantedPiece() === id ? [wantedRoom] : [];
     const empty = id === 'bed' ? rooms.filter((room) => stateOf(room, list) === 'empty') : [];
-    const inside = empty
+    const inside = (forThem.length ? forThem : empty)
       .flatMap(({ squares }) => squares.map(([x, z]) => ({ x, z })))
       .filter((at) => distance(at, home.hero.position) < FIELD);
     if (!inside.length && !this.problem) return;

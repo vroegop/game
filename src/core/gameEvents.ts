@@ -3,6 +3,8 @@ import type {
   CaptainId,
   GearId,
   DutyId,
+  FolkId,
+  HelperId,
   FishId,
   GoodId,
   Goods,
@@ -21,6 +23,7 @@ import type {
   Loot,
   Tier,
 } from './data';
+import type { Neighbor } from './home/folk';
 import type { Helper, WhyNot } from './home/helpers';
 import type { Piece } from './home/pieces';
 import type { Rock, Tree } from './home/plants';
@@ -107,6 +110,8 @@ export interface GameEvents {
     ore: number;
     /** What came in the night. The first one of a real day is lucky. */
     surprise: { id: SurpriseId; lucky: boolean; chest: boolean } | null;
+    /** What neighbours had for the player. */
+    gifts: { id: FolkId; loot: Loot }[];
   };
 
   // Surprises
@@ -205,7 +210,7 @@ export interface GameEvents {
 
   // Helpers
   /** Someone in the world has something to say. */
-  strangerTalks: { stranger: Stranger };
+  strangerTalks: { stranger: Stranger<HelperId> };
   helperMovedIn: { helper: Helper };
   /** There is nothing left that they can do. */
   helperIdle: { helper: Helper; why: WhyNot };
@@ -214,6 +219,23 @@ export interface GameEvents {
   helperBrought: { helper: Helper; goods: Goods };
   /** A helper with no way out was set free on the nearest open spot. */
   helperFreed: { from: Vec2; to: Vec2 };
+
+  // The Great Fire and its village
+  fireFed: { good: GoodId };
+  fireBlow: { at: Vec2; move: RepairMove };
+  /** `step` steps are done now. */
+  fireStep: { step: number; of: number };
+  /** Everything was brought, but more people have to live here first. */
+  fireWaits: { folk: number };
+  /** It burns, and the mist leaves the isle. */
+  fireLit: undefined;
+  /** Someone of the old village camps on the isle. */
+  folkCame: { id: FolkId };
+  folkTalks: { id: FolkId };
+  folkMovedIn: { neighbor: Neighbor };
+  boardOpened: undefined;
+  /** `hearts` is how many the neighbour has for the player now, and `up` when that is one more. */
+  favorDone: { id: FolkId; gems: number; hearts: number; up: boolean };
 
   // The Wildlands
   waveStarted: { wave: number };

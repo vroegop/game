@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { GREAT_FIRE } from '../data';
+import { Game } from '../game';
+import { Rng } from '../rng';
 import { Quests } from '../rules/quests';
 import { Stock } from '../rules/stock';
 import { defaultSave, migrations, parseSave, SAVE_VERSION } from './schema';
@@ -350,5 +353,17 @@ describe('game save', () => {
     const pieces = [{ id: 'furnace', key: 'c0,0', x: 1, z: 1, turn: 0, furnace }];
     const now = fromVersion(23, { settings, player, home: { ...home, pieces } });
     expect(now.home.pieces[0]!.furnace).toEqual({ queue: ['ore', 'tin'], left: 5, out: [] });
+  });
+
+  it('brings the Great Fire to a home of version 24, away from what stands there', () => {
+    const { player, home, settings } = defaultSave();
+    const first = GREAT_FIRE.spots[0]!;
+    const pieces = [{ id: 'stool', key: 'c-4,20', x: first.x, z: first.z, turn: 0 }];
+    const old = { settings, player, home: { ...home, pieces, greatFire: undefined, folk: undefined } };
+    const now = fromVersion(24, old);
+    expect([now.home.greatFire, now.home.folk]).toEqual([null, { promised: [], living: [] }]);
+    const { greatFire } = new Game(now, new Rng(1)).home;
+    expect([greatFire.x, greatFire.z]).not.toEqual([first.x, first.z]);
+    expect(greatFire.step).toBe(0);
   });
 });

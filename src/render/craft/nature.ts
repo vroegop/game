@@ -1,11 +1,14 @@
 import {
+  Color,
   ConeGeometry,
   Group,
   IcosahedronGeometry,
   InstancedMesh,
+  LatheGeometry,
   Mesh,
   MeshBasicMaterial,
   Object3D,
+  Vector2,
 } from 'three';
 import { Rng } from '../../core/rng';
 import { frame } from '../engine/frame';
@@ -100,6 +103,67 @@ export class Flame {
   }
 }
 
+type Tongue = readonly [color: number, height: number, wide: number, out: number, turn: number];
+/** Deep orange in the middle, and lower and lighter towards the outside, as in a drawing. */
+const TONGUES: readonly Tongue[] = [
+  [0, 1, 0.3, 0, 0],
+  ...[0, 1, 2, 3, 4].map((i): Tongue => [i % 2, 0.76 + (i % 2) * 0.08, 0.2, 0.15, i * 1.257]),
+  ...[0, 1, 2, 3, 4, 5].map((i): Tongue => [1 + (i % 2), 0.52 + (i % 3) * 0.07, 0.17, 0.23, 0.4 + i * 1.047]),
+  ...[0, 1, 2, 3, 4, 5, 6].map((i): Tongue => [2, 0.34 + (i % 2) * 0.08, 0.13, 0.29, i * 0.898]),
+  ...[0, 1, 2, 3, 4, 5].map((i): Tongue => [3, 0.2 + (i % 2) * 0.05, 0.1, 0.33, 0.2 + i * 1.047]),
+];
+/** Bits of flame that come loose at the top. */
+const LICKS = 4;
+const tongue = new Object3D();
+/** A fire as tall as 1, of many tongues. One draw call. */
+export class GreatFlame {
+  readonly object: InstancedMesh;
+  constructor() {
+    const line = [0.62, 1, 0.92, 0.6, 0.24, 0].map((x, i) => new Vector2(x, i / 5));
+    const material = new MeshBasicMaterial();
+    this.object = new InstancedMesh(new LatheGeometry(line, 7), material, TONGUES.length + LICKS);
+    this.object.frustumCulled = false;
+    const color = new Color();
+    const { flames } = palette.greatFire;
+    for (let i = 0; i < this.object.count; i++)
+      this.object.setColorAt(i, color.set(flames[TONGUES[i]?.[0] ?? i % 2]!));
+    this.update();
+  }
+  update(): void {
+    const { time } = frame;
+    for (let i = 0; i < TONGUES.length; i++) {
+      const [, height, wide, out, turn] = TONGUES[i]!;
+      const a = turn + Math.sin(time * 1.3 + i) * 0.2;
+      const high = height * (1 + Math.sin(time * 8.5 + i * 2.1) * 0.1 + Math.sin(time * 15 + i) * 0.06);
+      tongue.position.set(Math.cos(a) * out, 0, Math.sin(a) * out);
+      tongue.rotation.set(
+        Math.sin(time * 5.2 + i * 1.7) * 0.08 - Math.sin(a) * out * 0.5,
+        time + i,
+        Math.cos(time * 4.6 + i * 1.3) * 0.08 + Math.cos(a) * out * 0.5,
+      );
+      tongue.scale.set(wide, high, wide);
+      tongue.updateMatrix();
+      this.object.setMatrixAt(i, tongue.matrix);
+    }
+    for (let i = 0; i < LICKS; i++) {
+      // 0 where it comes loose, 1 where it is gone.
+      const k = (time * 0.9 + i / LICKS) % 1;
+      const small = 0.075 * Math.min(1, k * 6) * (1 - k);
+      tongue.position.set(Math.sin(i * 2.4 + time) * 0.12, 0.72 + k * 0.62, Math.cos(i * 2.4 + time) * 0.12);
+      tongue.rotation.set(0, time * 3 + i, Math.sin(time * 6 + i) * 0.3);
+      tongue.scale.set(small, small * 2.6, small);
+      tongue.updateMatrix();
+      this.object.setMatrixAt(TONGUES.length + i, tongue.matrix);
+    }
+    this.object.instanceMatrix.needsUpdate = true;
+  }
+  dispose(): void {
+    this.object.geometry.dispose();
+    (this.object.material as MeshBasicMaterial).dispose();
+    this.object.dispose();
+  }
+}
+
 const PUFFS = 30;
 const puff = new Object3D();
 /** A tall column of smoke that the wind bends. It shows from far away where someone is. One draw call. */
@@ -112,7 +176,7 @@ export class Smoke {
       opacity: 0.13,
       depthWrite: false,
     });
-    this.object = new InstancedMesh(new IcosahedronGeometry(1, 2), material, PUFFS);
+    this.object = new InstancedMesh(new IcosahedronGeometry(1, 1), material, PUFFS);
     this.object.frustumCulled = false;
     this.update();
   }

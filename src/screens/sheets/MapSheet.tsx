@@ -81,7 +81,7 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
   };
   const { repairs } = home;
   const { hero, helpers, guide, pieces, boat, plants, strangers } = home;
-  const { surprises } = home;
+  const { surprises, greatFire, folk } = home;
   const { at: treasure } = surprises.treasure;
   const beds = pieces.ownBeds;
   const { pinned } = player.quests;
@@ -154,7 +154,23 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
         {helpers.map((helper) => (
           <i key={helper.name} className="map__helper" style={at(helper.body.position)} title={helper.name} />
         ))}
-        {strangers.list.map(({ id, name, fire }) =>
+        {greatFire.isOpen && target?.type !== 'greatfire' && (
+          <span
+            className={`map__sign ${greatFire.isLit ? '' : 'map__sign--ruin'}`}
+            style={towards({ x: greatFire.x, z: greatFire.z })}
+          >
+            <Picture id="greatfire" label="The Great Fire" />
+          </span>
+        )}
+        {folk.living.map((neighbor) => (
+          <i
+            key={neighbor.id}
+            className="map__helper"
+            style={at(neighbor.body.position)}
+            title={neighbor.name}
+          />
+        ))}
+        {[...strangers.list, ...folk.campers].map(({ id, name, fire }) =>
           explorer.knows(fire) && target?.type !== 'person' ? (
             <span key={id} className="map__sign" style={towards(fire)}>
               <Picture id={id} label={name} />
