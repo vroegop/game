@@ -46,13 +46,20 @@ jobs:
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.again.outputs.page_url }}
     steps:
       - uses: actions/download-artifact@v8
         with: { name: web, path: dist }
       - uses: actions/upload-pages-artifact@v5
         with: { path: dist }
+      # GitHub sometimes does not list the artifact yet, a second after it was uploaded. Then try once more.
       - id: deploy
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+      - if: steps.deploy.outcome == 'failure'
+        run: sleep 30
+      - id: again
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v5
 
   android:
