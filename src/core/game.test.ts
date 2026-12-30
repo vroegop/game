@@ -336,7 +336,6 @@ describe('helpers', () => {
   it('wait in the world, and nobody moves in before the player promised it', () => {
     const { home, game, give, run, count } = start(cleared);
     const talks = count('strangerTalks');
-    const promised = count('homePromised');
     const movedIn = count('helperMovedIn');
     give({ wood: 90 });
     twoHouses(home);
@@ -356,7 +355,6 @@ describe('helpers', () => {
     // The house is there already, so they come at once, and walk there from their camp.
     home.strangers.promise(fern);
     run(1);
-    expect(promised).toMatchObject([{ hasHome: true }]);
     expect(movedIn).toMatchObject([{ helper: { id: 'fern', name: 'Fern' } }]);
     expect(home.strangers.list).toHaveLength(0);
     const [helper] = home.helpers;
@@ -370,12 +368,16 @@ describe('helpers', () => {
   });
 
   it('leave room around their camp, and remember a promise', () => {
-    const { home, game, run } = start(cleared);
+    const { home, game, run } = start((s) => {
+      cleared(s);
+      s.player.quests = upTo('meet');
+    });
     const fern = goToFern(home);
     expect(home.problemWith('wall', snap('edge', fern.fire.x + 2, fern.fire.z, 0))).toMatch(/camps/);
     home.strangers.promise(fern);
     run(1);
     expect(home.offer).toMatchObject({ label: 'Talk to Fern' });
+    expect(game.player.quests.pinned).toBe('helper');
     const again = new Game(game.save(), new Rng(2));
     expect(again.home.strangers.promised.map(({ id }) => id)).toEqual(['fern']);
   });
@@ -574,7 +576,7 @@ describe('energy', () => {
     expect(lying).not.toContain('iron');
     expect(home.loose.every((l) => HOME_RIVER.deep.every((d) => distance(d, l) > d.r))).toBe(true);
     run(4);
-    expect(quests.pinned).toBe('meet');
+    expect(quests.pinned).toBe('smelt');
   });
 
   it('comes back halfway by the fire', () => {

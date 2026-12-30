@@ -150,8 +150,6 @@ export interface GameEvents {
   // Helpers
   /** Someone in the world has something to say. */
   strangerTalks: { stranger: Stranger };
-  /** The player promised them a home. `hasHome` when one is ready, so they move in now. */
-  homePromised: { stranger: Stranger; hasHome: boolean };
   helperMovedIn: { helper: Helper };
   /** There is nothing left that they can do. */
   helperIdle: { helper: Helper; why: WhyNot };

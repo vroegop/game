@@ -106,9 +106,11 @@ export class Strangers {
     const { home } = this;
     stranger.promised = true;
     stranger.body.perform('cheer');
-    const hasHome = home.vacantHome !== undefined;
-    home.events.emit('homePromised', { stranger, hasHome });
-    home.player.reach('meet');
+    // Whoever promised something goes on with that.
+    const { player } = home;
+    player.quests.hit('meet');
+    player.pin('helper');
+    player.reach('meet');
     home.moveIn();
   }
   leave(stranger: Stranger): void {

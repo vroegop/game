@@ -284,10 +284,6 @@ function connectHome(events: Emitter<GameEvents>): void {
     say(`${helper.name} has nothing to do`, text, { bad: true, picture });
   });
   events.on('strangerTalks', () => useGame.getState().openSheet('talk'));
-  events.on('homePromised', ({ stranger, hasHome }) => {
-    if (!hasHome)
-      say(`You promised ${stranger.name} a home`, 'Walls, a doorway and a bed', { picture: stranger.id });
-  });
   events.on('helperMovedIn', ({ helper }) =>
     proud(helper.id, `${helper.name} moves in`, 'Choose what they gather first with the button on the left'),
   );

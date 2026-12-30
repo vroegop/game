@@ -174,6 +174,7 @@ test('shows what a helper does, and lets the player choose what comes first', as
 test('finds Fern by the smoke, and promises them a home', async ({ page }) => {
   await start(page, ({ player }) => {
     player.quests.done = ['flint', 'tree', 'pick', 'stone', 'chest', 'room', 'bed', 'sleep'];
+    player.quests.pinned = 'meet';
   });
   await expect(page.getByRole('button', { name: /^Current quest: Find out whose smoke/ })).toBeVisible();
   await ask(page, (g) => {

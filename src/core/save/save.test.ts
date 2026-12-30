@@ -247,7 +247,7 @@ describe('game save', () => {
     expect(new Quests(without.player.quests).pinned).toBe('meet');
     const one = fromVersion(13, old(1, ['helper']));
     expect(one.home.helpers).toMatchObject([{ id: 'fern' }]);
-    expect(new Quests(one.player.quests).pinned).toBe('gate');
+    expect(new Quests(one.player.quests).pinned).toBe('smelt');
     const both = fromVersion(13, old(2, ['helper', 'helper2']));
     expect(both.home.helpers.map(({ id }) => id)).toEqual(['fern', 'bram']);
     expect(both.home.promised).toEqual([]);

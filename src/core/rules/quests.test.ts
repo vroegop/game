@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { QUEST_IDS, questInfo } from '../data';
+import { QUEST_IDS, QUEST_PATH, questInfo } from '../data';
 import { newQuests, Quests } from './quests';
 
 const FIRST_DAY = ['flint', 'tree', 'pick', 'stone', 'chest', 'room', 'bed', 'sleep'] as const;
@@ -19,7 +19,7 @@ describe('Quests', () => {
       quests.finish(id);
     }
     expect(quests.firstDay).toBe(false);
-    expect(quests.pinned).toBe('meet');
+    expect(quests.pinned).toBe('smelt');
     expect(new Set(quests.open.map((id) => questInfo(id).group)).size).toBe(5);
   });
 
@@ -35,12 +35,24 @@ describe('Quests', () => {
   it('stay pinned until they are done, whatever else gets done', () => {
     const quests = afterFirstDay();
     quests.pin('armor');
-    expect(quests.pinned).toBe('meet');
-    quests.pin('smelt');
-    quests.finish('gate');
     expect(quests.pinned).toBe('smelt');
-    quests.finish('smelt');
-    expect(quests.pinned).toBe('meet');
+    quests.pin('fish');
+    quests.finish('gate');
+    expect(quests.pinned).toBe('fish');
+    quests.finish('fish');
+    expect(quests.pinned).toBe('smelt');
+  });
+
+  it('suggest progression first, and the rest only after it', () => {
+    const quests = afterFirstDay();
+    quests.hit('iron');
+    for (const id of ['lighthouse', 'mill', 'oak', 'mine', 'wreck'] as const) quests.hit(`found:${id}`);
+    for (const id of QUEST_PATH) {
+      expect(quests.pinned).toBe(id);
+      quests.finish(id);
+    }
+    expect(QUEST_PATH).not.toContain(quests.pinned);
+    expect(quests.pinned).not.toBe('beyond');
   });
 
   it('open the trees with the first seed', () => {
