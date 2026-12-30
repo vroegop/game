@@ -15,8 +15,8 @@ import {
   SKILLS,
   TIERS,
   unlocksOf,
-  FORGE,
   fishInfo,
+  gearGives,
   type GearId,
   type Goods,
   type LooseId,
@@ -195,7 +195,7 @@ function connectHome(events: Emitter<GameEvents>): void {
     ),
   );
   events.on('forged', ({ gear, tier }) =>
-    proud(gearPicture(gear, tier), gearName(gear, tier), FORGE[gear].gives),
+    proud(gearPicture(gear, tier), gearName(gear, tier), gearGives(gear, tier)),
   );
   events.on('rodMade', () =>
     proud('rod', 'Fishing rod', 'Cast where the river ripples, and pull when the ring closes'),

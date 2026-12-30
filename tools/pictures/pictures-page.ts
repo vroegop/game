@@ -77,15 +77,15 @@ const tilted = (object: Object3D) => {
 };
 
 function subject(models: Models, id: PictureId): readonly [Object3D, Direction] {
-  const handTool = /^(axe|pick|sword)([1-5])$/.exec(id);
+  const handTool = /^(axe|pick|sword)([1-6])$/.exec(id);
   if (handTool) {
     const made = tool(models, handTool[1] as 'axe' | 'pick' | 'sword', Number(handTool[2]) as Tier);
     return [tilted(made), [0.2, 0.25, 1.5]];
   }
   switch (id) {
-    case 'armor3':
     case 'armor4':
-    case 'armor5': {
+    case 'armor5':
+    case 'armor6': {
       const [character, color] = outfit(Number(id.slice(-1)) as Tier);
       const person = models.character(character);
       return [color ? tint(person, color) : person, [0.45, 0.12, 1.5]];

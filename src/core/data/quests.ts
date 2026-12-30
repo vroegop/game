@@ -13,6 +13,8 @@ export type DeedId =
   | 'gate'
   | 'bar'
   | 'forge'
+  | 'tin'
+  | 'forge:bronze'
   | 'iron'
   | 'armor'
   /** The first of each material of the far islands, and the first gear made of it. */
@@ -405,7 +407,7 @@ export const QUESTS = {
   gilded: {
     group: 'craft',
     after: 'gold',
-    icon: 'pick4',
+    icon: 'pick5',
     text: 'Forge something from gold',
     hint: 'With blossom wood for the handle. Smithing opens it',
     deed: 'forge:gold',
@@ -414,7 +416,7 @@ export const QUESTS = {
   frosted: {
     group: 'craft',
     after: 'crystal',
-    icon: 'sword5',
+    icon: 'sword6',
     text: 'Forge something from crystal',
     hint: 'The best there is. Smithing opens it',
     deed: 'forge:crystal',
@@ -480,12 +482,21 @@ export const QUESTS = {
     of: 5,
     gems: 5,
   },
-  iron: {
+  bronze: {
     group: 'craft',
     after: 'forge',
+    icon: 'bronzebar',
+    text: 'Forge something from bronze',
+    hint: 'Two copper ore and one tin make a bar. Tin takes a copper pickaxe',
+    deed: 'forge:bronze',
+    gems: 5,
+  },
+  iron: {
+    group: 'craft',
+    after: 'bronze',
     icon: 'iron',
     text: 'Mine iron',
-    hint: 'It takes a copper pickaxe',
+    hint: 'On the outskirts of the island. It takes a bronze pickaxe',
     deed: 'iron',
     gems: 5,
   },
@@ -502,7 +513,7 @@ export const QUESTS = {
   armor: {
     group: 'craft',
     after: 'iron',
-    icon: 'armor3',
+    icon: 'armor4',
     text: 'Forge iron armour',
     hint: 'Two more hearts in the Wildlands',
     deed: 'armor',
@@ -522,7 +533,7 @@ export const QUESTS = {
   beyond: {
     group: 'wild',
     after: 'wave10',
-    icon: 'sword3',
+    icon: 'sword4',
     text: 'Beat your own record',
     hint: 'How far can you get?',
     deed: 'wave',
@@ -542,6 +553,7 @@ export const QUEST_PATH: readonly QuestId[] = [
   'forge',
   'gate',
   'wave2',
+  'bronze',
   'iron',
   'dock',
   'sail',

@@ -4,6 +4,8 @@ export const GOODS = {
   stone: { name: 'Stone' },
   ore: { name: 'Copper ore' },
   bar: { name: 'Copper bar' },
+  tin: { name: 'Tin ore' },
+  bronzebar: { name: 'Bronze bar' },
   iron: { name: 'Iron ore' },
   ironbar: { name: 'Iron bar' },
   blossom: { name: 'Blossom wood' },

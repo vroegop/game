@@ -10,10 +10,10 @@ export const BOOST_PICTURES: Record<BoostId, PictureId> = {
   feet: 'banner',
   wave: 'hammer',
   luck: 'gem',
-  guard: 'armor3',
-  fury: 'sword4',
+  guard: 'armor4',
+  fury: 'sword5',
   thief: 'trophy',
-  frost: 'sword5',
+  frost: 'sword6',
 };
 const CATCHES = {
   sea: ['Fishing at sea', 'raft'],

@@ -13,12 +13,20 @@ export const newFurnace = (): Furnace => ({ queue: [], left: 0, out: [] });
 /** Takes ore and wood from the stock for one more bar. Returns what it took, or null. */
 export function feedFurnace(f: Furnace, stock: Stock): OreId | null {
   if (f.queue.length >= FURNACE_QUEUE) return null;
-  const ore = SMELT_ORDER.find((o) => stock.has(SMELT[o].needs));
+  const can = SMELT_ORDER.filter((o) => stock.has(SMELT[o].needs));
+  // Without this, bronze that nobody needs would eat all the copper.
+  const ore = can.find((o) => hasRoom(f, stock, SMELT[o].gives)) ?? can[0];
   if (!ore) return null;
   stock.pay(SMELT[ore].needs);
   if (!f.queue.length) f.left = SMELT[ore].time;
   f.queue.push(ore);
   return ore;
+}
+
+function hasRoom(f: Furnace, stock: Stock, bar: BarId): boolean {
+  const coming = f.queue.filter((o) => SMELT[o].gives === bar).length;
+  const waiting = f.out.filter((good) => good === bar).length;
+  return stock.count(bar) + coming + waiting < stock.limit(bar);
 }
 
 /** Lets time pass, a step or a whole night. Returns the bars that were finished; they wait in `out`. */

@@ -190,7 +190,7 @@ describe('game save', () => {
 
     const far = questsOf(old(14, { axe: 2, pick: 2 }, { best: 4 }));
     expect(far.isDone('forge')).toBe(true);
-    expect(far.open).toEqual(expect.arrayContaining(['meet', 'furnish', 'iron', 'wave5']));
+    expect(far.open).toEqual(expect.arrayContaining(['meet', 'furnish', 'bronze', 'wave5']));
   });
 
   it('moves a home from the small island of version 8 to the large one', () => {
@@ -279,12 +279,34 @@ describe('game save', () => {
     expect(seen.filter(Boolean)).toHaveLength(1);
   });
 
+  it('keeps the tools of version 18, where iron came right after copper', () => {
+    const { player, home, settings } = defaultSave();
+    const old = (gear: object, pinned = 'iron') => {
+      const done = ['flint', 'tree', 'pick', 'stone', 'room', 'bed', 'chest', 'sleep', 'smelt', 'forge'];
+      const quests = { counts: { forge: 1 }, done: [...done], pinned };
+      const stock = { ...player.stock, chest: { iron: 7, ironbar: 4 } };
+      return fromVersion(18, { settings, home, player: { ...player, stock, gear, quests } }).player;
+    };
+    const smith = old({ axe: 2, pick: 3, sword: 4, armor: 5 });
+    expect(smith.gear).toEqual({ axe: 2, pick: 4, sword: 5, armor: 6 });
+    expect(smith.stock.chest).toEqual({ iron: 7, ironbar: 4 });
+    expect(smith.quests).toMatchObject({ pinned: 'iron', counts: { 'forge:bronze': 1 } });
+    expect(new Quests(smith.quests).pinned).toBe('iron');
+    // With a copper pickaxe bronze comes first now.
+    const beginner = old({ axe: 2, pick: 2, sword: 0, armor: 0 });
+    expect(beginner.gear).toEqual({ axe: 2, pick: 2, sword: 0, armor: 0 });
+    expect(new Quests(beginner.quests).pinned).toBe('bronze');
+  });
+
   it('keeps everything of version 16, and has room for the best tools and new walls', () => {
     const old = defaultSave();
     Object.assign(old.player.gear, { axe: 3, armor: 3 });
     old.player.xp.mining = 900;
-    expect(fromVersion(16, structuredClone(old))).toEqual(old);
-    Object.assign(old.player.gear, { axe: 5, armor: 4 });
+    const now = structuredClone(old);
+    // Bronze came between copper and iron since.
+    Object.assign(now.player.gear, { axe: 4, armor: 4 });
+    expect(fromVersion(16, structuredClone(old))).toEqual(now);
+    Object.assign(old.player.gear, { axe: 6, armor: 5 });
     old.player.stock.chest = { gold: 3, crystal: 2 };
     old.home.pieces = [{ id: 'wallIce', key: 'e1,0', x: 1, z: 0, turn: 0 }];
     expect(parseSave(old)).toEqual(old);
@@ -295,16 +317,16 @@ describe('game save', () => {
     expect(parseSave(migrations[15]!(old)).player.energy).toEqual({ left: 240, nights: 4, meals: [] });
   });
 
-  it('lets whoever had a rod in version 18 keep it, and sends the others out for string', () => {
+  it('lets whoever had a rod in version 19 keep it, and sends the others out for string', () => {
     const old = (rod: boolean) => {
       const { player, home, settings } = defaultSave();
       const quests = { counts: {}, done: ['sleep'], pinned: 'fish' };
       return { settings, home, player: { ...player, rod, fish: undefined, quests } };
     };
-    const angler = fromVersion(18, old(true)).player;
+    const angler = fromVersion(19, old(true)).player;
     expect([angler.rod, angler.fish]).toEqual([true, {}]);
     expect(new Quests(angler.quests).pinned).toBe('fish');
-    const other = fromVersion(18, old(false)).player;
+    const other = fromVersion(19, old(false)).player;
     expect(other.rod).toBe(false);
     expect(new Quests(other.quests).pinned).toBe('string');
   });
