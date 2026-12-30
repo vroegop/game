@@ -64,9 +64,22 @@ const FOOTPRINTS: Record<Scenery['id'], readonly (readonly [x: number, z: number
     [0, -2.6, 1.7],
   ],
 };
-export function footprint({ id, x, z, turn, size }: Scenery): Round[] {
+/** What lies around a ruin until the player clears it, in the same way. */
+const CLUTTER: Partial<Record<LandmarkId, readonly (readonly [x: number, z: number, r: number])[]>> = {
+  lighthouse: [[0.2, 2.5, 1.5]],
+  mill: [[0, 3.6, 1.2]],
+};
+export const clutterOf = (id: LandmarkId): Round[] => {
+  const { x, z, turn } = LANDMARK_SPOTS[id];
+  return circles(CLUTTER[id] ?? [], { x, z, turn, size: 1 });
+};
+export const footprint = (thing: Scenery): Round[] => circles(FOOTPRINTS[thing.id], thing);
+function circles(
+  list: readonly (readonly [x: number, z: number, r: number])[],
+  { x, z, turn, size }: Omit<Scenery, 'id'>,
+): Round[] {
   const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
-  return FOOTPRINTS[id].map(([u, v, r]) => ({
+  return list.map(([u, v, r]) => ({
     x: x + (u * cos + v * sin) * size,
     z: z + (v * cos - u * sin) * size,
     r: r * size,

@@ -5,6 +5,7 @@ import {
   ISLETS,
   LANDMARK_IDS,
   LANDMARKS,
+  REPAIRS,
   REGIONS,
   ENERGY,
   MEALS,
@@ -53,6 +54,7 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   fishCaught: ['splash', 'success'],
   cookingStarted: ['fire'],
   dockFed: ['thud', 'light'],
+  repairFed: ['thud', 'light'],
   raftBuilt: ['build', 'medium'],
   boarded: ['splash', 'light'],
   landed: ['thud', 'light'],
@@ -204,9 +206,21 @@ function connectHome(events: Emitter<GameEvents>): void {
     proud(
       id,
       LANDMARKS[id].name,
-      left ? `${left} more to find. There is a fire to rest at` : 'You found them all',
+      left
+        ? `It fell into ruin. You can repair it, and ${left} more are out there`
+        : 'The last ruin. Can you repair them all?',
     );
   });
+  events.on('repairBlow', ({ move }) => {
+    audio.play(move === 'mine' ? 'rock' : move === 'chop' ? 'chop' : 'fire');
+    haptic('light');
+  });
+  events.on('repairStep', ({ id, step, of }) => {
+    audio.play('build');
+    haptic('medium');
+    if (step < of) say(LANDMARKS[id].name, `Step ${step} of ${of} done`, { picture: id });
+  });
+  events.on('repaired', ({ id }) => proud(id, REPAIRS[id].title, REPAIRS[id].gift));
   events.on('dockBuilt', () => proud('dock', 'The dock is ready', 'Build a raft from 20 wood'));
   events.on('raftBuilt', () => proud('raft', 'Your own raft', 'Go on board, and steer with your thumb'));
   events.on('isletReached', ({ id, isNew }) => {
@@ -238,9 +252,10 @@ function connectHome(events: Emitter<GameEvents>): void {
     if (stage === ENERGY.steps)
       say('Worn out', 'You work at half speed until you sleep', { bad: true, picture: 'bed' });
   });
-  events.on('morning', ({ day, brought, washedUp, furnishings, tide }) => {
+  events.on('morning', ({ day, brought, washedUp, furnishings, tide, ore }) => {
     const news = [
       tide[0] && `The tide brought new rocks to ${ISLETS[tide[0]].name}.`,
+      ore && `The mine sent ${ore} pieces of ore.`,
       entries(brought).length > 0 && `Your helpers brought ${listOf(brought)}.`,
       washedUp && 'The river left something on its banks.',
       day > 1 && !furnishings && 'Furniture in your house makes your days longer.',

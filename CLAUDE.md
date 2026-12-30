@@ -33,6 +33,8 @@ uses about 45 to 65 calls and 100k to 130k triangles. The worst case, nine foes 
 
 - **A thing to build:** `core/data/building.ts`, then its model in `render/craft/pieces.ts`, then the pictures.
 - **A material:** `core/data/goods.ts`, then how it lies on the ground in `render/craft/goods.ts`, then the pictures.
+- **A landmark:** `core/data/regions.ts`, its repair and gift in `core/data/repairs.ts`, a quest with `found:` and `mend:`
+  deeds, and how it looks after every step in `render/craft/ruins.ts`.
 - **A view:** a class with `update()` and maybe `dispose()`, added to its world in `render/worlds.ts`. Listen with
   `stage.on`, animate with `stage.tween`. The stage cleans both up.
 - **A screen or world:** `app/screens.ts` and `screens/ScreenLayer.tsx`. Screens that share a `world` glide between
@@ -66,6 +68,7 @@ overshoots a little and settles fast.
 | Cooking keeps the player awake longer                 | There is no energy skill: it would grow by waiting. Meals a day are limited, so sleep stays part of the game.                                    |
 | The island is the same for everyone                   | It is made from one seed, so a save lists only what the player changed. Changing `layout.ts` moves trees in old saves and needs a migration.     |
 | Islets keep their shape and get new contents          | A mined out islet has new rocks after a night, from the same seed plus a round number. The land never has to be rebuilt, and ore never runs out. |
+| Ruins are KayKit models taken apart                   | KayKit has no broken versions of the landmarks. `loosePieces` splits a model, so a ruin costs no download.                                       |
 | No building on islets                                 | They are renewed, and everything the player builds must stay.                                                                                    |
 | The map is turned like the camera                     | Up on the map is up on the thumb stick.                                                                                                          |
 | The map is drawn from the living world                | What was felled, planted, mined and built shows at once, and nothing about the map is saved but the fog.                                         |

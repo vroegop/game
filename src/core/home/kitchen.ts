@@ -59,7 +59,8 @@ export class Kitchen {
   }
 
   get mealsLeft(): number {
-    return Math.max(0, mealsADay(this.level) - this.home.player.energy.meals);
+    const { repairs, player } = this.home;
+    return Math.max(0, mealsADay(this.level) + repairs.moreMeals - player.energy.meals);
   }
   canEat(meal: MealId): boolean {
     return this.mealsLeft > 0 && this.home.player.stock.count(meal) > 0;

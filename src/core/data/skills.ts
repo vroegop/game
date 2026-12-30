@@ -25,6 +25,8 @@ export const XP = {
   storage: 20,
   plant: 10,
   dock: 120,
+  repairStep: 30,
+  repair: 120,
   fish: 40,
   kill: 10,
   boss: 60,

@@ -1,4 +1,4 @@
-import { FIND_REACH, LANDMARK_IDS, type LandmarkId, type RegionId } from '../data';
+import { FIND_REACH, LANDMARK_IDS, QUEST_IDS, questInfo, type LandmarkId, type RegionId } from '../data';
 import { distance, type Vec2 } from '../math';
 import type { HomeSim } from './home';
 import { LANDMARK_SPOTS, regionAt } from './layout';
@@ -85,6 +85,16 @@ export class Explorer {
         this.version += 1;
       }
   }
+  /** Clears a round part of the map, wherever the player is. */
+  reveal({ x, z }: Vec2, radius: number): void {
+    for (let i = 0; i < this.seen.length; i++) {
+      const u = CHART.x + ((i % CHART_CELLS) + 0.5) * CHART_CELL;
+      const v = CHART.z + (Math.floor(i / CHART_CELLS) + 0.5) * CHART_CELL;
+      if (this.seen[i] || Math.hypot(u - x, v - z) > radius) continue;
+      this.seen[i] = 1;
+      this.version += 1;
+    }
+  }
   private find(at: Vec2): void {
     const id = LANDMARK_IDS.find((l) => distance(LANDMARK_SPOTS[l], at) < FIND_REACH);
     if (!id || this.found.includes(id)) return;
@@ -92,6 +102,11 @@ export class Explorer {
     const { player, events } = this.home;
     events.emit('landmarkFound', { id, found: this.found.length });
     player.reach('landmark', this.found.length);
+    player.reach(`found:${id}`);
+    // Whoever was looking for landmarks goes on with the one they found.
+    const { quests } = player;
+    const repair = QUEST_IDS.find((q) => questInfo(q).deed === `mend:${id}`);
+    if (repair && quests.pinned === 'landmarks') player.pin(repair);
   }
   /** Says where the player is after a few steps in another region. */
   private name(here: RegionId, dt: number): void {

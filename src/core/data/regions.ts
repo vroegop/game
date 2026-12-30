@@ -93,7 +93,7 @@ export type RegionId = keyof typeof REGIONS;
 export const REGION_IDS = Object.keys(REGIONS) as RegionId[];
 export const regionInfo = (id: RegionId): RegionInfo => REGIONS[id];
 
-/** Tall things that can only be found by walking there. Each has a fire to rest at. */
+/** Tall ruins that can only be found by walking there. Each has a fire to rest at. What repairs them is in repairs.ts. */
 export const LANDMARKS = {
   lighthouse: { name: 'The Old Lighthouse' },
   mill: { name: 'The Red Mill' },

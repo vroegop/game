@@ -41,8 +41,9 @@ export function QuestSheet({ leaving, onClose }: SheetProps) {
   });
   /** One step away: the quest before it is open. */
   function isNext(id: QuestId): boolean {
-    const { after } = questInfo(id);
-    return !quests.reached(id) && !!after && quests.reached(after);
+    const { after, needs } = questInfo(id);
+    // A ruin that was not found yet stays a surprise.
+    return !quests.reached(id) && !needs?.startsWith('found:') && !!after && quests.reached(after);
   }
 
   return (

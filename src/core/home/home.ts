@@ -13,6 +13,7 @@ import {
   GATE,
   HELPER,
   HELPER_NAMES,
+  LANDMARK_IDS,
   type DutyId,
   PICKUP,
   PICKUP_OWN,
@@ -37,6 +38,7 @@ import {
   type LooseId,
   type PieceId,
   type PieceKind,
+  type RepairMove,
   type Tier,
 } from '../data';
 import type { Emitter } from '../events';
@@ -68,13 +70,14 @@ import {
   WALKABLE,
 } from './island';
 import { Explorer, newExploration, type ExploreState } from './explore';
-import { FIRES, footprint } from './layout';
+import { clutterOf, FIRES, footprint } from './layout';
 import { stepLoose, type Loose } from './loose';
 import { Kitchen } from './kitchen';
 import { Night } from './night';
 import { Pieces, type Piece } from './pieces';
 import { Raft, RAFT_DECK } from './raft';
 import { atDockEnd, DOCK, dockHeight, inlandAt, isletAt, isOnDock, onDock } from './sea';
+import { Repairs, type RepairsState } from './repairs';
 import { settle } from './settle';
 import {
   isOwn,
@@ -102,6 +105,8 @@ export interface HomeState extends PlantsState {
   /** Fish left at each fishing spot. */
   fish: number[];
   map: ExploreState;
+  /** Landmarks that the player began to repair. */
+  repairs: RepairsState;
 }
 export const newHome = (): HomeState => ({
   felled: [],
@@ -117,6 +122,7 @@ export const newHome = (): HomeState => ({
   raft: false,
   fish: newFish(),
   map: newExploration(),
+  repairs: {},
 });
 
 /** Something large that takes its material bit by bit. */
@@ -146,7 +152,8 @@ export interface Offer {
     | 'store'
     | 'grow'
     | 'fell'
-    | 'clear';
+    | 'clear'
+    | 'repair';
   label: string;
   cost?: Goods;
   gems?: number;
@@ -165,6 +172,7 @@ const WAITS_AT: readonly Offer['id'][] = [
   'grow',
   'raft',
   'cast',
+  'repair',
 ];
 
 export interface AwayReport {
@@ -217,6 +225,7 @@ export class HomeSim {
   readonly fishing: Fishing;
   readonly kitchen: Kitchen;
   readonly explorer: Explorer;
+  readonly repairs: Repairs;
   /** What helpers brought in since the morning. */
   brought: Goods;
 
@@ -282,6 +291,7 @@ export class HomeSim {
       ...HOME_RIVER.deep,
       ...this.plants.scenery.flatMap(footprint),
     ]);
+    this.repairs = new Repairs(this, state.repairs);
     this.raft = new Raft(this, state.raft);
     this.builder = new Builder(this);
     this.guide = new Guide(this);
@@ -310,6 +320,7 @@ export class HomeSim {
       raft: this.raft.built,
       fish: this.fishing.save(),
       map: this.explorer.save(),
+      repairs: this.repairs.save(),
     };
   }
 
@@ -351,6 +362,7 @@ export class HomeSim {
     this.stepLoose(dt);
     this.stowInChest(dt);
     this.feedSites(dt);
+    if (this.controllable) this.repairs.step(dt);
     this.tendFurnaces(dt);
     for (const helper of this.helpers) helper.step(dt);
     this.updateOffer();
@@ -398,7 +410,7 @@ export class HomeSim {
       this.emptyFurnace(p);
     }
     for (const sapling of this.plants.saplings) {
-      sapling.left -= dt;
+      sapling.left -= dt * this.repairs.growth;
       this.growUp(sapling);
     }
     if (!this.helpersSleep) for (const helper of this.helpers) helper.pass(dt);
@@ -416,7 +428,7 @@ export class HomeSim {
       this.emptyFurnace(p);
     }
     for (const sapling of this.plants.saplings) {
-      sapling.left -= seconds;
+      sapling.left -= seconds * this.repairs.growth;
       if (this.growUp(sapling)) trees += 1;
     }
     const brought: Goods = {};
@@ -454,10 +466,12 @@ export class HomeSim {
   private survey() {
     const { plants, pieces, gate } = this;
     const { moving } = this.builder;
-    const key = `${plants.version},${pieces.version},${gate.open},${moving?.key ?? ''}`;
+    const key = `${plants.version},${pieces.version},${this.repairs.version},${gate.open},${moving?.key ?? ''}`;
     if (this.groundCache?.key === key) return this.groundCache;
     const built = new Near<Circle>();
     if (!gate.open) built.add({ x: gate.x, z: gate.z, r: 0.9 });
+    for (const id of LANDMARK_IDS)
+      if (!this.repairs.stepOf(id)) for (const circle of clutterOf(id)) built.add(circle);
     for (const p of pieces.list)
       if (pieceInfo(p.id).kind === 'thing' && p !== moving)
         built.add({ x: p.x, z: p.z, r: pieceRadius(p.id), soft: true });
@@ -514,6 +528,7 @@ export class HomeSim {
   private stopWork(): void {
     this.fishing.stop();
     this.kitchen.stop();
+    this.repairs.stop();
     this.still = 0;
     if (this.hero.busy) this.hero.stop();
     Object.assign(this.anchor, this.hero.position);
@@ -678,6 +693,11 @@ export class HomeSim {
     });
   }
 
+  /** Takes the right tool in the hand for a repair. */
+  holdFor(move: RepairMove): void {
+    if (move === 'hammer') this.holding = 'hammer';
+    else this.takeTool(move === 'mine' ? 'pick' : move === 'chop' ? 'axe' : null);
+  }
   private takeTool(tool: GearId | null): void {
     const { gear, stock } = this.player;
     this.holding = tool && gear[tool] ? tool : tool === 'axe' && stock.count('flint') ? 'flint' : null;
@@ -859,18 +879,28 @@ export class HomeSim {
   }
   /** One piece flies from the hero to a site. Returns whether it was the last. */
   private feed(site: Site, event: 'gateFed' | 'dockFed', every: number): boolean {
-    const { stock } = this.player;
-    const next = entries(site.left).find(([good, n]) => n > 0 && stock.count(good) > 0);
-    if (!next) return false;
-    const [good, n] = next;
+    if (!this.give(site.left, site, 1.2)) return false;
     this.cooldown.gate = every;
-    site.left[good] = n - 1;
-    stock.use(good);
-    this.toss(good, site, 1.2, 1.8);
     const part = delivered(site);
     this.timers.after(0.32, () => this.events.emit(event, { delivered: part }));
     site.open = part >= 1;
     return site.open;
+  }
+
+  /** One piece of what is needed flies from the hero to a place. Returns what it was. */
+  give(left: Goods, at: Vec2, y: number): GoodId | null {
+    const { stock } = this.player;
+    const next = entries(left).find(([good, n]) => n > 0 && stock.count(good) > 0);
+    if (!next) return null;
+    const [good, n] = next;
+    left[good] = n - 1;
+    stock.use(good);
+    this.toss(good, at, y, 1.8);
+    return good;
+  }
+  /** Something that happens a moment later. */
+  after(seconds: number, run: () => void): void {
+    this.timers.after(seconds, run);
   }
 
   // ---------- The sea ----------
@@ -1167,6 +1197,8 @@ export class HomeSim {
         ready: stock.has(ROD_COST),
         run: () => this.makeRod(),
       };
+    const repair = this.repairs.offer;
+    if (repair) return repair;
     if (kitchen.atFire && kitchen.hasFood) {
       const label = this.night.canRest ? 'Cook or rest' : 'Cook';
       return { id: 'cook', label, ready: true, run: () => this.events.emit('kitchenOpened', undefined) };

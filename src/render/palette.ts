@@ -114,7 +114,16 @@ export const palette = {
       highlands: '#b4b98c',
     },
   },
-  lighthouse: { wall: '#f6ecd9', stripe: '#d8553f', roof: '#a63d33', glass: '#ffe08a', rail: '#6d4a35' },
+  dark: '#2b2036',
+  thorns: ['#4a3350', '#5d3f55', '#c98ba0'],
+  lighthouse: {
+    wall: '#f6ecd9',
+    stripe: '#d8553f',
+    roof: '#a63d33',
+    glass: '#ffe08a',
+    unlit: '#8fa3b8',
+    rail: '#6d4a35',
+  },
   regions: {
     vale: { grass: ['#8fbe52', '#79a84a'], dry: '#bcc25c' },
     pines: { grass: ['#6fa552', '#5a9150'], dry: '#8fae55' },

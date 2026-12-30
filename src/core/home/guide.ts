@@ -2,6 +2,7 @@ import {
   entries,
   FLINT_PICK_COST,
   FORGE,
+  LANDMARK_IDS,
   PIECES,
   RAFT_COST,
   ROCKS,
@@ -149,6 +150,20 @@ export class Guide {
         const id = this.home.explorer.missing[0];
         return id ? { type: 'place', id, at: LANDMARK_SPOTS[id] } : null;
       }
+      case 'mendLighthouse':
+        return this.ruin('lighthouse');
+      case 'mendMill':
+        return this.ruin('mill');
+      case 'mendOak':
+        return this.ruin('oak');
+      case 'mendMine':
+        return this.ruin('mine');
+      case 'mendWreck':
+        return this.ruin('wreck');
+      case 'restored': {
+        const id = LANDMARK_IDS.find((l) => !this.home.repairs.isDone(l));
+        return id ? this.ruin(id) : null;
+      }
       case 'dock':
         return this.sourceOf(this.home.dock.left) ?? { type: 'dock', at: this.home.dock };
       case 'sail':
@@ -182,6 +197,12 @@ export class Guide {
     }
   }
 
+  /** What a ruin still needs, or the ruin itself when the player has all of it. */
+  private ruin(id: LandmarkId): Landmark {
+    const needed = this.sourceOf(this.home.repairs.needs(id));
+    return needed ?? { type: 'place', id, at: LANDMARK_SPOTS[id] };
+  }
+
   /** Where to find the first thing that is missing, or null when the player has it all. */
   private sourceOf(cost: Goods): Landmark | null {
     const { stock } = this.home.player;
@@ -190,6 +211,7 @@ export class Guide {
       const lying = this.lying(good);
       if (lying) return lying;
       if (good === 'wood') return this.tree();
+      if (good === 'fish') return this.fish();
       if (good === 'bar' || good === 'ironbar') return this.smelting(good);
       return isRock(good) ? this.rock(good) : null;
     }

@@ -124,7 +124,7 @@ export class Raft {
     }
     // A raft slows down while it turns.
     const ahead = amount ? Math.max(0.25, Math.cos(angleDelta(body.heading, input.heading))) : 0;
-    this.speed = damp(this.speed, RAFT.speed * amount * ahead, amount ? 1.8 : 1.3, dt);
+    this.speed = damp(this.speed, RAFT.speed * home.repairs.sail * amount * ahead, amount ? 1.8 : 1.3, dt);
     const length = this.speed * dt;
     let moved = false;
     for (const side of [0, 0.5, -0.5, 1, -1]) {

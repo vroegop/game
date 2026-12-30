@@ -49,6 +49,7 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
     const { left, top } = onChart(p, view);
     return { left: `${left * 100}%`, top: `${top * 100}%` };
   };
+  const { repairs } = home;
   const { hero, helpers, guide, pieces, raft, plants } = home;
   const bed = pieces.bedOf(PLAYER);
   const { pinned } = player.quests;
@@ -96,10 +97,15 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
           return (
             <span
               key={id}
-              className={`map__sign ${isFound ? '' : 'map__sign--unknown'} ${next ? 'map__sign--goal' : ''}`}
+              className={`map__sign ${isFound ? '' : 'map__sign--unknown'} ${isFound && !repairs.isDone(id) ? 'map__sign--ruin' : ''} ${next ? 'map__sign--goal' : ''}`}
               style={at(LANDMARK_SPOTS[id])}
             >
               {isFound ? <Picture id={id} label={LANDMARKS[id].name} /> : <b>?</b>}
+              {isFound && !repairs.isDone(id) && (
+                <i className="map__broken">
+                  <Picture id="hammer" label="To be repaired" />
+                </i>
+              )}
             </span>
           );
         })}
@@ -124,7 +130,9 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
       <p className="note map__note">
         {found.length < LANDMARK_IDS.length
           ? `${found.length} of ${LANDMARK_IDS.length} landmarks found. Walk to see more.`
-          : 'You found every landmark on this island.'}
+          : repairs.done < LANDMARK_IDS.length
+            ? `${repairs.done} of ${LANDMARK_IDS.length} landmarks repaired. A hammer marks a ruin.`
+            : 'You brought every landmark back to life.'}
       </p>
     </Sheet>
   );
