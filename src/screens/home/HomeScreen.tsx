@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { controls } from '../../app/controls';
 import { useLive } from '../../app/live';
 import { useGame } from '../../app/store';
-import { total } from '../../core/data';
+import { TAP_HEIGHT, total } from '../../core/data';
 import { useGestures } from '../../platform/useGestures';
 import type { Zoom } from '../../platform/useStick';
 import { useLinger } from '../../ui/hooks';
@@ -16,6 +16,7 @@ import { MapButton } from './MapButton';
 import { Quest } from './Quest';
 import { Sun } from './Sun';
 import { Signs } from './Signs';
+import { WorkSwitch } from './WorkSwitch';
 import { ZoomButton } from './ZoomButton';
 
 const zoom: Zoom = {
@@ -24,6 +25,12 @@ const zoom: Zoom = {
     if (overview !== useGame.getState().overview) useGame.setState({ overview });
   },
 };
+
+/** A tap on a tree or rock works on it. */
+function tapWorld(x: number, y: number): void {
+  const { ground } = controls;
+  if (ground) useGame.getState().game.home.tapAt(ground.under(x, y), ground.under(x, y, TAP_HEIGHT));
+}
 
 /** The camera first swoops down to the hero. */
 const WELCOME_MS = 900;
@@ -37,13 +44,14 @@ export function HomeScreen() {
   useWelcome();
   return (
     <>
-      <StickZone enabled={!busy} zoom={zoom} />
+      <StickZone enabled={!busy} zoom={zoom} onTap={tapWorld} />
       {building && <GhostZone />}
       <Signs hidden={busy} />
       <div className={`home ${busy ? 'home--away' : ''}`} inert={busy}>
         <Quest />
         <Sun />
         <MapButton />
+        <WorkSwitch />
         <HelpersButton />
         <Bag />
         <Feed low={hasGems} />

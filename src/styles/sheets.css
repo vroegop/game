@@ -336,6 +336,24 @@
 .ware .cost {
   font-size: 17px;
 }
+.ware--chosen {
+  box-shadow: inset 0 0 0 3px var(--mint-dark);
+}
+.ware__now {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--mint-dark);
+}
+.forge--metals {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.forge--metals .btn {
+  padding: 0 6px;
+}
+.furnace__rush {
+  margin-top: 14px;
+}
 .ware__best {
   display: flex;
   align-items: center;

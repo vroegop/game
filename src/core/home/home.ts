@@ -35,7 +35,11 @@ import {
   ROCKS,
   SEED_FALL,
   SETTLE,
+  TAP_REACH,
+  TAP_ROCK,
+  TAP_SLACK,
   SMELT,
+  ORE_IDS,
   total,
   TOOL_POWER,
   TREE,
@@ -43,6 +47,7 @@ import {
   XP,
   type GearId,
   type GoodId,
+  type OreId,
   type HelperId,
   type IsleId,
   type Goods,
@@ -57,10 +62,18 @@ import {
 } from '../data';
 import type { Emitter } from '../events';
 import type { GameEvents, HintId } from '../gameEvents';
-import { distance, headingTo, type Vec2 } from '../math';
+import { distance, distanceToLine, headingTo, lerp, type Vec2 } from '../math';
 import type { Player } from '../player';
 import type { Rng } from '../rng';
-import { feedFurnace, furnaceTime, gemsFor, newFurnace, runFurnace } from '../rules/furnace';
+import {
+  chooseOre,
+  feedFurnace,
+  furnaceTime,
+  gemsFor,
+  mustChoose,
+  newFurnace,
+  runFurnace,
+} from '../rules/furnace';
 import { blockWalls, inRoom, snap, type Room, type Spot } from '../rules/grid';
 import { Near } from '../rules/near';
 import { helpersWant } from '../rules/helpers';
@@ -131,6 +144,8 @@ export interface HomeState extends PlantsState {
   map: ExploreState;
   /** Landmarks that the player began to repair. */
   repairs: RepairsState;
+  /** Whether the hero starts on trees and rocks by themselves. */
+  autoWork: boolean;
   /** From before campfires: what stands far from one gets what it needs, once. */
   needsCamps?: boolean | undefined;
 }
@@ -152,6 +167,7 @@ export const newHome = (): HomeState => ({
   fish: newFish(),
   map: newExploration(),
   repairs: {},
+  autoWork: true,
 });
 
 /** Something large that takes its material bit by bit. */
@@ -180,9 +196,11 @@ export interface Offer {
     | 'enter'
     | 'rush'
     | 'forge'
+    | 'smelt'
     | 'store'
     | 'grow'
     | 'fell'
+    | 'work'
     | 'clear'
     | 'repair';
   label: string;
@@ -203,6 +221,7 @@ const WAITS_AT: readonly Offer['id'][] = [
   'enter',
   'rush',
   'forge',
+  'smelt',
   'grow',
   'boat',
   'cast',
@@ -285,7 +304,9 @@ export class HomeSim {
   playing = false;
   /** An open sheet pauses the hero, not the world. */
   sheetOpen = false;
-  /** What the hero works on or walks to. */
+  /** Whether the hero starts on trees and rocks by themselves. Without it they wait for a tap or the button. */
+  autoWork: boolean;
+  /** What the hero works on or walks to, or what the button would start on. */
   target: Target | null = null;
   offer: Offer | null = null;
   /** 0 to 1. For dust, the bouncing backpack, and picking up. */
@@ -317,7 +338,7 @@ export class HomeSim {
   /** Seconds spent walking to a target. After a few, the hero gives up on it. */
   private walkingTo = 0;
   private readonly unreachable = new Set<Target>();
-  /** What the player asked for with the button: an own tree, or something there is no room for. */
+  /** What the player asked for with a tap or the button. */
   private asked: Target | null = null;
   /** What the hero leaves standing, because its goods have no room. */
   private spared: Target | null = null;
@@ -355,6 +376,7 @@ export class HomeSim {
     this.repairs = new Repairs(this, state.repairs);
     this.boat = new Boat(this, state.boat);
     this.left = state.hero;
+    this.autoWork = state.autoWork;
     this.builder = new Builder(this);
     this.guide = new Guide(this);
     this.night = new Night(this);
@@ -394,6 +416,7 @@ export class HomeSim {
       fish: this.fishing.save(),
       map: this.explorer.save(),
       repairs: this.repairs.save(),
+      autoWork: this.autoWork,
     };
   }
 
@@ -646,6 +669,7 @@ export class HomeSim {
     const { hero } = this;
     this.still += dt;
     if (this.target && !this.plants.has(this.target)) this.target = null;
+    if (this.asked && !this.plants.has(this.asked)) this.asked = null;
     if (hero.busy || this.still < SETTLE || this.sheetOpen) return;
     this.spared = null;
     if (this.fishing.phase) {
@@ -653,12 +677,13 @@ export class HomeSim {
       return;
     }
     const waits = this.offer && WAITS_AT.includes(this.offer.id);
-    if (waits || distance(this.gate, hero.position) < 3.6) {
+    if (!this.asked && (waits || distance(this.gate, hero.position) < 3.6)) {
       this.target = null;
       return;
     }
-    this.target = this.findTarget();
-    const beyond = (!this.offer || this.offer.id === 'eat') && this.still > 0.7 ? this.beyondTools() : null;
+    this.target = this.asked ?? this.findTarget();
+    const quiet = this.autoWork && !this.asked && (!this.offer || this.offer.id === 'eat');
+    const beyond = quiet && this.still > 0.7 ? this.beyondTools() : null;
     if (beyond && (!this.target || this.gap(beyond) < this.gap(this.target))) {
       this.target = null;
       this.explain(beyond);
@@ -667,7 +692,7 @@ export class HomeSim {
     const { target } = this;
     this.spared = target ? null : this.findTarget(true);
     if (this.spared) return this.refuse(goodsOf(this.spared));
-    if (!target) return;
+    if (!target || (!this.autoWork && !this.asked)) return;
     if (this.gap(target) < WORK_DISTANCE + 0.12) {
       this.walkingTo = 0;
       this.strike(target);
@@ -677,6 +702,7 @@ export class HomeSim {
     this.walkingTo += dt;
     if (this.walkingTo > 2.6) {
       this.unreachable.add(target);
+      this.asked = null;
       this.walkingTo = 0;
       return;
     }
@@ -689,10 +715,10 @@ export class HomeSim {
   private gap(plant: Plant): number {
     return distance(plant, this.hero.position) - plant.r;
   }
-  private canWorkOn(plant: Plant): plant is Target {
+  private canWorkOn(plant: Plant, asked = plant === this.asked): plant is Target {
     const { gear } = this.player;
     if (plant.type === 'tree')
-      return this.canFell && gear.axe >= timberOf(plant.kind).tier && (!isOwn(plant) || plant === this.asked);
+      return this.canFell && gear.axe >= timberOf(plant.kind).tier && (!isOwn(plant) || asked);
     return plant.type === 'rock' && gear.pick >= ROCKS[plant.kind].tier;
   }
   /** With an axe, or with the first flint in the hand. */
@@ -1370,7 +1396,8 @@ export class HomeSim {
     const { stock } = this.player;
     this.cooldown.furnace -= dt;
     this.hungryFurnace = null;
-    if (!this.playing || this.builder.active) return;
+    // It waits while the player chooses a metal.
+    if (!this.playing || this.builder.active || this.sheetOpen) return;
     for (const p of this.pieces.furnaces) {
       const { furnace } = p;
       if (distance(p, this.hero.position) >= 2.9) continue;
@@ -1387,6 +1414,39 @@ export class HomeSim {
       }
       if (!furnace.queue.length && !furnace.out.length) this.hungryFurnace = p;
     }
+  }
+  /** Metals that the player has seen. The furnace offers a choice from the second one on. */
+  get knownOres(): OreId[] {
+    const { stock, quests } = this.player;
+    return ORE_IDS.filter(
+      (ore) => ore === 'ore' || quests.did(ore) || stock.count(ore) || stock.count(SMELT[ore].gives),
+    );
+  }
+  /** The furnace that the hero stands at. */
+  get nearFurnace(): Piece | null {
+    return this.pieces.nearest('furnace', this.hero.position);
+  }
+  /** What the furnace here makes from now on. Ore that waits for something else comes back. */
+  smelt(ore: OreId): void {
+    const p = this.nearFurnace;
+    if (!p?.furnace) return;
+    for (const old of chooseOre(p.furnace, ore))
+      for (const [good, n] of entries(SMELT[old].needs))
+        for (let i = 0; i < n; i++) if (!this.player.stock.receive(good)) this.lay(good, p, 0.8);
+    this.events.emit('changed', undefined);
+  }
+  /** Gems that finish everything in the furnace here, or 0 when there is nothing to finish. */
+  get rushPrice(): number {
+    const furnace = this.nearFurnace?.furnace;
+    return furnace ? gemsFor(furnaceTime(furnace)) : 0;
+  }
+  rushFurnace(): void {
+    const p = this.nearFurnace;
+    const gems = this.rushPrice;
+    if (!p?.furnace || !gems || !this.player.stock.payGems(gems)) return;
+    this.events.emit('gemsSpent', { at: p, n: gems });
+    this.player.barsMade(runFurnace(p.furnace, Infinity));
+    this.emptyFurnace(p);
   }
   private emptyFurnace(p: Piece): void {
     const out = p.furnace?.out ?? [];
@@ -1467,6 +1527,10 @@ export class HomeSim {
       const offer = 'type' in place ? this.offerAtPlant(place) : this.offerAtPiece(place);
       if (offer) return offer;
     }
+    if (!this.autoWork && this.target && !this.asked && !hero.busy) {
+      const label = this.target.type === 'tree' ? 'Chop' : 'Mine';
+      return { id: 'work', label, ready: true, run: () => this.target && this.askFor(this.target) };
+    }
     if (!this.spared) return this.offerMeal() ?? rod;
     const { spared } = this;
     const label = spared.type === 'tree' ? 'Fell anyway' : 'Break anyway';
@@ -1514,6 +1578,39 @@ export class HomeSim {
     hero.perform('cheer', { speed: 1.4 });
     events.emit('rodMade', undefined);
   }
+  /** Switches the work that starts by itself. What the hero is busy with stops at once. */
+  setAutoWork(on: boolean): void {
+    this.autoWork = on;
+    if (!on && this.target && this.still >= 0 && !this.fishing.phase) this.stopWork();
+    this.events.emit('autoWorkSet', { on });
+  }
+  /**
+   * The player tapped the world. `foot` is the ground under the finger, and `top` the place under it at the
+   * height of a tree, because people tap the leaves and not the stem.
+   */
+  tapAt(foot: Vec2, top: Vec2): void {
+    if (!this.controllable || this.boat.aboard || this.boat.hopping || this.fishing.phase || this.still < 0)
+      return;
+    const plant = this.plantUnder(foot, top);
+    if (!plant || plant === this.asked) return;
+    this.stopWork();
+    if (this.canWorkOn(plant, true)) this.askFor(plant);
+    else this.explain(plant);
+  }
+  private plantUnder(foot: Vec2, top: Vec2): Target | null {
+    let best: Target | null = null;
+    let nearest = TAP_SLACK;
+    for (const plant of this.plants.near.around(this.hero.position, TAP_REACH)) {
+      if (plant.type === 'sapling' || HOME_RIVER.between(this.hero.position, plant)) continue;
+      const height = plant.type === 'tree' ? 1 : TAP_ROCK;
+      const end = { x: lerp(foot.x, top.x, height), z: lerp(foot.z, top.z, height) };
+      const off = distanceToLine(plant, foot, end) - plant.r;
+      if (off >= nearest) continue;
+      nearest = off;
+      best = plant;
+    }
+    return best;
+  }
   /** Works on something that is left alone otherwise. */
   private askFor(target: Target): void {
     this.asked = target;
@@ -1525,16 +1622,13 @@ export class HomeSim {
   private offerAtPiece(p: Piece): Offer | null {
     const { stock } = this.player;
     if (p.furnace) {
-      const { furnace } = p;
-      const gems = gemsFor(furnaceTime(furnace));
+      if (this.knownOres.length > 1) {
+        const label = mustChoose(p.furnace, stock) ? 'Choose a metal' : 'Change metal';
+        return { id: 'smelt', label, ready: true, run: () => this.events.emit('furnaceOpened', undefined) };
+      }
+      const gems = this.rushPrice;
       if (!gems || stock.gems < gems) return null;
-      const run = () => {
-        stock.payGems(gems);
-        this.events.emit('gemsSpent', { at: p, n: gems });
-        this.player.barsMade(runFurnace(furnace, Infinity));
-        this.emptyFurnace(p);
-      };
-      return { id: 'rush', label: 'Finish now', gems, ready: true, run };
+      return { id: 'rush', label: 'Finish now', gems, ready: true, run: () => this.rushFurnace() };
     }
     if (p.id === 'anvil') {
       const run = () => this.events.emit('anvilOpened', undefined);

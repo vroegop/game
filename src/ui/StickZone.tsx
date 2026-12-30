@@ -7,11 +7,13 @@ interface Props {
   half?: boolean;
   /** Must stay the same object, or the stick lets go. */
   zoom?: Zoom;
+  /** Must stay the same function too. */
+  onTap?: (x: number, y: number) => void;
 }
-export function StickZone({ enabled, half = false, zoom }: Props) {
+export function StickZone({ enabled, half = false, zoom, onTap }: Props) {
   const zone = useRef<HTMLDivElement>(null);
   const stick = useRef<HTMLDivElement>(null);
-  useStick(zone, stick, enabled, zoom);
+  useStick(zone, stick, enabled, zoom, onTap);
   return (
     <>
       <div ref={zone} className={`zone ${half ? 'zone--left' : ''}`} hidden={!enabled} data-testid="stick" />

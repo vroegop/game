@@ -405,3 +405,40 @@ test('shows what swims here, catches it with a perfect pull, and writes it in th
   await expect(page.getByText('You caught 1 of 10 kinds')).toBeVisible();
   await expect(page.getByText(/^Biggest \d+ cm, 1 caught$/)).toBeVisible();
 });
+
+test('leaves trees alone with automatic work off, and chops with the button', async ({ page }) => {
+  await start(page, ({ player, home }) => {
+    player.gear = { axe: 2, pick: 2, sword: 0, armor: 0 };
+    player.quests.done = ['flint', 'tree', 'pick', 'stone', 'chest', 'room', 'bed', 'sleep'];
+    home.autoWork = true;
+  });
+  const auto = page.getByRole('switch', { name: 'Automatic work' });
+  await expect(auto).toHaveAttribute('aria-checked', 'true');
+  await auto.tap();
+  await expect(auto).toHaveAttribute('aria-checked', 'false');
+  await expect(page.getByText('Automatic work off')).toBeVisible();
+
+  // Beside the nearest tree, where the hero would start by themselves otherwise.
+  const count = () => ask(page, (g) => g.home.plants.trees.length);
+  await ask(page, (g) => {
+    const { hero, plants } = g.home;
+    const far = (p: { x: number; z: number }) => Math.hypot(p.x - hero.position.x, p.z - hero.position.z);
+    const [tree] = plants.trees.filter((t) => !t.outer).sort((a, b) => far(a) - far(b));
+    hero.place({ x: tree!.x + 1.2, z: tree!.z + 1.2 });
+    g.home.input.amount = 0;
+  });
+  await drag(page, [180, 560], [178, 551], { holdMs: 100 });
+  const before = await count();
+  await page.waitForTimeout(2500);
+  expect(await count()).toBe(before);
+  const chop = page.getByRole('button', { name: 'Chop', exact: true });
+  await expect(chop).toBeVisible();
+  await chop.tap({ force: true });
+  await expect.poll(count, { timeout: 30_000 }).toBeLessThan(before);
+
+  await page.waitForTimeout(6000);
+  await page.reload();
+  await loaded(page);
+  await page.getByRole('button', { name: 'Continue' }).tap();
+  await expect(auto).toHaveAttribute('aria-checked', 'false');
+});

@@ -35,7 +35,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 20;
+export const SAVE_VERSION = 21;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -100,7 +100,14 @@ const home = z.object({
       z: place,
       turn: count,
       owner: z.optional(count),
-      furnace: z.optional(z.object({ queue: z.array(z.enum(ORE_IDS)), left: amount, out: z.array(good) })),
+      furnace: z.optional(
+        z.object({
+          queue: z.array(z.enum(ORE_IDS)),
+          left: amount,
+          out: z.array(good),
+          makes: z.optional(z.enum(ORE_IDS)),
+        }),
+      ),
     }),
   ),
   plan: z.nullable(z.object({ x: place, z: place, turn: count })),
@@ -114,6 +121,7 @@ const home = z.object({
     found: z.array(z.enum(LANDMARK_IDS as [LandmarkId, ...LandmarkId[]])),
     regions: z.array(z.enum(REGION_IDS as [RegionId, ...RegionId[]])),
   }),
+  autoWork: z.boolean(),
   needsCamps: z.optional(z.boolean()),
   repairs: z.partialRecord(
     z.enum(LANDMARK_IDS as [LandmarkId, ...LandmarkId[]]),
@@ -211,6 +219,11 @@ export const migrations: Migrations = {
   }),
   19: forGames((save) => {
     fishBook(save as unknown as SaveV19);
+    return save;
+  }),
+  // Version 21 also remembers what a furnace makes. Nothing was chosen before.
+  20: forGames((save) => {
+    Object.assign(save.home, { autoWork: true });
     return save;
   }),
 };

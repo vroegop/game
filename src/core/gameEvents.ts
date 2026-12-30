@@ -77,6 +77,8 @@ export interface GameEvents {
   forgeBlow: { at: Vec2 };
   forged: { gear: GearId; tier: Tier };
   anvilOpened: undefined;
+  furnaceOpened: undefined;
+  autoWorkSet: { on: boolean };
   furnaceFed: { furnace: Piece; ore: OreId };
   barsDone: { furnace: Piece };
   barStored: { furnace: Piece; bar: GoodId };
