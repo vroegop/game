@@ -74,7 +74,7 @@ export function tool(models: Models, id: ToolId, tier: Tier = 1): Group {
     case 'flint':
       return sharpFlint(models);
     case 'rod':
-      return models.make('rod');
+      return METALS[tier] ? tint(models.make('rod'), METALS[tier]) : models.make('rod');
     case 'shovel':
       return models.make('shovel', 1.1);
     case 'hammer':

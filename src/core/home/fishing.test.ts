@@ -1,16 +1,52 @@
 import { describe, expect, it } from 'vitest';
-import { FISH_IDS, fishInfo, FISHING, LANDMARK_IDS, QUEST_IDS, RARITIES, SEA_LEVEL } from '../data';
+import {
+  FISH_IDS,
+  FISH_POT,
+  FISHING_LEVELS,
+  fishInfo,
+  FISHING,
+  type FishId,
+  isLegend,
+  PIECES,
+  LANDMARK_IDS,
+  QUEST_IDS,
+  RARITIES,
+  SEA_LEVEL,
+} from '../data';
 import { Emitter } from '../events';
 import { Game, newGame, type GameState } from '../game';
 import type { GameEvents } from '../gameEvents';
 import { distance } from '../math';
 import { Rng } from '../rng';
-import { challengeOf, chancesOf, gemsFished, pickFish, richness, sizeOf } from '../rules/fishing';
+import {
+  challengeOf,
+  chancesOf,
+  gemsFished,
+  pickFish,
+  pullsOf,
+  richness,
+  sizeOf,
+  type Waters,
+} from '../rules/fishing';
 import { levelOf } from '../rules/skills';
 import { HOME_RIVER } from './island';
 import { LANDMARK_SPOTS } from './layout';
 
 const DT = 1 / 60;
+const RIVER: Waters = {
+  kind: 'river',
+  rich: 0,
+  isle: 'home',
+  night: false,
+  storm: false,
+  level: 1,
+  bait: null,
+  gone: [],
+};
+const SEA: Waters = { ...RIVER, kind: 'sea', level: SEA_LEVEL };
+const ids = (waters: Waters) => chancesOf(waters).map((f) => f.id);
+const chance = (waters: Waters, id: FishId) => chancesOf(waters).find((f) => f.id === id)?.chance ?? 0;
+
 function start(change: (state: GameState) => void = () => undefined, seed = 1) {
   const state = newGame();
   Object.assign(state.player.gear, { axe: 1, pick: 1 });
@@ -40,7 +76,7 @@ function start(change: (state: GameState) => void = () => undefined, seed = 1) {
   return { game, home, player, events, run, toWater, fish, strings };
 }
 const withRod = (s: GameState) => {
-  s.player.rod = true;
+  s.player.rod = 1;
   s.player.quests.done.push('string');
 };
 
@@ -68,7 +104,7 @@ describe('the rod', () => {
     toWater();
     expect(home.offer).toMatchObject({ id: 'rod', ready: true });
     home.accept();
-    expect(player.rod).toBe(true);
+    expect(player.rod).toBe(1);
     expect([player.stock.count('wood'), player.stock.count('string')]).toEqual([0, 0]);
     run(4);
     expect(strings()).toHaveLength(0);
@@ -88,7 +124,7 @@ describe('fishing', () => {
     toWater();
     const { offer } = home;
     expect(offer).toMatchObject({ id: 'cast', label: 'Cast', ready: true });
-    expect(offer!.fishes!.map((f) => f.id)).toEqual(['perch', 'bream', 'trout', 'pike']);
+    expect(offer!.fishes!.map((f) => f.id)).toEqual(['perch', 'bream', 'trout', 'carp', 'pike']);
 
     const firsts = new Set<string>();
     for (let seed = 1; seed <= 40; seed++) {
@@ -229,7 +265,7 @@ describe('the water', () => {
 
   it('has better fish and more gems far from home', () => {
     const rare = (rich: number) =>
-      share((rng) => ['rare', 'legendary'].includes(fishInfo(pickFish('sea', rich, rng)).rarity));
+      share((rng) => ['rare', 'legendary'].includes(fishInfo(pickFish({ ...SEA, rich }, rng)).rarity));
     expect(rare(0)).toBeLessThan(0.03);
     expect(rare(0.5)).toBeGreaterThan(rare(0) * 4);
     expect(rare(1)).toBeGreaterThan(0.4);
@@ -239,15 +275,15 @@ describe('the water', () => {
     expect(gems(1, 1)).toBeCloseTo(0.06, 2);
   });
   it('gives every fish the chance that the button shows, and rarer fish less close to home', () => {
-    for (const water of ['river', 'sea'] as const)
+    for (const water of [RIVER, SEA])
       for (const rich of [0, 0.3, 1]) {
-        const chances = chancesOf(water, rich);
+        const chances = chancesOf({ ...water, rich });
         expect(chances.reduce((sum, f) => sum + f.chance, 0)).toBeCloseTo(1);
-        for (const { id, chance } of chances)
-          expect(share((rng) => pickFish(water, rich, rng) === id)).toBeCloseTo(chance, 1);
+        for (const { id, chance: part } of chances)
+          expect(share((rng) => pickFish({ ...water, rich }, rng) === id)).toBeCloseTo(part, 1);
       }
-    expect(chancesOf('river', 0).map((f) => Math.round(f.chance * 100))).toEqual([40, 40, 18, 2]);
-    expect(chancesOf('sea', 0.3).at(-1)!.id).toBe('moonfish');
+    expect(chancesOf(RIVER).map((f) => Math.round(f.chance * 100))).toEqual([40, 40, 9, 9, 2]);
+    expect(ids({ ...SEA, rich: 0.3 }).at(-1)).toBe('moonfish');
   });
   it('is the same around the first camp, and better with every step from there', () => {
     expect(richness(5)).toBe(0);
@@ -257,14 +293,14 @@ describe('the water', () => {
   });
 
   it('makes rare fish slower and harder, until the player is good enough', () => {
-    const first = challengeOf('perch', 0, 1);
+    const first = challengeOf('perch', { rich: 0, level: 1 });
     expect(first).toEqual({ ring: FISHING.ring, window: FISHING.window });
-    expect(challengeOf('perch', 0, 5).window).toBeGreaterThan(first.window);
-    const hard = challengeOf('moonfish', 1, 1);
+    expect(challengeOf('perch', { rich: 0, level: 5 }).window).toBeGreaterThan(first.window);
+    const hard = challengeOf('moonfish', { rich: 1, level: 1 });
     expect(hard.ring).toBeGreaterThan(first.ring * 1.5);
     expect(hard.window).toBe(FISHING.least);
-    expect(challengeOf('moonfish', 1, 21).window).toBeCloseTo(FISHING.window);
-    expect(challengeOf('moonfish', 1, SEA_LEVEL).window).toBeLessThan(FISHING.window / 2);
+    expect(challengeOf('moonfish', { rich: 1, level: 21 }).window).toBeCloseTo(FISHING.window);
+    expect(challengeOf('moonfish', { rich: 1, level: SEA_LEVEL }).window).toBeLessThan(FISHING.window / 2);
   });
 
   it('has fish of every size that the book promises', () => {
@@ -277,6 +313,136 @@ describe('the water', () => {
         expect(size).toBeLessThanOrEqual(most);
       }
     }
+  });
+});
+
+describe('what decides the fish', () => {
+  it('likes its own bait, and only that brings a legend', () => {
+    expect(chance({ ...RIVER, bait: 'worm' }, 'trout')).toBeGreaterThan(chance(RIVER, 'trout') * 2);
+    expect(chance({ ...RIVER, bait: 'minnow' }, 'pike')).toBeGreaterThan(chance(RIVER, 'pike') * 3);
+    const right: Waters = { ...RIVER, level: FISHING_LEVELS.legends, night: true, bait: 'worm' };
+    expect(ids(right)).toContain('mossback');
+    for (const wrong of [
+      { level: FISHING_LEVELS.legends - 1 },
+      { night: false },
+      { bait: null },
+      { gone: ['mossback'] as const },
+    ])
+      expect(ids({ ...right, ...wrong })).not.toContain('mossback');
+  });
+  it('has night fish, storm fish and fish of one island, from the level that opens them', () => {
+    const night: Waters = { ...RIVER, level: FISHING_LEVELS.night, night: true };
+    expect(ids(night)).toEqual(expect.arrayContaining(['eel', 'catfish']));
+    expect(ids({ ...night, level: FISHING_LEVELS.night - 1 })).not.toContain('eel');
+    expect(ids({ ...night, night: false, storm: true })).toContain('salmon');
+    expect(ids({ ...SEA, isle: 'frost' })).toContain('icecod');
+    expect(ids(SEA)).not.toContain('icecod');
+    expect(ids({ ...SEA, kind: 'deep' })).toEqual(expect.arrayContaining(['herring', 'halibut']));
+  });
+  it('can bring every fish there is', () => {
+    const all = new Set<string>();
+    for (const kind of ['river', 'sea', 'deep'] as const)
+      for (const isle of ['home', 'golden', 'frost', 'blossom'] as const)
+        for (const bait of ['worm', 'minnow', 'glowcap'] as const)
+          for (const id of ids({ kind, isle, bait, rich: 1, night: true, storm: true, level: 50, gone: [] }))
+            all.add(id);
+    expect([...all].sort()).toEqual([...FISH_IDS].sort());
+  });
+  it('uses up a bait with every fish that bites, and a bait that is gone is off the hook', () => {
+    const { home, player, run, toWater, fish } = start((s) => {
+      withRod(s);
+      s.player.stock.pack = { worm: 1 };
+    });
+    toWater();
+    const before = home.offer!.fishes!;
+    home.fishing.putOn('worm');
+    run(0.1);
+    expect(home.offer!.fishes).not.toEqual(before);
+    for (let t = 0; t < 40 && !player.stock.count('fish') && !player.stock.gems; t++) run(1, fish);
+    expect(player.stock.count('worm')).toBe(0);
+    expect(home.fishing.bait).toBeNull();
+  });
+});
+
+describe('a big fish', () => {
+  /** A pike on the hook, which takes two pulls. */
+  const hook = (rod: 1 | 3 = 1) => {
+    const world = start((s) => {
+      withRod(s);
+      s.player.rod = rod;
+    });
+    const { home, run, toWater } = world;
+    toWater();
+    home.accept();
+    run(1.5);
+    home.fishing.fish = 'pike';
+    const { ring, window } = challengeOf('pike', { rich: 0, level: 1 }, rod);
+    Object.assign(home.fishing, { ring, window, left: ring });
+    const pull = () => {
+      run(12, () => home.fishing.perfect && home.fishing.phase === 'ring' && !done() && home.accept());
+    };
+    const before = home.fishing.pulled;
+    const done = () => home.fishing.pulled > before;
+    pull();
+    expect(home.fishing.pulled).toBe(1);
+    return world;
+  };
+  it('takes more pulls, each quicker, and then it is caught', () => {
+    const { home, player, run, events } = hook();
+    const caught: string[] = [];
+    events.on('fishCaught', (e) => caught.push(e.fish));
+    const first = challengeOf('pike', { rich: 0, level: 1 });
+    expect(home.fishing.ring).toBeLessThan(first.ring);
+    run(0.1);
+    home.rng.next = () => 0.5;
+    if (home.fishing.phase !== 'ring') run(0.8);
+    run(8, () => home.fishing.perfect && home.accept());
+    expect(caught[0]).toBe('pike');
+    expect(player.fish.pike?.n).toBe(1);
+  });
+  it('slips once, and is gone after the second miss. A better rod holds it once more', () => {
+    for (const [rod, chances] of [
+      [1, 1],
+      [3, 2],
+    ] as const) {
+      const { home, events, run } = hook(rod);
+      const ends: (string | null)[] = [];
+      events.on('fishGone', ({ fight }) => ends.push(fight));
+      for (let i = 0; i < 60 && !ends.includes('lost'); i++) run(0.5);
+      expect(ends).toEqual([...Array<string>(chances).fill('slips'), 'lost']);
+      expect(home.fishing.pulled).toBe(0);
+    }
+  });
+  it('gives up sooner with an iron rod, and legends fight longest', () => {
+    expect([pullsOf('perch', 1), pullsOf('pike', 4), pullsOf('mossback', 1), pullsOf('mossback', 4)]).toEqual(
+      [1, 2, 4, 3],
+    );
+    for (const id of FISH_IDS.filter(isLegend))
+      expect(challengeOf(id, { rich: 1, level: 30 }).window).toBeLessThan(0.4);
+  });
+});
+
+describe('the fish pot', () => {
+  it('fills while the player is away, and is emptied by hand', () => {
+    const { home, player, run, toWater } = start(withRod);
+    const spot = toWater();
+    const { position } = home.hero;
+    home.pieces.add({
+      id: 'fishpot',
+      key: 't',
+      x: position.x,
+      z: position.z,
+      turn: 0,
+      pot: { fish: 0, left: 5 },
+    });
+    home.away(FISH_POT.every * 20);
+    expect(home.pieces.pots[0]!.pot.fish).toBe(FISH_POT.holds);
+    spot.fish = 0;
+    run(0.2);
+    expect(home.offer).toMatchObject({ id: 'empty' });
+    home.accept();
+    expect(player.stock.count('fish')).toBe(FISH_POT.holds);
+    expect(PIECES.fishpot.needs.level).toBe(25);
   });
 });
 

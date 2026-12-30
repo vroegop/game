@@ -327,11 +327,20 @@ describe('game save', () => {
       return { settings, home, player: { ...player, rod, fish: undefined, quests } };
     };
     const angler = fromVersion(19, old(true)).player;
-    expect([angler.rod, angler.fish]).toEqual([true, {}]);
+    expect([angler.rod, angler.fish]).toEqual([1, {}]);
     expect(new Quests(angler.quests).pinned).toBe('fish');
     const other = fromVersion(19, old(false)).player;
-    expect(other.rod).toBe(false);
+    expect(other.rod).toBe(0);
     expect(new Quests(other.quests).pinned).toBe('string');
+  });
+
+  it('keeps the rod of version 25 as the first of its kind', () => {
+    const old = (rod: boolean) => {
+      const { player, home, settings } = defaultSave();
+      return { settings, home, player: { ...player, rod } };
+    };
+    expect(fromVersion(25, old(true)).player.rod).toBe(1);
+    expect(fromVersion(25, old(false)).player.rod).toBe(0);
   });
 
   it('gives whoever beat captains in version 21 the trophy of Grumm', () => {
