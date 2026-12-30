@@ -4,6 +4,7 @@ import {
   FLINT_PICK_COST,
   FORGE,
   FURNITURE,
+  HOUSE_PIECES,
   LANDMARK_IDS,
   PIECES,
   BAR_IDS,
@@ -33,9 +34,11 @@ import {
   type RockKind,
   type Tier,
 } from '../data';
+import { FIELD } from './builder';
 import type { HomeSim, Site } from './home';
-import type { Vec2 } from '../math';
+import { distance, type Vec2 } from '../math';
 import { stateOf } from '../rules/houses';
+import { mustChoose } from '../rules/furnace';
 import { inRoom } from '../rules/grid';
 import { HOME_RIVER } from './island';
 import { LANDMARK_SPOTS } from './layout';
@@ -57,7 +60,24 @@ export type Landmark =
   | { type: 'water'; at: Vec2 }
   | { type: 'fire'; at: Vec2 }
   | { type: 'person'; id: HelperId; at: Vec2 }
-  | { type: 'place'; id: LandmarkId; at: Vec2 };
+  | { type: 'place'; id: LandmarkId; at: Vec2 }
+  /** Where something can be built. */
+  | { type: 'camp'; at: Vec2 };
+
+/** What to do next for the pinned quest, in a few words beside it. */
+export type Step =
+  | { do: 'get'; goods: Goods }
+  | { do: 'build'; piece: PieceId }
+  /** The player has what it takes, but nothing can be built where they are. */
+  | { do: 'goHome' }
+  | { do: 'bring'; to: 'furnace' | 'house' | 'gate' | 'dock' }
+  /** The furnace makes something else, or does not know what to make. */
+  | { do: 'choose'; bar: BarId }
+  | { do: 'wait' }
+  | { do: 'forge' };
+
+/** From this close the player goes to the furnace with less than everything. */
+const AT_FURNACE = 6;
 
 export function placeOf(landmark: Landmark): Vec2 {
   switch (landmark.type) {
@@ -77,6 +97,7 @@ export function placeOf(landmark: Landmark): Vec2 {
     case 'boat':
     case 'islet':
     case 'place':
+    case 'camp':
       return landmark.at;
   }
 }
@@ -94,8 +115,20 @@ const isRock = (good: GoodId): good is RockKind => good in ROCKS;
 /** Works out where to go next for the pinned quest. */
 export class Guide {
   private readonly home: HomeSim;
+  /** Set on the way to the landmark, so that the words and the arrow always agree. */
+  private step: Step | null = null;
   constructor(home: HomeSim) {
     this.home = home;
+  }
+
+  /** Where to go, and what to do. */
+  next(): { landmark: Landmark | null; step: Step | null } {
+    this.step = null;
+    const landmark = this.find();
+    return { landmark, step: this.step };
+  }
+  landmark(): Landmark | null {
+    return this.next().landmark;
   }
 
   /** The piece that the pinned quest asks for, to put first in the build menu. */
@@ -152,8 +185,11 @@ export class Guide {
     if (!plan.at) return this.toBuild(this.wantedForHouse());
     const wood = stock.count('wood');
     const canGoOn = wood >= pieceInfo('wall').cost.wood!;
-    if (wood >= plan.woodLeft || (canGoOn && (plan.isNear(hero.position) || !stock.room('wood'))))
+    if (wood >= plan.woodLeft || (canGoOn && (plan.isNear(hero.position) || !stock.room('wood')))) {
+      this.step = { do: 'bring', to: 'house' };
       return { type: 'plan', at: plan.at };
+    }
+    this.step = { do: 'get', goods: { wood: Math.min(plan.woodLeft, stock.limit('wood')) - wood } };
     return this.lying('wood') ?? this.tree();
   }
 
@@ -162,13 +198,26 @@ export class Guide {
     const has = this.home.night.furniture;
     return FURNITURE.find((id) => !has.includes(id) && this.home.player.meets(pieceInfo(id).needs)) ?? null;
   }
-  /** What a piece still needs. When it can be built, the player's own house is the place to be. */
+  /** What a piece still needs, and then the way to a camp where it can stand. */
   private toBuild(id: PieceId | null): Landmark | null {
+    if (!id) return null;
     // A house gets its place first, and the wood comes later.
-    return id && id !== 'house' ? this.sourceOf(PIECES[id].cost) : null;
+    const source = id === 'house' ? null : this.sourceOf(PIECES[id].cost);
+    if (source) return source;
+    this.step = { do: 'build', piece: id };
+    const { camps, hero } = this.home;
+    const { position } = hero;
+    const isClose = id === 'house' && distance(camps.nearest(position), position) < FIELD;
+    if (isClose || camps.allows(id, position)) return null;
+    const [camp] = camps.used
+      .filter(({ open }) => open || HOUSE_PIECES.includes(id))
+      .sort((a, b) => distance(a, position) - distance(b, position));
+    if (!camp) return null;
+    this.step = { do: 'goHome' };
+    return { type: 'camp', at: camp };
   }
 
-  landmark(): Landmark | null {
+  private find(): Landmark | null {
     const { player, gate, kitchen } = this.home;
     const { stock, gear } = player;
     switch (player.quests.pinned) {
@@ -179,21 +228,22 @@ export class Guide {
       case 'tree':
         return this.tree();
       case 'chest':
-        return this.sourceOf(PIECES.chest.cost);
+        return this.toBuild('chest');
       case 'stone':
         return this.rock('stone');
       case 'gate':
-        return this.sourceOf(gate.left) ?? { type: 'gate', gate };
+        return this.sourceOf(gate.left) ?? this.bring('gate', { type: 'gate', gate });
       case 'wave2':
       case 'wave5':
       case 'wave10':
       case 'beyond':
         return { type: 'gate', gate };
-      case 'smelt':
-        return this.piece('furnace') ? this.smelting('bar') : this.toBuild('furnace');
+      case 'smelt': {
+        const { count, of } = player.quests.current;
+        return this.smelting('bar', of - count);
+      }
       case 'forge':
-        if (!this.piece('anvil')) return this.toBuild('anvil');
-        return this.sourceOf(FORGE.axe.tiers[TIER.copper].cost) ?? this.piece('anvil');
+        return this.piece('anvil') ? this.toForge(FORGE.axe.tiers[TIER.copper].cost) : this.toBuild('anvil');
       case 'string':
         return this.lying('string');
       case 'fish':
@@ -222,7 +272,7 @@ export class Guide {
         return id ? this.ruin(id) : null;
       }
       case 'dock':
-        return this.sourceOf(this.home.dock.left) ?? { type: 'dock', at: this.home.dock };
+        return this.sourceOf(this.home.dock.left) ?? this.bring('dock', { type: 'dock', at: this.home.dock });
       case 'sail':
       case 'islets':
         return this.atSea() ?? { type: 'islet', at: this.home.boat.destination(isIslet) };
@@ -239,7 +289,7 @@ export class Guide {
       case 'room':
         return this.toHouse();
       case 'bed':
-        return this.sourceOf(PIECES.bed.cost);
+        return this.toBuild('bed');
       case 'sleep': {
         const bed = this.home.ownBed;
         return bed ? { type: 'piece', piece: bed } : null;
@@ -251,28 +301,41 @@ export class Guide {
       case 'helper':
         return this.toHouse();
       case 'plant':
-        return stock.seeds ? null : (this.lying('seed') ?? this.tree());
+        if (stock.seeds) return this.toBuild('seed');
+        return this.lying('seed') ?? this.tree();
       case 'bronze':
         return gear.pick < TIER.bronze
           ? this.better('pick')
-          : (this.sourceOf(FORGE.axe.tiers[TIER.bronze].cost) ?? this.piece('anvil'));
+          : this.toForge(FORGE.axe.tiers[TIER.bronze].cost);
       case 'iron':
         return this.mine('iron');
       case 'armor':
-        return this.sourceOf(FORGE.armor.tiers[TIER.iron].cost) ?? this.piece('anvil');
+        return this.toForge(FORGE.armor.tiers[TIER.iron].cost);
       case 'blossom':
         return gear.axe < timberOf('blossomRound').tier ? this.better('axe') : this.abroad('blossom');
       case 'gold':
         return gear.pick < ROCKS.gold.tier ? this.better('pick') : this.abroad('gold');
       case 'gilded':
-        return this.sourceOf(FORGE.pick.tiers[TIER.gold].cost) ?? this.piece('anvil');
+        return this.toForge(FORGE.pick.tiers[TIER.gold].cost);
       case 'crystal':
         return gear.pick < ROCKS.crystal.tier ? this.better('pick') : this.abroad('crystal');
       case 'frosted':
-        return this.sourceOf(FORGE.pick.tiers[TIER.crystal].cost) ?? this.piece('anvil');
+        return this.toForge(FORGE.pick.tiers[TIER.crystal].cost);
       case 'restyle':
         return this.toBuild('wallStone');
     }
+  }
+
+  private bring(to: 'gate' | 'dock', landmark: Landmark): Landmark {
+    this.step = { do: 'bring', to };
+    return landmark;
+  }
+  /** What the anvil needs for something, and then the anvil. */
+  private toForge(cost: Goods): Landmark | null {
+    const source = this.sourceOf(cost);
+    if (source) return source;
+    this.step = { do: 'forge' };
+    return this.piece('anvil');
   }
 
   /** What a ruin still needs, or the ruin itself when the player has all of it. */
@@ -284,13 +347,16 @@ export class Guide {
   /** Where to find the first thing that is missing, or null when the player has it all. */
   private sourceOf(cost: Goods): Landmark | null {
     const { stock } = this.home.player;
-    for (const [good, n] of entries(cost)) {
-      if (stock.count(good) >= n) continue;
+    const missing = entries(stock.missing(cost));
+    // Bars are made and not found, so what they are made of is shown instead.
+    const goods = Object.fromEntries(missing.filter(([good]) => !isBar(good)));
+    for (const [good, n] of missing) {
+      this.step = { do: 'get', goods };
       const lying = this.lying(good);
       if (lying) return lying;
       if (good === 'wood') return this.tree();
       if (good === 'fish') return this.fish();
-      if (isBar(good)) return this.smelting(good);
+      if (isBar(good)) return this.smelting(good, n);
       if (ABROAD[good]) return this.abroad(good);
       return isRock(good) ? this.mine(good) : null;
     }
@@ -314,13 +380,31 @@ export class Guide {
     if (boat.built) return { type: 'boat', at: boat.body.position };
     return this.sourceOf(boatInfo('raft').cost) ?? { type: 'dock', at: dock };
   }
-  private smelting(bar: BarId): Landmark | null {
+  /** To the furnace with everything for so many bars, and until then to what is missing for all of them. */
+  private smelting(bar: BarId, bars: number): Landmark | null {
     const { pieces, hero, player } = this.home;
-    const furnace = pieces.nearest('furnace', hero.position);
-    if (!furnace) return null;
-    const { needs } = SMELT[SMELT_ORDER.find((ore) => SMELT[ore].gives === bar)!];
-    if (furnace.furnace?.queue.length || player.stock.has(needs)) return { type: 'piece', piece: furnace };
-    return this.sourceOf(needs);
+    const { stock } = player;
+    const piece = pieces.nearest('furnace', hero.position);
+    if (!piece) return this.toBuild('furnace');
+    const { queue, out } = piece.furnace!;
+    const coming =
+      queue.filter((ore) => SMELT[ore].gives === bar).length + out.filter((b) => b === bar).length;
+    if (coming >= bars) {
+      this.step = { do: 'wait' };
+      return { type: 'piece', piece };
+    }
+    const wanted = SMELT_ORDER.find((ore) => SMELT[ore].gives === bar)!;
+    const { needs } = SMELT[wanted];
+    const loads = entries(needs).map(([good, n]) => Math.floor(stock.limit(good) / n));
+    const load = Math.min(bars - coming, ...loads);
+    const all = Object.fromEntries(entries(needs).map(([good, n]) => [good, n * load]));
+    if (stock.has(all) || (stock.has(needs) && distance(piece, hero.position) < AT_FURNACE)) {
+      const { makes } = piece.furnace!;
+      const isSet = makes ? makes === wanted : !mustChoose(piece.furnace!, stock);
+      this.step = isSet ? { do: 'bring', to: 'furnace' } : { do: 'choose', bar };
+      return { type: 'piece', piece };
+    }
+    return this.sourceOf(all);
   }
 
   /** Where to fish, and before that what the rod is made of. */
@@ -345,7 +429,7 @@ export class Guide {
   /** What the next axe or pickaxe still needs, or the anvil. */
   private better(tool: 'axe' | 'pick'): Landmark | null {
     const next = Math.min(BEST_TIER, this.home.player.gear[tool] + 1) as Tier;
-    return this.sourceOf(gearInfo(tool).tiers[next]?.cost ?? FLINT_PICK_COST) ?? this.piece('anvil');
+    return this.toForge(gearInfo(tool).tiers[next]?.cost ?? FLINT_PICK_COST);
   }
   /** A rock, or first the pickaxe that breaks it. */
   private mine(kind: RockKind): Landmark | null {

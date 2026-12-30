@@ -57,6 +57,10 @@ export class Quests {
   get firstDay(): boolean {
     return !this.isDone('sleep');
   }
+  /** Until the first copper tool the game always shows the way. */
+  get learning(): boolean {
+    return !this.isDone('forge');
+  }
   quest(id: QuestId): Quest {
     const { icon, text, hint, deed, of = 1, gems = 0, gives = '' } = questInfo(id);
     const goal = id === 'beyond' ? this.best + 1 : of;

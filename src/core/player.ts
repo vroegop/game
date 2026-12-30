@@ -164,7 +164,7 @@ export class Player {
     this.quests.finish(id);
     this.stock.gems += gems;
     this.events.emit('questNext', undefined);
-    if (id === 'sleep') this.events.emit('questsOpened', undefined);
+    if (id === 'forge') this.events.emit('questsOpened', undefined);
     this.events.emit('changed', undefined);
     // The next one may have been done already.
     this.checkQuests();

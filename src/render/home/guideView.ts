@@ -41,6 +41,8 @@ function spotOf(landmark: Landmark): { x: number; z: number; height: number; sma
       return { ...landmark.at, height: 3.6, small: false };
     case 'islet':
       return { ...landmark.at, height: 5, small: false };
+    case 'camp':
+      return { ...landmark.at, height: 2.4, small: false };
     case 'place':
       return { ...landmark.at, height: LOOKS[landmark.id].height + 1, small: false };
     case 'gate':
@@ -72,6 +74,8 @@ function pictureOf(landmark: Landmark, isKnown: (id: LandmarkId) => boolean): Pi
       return 'map';
     case 'place':
       return isKnown(landmark.id) ? landmark.id : 'map';
+    case 'camp':
+      return 'campfire';
     case 'gate':
       return 'gate';
   }
@@ -106,10 +110,12 @@ export class GuideView implements View {
     if (hungry) overlay.place('furnace-need', stage.toScreen(hungry.x, 3.1, hungry.z));
 
     const { questOpen } = useGame.getState();
-    // The arrow always helps on the first day. After that it shows while the quest is open.
+    // The arrow always helps until the first copper tool. After that it shows for a while with every step.
     const above = stage.overview > SIGNS_FROM;
-    const wanted = player.quests.firstDay || questOpen || above;
-    const free = home.playing && !home.builder.active && !home.sheetOpen && !home.offer && !home.night.now;
+    const wanted = player.quests.learning || questOpen || above;
+    const busy =
+      home.isWaiting || home.fishing.phase || home.builder.active || home.sheetOpen || home.night.now;
+    const free = home.playing && !busy;
     const landmark = wanted && free ? home.guide.landmark() : null;
     const working = landmark?.type === 'plant' && landmark.plant === home.target;
     arrow.visible = false;
