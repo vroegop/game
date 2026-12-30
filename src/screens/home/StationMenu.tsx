@@ -90,17 +90,15 @@ function Metal({ ore, isFull, isWanted, onFull }: MetalProps) {
   const price = useRef<HTMLSpanElement>(null);
   const { name } = GOODS[gives];
   const add = () => {
-    if (home.smelt(ore)) return true;
-    if (player.stock.has(needs)) onFull();
+    if (home.smelt(ore)) return;
+    if (canPay) onFull();
     else refuse(price.current);
-    return false;
   };
   return (
     <QuickCard
       label={`Add a ${name.toLowerCase()}, you have ${count}`}
       className={isWanted && canPay ? 'quick-card--wanted' : ''}
       off={!canPay || isFull}
-      repeats
       onPick={add}
     >
       <Picture id={gives} />

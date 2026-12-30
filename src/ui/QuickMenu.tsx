@@ -4,9 +4,6 @@ import { Button } from './Button';
 
 /** A finger that moves further than this is not a tap. */
 const SLOP = 9;
-/** Holding a card goes on tapping it: after this long, and then this often. */
-const HOLD_MS = 420;
-const AGAIN_MS = 170;
 
 interface Props {
   label: string;
@@ -96,31 +93,14 @@ interface CardProps {
   pressed?: boolean;
   /** It still answers a tap, to show what is wrong. */
   off?: boolean;
-  /** Holding it repeats this. */
-  repeats?: boolean;
-  /** False stops the repeating. */
-  onPick: () => boolean | void;
+  onPick: () => void;
   children: ReactNode;
 }
-/** It makes no sound on touch down, because the finger may be on its way to walk or to scroll. */
-export function QuickCard({ label, className = '', pressed, off, repeats, onPick, children }: CardProps) {
-  const pick = useRef(onPick);
-  const timer = useRef(0);
-  const repeated = useRef(false);
-  useEffect(() => {
-    pick.current = onPick;
-  });
-  const stop = () => window.clearTimeout(timer.current);
-  useEffect(() => stop, []);
-  const hold = () => {
-    repeated.current = false;
-    if (!repeats) return;
-    const again = () => {
-      repeated.current = true;
-      if (pick.current() !== false) timer.current = window.setTimeout(again, AGAIN_MS);
-    };
-    timer.current = window.setTimeout(again, HOLD_MS);
-  };
+/**
+ * It makes no sound on touch down, and holding it does nothing: a finger that rests here may be on its way to
+ * walk or to scroll.
+ */
+export function QuickCard({ label, className = '', pressed, off, onPick, children }: CardProps) {
   return (
     <Button
       look="plain"
@@ -129,17 +109,7 @@ export function QuickCard({ label, className = '', pressed, off, repeats, onPick
       aria-label={label}
       aria-pressed={pressed}
       aria-disabled={off}
-      onPointerDown={hold}
-      onPointerUp={stop}
-      onPointerCancel={stop}
-      onLostPointerCapture={stop}
-      onPointerLeave={stop}
-      onClick={() => {
-        stop();
-        // The holding did it already.
-        if (!repeated.current) onPick();
-        repeated.current = false;
-      }}
+      onClick={onPick}
     >
       {children}
     </Button>

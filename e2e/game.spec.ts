@@ -641,7 +641,12 @@ test.describe('in the browser of a phone with a narrow page', () => {
 });
 
 /** One finger that comes down, slides and lets go, as a touch screen reports it. */
-async function swipe(page: Page, from: [number, number], to: [number, number], holdMs = 0): Promise<void> {
+async function swipe(
+  page: Page,
+  from: [number, number],
+  to: [number, number],
+  { restMs = 0, holdMs = 0 } = {},
+): Promise<void> {
   const touch = await page.context().newCDPSession(page);
   const finger = (type: 'touchStart' | 'touchMove', part: number) =>
     touch.send('Input.dispatchTouchEvent', {
@@ -649,6 +654,7 @@ async function swipe(page: Page, from: [number, number], to: [number, number], h
       touchPoints: [{ x: from[0] + (to[0] - from[0]) * part, y: from[1] + (to[1] - from[1]) * part, id: 0 }],
     });
   await finger('touchStart', 0);
+  await page.waitForTimeout(restMs);
   for (let i = 1; i <= 8; i++) await finger('touchMove', i / 8);
   await page.waitForTimeout(holdMs);
   await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
@@ -669,7 +675,11 @@ test('fills the furnace with taps, scrolls the metals, and walks on with a drag 
     const furnace = { queue: [], left: 0, out: [] };
     home.pieces = [{ id: 'furnace', ...snap('thing', 1, 1, 0), furnace }];
   });
-  await ask(page, (g) => g.home.hero.place({ x: 1, z: 2.6 }));
+  await ask(page, (g) => {
+    g.home.hero.place({ x: 1, z: 2.6 });
+    // Nothing melts, or a slow machine would see fewer bars in the queue.
+    g.home.pass = () => undefined;
+  });
   const menu = page.getByRole('region', { name: 'Furnace' });
   for (const metal of ['copper', 'bronze', 'iron']) {
     const card = menu.getByRole('button', { name: `Add a ${metal} bar` });
@@ -693,10 +703,10 @@ test('fills the furnace with taps, scrolls the metals, and walks on with a drag 
   await expect(menu).toBeVisible();
   expect(await place()).toEqual(before);
 
-  await swipe(page, [left + 40, middle], [left + 40, middle - 70], 700);
+  await swipe(page, [left + 40, middle], [left + 40, middle - 70], { restMs: 700, holdMs: 700 });
   const after = await place();
   expect(Math.hypot(after.x - before.x, after.z - before.z)).toBeGreaterThan(1);
-  // The card under the finger was not picked.
+  // The card under the finger was not picked, although the thumb rested on it first.
   expect(await ore()).toBe(ores);
   await expect(menu).toHaveCount(0);
 });
