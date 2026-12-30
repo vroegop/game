@@ -16,6 +16,9 @@ keytool -genkeypair -keystore "$work/try.jks" -storepass throwaway -alias try -k
 picture() { adb exec-out screencap -p >"emulator/$1.png"; }
 running() { adb shell pidof "$app" >/dev/null; }
 
+# Only an emulator allows this. It lets the script look at the saved game.
+adb root
+adb wait-for-device
 adb install "$work/app.apk"
 # Without the hint about full screen, which would cover the game.
 adb shell settings put secure immersive_mode_confirmations confirmed
@@ -54,23 +57,29 @@ button() {
     [ -n "$at" ] && { echo "$at"; return; }
     sleep 4
   done
+  give_up "No button '$1' on the screen" >&2
+  return 1
+}
+# Says what is on the screen. The annotations of a run can be read without downloading anything.
+give_up() {
   picture missing
   adb logcat -d >emulator/log.txt
-  echo "::error::No button '$1' on the screen" >&2
-  {
-    echo "::warning::uiautomator: $(adb shell uiautomator dump /sdcard/ui.xml 2>&1 | tr '\n' ' ')"
-    echo "::warning::texts: $(grep -oE '(text|content-desc|class)="[^"]+"' emulator/ui.xml | sort | uniq -c | tr '\n' ' ' | cut -c1-1500)"
-    echo "::warning::log: $(grep -iE 'chromium|capacitor|AndroidRuntime|WebGL' emulator/log.txt | tail -15 | cut -c1-240 | tr '\n' '|')"
-    convert emulator/missing.png -resize 150x -quality 35 emulator/small.jpg || ffmpeg -loglevel error -y -i emulator/missing.png -vf scale=150:-1 -q:v 14 emulator/small.jpg || true
-    [ -f emulator/small.jpg ] && base64 -w 3000 emulator/small.jpg | sed 's/^/::warning::jpg /' || true
-  } >&2
-  return 1
+  echo "::error::$1"
+  echo "::warning::On the screen: $(grep -oE '(text|content-desc)="[^"]+"' emulator/ui.xml | sort -u | tr '\n' ' ' | cut -c1-1500)"
+  echo "::warning::Log: $(grep -iE 'chromium|capacitor|FATAL' emulator/log.txt | tail -12 | cut -c1-240 | tr '\n' '|')"
+  echo "::warning::Files: $(adb shell ls -l "/data/data/$app/shared_prefs" 2>&1 | tr '\n' '|')"
 }
 
 play=$(button Play)
 picture 1-title
-adb shell input tap $play
-sleep 15
+# The first tap may come while a slow emulator is still busy.
+for _ in $(seq 6); do
+  adb shell input tap $play
+  sleep 8
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb exec-out cat /sdcard/ui.xml >emulator/ui.xml
+  [ -z "$(middle Play)" ] && break
+done
 picture 2-first-moment
 size=$(adb shell wm size | sed -n 's/.*: //p' | tail -1 | tr -d '\r')
 width=${size%x*}
@@ -79,9 +88,13 @@ adb shell input swipe $((width / 2)) $((height * 60 / 100)) $((width / 2)) $((he
 sleep 3
 picture 3-after-walking
 
-# Away and back. "Continue" only shows when the game was saved, so the plugins work in the shrunk build too.
+# Away and back. The game saves when it goes away, through a plugin that the shrunk build must not break.
 adb shell input keyevent KEYCODE_HOME
-sleep 3
+for _ in $(seq 20); do
+  adb shell cat "/data/data/$app/shared_prefs/CapacitorStorage.xml" 2>/dev/null | grep -q savedAt && saved=yes && break
+  sleep 3
+done
+[ -n "${saved:-}" ] || { give_up 'The game was not saved'; exit 1; }
 adb shell am force-stop "$app"
 adb shell am start -W -n "$app/$app.MainActivity"
 button Continue >/dev/null
