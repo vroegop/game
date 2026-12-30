@@ -1,11 +1,17 @@
 import { entries, GOODS, pieceInfo, PIECES, type PieceId } from '../data';
 import { clamp, distance, type Vec2 } from '../math';
 import { follow, snap, swing, type Spot } from '../rules/grid';
-import { PLAYER, type HomeSim } from './home';
+import type { Camp } from './camps';
+import type { HomeSim } from './home';
 import type { Piece } from './pieces';
 
 /** How far the ghost can go from the player, to each side. */
 const FIELD = 27;
+/** What the ground says to the piece in hand. `taken`: another piece stands there. `outside`: no campfire allows it. */
+export type Footing = 'free' | 'taken' | 'blocked' | 'outside';
+/** Someone this far from the ground of a camp probably wants to start a new one. */
+const IN_THE_WILD = 6;
+
 /** Building one of these ends build mode, because there is something to do with it now. */
 const STATIONS: readonly PieceId[] = ['chest', 'furnace', 'anvil', 'bed'];
 
@@ -47,18 +53,35 @@ export class Builder {
   /** Who would live here and how many trees they would have, or null when it is not a bed for a helper. */
   get helperBed(): { name: string; trees: number } | null {
     if (this.id !== 'bed') return null;
-    const { pieces, helpers, strangers } = this.home;
+    const { helpers, strangers, camps } = this.home;
     const { moving } = this;
-    const owner = moving?.owner;
-    const who =
-      moving || !pieces.bedOf(PLAYER)
-        ? helpers.find((helper) => helper.owner === owner)
-        : strangers.promised[0];
+    const who = moving
+      ? helpers.find((helper) => helper.owner === moving.owner)
+      : camps.at(this.spot)?.bed && strangers.promised[0];
     return who ? { name: who.name, trees: this.home.treesNear(this.spot).length } : null;
   }
-  /** Chests are for one only. */
+  /** The camp whose ground is closest to the hero. */
+  get camp(): Camp {
+    return this.home.camps.nearest(this.home.hero.position);
+  }
+  /** One chest is enough for a camp. */
   offers(id: PieceId): boolean {
-    return id !== 'chest' || !this.home.player.stock.hasChest;
+    return id !== 'chest' || !this.camp.chest || !this.home.camps.at(this.home.hero.position);
+  }
+  /**
+   * Whether the piece in hand could stand at a point of the grid. Squares lie at odd numbers, and
+   * the sides of squares between them, where one number is even.
+   */
+  footing(x: number, z: number): Footing {
+    const { kind, home, id, moving } = this;
+    const [oddX, oddZ] = [x % 2 !== 0, z % 2 !== 0];
+    const fits = kind === 'seed' || (kind === 'edge' ? oddX !== oddZ : oddX && oddZ);
+    if (!fits) return 'free';
+    const at = snap(kind, x, z, kind === 'edge' && oddZ ? 1 : 0);
+    const same = home.pieces.at(at.key);
+    if (same) return same === moving ? 'free' : 'taken';
+    if (!home.camps.allows(id, at)) return 'outside';
+    return home.problemWith(id, at, moving) ? 'blocked' : 'free';
   }
 
   open(wanted: PieceId | null): void {
@@ -69,7 +92,14 @@ export class Builder {
     this.loose.z = position.z + Math.cos(heading) * 2.4;
     this.last = null;
     this.turn = 0;
-    this.choose([wanted, this.id, 'wall' as const].find((id) => id && this.offers(id))!);
+    this.choose(this.firstChoice(wanted));
+  }
+  private firstChoice(wanted: PieceId | null): PieceId {
+    const { camp, home } = this;
+    if (distance(camp, home.hero.position) > camp.radius + IN_THE_WILD)
+      return wanted === 'seed' ? wanted : 'campfire';
+    const fits = (id: PieceId) => this.offers(id) && home.camps.allows(id, camp);
+    return [wanted, this.id].find((id) => id && id !== 'campfire' && fits(id)) ?? 'wall';
   }
   close(): void {
     if (!this.active) return;
@@ -129,6 +159,8 @@ export class Builder {
     }
     if (!home.build(this.id, spot)) return;
     if (STATIONS.includes(this.id)) return this.close();
+    // A house comes next.
+    if (this.id === 'campfire') return this.choose('wall');
     if (kind === 'seed') {
       this.loose.x = spot.x + 1.5;
       this.loose.z = spot.z;

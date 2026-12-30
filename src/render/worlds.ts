@@ -10,6 +10,7 @@ import type { Models } from './engine/models';
 import { Stage, type View } from './engine/stage';
 import { decor } from './home/decor';
 import { CloudsView } from './home/cloudsView';
+import { FiresView } from './home/firesView';
 import { FishingView } from './home/fishingView';
 import { GateView } from './home/gateView';
 import { GhostView } from './home/ghostView';
@@ -64,6 +65,7 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
       stage,
       views: [
         decor(stage),
+        new FiresView(stage),
         new RiverView(stage, HOME_ISLAND, HOME_RIVER),
         new PlantsView(stage),
         new SceneryView(stage),

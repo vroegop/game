@@ -59,6 +59,7 @@ import { Ground, type Circle } from '../rules/path';
 import { Body, pushOut } from '../sim/body';
 import type { Timers } from '../sim/timers';
 import { Builder } from './builder';
+import { Camps } from './camps';
 import { Fishing, newFish } from './fishing';
 import { Guide } from './guide';
 import { Helper, newHelper, type HelperState } from './helpers';
@@ -78,11 +79,11 @@ import { clutterOf, FIRES, footprint } from './layout';
 import { stepLoose, type Loose } from './loose';
 import { Kitchen } from './kitchen';
 import { Night } from './night';
-import { Pieces, type Piece } from './pieces';
+import { Pieces, PLAYER, type Piece } from './pieces';
 import { Boat, type BoatState } from './boat';
 import { atDockEnd, DOCK, dockHeight, inlandAt, isletAt, isOnDock, onDock, outerAt } from './sea';
 import { Repairs, type RepairsState } from './repairs';
-import { settle } from './settle';
+import { settle, settleCamps } from './settle';
 import { Strangers } from './strangers';
 import {
   isOwn,
@@ -116,6 +117,8 @@ export interface HomeState extends PlantsState {
   map: ExploreState;
   /** Landmarks that the player began to repair. */
   repairs: RepairsState;
+  /** From before campfires: what stands far from one gets what it needs, once. */
+  needsCamps?: boolean | undefined;
 }
 export const newHome = (): HomeState => ({
   felled: [],
@@ -203,8 +206,6 @@ export interface World {
   timers: Timers;
 }
 
-/** The owner of the first bed. Helpers come after. */
-export const PLAYER = 0;
 const HERO_RADIUS = 0.32;
 /** From this close the player sees someone leave their camp. */
 const SEES_LEAVE = 12;
@@ -228,6 +229,7 @@ export class HomeSim {
   readonly rng: Rng;
   readonly plants: Plants;
   readonly pieces: Pieces;
+  readonly camps: Camps;
   readonly hero = new Body(START, 2.4);
   readonly helpers: Helper[] = [];
   /** Camped out in the world, for the player to find. */
@@ -271,6 +273,8 @@ export class HomeSim {
   private left: HomeState['hero'];
   /** Whether the player had a house a moment ago. */
   private housed = false;
+  /** Campfires where the player has a house. */
+  private openCamps = 0;
   /** Seconds since the thumb left the screen. Negative while the hero needs a moment for something else. */
   private still = -0.3;
   /** Where the thumb let go. Work starts from trees around this place. */
@@ -300,6 +304,7 @@ export class HomeSim {
     this.timers = world.timers;
     this.plants = new Plants(state);
     this.pieces = new Pieces(state.pieces);
+    this.camps = new Camps(this.pieces);
     this.gate = site(GATE, GATE.cost, state.gate);
     this.dock = site(onDock(1), DOCK_COST, state.dock);
     this.brought = { ...state.brought };
@@ -329,7 +334,9 @@ export class HomeSim {
     this.explorer = new Explorer(this, state.map);
     for (const helper of state.helpers) this.helpers.push(new Helper(this, helper));
     this.shareBeds();
+    if (state.needsCamps) settleCamps(this);
     this.housed = this.isHoused;
+    this.openCamps = this.countOpenCamps();
     this.player.energy.full = Math.max(this.night.fullDay, this.player.energy.left);
     this.takeTool('axe');
     // The game may have been closed just before someone moved in.
@@ -998,10 +1005,14 @@ export class HomeSim {
     this.still = -0.4;
   }
 
-  /** Why a piece cannot stand somewhere, or an empty string. */
+  /** Why a piece cannot be built somewhere, or an empty string. */
   problemWith(id: PieceId, at: Spot, moving: Piece | null = null): string {
-    const { kind } = pieceInfo(id);
     if (isletAt(at)) return 'The tide washes over islets. Build on larger land';
+    return this.camps.problemWith(id, at, moving) || this.problemOnSite(id, at, moving);
+  }
+  /** Why there is no room for a piece, or an empty string. */
+  problemOnSite(id: PieceId, at: Spot, moving: Piece | null = null): string {
+    const { kind } = pieceInfo(id);
     if (settledInland(at.x, at.z) < BUILDABLE) return 'Too close to the sea';
     if (this.wet(kind, at)) return 'Too close to the river';
     const same = this.pieces.at(at.key);
@@ -1024,10 +1035,11 @@ export class HomeSim {
     if (plant) return kind === 'seed' ? 'Too close to a tree' : 'Fell this tree first';
     if (distance(this.gate, at) < 2 + size) return 'Too close to the gate';
     if (distance(DOCK, at) < 3 + size) return 'Too close to the dock';
-    if (CAMP_OBSTACLES.some((o) => distance(o, at) < o.r + size - 0.15)) return 'Too close to your camp';
+    if (CAMP_OBSTACLES.some((o) => distance(o, at) < o.r + size - 0.15)) return 'Too close to the campfire';
     const fixed = this.fixed.around(at, size - 0.1);
-    if (fixed.some((o) => FIRES.some((f) => f.x === o.x && f.z === o.z))) return 'Too close to the fire';
+    if (fixed.some((o) => FIRES.some((f) => f.x === o.x && f.z === o.z))) return 'Too close to the campfire';
     if (fixed.some((o) => !HOME_RIVER.deep.includes(o))) return 'No room here';
+    if (!this.pieces.rooms.length) return '';
     const others = this.pieces.list.filter((p) => p !== moving);
     return spoilsHouse({ ...at, id }, others, this.pieces.rooms);
   }
@@ -1056,13 +1068,25 @@ export class HomeSim {
     const piece: Piece = { id, key: at.key, x: at.x, z: at.z, turn: at.turn };
     if (id === 'furnace') piece.furnace = newFurnace();
     if (id === 'chest') stock.hasChest = true;
-    if (id === 'bed' && !this.pieces.bedOf(PLAYER)) piece.owner = PLAYER;
+    const camp = this.camps.at(at);
+    // The first bed at a campfire is always the player's.
+    if (id === 'bed' && !camp?.bed) piece.owner = PLAYER;
     const closed = this.pieces.add(piece);
     events.emit('built', { piece });
     player.gain('building', XP.build);
     if (id === 'chest') player.reach('chest');
+    if (id === 'bed' && piece.owner !== PLAYER) this.adviseChest(piece);
     this.roomsClosed(closed);
     return true;
+  }
+  /** Helpers put things in a chest. The player hears so with the first bed for a helper at every campfire. */
+  private adviseChest(bed: Piece): void {
+    this.timers.after(CHEST_ADVICE_AFTER, () => {
+      const camp = this.camps.of(bed);
+      if (!camp || camp.chest) return;
+      const forHelpers = camp.items.filter((p) => p.id === 'bed' && p.owner !== PLAYER);
+      if (forHelpers.length === 1) this.events.emit('chestAdvised', { bed });
+    });
   }
   movePiece(piece: Piece, to: Spot): void {
     const closed = this.pieces.move(piece, to);
@@ -1073,7 +1097,9 @@ export class HomeSim {
   takePiece(piece: Piece): string {
     const { stock } = this.player;
     const { cost } = pieceInfo(piece.id);
-    if (piece.id === 'chest') return 'Your storage has to stay somewhere';
+    if (piece.id === 'chest' && this.pieces.list.filter((p) => p.id === 'chest').length === 1)
+      return 'Your storage has to stay somewhere';
+    if (piece.id === 'campfire' && this.camps.isUsed(piece)) return 'Things were built around this fire';
     if (piece.furnace?.queue.length || piece.furnace?.out.length) return 'The furnace is still working';
     const tooMuch = stock.tooMuch(cost);
     if (tooMuch) return `No room for the ${GOODS[tooMuch].name.toLowerCase()}`;
@@ -1100,13 +1126,30 @@ export class HomeSim {
   get isHoused(): boolean {
     return this.pieces.homes.some((bed) => bed.owner === PLAYER);
   }
-  /** The first bed is always the player's. A helper keeps the bed that they moved in with. */
+  /** The player's bed that is closest to the hero. There can be one at every campfire. */
+  get ownBed(): Piece | null {
+    const { position } = this.hero;
+    return this.pieces.ownBeds.reduce<Piece | null>(
+      (best, bed) => (best && distance(best, position) <= distance(bed, position) ? best : bed),
+      null,
+    );
+  }
+  private countOpenCamps(): number {
+    return this.camps.list.filter((camp) => camp.open).length;
+  }
+  /** The first bed at every campfire is the player's. A helper keeps the bed that they moved in with. */
   private shareBeds(): void {
     const { pieces, helpers } = this;
-    if (!pieces.bedOf(PLAYER)) {
-      const free = pieces.list.find((p) => p.id === 'bed' && p.owner === undefined);
-      if (free) free.owner = PLAYER;
-    }
+    const isFree = (p: Piece) => p.id === 'bed' && p.owner === undefined;
+    let shared = false;
+    const own = (bed: Piece | undefined) => {
+      if (!bed) return;
+      bed.owner = PLAYER;
+      shared = true;
+    };
+    for (const camp of this.camps.list) if (!camp.bed) own(camp.items.find(isFree));
+    if (!pieces.ownBeds.length) own(pieces.list.find(isFree));
+    if (shared) pieces.bedsShared();
     for (const helper of helpers) {
       if (pieces.bedOf(helper.owner)) continue;
       const free = pieces.homes.find((bed) => bed.owner === undefined);
@@ -1125,6 +1168,9 @@ export class HomeSim {
       player.reach('bed');
       events.emit('playerMovedIn', undefined);
     }
+    const open = this.countOpenCamps();
+    if (this.housed && open > this.openCamps) events.emit('campOpened', undefined);
+    this.openCamps = open;
     this.housed = isHoused;
     player.reach('furnish', this.night.furnishings);
     for (const stranger of strangers.promised) {
@@ -1457,6 +1503,9 @@ const site = ({ x, z }: Vec2, cost: Goods, left: Goods): Site => ({
   open: total(left) === 0,
 });
 const goodsOf = (plant: Target): GoodId => (plant.type === 'tree' ? 'wood' : plant.kind);
+
+/** After the news that a helper moved in. */
+const CHEST_ADVICE_AFTER = 1.2;
 
 /** From the last blow until the trunk hits the ground. */
 export const TREE_FALL_SECONDS = 0.85;

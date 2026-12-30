@@ -38,6 +38,8 @@ export const HELPER = {
   awayPace: 0.5,
   /** They gather beneath trees this close to their own bed. */
   reach: 14,
+  /** Nobody carries anything further than this from their bed. */
+  toChest: 32,
   /** And on banks and beaches this close. */
   shoreReach: 30,
 };

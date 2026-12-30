@@ -4,6 +4,9 @@ import type { Furnace } from '../rules/furnace';
 import { stateOf } from '../rules/houses';
 import { findRooms, inRoom, type Placed, type Room, type Spot } from '../rules/grid';
 
+/** The owner of the first bed at every campfire. Helpers come after. */
+export const PLAYER = 0;
+
 /** Something the player built. */
 export interface Piece extends Placed {
   furnace?: Furnace;
@@ -18,6 +21,7 @@ export class Pieces {
   version = 0;
   rooms: Room[] = [];
   walls: Piece[] = [];
+  private byKey = new Map<string, Piece>();
 
   constructor(list: readonly Piece[]) {
     this.list = list.map((p) => ({ ...p }));
@@ -44,11 +48,19 @@ export class Pieces {
       .filter((room) => stateOf(room, this.list) === 'house')
       .map((room) => this.list.find((p) => p.id === 'bed' && inRoom(room, p))!);
   }
+  /** The player's own beds, at most one for each campfire. */
+  get ownBeds(): Piece[] {
+    return this.list.filter((p) => p.id === 'bed' && p.owner === PLAYER);
+  }
+  /** Someone got a bed, so camps have to look again. */
+  bedsShared(): void {
+    this.version += 1;
+  }
   bedOf(owner: number): Piece | undefined {
     return this.list.find((p) => p.id === 'bed' && p.owner === owner);
   }
   at(key: string): Piece | undefined {
-    return this.list.find((p) => p.key === key);
+    return this.byKey.get(key);
   }
   nearest(id: PieceId, from: Vec2): Piece | null {
     let best: Piece | null = null;
@@ -74,6 +86,7 @@ export class Pieces {
   private refresh(): Room[] {
     const before = new Set(this.rooms.map((r) => r.key));
     this.version += 1;
+    this.byKey = new Map(this.list.map((p) => [p.key, p]));
     this.walls = this.list.filter((p) => pieceInfo(p.id).kind === 'edge');
     this.rooms = findRooms(this.list);
     return this.rooms.filter((r) => !before.has(r.key));

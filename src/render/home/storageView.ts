@@ -30,7 +30,7 @@ export class StorageView implements View {
     }
     if (!this.pile) return;
     const { pieces, builder } = game.home;
-    const chest = pieces.list.find((p) => p.id === 'chest');
+    const chest = pieces.nearest('chest', game.home.hero.position);
     this.pile.visible = !!chest && chest !== builder.moving;
     if (!chest) return;
     this.pile.position.set(chest.x, pieces.at(`f${chest.x},${chest.z}`) ? FLOOR_THICKNESS : 0, chest.z);

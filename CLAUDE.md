@@ -36,6 +36,8 @@ new things that repeat the flag that fits.
 ## Add something
 
 - **A thing to build:** `core/data/building.ts`, then its model in `render/craft/pieces.ts`, then the pictures.
+- **Where something may be built:** `core/home/camps.ts` for campfires, `problemOnSite` in `core/home/home.ts` for the ground.
+  Build mode colors the ground with the same rules (`Builder.footing`).
 - **A material:** `core/data/goods.ts`, then how it lies on the ground in `render/craft/goods.ts`, then the pictures.
 - **A landmark:** `core/data/regions.ts`, its repair and gift in `core/data/repairs.ts`, a quest with `found:` and `mend:`
   deeds, and how it looks after every step in `render/craft/ruins.ts`.
@@ -76,6 +78,11 @@ overshoots a little and settles fast.
 | The world is the same for everyone                    | It is made from fixed seeds, so a save lists only what the player changed, by number. The old middle (`heartLayout`) must never change: new land adds trees at the end of the list. |
 | Islets keep their shape and get new contents          | A mined out islet has new rocks after a night, from the same seed plus a round number. The land never has to be rebuilt, and ore never runs out.                                    |
 | Ruins are KayKit models taken apart                   | KayKit has no broken versions of the landmarks. `loosePieces` splits a model, so a ruin costs no download.                                                                          |
+| Building only around campfires                        | Randy wants no anvil in the middle of nowhere. A camp starts with a house and the player's bed, and grows with every item.                                                          |
+| Camps follow from what stands there                   | A piece belongs to the nearest fire, so nothing about camps is saved. A new fire may not take pieces from another camp.                                                             |
+| Fires at landmarks and far islands are camps too      | A campfire is a campfire. Players build their own anywhere else.                                                                                                                    |
+| Older homes keep working                              | Pieces outside a camp stay and can be used. The first load gives a far house its own fire, and far helpers a chest.                                                                 |
+| One storage, with a chest at every camp               | Players never have to carry goods between camps, and helpers need a chest within 32 paces.                                                                                          |
 | No building on islets                                 | They are renewed, and everything the player builds must stay.                                                                                                                       |
 | Far islands are permanent and can be built on         | They are places to settle, so nothing is renewed there.                                                                                                                             |
 | A raft stays near coasts, a sailboat crosses the sea  | The far islands lie more than twice the reach of a raft away, so the world opens up in steps.                                                                                       |

@@ -2,11 +2,10 @@ import { GATE, type RegionId } from '../../core/data';
 import { HOME_ISLAND, HOME_RIVER, onLand, SEAT, SETTLED } from '../../core/home/island';
 import { FIRES, footprint, regionAt } from '../../core/home/layout';
 import { FORD_LENGTH } from '../../core/home/river';
-import { distance } from '../../core/math';
 import { Rng } from '../../core/rng';
 import { inRoom, snap } from '../../core/rules/grid';
 import { Near, type Round } from '../../core/rules/near';
-import { flower, hearth, toadstool, Flame } from '../craft/nature';
+import { flower, toadstool } from '../craft/nature';
 import type { Flock } from '../engine/flock';
 import { frame, now, random } from '../engine/frame';
 import type { Part } from '../engine/geometry';
@@ -25,7 +24,7 @@ interface Sprig extends Round {
 /** Regions where nothing green grows on the hills. */
 const BARE: readonly RegionId[] = ['golden', 'frost'];
 
-/** Grass, flowers, the fires and the boat: everything that is only there to look nice. */
+/** Grass, flowers and the boat: everything that is only there to look nice. */
 export function decor(stage: Stage): View {
   const { models, root } = stage;
   const { plants } = stage.game.home;
@@ -184,16 +183,6 @@ export function decor(stage: Stage): View {
     scatter(flower(petal), list);
   }
 
-  const hearths = stage.flock(hearth(), { room: FIRES.length });
-  const flames = FIRES.map((at) => {
-    hearths.add(at.x, 0, at.z);
-    const flame = new Flame();
-    flame.object.position.set(at.x, 0.25, at.z);
-    flame.object.scale.setScalar(1.05);
-    root.add(flame.object);
-    stage.halo({ x: at.x, y: 0.8, z: at.z }, palette.fire, 5.5, true);
-    return { flame, at };
-  });
   const seat = models.make('woodLog', 1.05);
   seat.position.set(SEAT.x, 0, SEAT.z);
   seat.rotation.y = 0.2;
@@ -208,16 +197,9 @@ export function decor(stage: Stage): View {
     update() {
       const { time } = frame;
       const hero = stage.game.home.hero.position;
-      const near = flames.find(({ at }) => distance(at, hero) < 30);
-      near?.flame.update();
       mow();
       boat.position.y = -0.62 + Math.sin(time * 1.2) * 0.06;
       boat.rotation.z = Math.sin(time * 0.9) * 0.03;
-      if (near && now(9)) {
-        const at = { x: near.at.x + random(-0.2, 0.2), y: 0.9, z: near.at.z + random(-0.2, 0.2) };
-        const velocity = [random(-0.3, 0.3), random(1, 2.2), random(-0.3, 0.3)] as const;
-        stage.sparks.add(at, palette.embers, { velocity, size: 0.15, life: 1.5, wander: 0.4 });
-      }
       const { x, z } = hero;
       const region = regionAt(x, z);
       // Snow and petals drift down where they belong.

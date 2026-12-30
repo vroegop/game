@@ -1,9 +1,9 @@
-import { CELL, pieceInfo } from '../data';
-import { distance } from '../math';
+import { CAMPFIRE, CELL, HELPER, pieceInfo, type PieceId } from '../data';
+import { distance, type Vec2 } from '../math';
 import { snap } from '../rules/grid';
 import type { HomeSim } from './home';
 import { START } from './island';
-import type { Piece } from './pieces';
+import { PLAYER, type Piece } from './pieces';
 import { isOwn } from './plants';
 
 /**
@@ -20,7 +20,7 @@ export function settle(home: HomeSim): void {
     )
       plants.remove(plant);
   for (const piece of [...pieces.list]) {
-    if (!home.problemWith(piece.id, piece, piece)) continue;
+    if (!home.problemOnSite(piece.id, piece, piece)) continue;
     if (piece.id === 'chest' || piece.furnace) moveClose(home, piece);
     else {
       pieces.remove(piece);
@@ -34,8 +34,37 @@ function moveClose(home: HomeSim, piece: Piece): void {
       for (let j = -ring; j <= ring; j++) {
         if (Math.max(Math.abs(i), Math.abs(j)) !== ring) continue;
         const at = snap('thing', piece.x + i * CELL, piece.z + j * CELL, piece.turn);
-        if (distance(at, START) < 2 || home.problemWith(piece.id, at, piece)) continue;
+        if (distance(at, START) < 2 || home.problemOnSite(piece.id, at, piece)) continue;
         home.pieces.move(piece, at);
         return;
       }
+}
+
+/**
+ * For a home from before campfires. A house of the player that no campfire reaches gets one, and a helper
+ * who lives far from the chest gets a chest, so that everything goes on as it was.
+ */
+export function settleCamps(home: HomeSim): void {
+  const { pieces, camps } = home;
+  for (const bed of pieces.homes)
+    if (bed.owner === PLAYER && !camps.of(bed)) addClose(home, 'campfire', bed, CAMPFIRE.radius);
+  if (!home.player.stock.hasChest) return;
+  for (const helper of home.helpers) {
+    const { bed } = helper;
+    const chest = pieces.nearest('chest', bed);
+    if (!chest || distance(chest, bed) >= HELPER.toChest) addClose(home, 'chest', bed, HELPER.toChest / 2);
+  }
+}
+/** Puts something on the nearest open spot, without blocking a doorway. */
+function addClose(home: HomeSim, id: PieceId, near: Vec2, most: number): void {
+  const doors = home.pieces.list.filter((p) => p.id === 'door');
+  const reach = Math.floor(most / CELL);
+  const spots = [];
+  for (let i = -reach; i <= reach; i++)
+    for (let j = -reach; j <= reach; j++) spots.push(snap('thing', near.x + i * CELL, near.z + j * CELL, 0));
+  const best = spots
+    .filter((at) => distance(at, near) < most && doors.every((door) => distance(door, at) > 2.5))
+    .sort((a, b) => distance(a, near) - distance(b, near))
+    .find((at) => !(id === 'campfire' ? home.problemWith(id, at) : home.problemOnSite(id, at)));
+  if (best) home.pieces.add({ id, ...best });
 }

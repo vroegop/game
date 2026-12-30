@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { QUEST_IDS, QUEST_PATH, questInfo } from '../data';
 import { newQuests, Quests } from './quests';
 
-const FIRST_DAY = ['flint', 'tree', 'pick', 'stone', 'chest', 'room', 'bed', 'sleep'] as const;
+const FIRST_DAY = ['flint', 'tree', 'pick', 'stone', 'room', 'bed', 'chest', 'sleep'] as const;
 const afterFirstDay = () => {
   const quests = new Quests();
   for (const id of FIRST_DAY) quests.finish(id);
@@ -27,7 +27,7 @@ describe('Quests', () => {
     const quests = new Quests();
     quests.hit('chest');
     expect(quests.ready).toEqual([]);
-    for (const id of ['flint', 'tree', 'pick', 'stone'] as const) quests.finish(id);
+    for (const id of ['flint', 'tree', 'pick', 'stone', 'room', 'bed'] as const) quests.finish(id);
     expect(quests.ready).toEqual(['chest']);
     expect([quests.reached('stone'), quests.reached('gate')]).toEqual([true, false]);
   });

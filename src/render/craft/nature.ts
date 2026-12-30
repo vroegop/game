@@ -80,6 +80,12 @@ export class Flame {
       this.object.add(cone);
     }
   }
+  dispose(): void {
+    for (const cone of this.object.children as Mesh<ConeGeometry, MeshBasicMaterial>[]) {
+      cone.geometry.dispose();
+      cone.material.dispose();
+    }
+  }
   update(): void {
     const { time } = frame;
     this.object.children.forEach((cone, i) => {

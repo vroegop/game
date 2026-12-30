@@ -1,14 +1,20 @@
 import {
   CircleGeometry,
   Color,
+  DataTexture,
   ExtrudeGeometry,
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
   PlaneGeometry,
+  RedFormat,
+  RepeatWrapping,
+  RingGeometry,
   Shape,
   ShaderMaterial,
+  UnsignedByteType,
   Vector2,
+  Vector3,
 } from 'three';
 import { palette } from '../palette';
 
@@ -29,6 +35,12 @@ function onGround<M extends Mesh>(mesh: M, order: number): M {
 export function disc(color: string, opacity: number, radius: number) {
   const material = new MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false });
   return onGround(new Mesh(new CircleGeometry(radius, 40), material), 2);
+}
+
+/** Runs around the ground of a camp, to see from above. The world gives it its size. */
+export function campEdge() {
+  const material = new MeshBasicMaterial({ color: palette.gold, transparent: true, depthWrite: false });
+  return onGround(new Mesh(new RingGeometry(0.985, 1, 96), material), 1);
 }
 
 /** The ring under a target. `part` shows how much work is left. */
@@ -99,14 +111,38 @@ export function warningPatch() {
   return onGround(new Mesh(new PlaneGeometry(2, 2), material), 2);
 }
 
-/** The building grid. It only shows close to the piece. */
+/** Side of the map under the building grid, in steps of one pace. The map repeats, so it never has to move. */
+export const FOOTING_SIZE = 64;
+/** How the map writes what the ground is like. */
+export const FOOTING_INK = { free: 0, taken: 0, blocked: 128, outside: 255 };
+
+/**
+ * The building grid. Its lines only show close to the piece. Red ground is taken by something, dark ground
+ * lies outside the camp, and a golden line runs around the camp.
+ */
 export function buildingGrid() {
+  const footing = new DataTexture(
+    new Uint8Array(FOOTING_SIZE ** 2),
+    FOOTING_SIZE,
+    FOOTING_SIZE,
+    RedFormat,
+    UnsignedByteType,
+  );
+  footing.wrapS = footing.wrapT = RepeatWrapping;
   const material = new ShaderMaterial({
     transparent: true,
     depthWrite: false,
     uniforms: {
       color: { value: new Color(palette.ring) },
+      blocked: { value: new Color(palette.blockedGlow) },
+      outside: { value: new Color(palette.outside) },
+      edge: { value: new Color(palette.gold) },
       middle: { value: new Vector2() },
+      /** The campfire, and how far its ground goes. */
+      camp: { value: new Vector3() },
+      footing: { value: footing },
+      /** 0 for squares, 1 for the sides of squares, 2 for any place. */
+      kind: { value: 0 },
       show: { value: 0 },
     },
     vertexShader: `
@@ -117,18 +153,43 @@ export function buildingGrid() {
         gl_Position = projectionMatrix * viewMatrix * p;
       }`,
     fragmentShader: `
-      uniform vec3 color;
+      uniform vec3 color, blocked, outside, edge, camp;
       uniform vec2 middle;
-      uniform float show;
+      uniform float show, kind;
+      uniform sampler2D footing;
       varying vec2 vAt;
+      float ink(vec2 p) { return texture2D(footing, (p + .5) / ${FOOTING_SIZE.toFixed(1)}).r; }
+      vec4 over(vec4 top, vec4 under) {
+        float a = top.a + under.a * (1. - top.a);
+        return vec4((top.rgb * top.a + under.rgb * under.a * (1. - top.a)) / max(a, .001), a);
+      }
       void main() {
+        vec2 square = floor(vAt / 2.) * 2. + 1., off = vAt - square, spot = square;
+        float mark = 1. - smoothstep(.86, .92, max(abs(off.x), abs(off.y)));
+        if (kind > 1.5) {
+          spot = floor(vAt + .5);
+          mark = 1.;
+        } else if (kind > .5) {
+          bool side = abs(off.x) > abs(off.y);
+          spot += side ? vec2(sign(off.x), 0.) : vec2(0., sign(off.y));
+          mark = smoothstep(.7, .76, max(abs(off.x), abs(off.y)));
+        }
+        float state = ink(spot), away = distance(vAt, middle);
+        float isOut = step(.75, state), isBlocked = step(.25, state) * (1. - isOut);
+
         vec2 g = abs(fract(vAt / 2. + .5) - .5) * 2., w = fwidth(vAt) * 1.1;
         float line = max(1. - smoothstep(w.x * .5, w.x * 1.5, g.x), 1. - smoothstep(w.y * .5, w.y * 1.5, g.y));
-        gl_FragColor = vec4(color, line * .5 * show * (1. - smoothstep(3., 9.5, distance(vAt, middle))));
+        vec4 ground = vec4(outside, isOut * .5);
+        ground = over(vec4(color, line * .5 * (1. - smoothstep(3., 9.5, away))), ground);
+        ground = over(vec4(blocked, isBlocked * mark * .5), ground);
+        float rim = abs(distance(vAt, camp.xy) - camp.z), soft = fwidth(rim);
+        ground = over(vec4(edge, (1. - smoothstep(.09, .09 + soft, rim)) * .9), ground);
+        gl_FragColor = vec4(ground.rgb, ground.a * show * (1. - smoothstep(24., 30., away)));
         #include <colorspace_fragment>
       }`,
   });
-  return onGround(new Mesh(new PlaneGeometry(22, 22), material), 1);
+  const mesh = onGround(new Mesh(new PlaneGeometry(FOOTING_SIZE, FOOTING_SIZE), material), 1);
+  return Object.assign(mesh, { footing });
 }
 
 /** The arrow that floats above the next goal. */

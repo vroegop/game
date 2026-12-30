@@ -3,6 +3,7 @@ import type { DebugInfo } from '../src/app/debug';
 import { GATE } from '../src/core/data';
 import { newHelper } from '../src/core/home/helpers';
 import type { Game } from '../src/core/game';
+import { snap } from '../src/core/rules/grid';
 import { defaultSave, SAVE_VERSION, type SaveData } from '../src/core/save/schema';
 
 interface DebugWindow {
@@ -88,10 +89,10 @@ test('builds a wall where the finger puts it', async ({ page }) => {
   await drag(page, [200, 200], [260, 330], { restMs: 600 });
   expect(await spot()).not.toBe(first);
 
-  // Find open ground, whatever grows here.
+  // Find open ground near the campfire, whatever grows here.
   await ask(page, (g) => {
     const { builder } = g.home;
-    for (let i = 0; i < 40 && builder.problem; i++) builder.drag(i % 2 ? 2 : 0, i % 2 ? 0 : -2);
+    for (let i = 0; i < 6 && (i === 0 || builder.problem); i++) builder.tap({ x: -3 + 2 * i, z: 0 });
   });
   await page.getByRole('button', { name: 'Place' }).tap();
   await expect.poll(() => ask(page, (g) => g.home.pieces.list.length)).toBe(1);
@@ -99,6 +100,23 @@ test('builds a wall where the finger puts it', async ({ page }) => {
 
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Build', exact: true })).toBeVisible();
+});
+
+test('shows where a campfire lets the player build, and what comes first', async ({ page }) => {
+  await start(page, ({ player }) => {
+    player.stock = { ...player.stock, hasChest: true, chest: { wood: 20, stone: 20 } };
+  });
+  await page.getByRole('button', { name: 'Build', exact: true }).tap();
+  await page.locator('[data-piece="barrel"]').tap();
+  await expect(page.getByRole('button', { name: 'First a house with your bed here' })).toBeDisabled();
+  await page.keyboard.press('Escape');
+
+  // Far from every fire, a new campfire is the first choice.
+  await ask(page, (g) => g.home.hero.place(g.home.freeSpot({ x: 40, z: 0 })));
+  await page.getByRole('button', { name: 'Build', exact: true }).tap();
+  await expect(page.locator('[data-piece="campfire"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('[data-piece="wall"]').tap();
+  await expect(page.getByRole('button', { name: 'Too far from a campfire' })).toBeDisabled();
 });
 
 test('goes to the Wildlands, strikes, and comes home through the gate', async ({ page }) => {
@@ -138,6 +156,7 @@ test('tells what helpers did in the meantime, and settings stick', async ({ page
     ({ player, home }) => {
       player.stock = { ...player.stock, hasChest: true };
       home.helpers = [newHelper('fern')];
+      home.pieces = [{ id: 'chest', ...snap('thing', 1, 1, 0) }];
     },
     60,
   );
@@ -161,6 +180,7 @@ test('shows what a helper does, and lets the player choose what comes first', as
     player.stock = { ...player.stock, hasChest: true };
     player.quests = { ...player.quests, counts: { stone: 1 } };
     home.helpers = [newHelper('fern')];
+    home.pieces = [{ id: 'chest', ...snap('thing', 1, 1, 0) }];
   });
   await page.getByRole('button', { name: 'Helpers' }).tap();
   const fern = page.getByRole('region', { name: 'Fern' });

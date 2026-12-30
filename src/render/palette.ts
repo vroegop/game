@@ -12,6 +12,7 @@ export const palette = {
   ring: '#fff4dc',
   fits: '#9dffc9',
   blocked: '#ff8a70',
+  outside: '#3a2a4d',
   fitsGlow: '#2ea66f',
   blockedGlow: '#e0321f',
   gem: '#ff3d68',

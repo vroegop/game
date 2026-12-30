@@ -1,3 +1,5 @@
+import type { Vec2 } from '../core/math';
+
 /**
  * Labels in the interface that belong to a place in the world. React makes the element and gives it
  * a name; the view that knows the place moves it every frame, without a React render.
@@ -6,6 +8,9 @@ const elements = new Map<string, HTMLElement>();
 
 /** Marks at the edge of the screen for foes that come from behind. */
 export const THREATS = 5;
+
+/** The sign of a camp in the view from above, by the place of its fire. */
+export const campSign = ({ x, z }: Vec2) => `far-camp-${x},${z}`;
 
 export const overlay = {
   /** Use as a React ref: `ref={overlay.ref('aim')}`. */
