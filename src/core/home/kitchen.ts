@@ -2,7 +2,6 @@ import { entries, MEAL_IDS, MEALS, mealsADay, type MealId } from '../data';
 import { distance, type Vec2 } from '../math';
 import { levelOf } from '../rules/skills';
 import type { HomeSim } from './home';
-import { FIRES } from './layout';
 
 /** Cooking at the campfire, and eating. */
 export class Kitchen {
@@ -22,8 +21,8 @@ export class Kitchen {
   }
   /** The closest fire. */
   get fire(): Vec2 {
-    const { position } = this.home.hero;
-    return FIRES.reduce((a, b) => (distance(b, position) < distance(a, position) ? b : a));
+    const { camps, hero } = this.home;
+    return camps.nearest(hero.position);
   }
   knows(meal: MealId): boolean {
     return this.level >= MEALS[meal].level;

@@ -2,7 +2,7 @@ import { ENERGY, FURNISHINGS, MORNING, type PieceId } from '../data';
 import { distance, type Vec2 } from '../math';
 import { inRoom } from '../rules/grid';
 import type { Body } from '../sim/body';
-import { PLAYER, type HomeSim } from './home';
+import type { HomeSim } from './home';
 
 /** Height of a mattress, and how far from the middle of the bed someone's feet are. */
 const BED_HEIGHT = 0.42;
@@ -35,8 +35,7 @@ export class Night {
 
   /** Kinds of furniture in the player's own house. Each one makes the day longer. */
   get furniture(): PieceId[] {
-    const { pieces } = this.home;
-    const bed = pieces.bedOf(PLAYER);
+    const { pieces, ownBed: bed } = this.home;
     const room = bed && pieces.rooms.find((r) => inRoom(r, bed));
     if (!room) return [];
     return FURNISHINGS.filter((id) => pieces.list.some((p) => p.id === id && inRoom(room, p)));
@@ -53,7 +52,7 @@ export class Night {
   get canSleep(): boolean {
     const { home } = this;
     const { energy } = home.player;
-    const bed = home.pieces.bedOf(PLAYER);
+    const bed = home.ownBed;
     return (
       !!bed &&
       home.isHoused &&
@@ -69,7 +68,7 @@ export class Night {
 
   sleep(): void {
     const { home } = this;
-    const bed = home.pieces.bedOf(PLAYER)!;
+    const bed = home.ownBed!;
     this.begin('bed');
     home.player.energy.startRest(this.fullDay);
     lieDown(home.hero, bed);

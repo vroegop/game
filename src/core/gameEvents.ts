@@ -141,6 +141,10 @@ export interface GameEvents {
   roomClosed: { room: Room; state: RoomState };
   /** The player has a house with a bed. */
   playerMovedIn: undefined;
+  /** The player has a house with a bed at one more campfire. */
+  campOpened: undefined;
+  /** A helper will live at a campfire without a chest. */
+  chestAdvised: { bed: Piece };
   seedPlanted: { at: Vec2 };
   treeGrown: { tree: Tree; from: number };
   gateFed: { delivered: number };

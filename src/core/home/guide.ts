@@ -18,7 +18,7 @@ import {
   type PieceId,
   type RockKind,
 } from '../data';
-import { PLAYER, type HomeSim, type Site } from './home';
+import type { HomeSim, Site } from './home';
 import type { Vec2 } from '../math';
 import { stateOf } from '../rules/houses';
 import { HOME_RIVER } from './island';
@@ -101,7 +101,7 @@ export class Guide {
     const { pieces, helpers } = this.home;
     const empty = pieces.rooms.some((room) => stateOf(room, pieces.list) === 'empty');
     if (empty) return 'bed';
-    const lived = pieces.homes.length ? 1 + helpers.length : 0;
+    const lived = pieces.ownBeds.length + helpers.length;
     const count = (id: PieceId) => pieces.list.filter((p) => p.id === id).length;
     return count('wall') >= 7 * lived + 5 && count('door') <= lived ? 'door' : 'wall';
   }
@@ -187,7 +187,7 @@ export class Guide {
       case 'bed':
         return this.sourceOf(PIECES.bed.cost);
       case 'sleep': {
-        const bed = this.home.pieces.bedOf(PLAYER);
+        const bed = this.home.ownBed;
         return bed ? { type: 'piece', piece: bed } : null;
       }
       case 'meet': {

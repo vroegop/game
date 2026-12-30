@@ -13,7 +13,6 @@ import {
 } from '../../core/data';
 import type { Explorer } from '../../core/home/explore';
 import { placeOf } from '../../core/home/guide';
-import { PLAYER } from '../../core/home/home';
 import { CAMP } from '../../core/home/island';
 import { LANDMARK_SPOTS } from '../../core/home/layout';
 import type { Vec2 } from '../../core/math';
@@ -81,7 +80,7 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
   };
   const { repairs } = home;
   const { hero, helpers, guide, pieces, boat, plants, strangers } = home;
-  const bed = pieces.bedOf(PLAYER);
+  const beds = pieces.ownBeds;
   const { pinned } = player.quests;
   const target = guide.landmark();
   // The next landmark already has a sign of its own.
@@ -144,9 +143,11 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
             </span>
           );
         })}
-        <span className="map__sign" style={towards(bed ?? CAMP)}>
-          <Picture id={bed ? 'house' : 'bed'} label={bed ? 'Your house' : 'Your camp'} />
-        </span>
+        {(beds.length ? beds : [CAMP]).map((place) => (
+          <span key={`${place.x},${place.z}`} className="map__sign" style={towards(place)}>
+            <Picture id={beds.length ? 'house' : 'bed'} label={beds.length ? 'Your house' : 'Your camp'} />
+          </span>
+        ))}
         {helpers.map((helper) => (
           <i key={helper.name} className="map__helper" style={at(helper.body.position)} title={helper.name} />
         ))}
