@@ -892,13 +892,12 @@ export class HomeSim {
       turn: this.rng.range(0, Math.PI * 2),
       age: 0,
       own,
+      refused: false,
       taken: null,
     });
   }
   /** Goods fall around a rock, or along a tree in the direction it fell. */
   scatter(what: GoodId, count: number, at: Vec2, away: Vec2 = { x: 0, z: 0 }): void {
-    // The player cleared the ground without room for this, and knew it.
-    if (this.player.stock.isFull(what)) return;
     for (let i = 0; i < count; i++) {
       const along = 0.8 + i * 0.8;
       const wide = away.x || away.z ? 0.4 : 0.35 + count * 0.05;
@@ -925,19 +924,24 @@ export class HomeSim {
       if (l.taken !== null || !mayPick || l.age < 0.55) continue;
       const small = l.what === 'flint';
       const reach = small ? PICKUP_SMALL : l.own && !this.walking ? PICKUP_OWN : PICKUP;
-      if (distance(l, hero.position) > reach) continue;
+      if (distance(l, hero.position) > reach) {
+        l.refused = false;
+        continue;
+      }
       if (this.take(l)) l.taken = 0;
       else if (small && !this.player.toolsToMake) loose.splice(i, 1);
     }
   }
-  private take({ what }: Loose): boolean {
+  private take(loose: Loose): boolean {
+    const { what } = loose;
     const { stock, toolsToMake } = this.player;
     if (what === 'seed') {
       stock.addSeed();
       this.player.reach('seed');
     } else if (what === 'flint' && stock.count(what) >= toolsToMake) return false;
     else if (!stock.pick(what)) {
-      this.refuse(what);
+      if (!loose.refused) this.refuse(what);
+      loose.refused = true;
       return false;
     }
     this.events.emit('gained', { what, n: 1 });

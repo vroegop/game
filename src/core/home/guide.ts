@@ -120,6 +120,9 @@ const ABROAD: Partial<Record<GoodId, IsleId>> = Object.fromEntries(
 const isBar = (good: GoodId): good is BarId => (BAR_IDS as readonly GoodId[]).includes(good);
 const isRock = (good: GoodId): good is RockKind => good in ROCKS;
 
+/** What the player can only find on the ground. */
+const ONLY_LOOSE: readonly LooseId[] = ['flint', 'string', 'seed'];
+
 /** Works out where to go next for the pinned quest. */
 export class Guide {
   private readonly home: HomeSim;
@@ -490,7 +493,10 @@ export class Guide {
   }
   private lying(what: LooseId): Landmark | null {
     const loose = this.home.lying(what);
-    return loose && { type: 'loose', loose };
+    if (!loose) return null;
+    // Logs and stones that were left across the water are no reason to sail: there are more on this side.
+    const isHere = this.home.sameLand(loose, this.home.hero.position);
+    return isHere || ONLY_LOOSE.includes(what) ? { type: 'loose', loose } : null;
   }
   private piece(id: PieceId): Landmark | null {
     const piece = this.home.pieces.nearest(id, this.home.hero.position);

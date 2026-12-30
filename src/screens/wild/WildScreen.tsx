@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { controls } from '../../app/controls';
 import { useLive } from '../../app/live';
+import { isTyping } from '../../app/scale';
 import { overlay, THREATS } from '../../app/overlay';
 import { useGame } from '../../app/store';
 import { gearPicture } from '../../app/names';
@@ -73,7 +74,7 @@ function Strike({ trip }: { trip: WildSim }) {
   const { gear } = useGame((s) => s.game.player);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.code !== 'Space' || e.repeat) return;
+      if (e.code !== 'Space' || e.repeat || isTyping()) return;
       e.preventDefault();
       trip.strike();
     };

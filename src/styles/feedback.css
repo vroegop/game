@@ -1,0 +1,53 @@
+/* What players tell us. */
+.feedback__words {
+  display: block;
+  width: 100%;
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--card);
+  box-shadow: inset 0 0 0 2px var(--card-edge);
+  color: var(--ink);
+  font: 700 17px/1.35 var(--font-body);
+  resize: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.feedback__words:focus {
+  outline: none;
+  box-shadow: inset 0 0 0 3px var(--gold-dark);
+}
+.feedback__words::placeholder {
+  color: var(--muted);
+}
+.feedback__how {
+  margin-top: 16px;
+}
+.feedback__details {
+  font-size: 14px;
+  color: var(--muted);
+}
+.feedback__details summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.feedback__details li {
+  padding-bottom: 4px;
+  overflow-wrap: anywhere;
+}
+
+/* A quiet way to the feedback, under the large buttons. */
+.link {
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: 16px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.title .link {
+  text-shadow: 0 1px 4px var(--ink-deep);
+}

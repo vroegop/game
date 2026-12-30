@@ -18,9 +18,16 @@ export function scaleFor(width: number, height: number): number {
  */
 export const ui = { scale: 1 };
 
+/** Someone writes in a text field, so keys are letters and the keyboard may cover half the page. */
+export const isTyping = () => document.activeElement instanceof HTMLTextAreaElement;
+
 /** Call once, before the first render. */
 export function fitInterface(): void {
+  let width = 0;
   const fit = () => {
+    // Android takes the height of the keyboard from the page. The interface keeps its size meanwhile.
+    if (isTyping() && window.innerWidth === width) return;
+    width = window.innerWidth;
     ui.scale = scaleFor(window.innerWidth, window.innerHeight);
     document.documentElement.style.setProperty('--ui-scale', String(ui.scale));
   };

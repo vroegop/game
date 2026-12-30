@@ -21,6 +21,7 @@ const QUALITIES: { value: Quality; label: string }[] = [
 export function Settings() {
   const settings = useGame((s) => s.settings);
   const change = useGame((s) => s.changeSettings);
+  const openSheet = useGame((s) => s.openSheet);
   const [sure, setSure] = useState(false);
   return (
     <>
@@ -54,6 +55,12 @@ export function Settings() {
             </Button>
           ))}
         </div>
+      </div>
+      <div className="row">
+        <span>Something wrong, or an idea?</span>
+        <Button look="gold" onClick={() => openSheet('feedback')}>
+          Feedback
+        </Button>
       </div>
       <div className="row">
         <span>{sure ? 'Everything will be gone' : 'Start over'}</span>
