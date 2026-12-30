@@ -101,7 +101,7 @@ export class Smoke {
   readonly object: InstancedMesh;
   constructor() {
     const material = new MeshBasicMaterial({
-      color: palette.smoke[1]!,
+      color: palette.smoke[1],
       transparent: true,
       opacity: 0.13,
       depthWrite: false,
