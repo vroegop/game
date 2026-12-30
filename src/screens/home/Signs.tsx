@@ -21,6 +21,7 @@ export function Signs({ hidden }: { hidden: boolean }) {
     <div className={`signs ${hidden ? 'signs--hidden' : ''}`}>
       <SitePrice id="gate" />
       <SitePrice id="dock" />
+      <HousePrice />
       <RepairPrice />
       <FurnaceNeed />
       {helpers.map((helper) => (
@@ -118,6 +119,21 @@ function SitePrice({ id }: { id: 'gate' | 'dock' }) {
   return (
     <div ref={overlay.ref(`${id}-price`)} className="sign" hidden={!shown}>
       <Cost goods={left} />
+    </div>
+  );
+}
+
+/** The wood that a planned house still needs. */
+function HousePrice() {
+  const { plan, hero } = useGame((s) => s.game.home);
+  const wood = useLive(({ player }) => {
+    if (!plan.at) return 0;
+    const wanted = player.quests.pinned === 'room' || player.quests.pinned === 'helper';
+    return wanted || distance(plan.at, hero.position) < 14 ? plan.woodLeft : 0;
+  });
+  return (
+    <div ref={overlay.ref('house-price')} className="sign" hidden={!wood}>
+      <Cost goods={{ wood }} />
     </div>
   );
 }

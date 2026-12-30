@@ -33,7 +33,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 17;
+export const SAVE_VERSION = 18;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -100,6 +100,7 @@ const home = z.object({
       furnace: z.optional(z.object({ queue: z.array(z.enum(ORE_IDS)), left: amount, out: z.array(good) })),
     }),
   ),
+  plan: z.nullable(z.object({ x: place, z: place, turn: count })),
   loose: z.array(z.object({ what: z.enum([...GOOD_IDS, 'seed']), x: place, z: place })),
   helpers: z.array(z.object({ id: helper, duties: z.array(duty), ready: z.partialRecord(duty, amount) })),
   promised: z.array(helper),
@@ -197,6 +198,10 @@ export const migrations: Migrations = {
   }),
   // Version 17 knows more goods, tools and things to build. What skills open follows from the XP.
   16: (data) => data,
+  17: forGames((save) => {
+    Object.assign(save.home, { plan: null });
+    return save;
+  }),
 };
 
 type AnyGame = { player: object; home: object };

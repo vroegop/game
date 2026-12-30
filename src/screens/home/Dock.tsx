@@ -13,6 +13,7 @@ export function Dock() {
   const buildNow = useLive(() => {
     const wanted = home.guide.wantedPiece();
     if (!wanted) return false;
+    if (wanted === 'house') return true;
     return wanted === 'seed' ? player.stock.seeds > 0 : player.stock.has(pieceInfo(wanted).cost);
   });
   return (

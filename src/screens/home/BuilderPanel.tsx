@@ -13,7 +13,7 @@ import { Picture } from '../../ui/Picture';
 /** Choose a piece, turn it, and confirm. Dragging happens on the rest of the screen. */
 export function BuilderPanel() {
   const builder = useLive((g) => g.home.builder);
-  const { active, moving, id } = builder;
+  const { active, moving, id, canTakeBack } = builder;
   const pieces = useLive((g) => g.home.pieces.list.length);
   const helperBed = useLive((g) => g.home.builder.helperBed);
   const comfort = useLive((g) =>
@@ -46,7 +46,7 @@ export function BuilderPanel() {
         >
           <Icon name="close" />
         </Button>
-        {moving && (
+        {canTakeBack && (
           <Button look="cream" aria-label="Take back" onClick={takeBack}>
             <Icon name="trash" />
           </Button>
@@ -119,7 +119,10 @@ function Shelves() {
 function Confirm() {
   const builder = useLive((g) => g.home.builder);
   const { problem, shortage, moving, id, canPlace } = builder;
-  const label = problem || shortage || (moving ? 'Done' : id === 'seed' ? 'Plant' : 'Place');
+  const label =
+    problem ||
+    shortage ||
+    (moving ? 'Done' : id === 'seed' ? 'Plant' : id === 'house' ? 'Build here' : 'Place');
   return (
     <Button cue="snap" className="builder__confirm" disabled={!canPlace} onClick={() => builder.confirm()}>
       {canPlace && <Icon name="check" />}
@@ -155,7 +158,8 @@ function PieceCard({ id, chosen, wanted }: { id: PieceId; chosen: boolean; wante
   const { name, cost, needs } = pieceInfo(id);
   const locked = useLive(() => !player.meets(needs));
   const { seeds } = useLive(() => player.stock);
-  const affordable = id === 'seed' ? seeds > 0 : player.stock.has(cost);
+  const later = id === 'house';
+  const affordable = id === 'seed' ? seeds > 0 : later || player.stock.has(cost);
   return (
     <Button
       look="plain"
@@ -173,7 +177,7 @@ function PieceCard({ id, chosen, wanted }: { id: PieceId; chosen: boolean; wante
           <i className={seeds ? '' : 'short'}>{seeds} left</i>
         </span>
       ) : (
-        <Cost goods={cost} />
+        <Cost goods={cost} later={later} />
       )}
     </Button>
   );

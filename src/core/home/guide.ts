@@ -1,4 +1,5 @@
 import {
+  CELL,
   entries,
   FLINT_PICK_COST,
   FORGE,
@@ -31,6 +32,7 @@ import {
 import type { HomeSim, Site } from './home';
 import type { Vec2 } from '../math';
 import { stateOf } from '../rules/houses';
+import { inRoom } from '../rules/grid';
 import { HOME_RIVER } from './island';
 import { LANDMARK_SPOTS } from './layout';
 import type { Loose } from './loose';
@@ -43,6 +45,7 @@ export type Landmark =
   | { type: 'plant'; plant: Tree | Rock }
   | { type: 'loose'; loose: Loose }
   | { type: 'piece'; piece: Piece }
+  | { type: 'plan'; at: Vec2 }
   | { type: 'gate'; gate: Site }
   | { type: 'dock'; at: Vec2 }
   | { type: 'boat'; at: Vec2 }
@@ -62,6 +65,7 @@ export function placeOf(landmark: Landmark): Vec2 {
       return landmark.piece;
     case 'gate':
       return landmark.gate;
+    case 'plan':
     case 'water':
     case 'fire':
     case 'person':
@@ -115,14 +119,38 @@ export class Guide {
     }
   }
 
-  /** The next piece for a house that nobody lives in yet: walls, a doorway, a bed. */
-  private wantedForHouse(): PieceId {
-    const { pieces, helpers } = this.home;
+  /** What a house that nobody lives in yet needs. Null while a planned house only waits for wood. */
+  private wantedForHouse(): PieceId | null {
+    const { pieces, helpers, plan } = this.home;
     const empty = pieces.rooms.some((room) => stateOf(room, pieces.list) === 'empty');
     if (empty) return 'bed';
+    if (plan.at) return null;
+    if (!this.hasLooseWalls) return 'house';
     const lived = pieces.ownBeds.length + helpers.length;
     const count = (role: PieceRole) => pieces.list.filter((p) => roleOf(p.id) === role).length;
     return count('wall') >= 7 * lived + 5 && count('door') <= lived ? 'door' : 'wall';
+  }
+
+  /** Whether the player began a house by hand. */
+  private get hasLooseWalls(): boolean {
+    const { pieces } = this.home;
+    const closed = (p: Piece) => {
+      const [dx, dz] = p.turn % 2 ? [CELL / 2, 0] : [0, CELL / 2];
+      const sides = [-1, 1].map((k) => ({ x: p.x + dx * k, z: p.z + dz * k }));
+      return pieces.rooms.some((room) => sides.some((at) => inRoom(room, at)));
+    };
+    return pieces.walls.some((p) => roleOf(p.id) && !closed(p));
+  }
+  /** On to the next house: get as much wood as fits in the backpack, and bring it. */
+  private toHouse(): Landmark | null {
+    const { plan, player, hero } = this.home;
+    const { stock } = player;
+    if (!plan.at) return this.toBuild(this.wantedForHouse());
+    const wood = stock.count('wood');
+    const canGoOn = wood >= pieceInfo('wall').cost.wood!;
+    if (wood >= plan.woodLeft || (canGoOn && (plan.isNear(hero.position) || !stock.room('wood'))))
+      return { type: 'plan', at: plan.at };
+    return this.lying('wood') ?? this.tree();
   }
 
   /** Furniture that the player's house does not have yet, the cheapest first. */
@@ -132,7 +160,8 @@ export class Guide {
   }
   /** What a piece still needs. When it can be built, the player's own house is the place to be. */
   private toBuild(id: PieceId | null): Landmark | null {
-    return id && this.sourceOf(PIECES[id].cost);
+    // A house gets its place first, and the wood comes later.
+    return id && id !== 'house' ? this.sourceOf(PIECES[id].cost) : null;
   }
 
   landmark(): Landmark | null {
@@ -202,7 +231,7 @@ export class Guide {
       case 'upgrade':
         return this.piece('chest');
       case 'room':
-        return this.sourceOf(PIECES.wall.cost);
+        return this.toHouse();
       case 'bed':
         return this.sourceOf(PIECES.bed.cost);
       case 'sleep': {
@@ -214,7 +243,7 @@ export class Guide {
         return stranger ? { type: 'person', id: stranger.id, at: stranger.body.position } : null;
       }
       case 'helper':
-        return this.sourceOf(PIECES[this.wantedForHouse()].cost);
+        return this.toHouse();
       case 'plant':
         return stock.seeds ? null : (this.lying('seed') ?? this.tree());
       case 'iron':

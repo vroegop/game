@@ -53,6 +53,7 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   pieceTaken: ['crumble', 'light'],
   storageGrown: ['level', 'success'],
   seedPlanted: ['build', 'light'],
+  housePlanned: ['snap', 'light'],
   gateFed: ['thud', 'light'],
   gateOpened: ['portal', 'success'],
   gateEntered: ['portal', 'medium'],

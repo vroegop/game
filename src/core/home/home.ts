@@ -85,6 +85,7 @@ import {
 import { Explorer, newExploration, type ExploreState } from './explore';
 import { clutterOf, FIRES, footprint } from './layout';
 import { stepLoose, type Loose } from './loose';
+import { HousePlan, type PlanState } from './housePlan';
 import { Kitchen } from './kitchen';
 import { Night } from './night';
 import { Pieces, PLAYER, type Piece } from './pieces';
@@ -108,6 +109,8 @@ export interface HomeState extends PlantsState {
   /** What the gate still needs. */
   gate: Goods;
   pieces: Piece[];
+  /** Where a house comes that is not finished. */
+  plan: PlanState | null;
   /** Things on the ground. */
   loose: { what: LooseId; x: number; z: number }[];
   helpers: HelperState[];
@@ -135,6 +138,7 @@ export const newHome = (): HomeState => ({
   outer: {},
   gate: { ...GATE.cost },
   pieces: [],
+  plan: null,
   loose: [{ what: 'flint', ...FIRST_FLINT }],
   helpers: [],
   promised: [],
@@ -263,6 +267,8 @@ export class HomeSim {
   readonly kitchen: Kitchen;
   readonly explorer: Explorer;
   readonly repairs: Repairs;
+  /** The house that the player is building. */
+  readonly plan: HousePlan;
   /** What helpers brought in since the morning. */
   brought: Goods;
 
@@ -322,6 +328,7 @@ export class HomeSim {
     this.plants = new Plants(state);
     this.pieces = new Pieces(state.pieces);
     this.camps = new Camps(this.pieces);
+    this.plan = new HousePlan(this, state.plan);
     this.gate = site(GATE, GATE.cost, state.gate);
     this.dock = site(onDock(1), DOCK_COST, state.dock);
     this.brought = { ...state.brought };
@@ -368,6 +375,7 @@ export class HomeSim {
       ...this.plants.save(),
       gate: { ...this.gate.left },
       pieces: this.pieces.save(),
+      plan: this.plan.save(),
       loose: this.loose.filter((l) => l.taken === null).map(({ what, x, z }) => ({ what, x, z })),
       helpers: this.helpers.map((helper) => helper.save()),
       promised: this.strangers.promised.map(({ id }) => id),
@@ -439,6 +447,7 @@ export class HomeSim {
     this.stepLoose(dt);
     this.stowInChest(dt);
     this.feedSites(dt);
+    this.plan.update(dt);
     if (this.controllable) this.repairs.step(dt);
     this.tendFurnaces(dt);
     this.stepOthers(dt);
@@ -882,7 +891,8 @@ export class HomeSim {
     this.cooldown.stow = 0.06;
     this.toss(good, chest, 0.7, 1.2);
   }
-  private toss(good: GoodId, to: Vec2, y: number, height: number, delay = 0): void {
+  /** For the eye only: goods fly from the hero to a place. */
+  toss(good: GoodId, to: Vec2, y: number, height: number, delay = 0): void {
     this.events.emit('tossed', {
       good,
       from: { ...this.hero.position, y: 1.4 },
@@ -1081,7 +1091,12 @@ export class HomeSim {
   problemWith(id: PieceId, at: Spot, moving: Piece | null = null): string {
     if (!moving && this.replaces(id, at)) return '';
     if (isletAt(at)) return 'The tide washes over islets. Build on larger land';
-    return this.camps.problemWith(id, at, moving) || this.problemOnSite(id, at, moving);
+    if (pieceInfo(id).kind === 'plan') return this.plan.problemWith(at);
+    return (
+      this.camps.problemWith(id, at, moving) ||
+      this.plan.keepsFree(id, at) ||
+      this.problemOnSite(id, at, moving)
+    );
   }
   /** Why there is no room for a piece, or an empty string. */
   problemOnSite(id: PieceId, at: Spot, moving: Piece | null = null): string {

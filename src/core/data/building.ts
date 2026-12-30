@@ -10,9 +10,9 @@ export const MIN_HOUSE = 4;
 
 /**
  * edge: along the side of a square. floor: lies in a square. thing: stands in a square.
- * seed: goes anywhere.
+ * seed: goes anywhere. plan: a whole house, around a corner of four squares.
  */
-export type PieceKind = 'edge' | 'floor' | 'thing' | 'seed';
+export type PieceKind = 'edge' | 'floor' | 'thing' | 'seed' | 'plan';
 /** What a piece does in a house, whatever it is made of. */
 export type PieceRole = 'wall' | 'door' | 'floor';
 /** What a house can be made of. */
@@ -40,6 +40,12 @@ interface Piece {
 
 /** The order is the order in the build menu. */
 export const PIECES = {
+  house: {
+    name: 'House',
+    kind: 'plan',
+    cost: { wood: 16 },
+    note: 'Choose a place first, then bring the wood',
+  },
   chest: {
     name: 'Chest',
     kind: 'thing',
@@ -348,7 +354,7 @@ const SLIM: readonly PieceId[] = ['light', 'banner', 'stool', 'plant', 'trophy',
 export const pieceRadius = (id: PieceId) => (id === 'rug' ? 0 : SLIM.includes(id) ? 0.35 : 0.78);
 
 /** What can be built at a campfire before the player has a house with a bed there. */
-export const HOUSE_PIECES = PIECE_IDS.filter((id) => id === 'bed' || roleOf(id));
+export const HOUSE_PIECES = PIECE_IDS.filter((id) => id === 'house' || id === 'bed' || roleOf(id));
 export const CAMPFIRE = {
   /** How far from a new campfire the player can build. */
   radius: 14,

@@ -11,19 +11,26 @@ import { palette } from '../palette';
 
 /** Milliseconds for the building map in one frame, so that dragging stays smooth on a slow phone. */
 const SURVEY_TIME = 2;
-const KINDS = { floor: 0, thing: 0, edge: 1, seed: 2 };
+const KINDS = { floor: 0, thing: 0, edge: 1, plan: 1, seed: 2 };
 
+/** Green where a piece fits, red where it does not, and pale for what is only planned. */
+const TONES = {
+  fits: { glow: palette.fitsGlow, strength: 0.5, opacity: 0.82 },
+  blocked: { glow: palette.blockedGlow, strength: 0.75, opacity: 0.82 },
+  planned: { glow: palette.ring, strength: 0.35, opacity: 0.4 },
+};
 const ghosts = new Map<string, Material>();
-/** The see-through version of a material, green where the piece fits and red where it does not. */
-function ghostly(source: Material, fits: boolean): Material {
-  const key = `${source.uuid}${fits}`;
+/** The see-through version of a material. */
+export function ghostly(source: Material, tone: keyof typeof TONES): Material {
+  const key = `${source.uuid}${tone}`;
   let ghost = ghosts.get(key) as MeshLambertMaterial | undefined;
   if (!ghost) {
+    const { glow, strength, opacity } = TONES[tone];
     ghost = copyMaterial(source as MeshLambertMaterial);
     ghost.transparent = true;
-    ghost.opacity = 0.82;
-    ghost.emissive = new Color(fits ? palette.fitsGlow : palette.blockedGlow);
-    ghost.emissiveIntensity = fits ? 0.5 : 0.75;
+    ghost.opacity = opacity;
+    ghost.emissive = new Color(glow);
+    ghost.emissiveIntensity = strength;
     ghosts.set(key, ghost);
   }
   return ghost;
@@ -154,10 +161,11 @@ export class GhostView implements View {
     const model = build(parts);
     model.scale.setScalar(size);
     model.traverse((node) => {
-      if (isSolidMesh(node)) node.material = ghostly(node.material, fits);
+      if (isSolidMesh(node)) node.material = ghostly(node.material, fits ? 'fits' : 'blocked');
     });
     this.object.clear();
     this.object.add(model);
+    this.spot.scale.setScalar(id === 'house' ? 2.4 : 1);
     this.spot.material.color.set(fits ? palette.fits : palette.blocked);
   }
 }

@@ -1,5 +1,9 @@
 import { pieceInfo, STYLED, type PieceId, type PieceRole, type StyleId } from '../../core/data';
-import type { Part } from '../engine/geometry';
+import { Group } from 'three';
+import { partsOf } from '../../core/home/housePlan';
+import type { Vec2 } from '../../core/math';
+import type { Placed } from '../../core/rules/grid';
+import { bake, build, type Part } from '../engine/geometry';
 import type { ModelId, Models } from '../engine/models';
 import { rock } from './goods';
 import { hearth } from './nature';
@@ -7,9 +11,11 @@ import { styled, type MadeStyle } from './styles';
 import { timber, type TimberId } from './timber';
 
 /** `back` moves something against the wall behind it, in paces. */
-type Look = { model: ModelId; size: number; back?: number } | { timber: TimberId } | 'hearth' | 'crystals';
+type Look =
+  { model: ModelId; size: number; back?: number } | { timber: TimberId } | 'hearth' | 'crystals' | 'plan';
 type InStyle = `${PieceRole}${Capitalize<Exclude<StyleId, 'timber'>>}`;
 const LOOKS: Record<Exclude<PieceId, InStyle>, Look> = {
+  house: 'plan',
   chest: { model: 'chest', size: 0.78 },
   furnace: { model: 'woodstove', size: 1 },
   anvil: { model: 'anvil', size: 1 },
@@ -46,6 +52,19 @@ const LOOKS: Record<Exclude<PieceId, InStyle>, Look> = {
   treasure: { model: 'treasure', size: 0.8 },
 };
 
+/** All or some of the walls of a planned house, as one mesh around its middle. */
+export function planned(parts: readonly Placed[], middle: Vec2): readonly Part[] {
+  const group = new Group();
+  for (const { id, x, z, turn } of parts) {
+    const wall = build(timber(id === 'door' ? 'door' : 'wall'));
+    wall.position.set(x - middle.x, 0, z - middle.z);
+    wall.rotation.y = (turn * Math.PI) / 2;
+    group.add(wall);
+  }
+  return bake(group);
+}
+let wholePlan: readonly Part[] | null = null;
+
 const isStyled = (id: PieceId): id is InStyle => STYLED.includes(id);
 const stones = hearth();
 /** How something the player can build looks. */
@@ -56,6 +75,11 @@ export function pieceLook(models: Models, id: PieceId): { parts: readonly Part[]
   }
   const look = LOOKS[id];
   if (look === 'hearth') return { parts: stones, size: 1 };
+  if (look === 'plan') {
+    const at = { x: 0, z: 0, turn: 0 };
+    wholePlan ??= planned(partsOf(at), at);
+    return { parts: wholePlan, size: 1 };
+  }
   if (look === 'crystals') return { ...rock(models, 'crystal'), size: 0.55 };
   if ('timber' in look) return { parts: timber(look.timber), size: 1 };
   const { model, size, back } = look;

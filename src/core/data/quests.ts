@@ -132,8 +132,8 @@ export const QUESTS = {
     group: 'start',
     after: 'stone',
     icon: 'house',
-    text: 'Build walls and a doorway',
-    hint: 'All the way round four squares, near the campfire',
+    text: 'Build your first house',
+    hint: 'Choose a place, then bring wood to it',
     deed: 'room',
   },
   bed: {
