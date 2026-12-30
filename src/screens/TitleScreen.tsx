@@ -4,6 +4,7 @@ import { Button } from '../ui/Button';
 /** Lies over the home island, so Play only has to move the camera. */
 export function TitleScreen({ leaving }: { leaving: boolean }) {
   const play = useGame((s) => s.play);
+  const openSheet = useGame((s) => s.openSheet);
   const returning = useGame((s) => s.returning);
   const best = useGame((s) => s.game.player.quests.best);
   return (
@@ -20,6 +21,9 @@ export function TitleScreen({ leaving }: { leaving: boolean }) {
           {returning ? 'Continue' : 'Play'}
         </Button>
         <small>{best ? `Best trip: wave ${best}` : 'Sound on is nicer'}</small>
+        <Button look="plain" className="link" onClick={() => openSheet('feedback')}>
+          Give feedback
+        </Button>
       </div>
     </div>
   );

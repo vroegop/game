@@ -27,5 +27,6 @@ that Google asks for. Run it again after a change that players see. One name dra
 
 ## Privacy
 
-`public/privacy.html` is the policy that Google Play links to. The game sends nothing anywhere. Whoever adds crash
+`public/privacy.html` is the policy that Google Play links to. The game sends nothing anywhere: the feedback button
+hands a text to the share menu of the phone, and the player picks the app and the person. Whoever adds crash
 reporting, cloud saves, ads or purchases also changes that page and the Data safety form in the Play Console.

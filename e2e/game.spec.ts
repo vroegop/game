@@ -726,3 +726,30 @@ test('shows what is in the chest while the hero stands there, and makes more roo
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
 });
+
+test('hands feedback to the share menu, with what helps to find the fault', async ({ page }) => {
+  await page.addInitScript(() => {
+    const shared: ShareData[] = [];
+    Object.assign(window, { __shared: shared });
+    navigator.share = (data) => Promise.resolve(void shared.push(data!));
+  });
+  await start(page, () => undefined);
+  await page.getByRole('button', { name: /^Backpack/ }).tap();
+  await page.getByRole('tab', { name: 'Settings' }).tap();
+  await page.getByRole('button', { name: 'Feedback' }).tap();
+  const send = page.getByRole('button', { name: 'Send' });
+  await expect(send).toBeDisabled();
+  await page.getByRole('textbox').fill('The tree fell on my hat.');
+
+  // Words are still there after a tap beside the sheet.
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /^Backpack/ }).tap();
+  await page.getByRole('tab', { name: 'Settings' }).tap();
+  await page.getByRole('button', { name: 'Feedback' }).tap();
+  await page.getByRole('radio', { name: 'Idea' }).tap();
+  await send.tap();
+  await expect(page.getByText('Thank you!')).toBeVisible();
+  const [shared] = await page.evaluate(() => (window as unknown as { __shared: ShareData[] }).__shared);
+  expect(shared?.text).toMatch(/^Campfire Isles: idea\n\nThe tree fell on my hat\.\n\nVersion \d/);
+  expect(shared?.text).toContain('Harbor Vale');
+});

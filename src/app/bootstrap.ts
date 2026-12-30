@@ -11,6 +11,7 @@ import { storage } from '../platform/storage';
 import { debugEnabled } from './debug';
 import { connectFeedback, isNight } from './feedback';
 import { live } from './live';
+import { rememberFaults } from './report';
 import { currentSave, useGame } from './store';
 
 const AUTOSAVE_MS = 10_000;
@@ -48,6 +49,7 @@ function today(): number {
 
 /** Wires storage, sound and system events to the game. This is the only place that knows them all. */
 export async function bootstrap(): Promise<void> {
+  rememberFaults();
   const { data, status, savedAt } = await store.load();
   if (status !== 'ok' && status !== 'new') console.warn(`Save loaded with status: ${status}`);
   const { settings, ...state } = data;

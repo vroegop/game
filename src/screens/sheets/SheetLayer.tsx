@@ -3,6 +3,7 @@ import { type SheetId, useGame } from '../../app/store';
 import { useLinger } from '../../ui/hooks';
 import { AnvilSheet } from './AnvilSheet';
 import { AwaySheet } from './AwaySheet';
+import { FeedbackSheet } from './FeedbackSheet';
 import { HelpersSheet } from './HelpersSheet';
 import { HuntSheet } from './HuntSheet';
 import { KitchenSheet } from './KitchenSheet';
@@ -29,6 +30,7 @@ const sheets: Record<SheetId, ComponentType<SheetProps>> = {
   trade: TradeSheet,
   away: AwaySheet,
   hunt: HuntSheet,
+  feedback: FeedbackSheet,
 };
 
 /** As long as the way out in CSS. */

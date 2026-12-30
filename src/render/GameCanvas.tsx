@@ -31,7 +31,7 @@ export function GameCanvas() {
         <ReadySignal key={`${key}-ready`} />
       </Suspense>
       <Resolution quality={quality} onChange={setPixelRatio} />
-      {debugEnabled && <DebugProbe />}
+      <Probe />
     </Canvas>
   );
 }
@@ -61,10 +61,13 @@ function Resolution({ quality, onChange }: { quality: Quality; onChange: (ratio:
   return null;
 }
 
-function DebugProbe() {
+/** Measures how smoothly the game runs, for ?debug and for the feedback of players. */
+function Probe() {
   const window_ = useRef({ frames: 0, time: 0, worst: 0 });
   const scene = useThree((s) => s.scene);
-  useEffect(() => void Object.assign(window, { __scene: scene }), [scene]);
+  useEffect(() => {
+    if (debugEnabled) Object.assign(window, { __scene: scene });
+  }, [scene]);
   useFrame(({ gl }, delta) => {
     const w = window_.current;
     w.frames += 1;

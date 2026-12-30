@@ -5,6 +5,7 @@
  */
 export const debugEnabled = new URLSearchParams(window.location.search).has('debug');
 
+/** Always measured. Only showing it needs ?debug. */
 export interface DebugInfo {
   fps: number;
   worstMs: number;
