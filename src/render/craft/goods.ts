@@ -1,5 +1,5 @@
 import { Group } from 'three';
-import type { LooseId, RockKind } from '../../core/data';
+import type { DutyId, LooseId, RockKind } from '../../core/data';
 import { Rng } from '../../core/rng';
 import { bake, build, type Part } from '../engine/geometry';
 import { tint, type Models } from '../engine/models';
@@ -40,8 +40,13 @@ export function goods(models: Models, what: LooseId): Group {
   }
 }
 
-/** What helpers gather under the trees. */
-export function fallenBranch(models: Models): Group {
+/** What helpers carry: a branch from under the trees, or a small piece of something else. */
+export function inHand(models: Models, duty: DutyId): Group {
+  if (duty !== 'wood') {
+    const piece = goods(models, duty);
+    piece.scale.multiplyScalar(0.7);
+    return new Group().add(piece);
+  }
   const branch = models.make('branch', 0.3);
   branch.rotation.z = Math.PI / 2;
   branch.position.y = 0.12;

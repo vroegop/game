@@ -1,4 +1,5 @@
 import { entries, SMELT } from '../../core/data';
+import type { Helper } from '../../core/home/helpers';
 import type { Piece } from '../../core/home/pieces';
 import { distance } from '../../core/math';
 import { useLive } from '../../app/live';
@@ -12,11 +13,15 @@ import { Ring } from '../../ui/Ring';
 /** Signs that hang in the world. The views in render/home move them along with it. */
 export function Signs({ hidden }: { hidden: boolean }) {
   const furnaces = useLive((g) => g.home.pieces.furnaces);
+  const helpers = useLive((g) => g.home.helpers);
   return (
     <div className={`signs ${hidden ? 'signs--hidden' : ''}`}>
       <SitePrice id="gate" />
       <SitePrice id="dock" />
       <FurnaceNeed />
+      {helpers.map((helper) => (
+        <HelperSign key={helper.owner} helper={helper} />
+      ))}
       {furnaces.map((piece) => (
         <FurnaceSign key={piece.key} piece={piece} />
       ))}
@@ -71,6 +76,21 @@ function FurnaceSign({ piece }: { piece: Piece }) {
     <div ref={overlay.ref(`furnace-${piece.key}`)} className="furnace-sign" hidden={!bar}>
       <Ring>{bar && <Picture id={bar} />}</Ring>
       <small>{queue.length || '!'}</small>
+    </div>
+  );
+}
+
+/** Above a helper who is close: what they gather, and how far the next piece is. */
+function HelperSign({ helper }: { helper: Helper }) {
+  const doing = useLive(() => helper.activity);
+  const isBusy = doing.what === 'gather' || doing.what === 'bring';
+  return (
+    <div
+      ref={overlay.ref(`helper-${helper.owner}`)}
+      className={`helper-sign ${isBusy ? '' : 'helper-sign--idle'}`}
+      hidden={doing.what === 'sleep'}
+    >
+      <Ring>{isBusy ? <Picture id={doing.duty} /> : <b>!</b>}</Ring>
     </div>
   );
 }

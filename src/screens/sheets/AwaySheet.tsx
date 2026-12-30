@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useGame } from '../../app/store';
 import type { PictureId } from '../../assets/pictures';
+import { entries, GOODS } from '../../core/data';
 import { Button } from '../../ui/Button';
 import { Picture } from '../../ui/Picture';
 import { Sheet } from '../../ui/Sheet';
@@ -13,9 +14,10 @@ export function AwaySheet({ leaving, onClose }: SheetProps) {
   // Closing the sheet clears the report, and the sheet still has to leave the screen.
   const [report] = useState(() => useGame.getState().away);
   if (!report) return null;
-  const { logs, bars, trees } = report;
+  const { brought, bars, trees } = report;
   const lines: [PictureId, string][] = [];
-  if (logs) lines.push(['wood', `Your helpers brought ${logs} wood`]);
+  for (const [good, n] of entries(brought))
+    lines.push([good, `Your helpers brought ${n} ${GOODS[good].name.toLowerCase()}`]);
   if (bars) lines.push(['bar', `The furnace finished ${plural(bars, 'bar', 'bars')}`]);
   if (trees) lines.push(['tree', `${plural(trees, 'tree', 'trees')} grew up`]);
   return (

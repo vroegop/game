@@ -59,6 +59,8 @@ overshoots a little and settles fast.
 | Shared animation file per rig                         | All 53 medium characters use the same skeleton, so a clip ships once.                                                                            |
 | Tools turn half a circle in the hand                  | In every KayKit swing the +x side of the item hits, and KayKit's own axes have their edge at -x.                                                 |
 | Helpers find paths on a grid                          | Straight walking got them stuck in houses. A helper that is locked in anyway is set free.                                                        |
+| Helpers have a list of duties, not one job            | They go on with the next thing when one is almost full, so they only stop when nothing is left, and then they say why.                           |
+| Helpers find stone and ore by the water               | They never change the world. They look for what washed up, and only for what the player has found before.                                        |
 | Energy is the time of day                             | The light shows how tired the player is without another bar, and only play at home uses it.                                                      |
 | Quests only read counted deeds                        | Whatever the player does counts from the start, so quests can open in any order and nothing is done twice.                                       |
 | Cooking keeps the player awake longer                 | There is no energy skill: it would grow by waiting. Meals a day are limited, so sleep stays part of the game.                                    |

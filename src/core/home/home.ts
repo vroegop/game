@@ -13,6 +13,7 @@ import {
   GATE,
   HELPER,
   HELPER_NAMES,
+  type DutyId,
   PICKUP,
   PICKUP_OWN,
   PICKUP_SMALL,
@@ -46,7 +47,7 @@ import type { Rng } from '../rng';
 import { feedFurnace, furnaceTime, gemsFor, newFurnace, runFurnace } from '../rules/furnace';
 import { blockWalls, inRoom, snap, type Room, type Spot } from '../rules/grid';
 import { Near } from '../rules/near';
-import { helpersRest } from '../rules/helpers';
+import { helpersWant } from '../rules/helpers';
 import { spoilsHouse, stateOf } from '../rules/houses';
 import { Ground, type Circle } from '../rules/path';
 import { Body, pushOut } from '../sim/body';
@@ -54,7 +55,7 @@ import type { Timers } from '../sim/timers';
 import { Builder } from './builder';
 import { Fishing, newFish } from './fishing';
 import { Guide } from './guide';
-import { Helper, logsGathered } from './helpers';
+import { Helper, type HelperState } from './helpers';
 import {
   BUILDABLE,
   CAMP,
@@ -92,11 +93,9 @@ export interface HomeState extends PlantsState {
   pieces: Piece[];
   /** Things on the ground. */
   loose: { what: LooseId; x: number; z: number }[];
-  helpers: number;
-  /** Logs that helpers gathered but did not bring in yet. */
-  logsWaiting: number;
-  /** Wood that helpers brought in since the morning. */
-  brought: number;
+  helpers: HelperState[];
+  /** What helpers brought in since the morning. */
+  brought: Goods;
   /** What the dock still needs. */
   dock: Goods;
   raft: boolean;
@@ -112,9 +111,8 @@ export const newHome = (): HomeState => ({
   gate: { ...GATE.cost },
   pieces: [],
   loose: [{ what: 'flint', ...FIRST_FLINT }],
-  helpers: 0,
-  logsWaiting: 0,
-  brought: 0,
+  helpers: [],
+  brought: {},
   dock: { ...DOCK_COST },
   raft: false,
   fish: newFish(),
@@ -170,7 +168,8 @@ const WAITS_AT: readonly Offer['id'][] = [
 ];
 
 export interface AwayReport {
-  logs: number;
+  /** From the helpers. */
+  brought: Goods;
   bars: number;
   trees: number;
 }
@@ -218,7 +217,8 @@ export class HomeSim {
   readonly fishing: Fishing;
   readonly kitchen: Kitchen;
   readonly explorer: Explorer;
-  brought: number;
+  /** What helpers brought in since the morning. */
+  brought: Goods;
 
   /** From the thumb stick: where to walk, and how fast (0 to 1). */
   readonly input = { heading: 0, amount: 0 };
@@ -240,7 +240,6 @@ export class HomeSim {
   hasWalked = false;
 
   private readonly timers: Timers;
-  private logsWaiting: number;
   /** Whether the player had a house a moment ago. */
   private housed = false;
   /** Seconds since the thumb left the screen. Negative while the hero needs a moment for something else. */
@@ -274,8 +273,7 @@ export class HomeSim {
     this.pieces = new Pieces(state.pieces);
     this.gate = site(GATE, GATE.cost, state.gate);
     this.dock = site(onDock(1), DOCK_COST, state.dock);
-    this.logsWaiting = state.logsWaiting;
-    this.brought = state.brought;
+    this.brought = { ...state.brought };
     for (const l of state.loose) this.lay(l.what, l);
     this.fixed = new Near<Circle>([
       ...CAMP_OBSTACLES,
@@ -293,7 +291,7 @@ export class HomeSim {
     settle(this);
     this.hero.place(this.freeSpot(START));
     this.explorer = new Explorer(this, state.map);
-    for (let i = 0; i < state.helpers; i++) this.helpers.push(new Helper(this, i));
+    state.helpers.forEach((helper, i) => this.helpers.push(new Helper(this, i, helper)));
     this.shareBeds();
     this.housed = this.isHoused;
     this.player.energy.full = Math.max(this.night.fullDay, this.player.energy.left);
@@ -306,9 +304,8 @@ export class HomeSim {
       gate: { ...this.gate.left },
       pieces: this.pieces.save(),
       loose: this.loose.filter((l) => l.taken === null).map(({ what, x, z }) => ({ what, x, z })),
-      helpers: this.helpers.length,
-      logsWaiting: this.logsWaiting,
-      brought: this.brought,
+      helpers: this.helpers.map((helper) => helper.save()),
+      brought: { ...this.brought },
       dock: { ...this.dock.left },
       raft: this.raft.built,
       fish: this.fishing.save(),
@@ -404,11 +401,7 @@ export class HomeSim {
       sapling.left -= dt;
       this.growUp(sapling);
     }
-    const gatherers = this.gatherers;
-    if (gatherers && !this.helpersSleep && !helpersRest(this.player.stock)) {
-      const logs = logsGathered(gatherers, this.player.levels, dt);
-      this.logsWaiting = Math.min(HELPER.mostWaiting, this.logsWaiting + logs);
-    }
+    if (!this.helpersSleep) for (const helper of this.helpers) helper.pass(dt);
     this.dropSeeds(dt);
     this.dropFlint(dt);
   }
@@ -426,10 +419,10 @@ export class HomeSim {
       sapling.left -= seconds;
       if (this.growUp(sapling)) trees += 1;
     }
-    this.logsWaiting += logsGathered(this.gatherers, this.player.levels, seconds) * HELPER.awayPace;
-    const logs = this.collectLogs();
-    this.logsWaiting = Math.min(HELPER.mostWaiting, this.logsWaiting);
-    return { logs, bars: stock.count('bar') + stock.count('ironbar') - barsBefore, trees };
+    const brought: Goods = {};
+    for (const helper of this.helpers)
+      for (const [good, n] of entries(helper.away(seconds))) brought[good] = (brought[good] ?? 0) + n;
+    return { brought, bars: stock.count('bar') + stock.count('ironbar') - barsBefore, trees };
   }
 
   /** Back from the Wildlands, in front of the gate. */
@@ -1057,25 +1050,27 @@ export class HomeSim {
   get helpersSleep(): boolean {
     return this.night.now === 'bed' || this.player.energy.exhausted;
   }
-  /** Helpers who have trees to gather beneath. */
-  private get gatherers(): number {
-    return this.helpers.filter((helper) => helper.trees.length).length;
-  }
   /** Trees that a helper with a bed here would gather beneath. */
   treesNear(bed: Vec2): Tree[] {
     return this.plants.near
       .around(bed, HELPER.reach)
       .filter((p): p is Tree => p.type === 'tree' && distance(p, bed) < HELPER.reach);
   }
-  /** Brings in the logs that were gathered, as long as there is room. Returns how many. */
-  collectLogs(): number {
-    const { stock } = this.player;
-    const waiting = Math.floor(this.logsWaiting);
-    let logs = 0;
-    while (logs < waiting && !helpersRest(stock) && stock.receive('wood')) logs += 1;
-    this.logsWaiting -= waiting;
-    this.brought += logs;
-    return logs;
+  /** Whether helpers may put down more of something. */
+  hasRoom(duty: DutyId): boolean {
+    return helpersWant(this.player.stock, duty) > 0;
+  }
+  /** How many more helpers should gather, next to what they have ready. */
+  wanted(duty: DutyId): number {
+    const ready = this.helpers.reduce((n, helper) => n + Math.floor(helper.ready[duty]), 0);
+    return helpersWant(this.player.stock, duty) - ready;
+  }
+  /** A helper puts something in the chest, as long as there is room. Returns how many. */
+  bringIn(duty: DutyId, most: number): number {
+    let n = 0;
+    while (n < most && this.hasRoom(duty) && this.player.stock.receive(duty)) n += 1;
+    if (n) this.brought[duty] = (this.brought[duty] ?? 0) + n;
+    return n;
   }
 
   private growUp(sapling: Sapling): boolean {

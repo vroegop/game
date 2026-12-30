@@ -64,6 +64,10 @@ export class Quests {
     };
   }
 
+  /** Whether the player ever did something. */
+  did(deed: DeedId): boolean {
+    return !!this.counts[deed];
+  }
   isDone(id: QuestId): boolean {
     return this.finished.has(id);
   }

@@ -125,7 +125,7 @@ export class Night {
     for (const helper of home.helpers) helper.wake();
     const washedUp = this.washUp();
     const { brought } = home;
-    home.brought = 0;
+    home.brought = {};
     player.reach('sleep');
     const tide = home.highTide();
     const day = energy.nights + 1;

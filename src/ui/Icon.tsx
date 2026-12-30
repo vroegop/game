@@ -81,6 +81,19 @@ const icons = {
       strokeLinejoin="round"
     />
   ),
+  helpers: (
+    <>
+      <circle cx="9" cy="7.600" r="3.900" fill="currentColor" />
+      <path d="M1.800 20c0-4.600 3-7 7.200-7s7.200 2.400 7.200 7z" fill="currentColor" />
+      <path
+        d="M15 4.200a3.600 3.600 0 0 1 0 6.800M18 13.600c2.600.9 4.200 3 4.200 6.400"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.400"
+        strokeLinecap="round"
+      />
+    </>
+  ),
   bag: (
     <>
       <path

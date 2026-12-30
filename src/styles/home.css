@@ -267,6 +267,19 @@
   line-height: 1.1;
   text-align: center;
 }
+.helper-sign .round {
+  translate: -50% -100%;
+  width: 38px;
+  height: 38px;
+}
+.helper-sign img {
+  width: 25px;
+  height: 25px;
+}
+.helper-sign b {
+  font: 400 22px/1 var(--font-display);
+  color: var(--warn);
+}
 .edge .round {
   position: absolute;
   left: -23px;
@@ -315,8 +328,9 @@
   }
 }
 
-/* The map, under the day. */
-.map-button {
+/* The map and the helpers, under the day. */
+.map-button,
+.helpers-button {
   position: absolute;
   top: calc(var(--top) + 106px);
   left: var(--side);
@@ -327,11 +341,21 @@
   color: var(--cream);
   animation: slide 0.4s var(--bounce);
 }
-.map-button .round {
+.map-button .round,
+.helpers-button .round {
   width: 36px;
   height: 36px;
 }
-.map-button .icon {
+.map-button .icon,
+.helpers-button .icon {
   width: 20px;
   height: 20px;
+}
+.helpers-button {
+  top: calc(var(--top) + 152px);
+}
+.helpers-button .dot {
+  top: 2px;
+  right: 4px;
+  box-shadow: 0 0 0 3px var(--ink-deep);
 }

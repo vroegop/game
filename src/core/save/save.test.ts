@@ -146,7 +146,14 @@ describe('game save', () => {
     const { player, home, settings } = defaultSave();
     const old = (index: number, gear: object, more: object = {}) => ({
       settings,
-      home: { ...home, felled: [3], loose: [{ what: 'stick', x: 1, z: 1 }] },
+      home: {
+        ...home,
+        helpers: 0,
+        logsWaiting: 0,
+        brought: 0,
+        felled: [3],
+        loose: [{ what: 'stick', x: 1, z: 1 }],
+      },
       player: {
         ...player,
         best: 0,
@@ -190,5 +197,18 @@ describe('game save', () => {
     const now = parseSave(migrations[8]!({ player, settings, home: small }));
     expect(now.home).toMatchObject({ felled: [], mined: [], map: { seen: '', found: [], regions: [] } });
     expect(now.home.pieces).toEqual(home.pieces);
+  });
+
+  it('gives the helpers of version 10 a list of duties, and keeps what they gathered', () => {
+    const { player, home, settings } = defaultSave();
+    const old = { player, settings, home: { ...home, helpers: 2, logsWaiting: 2.5, brought: 7 } };
+    const now = parseSave(migrations[10]!(old));
+    const duties = ['wood', 'stone', 'ore', 'iron'];
+    expect(now.home.helpers).toEqual([
+      { duties, ready: { wood: 2.5 } },
+      { duties, ready: {} },
+    ]);
+    expect(now.home.brought).toEqual({ wood: 7 });
+    expect(now.home).not.toHaveProperty('logsWaiting');
   });
 });

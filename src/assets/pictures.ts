@@ -28,6 +28,8 @@ const EXTRA = [
   'wreck',
   'dock',
   'raft',
+  'fern',
+  'bram',
 ] as const;
 
 export type PictureId = GoodId | PieceId | QuestIcon | (typeof EXTRA)[number];
