@@ -52,13 +52,13 @@ describe('Repairs', () => {
   it('has a quest for every landmark, with as many parts as there are steps', () => {
     for (const id of LANDMARK_IDS) {
       const quest = QUEST_IDS.find((q) => questInfo(q).deed === `mend:${id}`)!;
-      expect(questInfo(quest)).toMatchObject({ needs: `found:${id}`, of: repairInfo(id).steps.length });
+      expect(questInfo(quest)).toMatchObject({ of: repairInfo(id).steps.length });
     }
   });
 
   it('opens a quest for the ruin that was found, and follows it', () => {
     const { home, player, visit } = start();
-    expect(player.quests.isOpen('mendMill')).toBe(false);
+    expect(player.quests.isOpen('mendOak')).toBe(false);
     visit('mill');
     expect(player.quests.pinned).toBe('mendMill');
     expect(home.offer).toMatchObject({ id: 'repair', label: 'Cut up the old sails' });

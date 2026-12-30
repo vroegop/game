@@ -20,7 +20,7 @@ describe('Quests', () => {
     }
     expect(quests.firstDay).toBe(false);
     expect(quests.pinned).toBe('smelt');
-    expect(new Set(quests.open.map((id) => questInfo(id).group)).size).toBe(5);
+    expect(new Set(quests.open.map((id) => questInfo(id).group)).size).toBe(6);
   });
 
   it('count what was done before they opened', () => {
@@ -46,6 +46,7 @@ describe('Quests', () => {
   it('suggest progression first, and the rest only after it', () => {
     const quests = afterFirstDay();
     quests.hit('iron');
+    quests.hit('meet');
     for (const id of ['lighthouse', 'mill', 'oak', 'mine', 'wreck'] as const) quests.hit(`found:${id}`);
     for (const id of QUEST_PATH) {
       expect(quests.pinned).toBe(id);
@@ -53,6 +54,17 @@ describe('Quests', () => {
     }
     expect(QUEST_PATH).not.toContain(quests.pinned);
     expect(quests.pinned).not.toBe('beyond');
+  });
+
+  it('lead to a landmark and a helper before the Wildlands', () => {
+    const order = (id: (typeof QUEST_PATH)[number]) => QUEST_PATH.indexOf(id);
+    for (const id of ['mendLighthouse', 'helper', 'mendMill', 'sail'] as const) {
+      expect(order(id)).toBeGreaterThan(order('forge'));
+      expect(order(id)).toBeLessThan(order('gate'));
+    }
+    // The lighthouse is a goal before anyone found it.
+    expect(afterFirstDay().isOpen('mendLighthouse')).toBe(true);
+    expect(afterFirstDay().isOpen('mendOak')).toBe(false);
   });
 
   it('open the trees with the first seed', () => {
