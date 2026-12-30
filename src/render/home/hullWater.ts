@@ -12,11 +12,12 @@ const LEVEL = -0.525;
 /** The picture reaches this far around the boat, and further behind it for the wake. */
 const SIZE = { across: 16, ahead: 8, behind: 26 } as const;
 /** At this speed the wake is as long as it gets. */
-const FULL_SPEED = 13;
+const FULL_SPEED = 10;
 /** Half the width of the hull in the water, where it ends, and where it starts to get narrow. */
 const HULLS: Record<BoatId, { half: number; stern: number; bow: number; taper: number }> = {
   raft: { half: 1.5, stern: -2.2, bow: 2.2, taper: 0 },
   sailboat: { half: 1.25, stern: -2.55, bow: 3.7, taper: 1 },
+  brig: { half: 1.56, stern: -3.2, bow: 4.65, taper: 1 },
 };
 
 /** What a boat does to the water: a shadow under the hull, foam around it, and a wake. One flat square. */

@@ -279,8 +279,15 @@ describe('the water', () => {
       for (const rich of [0, 0.3, 1]) {
         const chances = chancesOf({ ...water, rich });
         expect(chances.reduce((sum, f) => sum + f.chance, 0)).toBeCloseTo(1);
-        for (const { id, chance: part } of chances)
-          expect(share((rng) => pickFish({ ...water, rich }, rng) === id)).toBeCloseTo(part, 1);
+        // One long day of fishing for every water, and not one for every kind: that took five seconds.
+        const caught = new Map<string, number>();
+        share((rng) => {
+          const id = pickFish({ ...water, rich }, rng);
+          caught.set(id, (caught.get(id) ?? 0) + 1);
+          return true;
+        });
+        const all = [...caught.values()].reduce((sum, n) => sum + n, 0);
+        for (const { id, chance: part } of chances) expect((caught.get(id) ?? 0) / all).toBeCloseTo(part, 1);
       }
     expect(chancesOf(RIVER).map((f) => Math.round(f.chance * 100))).toEqual([40, 40, 9, 9, 2]);
     expect(ids({ ...SEA, rich: 0.3 }).at(-1)).toBe('moonfish');

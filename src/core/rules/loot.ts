@@ -46,7 +46,9 @@ const inside = (rng: Rng, [least, most]: readonly [number, number]) => rng.int(l
 
 /** What a crate from the sea can hold: things the player knows and has room for. */
 export function flotsam({ stock, quests }: Taste, rng: Rng): Goods {
-  const kinds = entriesOf(FLOTSAM).filter(([good, { after }]) => knows(quests, after) && !stock.isFull(good));
+  const kinds = entriesOf(FLOTSAM).filter(
+    ([good, { after }]) => knows(quests, after) && stock.room(good) > 0,
+  );
   if (!kinds.length) return {};
   // A little of something is no surprise, so what fits as a whole goes first.
   const whole = kinds.filter(([good, { n }]) => stock.room(good) >= n);

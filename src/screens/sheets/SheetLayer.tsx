@@ -13,6 +13,7 @@ import { MapSheet } from './MapSheet';
 import { MenuSheet } from './MenuSheet';
 import { QuestSheet } from './QuestSheet';
 import { RestSheet } from './RestSheet';
+import { ShipSheet } from './ShipSheet';
 import { TalkSheet } from './TalkSheet';
 import { TradeSheet } from './TradeSheet';
 
@@ -35,6 +36,7 @@ const sheets: Record<SheetId, ComponentType<SheetProps>> = {
   away: AwaySheet,
   hunt: HuntSheet,
   feedback: FeedbackSheet,
+  ship: ShipSheet,
 };
 
 /** As long as the way out in CSS. */

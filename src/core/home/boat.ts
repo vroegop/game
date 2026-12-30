@@ -1,11 +1,15 @@
 import {
   BOAT_IDS,
   boatInfo,
+  boatWith,
+  STORM,
+  WIND,
   isIslet,
   isleInfo,
   isletInfo,
   OUTER_IDS,
   WORLD,
+  XP,
   type BoatId,
   type OuterId,
 } from '../data';
@@ -13,17 +17,27 @@ import { angleDelta, clamp, damp, distance, type Vec2 } from '../math';
 import { Body } from '../sim/body';
 import type { HomeSim, Offer } from './home';
 import { WALKABLE } from './island';
-import { inlandAt, isOnDock, JETTY, mooringOf, outerAt } from './sea';
+import { inlandAt, isOnDock, JETTY, mooringOf, outerAt, shoreAt } from './sea';
 
 /** From this much further out than a boat can float, the player can step ashore. */
 const LANDING = 1.7;
 /** Paces between the furthest a boat can go and the edge of the map. */
 const EDGE = 26;
 const HOP_SECONDS = 0.5;
+/** How quickly a boat loses speed that nothing keeps up, per second. */
+const COASTS = 1.3;
+/** This far from every coast the small map comes up, and it leaves when land is this close again. */
+const OFFSHORE = { from: 9, to: 6 };
+/** Paces between the middle of a boat and a breakwater. */
+const OFF_STONES = 1.5;
 
 export interface BoatState extends Vec2 {
   id: BoatId;
   heading: number;
+  /** How many upgrades it has. */
+  level: number;
+  /** By a storm. */
+  damaged: boolean;
 }
 interface Hop {
   from: Vec2;
@@ -39,8 +53,16 @@ interface Hop {
 export class Boat {
   /** The best one that was built, or null. */
   id: BoatId | null;
+  level: number;
+  damaged: boolean;
+  /** The land where it lies. */
+  shore: OuterId | 'home' = 'home';
+  /** The player came back from a voyage, and what is on board can go in the chest. */
+  arrived = false;
   /** The player stands on it. */
   aboard = false;
+  /** On board, away from every coast. */
+  offshore = false;
   readonly body: Body;
   speed = 0;
   /** Where the player can step ashore now. */
@@ -49,19 +71,28 @@ export class Boat {
   /** Seconds that the boat is pushed against a coast. */
   private pushing = 0;
   private warned = 0;
+  private knowsWind = false;
   private readonly home: HomeSim;
 
   constructor(home: HomeSim, state: BoatState | null) {
     this.home = home;
     this.id = state?.id ?? null;
+    this.level = state?.level ?? 0;
+    this.damaged = state?.damaged ?? false;
     const mooring = mooringOf(this.id ?? 'raft');
     // The coast may have changed since.
     const at = state && inlandAt(state.x, state.z) < -boatInfo(state.id).draught + 0.2 ? state : mooring;
     this.body = new Body(at, at.heading);
+    this.settle();
   }
   save(): BoatState | null {
-    const { id, body } = this;
-    return id && { id, x: body.position.x, z: body.position.z, heading: body.heading };
+    const { id, body, level, damaged } = this;
+    return id && { id, x: body.position.x, z: body.position.z, heading: body.heading, level, damaged };
+  }
+  /** Notes where it lies, and how much fits on board. */
+  private settle(): void {
+    this.shore = shoreAt(this.body.position);
+    this.home.player.stock.holdSize = this.id ? this.now.hold : 0;
   }
 
   get built(): boolean {
@@ -69,6 +100,10 @@ export class Boat {
   }
   get info() {
     return boatInfo(this.id ?? 'raft');
+  }
+  /** How fast it is and how much it holds, with its upgrades. */
+  get now(): { speed: number; hold: number } {
+    return boatWith(this.id ?? 'raft', this.level);
   }
   /** The next one to build, or null when the player has the best. */
   get next(): BoatId | null {
@@ -90,25 +125,72 @@ export class Boat {
   get inReach(): boolean {
     const { position } = this.home.hero;
     return (
-      this.built && !this.aboard && distance(this.body.position, position) < (isOnDock(position) ? 3 : 5)
+      this.built &&
+      !this.aboard &&
+      distance(this.body.position, position) < (isOnDock(position) ? this.info.berth + 0.25 : 5)
     );
   }
 
   build(id: BoatId): void {
     this.id = id;
+    this.level = 0;
+    this.damaged = false;
     this.moor();
+  }
+
+  // ---------- Upgrades, storms and repairs ----------
+
+  get nextUpgrade() {
+    return this.built ? (this.info.upgrades[this.level] ?? null) : null;
+  }
+  /** At the dock, with everything it takes. */
+  upgrade(): boolean {
+    const { nextUpgrade, home } = this;
+    if (!nextUpgrade || !this.atDock || !home.player.stock.pay(nextUpgrade.cost)) return false;
+    this.level += 1;
+    this.settle();
+    home.events.emit('boatUpgraded', { boat: this.id!, level: this.level, name: nextUpgrade.name });
+    home.player.gain('building', XP.ship);
+    home.player.reach('outfit');
+    return true;
+  }
+  /** How likely the next storm damages it, where it lies now. */
+  get risk(): number {
+    const { harbor, repairs } = this.home;
+    return (this.atDock ? harbor.info.damage : STORM.damage) * repairs.hull;
+  }
+  /** A storm passes over it in the night. Returns whether it was damaged. */
+  weather(): boolean {
+    if (!this.built || this.damaged || !this.home.rng.chance(this.risk)) return false;
+    this.damaged = true;
+    return true;
+  }
+  /** Works on every shore. */
+  mend(): boolean {
+    const { home, body } = this;
+    if (!this.damaged || !home.player.stock.pay(this.info.mend)) return false;
+    this.damaged = false;
+    if (!this.aboard) {
+      home.hero.look(body.position);
+      home.hero.perform('cheer', { speed: 1.3 });
+    }
+    home.events.emit('boatMended', { at: body.position });
+    home.player.gain('building', XP.ship / 2);
+    return true;
   }
   /** The boat lies at the dock again. */
   moor(): void {
     if (!this.id) return;
     const mooring = mooringOf(this.id);
     this.body.place(mooring, mooring.heading);
+    this.settle();
   }
   /** The game goes on where the player left it: on board. */
   resume(): void {
     if (!this.built) return;
     const { hero } = this.home;
     this.aboard = true;
+    this.noteCoast();
     hero.place(this.body.position, this.body.heading);
     hero.lift = this.info.deck;
     this.landing = this.landingAt(this.body.position);
@@ -119,6 +201,7 @@ export class Boat {
     hero.look(this.body.position);
     this.jump(this.body.position, true, () => {
       this.aboard = true;
+      this.arrived = false;
       this.speed = 0;
       this.pushing = 0;
       hero.heading = this.body.heading;
@@ -130,8 +213,11 @@ export class Boat {
     if (!landing || this.hop) return;
     const { hero, events } = this.home;
     this.aboard = false;
+    this.offshore = false;
     this.speed = 0;
     if (landing.atDock) this.moor();
+    else this.settle();
+    this.arrived = true;
     hero.look(landing.at);
     this.landing = null;
     this.jump(landing.at, false, () => {
@@ -169,17 +255,25 @@ export class Boat {
   /** One step at sea. `amount` is how far the stick is pushed. */
   sail(dt: number, amount: number): void {
     const { body, home, info } = this;
-    const { hero, input } = home;
+    const { hero, input, wind } = home;
     const { position } = body;
     this.warned -= dt;
     body.begin();
+    // Close to the shore the crew rows, so the wind keeps nobody from landing.
+    const course = this.landing ? input.heading : wind.course(input.heading, body.heading);
+    if (amount && !this.knowsWind && !this.landing && wind.isAgainst(input.heading)) {
+      this.knowsWind = true;
+      home.events.emit('windAgainst', undefined);
+    }
     if (amount) {
       const most = info.turn * dt;
-      body.heading += clamp(angleDelta(body.heading, input.heading), -most, most);
+      body.heading += clamp(angleDelta(body.heading, course), -most, most);
     }
     // A boat slows down while it turns.
-    const ahead = amount ? Math.max(0.25, Math.cos(angleDelta(body.heading, input.heading))) : 0;
-    this.speed = damp(this.speed, info.speed * home.repairs.sail * amount * ahead, amount ? 1.8 : 1.3, dt);
+    const ahead = amount ? Math.max(0.25, Math.cos(angleDelta(body.heading, course))) : 0;
+    const drive = this.landing ? Math.max(WIND.rowing, wind.pace(body.heading)) : wind.pace(body.heading);
+    const wanted = this.pace * drive * amount * ahead;
+    this.speed = damp(this.speed, wanted, wanted > this.speed ? wind.gain(body.heading) : COASTS, dt);
     const length = this.speed * dt;
     let moved = false;
     for (const side of [0, 0.5, -0.5, 1, -1]) {
@@ -196,9 +290,15 @@ export class Boat {
     Object.assign(hero.position, position);
     hero.heading = body.heading;
     this.findLanding();
+    this.noteCoast();
     // Steering straight at a beach is a way to land too.
     this.pushing = amount > 0.5 && !moved && this.landing ? this.pushing + dt : 0;
     if (this.pushing > 0.4) this.goAshore();
+  }
+
+  /** Paces per second in a straight line. */
+  get pace(): number {
+    return this.now.speed * (this.damaged ? STORM.pace : 1);
   }
 
   private floats(x: number, z: number): boolean {
@@ -214,9 +314,23 @@ export class Boat {
     if (inland > -draught && inland > before) return false;
     const { trader } = this.home.surprises;
     if (trader.blocks({ x, z }) && !trader.blocks(position)) return false;
+    const { stones } = this.home.harbor;
+    if (
+      stones.some(
+        (s) => distance(s, { x, z }) < s.r + OFF_STONES && distance(s, { x, z }) < distance(s, position),
+      )
+    )
+      return false;
     return !isOnDock({ x, z }, 1.1) || isOnDock(position, 1.1);
   }
 
+  private noteCoast(): void {
+    const { x, z } = this.body.position;
+    const offshore = inlandAt(x, z) < -(this.offshore ? OFFSHORE.to : OFFSHORE.from);
+    if (offshore === this.offshore) return;
+    this.offshore = offshore;
+    this.home.events.emit('changed', undefined);
+  }
   private findLanding(): void {
     const before = this.landing;
     this.landing = this.landingAt(this.body.position);
@@ -236,6 +350,11 @@ export class Boat {
     return best && { at: best, atDock: false };
   }
 
+  /** Where the supplies lie on deck. */
+  get astern(): Vec2 {
+    const { position, heading } = this.body;
+    return { x: position.x - Math.sin(heading) * 1.3, z: position.z - Math.cos(heading) * 1.3 };
+  }
   /** What the button does on board. */
   get offer(): Offer | null {
     const { player, fishing } = this.home;

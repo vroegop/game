@@ -7,6 +7,7 @@ import {
   FOLK_IDS,
   HELPER_IDS,
   GOOD_IDS,
+  ISLE_IDS,
   BOAT_IDS,
   FISH_IDS,
   LANDMARK_IDS,
@@ -24,6 +25,7 @@ import {
   type GoodId,
   type Goods,
   type HelperId,
+  type IsleId,
   type LandmarkId,
   type Loot,
   type MealId,
@@ -42,7 +44,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 26;
+export const SAVE_VERSION = 27;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -64,12 +66,16 @@ const settings = z.object({
   sound: z.boolean(),
   haptics: z.boolean(),
   quality: z.enum(['auto', 'high', 'low']),
+  /** Whether the small map comes up at sea. */
+  seaMap: z.boolean(),
 });
 
 const player = z.object({
   stock: z.object({
     pack: goods,
     chest: goods,
+    isles: z.partialRecord(z.enum(ISLE_IDS as [IsleId, ...IsleId[]]), goods),
+    hold: goods,
     hasChest: z.boolean(),
     upgrades: goods,
     seeds: count,
@@ -112,7 +118,17 @@ const home = z.object({
   outer: z.partialRecord(z.enum(OUTER_IDS as [OuterId, ...OuterId[]]), outer),
   gate: goods,
   dock: goods,
-  boat: z.nullable(z.object({ id: z.enum(BOAT_IDS), x: place, z: place, heading: z.number() })),
+  boat: z.nullable(
+    z.object({
+      id: z.enum(BOAT_IDS),
+      x: place,
+      z: place,
+      heading: z.number(),
+      level: count,
+      damaged: z.boolean(),
+    }),
+  ),
+  harbor: count,
   hero: z.nullable(z.object({ x: place, z: place, aboard: z.boolean() })),
   surprises: z.object({
     next: z.nullable(z.enum(['storm', 'trader', 'none'])),
@@ -201,7 +217,7 @@ export const parseSave = (data: unknown): SaveData =>
   saveSchema.parse(hasGame(data) ? data : { ...newGame(), ...(data as object) });
 
 export const defaultSave = (): SaveData => ({
-  settings: { music: true, sound: true, haptics: true, quality: 'auto' },
+  settings: { music: true, sound: true, haptics: true, quality: 'auto', seaMap: true },
   ...newGame(),
 });
 
@@ -311,6 +327,11 @@ export const migrations: Migrations = {
     player.rod = player.rod ? 1 : 0;
     return save;
   }),
+  26: (data) => {
+    (data as { settings: { seaMap?: boolean } }).settings.seaMap = true;
+    if (hasGame(data)) heavyPacks(data as unknown as SaveV26);
+    return data;
+  },
 };
 
 type AnyGame = { player: object; home: object };
@@ -320,6 +341,26 @@ function hasGame(data: unknown): data is AnyGame {
 /** For changes to the game itself. Saves without one pass through. */
 function forGames(change: (save: AnyGame) => unknown): (data: unknown) => unknown {
   return (data) => (hasGame(data) ? change(data) : data);
+}
+
+/** Until version 27 a backpack held a full stock of everything, and boats carried only the player. */
+interface SaveV26 {
+  player: {
+    stock: { pack: Record<string, number>; chest: Record<string, number>; hasChest: boolean };
+    xp: Record<string, number>;
+  };
+  home: { boat: object | null };
+}
+/** Whoever has a chest finds everything in it, also when that is more than it holds. */
+function heavyPacks({ player: { stock, xp }, home }: SaveV26): void {
+  if (stock.hasChest) {
+    for (const [good, n] of Object.entries(stock.pack)) stock.chest[good] = (stock.chest[good] ?? 0) + n;
+    stock.pack = {};
+  }
+  Object.assign(stock, { isles: {}, hold: {} });
+  xp.carrying = 0;
+  if (home.boat) Object.assign(home.boat, { level: 0, damaged: false });
+  Object.assign(home, { harbor: 0 });
 }
 
 interface SaveV23 {

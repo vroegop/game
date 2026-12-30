@@ -3,6 +3,7 @@ import type { DebugInfo } from '../src/app/debug';
 import { folkInfo, GATE, GREAT_FIRE, type FolkId } from '../src/core/data';
 import { newHelper } from '../src/core/home/helpers';
 import type { Game } from '../src/core/game';
+import { JETTY, mooringOf } from '../src/core/home/sea';
 import { snap } from '../src/core/rules/grid';
 import { defaultSave, SAVE_VERSION, type SaveData } from '../src/core/save/schema';
 
@@ -77,7 +78,7 @@ test('a new player walks with the thumb, and comes back to the same game', async
   await page.reload();
   await page.getByRole('button', { name: 'Continue' }).tap({ timeout: 40_000 });
   await page.getByRole('button', { name: /^Backpack/ }).tap();
-  await expect(page.getByRole('button', { name: 'Wood, 1 of 10' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Wood, 1', exact: true })).toBeVisible();
 });
 
 test('builds a wall where the finger puts it', async ({ page }) => {
@@ -345,14 +346,52 @@ test('goes on at sea where the player left, and finds the whole world on one map
   await start(page, ({ player, home }) => {
     player.quests.done = ['flint', 'tree', 'pick', 'stone', 'chest', 'room', 'bed', 'sleep'];
     home.dock = {};
-    home.boat = { id: 'sailboat', x: -95, z: 35, heading: 0 };
+    home.boat = { id: 'sailboat', x: -95, z: 35, heading: 0, level: 0, damaged: false };
     home.hero = { x: -95, z: 35, aboard: true };
   });
   expect(await ask(page, (g) => g.home.boat.aboard)).toBe(true);
-  await page.getByRole('button', { name: 'Map' }).tap();
+  await page.getByRole('button', { name: 'Map', exact: true }).tap();
   await expect(page.getByRole('img', { name: 'Map of the world' })).toBeVisible();
   await page.getByRole('button', { name: 'Look closer' }).tap();
   await expect(page.getByRole('button', { name: 'See the whole map' })).toBeVisible();
+});
+
+test('shows the wind and a small map at sea, which can be closed and opened again', async ({ page }) => {
+  await start(page, ({ player, home }) => {
+    player.quests.done = [...FIRST_DAY];
+    home.dock = {};
+    home.boat = { id: 'sailboat', x: -95, z: 35, heading: 0, level: 0, damaged: false };
+    home.hero = { x: -95, z: 35, aboard: true };
+  });
+  const map = page.getByRole('img', { name: 'Map of the sea around you' });
+  await expect(map).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Wind direction' })).toBeVisible();
+  await page.getByRole('button', { name: 'Hide the small map' }).tap();
+  await expect(map).toHaveCount(0);
+  await page.getByRole('button', { name: 'Show the small map' }).tap();
+  await expect(map).toBeVisible();
+  expect((await debug(page)).drawCalls).toBeLessThan(80);
+});
+
+test('repairs, loads and upgrades a boat at the dock', async ({ page }) => {
+  await start(page, ({ player, home }) => {
+    player.quests.done = [...FIRST_DAY, 'dock', 'sail'];
+    player.quests.pinned = 'outfit';
+    Object.assign(player.stock, { hasChest: true, pack: {}, chest: { wood: 42, bar: 8 } });
+    home.dock = {};
+    home.boat = { id: 'raft', ...mooringOf('raft'), level: 0, damaged: true };
+    home.hero = { ...JETTY, aboard: false };
+  });
+  await page.getByRole('button', { name: 'Ship' }).tap();
+  const sheet = page.getByRole('dialog', { name: 'Your raft' });
+  await sheet.getByRole('button', { name: 'Repair' }).tap();
+  await expect(sheet.getByText('Damaged by the storm')).toHaveCount(0);
+  await sheet.getByRole('button', { name: 'Wood, 0 on board' }).tap();
+  await sheet.getByRole('button', { name: 'Bring on board' }).tap();
+  expect(await ask(page, (g) => g.player.stock.hold.wood)).toBe(10);
+  await sheet.getByRole('button', { name: 'A larger sail' }).tap();
+  await expect(page.getByText('A larger sail')).toBeVisible();
+  expect(await ask(page, (g) => g.home.boat.level)).toBe(1);
 });
 
 test('pinches to look from above, walks there, and comes closer again', async ({ page }) => {

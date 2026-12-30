@@ -13,6 +13,8 @@ import { BuilderPanel } from './BuilderPanel';
 import { Dock } from './Dock';
 import { HelpersButton } from './HelpersButton';
 import { MapButton } from './MapButton';
+import { WindDial } from './WindDial';
+import { MiniMap } from './MiniMap';
 import { Quest } from './Quest';
 import { Sun } from './Sun';
 import { Signs } from './Signs';
@@ -54,6 +56,8 @@ export function HomeScreen() {
         <HelpersButton />
         <Bag />
         <Feed />
+        <WindDial />
+        <MiniMap />
         <ZoomButton />
         <Dock />
       </div>

@@ -471,7 +471,7 @@ export class Folk {
       const options = fresh.length ? fresh : known;
       if (!options.length) continue;
       const { index, good, n } = rng.pick(options);
-      const most = Math.floor(player.stock.limit(good) * FAVORS.asks);
+      const most = Math.floor(player.stock.limit(good, 'home') * FAVORS.asks);
       neighbor.favor = { index, n: clamp(n, 1, most) };
     }
   }
@@ -493,14 +493,14 @@ export class Folk {
       case 'poppy': {
         const meal = [...MEAL_IDS].reverse().find((m) => kitchen.knows(m))!;
         for (let i = 0; i < NEIGHBOR.meals[level]; i++)
-          if (stock.receive(meal)) goods[meal] = (goods[meal] ?? 0) + 1;
+          if (stock.receive(meal, 'home')) goods[meal] = (goods[meal] ?? 0) + 1;
         break;
       }
       case 'torben': {
         const bars = SMITH_BARS.filter(({ after }) => !after || quests.did(after)).map(({ bar }) => bar);
         for (let i = 0; i < NEIGHBOR.bars[level]; i++) {
           const bar = rng.pick(bars);
-          if (stock.receive(bar)) goods[bar] = (goods[bar] ?? 0) + 1;
+          if (stock.receive(bar, 'home')) goods[bar] = (goods[bar] ?? 0) + 1;
         }
         break;
       }

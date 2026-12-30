@@ -1,19 +1,31 @@
 import {
+  CARRY,
   entries,
   GOOD_IDS,
   GREAT_CHEST,
+  isBait,
+  isLight,
   isMeal,
-  isPart,
+  loadOf,
   STORAGE,
-  total,
   UPGRADE_GEMS,
   type GoodId,
   type Goods,
+  type IsleId,
 } from '../data';
+
+/** An island with chests of its own. */
+export type LandId = 'home' | IsleId;
 
 export interface StockState {
   pack: Goods;
+  /** On Homestead Isle. */
   chest: Goods;
+  /** On the far islands. */
+  isles: Partial<Record<IsleId, Goods>>;
+  /** On board. */
+  hold: Goods;
+  /** Whether Homestead Isle has a chest. */
   hasChest: boolean;
   /** How often the storage of each kind of goods was upgraded. */
   upgrades: Goods;
@@ -31,50 +43,128 @@ export interface Upgrade {
 }
 
 /**
- * What the player owns. Every kind of goods has its own limit for backpack and chest together, and the
- * backpack is always spent first. Seeds, gems and the parts of captains have no limit.
+ * What the player owns. The backpack has room for so many pieces, whatever they are. The chests of one island
+ * open the same storage, with a limit for every kind of goods, and a boat carries things between islands.
+ * The player can use what is in the backpack, in the chests of the island they are on, and on a boat close by.
+ * Seeds and gems have no limit, and small things such as the parts of captains weigh nothing.
  */
 export class Stock {
   readonly pack: Goods;
-  readonly chest: Goods;
+  readonly hold: Goods;
   readonly upgrades: Goods;
-  hasChest: boolean;
   seeds: number;
   gems: number;
+  /** The island that the player is on, or null at sea and on islets. */
+  land: LandId | null = 'home';
+  /** Whether the player is on board, or on the shore where the boat lies. */
+  byBoat = false;
+  /** Pieces that fit on board. */
+  holdSize = 0;
+  /** Pieces that fit in the backpack. */
+  carry: number = CARRY.first;
   /** Whether a clockwork chest stands somewhere, which holds more of everything. It follows from the pieces. */
   great = false;
   /** Called after every change, for the HUD and for saving. */
   onChange: () => void = () => undefined;
+  /** Islands with a chest. */
+  private readonly chestsOn = new Set<LandId>();
+  private readonly chests: Partial<Record<LandId, Goods>>;
 
   constructor(from: Partial<StockState> = {}) {
     this.pack = { ...from.pack };
-    this.chest = { ...from.chest };
+    this.hold = { ...from.hold };
+    this.chests = { home: { ...from.chest } };
+    for (const [id, goods] of Object.entries(from.isles ?? {})) this.chests[id as IsleId] = { ...goods };
     this.upgrades = { ...from.upgrades };
-    this.hasChest = from.hasChest ?? false;
+    if (from.hasChest) this.chestsOn.add('home');
     this.seeds = from.seeds ?? 0;
     this.gems = from.gems ?? 0;
   }
 
   save(): StockState {
-    const { pack, chest, upgrades, hasChest, seeds, gems } = this;
-    return { pack: { ...pack }, chest: { ...chest }, upgrades: { ...upgrades }, hasChest, seeds, gems };
+    const { pack, hold, upgrades, seeds, gems } = this;
+    const { home, ...isles } = this.chests;
+    return {
+      pack: { ...pack },
+      chest: { ...home },
+      isles: Object.fromEntries(Object.entries(isles).map(([id, goods]) => [id, { ...goods }])),
+      hold: { ...hold },
+      upgrades: { ...upgrades },
+      hasChest: this.chestsOn.has('home'),
+      seeds,
+      gems,
+    };
   }
 
+  // ---------- Chests ----------
+
+  /** What is in the chests of Homestead Isle. */
+  get chest(): Goods {
+    return this.chestOf('home');
+  }
+  chestOf(land: LandId): Goods {
+    return (this.chests[land] ??= {});
+  }
+  /** Whether the player can use a chest where they are. */
+  get hasChest(): boolean {
+    return this.land !== null && this.chestsOn.has(this.land);
+  }
+  hasChestOn(land: LandId): boolean {
+    return this.chestsOn.has(land);
+  }
+  /** A chest was built on an island, or the last one there was taken apart. */
+  setChest(land: LandId, stands: boolean): void {
+    if (stands) this.chestsOn.add(land);
+    else this.chestsOn.delete(land);
+  }
+
+  // ---------- How much ----------
+
   get inPack(): number {
-    return total(this.pack);
+    return loadOf(this.pack);
   }
+  /** Pieces that the backpack still has room for. */
+  get free(): number {
+    return Math.max(0, this.carry - this.inPack);
+  }
+  get packFull(): boolean {
+    return this.free === 0;
+  }
+  get inHold(): number {
+    return loadOf(this.hold);
+  }
+  get holdFree(): number {
+    return Math.max(0, this.holdSize - this.inHold);
+  }
+  /** Everything that the player can use here and now. */
   count(good: GoodId): number {
-    return (this.pack[good] ?? 0) + (this.chest[good] ?? 0);
+    return this.stored(good) + (this.byBoat ? (this.hold[good] ?? 0) : 0);
   }
-  limit(good: GoodId): number {
-    if (isPart(good)) return Infinity;
+  /** What is in the chests of an island, and in the backpack when the player is there. */
+  stored(good: GoodId, land: LandId | null = this.land): number {
+    const inChest = land && this.chestsOn.has(land) ? (this.chestOf(land)[good] ?? 0) : 0;
+    return inChest + (land === this.land ? (this.pack[good] ?? 0) : 0);
+  }
+  /** Everything of it, wherever it is. */
+  everywhere(good: GoodId): number {
+    const chests = Object.values(this.chests).reduce((sum, goods) => sum + (goods[good] ?? 0), 0);
+    return chests + (this.pack[good] ?? 0) + (this.hold[good] ?? 0);
+  }
+  /** How much of it an island can store. Without a chest there is only the backpack. */
+  limit(good: GoodId, land: LandId | null = this.land): number {
+    if (isLight(good)) return Infinity;
+    if (!land || !this.chestsOn.has(land)) return this.carry;
     return this.sizeOf(STORAGE[this.level(good)] ?? STORAGE[STORAGE.length - 1]!);
   }
-  room(good: GoodId): number {
-    return Math.max(0, this.limit(good) - this.count(good));
+  /** How much more of it can be kept on an island. */
+  room(good: GoodId, land: LandId | null = this.land): number {
+    if (isLight(good)) return Infinity;
+    if (land && this.chestsOn.has(land)) return Math.max(0, this.limit(good, land) - this.stored(good, land));
+    return land === this.land ? this.free : 0;
   }
+  /** Whether the player leaves it on the ground: the backpack is full, or there is enough of it here. */
   isFull(good: GoodId): boolean {
-    return this.count(good) >= this.limit(good);
+    return !isLight(good) && (this.packFull || this.room(good) === 0);
   }
   has(cost: Goods): boolean {
     return entries(cost).every(([good, n]) => this.count(good) >= n);
@@ -86,32 +176,82 @@ export class Stock {
   }
   /** What a refund has no room for, or null when everything fits. */
   tooMuch(goods: Goods): GoodId | null {
-    return entries(goods).find(([good, n]) => n > this.room(good))?.[0] ?? null;
+    let { free } = this;
+    for (const [good, n] of entries(goods)) {
+      if (n > this.room(good)) return good;
+      if (this.hasChest || isLight(good)) continue;
+      free -= n;
+      if (free < 0) return good;
+    }
+    return null;
   }
+
+  // ---------- In and out ----------
 
   /** From the ground into the backpack. */
   pick(good: GoodId): boolean {
-    return this.put(this.pack, good);
+    if (this.isFull(good)) return false;
+    this.add(this.pack, good);
+    this.onChange();
+    return true;
   }
-  /** Straight into the chest, for furnaces and helpers. Without a chest it goes in the backpack. */
-  receive(good: GoodId): boolean {
-    return this.put(this.hasChest ? this.chest : this.pack, good);
+  /** Straight into a chest, for furnaces and helpers. Without one it goes in the backpack of a player who is there. */
+  receive(good: GoodId, land: LandId | null = this.land): boolean {
+    if (!land || !this.chestsOn.has(land)) return land === this.land && this.pick(good);
+    if (this.room(good, land) <= 0) return false;
+    this.add(this.chestOf(land), good);
+    this.onChange();
+    return true;
   }
   /** Moves one thing from the backpack to the chest, and says what it was. */
   stow(): GoodId | null {
     if (!this.hasChest) return null;
-    const good = GOOD_IDS.find((g) => (this.pack[g] ?? 0) > 0);
+    const chest = this.chestOf(this.land!);
+    // What was carried over from another island may not fit.
+    return this.unpack(chest, (good) => !isBait(good) && (chest[good] ?? 0) < this.limit(good));
+  }
+  /** Moves one thing from the backpack to the hold of the boat, and says what it was. */
+  stowAboard(): GoodId | null {
+    if (!this.holdFree) return null;
+    return this.unpack(this.hold, (good) => !isLight(good));
+  }
+  private unpack(to: Goods, fits: (good: GoodId) => boolean): GoodId | null {
+    const good = GOOD_IDS.find((g) => (this.pack[g] ?? 0) > 0 && fits(g));
     if (!good) return null;
     this.take(this.pack, good, 1);
-    this.add(this.chest, good);
+    this.add(to, good);
     this.onChange();
     return good;
   }
+  /** Brings some of a kind on board, from the chest first. Returns how many. */
+  load(good: GoodId, most: number): number {
+    if (isLight(good)) return 0;
+    const chest = this.hasChest ? this.chestOf(this.land!) : {};
+    const n = Math.min(most, this.holdFree, this.stored(good));
+    const fromChest = Math.min(n, chest[good] ?? 0);
+    this.take(chest, good, fromChest);
+    this.take(this.pack, good, n - fromChest);
+    this.add(this.hold, good, n);
+    this.onChange();
+    return n;
+  }
+  /** Brings some of a kind from the boat to the chest, or in the backpack where there is none. Returns how many. */
+  unload(good: GoodId, most: number): number {
+    const n = Math.min(most, this.hold[good] ?? 0, this.room(good));
+    this.take(this.hold, good, n);
+    this.add(this.hasChest ? this.chestOf(this.land!) : this.pack, good, n);
+    this.onChange();
+    return n;
+  }
   use(good: GoodId, n = 1): boolean {
     if (this.count(good) < n) return false;
-    const fromPack = Math.min(n, this.pack[good] ?? 0);
-    this.take(this.pack, good, fromPack);
-    this.take(this.chest, good, n - fromPack);
+    let left = n;
+    // What was loaded for a voyage goes last.
+    for (const place of [this.pack, this.hasChest ? this.chestOf(this.land!) : {}, this.hold]) {
+      const part = Math.min(left, place[good] ?? 0);
+      this.take(place, good, part);
+      left -= part;
+    }
     this.onChange();
     return true;
   }
@@ -144,11 +284,13 @@ export class Stock {
     return true;
   }
 
+  // ---------- More room ----------
+
   /** The price for more room, or null without a chest and at the last step. Meals always have enough. */
   nextUpgrade(good: GoodId): Upgrade | null {
-    const gems = UPGRADE_GEMS[this.upgrades[good] ?? 0];
+    const gems = UPGRADE_GEMS[this.level(good)];
     const limit = STORAGE[this.level(good) + 1];
-    if (!this.hasChest || !gems || !limit || isMeal(good) || isPart(good)) return null;
+    if (!this.hasChest || !gems || !limit || isMeal(good) || isLight(good)) return null;
     // A clockwork chest makes nothing more expensive.
     return { cost: { [good]: STORAGE[this.level(good)]! }, gems, limit: this.sizeOf(limit) };
   }
@@ -160,7 +302,7 @@ export class Stock {
     const next = this.nextUpgrade(good);
     if (!next || !this.canUpgrade(good)) return false;
     this.gems -= next.gems;
-    this.upgrades[good] = (this.upgrades[good] ?? 0) + 1;
+    this.upgrades[good] = this.level(good) + 1;
     this.pay(next.cost);
     return true;
   }
@@ -169,16 +311,10 @@ export class Stock {
     return this.great ? limit * GREAT_CHEST : limit;
   }
   private level(good: GoodId): number {
-    return this.hasChest ? 1 + (this.upgrades[good] ?? 0) : 0;
+    return this.upgrades[good] ?? 0;
   }
-  private put(place: Goods, good: GoodId): boolean {
-    if (this.isFull(good)) return false;
-    this.add(place, good);
-    this.onChange();
-    return true;
-  }
-  private add(place: Goods, good: GoodId): void {
-    place[good] = (place[good] ?? 0) + 1;
+  private add(place: Goods, good: GoodId, n = 1): void {
+    if (n > 0) place[good] = (place[good] ?? 0) + n;
   }
   private take(place: Goods, good: GoodId, n: number): void {
     if (n > 0) place[good] = (place[good] ?? 0) - n;

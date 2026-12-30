@@ -234,7 +234,7 @@ describe('captains', () => {
     expect(game.player.hunts.rankOf('grumm')).toBe(2);
   });
   it('spends a charm when the trip starts', () => {
-    const { game } = trip(1, { change: (s) => (s.player.stock.chest = { ember: 1, glass: 2 }) });
+    const { game } = trip(1, { change: (s) => (s.player.stock.pack = { ember: 1, glass: 2 }) });
     const { hunts, stock } = game.player;
     for (const part of ['ember', 'cog', 'glass'] as const) hunts.pack(part, stock);
     expect([...hunts.packed]).toEqual(['ember', 'glass']);

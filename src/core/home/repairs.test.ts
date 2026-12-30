@@ -135,9 +135,9 @@ describe('Repairs', () => {
     expect(home.night.awake).toBe(awake + GIFTS.longerDay);
     expect(home.night.fullDay).toBe(day + GIFTS.longerDay);
 
-    expect(home.repairs.sail).toBe(1);
+    expect(home.repairs.hull).toBe(1);
     repair('wreck');
-    expect(home.repairs.sail).toBe(GIFTS.sail);
+    expect(home.repairs.hull).toBe(GIFTS.hull);
 
     const count = () => player.stock.count('ore') + home.loose.filter((l) => l.what === 'ore').length;
     const had = count();

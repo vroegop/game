@@ -86,6 +86,10 @@ export type Step =
   /** In the menu of the furnace, which is open. */
   | { do: 'smelt'; bar: BarId }
   | { do: 'wait' }
+  /** The backpack is full. */
+  | { do: 'stow'; in: 'chest' | 'boat' }
+  /** It takes more than the storage can hold. */
+  | { do: 'grow'; good: GoodId }
   /** A piece is not open yet, and this says what opens it. */
   | { do: 'open'; piece: PieceId; lock: string }
   /** A house for this neighbour has to stand somewhere special. */
@@ -152,7 +156,18 @@ export class Guide {
   next(): { landmark: Landmark | null; step: Step | null } {
     this.step = null;
     const landmark = this.find();
-    return { landmark, step: this.step };
+    return this.toEmptyPack() ?? { landmark, step: this.step };
+  }
+  /** With a full backpack, the way to where it can be emptied goes first. */
+  private toEmptyPack(): { landmark: Landmark; step: Step } | null {
+    const { home, step } = this;
+    const { boat, player } = home;
+    const { stock } = player;
+    if (step?.do !== 'get' || !stock.packFull || boat.aboard) return null;
+    const chest = stock.hasChest ? this.piece('chest') : null;
+    if (chest) return { landmark: chest, step: { do: 'stow', in: 'chest' } };
+    if (!stock.byBoat || !stock.holdFree) return null;
+    return { landmark: { type: 'boat', at: boat.body.position }, step: { do: 'stow', in: 'boat' } };
   }
   landmark(): Landmark | null {
     return this.next().landmark;
@@ -402,6 +417,12 @@ export class Guide {
         return this.atSea() ?? { type: 'islet', at: this.home.boat.destination(isIslet) };
       case 'sailboat':
         return this.sourceOf(boatInfo('sailboat').cost) ?? { type: 'dock', at: this.home.dock };
+      case 'outfit':
+        return this.sourceOf(this.home.boat.nextUpgrade?.cost ?? {}) ?? { type: 'dock', at: this.home.dock };
+      case 'harbor':
+        return this.sourceOf(this.home.harbor.next?.cost ?? {}) ?? { type: 'dock', at: this.home.dock };
+      case 'brig':
+        return this.sourceOf(boatInfo('brig').cost) ?? { type: 'dock', at: this.home.dock };
       case 'isles':
         return this.atSea() ?? { type: 'islet', at: this.home.boat.destination((id) => !isIslet(id)) };
       case 'seafish':
@@ -524,6 +545,10 @@ export class Guide {
     // Bars are made and not found, so what they are made of is shown instead.
     const goods = Object.fromEntries(missing.filter(([good]) => !isBar(good)));
     for (const [good, n] of missing) {
+      if (n > 0 && stock.hasChest && !stock.room(good) && stock.nextUpgrade(good)) {
+        this.step = { do: 'grow', good };
+        return this.piece('chest');
+      }
       this.step = { do: 'get', goods };
       const lying = this.lying(good);
       if (lying) return lying;
@@ -543,7 +568,7 @@ export class Guide {
     const { hero, boat } = this.home;
     if (outerAt(hero.position) === isle && !boat.aboard)
       return this.lying(good) ?? (isRock(good) ? this.rock(good) : this.tree('blossom'));
-    if (boat.id !== 'sailboat')
+    if (!boat.built || boat.info.reach < Infinity)
       return this.sourceOf(boatInfo('sailboat').cost) ?? { type: 'dock', at: this.home.dock };
     return this.atSea() ?? { type: 'islet', at: boat.destination((id) => id === isle) };
   }
@@ -570,6 +595,8 @@ export class Guide {
     const wanted = SMELT_ORDER.find((ore) => SMELT[ore].gives === bar)!;
     const { needs } = SMELT[wanted];
     const loads = entries(needs).map(([good, n]) => Math.floor(stock.limit(good) / n));
+    // Without a chest, everything has to fit in the backpack.
+    if (!stock.hasChest) loads.push(Math.floor(stock.carry / total(needs)));
     const load = Math.min(bars - coming, ...loads);
     const all = Object.fromEntries(entries(needs).map(([good, n]) => [good, n * load]));
     if (stock.has(all) || (stock.has(needs) && distance(piece, hero.position) < AT_FURNACE)) {

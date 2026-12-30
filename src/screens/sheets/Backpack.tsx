@@ -14,26 +14,31 @@ const FEWEST_SLOTS = 3;
 
 export function Backpack() {
   const stock = useLive((g) => g.player.stock);
-  const has = GOOD_IDS.filter((good) => stock.count(good) > 0 || stock.upgrades[good]);
+  const { pack, hold, inPack, carry, inHold, holdSize, hasChest } = stock;
+  const chest = hasChest && stock.land ? stock.chestOf(stock.land) : {};
+  const carried = GOOD_IDS.filter((good) => pack[good]);
+  const kept = GOOD_IDS.filter((good) => chest[good] || (hasChest && stock.upgrades[good]));
+  const loaded = GOOD_IDS.filter((good) => hold[good]);
   // Whatever the player can make room for is open from the start.
-  const [picked, setPicked] = useState<GoodId | null>(() => has.find((g) => stock.canUpgrade(g)) ?? null);
+  const [picked, setPicked] = useState<GoodId | null>(() => kept.find((g) => stock.canUpgrade(g)) ?? null);
+  const pick = (good: GoodId) => setPicked(good === picked ? null : good);
   const extras = [
     { id: 'seed', name: 'Seeds', n: stock.seeds },
     { id: 'gem', name: 'Gems', n: stock.gems },
   ] as const;
   const shown = extras.filter(({ n }) => n > 0);
-  const empty = Math.max(0, FEWEST_SLOTS - has.length - shown.length);
+  const empty = Math.max(0, FEWEST_SLOTS - carried.length - shown.length);
   return (
     <>
+      {picked && [...carried, ...kept].includes(picked) ? (
+        <Details good={picked} stock={stock} />
+      ) : (
+        <p className="picked note">{hasChest ? HINTS.chest : HINTS.none}</p>
+      )}
+      <Load title="You carry" n={inPack} of={carry} />
       <div className="slots">
-        {has.map((good) => (
-          <Slot
-            key={good}
-            good={good}
-            stock={stock}
-            picked={good === picked}
-            onPick={() => setPicked(good === picked ? null : good)}
-          />
+        {carried.map((good) => (
+          <Slot key={good} good={good} n={pack[good]!} picked={good === picked} onPick={() => pick(good)} />
         ))}
         {shown.map(({ id, name, n }) => (
           <div key={id} className="slot">
@@ -45,48 +50,93 @@ export function Backpack() {
           <div key={i} className="slot slot--empty" />
         ))}
       </div>
-      {picked && has.includes(picked) ? (
-        <Details good={picked} stock={stock} />
-      ) : (
-        <p className="picked note">{has.length ? hintFor(stock) : 'What you gather ends up here.'}</p>
+      {kept.length > 0 && (
+        <>
+          <h3 className="load">In the chests on this island</h3>
+          <div className="slots">
+            {kept.map((good) => (
+              <Slot
+                key={good}
+                good={good}
+                n={chest[good] ?? 0}
+                of={stock.limit(good)}
+                canGrow={stock.canUpgrade(good)}
+                picked={good === picked}
+                onPick={() => pick(good)}
+              />
+            ))}
+          </div>
+        </>
+      )}
+      {loaded.length > 0 && (
+        <>
+          <Load title="On your boat" n={inHold} of={holdSize} />
+          <div className="slots">
+            {loaded.map((good) => (
+              <div key={good} className="slot">
+                <Picture id={good} label={GOODS[good].name} />
+                <b>{hold[good]}</b>
+              </div>
+            ))}
+          </div>
+        </>
       )}
     </>
   );
 }
 
-const hintFor = (stock: Stock) =>
-  stock.hasChest
-    ? 'Everything has its own space. Tap something to make more room for it.'
-    : `You can carry ${stock.limit('wood')} of everything. A chest holds more.`;
+const HINTS = {
+  chest: 'Everything has its own space in the chest. Tap something to make more room for it.',
+  none: 'Bring what you gather to a chest. Every island needs its own.',
+};
+
+/** How full something is that has one space for everything. */
+export function Load({ title, n, of }: { title: string; n: number; of: number }) {
+  return (
+    <div className={`load ${n >= of ? 'load--full' : ''}`}>
+      <h3>
+        {title}
+        <small>
+          {n} of {of}
+        </small>
+      </h3>
+      <span className="bar">
+        <i style={{ width: `${Math.min(1, n / of) * 100}%` }} />
+      </span>
+    </div>
+  );
+}
 
 interface SlotProps {
   good: GoodId;
-  stock: Stock;
+  n: number;
+  /** The limit, for things in a chest. */
+  of?: number;
+  canGrow?: boolean;
   picked: boolean;
   onPick: () => void;
 }
-function Slot({ good, stock, picked, onPick }: SlotProps) {
-  const count = stock.count(good);
-  const limit = stock.limit(good);
+function Slot({ good, n, of = Infinity, canGrow, picked, onPick }: SlotProps) {
+  const limited = of < Infinity;
   return (
     <Button
       look="plain"
-      className={`slot ${stock.isFull(good) ? 'slot--full' : ''}`}
+      className={`slot ${n >= of ? 'slot--full' : ''}`}
       aria-pressed={picked}
-      aria-label={`${GOODS[good].name}, ${count}${isPart(good) ? '' : ` of ${limit}`}`}
+      aria-label={`${GOODS[good].name}, ${n}${limited ? ` of ${of}` : ''}`}
       onClick={onPick}
     >
       <Picture id={good} />
       <b>
-        {count}
-        {!isPart(good) && <small>/{limit}</small>}
+        {n}
+        {limited && <small>/{of}</small>}
       </b>
-      {!isPart(good) && (
+      {limited && (
         <span className="bar">
-          <i style={{ width: `${(count / limit) * 100}%` }} />
+          <i style={{ width: `${Math.min(1, n / of) * 100}%` }} />
         </span>
       )}
-      {stock.canUpgrade(good) && <i className="dot" />}
+      {canGrow && <i className="dot" />}
     </Button>
   );
 }
@@ -112,7 +162,7 @@ function Details({ good, stock }: { good: GoodId; stock: Stock }) {
         </Button>
       )}
       {isMeal(good) && <EatButton meal={good} />}
-      {stock.count(good) > 0 && !isPart(good) && (
+      {stock.stored(good) > 0 && !isPart(good) && (
         <Button look="sand" cue="back" onClick={() => stock.use(good)}>
           Throw one away
         </Button>
@@ -134,7 +184,7 @@ function about(stock: Stock, good: GoodId): string {
     const { from, builds } = PARTS[good];
     return `${captainName(from)} drops these. For a ${pieceInfo(builds).name.toLowerCase()}, or to take along on a hunt`;
   }
-  if (!stock.hasChest) return 'Build a chest to hold more';
+  if (!stock.hasChest) return 'Bring it to a chest to have your hands free';
   if (!stock.nextUpgrade(good))
     return stock.great ? 'This is as much as anyone can store' : 'Only a clockwork chest holds more';
   return 'A full stock and some gems buy more room';

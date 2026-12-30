@@ -176,7 +176,7 @@ describe('pieces made of rare parts', () => {
   });
 });
 
-const settings = () => ({ music: true, sound: true, haptics: true, quality: 'auto' });
+const settings = () => ({ music: true, sound: true, haptics: true, quality: 'auto', seaMap: true });
 
 it('opens the hunt board only for who beat a captain', () => {
   const opened = (change?: (state: GameState) => void) => {

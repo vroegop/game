@@ -1,8 +1,8 @@
 import { useLive } from '../../app/live';
 import { skillPicture } from '../../app/feedback';
 import { unlockName, unlockPicture } from '../../app/unlocks';
-import { SKILL_IDS, SKILLS, unlocksOf, type SkillId } from '../../core/data';
-import { levelOf } from '../../core/rules/skills';
+import { CARRY, SKILL_IDS, SKILLS, unlocksOf, type SkillId } from '../../core/data';
+import { carryWith, levelOf } from '../../core/rules/skills';
 import { Icon } from '../../ui/Icon';
 import { Picture } from '../../ui/Picture';
 
@@ -34,7 +34,13 @@ function Skill({ id }: { id: SkillId }) {
       <div className="bar">
         <i style={{ width: `${progress * 100}%` }} />
       </div>
-      <p>{next ? `Level ${next.level} opens: ${unlockName(next)}` : 'You have opened everything here'}</p>
+      <p>
+        {id === 'carrying'
+          ? `Your backpack holds ${carryWith(xp)}, and ${CARRY.perLevel} more with the next level`
+          : next
+            ? `Level ${next.level} opens: ${unlockName(next)}`
+            : 'You have opened everything here'}
+      </p>
       <ul className="unlocks">
         {unlocks.map((unlock) => {
           const isOpen = unlock.level <= level;

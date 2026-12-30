@@ -132,7 +132,7 @@ describe('game save', () => {
     });
     const loaded = await store.load();
     expect(loaded.status).toBe('migrated');
-    expect(loaded.data).toEqual({ ...defaultSave(), settings });
+    expect(loaded.data).toEqual({ ...defaultSave(), settings: { ...settings, seaMap: true } });
   });
 
   it('turns the shared storage of version 2 into room for everything the player had', () => {
@@ -145,8 +145,8 @@ describe('game save', () => {
         stock: { chestLevel: 2, pack: { wood: 5 }, chest: { wood: 45, stone: 10 }, seeds: 0, gems: 7 },
       },
     };
-    const loaded = parseSave(migrations[2]!(old));
-    expect(loaded.player.stock).toMatchObject({ hasChest: true, gems: 7, chest: { wood: 45, stone: 10 } });
+    const loaded = parseSave(migrations[26]!(migrations[2]!(old)));
+    expect(loaded.player.stock).toMatchObject({ hasChest: true, gems: 7, chest: { wood: 50, stone: 10 } });
     const now = new Stock(loaded.player.stock);
     expect([now.limit('wood'), now.limit('stone'), now.count('wood')]).toEqual([80, 40, 50]);
   });
@@ -270,7 +270,7 @@ describe('game save', () => {
     digits[(row * 50 + column) >> 2] = (1 << ((row * 50 + column) & 3)).toString(16);
     old.map = { ...home.map, seen: digits.join('') };
 
-    const now = parseSave(migrations[12]!({ player, settings, home: old }));
+    const now = fromVersion(12, { player, settings, home: old });
     expect(now.home.boat?.id).toBe('raft');
     expect(now.home.outer.copper).toMatchObject({ round: 2, mined: [1], known: true });
     expect(now.home.hero).toBeNull();
@@ -374,5 +374,29 @@ describe('game save', () => {
     const { greatFire } = new Game(now, new Rng(1)).home;
     expect([greatFire.x, greatFire.z]).not.toEqual([first.x, first.z]);
     expect(greatFire.step).toBe(0);
+  });
+
+  it('puts a heavy backpack of version 26 in the chest, and gives boats and harbors their place', () => {
+    const { player, home, settings } = defaultSave();
+    const old = (hasChest: boolean) => ({
+      settings: { ...settings, seaMap: undefined },
+      player: {
+        ...player,
+        xp: { ...player.xp, carrying: undefined },
+        stock: {
+          ...player.stock,
+          hasChest,
+          pack: { wood: 18, ore: 15 },
+          chest: { wood: 10 },
+          isles: undefined,
+        },
+      },
+      home: { ...home, harbor: undefined, boat: { id: 'raft', x: -40, z: 30, heading: 0 } },
+    });
+    const now = fromVersion(26, old(true));
+    expect(now.player.stock).toMatchObject({ pack: {}, chest: { wood: 28, ore: 15 }, isles: {}, hold: {} });
+    expect(now.home).toMatchObject({ harbor: 0, boat: { id: 'raft', level: 0, damaged: false } });
+    expect([now.settings.seaMap, now.player.xp.carrying]).toEqual([true, 0]);
+    expect(fromVersion(26, old(false)).player.stock.pack).toEqual({ wood: 18, ore: 15 });
   });
 });

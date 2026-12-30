@@ -195,11 +195,21 @@
   border-radius: 50%;
   background: var(--plate);
 }
-.bag:not(.bag--open) .ring__part {
-  stroke-opacity: 0;
+/* How much of the backpack is full, on its lower edge. */
+.bag__load {
+  position: absolute;
+  right: 24px;
+  bottom: -9px;
+  translate: 50% 0;
+  padding: 2px 7px;
+  border-radius: 9px;
+  background: var(--ink-deep);
+  font-size: 13px;
+  white-space: nowrap;
 }
-.bag--full .bag__count {
-  color: var(--warn);
+.bag--full .bag__load {
+  background: var(--coral);
+  color: var(--ink-deep);
 }
 .bag--full .ring__part {
   stroke: var(--coral);
@@ -212,7 +222,7 @@
 .bag__gems {
   position: absolute;
   right: 0;
-  top: 54px;
+  top: 61px;
   display: flex;
   align-items: center;
   gap: 3px;
@@ -506,6 +516,194 @@
 }
 .zoom-button[aria-pressed='true'] {
   color: var(--gold);
+}
+
+/* The choice of bait takes the corner of the small map and the wind, which make room for it. */
+.home:has(.action--cast) {
+  --lift: 126px;
+}
+/* At sea, on the side where no other button is. Only its close button catches the thumb. */
+.minimap {
+  position: absolute;
+  left: var(--side);
+  bottom: calc(var(--bottom) + 84px);
+  width: 132px;
+  height: 132px;
+  animation: action-in 0.4s var(--bounce);
+  transition:
+    translate 0.4s var(--bounce),
+    opacity 0.24s,
+    scale 0.24s;
+  translate: 0 calc(-1 * var(--lift, 0px));
+  pointer-events: none;
+}
+.minimap.leaving {
+  opacity: 0;
+  scale: 0.7;
+}
+.minimap__disc {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 4px var(--cream),
+    0 5px 0 4px rgb(42 23 71 / 0.4);
+}
+/* Larger than what shows, so it can glide. */
+.minimap__sheet {
+  position: absolute;
+  inset: -35%;
+  will-change: transform;
+}
+.minimap__sheet canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.minimap__pin,
+.minimap__boat {
+  position: absolute;
+  left: calc(50% - 13px);
+  top: calc(50% - 13px);
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+}
+.minimap__pin {
+  border-radius: 50%;
+  background: var(--cream);
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.minimap__pin--goal {
+  box-shadow: 0 0 0 3px var(--gold);
+}
+.minimap__pin img {
+  width: 21px;
+  height: 21px;
+}
+/* Soft edges, where the fog starts. */
+.minimap__sheet canvas + canvas {
+  filter: blur(2px);
+}
+.minimap__boat {
+  z-index: 1;
+  color: var(--coral);
+  filter: drop-shadow(0 0 2px var(--cream));
+}
+.minimap__close {
+  position: absolute;
+  right: -14px;
+  top: -14px;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  pointer-events: auto;
+}
+.minimap__close i {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--ink-deep);
+  color: var(--cream);
+}
+.minimap__close .icon {
+  width: 16px;
+  height: 16px;
+}
+.minimap__open {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  color: var(--cream);
+  pointer-events: auto;
+}
+
+/* The wind, above the small map: it blows from the chevrons to the boat, and no boat sails into the red. */
+.wind {
+  position: absolute;
+  left: calc(var(--side) + 2px);
+  bottom: calc(var(--bottom) + 84px);
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  background: var(--glass);
+  box-shadow: 0 0 0 2px var(--light);
+  animation: action-in 0.4s var(--bounce);
+  transition:
+    translate 0.4s var(--bounce),
+    opacity 0.24s;
+  translate: 0 calc(-1 * var(--lift, 0px));
+  pointer-events: none;
+}
+.home:has(.minimap__open) .wind {
+  translate: 0 calc(-58px - var(--lift, 0px));
+}
+.home:has(.minimap__disc) .wind {
+  translate: 0 calc(-150px - var(--lift, 0px));
+}
+.wind.leaving {
+  opacity: 0;
+}
+.wind svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.wind g {
+  transform-origin: 33px 33px;
+}
+.wind__closed {
+  fill: none;
+  stroke: var(--coral);
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+.wind__flow path {
+  fill: none;
+  stroke: var(--cream);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  animation: gust 1.5s ease-in-out infinite;
+}
+.wind__flow path + path {
+  animation-delay: 0.22s;
+}
+.wind__boat {
+  fill: var(--gold);
+  stroke: var(--ink-deep);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.wind[data-pace='fast'] .wind__boat {
+  fill: var(--mint);
+}
+.wind[data-pace='slow'] .wind__boat {
+  fill: var(--warn);
+}
+@keyframes gust {
+  0% {
+    opacity: 0.5;
+    translate: 0 -3px;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.5;
+    translate: 0 3px;
+  }
 }
 
 /* The view from above: signs for what is too small to see. */

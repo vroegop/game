@@ -70,7 +70,7 @@ export interface GameEvents {
   gained: { what: LooseId; n: number };
   pickedUp: { what: LooseId };
   /** There is no room for more of this. */
-  refused: { good: GoodId };
+  refused: { good: GoodId; packFull: boolean };
   hint: { id: HintId; tier: Tier };
   /** Goods fly from one place to another. For the eye only: the stock has already changed. */
   tossed: {
@@ -110,7 +110,7 @@ export interface GameEvents {
     tide: IsletId[];
     ore: number;
     /** What came in the night. The first one of a real day is lucky. */
-    surprise: { id: SurpriseId; lucky: boolean; chest: boolean } | null;
+    surprise: { id: SurpriseId; lucky: boolean; chest: boolean; damaged: boolean } | null;
     /** What neighbours had for the player. */
     gifts: { id: FolkId; loot: Loot }[];
   };
@@ -182,6 +182,14 @@ export interface GameEvents {
   dockFed: { delivered: number };
   dockBuilt: undefined;
   boatBuilt: { boat: BoatId };
+  boatUpgraded: { boat: BoatId; level: number; name: string };
+  /** What a storm broke is whole again. */
+  boatMended: { at: Vec2 };
+  /** The wind starts to blow from another side. */
+  windTurns: undefined;
+  /** The player steers straight into the wind, for the first time this session. */
+  windAgainst: undefined;
+  harborGrown: { level: number };
   /** It was left on another shore, and lies at the dock again. */
   boatFetched: undefined;
   boarded: undefined;
