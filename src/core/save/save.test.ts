@@ -211,4 +211,13 @@ describe('game save', () => {
     expect(now.home.brought).toEqual({ wood: 7 });
     expect(now.home).not.toHaveProperty('logsWaiting');
   });
+
+  it('lets landmarks that were found before version 12 be repaired', () => {
+    const { player, home, settings } = defaultSave();
+    const old: Partial<typeof home> = { ...home, map: { ...home.map, found: ['mill'] } };
+    delete old.repairs;
+    const now = parseSave(migrations[11]!({ player, settings, home: old }));
+    expect(now.home.repairs).toEqual({});
+    expect(now.player.quests.counts['found:mill']).toBe(1);
+  });
 });

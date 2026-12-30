@@ -1,3 +1,5 @@
+import type { LandmarkId } from './regions';
+
 /** Things the player does that quests count. They count from the start, also when no quest asks for them yet. */
 export type DeedId =
   | 'flint'
@@ -22,12 +24,30 @@ export type DeedId =
   | 'eat'
   | 'cooking'
   | 'landmark'
+  /** Found one landmark, and steps of its repair. */
+  | `found:${LandmarkId}`
+  | `mend:${LandmarkId}`
+  /** Landmarks that work again. */
+  | 'repaired'
   | 'dock'
   | 'islet'
   | 'seafish'
   | 'wave';
 /** For these the highest number counts, and not the sum. */
-export const BEST_DEEDS: readonly DeedId[] = ['wave', 'helper', 'furnish', 'cooking', 'landmark', 'islet'];
+export const BEST_DEEDS: readonly DeedId[] = [
+  'wave',
+  'helper',
+  'furnish',
+  'cooking',
+  'landmark',
+  'mend:lighthouse',
+  'mend:mill',
+  'mend:oak',
+  'mend:mine',
+  'mend:wreck',
+  'repaired',
+  'islet',
+];
 
 export const QUEST_GROUPS = {
   start: 'The first day',
@@ -35,6 +55,7 @@ export const QUEST_GROUPS = {
   craft: 'Craft',
   river: 'River and kitchen',
   explore: 'Explore',
+  mend: 'Landmarks to repair',
   wild: 'Wildlands',
 } as const;
 export type QuestGroup = keyof typeof QUEST_GROUPS;
@@ -207,10 +228,80 @@ export const QUESTS = {
     after: 'sleep',
     icon: 'map',
     text: 'Find the five landmarks',
-    hint: 'Your map shows where to look',
+    hint: 'They fell into ruin. Your map shows where to look',
     deed: 'landmark',
     of: 5,
     gems: 10,
+  },
+  mendLighthouse: {
+    group: 'mend',
+    after: 'sleep',
+    needs: 'found:lighthouse',
+    icon: 'lighthouse',
+    text: 'Light the old lighthouse',
+    hint: 'Clear it, rebuild the tower, and give it a new lamp',
+    deed: 'mend:lighthouse',
+    of: 4,
+    gems: 10,
+    gives: 'A clearer map',
+  },
+  mendMill: {
+    group: 'mend',
+    after: 'sleep',
+    needs: 'found:mill',
+    icon: 'mill',
+    text: 'Make the red mill turn',
+    hint: 'It lost its sails. Wood and copper make new ones',
+    deed: 'mend:mill',
+    of: 4,
+    gems: 10,
+    gives: 'A meal more a day',
+  },
+  mendOak: {
+    group: 'mend',
+    after: 'sleep',
+    needs: 'found:oak',
+    icon: 'oak',
+    text: 'Heal the Great Oak',
+    hint: 'Cut the thorns, feed the roots with fish, prop up the branches',
+    deed: 'mend:oak',
+    of: 4,
+    gems: 10,
+    gives: 'Trees grow faster',
+  },
+  mendMine: {
+    group: 'mend',
+    after: 'sleep',
+    needs: 'found:mine',
+    icon: 'mine',
+    text: 'Open the lost mine',
+    hint: 'Break the rubble, then bring wood for props and iron for rails',
+    deed: 'mend:mine',
+    of: 4,
+    gems: 10,
+    gives: 'Ore every morning',
+  },
+  mendWreck: {
+    group: 'mend',
+    after: 'sleep',
+    needs: 'found:wreck',
+    icon: 'wreck',
+    text: 'Restore the broken ship',
+    hint: 'New planks, new masts, and sails to hoist',
+    deed: 'mend:wreck',
+    of: 4,
+    gems: 10,
+    gives: 'A faster raft',
+  },
+  restored: {
+    group: 'mend',
+    after: 'landmarks',
+    icon: 'hammer',
+    text: 'Repair all five landmarks',
+    hint: 'Each one gives you something back',
+    deed: 'repaired',
+    of: 5,
+    gems: 25,
   },
   dock: {
     group: 'explore',

@@ -1,4 +1,5 @@
 import { pictureUrl, type PictureId } from '../../assets/pictures';
+import type { LandmarkId } from '../../core/data';
 import type { Landmark } from '../../core/home/guide';
 import { clamp } from '../../core/math';
 import { overlay } from '../../app/overlay';
@@ -40,7 +41,7 @@ function spotOf(landmark: Landmark): { x: number; z: number; height: number; sma
   }
 }
 
-function pictureOf(landmark: Landmark): PictureId {
+function pictureOf(landmark: Landmark, isKnown: (id: LandmarkId) => boolean): PictureId {
   switch (landmark.type) {
     case 'plant':
       return landmark.plant.type === 'tree' ? 'tree' : landmark.plant.kind;
@@ -57,8 +58,9 @@ function pictureOf(landmark: Landmark): PictureId {
     case 'raft':
       return 'raft';
     case 'islet':
-    case 'place':
       return 'map';
+    case 'place':
+      return isKnown(landmark.id) ? landmark.id : 'map';
     case 'gate':
       return 'gate';
   }
@@ -82,6 +84,11 @@ export class GuideView implements View {
     const { gate, dock } = home;
     overlay.place('gate-price', stage.toScreen(gate.x, 4.4, gate.z));
     overlay.place('dock-price', stage.toScreen(dock.x, 3, dock.z));
+    const ruin = home.repairs.near;
+    if (ruin) {
+      const at = home.repairs.edgeOf(ruin);
+      overlay.place('repair-price', stage.toScreen(at.x, 2.9, at.z));
+    }
     const hungry = home.hungryFurnace;
     if (hungry) overlay.place('furnace-need', stage.toScreen(hungry.x, 3.1, hungry.z));
 
@@ -107,7 +114,7 @@ export class GuideView implements View {
     }
     if (!screen) return overlay.place('edge', null);
     this.pointFromEdge(screen);
-    this.show(pictureOf(landmark));
+    this.show(pictureOf(landmark, (id) => home.explorer.found.includes(id)));
   }
 
   private show(picture: PictureId): void {

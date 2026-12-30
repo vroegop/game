@@ -170,3 +170,28 @@ test('shows what a helper does, and lets the player choose what comes first', as
   await expect(fern.getByRole('button', { name: 'Stone, number 1' })).toBeVisible();
   await expect(fern.getByRole('status')).toHaveText('Looks for loose stones by the water');
 });
+
+test('repairs a ruin with the button and what is in the chest', async ({ page }) => {
+  await start(page, ({ player, home }) => {
+    player.gear = { axe: 1, pick: 1, sword: 0, armor: 0 };
+    player.quests = {
+      counts: {},
+      done: ['flint', 'tree', 'pick', 'stone', 'chest', 'room', 'bed', 'sleep'],
+      pinned: 'landmarks',
+    };
+    player.stock = { ...player.stock, hasChest: true, chest: { wood: 10, bar: 4 } };
+    home.repairs = { mill: { step: 1, left: { wood: 3 }, blows: 0 } };
+  });
+  // Beside the mill, wherever it stands.
+  await ask(page, (g) => {
+    const { hero, repairs, plants } = g.home;
+    const mill = plants.scenery.find((thing) => thing.id === 'mill')!;
+    const edge = repairs.edgeOf('mill', { x: mill.x + 9, z: mill.z });
+    hero.place({ x: edge.x + 0.8, z: edge.z });
+  });
+  await expect(page.getByRole('button', { name: /^Current quest: Make the red mill turn/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Release the brake' }).tap({ force: true, timeout: 30_000 });
+  await expect(page.getByText('The mill turns again')).toBeVisible({ timeout: 20_000 });
+  expect(await ask(page, (g) => g.home.repairs.isDone('mill'))).toBe(true);
+  expect(await ask(page, (g) => g.player.stock.count('wood'))).toBe(7);
+});

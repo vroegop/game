@@ -1,5 +1,6 @@
 import {
   BufferAttribute,
+  Box3,
   BufferGeometry,
   Group,
   type InterleavedBufferAttribute,
@@ -7,6 +8,7 @@ import {
   Matrix4,
   Mesh,
   type Object3D,
+  Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -46,6 +48,66 @@ export function bake(root: Object3D, material: (m: Material) => Material = (m) =
     byMaterial.set(m, [...(byMaterial.get(m) ?? []), g]);
   });
   return [...byMaterial].map(([m, list]) => [list.length > 1 ? mergeGeometries(list) : list[0]!, m]);
+}
+
+/** A part of a model that touches nothing else of it, such as one plank. */
+export interface LoosePiece {
+  part: Part;
+  min: Vector3;
+  max: Vector3;
+  triangles: number;
+}
+/** Takes a model apart into the pieces it was made of. They keep their place. */
+export function loosePieces(parts: readonly Part[]): LoosePiece[] {
+  return parts.flatMap(([geometry, material]) => {
+    const { index } = geometry;
+    const position = geometry.getAttribute('position');
+    if (!index) return [];
+    // Corners at the same place belong together, also when their normals differ.
+    const places = new Map<string, number>();
+    const parent: number[] = [];
+    const root = (i: number): number => (parent[i] === i ? i : (parent[i] = root(parent[i]!)));
+    const placeOf = Array.from({ length: position.count }, (_, i) => {
+      const key = [0, 1, 2].map((k) => position.getComponent(i, k).toFixed(3)).join();
+      if (!places.has(key)) places.set(key, parent.push(parent.length) - 1);
+      return places.get(key)!;
+    });
+    const corners = Array.from(index.array);
+    for (let i = 0; i < corners.length; i += 3)
+      for (const k of [1, 2]) parent[root(placeOf[corners[i + k]!]!)] = root(placeOf[corners[i]!]!);
+    const groups = new Map<number, number[]>();
+    for (const corner of corners) {
+      const key = root(placeOf[corner]!);
+      const group = groups.get(key);
+      if (group) group.push(corner);
+      else groups.set(key, [corner]);
+    }
+    return [...groups.values()].map((group) => {
+      const box = new Box3();
+      for (const i of group) box.expandByPoint(new Vector3().fromBufferAttribute(position, i));
+      return {
+        part: [pickCorners(geometry, group), material] as const,
+        min: box.min,
+        max: box.max,
+        triangles: group.length / 3,
+      };
+    });
+  });
+}
+/** A geometry of its own with only some of the corners. */
+function pickCorners(source: BufferGeometry, corners: readonly number[]): BufferGeometry {
+  const used = [...new Set(corners)];
+  const slot = new Map(used.map((corner, i) => [corner, i]));
+  const picked = new BufferGeometry();
+  for (const [name, from] of Object.entries(source.attributes)) {
+    const out = new Float32Array(used.length * from.itemSize);
+    used.forEach((corner, i) => {
+      for (let k = 0; k < from.itemSize; k++) out[i * from.itemSize + k] = from.getComponent(corner, k);
+    });
+    picked.setAttribute(name, new BufferAttribute(out, from.itemSize));
+  }
+  picked.setIndex(corners.map((corner) => slot.get(corner)!));
+  return picked;
 }
 
 /** Meshes for one copy of a model. */

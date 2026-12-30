@@ -11,6 +11,7 @@ Valheim. The game design lives in its own document; this file is about building 
    opening with the river (done), storage per material (done), a house of your own before one for a helper (done), energy and sleep (done), a
    much larger island with a map (done), fishing in the river and cooking (done), and a dock
    with a raft, sea fishing and four islets (done). Next islands: a sailboat and the Golden Coast.
+   - The five landmarks are ruins that the player repairs in four steps, and each gives something back (done).
    - saves stay under a few KB because only changes are saved. Beyond 1 MB, put a database behind `KeyValueStorage`.
 4. **On real phones.** Test on 3 phones, including a cheap one: frame rate, heat, vibration, sound. Recorded music
    and sound effects.

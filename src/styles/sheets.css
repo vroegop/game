@@ -547,6 +547,25 @@
   font: 400 17px/1 var(--font-display);
   color: var(--muted);
 }
+.map__sign--ruin > img {
+  filter: grayscale(0.85);
+}
+.map__broken {
+  position: absolute;
+  right: -9px;
+  bottom: -7px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.map__broken img {
+  width: 16px;
+  height: 16px;
+}
 .map__sign--goal {
   z-index: 1;
   background: var(--gold);

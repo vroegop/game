@@ -25,7 +25,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 11;
+export const SAVE_VERSION = 12;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -97,6 +97,10 @@ const home = z.object({
     found: z.array(z.enum(LANDMARK_IDS as [LandmarkId, ...LandmarkId[]])),
     regions: z.array(z.enum(REGION_IDS as [RegionId, ...RegionId[]])),
   }),
+  repairs: z.partialRecord(
+    z.enum(LANDMARK_IDS as [LandmarkId, ...LandmarkId[]]),
+    z.object({ step: count, left: goods, blows: count }),
+  ),
 });
 
 const saveSchema = z.object({ settings, player, home });
@@ -154,6 +158,10 @@ export const migrations: Migrations = {
   }),
   10: forGames((save) => {
     helpersWithDuties(save as unknown as SaveV10);
+    return save;
+  }),
+  11: forGames((save) => {
+    ruins(save as unknown as SaveV11);
     return save;
   }),
 };
@@ -340,4 +348,14 @@ function helpersWithDuties({ home }: SaveV10): void {
   }));
   home.brought = brought ? { wood: brought } : {};
   delete home.logsWaiting;
+}
+
+/** Until version 11 landmarks only had to be found. Those that were found can be repaired right away. */
+interface SaveV11 {
+  player: { quests: { counts: Record<string, number> } };
+  home: { map: { found: string[] }; repairs?: object };
+}
+function ruins({ player, home }: SaveV11): void {
+  home.repairs = {};
+  for (const id of home.map.found) player.quests.counts[`found:${id}`] = 1;
 }

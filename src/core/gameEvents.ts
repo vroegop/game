@@ -9,6 +9,7 @@ import type {
   MealId,
   OreId,
   RegionId,
+  RepairMove,
   SkillId,
   Tier,
 } from './data';
@@ -81,8 +82,15 @@ export interface GameEvents {
   tired: { stage: number };
   fellAsleep: undefined;
   satDown: undefined;
-  /** A new day. `brought` is what came from helpers since the last one, `washedUp` what lies on the banks. */
-  morning: { day: number; brought: Goods; washedUp: number; furnishings: number; tide: IsletId[] };
+  /** A new day. `brought` is what came from helpers since the last one, `washedUp` what lies on the banks, `ore` what the mine sent. */
+  morning: {
+    day: number;
+    brought: Goods;
+    washedUp: number;
+    furnishings: number;
+    tide: IsletId[];
+    ore: number;
+  };
 
   // River and kitchen
   rodMade: undefined;
@@ -102,6 +110,12 @@ export interface GameEvents {
   regionEntered: { region: RegionId; isNew: boolean };
   /** `found` is how many the player knows now. */
   landmarkFound: { id: LandmarkId; found: number };
+  repairFed: { id: LandmarkId; good: GoodId };
+  repairBlow: { id: LandmarkId; at: Vec2; move: RepairMove };
+  /** `step` steps are done now. */
+  repairStep: { id: LandmarkId; step: number; of: number };
+  /** The landmark works again. `count` is how many do. */
+  repaired: { id: LandmarkId; count: number };
 
   // The sea
   dockFed: { delivered: number };

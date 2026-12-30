@@ -18,6 +18,7 @@ export function Signs({ hidden }: { hidden: boolean }) {
     <div className={`signs ${hidden ? 'signs--hidden' : ''}`}>
       <SitePrice id="gate" />
       <SitePrice id="dock" />
+      <RepairPrice />
       <FurnaceNeed />
       {helpers.map((helper) => (
         <HelperSign key={helper.owner} helper={helper} />
@@ -50,6 +51,18 @@ function SitePrice({ id }: { id: 'gate' | 'dock' }) {
   return (
     <div ref={overlay.ref(`${id}-price`)} className="sign" hidden={!shown}>
       <Cost goods={left} />
+    </div>
+  );
+}
+
+/** What the ruin beside the hero still needs. */
+function RepairPrice() {
+  const { repairs } = useGame((s) => s.game.home);
+  const near = useLive((g) => g.home.repairs.near);
+  const left = useLive(() => (near ? entries(repairs.needs(near)).filter(([, n]) => n > 0) : []));
+  return (
+    <div ref={overlay.ref('repair-price')} className="sign" hidden={!left.length}>
+      <Cost goods={Object.fromEntries(left)} />
     </div>
   );
 }
