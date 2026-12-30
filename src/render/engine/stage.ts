@@ -18,6 +18,7 @@ import type { GameEvents } from '../../core/gameEvents';
 import { clamp, lerp } from '../../core/math';
 import { HOURS, looks, palette, type Look, type LookId } from '../palette';
 import { calm, ease, frame, random } from './frame';
+import { Assortment } from './assortment';
 import { Flock, SQUARE, squareKey, type FlockOptions } from './flock';
 import type { Part } from './geometry';
 import type { Land } from './land';
@@ -91,6 +92,7 @@ export class Stage {
   private readonly fill = new HemisphereLight();
   private readonly sunAngle = new Vector3(0, 1, 0);
   private readonly flocks: Flock[] = [];
+  private readonly assortments: { dispose(): void }[] = [];
   private readonly tweens = new Set<Tween>();
   private readonly offs: (() => void)[] = [];
   private shaking = 0;
@@ -131,6 +133,14 @@ export class Stage {
     this.flocks.push(flock);
     this.root.add(flock.object);
     return flock;
+  }
+
+  /** Different models with a few copies each, together in one draw call per material. */
+  assortment<Id extends string>(models: ReadonlyMap<Id, readonly Part[]>): Assortment<Id> {
+    const assortment = new Assortment(models);
+    this.assortments.push(assortment);
+    this.root.add(assortment.object);
+    return assortment;
   }
 
   /** Listens to the simulation for as long as this world is open. */
@@ -297,7 +307,7 @@ export class Stage {
   }
   dispose(): void {
     for (const off of this.offs) off();
-    for (const flock of this.flocks) flock.dispose();
+    for (const things of [...this.flocks, ...this.assortments]) things.dispose();
     this.scene.remove(this.root);
     this.scene.background = null;
     this.scene.fog = null;

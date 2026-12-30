@@ -2,6 +2,7 @@ import {
   entries,
   FLINT_PICK_COST,
   FORGE,
+  FURNITURE,
   LANDMARK_IDS,
   PIECES,
   boatInfo,
@@ -109,7 +110,7 @@ export class Guide {
   /** Furniture that the player's house does not have yet, the cheapest first. */
   private wantedFurniture(): PieceId | null {
     const has = this.home.night.furniture;
-    return (['table', 'barrel', 'light', 'banner'] as const).find((id) => !has.includes(id)) ?? null;
+    return FURNITURE.find((id) => !has.includes(id)) ?? null;
   }
   /** What a piece still needs. When it can be built, the player's own house is the place to be. */
   private toBuild(id: PieceId | null): Landmark | null {

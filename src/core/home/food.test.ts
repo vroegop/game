@@ -97,7 +97,7 @@ describe('the kitchen', () => {
     return all;
   };
 
-  it('cooks one after the other, and a meal adds time to the day, once a day at first', () => {
+  it('cooks one after the other, and a meal speeds up work, once a day at first', () => {
     const { home, player, run } = cook();
     expect(home.offer).toMatchObject({ id: 'cook' });
     home.kitchen.cook('stew');
@@ -112,10 +112,8 @@ describe('the kitchen', () => {
     expect(player.stock.count('grilled')).toBe(2);
     expect(player.stock.count('fish')).toBe(4);
 
-    const { left } = player.energy;
     home.kitchen.eat('grilled');
-    expect(player.energy.left).toBe(left + MEALS.grilled.energy);
-    expect(player.energy.hour).toBeLessThan(0.05);
+    expect(player.speed('mining')).toBeCloseTo(1 + MEALS.grilled.boost);
     home.kitchen.eat('grilled');
     expect(player.stock.count('grilled')).toBe(1);
     run(0.5);
@@ -125,15 +123,20 @@ describe('the kitchen', () => {
   });
 
   it('lets a tired player cook or rest, and offers a meal anywhere', () => {
-    const { home, player, run } = cook((s) => (s.player.energy.left = 50));
+    const { home, player, run } = cook((s) => {
+      s.player.energy.left = 25;
+      s.player.quests.counts.bed = 1;
+    });
+    const { pace } = player.energy;
+    expect(pace).toBeLessThan(1);
     expect(home.offer?.label).toBe('Cook or rest');
     player.stock.pick('grilled');
     home.hero.place({ x: -3, z: -1 });
     run(0.1);
     expect(home.offer).toMatchObject({ id: 'eat' });
     home.accept();
-    expect(player.energy.pace).toBe(1);
-    expect(player.energy.left).toBeGreaterThan(ENERGY.tired);
+    expect(player.energy.pace).toBeCloseTo(pace * 1.2);
+    expect(player.energy.left).toBeLessThan(ENERGY.tired);
   });
 
   it('opens the stew at level 10', () => {

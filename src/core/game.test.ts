@@ -7,6 +7,7 @@ import { newHelper } from './home/helpers';
 import { CAMP, FIRST_FLINT, HOME_ISLAND, HOME_RIVER } from './home/island';
 import { homeLayout } from './home/layout';
 import { distance, headingTo, type Vec2 } from './math';
+import { dayWith } from './rules/energy';
 import { Rng } from './rng';
 import { inRoom, snap } from './rules/grid';
 import type { QuestState } from './rules/quests';
@@ -546,13 +547,13 @@ describe('energy', () => {
     const { game, home, run } = start();
     const { energy } = game.player;
     run(10);
-    expect(energy.left).toBeCloseTo(590, 0);
+    expect(energy.left).toBeCloseTo(230, 0);
     home.sheetOpen = true;
     run(10);
     home.sheetOpen = false;
     home.openBuilder();
     run(10);
-    expect(energy.left).toBeCloseTo(590, 0);
+    expect(energy.left).toBeCloseTo(230, 0);
   });
 
   it('comes back in the own bed, and the morning brings something to the river', () => {
@@ -569,11 +570,12 @@ describe('energy', () => {
     expect(home.offer).toBeNull();
     expect(home.hero.lift).toBeGreaterThan(0);
     run(6);
-    // One kind of furniture makes the next day longer.
-    expect(energy.left).toBeGreaterThan(625);
+    // The table gives one level of comfort.
+    expect(energy.left).toBeGreaterThan(dayWith(1) - 5);
+    expect(energy.left).toBeLessThanOrEqual(dayWith(1));
     expect(energy.pace).toBe(1);
     expect(home.hero.lift).toBe(0);
-    expect(morning).toMatchObject([{ day: 2, furnishings: 1, washedUp: 6 }]);
+    expect(morning).toMatchObject([{ day: 2, comfort: 1, washedUp: 3 }]);
     const lying = home.loose.map((l) => l.what);
     expect(lying).toContain('wood');
     expect(lying).toContain('ore');
@@ -583,21 +585,49 @@ describe('energy', () => {
     expect(quests.pinned).toBe('smelt');
   });
 
+  it('lasts longer with other furniture in the own house, and not with more of the same', () => {
+    const { game, home, run, count } = start((s) => {
+      HOUSED(200)(s);
+      s.player.stock.chest = { wood: 20, stone: 5, bar: 1 };
+    });
+    const { energy } = game.player;
+    const changes = count('comfortChanged');
+    const before = energy.left;
+    const add = (id: PieceId, x: number, z: number) => {
+      expect(home.night.comfortAt(id, { x, z })).not.toBe('double');
+      expect(home.build(id, snap('thing', x, z, 0))).toBe(true);
+      run(0.1);
+    };
+    add('banner', -1, -3);
+    expect([home.night.comfort, energy.left > before + 35]).toEqual([2, true]);
+    expect(home.night.comfortAt('banner', { x: -1, z: -1 })).toBe('double');
+    expect(home.night.comfortAt('table', { x: 8, z: 8 })).toBe('outside');
+    // Taking it away and putting it back is not another reward.
+    const banner = home.pieces.list.find((p) => p.id === 'banner')!;
+    home.takePiece(banner);
+    expect(home.night.comfort).toBe(0);
+    const { left } = energy;
+    add('banner', -1, -3);
+    expect(energy.left).toBeLessThanOrEqual(left);
+    expect(changes.map((c) => c.up)).toEqual([true, false, true]);
+  });
+
   it('comes back halfway by the fire', () => {
     const { game, home, run } = start((s) => {
-      s.player.energy.left = 100;
+      s.player.energy.left = 50;
+      s.player.quests.counts.bed = 1;
     });
     home.hero.place({ x: CAMP.x + 1.8, z: CAMP.z });
     run(0.1);
     expect(home.offer).toMatchObject({ id: 'rest' });
     home.accept();
     run(6);
-    expect(game.player.energy.left).toBeGreaterThan(290);
+    expect(game.player.energy.left).toBeGreaterThan(115);
     expect(game.player.energy.nights).toBe(0);
     expect(home.offer).toBeNull();
   });
 
-  it('sends the helpers to bed too, and wakes them in the morning', () => {
+  it('lets helpers work on while the player is worn out, and sends them to bed together', () => {
     const { game, home, run } = start((s) => {
       HOUSED(30)(s);
       s.home.helpers = [newHelper('fern')];
@@ -607,21 +637,20 @@ describe('energy', () => {
       s.home.pieces.push({ id: 'bed', owner: 1, ...snap('thing', 3, -3, 0) });
     });
     const helper = home.helpers[0]!;
-    run(25);
+    run(60);
+    expect(game.player.energy.left).toBe(0);
     expect(helper.asleep).toBe(false);
-    // Worn out: they walk home, and nothing is gathered any more.
-    run(45);
-    expect(game.player.energy.exhausted).toBe(true);
-    expect(helper.asleep).toBe(true);
-    expect(distance(helper.body.position, helper.bed)).toBeLessThan(0.6);
-    const wood = game.player.stock.count('wood');
-    run(40);
-    expect(game.player.stock.count('wood')).toBe(wood);
+    const { wood } = helper.ready;
+    run(10);
+    expect(helper.ready.wood).not.toBe(wood);
 
     home.hero.place({ x: -2, z: -1.4 });
     run(0.1);
     home.accept();
-    run(9);
+    run(5);
+    expect(helper.asleep).toBe(true);
+    expect(distance(helper.body.position, helper.bed)).toBeLessThan(0.6);
+    run(4);
     expect(helper.asleep).toBe(false);
     run(20);
     expect(distance(helper.body.position, helper.bed)).toBeGreaterThan(1.5);

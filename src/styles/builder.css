@@ -51,6 +51,9 @@
   color: var(--ink);
   pointer-events: auto;
 }
+.palette .palette__tabs {
+  margin: 0 14px 9px;
+}
 .palette__row {
   position: relative;
   display: flex;
