@@ -16,6 +16,8 @@ export const MOVES = {
   hurt: { clip: 'hit', from: 0, to: 0.67, impact: 0.1 },
   cheer: { clip: 'cheer', from: 0, to: 1.67, impact: 0.5 },
   lieDown: { clip: 'lieDown', from: 0, to: 3, impact: 2 },
+  /** For people. `fall` takes the body apart, which only skeletons survive. */
+  collapse: { clip: 'lieDown', from: 0, to: 3, impact: 2 },
   getUp: { clip: 'getUp', from: 0, to: 2.33, impact: 1 },
   cast: { clip: 'fishCast', from: 0, to: 1.93, impact: 1.35 },
   reel: { clip: 'fishCatch', from: 0, to: 2.6, impact: 1 },

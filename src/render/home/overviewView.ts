@@ -38,11 +38,11 @@ export class OverviewView implements View {
     overlay.place('far-hero', stage.toScreen(position.x, 3.4, position.z));
     overlay.get('far-hero')?.style.setProperty('--turn', `${headingOnChart(heading)}rad`);
     for (const camp of this.camps) this.place(campSign(camp), camp.bed ?? camp, 3.6);
-    this.place('far-gate', gate, 5.4);
-    this.place('far-boat', boat.body.position, 3.2);
-    // The next landmark already has the sign of the quest.
+    // Where the quest leads already has the sign of the quest.
     const goal = guide.landmark();
     const next = goal && placeOf(goal);
+    this.place('far-gate', goal?.type === 'gate' ? null : gate, 5.4);
+    this.place('far-boat', goal?.type === 'boat' ? null : boat.body.position, 3.2);
     for (const id of LANDMARK_IDS) {
       const spot = LANDMARK_SPOTS[id];
       const taken = next && next.x === spot.x && next.z === spot.z;
