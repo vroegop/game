@@ -20,6 +20,7 @@ import {
   UNLOCKS,
   unlocksOf,
   fishInfo,
+  RARITIES,
   gearGives,
   TRADER,
   type GearId,
@@ -236,9 +237,13 @@ function connectHome(events: Emitter<GameEvents>): void {
   );
   events.on('kitchenOpened', () => useGame.getState().openSheet('kitchen'));
   events.on('fishCaught', ({ fish, size, news, left }) => {
-    const { name } = fishInfo(fish);
+    const { name, rarity } = fishInfo(fish);
     audio.play('perfect');
     if (news === 'new') say(name, `${size} cm, the first in your fish book`, { picture: fish });
+    else if (rarity === 'rare' || rarity === 'legendary')
+      say(name, `${size} cm. ${news ? 'Your biggest!' : `${RARITIES[rarity].name} catch!`}`, {
+        picture: fish,
+      });
     else note(fish, news ? `${name}, ${size} cm. Your biggest!` : `${name}, ${size} cm`);
     lastOne(left);
   });

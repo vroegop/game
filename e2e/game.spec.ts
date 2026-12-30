@@ -408,7 +408,7 @@ test('shows how rested the player is, and what gives comfort', async ({ page }) 
   await expect(sheet).toHaveCount(0);
 });
 
-test('shows what swims here, catches it with a perfect pull, and writes it in the fish book', async ({
+test('shows what may bite here, catches one with a perfect pull, and writes it in the fish book', async ({
   page,
 }) => {
   await start(page, ({ player }) => {
@@ -423,7 +423,7 @@ test('shows what swims here, catches it with a perfect pull, and writes it in th
     // No gem this time.
     g.home.rng.next = () => 0.5;
   });
-  const cast = page.getByRole('button', { name: /^Cast for .+(Common|Uncommon|Rare)/ });
+  const cast = page.getByRole('button', { name: /^Cast.*Perch.*40%.*Pike.*2%/ });
   await cast.tap({ force: true, timeout: 20_000 });
   await page.waitForFunction(
     () => {

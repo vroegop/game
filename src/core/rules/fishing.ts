@@ -15,12 +15,27 @@ export const richness = (paces: number) => Math.sqrt(clamp((paces - WATERS.near)
 
 const mix = ([near, far]: readonly [number, number], rich: number) => near + (far - near) * rich;
 
-/** Which fish swims here. Further from home rare ones are more likely. */
+export interface FishChance {
+  id: FishId;
+  /** From 0 to 1. All fish of the water together are 1. */
+  chance: number;
+}
+/** Every fish that can bite here, the most likely first. Further from home rare ones are more likely. */
+export function chancesOf(water: 'river' | 'sea', rich: number): FishChance[] {
+  const total = RARITY_IDS.reduce((sum, id) => sum + mix(RARITIES[id].share, rich), 0);
+  return RARITY_IDS.flatMap((rarity) => {
+    const kinds = FISH_IDS.filter((id) => fishInfo(id).water === water && fishInfo(id).rarity === rarity);
+    return kinds.map((id) => ({ id, chance: mix(RARITIES[rarity].share, rich) / total / kinds.length }));
+  })
+    .filter((f) => f.chance > 0)
+    .sort((a, b) => b.chance - a.chance);
+}
+
+/** Which fish bites is left to chance. */
 export function pickFish(water: 'river' | 'sea', rich: number, rng: Rng): FishId {
-  const shares = RARITY_IDS.map((id) => mix(RARITIES[id].share, rich));
-  let left = rng.next() * shares.reduce((a, b) => a + b, 0);
-  const rarity = RARITY_IDS.find((_, i) => (left -= shares[i]!) < 0) ?? 'common';
-  return rng.pick(FISH_IDS.filter((id) => fishInfo(id).water === water && fishInfo(id).rarity === rarity));
+  const fishes = chancesOf(water, rich);
+  let left = rng.next();
+  return (fishes.find((f) => (left -= f.chance) < 0) ?? fishes[0]!).id;
 }
 
 /** Seconds that the ring takes to close, and seconds at its end in which a pull is perfect. */
