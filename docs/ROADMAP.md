@@ -14,8 +14,8 @@ Valheim. The game design lives in its own document; this file is about building 
    Frostfell and Blossom Isle, and one map that grows (done). Gold, ice crystal and blossom wood with tools, armour and house styles, and skills that open things (done). Next: foes of their own
    on the far islands, and a larger ship.
    - The five landmarks are ruins that the player repairs in four steps, and each gives something back (done).
-   - Fishing is a test of timing with ten kinds of fish, a rod that takes string, and a fish book (done). Ideas for later:
-     catch streaks, better rods and bait, fish that bite only at night or around one island.
+   - Fishing is a test of timing with ten kinds of fish, a rod that takes string, and a fish book (done). It grows up to level 50
+     with bait, better rods, fish that fight, fish of the night and of one island, a fish pot and five legends (done).
    - Mornings bring surprises: storms that leave a wreck with crates and a chest, a trader with swaps and plans for
      furniture, and maps to buried treasure (done). Ideas for later: a caravan of visitors, a whale, a shooting star.
    - The Great Fire of Homestead Isle: six steps, three neighbours with a home of their own, and a board with requests

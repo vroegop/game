@@ -1,4 +1,14 @@
-import { bedsAt, CAN_HOLDS, CROP_IDS, cropInfo, FIELD, HOE_BEDS, MILLING, type CropId } from '../data';
+import {
+  bedsAt,
+  CAN_HOLDS,
+  CROP_IDS,
+  cropInfo,
+  FIELD,
+  FORAGE,
+  HOE_BEDS,
+  MILLING,
+  type CropId,
+} from '../data';
 import { distance, type Vec2 } from '../math';
 import {
   choreOf,
@@ -254,12 +264,15 @@ export class Fields {
   }
   private do(bed: Bed, chore: Chore): void {
     const { home, crop } = this;
+    const { player } = home;
     const { soil } = bed;
     this.version += 1;
     switch (chore) {
       case 'till':
         soil.tilled = true;
         home.events.emit('tilled', { bed });
+        if (player.rod && !player.stock.isFull('worm') && home.rng.chance(FORAGE.tilled))
+          home.lay('worm', bed, 1);
         return this.gain(FIELD.xp.till);
       case 'sow':
         sow(soil, crop);

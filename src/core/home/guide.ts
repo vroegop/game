@@ -376,6 +376,8 @@ export class Guide {
         return this.toMeal('bread');
       case 'pumpkin':
         return this.toField('pumpkin');
+      case 'legends':
+        return null;
       case 'string':
         return this.lying('string');
       case 'fish':

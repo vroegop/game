@@ -13,6 +13,8 @@ export interface Piece extends Placed {
   furnace?: Furnace;
   /** Of a field bed. */
   soil?: Soil;
+  /** A fish pot: how many are in it, and the seconds until the next. */
+  pot?: { fish: number; left: number };
   /** Whose bed it is: 0 is the player, 1 the first helper. */
   owner?: number;
 }
@@ -32,17 +34,20 @@ export class Pieces {
   }
 
   save(): Piece[] {
-    return this.list.map((p) =>
-      p.furnace
-        ? { ...p, furnace: { ...p.furnace, queue: [...p.furnace.queue], out: [...p.furnace.out] } }
-        : p.soil
-          ? { ...p, soil: { ...p.soil } }
-          : { ...p },
-    );
+    return this.list.map((p) => {
+      const copy = { ...p };
+      if (p.furnace) copy.furnace = { ...p.furnace, queue: [...p.furnace.queue], out: [...p.furnace.out] };
+      if (p.pot) copy.pot = { ...p.pot };
+      if (p.soil) copy.soil = { ...p.soil };
+      return copy;
+    });
   }
 
   get furnaces(): (Piece & { furnace: Furnace })[] {
     return this.list.filter((p): p is Piece & { furnace: Furnace } => p.furnace !== undefined);
+  }
+  get pots(): (Piece & { pot: NonNullable<Piece['pot']> })[] {
+    return this.list.filter((p): p is Piece & { pot: NonNullable<Piece['pot']> } => p.pot !== undefined);
   }
   get keys(): Set<string> {
     return new Set(this.list.map((p) => p.key));

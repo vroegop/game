@@ -15,6 +15,7 @@ import type { Placed } from '../../core/rules/grid';
 import { bake, build, type Part } from '../engine/geometry';
 import type { ModelId, Models } from '../engine/models';
 import { farmPiece } from './farm';
+import { fishPot, wallCatch } from './food';
 import { rock } from './goods';
 import { hearth } from './nature';
 import { clockworkChest, spiritLantern, twinFurnace, wallTrophy } from './rare';
@@ -32,18 +33,20 @@ type Look =
 type InStyle = `${PieceRole}${Capitalize<Exclude<StyleId, 'timber'>>}`;
 type Trophy = Extract<PieceId, `trophy${string}`>;
 type WallTrophy = Exclude<Trophy, 'trophy'>;
+type WallCatch = Extract<PieceId, `catch${string}`>;
 /** A trophy looks better with every rank, so it has a look for each. */
 export type LookId = PieceId | `${WallTrophy}${2 | 3}`;
 export const lookOf = (id: PieceId, rank: Rank | 0): LookId =>
   isTrophy(id) && rank > 1 ? `${id}${rank as 2 | 3}` : id;
 const isTrophy = (id: PieceId): id is WallTrophy => TROPHIES.includes(id);
-const LOOKS: Record<Exclude<PieceId, InStyle | WallTrophy>, Look> = {
+const LOOKS: Record<Exclude<PieceId, InStyle | WallTrophy | WallCatch>, Look> = {
   house: 'plan',
   chest: { model: 'chest', size: 0.78 },
   furnace: { model: 'woodstove', size: 1 },
   anvil: { model: 'anvil', size: 1 },
   greatfurnace: 'made',
   greatchest: 'made',
+  fishpot: 'made',
   spiritlamp: 'made',
   field: 'made',
   well: 'made',
@@ -111,7 +114,7 @@ export function pieceLook(models: Models, id: LookId): { parts: readonly Part[];
     made.set(id, parts);
     return { parts, size: 1 };
   }
-  return simpleLook(models, id as Exclude<PieceId, WallTrophy>);
+  return simpleLook(models, id as Exclude<PieceId, WallTrophy | WallCatch>);
 }
 const made = new Map<LookId, readonly Part[]>();
 /** What is put together from several models. */
@@ -120,12 +123,15 @@ function make(models: Models, id: LookId): readonly Part[] | null {
   if (id === 'greatchest') return clockworkChest(models);
   if (id === 'spiritlamp') return spiritLantern(models);
   if (id === 'field' || id === 'well' || id === 'scarecrow') return farmPiece(id);
+  if (id === 'fishpot') return fishPot();
+  const { caught } = pieceInfo(id as PieceId) ?? {};
+  if (caught) return wallCatch(caught);
   const [, captain, rank = '1'] = /^trophy([A-Z][a-z]+)([23]?)$/.exec(id) ?? [];
   return captain ? wallTrophy(models, captain.toLowerCase() as CaptainId, Number(rank || 1) as Rank) : null;
 }
 function simpleLook(
   models: Models,
-  id: Exclude<PieceId, WallTrophy>,
+  id: Exclude<PieceId, WallTrophy | WallCatch>,
 ): { parts: readonly Part[]; size: number } {
   if (isStyled(id)) {
     const { style, role } = pieceInfo(id);

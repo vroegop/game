@@ -9,6 +9,7 @@ import {
   type DeedId,
   type QuestId,
   type SkillId,
+  type Tier,
 } from './data';
 import type { Emitter } from './events';
 import type { GameEvents } from './gameEvents';
@@ -33,8 +34,8 @@ import type { Timers } from './sim/timers';
 export interface PlayerState {
   stock: StockState;
   gear: Gear;
-  /** Has a fishing rod. */
-  rod: boolean;
+  /** The fishing rod: 0 is none, 1 the first one, and the anvil makes it better. */
+  rod: Tier;
   /** What the player caught, for the fish book. */
   fish: FishBook;
   /** What the player grew. */
@@ -47,7 +48,7 @@ export interface PlayerState {
 export const newPlayer = (): PlayerState => ({
   stock: { pack: {}, chest: {}, hasChest: false, upgrades: {}, seeds: 0, gems: 0 },
   gear: { axe: 0, pick: 0, hoe: 0, sword: 0, armor: 0 },
-  rod: false,
+  rod: 0,
   fish: {},
   crops: {},
   xp: noXp(),
@@ -60,7 +61,7 @@ export const newPlayer = (): PlayerState => ({
 export class Player {
   readonly stock: Stock;
   readonly gear: Gear;
-  rod: boolean;
+  rod: Tier;
   readonly fish: FishBook;
   readonly crops: CropBook;
   readonly xp: Xp;

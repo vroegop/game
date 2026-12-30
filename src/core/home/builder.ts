@@ -9,6 +9,7 @@ import {
   restyles,
   roleOf,
   STYLED,
+  CATCH_TROPHIES,
   TROPHIES,
   type PieceId,
 } from '../data';
@@ -113,7 +114,8 @@ export class Builder {
   offers(id: PieceId): boolean {
     if (this.isForLater(id)) return false;
     const { hunts, stock } = this.home.player;
-    const { wonFrom, cost, giftOf, outdoors } = pieceInfo(id);
+    const { wonFrom, caught, cost, giftOf, outdoors } = pieceInfo(id);
+    if (caught) return !!this.home.player.fish[caught] && !this.home.pieces.has(id);
     if (outdoors && !this.home.player.gear.hoe) return false;
     if (wonFrom) return !!hunts.rankOf(wonFrom) && !this.home.pieces.has(id);
     // Neighbours who live here show what they could teach.
@@ -387,7 +389,7 @@ export class Builder {
 
   /** After a trophy comes the next one, if there is any. */
   private hangNext(): void {
-    const next = TROPHIES.find((id) => id !== this.id && this.offers(id));
+    const next = [...TROPHIES, ...CATCH_TROPHIES].find((id) => id !== this.id && this.offers(id));
     if (next) this.choose(next);
     else this.close();
   }

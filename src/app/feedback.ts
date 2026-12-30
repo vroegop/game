@@ -21,13 +21,14 @@ import {
   UNLOCKS,
   unlocksOf,
   fishInfo,
+  isLegend,
   RARITIES,
   FAVORS,
   folkInfo,
   gearGives,
   TRADER,
   type FolkId,
-  type GearId,
+  type WareId,
   type Goods,
   type LooseId,
   type SkillId,
@@ -74,6 +75,8 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   floatLands: ['plop'],
   fishBites: ['splash', 'heavy'],
   fishGone: ['no'],
+  fishFights: ['splash', 'heavy'],
+  potEmptied: ['splash', 'success'],
   fishCaught: ['splash', 'success'],
   gemsFished: ['gem', 'success'],
   cookingStarted: ['fire'],
@@ -113,7 +116,7 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   traded: ['perfect', 'success'],
   giftTaken: ['chest', 'success'],
 };
-const aTool = (gear: GearId, tier: Tier) =>
+const aTool = (gear: WareId, tier: Tier) =>
   `${TIERS[tier] === 'Iron' ? 'an' : 'a'} ${gearName(gear, tier).toLowerCase()}`;
 const HINTS: Record<HintId, (tier: Tier) => [string, string]> = {
   'needs-axe': () => ['You need something sharp', 'Look for flint by the river'],
@@ -159,7 +162,7 @@ export function skillPicture(skill: SkillId): PictureId {
     case 'farming':
       return gearPicture('hoe', Math.max(2, gear.hoe) as Tier);
     case 'fishing':
-      return 'rod';
+      return gearPicture('rod', useGame.getState().game.player.rod);
     case 'cooking':
       return 'grilled';
     case 'combat':
@@ -253,8 +256,9 @@ function connectHome(events: Emitter<GameEvents>): void {
   events.on('fishCaught', ({ fish, size, news, left }) => {
     const { name, rarity } = fishInfo(fish);
     audio.play('perfect');
-    if (news === 'new') say(name, `${size} cm, the first in your fish book`, { picture: fish });
-    else if (rarity === 'rare' || rarity === 'legendary')
+    if (isLegend(fish)) proud(fish, name, `${size} cm. The only one there is. Hang it on a wall at home`);
+    else if (news === 'new') say(name, `${size} cm, the first in your fish book`, { picture: fish });
+    else if (RARITIES[rarity].pulls > 1)
       say(name, `${size} cm. ${news ? 'Your biggest!' : `${RARITIES[rarity].name} catch!`}`, {
         picture: fish,
       });

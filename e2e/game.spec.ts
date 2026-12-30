@@ -469,9 +469,10 @@ test('shows what may bite here, catches one with a perfect pull, and writes it i
 }) => {
   await start(page, ({ player }) => {
     player.quests = { counts: { string: 1 }, done: ['sleep', 'string'], pinned: 'fish' };
-    player.rod = true;
+    player.rod = 1;
     // Slow frames on CI need a wide window.
     player.xp.fishing = 2000;
+    player.stock.pack = { worm: 2 };
   });
   await ask(page, (g) => {
     const [spot] = g.home.fishing.spots;
@@ -480,7 +481,11 @@ test('shows what may bite here, catches one with a perfect pull, and writes it i
     g.home.rng.next = () => 0.5;
   });
   const cast = page.getByRole('button', { name: /^Cast.*Perch.*40%.*Pike.*2%/ });
-  await cast.tap({ force: true, timeout: 20_000 });
+  await expect(cast).toBeVisible({ timeout: 20_000 });
+  // A worm brings more trout, and is gone with the first fish.
+  await page.getByRole('button', { name: /^Worm, you have 2/ }).tap({ force: true });
+  await expect(cast).toHaveCount(0);
+  await page.getByRole('button', { name: /^Cast.*Trout/ }).tap({ force: true });
   await page.waitForFunction(
     () => {
       const { fishing } = (window as unknown as DebugWindow).__game.home;
@@ -495,9 +500,10 @@ test('shows what may bite here, catches one with a perfect pull, and writes it i
   await expect
     .poll(() => ask(page, (g) => g.player.stock.count('fish')), { timeout: 10_000 })
     .toBeGreaterThan(0);
+  expect(await ask(page, (g) => g.player.stock.count('worm'))).toBe(1);
   await page.getByRole('button', { name: /backpack/i }).tap({ force: true });
   await page.getByRole('tab', { name: 'Fish' }).tap();
-  await expect(page.getByText('You caught 1 of 10 kinds')).toBeVisible();
+  await expect(page.getByText('You caught 1 of 26 kinds')).toBeVisible();
   await expect(page.getByText(/^Biggest \d+ cm, 1 caught$/)).toBeVisible();
 });
 

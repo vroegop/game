@@ -1,6 +1,6 @@
 import { ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry } from 'three';
 import type { FishId } from '../../core/data';
-import { bake, build } from '../engine/geometry';
+import { bake, build, type Part } from '../engine/geometry';
 import { palette } from '../palette';
 import { block, shapes } from './block';
 
@@ -57,6 +57,22 @@ const SHAPES: Record<FishId, readonly [length: number, height: number]> = {
   seaBass: [1.1, 1.15],
   tuna: [1.35, 1.35],
   moonfish: [0.9, 1.9],
+  carp: [1, 1.45],
+  eel: [1.5, 0.5],
+  catfish: [1.3, 1.15],
+  salmon: [1.25, 1.05],
+  sunbream: [0.85, 1.6],
+  icecod: [1.15, 1.05],
+  petalfish: [0.75, 1.6],
+  lanternfish: [0.75, 1.15],
+  marlin: [1.6, 0.95],
+  halibut: [1.1, 2],
+  oarfish: [1.9, 0.6],
+  mossback: [1.45, 1.6],
+  sunscale: [1.4, 1.75],
+  frostfang: [1.7, 1.25],
+  petalqueen: [1.2, 2.1],
+  deepking: [1.8, 1.7],
 };
 /** One kind of fish, in its own colors and shape. */
 export function fishOf(id: FishId): Group {
@@ -64,6 +80,91 @@ export function fishOf(id: FishId): Group {
   const [length, height] = SHAPES[id];
   one.scale.set(length, 1, height);
   return new Group().add(one);
+}
+
+/** A legend on a board, for on a wall. */
+export function wallCatch(id: FishId): readonly Part[] {
+  const g = new Group();
+  const [light] = palette.medals[2];
+  block(g, shapes.box, { color: light, at: [0, 1.42, 0], size: [1.62, 0.92, 0.1] });
+  block(g, shapes.box, { color: palette.trophyWood, at: [0, 1.42, 0.03], size: [1.5, 0.8, 0.1] });
+  const caught = fishOf(id);
+  // It lies on its side, so it only has to be turned towards the room.
+  caught.rotation.x = Math.PI / 2;
+  const [length, height] = SHAPES[id];
+  caught.scale.multiplyScalar(Math.min(1.3 / length, 1.5 / height) * 0.95);
+  caught.position.set(0.04, 1.42, 0.06);
+  g.add(caught);
+  return bake(new Group().add(g));
+}
+/** A cage of slats that fish swim into. */
+export function fishPot(): readonly Part[] {
+  const g = new Group();
+  const [, , dark] = palette.wood;
+  for (const x of [-0.5, 0, 0.5])
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 6) * Math.PI;
+      block(g, shapes.box, {
+        color: dark,
+        at: [x, 0.12 + Math.sin(a) * 0.52, Math.cos(a) * 0.46],
+        size: [0.08, 0.09, 0.28],
+        turn: [Math.PI / 2 - a, 0, 0],
+      });
+    }
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 6) * Math.PI;
+    block(g, shapes.box, {
+      color: i % 2 ? palette.potNet : palette.wood[0],
+      at: [0, 0.12 + Math.sin(a) * 0.5, Math.cos(a) * 0.44],
+      size: [1.08, 0.05, 0.05],
+    });
+  }
+  block(g, shapes.box, { color: dark, at: [0, 0.06, 0], size: [1.12, 0.1, 0.96] });
+  const inside = fish();
+  inside.position.y = 0.12;
+  inside.scale.setScalar(0.8);
+  g.add(inside);
+  return bake(g);
+}
+/** A worm that looks around. */
+export function worm(): Group {
+  const g = new Group();
+  for (let i = 0; i < 8; i++) {
+    const k = i / 7;
+    block(g, round, {
+      color: palette.worm[i % 2]!,
+      at: [k * 0.62 - 0.31, 0.09 + Math.max(0, k - 0.6) * 0.65, Math.sin(k * 7) * 0.09],
+      size: [0.08, 0.075, 0.075],
+    });
+  }
+  return build(bake(g));
+}
+/** Two mushrooms that shine in the dark. */
+export function glowcap(): Group {
+  const g = new Group();
+  const { stem, cap, spots } = palette.glowcap;
+  for (const [x, z, size] of [
+    [-0.08, 0, 1],
+    [0.19, 0.08, 0.62],
+  ] as const) {
+    block(g, shapes.cylinder, {
+      color: stem,
+      at: [x, 0.17 * size, z],
+      size: [0.06 * size, 0.34 * size, 0.06 * size],
+    });
+    block(g, round, {
+      color: cap,
+      at: [x, 0.36 * size, z],
+      size: [0.23 * size, 0.15 * size, 0.23 * size],
+    });
+    for (const a of [0.4, 2.3, 4.4])
+      block(g, shapes.ball, {
+        color: spots,
+        at: [x + Math.cos(a) * 0.13 * size, 0.46 * size, z + Math.sin(a) * 0.13 * size],
+        size: [0.04 * size, 0.03 * size, 0.04 * size],
+      });
+  }
+  return build(bake(g));
 }
 
 /** Grilled fish on a wooden board. */

@@ -32,6 +32,9 @@ const KNOTS = 9;
 const RING = { from: 150, to: 30, thinnest: 3 };
 const SPLASH = [palette.river.foam, palette.river.shallow];
 
+/** A streak shows from the second catch in a row. */
+const perfect = (streak: number) => (streak > 1 ? `Perfect! ${streak} in a row` : 'Perfect!');
+
 /** Rippling water where fish are, and the line, the float and the catch. */
 export class FishingView implements View {
   private readonly stage: Stage;
@@ -70,16 +73,22 @@ export class FishingView implements View {
 
     stage.on('floatLands', ({ at }) => this.splash(at, 8));
     stage.on('fishBites', ({ at }) => this.splash(at, 14));
-    stage.on('fishGone', ({ at, early }) => {
+    stage.on('fishGone', ({ at, early, fight }) => {
       this.splash(at, 5);
-      this.say(at, early ? 'Too early' : 'Too late', 'plain');
+      const miss = early ? 'Too early' : 'Too late';
+      this.say(at, fight === 'lost' ? 'It broke free' : miss, 'plain');
     });
-    stage.on('fishCaught', ({ at, to, fish }) => {
-      this.say(at, 'Perfect!', 'gold');
+    stage.on('fishFights', ({ at, first }) => {
+      this.say(at, first ? 'A big one!' : 'Perfect!', 'gold');
+      this.splash(at, 26);
+      stage.shake(0.05);
+    });
+    stage.on('fishCaught', ({ at, to, fish, streak }) => {
+      this.say(at, perfect(streak), 'gold');
       this.fly(fish, at, to, 1.4);
     });
-    stage.on('gemsFished', ({ at, to, n }) => {
-      this.say(at, 'Perfect!', 'gold');
+    stage.on('gemsFished', ({ at, to, n, streak }) => {
+      this.say(at, perfect(streak), 'gold');
       this.fly('gem', at, to, n > 1 ? 1.5 : 1.1);
       stage.sparks.burst({ x: at.x, y: 0.6, z: at.z }, [palette.gem, palette.gemLight], 24);
     });
@@ -126,12 +135,12 @@ export class FishingView implements View {
   }
 
   private fish({ phase, float: at, atSea, warning }: Fishing): void {
-    const inWater = phase === 'ring' || phase === 'lost';
+    const inWater = phase === 'ring' || phase === 'lost' || phase === 'tug';
     this.float.visible = this.line.visible = inWater;
     if (!inWater) return;
     this.water = atSea ? SEA : WATER;
     const { time } = frame;
-    const biting = warning;
+    const biting = warning || phase === 'tug';
     this.sunk += ((biting ? 0.17 : 0) - this.sunk) * smooth(biting ? 22 : 8);
     const wobble = biting ? 0.1 : 0.03;
     this.float.position.set(

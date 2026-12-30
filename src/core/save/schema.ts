@@ -44,7 +44,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 26;
+export const SAVE_VERSION = 27;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -79,7 +79,7 @@ const player = z.object({
     gems: count,
   }),
   gear: z.object({ axe: tier, pick: tier, hoe: tier, sword: tier, armor: tier }),
-  rod: z.boolean(),
+  rod: tier,
   fish: z.partialRecord(z.enum(FISH_IDS as [FishId, ...FishId[]]), z.object({ n: count, best: count })),
   crops: z.partialRecord(crop, z.object({ n: count, perfect: count })),
   xp: z.record(z.enum(SKILL_IDS), amount),
@@ -159,6 +159,7 @@ const home = z.object({
           perfect: z.boolean(),
         }),
       ),
+      pot: z.optional(z.object({ fish: count, left: amount })),
       furnace: z.optional(
         z.object({
           queue: z.array(z.enum(ORE_IDS)),
@@ -318,9 +319,15 @@ export const migrations: Migrations = {
     Object.assign(save.home, { greatFire: null, folk: { promised: [], living: [] } });
     return save;
   }),
-  // Until version 26 nobody worked the land.
+  // Until version 26 all rods were the same.
   25: forGames((save) => {
-    const { player, home } = save as unknown as SaveV25;
+    const { player } = save as unknown as { player: { rod: boolean | number } };
+    player.rod = player.rod ? 1 : 0;
+    return save;
+  }),
+  // Until version 27 nobody worked the land.
+  26: forGames((save) => {
+    const { player, home } = save as unknown as SaveV26;
     player.gear.hoe = 0;
     player.xp.farming = 0;
     player.crops = {};
@@ -338,7 +345,7 @@ function forGames(change: (save: AnyGame) => unknown): (data: unknown) => unknow
   return (data) => (hasGame(data) ? change(data) : data);
 }
 
-interface SaveV25 {
+interface SaveV26 {
   player: { gear: Record<string, number>; xp: Record<string, number>; crops?: object };
   home: { fields?: object };
 }

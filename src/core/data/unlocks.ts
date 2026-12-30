@@ -1,6 +1,6 @@
 import { PIECE_IDS, pieceInfo, STYLED, type PieceId } from './building';
-import { gearInfo, GEAR_IDS, type GearId, type Tier } from './crafting';
-import { FISHING, SEA_LEVEL } from './fishing';
+import { WARE_IDS, wareInfo, type Tier, type WareId } from './crafting';
+import { FISHING, FISHING_LEVELS, SEA_LEVEL } from './fishing';
 import { CROP_IDS, CROPS, type CropId } from './farming';
 import { MEAL_IDS, MEALS, type MealId } from './food';
 import type { Needs, SkillId } from './skills';
@@ -10,11 +10,11 @@ import { BOOST_IDS, boostInfo, type BoostId } from './wildlands';
 export type Unlock = Needs &
   (
     | { type: 'piece'; id: PieceId }
-    | { type: 'gear'; id: GearId; tier: Tier }
+    | { type: 'gear'; id: WareId; tier: Tier }
     | { type: 'meal'; id: MealId }
     | { type: 'crop'; id: CropId }
     | { type: 'boost'; id: BoostId }
-    | { type: 'catch'; id: 'sea' | 'more' }
+    | { type: 'catch'; id: 'sea' | 'more' | keyof typeof FISHING_LEVELS }
   );
 
 function collect(): Unlock[] {
@@ -22,15 +22,19 @@ function collect(): Unlock[] {
     { type: 'catch', id: 'sea', skill: 'fishing', level: SEA_LEVEL },
     { type: 'catch', id: 'more', skill: 'fishing', level: FISHING.more },
   ];
+  for (const [id, level] of Object.entries(FISHING_LEVELS))
+    all.push({ type: 'catch', id: id as keyof typeof FISHING_LEVELS, skill: 'fishing', level });
   for (const id of PIECE_IDS) {
     const { needs, role } = pieceInfo(id);
     // A new style is one unlock, and its wall stands for the rest.
     const spokenFor = role && role !== 'wall' && STYLED.some((o) => isWallWith(o, id));
     if (needs && !spokenFor) all.push({ type: 'piece', id, ...needs });
   }
-  for (const id of GEAR_IDS)
-    for (const [tier, { level }] of Object.entries(gearInfo(id).tiers))
-      if (level) all.push({ type: 'gear', id, tier: Number(tier) as Tier, skill: 'smithing', level });
+  for (const id of WARE_IDS) {
+    const { tiers, skill = 'smithing' } = wareInfo(id);
+    for (const [tier, { level }] of Object.entries(tiers))
+      if (level) all.push({ type: 'gear', id, tier: Number(tier) as Tier, skill, level });
+  }
   for (const id of MEAL_IDS)
     if (MEALS[id].level > 1) all.push({ type: 'meal', id, skill: 'cooking', level: MEALS[id].level });
   for (const id of CROP_IDS)

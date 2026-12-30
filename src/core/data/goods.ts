@@ -24,6 +24,8 @@ export const GOODS = {
   wheat: { name: 'Wheat' },
   pumpkin: { name: 'Pumpkins' },
   flour: { name: 'Flour' },
+  worm: { name: 'Worm' },
+  glowcap: { name: 'Glowcap' },
   fish: { name: 'Fish' },
   grilled: { name: 'Grilled fish' },
   platter: { name: 'Fish platter' },

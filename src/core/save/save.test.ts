@@ -290,13 +290,13 @@ describe('game save', () => {
       const stock = { ...player.stock, chest: { iron: 7, ironbar: 4 } };
       return fromVersion(18, { settings, home, player: { ...player, stock, gear, quests } }).player;
     };
-    const smith = old({ axe: 2, pick: 3, sword: 4, armor: 5 });
+    const smith = old({ axe: 2, pick: 3, hoe: 0, sword: 4, armor: 5 });
     expect(smith.gear).toEqual({ axe: 2, pick: 4, hoe: 0, sword: 5, armor: 6 });
     expect(smith.stock.chest).toEqual({ iron: 7, ironbar: 4 });
     expect(smith.quests).toMatchObject({ pinned: 'iron', counts: { 'forge:bronze': 1 } });
     expect(new Quests(smith.quests).pinned).toBe('iron');
     // With a copper pickaxe bronze comes first now.
-    const beginner = old({ axe: 2, pick: 2, sword: 0, armor: 0 });
+    const beginner = old({ axe: 2, pick: 2, hoe: 0, sword: 0, armor: 0 });
     expect(beginner.gear).toEqual({ axe: 2, pick: 2, hoe: 0, sword: 0, armor: 0 });
     expect(new Quests(beginner.quests).pinned).toBe('bronze');
   });
@@ -327,11 +327,20 @@ describe('game save', () => {
       return { settings, home, player: { ...player, rod, fish: undefined, quests } };
     };
     const angler = fromVersion(19, old(true)).player;
-    expect([angler.rod, angler.fish]).toEqual([true, {}]);
+    expect([angler.rod, angler.fish]).toEqual([1, {}]);
     expect(new Quests(angler.quests).pinned).toBe('fish');
     const other = fromVersion(19, old(false)).player;
-    expect(other.rod).toBe(false);
+    expect(other.rod).toBe(0);
     expect(new Quests(other.quests).pinned).toBe('string');
+  });
+
+  it('keeps the rod of version 25 as the first of its kind', () => {
+    const old = (rod: boolean) => {
+      const { player, home, settings } = defaultSave();
+      return { settings, home, player: { ...player, rod } };
+    };
+    expect(fromVersion(25, old(true)).player.rod).toBe(1);
+    expect(fromVersion(25, old(false)).player.rod).toBe(0);
   });
 
   it('gives whoever beat captains in version 21 the trophy of Grumm', () => {
@@ -366,7 +375,7 @@ describe('game save', () => {
     expect([greatFire.x, greatFire.z]).not.toEqual([first.x, first.z]);
     expect(greatFire.step).toBe(0);
   });
-  it('gives a farmer of version 25 empty hands, and keeps a field', () => {
+  it('gives a farmer of version 26 empty hands, and keeps a field', () => {
     const { player, home, settings } = defaultSave();
     const gear = { ...player.gear, hoe: undefined };
     const xp = { ...player.xp, farming: undefined };
@@ -375,7 +384,7 @@ describe('game save', () => {
       player: { ...player, gear, xp, crops: undefined },
       home: { ...home, fields: undefined },
     };
-    const now = fromVersion(25, old);
+    const now = fromVersion(26, old);
     expect([now.player.gear.hoe, now.player.xp.farming, now.player.crops]).toEqual([0, 0, {}]);
     expect(now.home.fields).toEqual({ crop: 'carrot', can: 0 });
 

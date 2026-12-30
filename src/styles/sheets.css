@@ -1150,6 +1150,10 @@
 .rarity--legendary {
   background: var(--rose-dark);
 }
+.rarity--legend {
+  background: var(--gold-dark);
+  color: var(--ink);
+}
 
 .fish-book {
   display: grid;

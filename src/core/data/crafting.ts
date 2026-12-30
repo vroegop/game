@@ -1,4 +1,5 @@
 import type { Goods, GoodId } from './goods';
+import type { SkillId } from './skills';
 
 /** Tool tiers, from none to the best. Flint is what everyone starts with, and copper is the first metal. */
 export const TIERS = ['', 'Flint', 'Copper', 'Bronze', 'Iron', 'Gold', 'Crystal'] as const;
@@ -38,7 +39,7 @@ export const GEM_SECONDS = 10;
 
 interface Forging {
   cost: Goods;
-  /** Smithing level that opens it. */
+  /** Smithing level that opens it, or a level of the `skill` of the thing. */
   level?: number;
   /** What this tier does, when that is not what the others do. */
   gives?: string;
@@ -46,6 +47,8 @@ interface Forging {
 interface GearInfo {
   name: string;
   gives: string;
+  /** Whose levels open it. Without one it is smithing. */
+  skill?: SkillId;
   tiers: Partial<Record<Tier, Forging>>;
 }
 /** Gold needs blossom wood, and crystal needs gold: every far island has a part in the best gear. */
@@ -107,8 +110,28 @@ export const FORGE = {
 export type GearId = keyof typeof FORGE;
 export const GEAR_IDS = Object.keys(FORGE) as GearId[];
 export const gearInfo = (id: GearId): GearInfo => FORGE[id];
-export const gearGives = (id: GearId, tier: Tier): string =>
-  gearInfo(id).tiers[tier]?.gives ?? gearInfo(id).gives;
 export type Gear = Record<GearId, Tier>;
+/**
+ * The rod is not gear: the first one is made by the river. The anvil makes it better, and fishing opens that.
+ * What a rod does is in `RODS`.
+ */
+const ROD: GearInfo = {
+  name: 'rod',
+  gives: 'Catches fish',
+  skill: 'fishing',
+  tiers: {
+    2: { cost: { bar: 3, wood: 3 }, level: 5, gives: 'More time for a perfect pull' },
+    3: { cost: { bronzebar: 4, wood: 4 }, level: 15, gives: 'Big fish may slip once more' },
+    4: { cost: { ironbar: 6, blossom: 2 }, level: 35, gives: 'Big fish give up a pull sooner' },
+  },
+};
+/** Everything that the anvil makes better. */
+export type WareId = GearId | 'rod';
+export const WARE_IDS: readonly WareId[] = [...GEAR_IDS, 'rod'];
+export const wareInfo = (id: WareId): GearInfo => (id === 'rod' ? ROD : gearInfo(id));
+/** From which tier a rod does something. A better one does all that the older ones do. */
+export const RODS = { window: { from: 2, adds: 0.08 }, slack: { from: 3 }, strong: { from: 4 } } as const;
 /** Hammer blows it takes to forge something. */
 export const FORGE_BLOWS = 3;
+export const gearGives = (id: WareId, tier: Tier): string =>
+  wareInfo(id).tiers[tier]?.gives ?? wareInfo(id).gives;

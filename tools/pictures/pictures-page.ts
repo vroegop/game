@@ -117,6 +117,8 @@ function subject(models: Models, id: PictureId): readonly [Object3D, Direction] 
     const made = tool(models, handTool[1] as 'axe' | 'pick' | 'hoe' | 'sword', Number(handTool[2]) as Tier);
     return [tilted(made), [0.2, 0.25, 1.5]];
   }
+  const rod = /^rod([2-4])$/.exec(id);
+  if (rod) return [tilted(tool(models, 'rod', Number(rod[1]) as Tier)), [1.5, 0.3, 0.2]];
   switch (id) {
     case 'armor4':
     case 'armor5':
@@ -211,7 +213,8 @@ function subject(models: Models, id: PictureId): readonly [Object3D, Direction] 
     case 'fence':
       return [build(timber(id)), FLAT];
   }
-  if (/^trophy[A-Z]/.test(id)) return [build(pieceLook(models, id as LookId).parts), [0.45, 0.3, 1.5]];
+  if (/^(trophy|catch)[A-Z]/.test(id))
+    return [build(pieceLook(models, id as LookId).parts), [0.45, 0.3, 1.5]];
   if (STYLED.includes(id as PieceId) && pieceInfo(id as PieceId).kind === 'edge')
     return [build(pieceLook(models, id as PieceId).parts), FLAT];
   if (id === 'fish' || id === 'grilled') return [goods(models, id), [0.3, 1.4, 1.2]];
