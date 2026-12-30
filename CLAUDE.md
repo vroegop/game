@@ -4,6 +4,9 @@ Mobile-first 3D game with KayKit assets. Web first, then Android through Capacit
 README.md has the commands. Run `npm run check` before every commit, and `npm run e2e` after a change to
 rendering, UI or startup.
 
+**Merging:** two branches that pass apart can fail together. So merge `main` into your branch, push, wait until every
+run on that commit is green, and merge only if `main` has not moved in the meantime. Otherwise do it again.
+
 ## Rules
 
 - **Logic stays in `src/core`.** Plain state, commands in, events out. No React, Three.js, DOM, `Date.now`
