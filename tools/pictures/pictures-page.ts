@@ -29,6 +29,7 @@ import { fishOf } from '../../src/render/craft/food';
 import { goods } from '../../src/render/craft/goods';
 import { pieceLook, type LookId } from '../../src/render/craft/pieces';
 import { raft } from '../../src/render/craft/raft';
+import { crossMark, trunk } from '../../src/render/craft/shore';
 import { sailboat } from '../../src/render/craft/sailboat';
 import { outfit } from '../../src/render/craft/outfit';
 import { roof } from '../../src/render/craft/roof';
@@ -47,6 +48,7 @@ const FLAT: Direction = [0.7, 0.5, 1.5];
 const PORTRAITS: Partial<Record<PictureId, number>> = {
   fern: 0.45,
   bram: 0.45,
+  trader: 0.45,
   grumm: 0.58,
   skitter: 0.42,
   whisper: 0.42,
@@ -83,6 +85,25 @@ const tilted = (object: Object3D) => {
   return new Group().add(object);
 };
 
+/** What the sea brings: a crate in the sand with driftwood. */
+function flotsam(models: Models): Group {
+  const group = new Group();
+  const crate = models.make('crate', 1.3);
+  crate.rotation.set(0.1, 0.5, 0.12);
+  const barrel = models.make('barrel', 0.5);
+  barrel.position.set(-0.95, 0, -0.5);
+  const log = models.make('woodLog', 0.8);
+  log.position.set(0.3, 0, 1);
+  log.rotation.y = 0.3;
+  return group.add(crate, barrel, log);
+}
+function treasureMap(models: Models): Group {
+  const cross = build(crossMark(), false);
+  cross.scale.setScalar(0.42);
+  cross.position.set(0.32, 0.12, 0.05);
+  return new Group().add(models.make('treasureMap'), cross);
+}
+
 function subject(models: Models, id: PictureId): readonly [Object3D, Direction] {
   const handTool = /^(axe|pick|sword)([1-6])$/.exec(id);
   if (handTool) {
@@ -101,6 +122,21 @@ function subject(models: Models, id: PictureId): readonly [Object3D, Direction] 
       return [models.character('farmerA'), [0.35, 0.15, 1.5]];
     case 'bram':
       return [models.character('farmerB'), [0.35, 0.15, 1.5]];
+    case 'trader':
+      return [models.character('hoarder'), [0.35, 0.15, 1.5]];
+    case 'flotsam':
+      return [flotsam(models), [1, 0.8, 1.5]];
+    case 'treasuremap':
+      return [treasureMap(models), [0.25, 1.4, 1.1]];
+    case 'trunk': {
+      const { body, lid } = trunk(models, 1);
+      lid.rotation.x = -1.3;
+      const gems = models.make('gemPile', 1.1);
+      gems.position.y = 0.32;
+      return [body.add(gems), [0.8, 0.9, 1.5]];
+    }
+    case 'shovel':
+      return [tilted(models.make('shovel')), [1.2, 0.3, 1.2]];
     case 'grumm':
       return [models.character('skeletonGolem'), [0.35, 0.1, 1.5]];
     case 'skitter':

@@ -59,6 +59,11 @@ const EXTRA = [
   'whisper',
   'fern',
   'bram',
+  'trader',
+  'trunk',
+  'flotsam',
+  'treasuremap',
+  'shovel',
 ] as const;
 
 export type PictureId = GoodId | FishId | PieceId | QuestIcon | (typeof EXTRA)[number];

@@ -75,6 +75,35 @@ const CUES = {
     s.noise(0.32, 1700 * j, { q: 0.7, gain: 0.45 });
     s.tone(300 * j, 0.16, { gain: 0.3, to: 620 });
   },
+  thunder: (s, j) => {
+    s.noise(0.25, 900 * j, { q: 0.5, gain: 0.5, type: 'lowpass' });
+    for (const [length, frequency, delay, gain] of [
+      [1.1, 240, 0.05, 1],
+      [1.8, 130, 0.35, 1],
+      [2.6, 90, 0.9, 0.8],
+    ] as const)
+      s.noise(length, frequency * j, { q: 0.6, gain, type: 'lowpass', delay });
+    s.tone(62 * j, 1.4, { gain: 0.4, to: 32 });
+  },
+  rumble: (s, j) => {
+    s.noise(2.4, 130 * j, { q: 0.6, gain: 0.7, type: 'lowpass' });
+    s.noise(1.8, 85, { q: 0.6, gain: 0.6, type: 'lowpass', delay: 0.6 });
+  },
+  dig: (s, j) => {
+    s.noise(0.16, 1300 * j, { q: 0.8, gain: 0.5 });
+    s.noise(0.22, 480, { q: 0.7, gain: 0.5, delay: 0.14 });
+  },
+  chest: (s) => {
+    s.tone(140, 0.4, { type: 'sawtooth', gain: 0.05, to: 320 });
+    s.noise(0.1, 900, { gain: 0.4 });
+    [784, 988, 1175, 1568].forEach((f, i) => s.tone(f, 0.4, { gain: 0.14, delay: 0.22 + i * 0.07 }));
+  },
+  bell: (s) => {
+    for (const delay of [0, 0.28]) {
+      s.tone(1320, 0.9, { gain: 0.13, delay });
+      s.tone(1980, 0.5, { gain: 0.05, delay });
+    }
+  },
   eat: (s) => {
     for (const delay of [0, 0.16, 0.32]) s.noise(0.07, 900, { q: 1.4, gain: 0.4, delay });
     s.tone(523, 0.3, { type: 'triangle', gain: 0.16, to: 784, delay: 0.45 });
@@ -204,6 +233,10 @@ export class AudioEngine {
   /** 0 is calm, 1 is a hard fight. */
   setHeat(heat: number): void {
     if (this.music) this.music.heat = heat;
+  }
+  /** How hard it storms, 0 to 1. Call often. */
+  setStorm(power: number, indoors: boolean): void {
+    this.synth?.weather(power, indoors);
   }
   /** Call often: it writes the music for the coming moment. */
   update(night: boolean): void {

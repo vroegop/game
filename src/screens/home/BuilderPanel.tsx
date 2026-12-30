@@ -18,7 +18,7 @@ import { audio } from '../../platform/audio';
 import { Button } from '../../ui/Button';
 import { Cost } from '../../ui/Cost';
 import { Icon } from '../../ui/Icon';
-import { Lock } from '../../ui/Lock';
+import { Lock, PlanLock } from '../../ui/Lock';
 import { Medals } from '../../ui/Medals';
 import { Picture } from '../../ui/Picture';
 
@@ -177,7 +177,7 @@ function PieceCard({ id, chosen, wanted }: { id: PieceId; chosen: boolean; wante
   const { home, player } = useGame((s) => s.game);
   const { name, cost, needs, wonFrom } = pieceInfo(id);
   const rank = wonFrom ? player.hunts.rankOf(wonFrom) : 0;
-  const locked = useLive(() => !player.meets(needs));
+  const locked = useLive(() => home.lockOn(id) !== '');
   const { seeds } = useLive(() => player.stock);
   const later = id === 'house';
   const affordable = id === 'seed' ? seeds > 0 : later || player.stock.has(cost);
@@ -192,7 +192,11 @@ function PieceCard({ id, chosen, wanted }: { id: PieceId; chosen: boolean; wante
       <Picture id={wonFrom ? trophyPicture(wonFrom, rank) : id} />
       <b>{wonFrom ? captainInfo(wonFrom).name : name}</b>
       {locked ? (
-        <Lock {...needs!} />
+        needs ? (
+          <Lock {...needs} />
+        ) : (
+          <PlanLock />
+        )
       ) : rank ? (
         <Medals rank={rank} />
       ) : id === 'seed' ? (

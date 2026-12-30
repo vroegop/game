@@ -1,0 +1,159 @@
+import type { PieceId } from './building';
+import type { GoodId, Goods } from './goods';
+import type { DeedId } from './quests';
+
+/** What a morning can bring. */
+export type SurpriseId = 'storm' | 'trader';
+
+/** Something that the player gets out of a chest or a swap. */
+export interface Loot {
+  goods?: Goods;
+  seeds?: number;
+  gems?: number;
+  /** A drawing that shows how to build something. */
+  plan?: PieceId;
+  /** A map to a buried treasure. */
+  map?: true;
+}
+
+/**
+ * Some mornings bring a surprise. They begin after the first copper tool. The first one on a real day
+ * always comes, and it is a lucky one. Whoever stays away for a week misses nothing.
+ */
+export const SURPRISE = {
+  /** The part of the day, 0 to 1, in which the weather for the night is made up. Clouds need the evening. */
+  decided: 0.36,
+  /** Seconds of play at home between two surprises, so that napping brings nothing. */
+  apart: 240,
+  /** After twice that long the next one always comes. */
+  chance: 0.5,
+  /** After a storm the trader is this likely, and the other way around. */
+  turns: 0.75,
+  /** A night with a storm takes this many seconds more. */
+  stormNight: 4,
+};
+
+/** What a storm leaves on the beach. */
+export const WRECK = {
+  crates: 3,
+  /** Blows that break one open. */
+  blows: 2,
+  /** How likely there is a chest too. On a lucky morning there always is. */
+  chest: 0.35,
+  driftwood: 3,
+  nuggets: 2,
+  /** Storms add nothing to a beach where this many things lie already. */
+  most: 10,
+};
+
+/** What lies in a crate, how much of it, and what the player must have done to know it. */
+export const FLOTSAM: Partial<Record<GoodId, { n: number; after?: DeedId }>> = {
+  wood: { n: 5 },
+  stone: { n: 5 },
+  ore: { n: 4 },
+  tin: { n: 3, after: 'tin' },
+  iron: { n: 3, after: 'iron' },
+  blossom: { n: 3, after: 'blossom' },
+  gold: { n: 2, after: 'gold' },
+  crystal: { n: 2, after: 'crystal' },
+};
+
+interface ChestInfo {
+  gems: readonly [least: number, most: number];
+  seeds: readonly [least: number, most: number];
+  /** How many kinds of goods lie in it. */
+  kinds: number;
+  map: number;
+  plan: number;
+}
+/** `map` and `plan` are how likely those are, when the player can use one. */
+export const CHESTS = {
+  washed: { gems: [3, 5], seeds: [1, 2], kinds: 1, map: 0.5, plan: 0 },
+  buried: { gems: [8, 14], seeds: [2, 4], kinds: 2, map: 0, plan: 0.5 },
+} as const satisfies Record<string, ChestInfo>;
+export type ChestId = keyof typeof CHESTS;
+
+export const TREASURE = {
+  /** Paces between the player and a new treasure. */
+  near: 45,
+  far: 170,
+  /** From this close the player can dig. */
+  reach: 1.7,
+  blows: 4,
+  /** How much of the map clears up around it. */
+  reveals: 15,
+  /** How likely it lies across the water, once the player has a boat for that. */
+  abroad: 0.4,
+};
+
+/** What something is worth to the trader. They leave the rest alone. */
+export const WORTH: Partial<Record<GoodId, number>> = {
+  wood: 1,
+  stone: 1.2,
+  ore: 2,
+  tin: 3,
+  fish: 3,
+  bar: 4,
+  iron: 4,
+  blossom: 5,
+  gold: 7,
+  bronzebar: 8,
+  crystal: 9,
+  ironbar: 10,
+  goldbar: 16,
+};
+
+export const TRADER = {
+  name: 'Juno',
+  /** Of the storage of one kind of goods, the most that they ask for. */
+  asks: 0.6,
+  /** They live from it. */
+  profit: 1.2,
+  seeds: { n: 3, worth: 5 },
+  plan: 45,
+  map: 32,
+  /** Gems that they pay for an order, for what it is worth. */
+  pays: 0.25,
+  leastGems: 3,
+  hello: [
+    'Ahoy! I am Juno. I sail from shore to shore and swap things. What do you have too much of?',
+    'There you are! The wind was good, and my boat is full again.',
+    'Good to see your fire from the sea. Have a look, tonight I sail on.',
+    'I kept something nice for you. Well, it was too large for my cabin.',
+  ],
+  bye: 'I sail on tonight. Until the next good wind!',
+} as const;
+
+/** Swaps for something that the player needs a lot of. */
+export const STAPLES: readonly { good: GoodId; n: number; after?: DeedId }[] = [
+  { good: 'wood', n: 12 },
+  { good: 'stone', n: 10 },
+  { good: 'ore', n: 8 },
+  { good: 'tin', n: 5, after: 'forge:bronze' },
+  { good: 'iron', n: 5, after: 'iron' },
+];
+/** Things from far away. The player can get them from the trader a little sooner than from the land. */
+export const FROM_AFAR: readonly { good: GoodId; n: number; after: DeedId }[] = [
+  { good: 'tin', n: 4, after: 'forge' },
+  { good: 'iron', n: 4, after: 'forge:bronze' },
+  { good: 'blossom', n: 4, after: 'iron' },
+  { good: 'gold', n: 3, after: 'sailboat' },
+  { good: 'crystal', n: 2, after: 'gold' },
+];
+/** What the trader asks for on behalf of someone else, for gems. */
+export const ORDERS: readonly { good: GoodId; n: number; after: DeedId; who: string; worth?: number }[] = [
+  { good: 'bar', n: 4, after: 'forge', who: 'A tinker down south wants four copper bars.' },
+  { good: 'stone', n: 15, after: 'forge', who: 'Someone builds a harbour, and needs stone.' },
+  { good: 'fish', n: 4, after: 'fish', who: 'My crew ate everything. Four fresh fish, please!' },
+  {
+    good: 'grilled',
+    n: 3,
+    after: 'eat',
+    who: 'They still talk about your grilled fish on the mainland.',
+    worth: 6,
+  },
+  { good: 'bronzebar', n: 3, after: 'forge:bronze', who: 'A bell maker pays well for bronze.' },
+  { good: 'ironbar', n: 2, after: 'armor', who: 'An old knight wants to mend a suit of armour.' },
+  { good: 'blossom', n: 5, after: 'blossom', who: 'A fiddle maker dreams of blossom wood.' },
+  { good: 'goldbar', n: 2, after: 'forge:gold', who: 'A queen has lost her crown. Say no more.' },
+];

@@ -75,6 +75,11 @@ const LOOKS: Record<Exclude<PieceId, InStyle | WallTrophy>, Look> = {
   cluster: 'crystals',
   bonsai: { model: 'bonsai', size: 1 },
   treasure: { model: 'treasure', size: 0.8 },
+  plush: { model: 'plush', size: 1.15 },
+  lavalamp: { model: 'lavalamp', size: 1.45 },
+  beacon: { model: 'beacon', size: 0.46 },
+  parasol: { model: 'parasol', size: 1.6 },
+  sandcastle: { model: 'sandcastle', size: 1.35 },
 };
 
 /** All or some of the walls of a planned house, as one mesh around its middle. */

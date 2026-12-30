@@ -24,6 +24,7 @@ export function Sun() {
   useSeconds();
   const tired = useLive(() => energy.stage > 0);
   const meal = useLive(() => energy.meals.at(-1));
+  const stormy = useLive((g) => g.home.surprises.isStormy);
   // Without a bed the sign keeps asking for one, but nothing gets slower.
   const face = !tired ? <Icon name="sun" /> : energy.slows ? <Icon name="moon" /> : <Picture id="bed" />;
   return (
@@ -31,10 +32,23 @@ export function Sun() {
       look="plain"
       cue="open"
       className={`sun ${tired ? 'sun--tired' : ''}`}
-      aria-label={!tired ? 'Rest and comfort' : energy.slows ? 'You are tired' : 'You need a bed'}
+      aria-label={
+        stormy
+          ? 'A storm comes tonight'
+          : !tired
+            ? 'Rest and comfort'
+            : energy.slows
+              ? 'You are tired'
+              : 'You need a bed'
+      }
       onClick={() => openSheet('rest')}
     >
       <Ring part={energy.left / energy.full}>{face}</Ring>
+      {stormy && (
+        <span className="sun__storm">
+          <Icon name="storm" />
+        </span>
+      )}
       {meal && (
         <span className="sun__meal">
           <Picture id={meal} />

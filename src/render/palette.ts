@@ -245,6 +245,19 @@ export const palette = {
     frost: { grass: ['#e2ecff', '#c3d5f5'], dry: '#aec6ea' },
     blossom: { grass: ['#a9d67c', '#8fc46c'], dry: '#f0b9cc' },
   },
+  /** Rain, the rings that it makes, and lightning. */
+  storm: { rain: '#c4d6f2', flash: '#dfe8ff', bolt: '#f4f7ff' },
+  /** What the trader brings: sails, the awning of the stall, and cushions. */
+  trader: {
+    sails: { cloth: '#ffe7ad', stripe: '#2f9c95' },
+    hull: '#2f7f86',
+    awning: ['#fff1d6', '#2f9c95'],
+    counter: '#c98b4c',
+    cloth: '#d8553f',
+  },
+  /** A buried treasure: paint on the ground, and the hole. */
+  cross: '#e2402f',
+  hole: ['#4a3322', '#8a6540', '#a57c50'],
   /** Beaches that differ from the ones at home. */
   sands: { golden: '#f9e2a2', frost: '#c9d3dd', blossom: '#f8e3cf' },
   /** Leaves that take the place of green. */
@@ -337,6 +350,19 @@ export const looks = {
     rimPower: 0.9,
     sea: '#5b6cb8',
     glow: 1,
+  },
+  storm: {
+    sky: '#414c6b',
+    sun: '#a4b6dc',
+    sunPower: 0.6,
+    angle: [0.4, 1, 0.1],
+    up: '#7f93cc',
+    down: '#4a4862',
+    fill: 1.2,
+    rim: '#90a8dc',
+    rimPower: 0.45,
+    sea: '#66799f',
+    glow: 0.95,
   },
   wild: {
     sky: '#4a3a78',

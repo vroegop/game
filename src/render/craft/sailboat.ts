@@ -7,9 +7,9 @@ import { block, shapes } from './block';
 export const SAILBOAT_DECK = 1.05;
 const { wood, woodEnd, post, sail, binding } = palette;
 
-type Point = readonly [number, number, number];
+export type Point = readonly [number, number, number];
 /** A sheet between rows of points, seen from both sides or only from outside. */
-function sheet(rows: readonly (readonly Point[])[], twoSided = false): BufferGeometry {
+export function sheet(rows: readonly (readonly Point[])[], twoSided = false): BufferGeometry {
   const p: number[] = [];
   const quad = (a: Point, b: Point, c: Point, d: Point) => p.push(...a, ...b, ...c, ...a, ...c, ...d);
   for (let j = 1; j < rows.length; j++)
@@ -42,14 +42,17 @@ const BOW = RIBS.at(-1)!;
  * A small ship. Its sails are in front of the captain and stand along the ship, so the player stays in
  * view on every course. The front points to +z.
  */
-export function sailboat(): readonly Part[] {
+export function sailboat(
+  { cloth: linen, stripe }: { cloth: string; stripe: string } = sail,
+  hull: string = sail.cloth,
+): readonly Part[] {
   const g = new Group();
   const whole = { at: [0, 0, 0], size: [1, 1, 1] } as const;
   // Planks from the keel to the rail: how wide they are there, and how high.
   const planks = [
     [0.35, -0.3, binding],
     [0.8, 0.45, wood[1]],
-    [0.96, 0.8, sail.cloth],
+    [0.96, 0.8, hull],
     [1.02, 1, wood[2]],
   ] as const;
   for (const side of [1, -1])
@@ -124,12 +127,12 @@ export function sailboat(): readonly Part[] {
       Array.from({ length: 6 }, (__, i) => at(0.02 + (j / stripes) * 0.98, i / 5)),
     );
     for (let j = 1; j < rows.length; j++)
-      block(g, sheet([rows[j - 1]!, rows[j]!], true), { color: j % 3 ? sail.cloth : sail.stripe, ...whole });
+      block(g, sheet([rows[j - 1]!, rows[j]!], true), { color: j % 3 ? linen : stripe, ...whole });
   };
   cloth([0, MAST.top - 0.3, MAST.z + 0.25], front, [0, 2.1, MAST.z + 0.35], 7);
   cloth([0, MAST.top - 0.5, MAST.z - 0.15], [0, 3.6, MAST.z - 0.15], [0, 3.8, MAST.z - 2.2], 4);
   block(g, shapes.box, {
-    color: sail.stripe,
+    color: stripe,
     at: [0, MAST.top + 0.1, MAST.z - 0.4],
     size: [0.03, 0.26, 0.75],
   });

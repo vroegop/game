@@ -24,6 +24,7 @@ import {
   type Goods,
   type HelperId,
   type LandmarkId,
+  type Loot,
   type MealId,
   type OuterId,
   type QuestId,
@@ -32,6 +33,7 @@ import {
   type Tier,
 } from '../data';
 import { newGame, type GameState } from '../game';
+import { CRATES } from '../home/surprises';
 import type { QuestState } from '../rules/quests';
 import type { Migrations } from './store';
 
@@ -39,7 +41,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 22;
+export const SAVE_VERSION = 23;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -91,6 +93,13 @@ const player = z.object({
   }),
 });
 
+const loot = z.object({
+  goods: z.optional(goods),
+  seeds: z.optional(count),
+  gems: z.optional(count),
+  plan: z.optional(z.enum(PIECE_IDS)),
+  map: z.optional(z.literal(true)),
+}) as unknown as z.ZodMiniType<Loot>;
 const outer = z.object({ round: count, known: z.boolean(), felled: z.array(count), mined: z.array(count) });
 const home = z.object({
   felled: z.array(count),
@@ -103,6 +112,30 @@ const home = z.object({
   dock: goods,
   boat: z.nullable(z.object({ id: z.enum(BOAT_IDS), x: place, z: place, heading: z.number() })),
   hero: z.nullable(z.object({ x: place, z: place, aboard: z.boolean() })),
+  surprises: z.object({
+    next: z.nullable(z.enum(['storm', 'trader', 'none'])),
+    last: z.nullable(z.enum(['storm', 'trader'])),
+    since: amount,
+    day: count,
+    wreck: z.nullable(
+      z.object({
+        x: place,
+        z: place,
+        turn: z.number(),
+        crates: z.array(z.int().check(z.gte(0), z.lt(CRATES.length))),
+        chest: z.enum(['none', 'closed', 'open']),
+      }),
+    ),
+    trader: z.nullable(
+      z.object({
+        deals: z.array(z.object({ give: goods, get: loot, left: count })),
+        order: z.nullable(z.object({ give: goods, gems: count, index: count })),
+        gift: z.nullable(loot),
+      }),
+    ),
+    treasure: z.nullable(z.object({ x: place, z: place })),
+    plans: z.array(z.enum(PIECE_IDS)),
+  }),
   pieces: z.array(
     z.object({
       id: z.enum(PIECE_IDS),
@@ -240,6 +273,12 @@ export const migrations: Migrations = {
   }),
   21: forGames((save) => {
     oldCaptain(save as unknown as SaveV21);
+    return save;
+  }),
+  // Until version 23 every morning was the same.
+  22: forGames((save) => {
+    const surprises = { next: null, last: null, since: 0, day: 0, wreck: null, trader: null, treasure: null };
+    Object.assign(save.home, { surprises: { ...surprises, plans: [] } });
     return save;
   }),
 };

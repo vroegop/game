@@ -18,6 +18,18 @@ const MUSIC_MS = 100;
 
 /** Set by "Start over", so that nothing writes the old game back. */
 let erased = false;
+/** After these the player would hate to lose something. */
+const PRECIOUS = [
+  'questNext',
+  'forged',
+  'gateEntered',
+  'tripEnded',
+  'morning',
+  'traded',
+  'giftTaken',
+  'chestOpened',
+  'treasureFound',
+] as const;
 const store = new SaveStore({
   storage,
   key: 'save',
@@ -28,6 +40,12 @@ const store = new SaveStore({
   now: Date.now,
 });
 
+/** The day on the calendar of the player, counted from 1970. */
+function today(): number {
+  const now = new Date();
+  return Math.floor((now.getTime() - now.getTimezoneOffset() * 60_000) / 86_400_000);
+}
+
 /** Wires storage, sound and system events to the game. This is the only place that knows them all. */
 export async function bootstrap(): Promise<void> {
   const { data, status, savedAt } = await store.load();
@@ -35,6 +53,7 @@ export async function bootstrap(): Promise<void> {
   const { settings, ...state } = data;
   const game = new Game(state, new Rng(Date.now()));
   const seconds = savedAt ? (Date.now() - savedAt) / 1000 : 0;
+  game.home.surprises.today = today();
   const away = seconds > AWAY_SECONDS ? game.away(seconds) : null;
   // After an update the save is a converted one. It still belongs to a returning player.
   const returning = status === 'ok' || (status === 'migrated' && game.player.quests.isDone('flint'));
@@ -54,7 +73,10 @@ export async function bootstrap(): Promise<void> {
       saveNow();
       audio.suspend();
     },
-    onResume: () => audio.resume(),
+    onResume: () => {
+      game.home.surprises.today = today();
+      audio.resume();
+    },
     onBack: () => {
       const handled = useGame.getState().back();
       if (handled) audio.play('back');
@@ -71,9 +93,12 @@ function saveNow(): void {
 }
 /** Saves every few seconds, and at once after something the player would hate to lose. */
 function connectSaving(game: Game): void {
-  window.setInterval(saveNow, AUTOSAVE_MS);
-  for (const type of ['questNext', 'forged', 'gateEntered', 'tripEnded'] as const)
-    game.events.on(type, saveNow);
+  window.setInterval(() => {
+    game.home.surprises.today = today();
+    saveNow();
+  }, AUTOSAVE_MS);
+  // First the simulation finishes its step, or a chest would be saved open without what was in it.
+  for (const type of PRECIOUS) game.events.on(type, () => queueMicrotask(saveNow));
 }
 export async function startOver(): Promise<void> {
   erased = true;
@@ -83,7 +108,13 @@ export async function startOver(): Promise<void> {
 }
 
 function connectMusic(): void {
-  window.setInterval(() => audio.update(isNight()), MUSIC_MS);
+  window.setInterval(() => {
+    const { game, screen } = useGame.getState();
+    const { home } = game;
+    audio.update(isNight());
+    const isOutside = screen.current === 'home' && home.playing && !document.hidden;
+    audio.setStorm(isOutside ? home.surprises.storm : 0, home.room !== null);
+  }, MUSIC_MS);
   useGame.subscribe((s, before) => {
     if (s.screen.current !== before.screen.current)
       audio.setMood(s.screen.current === 'wild' ? 'wild' : 'home');

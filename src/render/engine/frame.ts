@@ -9,6 +9,8 @@ export const frame = {
 };
 /** The clock for shaders. */
 export const shaderTime = { value: 0 };
+/** How hard it storms, 0 to 1, for shaders: wilder trees, a rougher sea, and darker clouds. */
+export const shaderStorm = { value: 0 };
 export const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** Randomness for the eye only. The simulation has its own seeded numbers. */

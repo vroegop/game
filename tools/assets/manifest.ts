@@ -14,6 +14,7 @@ const RESTAURANT = 'KayKit Restaurant Bits 1.0/Assets/gltf';
 const WITCH = 'KayKit Mystery Monthly Series 5 (1.1)/5 - November 2024 - Witch/assets/gltf';
 const TOOLS = 'KayKit RPG Tools Bits 1.0/Assets/gltf';
 const PALADIN = 'KayKit Mystery Monthly Series 4 (1.1)/10 - April 2024 - Paladin/characters/gltf';
+const HOARDER = 'KayKit Mystery Monthly Series 6 (1.1)/8 - February 2026 - Hoarder/characters';
 const FARMERS = 'KayKit Mystery Monthly Series 6 (1.1)/12 - June 2026 - Farmers/characters';
 
 /** Skinned characters. One file each, merged to one draw call per material. */
@@ -23,6 +24,7 @@ export const characters = {
   paladin: `${PALADIN}/Paladin_with_Helmet.glb`,
   farmerA: `${FARMERS}/Farmer_A.glb`,
   farmerB: `${FARMERS}/Farmer_B.glb`,
+  hoarder: `${HOARDER}/Hoarder.glb`,
   skeletonMinion: 'KayKit Skeletons 1.1/characters/gltf/Skeleton_Minion.glb',
   skeletonWarrior: 'KayKit Skeletons 1.1/characters/gltf/Skeleton_Warrior.glb',
   skeletonGolem: 'KayKit Skeletons 1.1/characters/gltf/Skeleton_Golem.glb',
@@ -43,6 +45,7 @@ export const rigs = {
       run: ['Rig_Medium_MovementBasic.glb', 'Running_A'],
       chopping: ['Rig_Medium_Tools.glb', 'Chopping'],
       pickaxing: ['Rig_Medium_Tools.glb', 'Pickaxing'],
+      digging: ['Rig_Medium_Tools.glb', 'Digging'],
       hammering: ['Rig_Medium_Tools.glb', 'Hammering'],
       pickUp: ['Rig_Medium_General.glb', 'PickUp'],
       interact: ['Rig_Medium_General.glb', 'Interact'],
@@ -88,7 +91,10 @@ export const rigs = {
   },
 } satisfies Record<string, { dir: string; clips: Record<string, [file: string, clip: string]> }>;
 
-/** Static models, grouped by what loads together. A kit shares its textures, so it costs one upload. */
+/**
+ * Static models, grouped by what loads together. A kit shares its textures, so it costs one upload.
+ * A name after `#` takes one part of a file, which then stands at its own origin.
+ */
 export const kits = {
   world: {
     treePine: `${FOREST}/Color1/Tree_4_A_Color1.gltf`,
@@ -160,6 +166,18 @@ export const kits = {
     mine: `${HEXAGON}/buildings/red/building_mine_red.gltf`,
     ship: `${HEXAGON}/units/neutral/ship.gltf`,
 
+    crate: `${DUNGEON}/box_small.gltf`,
+    trunk: `${DUNGEON}/chest_large.gltf#chest_large`,
+    trunkLid: `${DUNGEON}/chest_large.gltf#chest_large_lid`,
+    textiles: `${RESOURCES}/Textiles_Stack_Large_Colored.gltf`,
+    plush: 'KayKit Mixed Bag 1/Assets/gltf/chicken_plushie_A.gltf',
+    parasol: 'KayKit Mixed Bag 1/Assets/gltf/umbrella_pink.gltf',
+    sandcastle: 'KayKit Mixed Bag 1/Assets/gltf/sandcastle.gltf',
+    lavalamp: 'KayKit Mixed Bag 2/Assets/gltf/lavalamp_B.gltf',
+    beacon: 'KayKit Mixed Bag 2/Assets/gltf/lighthouse.gltf',
+    shovel: `${TOOLS}/shovel.gltf`,
+    treasureMap: `${TOOLS}/map.gltf`,
+
     axe: `${TOOLS}/axe.gltf`,
     pickaxe: `${TOOLS}/pickaxe.gltf`,
     rod: `${TOOLS}/fishing_rod_base.gltf`,
@@ -212,6 +230,14 @@ export const simplified: Record<string, number> = {
   treasure: 0.6,
   grindstone: 0.7,
   iceSword: 0.6,
+  textiles: 0.3,
+  plush: 0.5,
+  beacon: 0.5,
+  shovel: 0.6,
+  treasureMap: 0.5,
   mill: 0.6,
   ship: 0.6,
 };
+
+/** Characters are small on the screen, and each one is drawn twice because of its shadow. */
+export const characterDetail = { usual: 0.5, hoarder: 0.24 } as Record<string, number> & { usual: number };

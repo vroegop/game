@@ -86,6 +86,10 @@ export class Stage {
   /** Set by the world, because the water takes on the color of the light. */
   land: Land | null = null;
 
+  /** How dark a storm makes it, and how bright its lightning is, 0 to 1. The world sets them. */
+  overcast = 0;
+  flash = 0;
+
   private readonly scene: Scene;
   private readonly sky = new Color();
   private readonly fog: Fog | null;
@@ -176,10 +180,35 @@ export class Stage {
       .normalize()
       .lerp(angleA, 1 - k)
       .normalize();
+    if (this.land) mix(this.land.light, 'sea');
+    this.cloudOver();
     if (!this.land) return;
-    mix(this.land.light, 'sea');
     this.land.fogColor.copy(this.sky);
     if (this.fog) this.land.fogRange.set(this.fog.near, this.fog.far);
+  }
+  /** Clouds take most of the color out of the light, and lightning brings it back for a moment. */
+  private cloudOver(): void {
+    const { sky, sun, fill, rim, overcast: k, flash, land } = this;
+    if (k < 0.001) return;
+    const { storm } = looks;
+    // The night is dark enough by itself.
+    const part = k * (1 - 0.35 * clamp((this.glow - 0.75) * 4, 0, 1));
+    sky.lerp(mixed.set(storm.sky), part);
+    sun.color.lerp(mixed.set(storm.sun), part);
+    fill.color.lerp(mixed.set(storm.up), part);
+    fill.groundColor.lerp(mixed.set(storm.down), part);
+    rim.color.lerp(mixed.set(storm.rim), part);
+    land?.light.lerp(mixed.set(storm.sea), part);
+    sun.intensity = lerp(sun.intensity, storm.sunPower, part);
+    fill.intensity = lerp(fill.intensity, storm.fill, part);
+    rim.intensity = lerp(rim.intensity, storm.rimPower, part);
+    this.glow = Math.max(this.glow, lerp(this.glow, storm.glow, k));
+    if (flash < 0.01) return;
+    mixed.set(palette.storm.flash);
+    sky.lerp(mixed, flash * 0.6);
+    fill.color.lerp(mixed, flash);
+    land?.light.lerp(mixed, flash * 0.7);
+    fill.intensity += flash * 1.9;
   }
   /** The light at a part of the day, 0 to 1. */
   daylight(part: number): void {

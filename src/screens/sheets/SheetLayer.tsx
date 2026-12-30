@@ -12,6 +12,7 @@ import { MenuSheet } from './MenuSheet';
 import { QuestSheet } from './QuestSheet';
 import { RestSheet } from './RestSheet';
 import { TalkSheet } from './TalkSheet';
+import { TradeSheet } from './TradeSheet';
 
 export interface SheetProps {
   leaving: boolean;
@@ -27,6 +28,7 @@ const sheets: Record<SheetId, ComponentType<SheetProps>> = {
   helpers: HelpersSheet,
   rest: RestSheet,
   talk: TalkSheet,
+  trade: TradeSheet,
   away: AwaySheet,
   hunt: HuntSheet,
 };

@@ -10,7 +10,7 @@ import { flower } from '../craft/nature';
 import { raft, RAFT_TOP } from '../craft/raft';
 import { sailboat, SAILBOAT_DECK } from '../craft/sailboat';
 import type { Flock } from '../engine/flock';
-import { ease, frame, now, random, smooth } from '../engine/frame';
+import { ease, frame, now, random, shaderStorm, smooth } from '../engine/frame';
 import { build, type Part } from '../engine/geometry';
 import type { Stage, View } from '../engine/stage';
 import { palette } from '../palette';
@@ -125,16 +125,17 @@ export class SeaView implements View {
     const to = model.position;
     const x = aboard ? lerp(previous.x, position.x, alpha) : position.x;
     const z = aboard ? lerp(previous.z, position.z, alpha) : position.z;
-    const bob = Math.sin(time * 1.7) * 0.035;
+    const rough = 1 + shaderStorm.value * 3;
+    const bob = Math.sin(time * 1.7) * 0.035 * rough;
     to.set(to.x + (x - to.x) * k, BOATS[id].deck - top + bob, to.z + (z - to.z) * k);
     const turned = angleDelta(this.yaw, body.heading);
     this.yaw += turned * smooth(12);
     // It leans into a turn and lifts its nose at speed.
     this.lean += (turned * -0.5 - this.lean) * smooth(5);
     model.rotation.set(
-      Math.sin(time * 1.3) * 0.018 - speed * 0.004,
+      Math.sin(time * 1.3) * 0.018 * rough - speed * 0.004,
       this.yaw,
-      this.lean + Math.sin(time * 1.1 + 1) * 0.022,
+      this.lean + Math.sin(time * 1.1 + 1) * 0.022 * rough,
       'YXZ',
     );
   }

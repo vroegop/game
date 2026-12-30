@@ -476,6 +476,77 @@ test('leaves trees alone with automatic work off, and chops with the button', as
   await expect(auto).toHaveAttribute('aria-checked', 'false');
 });
 
+/** A home that is ready for surprises: a house with a bed, a dock and a copper tool. */
+function settled(save: SaveData, next: 'storm' | 'trader'): void {
+  const { player, home } = save;
+  player.quests.done = ['flint', 'smelt', 'forge', 'sleep'];
+  player.quests.counts = { forge: 1, sleep: 1, dock: 1 };
+  player.stock.hasChest = true;
+  player.stock.chest = { wood: 20, stone: 20, ore: 20 };
+  home.dock = {};
+  Object.assign(home.surprises, { next, last: next === 'storm' ? 'trader' : 'storm' });
+  for (const [id, x, z, turn] of [
+    ['wall', -3, -4, 0],
+    ['wall', -1, -4, 0],
+    ['wall', -3, 0, 0],
+    ['door', -1, 0, 0],
+    ['wall', -4, -3, 1],
+    ['wall', -4, -1, 1],
+    ['wall', 0, -3, 1],
+    ['wall', 0, -1, 1],
+  ] as const)
+    home.pieces.push({ id, ...snap('edge', x, z, turn) });
+  home.pieces.push({ id: 'bed', ...snap('thing', -3, -3, 0), owner: 0 });
+}
+/** Sleeps, and lets the night pass without waiting for the pictures. */
+async function sleep(page: Page): Promise<void> {
+  await ask(page, (g) => g.home.hero.place(g.home.ownBed!));
+  await ask(page, (g) => (g.player.energy.left = 20));
+  await page.getByRole('button', { name: 'Sleep' }).tap({ force: true });
+  await ask(page, (g) => {
+    for (let t = 0; t < 1500; t++) g.step(1 / 60);
+  });
+}
+
+test('a storm leaves a wreck on the beach', async ({ page }) => {
+  await start(page, (save) => settled(save, 'storm'));
+  await sleep(page);
+  await expect(page.getByText('The storm left a wreck on the beach')).toBeVisible();
+  // Beside the first crate, as in CRATES.
+  await ask(page, (g) => {
+    const { x, z, turn } = g.home.surprises.wreck!;
+    const [side, out] = [-2.7, -1.9];
+    g.home.hero.place({
+      x: x + Math.cos(turn) * side + Math.sin(turn) * out,
+      z: z - Math.sin(turn) * side + Math.cos(turn) * out,
+    });
+  });
+  await page.getByRole('button', { name: /Break it open|Open the chest/ }).tap({ force: true });
+  await expect
+    .poll(() => ask(page, (g) => g.player.quests.times('salvage')), { timeout: 20_000 })
+    .toBeGreaterThan(0);
+});
+
+test('the trader gives a map, swaps, and the map shows the treasure', async ({ page }) => {
+  await start(page, (save) => settled(save, 'trader'));
+  await sleep(page);
+  await expect(page.getByText(/Juno the trader is at your dock/)).toBeVisible();
+  await ask(page, (g) => {
+    const { position } = g.home.surprises.trader.body;
+    g.home.hero.place({ x: position.x + 1.6, z: position.z + 1 });
+    // On some days the present is seeds, because there is a map for sale.
+    Object.assign(g.home.surprises.trader.today!, { gift: { map: true } });
+  });
+  await page.getByRole('button', { name: 'Trade with Juno' }).tap({ force: true });
+  await page.getByRole('button', { name: 'Thanks!' }).tap();
+  await page.getByRole('button', { name: /^Swap/ }).first().tap();
+  await expect.poll(() => ask(page, (g) => g.player.quests.times('trade'))).toBe(1);
+  await page.getByRole('button', { name: 'Close' }).tap();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Map', exact: true }).tap({ force: true });
+  await expect(page.getByRole('img', { name: 'Buried treasure' })).toBeVisible();
+});
+
 test('hunts a captain and goes home with its parts and a trophy', async ({ page }) => {
   await start(page, ({ player }) => {
     player.gear = { axe: 4, pick: 4, sword: 4, armor: 4 };

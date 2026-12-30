@@ -21,10 +21,13 @@ import {
   unlocksOf,
   fishInfo,
   gearGives,
+  TRADER,
   type GearId,
   type Goods,
   type LooseId,
   type SkillId,
+  type SurpriseId,
+  type Loot,
   type Tier,
 } from '../core/data';
 import type { Emitter } from '../core/events';
@@ -35,7 +38,7 @@ import { awakeWith } from '../core/rules/energy';
 import { captainAt, givesBoost, isBossWave, rankAt, stageOf } from '../core/rules/waves';
 import { audio, type SoundCue } from '../platform/audio';
 import { haptic, type HapticCue } from '../platform/haptics';
-import { captainName, gearName, gearPicture, trophyPicture } from './names';
+import { captainName, gearName, gearPicture, lootWords, trophyPicture } from './names';
 import { cheer, got, note, say } from './messages';
 import { useGame } from './store';
 import { unlockName, unlockPicture } from './unlocks';
@@ -90,6 +93,12 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   crossroads: ['open'],
   heroHurt: ['hurt', 'heavy'],
   blowGuarded: ['forge', 'medium'],
+  crateHit: ['chop', 'light'],
+  chestOpened: ['chest', 'success'],
+  gemsWashed: ['gem', 'light'],
+  dug: ['dig', 'light'],
+  traded: ['perfect', 'success'],
+  giftTaken: ['chest', 'success'],
 };
 const aTool = (gear: GearId, tier: Tier) =>
   `${TIERS[tier] === 'Iron' ? 'an' : 'a'} ${gearName(gear, tier).toLowerCase()}`;
@@ -161,6 +170,7 @@ export function connectFeedback(events: Emitter<GameEvents>): void {
   }
   connectHome(events);
   connectWild(events);
+  connectSurprises(events);
 }
 
 function connectHome(events: Emitter<GameEvents>): void {
@@ -382,9 +392,10 @@ function connectHome(events: Emitter<GameEvents>): void {
     audio.play('perfect');
     say(`Comfort ${comfort}`, `You stay awake for ${duration(awakeWith(comfort))}`, { picture: 'house' });
   });
-  events.on('morning', ({ day, brought, washedUp, comfort, tide, ore }) => {
+  events.on('morning', ({ day, brought, washedUp, comfort, tide, ore, surprise }) => {
     const abroad = !!outerAt(useGame.getState().game.home.hero.position);
     const news = [
+      surprise && aboutSurprise(surprise),
       tide[0] && `The tide brought new rocks to ${ISLETS[tide[0]].name}.`,
       ore && `The mine sent ${ore} pieces of ore.`,
       entries(brought).length > 0 && `Your helpers brought ${listOf(brought)}.`,
@@ -392,8 +403,13 @@ function connectHome(events: Emitter<GameEvents>): void {
         (abroad ? 'The sea left something on the beach.' : 'The river left something on its banks.'),
       day > 1 && !comfort && 'Furniture in your house makes your days longer.',
     ].filter(Boolean);
+    if (surprise?.id === 'trader') window.setTimeout(() => audio.play('bell'), 1300);
     // The quest says enough in the first mornings.
-    cheer('bed', `Day ${day}`, (isLearning() ? [] : news).slice(0, 2).join(' ') || 'You feel fresh again');
+    cheer(
+      surprise ? SURPRISE_PICTURES[surprise.id] : 'bed',
+      `Day ${day}`,
+      (isLearning() ? [] : news).slice(0, surprise ? 1 : 2).join(' ') || 'You feel fresh again',
+    );
   });
   events.on('helperIdle', ({ helper, why }) => {
     const [text, picture] = IDLE[why];
@@ -417,6 +433,66 @@ function proud(picture: PictureId, title: string, text: string): void {
   audio.play('fanfare');
   haptic('success');
 }
+
+const SURPRISE_PICTURES: Record<SurpriseId, PictureId> = { storm: 'flotsam', trader: 'trader' };
+function aboutSurprise({ id, lucky, chest }: NonNullable<GameEvents['morning']['surprise']>): string {
+  if (id === 'trader')
+    return lucky
+      ? `${TRADER.name} the trader is at your dock, with a gift for you.`
+      : `${TRADER.name} the trader is at your dock until tonight.`;
+  return chest
+    ? 'The storm left a wreck on the beach, with a treasure chest!'
+    : 'The storm left a wreck on the beach.';
+}
+
+/** Seconds between the lightning far away and its thunder. */
+const THUNDER_FAR = 2.2;
+
+function connectSurprises(events: Emitter<GameEvents>): void {
+  events.on('stormGathers', () => {
+    // In bed they hear it by themselves.
+    if (useGame.getState().game.home.night.now) return;
+    audio.play('rumble');
+    say('Clouds over the sea', 'A storm comes tonight. Your home is safe', { picture: 'flotsam' });
+  });
+  events.on('lightning', ({ near }) => {
+    const seconds = (1 - near) * THUNDER_FAR;
+    window.setTimeout(() => audio.play(near > 0.5 ? 'thunder' : 'rumble'), seconds * 1000);
+  });
+  events.on('crateHit', ({ breaks }) => {
+    if (!breaks) return;
+    audio.play('crash');
+    haptic('medium');
+  });
+  events.on('gemsWashed', ({ n }) => got('gem', 'Gems', n));
+  events.on('chestOpened', ({ loot }) => proud('trunk', 'A treasure chest!', gotAll(loot)));
+  events.on('treasureFound', ({ loot }) => {
+    // The chest comes out of the ground first.
+    window.setTimeout(() => {
+      audio.play('chest');
+      proud('trunk', 'Buried treasure!', gotAll(loot));
+    }, 650);
+  });
+  events.on('mapFound', () =>
+    onceClosed(() => proud('treasuremap', 'A treasure map', 'The cross on your map shows where to dig')),
+  );
+  events.on('traderTalks', () => {
+    audio.play('bell');
+    useGame.getState().openSheet('trade');
+  });
+  events.on('traderLeft', () => note('trader', `${TRADER.name} sails on`));
+}
+/** Runs at once, or when the open sheet is closed. */
+function onceClosed(run: () => void): void {
+  if (!useGame.getState().sheet) return run();
+  const off = useGame.subscribe(({ sheet }) => {
+    if (sheet) return;
+    off();
+    run();
+  });
+}
+/** What was in a chest. The map in it has a moment of its own. */
+const gotAll = (loot: Loot) => `You get ${lootWords(loot.map ? { ...loot, map: undefined } : loot)}`;
 
 function connectWild(events: Emitter<GameEvents>): void {
   events.on('waveStarted', ({ wave }) => {

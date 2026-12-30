@@ -21,7 +21,7 @@ import type { River } from '../../core/home/river';
 import { carve, type Corner } from './carve';
 import { palette } from '../palette';
 import type { Vec2 } from '../../core/math';
-import { shaderTime } from './frame';
+import { shaderStorm, shaderTime } from './frame';
 
 export const NOISE = `
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -294,6 +294,7 @@ function soil(
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, coast, {
       uTime: shaderTime,
+      uStorm: shaderStorm,
       uSand: { value: new Color(sand) },
       uWear: { value: wear.picture },
       uEarth: { value: new Color(palette.bareEarth) },
@@ -305,7 +306,7 @@ function soil(
         '#include <begin_vertex>\n vLand = position.xz;',
       );
     shader.fragmentShader =
-      `uniform float uTime; uniform vec3 uSand, uEarth; uniform sampler2D uWear; varying vec2 vLand; ${NOISE} ${INLAND}\n` +
+      `uniform float uTime, uStorm; uniform vec3 uSand, uEarth; uniform sampler2D uWear; varying vec2 vLand; ${NOISE} ${INLAND}\n` +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
         `#include <color_fragment>
@@ -328,7 +329,9 @@ function soil(
         diffuseColor.rgb *= .94 + .1 * grain;
         float cloud = noise(vLand * .07 + uTime * vec2(.035, .02)) * .7
           + noise(vLand * .17 + uTime * vec2(.05, .03)) * .3;
-        diffuseColor.rgb *= 1. - .2 * smoothstep(.52, .72, cloud);`,
+        diffuseColor.rgb *= 1. - (.2 + .22 * uStorm) * smoothstep(.52 - .16 * uStorm, .72, cloud);
+        // Wet ground is darker.
+        diffuseColor.rgb *= 1. - .12 * uStorm;`,
       );
   };
   return material;
@@ -340,6 +343,7 @@ function water(colors: SeaColors, uniforms: ShaderMaterial['uniforms']): ShaderM
     uniforms: {
       ...uniforms,
       uTime: shaderTime,
+      uStorm: shaderStorm,
       shallow: { value: new Color(colors.shallow) },
       deep: { value: new Color(colors.deep) },
       foam: { value: new Color(colors.foam) },
@@ -355,7 +359,7 @@ function water(colors: SeaColors, uniforms: ShaderMaterial['uniforms']): ShaderM
         gl_Position = projectionMatrix * p;
       }`,
     fragmentShader: `
-      uniform float uTime;
+      uniform float uTime, uStorm;
       uniform vec3 light, shallow, deep, foam, fogColor;
       uniform vec2 fogRange;
       varying vec3 vWorld;
@@ -368,7 +372,10 @@ function water(colors: SeaColors, uniforms: ShaderMaterial['uniforms']): ShaderM
         float n = noise(p * .55 + uTime * .22), m = noise(p * 1.7 - uTime * .3);
         vec3 c = mix(shallow, deep, smoothstep(0., 13., d + n * 2.5));
         c += foam * .1 * smoothstep(.62, .8, noise(p * .9 + vec2(uTime * .4, -uTime * .25)) * .6 + m * .4);
-        float swell = d - .28 - .22 * sin(uTime * 1.1 + noise(p * .06) * 14.);
+        // White crests that run before the wind.
+        float crest = noise(p * vec2(.34, 1.1) + uTime * vec2(-1.1, .5)) * .6 + noise(p * vec2(.9, 2.6) - uTime * .6) * .4;
+        c += foam * uStorm * .5 * smoothstep(.66, .71, crest) * smoothstep(.86, .78, crest);
+        float swell = d - .28 - .5 * uStorm - .22 * sin(uTime * 1.1 + noise(p * .06) * 14.);
         float edge = 1. - smoothstep(0., .16 + .3 * m, swell);
         for (int i = 0; i < 2; i++) {
           float k = fract(uTime * .11 + float(i) * .5), at = .6 + k * 3.4;

@@ -43,6 +43,10 @@ export class OverviewView implements View {
     const next = goal && placeOf(goal);
     this.place('far-gate', goal?.type === 'gate' ? null : gate, 5.4);
     this.place('far-boat', goal?.type === 'boat' ? null : boat.body.position, 3.2);
+    const { wreck, hasSalvage, trader, treasure } = stage.game.home.surprises;
+    this.place('far-wreck', goal?.type === 'wreck' || !hasSalvage ? null : wreck, 3);
+    this.place('far-trader', goal?.type === 'trader' || !trader.today ? null : trader.body.position, 3.4);
+    this.place('far-treasure', goal?.type === 'treasure' ? null : treasure.at, 1.4);
     for (const id of LANDMARK_IDS) {
       const spot = LANDMARK_SPOTS[id];
       const taken = next && next.x === spot.x && next.z === spot.z;

@@ -10,6 +10,7 @@ import {
   OUTER_IDS,
   questInfo,
   REGIONS,
+  TRADER,
 } from '../../core/data';
 import type { Explorer } from '../../core/home/explore';
 import { placeOf } from '../../core/home/guide';
@@ -80,6 +81,8 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
   };
   const { repairs } = home;
   const { hero, helpers, guide, pieces, boat, plants, strangers } = home;
+  const { surprises } = home;
+  const { at: treasure } = surprises.treasure;
   const beds = pieces.ownBeds;
   const { pinned } = player.quests;
   const target = guide.landmark();
@@ -158,7 +161,27 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
             </span>
           ) : null,
         )}
-        {goal && (
+        {surprises.wreck && surprises.hasSalvage && target?.type !== 'wreck' && (
+          <span className="map__sign" style={towards(surprises.wreck)}>
+            <Picture id="flotsam" label="The wreck on the beach" />
+          </span>
+        )}
+        {surprises.trader.today && target?.type !== 'trader' && (
+          <span className="map__sign" style={towards(surprises.trader.body.position)}>
+            <Picture id="trader" label={`${TRADER.name} the trader`} />
+          </span>
+        )}
+        {treasure && (
+          <span
+            className={`map__cross ${target?.type === 'treasure' ? 'map__cross--goal' : ''}`}
+            style={towards(treasure)}
+            role="img"
+            aria-label="Buried treasure"
+          >
+            <Icon name="close" />
+          </span>
+        )}
+        {goal && target?.type !== 'treasure' && (
           <span className="map__sign map__sign--goal" style={towards(goal)}>
             <Picture id={questInfo(pinned).icon} label="Your quest" />
           </span>
@@ -174,11 +197,13 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
         {close ? 'See the whole map' : 'Look closer'}
       </Button>
       <p className="note map__note">
-        {found.length < LANDMARK_IDS.length
-          ? `${found.length} of ${LANDMARK_IDS.length} landmarks found. The map grows as you explore.`
-          : repairs.done < LANDMARK_IDS.length
-            ? `${repairs.done} of ${LANDMARK_IDS.length} landmarks repaired. A hammer marks a ruin.`
-            : 'You brought every landmark back to life.'}
+        {treasure
+          ? 'The red cross marks a buried treasure. Go there and dig.'
+          : found.length < LANDMARK_IDS.length
+            ? `${found.length} of ${LANDMARK_IDS.length} landmarks found. The map grows as you explore.`
+            : repairs.done < LANDMARK_IDS.length
+              ? `${repairs.done} of ${LANDMARK_IDS.length} landmarks repaired. A hammer marks a ruin.`
+              : 'You brought every landmark back to life.'}
       </p>
     </Sheet>
   );

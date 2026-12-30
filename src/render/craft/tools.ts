@@ -9,7 +9,7 @@ import { block, shapes } from './block';
 export const ROD_TIP = [0, 2.35, 0.98] as const;
 
 export type ToolId =
-  Exclude<GearId, 'armor'> | 'hammer' | 'sabre' | 'maul' | 'dagger' | 'staff' | 'flint' | 'rod';
+  Exclude<GearId, 'armor'> | 'hammer' | 'sabre' | 'maul' | 'dagger' | 'staff' | 'flint' | 'rod' | 'shovel';
 
 const inGroup = (child: Group, turn: number) => {
   child.rotation.y = turn;
@@ -75,6 +75,8 @@ export function tool(models: Models, id: ToolId, tier: Tier = 1): Group {
       return sharpFlint(models);
     case 'rod':
       return models.make('rod');
+    case 'shovel':
+      return models.make('shovel', 1.1);
     case 'hammer':
       return models.make('hammer');
     case 'maul':

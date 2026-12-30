@@ -16,6 +16,8 @@ Valheim. The game design lives in its own document; this file is about building 
    - The five landmarks are ruins that the player repairs in four steps, and each gives something back (done).
    - Fishing is a test of timing with ten kinds of fish, a rod that takes string, and a fish book (done). Ideas for later:
      catch streaks, better rods and bait, fish that bite only at night or around one island.
+   - Mornings bring surprises: storms that leave a wreck with crates and a chest, a trader with swaps and plans for
+     furniture, and maps to buried treasure (done). Ideas for later: a caravan of visitors, a whale, a shooting star.
    - A pinch, the wheel or a button looks from above, with signs for home, helpers, landmarks and the quest (done).
    - saves stay under a few KB because only changes are saved. Beyond 1 MB, put a database behind `KeyValueStorage`.
 4. **On real phones.** Test on 3 phones, including a cheap one: frame rate, heat, vibration, sound. Recorded music

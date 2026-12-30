@@ -23,7 +23,7 @@ import {
 } from '../../assets/generated';
 import { MOVES, type MoveId } from '../../core/sim/body';
 import { bake, build, isSolidMesh, type Part } from './geometry';
-import { calm, shaderTime } from './frame';
+import { calm, shaderStorm, shaderTime } from './frame';
 
 export type ModelId = KitItems['world'];
 export type ClipId = RigClips['medium'] | RigClips['large'];
@@ -65,8 +65,9 @@ function inWind(source: MeshLambertMaterial, amount: number): MeshLambertMateria
   const material = source.clone();
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = shaderTime;
+    shader.uniforms.uStorm = shaderStorm;
     shader.vertexShader =
-      'uniform float uTime;\n' +
+      'uniform float uTime, uStorm;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
@@ -77,7 +78,9 @@ function inWind(source: MeshLambertMaterial, amount: number): MeshLambertMateria
         #endif
         float bend = max(0., position.y) * ${amount.toFixed(3)};
         float gust = .65 + .35 * sin(uTime * .35 + root.x * .06);
-        transformed.x += sin(uTime * 1.7 + root.x * .35 + root.z * .2) * bend * gust;
+        // A storm bends everything to one side and shakes it.
+        float storm = uStorm * (1.3 + .5 * sin(uTime * 1.9 + root.z * .13) + .25 * sin(uTime * 7. + root.x));
+        transformed.x += (sin(uTime * 1.7 + root.x * .35 + root.z * .2) * gust + storm) * bend;
         transformed.z += cos(uTime * 1.3 + root.z * .4) * bend * .6 * gust;`,
       );
   };
