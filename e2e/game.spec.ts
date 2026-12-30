@@ -107,6 +107,7 @@ test('shows where a campfire lets the player build, and what comes first', async
     player.stock = { ...player.stock, hasChest: true, chest: { wood: 20, stone: 20 } };
   });
   await page.getByRole('button', { name: 'Build', exact: true }).tap();
+  await page.getByRole('tab', { name: 'Furniture' }).tap();
   await page.locator('[data-piece="barrel"]').tap();
   await expect(page.getByRole('button', { name: 'First a house with your bed here' })).toBeDisabled();
   await page.keyboard.press('Escape');
