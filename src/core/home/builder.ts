@@ -3,7 +3,7 @@ import { clamp, distance, type Vec2 } from '../math';
 import { follow, snap, swing, type Spot } from '../rules/grid';
 import type { Camp } from './camps';
 import type { HomeSim } from './home';
-import { PLAYER, type Piece } from './pieces';
+import type { Piece } from './pieces';
 
 /** How far the ghost can go from the player, to each side. */
 const FIELD = 27;
@@ -50,11 +50,15 @@ export class Builder {
   get canPlace(): boolean {
     return !this.problem && !this.shortage;
   }
-  /** Where a helper with this bed would gather, or null when it is not a bed for a helper. */
-  get helperBed(): { trees: number } | null {
+  /** Who would live here and how many trees they would have, or null when it is not a bed for a helper. */
+  get helperBed(): { name: string; trees: number } | null {
     if (this.id !== 'bed') return null;
-    if (this.moving ? this.moving.owner === PLAYER : !this.home.camps.at(this.spot)?.bed) return null;
-    return { trees: this.home.treesNear(this.spot).length };
+    const { helpers, strangers, camps } = this.home;
+    const { moving } = this;
+    const who = moving
+      ? helpers.find((helper) => helper.owner === moving.owner)
+      : camps.at(this.spot)?.bed && strangers.promised[0];
+    return who ? { name: who.name, trees: this.home.treesNear(this.spot).length } : null;
   }
   /** The camp whose ground is closest to the hero. */
   get camp(): Camp {

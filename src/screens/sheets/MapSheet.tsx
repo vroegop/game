@@ -79,7 +79,7 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
     return { left: `${50 + ((left - 0.5) / k) * 100}%`, top: `${50 + ((top - 0.5) / k) * 100}%` };
   };
   const { repairs } = home;
-  const { hero, helpers, guide, pieces, boat, plants } = home;
+  const { hero, helpers, guide, pieces, boat, plants, strangers } = home;
   const beds = pieces.ownBeds;
   const { pinned } = player.quests;
   const target = guide.landmark();
@@ -151,6 +151,13 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
         {helpers.map((helper) => (
           <i key={helper.name} className="map__helper" style={at(helper.body.position)} title={helper.name} />
         ))}
+        {strangers.list.map(({ id, name, fire }) =>
+          explorer.knows(fire) && target?.type !== 'person' ? (
+            <span key={id} className="map__sign" style={towards(fire)}>
+              <Picture id={id} label={name} />
+            </span>
+          ) : null,
+        )}
         {goal && (
           <span className="map__sign map__sign--goal" style={towards(goal)}>
             <Picture id={questInfo(pinned).icon} label="Your quest" />

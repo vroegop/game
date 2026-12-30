@@ -1,4 +1,13 @@
-import { DUTIES, DUTY_IDS, HELPER, HELPER_NAMES, type DutyId, type Goods } from '../data';
+import {
+  DUTIES,
+  DUTY_IDS,
+  HELPER,
+  HELPER_IDS,
+  helperInfo,
+  type DutyId,
+  type Goods,
+  type HelperId,
+} from '../data';
 import { distance, type Vec2 } from '../math';
 import { dutiesWith, helperRate } from '../rules/helpers';
 import { findPath, type Ground } from '../rules/path';
@@ -12,12 +21,15 @@ import { CAMP } from './island';
 const BESIDE_TREE = 1.4;
 
 export interface HelperState {
+  id: HelperId;
   /** What they gather, in the order the player wants it. */
   duties: DutyId[];
   /** Gathered, but not brought in yet. */
   ready: Partial<Record<DutyId, number>>;
 }
-export const newHelper = (): HelperState => ({ duties: [...DUTY_IDS], ready: {} });
+export const newHelper = (id: HelperId): HelperState => ({ id, duties: [...DUTY_IDS], ready: {} });
+/** Whose bed it is: 0 is the player, and everyone else has a number of their own. */
+export const ownerOf = (id: HelperId) => HELPER_IDS.indexOf(id) + 1;
 
 /** Why a helper does not gather something now. */
 export type WhyNot = 'locked' | 'noChest' | 'full' | 'nowhere';
@@ -30,6 +42,7 @@ type Task = 'rest' | 'toPlace' | 'gather' | 'toChest' | 'asleep';
 /** Someone who lives with the player and brings in what lies around. */
 export class Helper {
   readonly body: Body;
+  readonly id: HelperId;
   readonly name: string;
   /** For the renderer: what they have in the hand on the way back. */
   carrying: DutyId | null = null;
@@ -54,17 +67,18 @@ export class Helper {
   private told: WhyNot | null = null;
   private shown = '';
 
-  constructor(home: HomeSim, index: number, from: HelperState = newHelper()) {
+  constructor(home: HomeSim, from: HelperState) {
     this.home = home;
-    this.owner = index + 1;
-    this.name = HELPER_NAMES[index] ?? HELPER_NAMES[0];
-    this.wait = 1 + index;
+    this.id = from.id;
+    this.owner = ownerOf(from.id);
+    this.name = helperInfo(from.id).name;
+    this.wait = this.owner;
     this.duties = dutiesWith(null, from.duties);
     this.ready = { wood: 0, stone: 0, ore: 0, iron: 0, ...from.ready };
     this.body = new Body(home.freeSpot(this.bed));
   }
   save(): HelperState {
-    return { duties: [...this.duties], ready: { ...this.ready } };
+    return { id: this.id, duties: [...this.duties], ready: { ...this.ready } };
   }
 
   /** Where they live. Without a bed they camp by the fire. */

@@ -39,6 +39,8 @@ uses about 45 to 65 calls and 100k to 130k triangles. The worst case, nine foes 
 - **A material:** `core/data/goods.ts`, then how it lies on the ground in `render/craft/goods.ts`, then the pictures.
 - **A landmark:** `core/data/regions.ts`, its repair and gift in `core/data/repairs.ts`, a quest with `found:` and `mend:`
   deeds, and how it looks after every step in `render/craft/ruins.ts`.
+- **A helper to find:** `core/data/helpers.ts` with a camp and what they say, a quest, and how they look in
+  `render/home/helpersView.ts`.
 - **A view:** a class with `update()` and maybe `dispose()`, added to its world in `render/worlds.ts`. Listen with
   `stage.on`, animate with `stage.tween`. The stage cleans both up.
 - **A screen or world:** `app/screens.ts` and `screens/ScreenLayer.tsx`. Screens that share a `world` glide between
@@ -67,6 +69,7 @@ overshoots a little and settles fast.
 | Helpers find paths on a grid                            | Straight walking got them stuck in houses. A helper that is locked in anyway is set free.                                                                                           |
 | Helpers have a list of duties, not one job              | They go on with the next thing when one is almost full, so they only stop when nothing is left, and then they say why.                                                              |
 | Helpers find stone and ore by the water                 | They never change the world. They look for what washed up, and only for what the player has found before.                                                                           |
+| Helpers are found, and move in after a promise          | A second house alone brings nobody. Fern camps under a column of smoke close to the start, and other helpers can ask for more later.                                                |
 | Energy is the time of day                               | The light shows how tired the player is without another bar, and only play at home uses it.                                                                                         |
 | Quests only read counted deeds                          | Whatever the player does counts from the start, so quests can open in any order and nothing is done twice.                                                                          |
 | Meals speed up work, and only comfort makes days longer | If food gave time too, a few fish would beat a furnished house. A meal lasts until the player sleeps, so more comfort also makes every meal worth more.                             |

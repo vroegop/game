@@ -26,6 +26,7 @@ import { SceneryView } from './home/sceneryView';
 import { meadow } from './home/meadow';
 import { SeaView } from './home/seaView';
 import { StorageView } from './home/storageView';
+import { StrangersView } from './home/strangersView';
 import { palette } from './palette';
 import { ArenaView } from './wild/arenaView';
 import { FighterView } from './wild/fighterView';
@@ -74,6 +75,7 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
         new FishingView(stage, hero),
         new KitchenView(stage),
         new HelpersView(stage),
+        new StrangersView(stage),
         new GateView(stage),
         ghost,
         camera,

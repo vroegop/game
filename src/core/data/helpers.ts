@@ -1,7 +1,33 @@
 import type { DeedId } from './quests';
 
+interface HelperInfo {
+  name: string;
+  /** Where the player finds them, until they have a home. Nobody new can be found without a camp. */
+  camp?: { x: number; z: number };
+  /** What they say before the player promises anything. */
+  hello?: string;
+  /** Instead, when a house with a spare bed is ready. */
+  sees?: string;
+  /** While the player still has to build. */
+  waits?: string;
+}
+/** Everyone who can come to live with the player. The order numbers their beds, so new ones go last. */
+export const HELPERS = {
+  fern: {
+    name: 'Fern',
+    camp: { x: -4, z: -35 },
+    hello:
+      'Oh, a visitor! I am Fern. I know every tree here, but the nights are cold without a roof. Would you build me a house with a bed? Then I will gather wood for you.',
+    sees: 'Oh, a visitor! I am Fern. The nights are cold here without a roof. You have a house with a bed that nobody sleeps in. Could I live there? Then I will gather wood for you.',
+    waits: 'I packed my things already. I will come as soon as there is a house for me.',
+  },
+  bram: { name: 'Bram' },
+} as const satisfies Record<string, HelperInfo>;
+export type HelperId = keyof typeof HELPERS;
+export const HELPER_IDS = Object.keys(HELPERS) as HelperId[];
+export const helperInfo = (id: HelperId): HelperInfo => HELPERS[id];
+
 /** Helpers pick up what lies around. They never fell a tree or break a rock: only the player changes the world. */
-export const HELPER_NAMES = ['Fern', 'Bram'] as const;
 export const HELPER = {
   /** Extra speed for every level the player has gained, in any skill. */
   perLevel: 0.03,

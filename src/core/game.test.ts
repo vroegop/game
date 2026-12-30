@@ -325,6 +325,67 @@ describe('helpers', () => {
   const place = (home: Game['home'], id: PieceId, x: number, z: number, turn = 0) =>
     expect(home.build(id, snap(PIECES[id].kind, x, z, turn)), `${id} at ${x},${z}`).toBe(true);
 
+  const twoHouses = (home: Game['home']) => {
+    for (const dx of [0, 6]) {
+      for (const [id, x, z, turn] of house) place(home, id, x + dx, z, turn);
+      place(home, 'bed', dx - 3, -3);
+    }
+  };
+  const goToFern = (home: Game['home']) => {
+    const fern = home.strangers.list[0]!;
+    home.hero.place({ x: fern.body.position.x + 2, z: fern.body.position.z });
+    return fern;
+  };
+
+  it('wait in the world, and nobody moves in before the player promised it', () => {
+    const { home, game, give, run, count } = start(cleared);
+    const talks = count('strangerTalks');
+    const movedIn = count('helperMovedIn');
+    give({ wood: 90 });
+    twoHouses(home);
+    run(2);
+    expect(home.pieces.homes).toHaveLength(2);
+    expect(home.helpers).toHaveLength(0);
+
+    const fern = goToFern(home);
+    run(0.5);
+    expect(home.offer).toMatchObject({ id: 'talk', label: 'Say hello' });
+    home.accept();
+    expect(talks).toEqual([{ stranger: fern }]);
+    // Only talking promises nothing.
+    run(2);
+    expect(home.helpers).toHaveLength(0);
+
+    // The house is there already, so they come at once, and walk there from their camp.
+    home.strangers.promise(fern);
+    run(1);
+    expect(movedIn).toMatchObject([{ helper: { id: 'fern', name: 'Fern' } }]);
+    expect(home.strangers.list).toHaveLength(0);
+    const [helper] = home.helpers;
+    expect(home.pieces.homes.map((bed) => bed.owner)).toEqual([0, 1]);
+    expect(distance(helper!.body.position, helper!.bed)).toBeGreaterThan(20);
+    const freed = count('helperFreed');
+    run(40);
+    expect(freed).toHaveLength(0);
+    expect(distance(helper!.body.position, helper!.bed)).toBeLessThan(16);
+    expect(game.player.quests.did('helper')).toBe(true);
+  });
+
+  it('leave room around their camp, and remember a promise', () => {
+    const { home, game, run } = start((s) => {
+      cleared(s);
+      s.player.quests = upTo('meet');
+    });
+    const fern = goToFern(home);
+    expect(home.problemOnSite('wall', snap('edge', fern.fire.x + 2, fern.fire.z, 0))).toMatch(/camps/);
+    home.strangers.promise(fern);
+    run(1);
+    expect(home.offer).toMatchObject({ label: 'Talk to Fern' });
+    expect(game.player.quests.pinned).toBe('helper');
+    const again = new Game(game.save(), new Rng(2));
+    expect(again.home.strangers.promised.map(({ id }) => id)).toEqual(['fern']);
+  });
+
   it('need a second house with a bed, get out through the door, and bring wood', () => {
     const { home, game, give, run, count } = start(cleared);
     give({ wood: 60 });
@@ -339,6 +400,7 @@ describe('helpers', () => {
     expect(movedIn).toHaveLength(1);
     expect(home.helpers).toHaveLength(0);
 
+    home.strangers.promise(home.strangers.list[0]!);
     for (const [id, x, z, turn] of house) place(home, id, x + 6, z, turn);
     place(home, 'bed', 3, -3);
     run(1);
@@ -362,7 +424,7 @@ describe('helpers', () => {
   it('gather only near their own bed, and say so when nothing grows there', () => {
     const { home, game, run, count } = start((s) => {
       cleared(s);
-      s.home.helpers = [newHelper()];
+      s.home.helpers = [newHelper('fern')];
       s.home.felled = homeLayout().trees.map((_, i) => i);
       s.home.pieces.push({ id: 'bed', owner: 1, ...snap('thing', -3, -3, 0) });
     });
@@ -378,7 +440,7 @@ describe('helpers', () => {
   it('keep working while the game is closed, until there is plenty of wood', () => {
     const { game } = start((s) => {
       s.player.stock.hasChest = true;
-      s.home.helpers = [newHelper(), newHelper()];
+      s.home.helpers = [newHelper('fern'), newHelper('bram')];
       s.home.planted = [{ x: 4, z: 1, kind: 'pine', size: 1, turn: 0, left: 50 }];
       s.home.pieces = [
         { id: 'furnace', ...snap('thing', 1, 1, 0), furnace: { queue: ['ore'], left: 8, out: [] } },
@@ -395,7 +457,7 @@ describe('helpers', () => {
     cleared(s);
     s.player.stock.upgrades = {};
     s.player.quests.counts = { stone: 1, bar: 1 };
-    s.home.helpers = [newHelper()];
+    s.home.helpers = [newHelper('fern')];
     s.home.pieces.push({ id: 'bed', owner: 1, ...snap('thing', -3, -3, 0) });
   };
 
@@ -448,7 +510,7 @@ describe('quests', () => {
   it('pay when they are done, also when another one is pinned', () => {
     const { home, game, give, run, count } = start((s) => {
       withTools(s);
-      s.player.quests = upTo('helper');
+      s.player.quests = upTo('meet');
       s.player.stock.hasChest = true;
       s.home.pieces = [
         { id: 'furnace', ...snap('thing', 1, 1, 0), furnace: { queue: [], left: 0, out: [] } },
@@ -460,7 +522,7 @@ describe('quests', () => {
     run(30);
     expect(done).toMatchObject([{ pinned: false, quest: { id: 'smelt' } }]);
     expect(game.player.stock.gems).toBe(3);
-    expect(game.player.quests.pinned).toBe('helper');
+    expect(game.player.quests.pinned).toBe('meet');
     expect(game.player.quests.isOpen('forge')).toBe(true);
     game.player.pin('forge');
     expect(home.guide.wantedPiece()).toBe('anvil');
@@ -568,7 +630,7 @@ describe('energy', () => {
   it('lets helpers work on while the player is worn out, and sends them to bed together', () => {
     const { game, home, run } = start((s) => {
       HOUSED(30)(s);
-      s.home.helpers = [newHelper()];
+      s.home.helpers = [newHelper('fern')];
       s.home.pieces.push({ id: 'chest', ...snap('thing', 1, 3, 0) });
       for (const [id, x, z, turn] of house)
         s.home.pieces.push({ id, owner: 0, ...snap(PIECES[id].kind, x + 6, z, turn) });

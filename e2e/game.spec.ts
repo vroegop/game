@@ -156,7 +156,7 @@ test('tells what helpers did in the meantime, and settings stick', async ({ page
     page,
     ({ player, home }) => {
       player.stock = { ...player.stock, hasChest: true };
-      home.helpers = [newHelper()];
+      home.helpers = [newHelper('fern')];
       home.pieces = [{ id: 'chest', ...snap('thing', 1, 1, 0) }];
     },
     60,
@@ -180,7 +180,7 @@ test('shows what a helper does, and lets the player choose what comes first', as
   await start(page, ({ player, home }) => {
     player.stock = { ...player.stock, hasChest: true };
     player.quests = { ...player.quests, counts: { stone: 1 } };
-    home.helpers = [newHelper()];
+    home.helpers = [newHelper('fern')];
     home.pieces = [{ id: 'chest', ...snap('thing', 1, 1, 0) }];
   });
   await page.getByRole('button', { name: 'Helpers' }).tap();
@@ -190,6 +190,25 @@ test('shows what a helper does, and lets the player choose what comes first', as
   await fern.getByRole('button', { name: 'Stone, number 2' }).tap();
   await expect(fern.getByRole('button', { name: 'Stone, number 1' })).toBeVisible();
   await expect(fern.getByRole('status')).toHaveText('Looks for loose stones by the water');
+});
+
+test('finds Fern by the smoke, and promises them a home', async ({ page }) => {
+  await start(page, ({ player }) => {
+    player.quests.done = ['flint', 'tree', 'pick', 'stone', 'chest', 'room', 'bed', 'sleep'];
+    player.quests.pinned = 'meet';
+  });
+  await expect(page.getByRole('button', { name: /^Current quest: Find out whose smoke/ })).toBeVisible();
+  await ask(page, (g) => {
+    const { x, z } = g.home.strangers.list[0]!.body.position;
+    g.home.hero.place({ x: x + 2, z });
+  });
+  await page.getByRole('button', { name: 'Say hello' }).tap({ force: true });
+  const talk = page.getByRole('dialog', { name: 'Fern' });
+  await talk.getByRole('button', { name: 'I will build you a home' }).tap();
+  await expect(talk).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Talk to Fern' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Current quest: Build a home for Fern/ })).toBeVisible();
+  expect(await ask(page, (g) => g.save().home.promised)).toEqual(['fern']);
 });
 
 test('goes on at sea where the player left, and finds the whole world on one map', async ({ page }) => {

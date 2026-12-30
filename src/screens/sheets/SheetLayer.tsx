@@ -9,6 +9,7 @@ import { MapSheet } from './MapSheet';
 import { MenuSheet } from './MenuSheet';
 import { QuestSheet } from './QuestSheet';
 import { RestSheet } from './RestSheet';
+import { TalkSheet } from './TalkSheet';
 
 export interface SheetProps {
   leaving: boolean;
@@ -22,6 +23,7 @@ const sheets: Record<SheetId, ComponentType<SheetProps>> = {
   kitchen: KitchenSheet,
   helpers: HelpersSheet,
   rest: RestSheet,
+  talk: TalkSheet,
   away: AwaySheet,
 };
 
