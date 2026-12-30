@@ -20,6 +20,8 @@ interface RepairInfo {
   steps: readonly RepairStep[];
   /** What the player reads when it works again. */
   title: string;
+  /** The reward in a few words, that also fit in "Repair it for a stronger boat". Signs, quests and the map show it. */
+  gives: string;
   /** What it does for the player from then on. */
   gift: string;
 }
@@ -33,7 +35,8 @@ export const REPAIRS = {
       { label: 'Light the lamp', move: 'use', blows: 1 },
     ],
     title: 'The light burns again',
-    gift: 'Its beam clears a large part of your map',
+    gives: 'A clearer map and longer days',
+    gift: 'It clears a large part of your map, and its light makes every day 20 seconds longer',
   },
   mill: {
     steps: [
@@ -43,6 +46,7 @@ export const REPAIRS = {
       { label: 'Release the brake', move: 'use', blows: 1 },
     ],
     title: 'The mill turns again',
+    gives: 'One more meal every day',
     gift: 'Fresh flour gives you one more meal a day',
   },
   oak: {
@@ -53,6 +57,7 @@ export const REPAIRS = {
       { label: 'Water the roots', move: 'use', blows: 1 },
     ],
     title: 'The Great Oak is green again',
+    gives: 'Planted trees that grow twice as fast',
     gift: 'Trees that you plant now grow twice as fast',
   },
   mine: {
@@ -63,7 +68,8 @@ export const REPAIRS = {
       { label: 'Light the lanterns', move: 'use', blows: 1 },
     ],
     title: 'The mine is open again',
-    gift: 'Every morning it sends you copper and iron ore',
+    gives: 'Copper and iron ore every morning',
+    gift: 'Here is the first ore. It sends you more every morning',
   },
   wreck: {
     steps: [
@@ -73,6 +79,7 @@ export const REPAIRS = {
       { label: 'Hoist the sails', move: 'use', blows: 1 },
     ],
     title: 'The ship stands proud again',
+    gives: 'A stronger boat',
     gift: 'You learned how strong ships are built: storms damage your boat half as often',
   },
 } as const satisfies Record<LandmarkId, RepairInfo>;
@@ -82,11 +89,13 @@ export const repairInfo = (id: LandmarkId): RepairInfo => REPAIRS[id];
 export const GIFTS = {
   /** The lighthouse shows the map this many paces around it. */
   light: 85,
+  /** Seconds that every day is longer with its light. */
+  longerDay: 20,
   /** Meals a day from the mill. */
   meals: 1,
   /** How fast planted trees grow with the oak. */
   growth: 2,
-  /** Ore from the mine, every morning. */
+  /** Ore from the mine, when it opens and every morning. */
   ore: { ore: 4, iron: 3 } as Goods,
   /** How likely storms damage a boat with what the ship taught, compared to before. */
   hull: 0.5,
