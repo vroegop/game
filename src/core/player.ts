@@ -1,8 +1,8 @@
-import { XP, type Gear, type GoalId, type SkillId } from './data';
+import { XP, type Gear, type DeedId, type QuestId, type SkillId } from './data';
 import type { Emitter } from './events';
 import type { GameEvents } from './gameEvents';
 import { Energy, newEnergy, type EnergyState } from './rules/energy';
-import { Goals, type GoalState } from './rules/goals';
+import { newQuests, Quests, type Quest, type QuestState } from './rules/quests';
 import { levelOf, levelsGained, maxHearts, noXp, strikePower, workSpeed, type Xp } from './rules/skills';
 import { Stock, type StockState } from './rules/stock';
 import type { Timers } from './sim/timers';
@@ -11,18 +11,15 @@ export interface PlayerState {
   stock: StockState;
   gear: Gear;
   xp: Xp;
-  /** Highest wave beaten in the Wildlands. */
-  best: number;
   energy: EnergyState;
-  goals: GoalState;
+  quests: QuestState;
 }
 export const newPlayer = (): PlayerState => ({
   stock: { pack: {}, chest: {}, hasChest: false, upgrades: {}, seeds: 0, gems: 0 },
   gear: { axe: 0, pick: 0, sword: 0, armor: 0 },
   xp: noXp(),
-  best: 0,
   energy: newEnergy(),
-  goals: { index: 0, count: 0, early: {} },
+  quests: newQuests(),
 });
 
 /** What the player has and knows. The same at home and in the Wildlands. */
@@ -30,11 +27,11 @@ export class Player {
   readonly stock: Stock;
   readonly gear: Gear;
   readonly xp: Xp;
-  readonly goals: Goals;
+  readonly quests: Quests;
   readonly energy: Energy;
   private readonly events: Emitter<GameEvents>;
   private readonly timers: Timers;
-  private goalClosing = false;
+  private readonly closing = new Set<QuestId>();
 
   constructor(state: PlayerState, events: Emitter<GameEvents>, timers: Timers) {
     this.events = events;
@@ -42,11 +39,11 @@ export class Player {
     this.stock = new Stock(state.stock);
     this.gear = { ...state.gear };
     this.xp = { ...state.xp };
-    this.goals = new Goals(state.goals, state.best);
+    this.quests = new Quests(state.quests);
     this.energy = new Energy(state.energy);
     this.stock.onChange = () => events.emit('changed', undefined);
-    // A goal that was finished in the last moment before closing the game.
-    this.checkGoal();
+    // A quest that was finished in the last moment before closing the game.
+    this.checkQuests();
   }
 
   save(): PlayerState {
@@ -54,9 +51,8 @@ export class Player {
       stock: this.stock.save(),
       gear: { ...this.gear },
       xp: { ...this.xp },
-      best: this.goals.best,
       energy: this.energy.save(),
-      goals: this.goals.save(),
+      quests: this.quests.save(),
     };
   }
 
@@ -85,12 +81,18 @@ export class Player {
     this.events.emit('changed', undefined);
   }
 
-  /** Something happened that a goal may be about. */
-  reach(goal: GoalId, n = 1): void {
-    if (this.goals.hit(goal, n)) {
-      this.events.emit('goalCounted', undefined);
-      this.checkGoal();
-    }
+  /** The player did something that a quest may be about. */
+  reach(deed: DeedId, n = 1): void {
+    const before = this.quests.current.count;
+    this.quests.hit(deed, n);
+    if (this.quests.current.count > before) this.events.emit('questCounted', undefined);
+    this.checkQuests();
+    this.events.emit('changed', undefined);
+  }
+  pin(id: QuestId): void {
+    if (this.closing.has(this.quests.pinned)) return;
+    this.quests.pin(id);
+    this.events.emit('questNext', undefined);
     this.events.emit('changed', undefined);
   }
 
@@ -100,17 +102,25 @@ export class Player {
     for (const bar of bars) if (bar === 'bar') this.reach('bar');
   }
 
-  /** The player sees the full ring for a moment before the next goal comes up. */
-  private checkGoal(): void {
-    if (this.goalClosing || !this.goals.done) return;
-    this.goalClosing = true;
-    this.timers.after(0.15, () => this.events.emit('goalDone', undefined));
-    this.timers.after(1.5, () => {
-      this.goalClosing = false;
-      this.goals.next();
-      this.events.emit('goalNext', undefined);
-      this.events.emit('changed', undefined);
-      this.checkGoal();
-    });
+  private checkQuests(): void {
+    for (const id of this.quests.ready) {
+      if (this.closing.has(id)) continue;
+      this.closing.add(id);
+      const quest = this.quests.quest(id);
+      const pinned = id === this.quests.pinned;
+      this.timers.after(0.15, () => this.events.emit('questDone', { quest, pinned }));
+      // The player sees the full ring for a moment before the next quest comes up.
+      this.timers.after(pinned ? 1.5 : 0.2, () => this.finish(quest));
+    }
+  }
+  private finish({ id, gems }: Quest): void {
+    this.closing.delete(id);
+    this.quests.finish(id);
+    this.stock.gems += gems;
+    this.events.emit('questNext', undefined);
+    if (id === 'sleep') this.events.emit('questsOpened', undefined);
+    this.events.emit('changed', undefined);
+    // The next one may have been done already.
+    this.checkQuests();
   }
 }

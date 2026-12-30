@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Goals } from '../rules/goals';
+import { Quests } from '../rules/quests';
 import { Stock } from '../rules/stock';
 import { defaultSave, migrations, parseSave, SAVE_VERSION } from './schema';
 import { SaveStore, type KeyValueStorage, type SaveOptions } from './store';
@@ -144,33 +144,42 @@ describe('game save', () => {
 
   it('takes the sticks out of version 3, and keeps what the player reached', () => {
     const { player, home, settings } = defaultSave();
-    const old = (index: number, gear: object, chest = false) => ({
+    const old = (index: number, gear: object, more: object = {}) => ({
       settings,
       home: { ...home, felled: [3], loose: [{ what: 'stick', x: 1, z: 1 }] },
       player: {
         ...player,
+        best: 0,
         gear: { ...player.gear, ...gear },
-        stock: { ...player.stock, pack: { stick: 1, wood: 3 }, hasChest: chest },
+        stock: { ...player.stock, pack: { stick: 1, wood: 3 }, hasChest: false },
         goals: { index, count: 0, early: {} },
+        ...more,
       },
     });
-    const latest = (data: unknown) => parseSave(migrations[5]!(migrations[4]!(migrations[3]!(data))));
-    const goalOf = (data: unknown) => new Goals(latest(data).player.goals);
+    const latest = (data: unknown) => {
+      for (let version = 3; version < SAVE_VERSION; version++) data = migrations[version]!(data);
+      return parseSave(data);
+    };
+    const questsOf = (data: unknown) => new Quests(latest(data).player.quests);
     const fresh = latest(old(0, {}));
     expect(fresh.player.stock.pack).toEqual({ wood: 3 });
     expect(fresh.home).toMatchObject({ felled: [], loose: [] });
-    expect(goalOf(old(0, {})).current.id).toBe('flint');
-    expect(goalOf(old(2, { axe: 1 })).current.id).toBe('pick');
-    // Halfway: the house comes first now, and everything after it was done before.
-    const goals = goalOf(old(9, { axe: 1, pick: 1 }, true));
-    expect(goals.current.id).toBe('room');
-    // Gate, wave 2, helper, furnace and anvil.
-    const done = [8, 9, 10, 11, 13].map((before) => {
-      goals.index = before - 1;
-      goals.next();
-      return goals.done;
-    });
-    expect(done).toEqual([true, false, false, true, false]);
-    expect(goalOf(old(14, { axe: 2, pick: 2 }, true)).current.id).toBe('wave');
+    expect(questsOf(old(0, {})).pinned).toBe('flint');
+    expect(questsOf(old(2, { axe: 1 })).pinned).toBe('pick');
+
+    // Halfway: the house comes first now. The gate, a wave and the furnace count when their turn comes.
+    const halfway = questsOf(
+      old(9, { axe: 1, pick: 1 }, { best: 2, stock: { ...player.stock, hasChest: true } }),
+    );
+    expect(halfway.pinned).toBe('room');
+    expect(halfway.best).toBe(2);
+    for (const id of ['room', 'bed', 'sleep'] as const) halfway.finish(id);
+    expect(halfway.ready).toEqual(['gate', 'smelt']);
+    halfway.finish('gate');
+    expect(halfway.ready).toContain('wave2');
+
+    const far = questsOf(old(14, { axe: 2, pick: 2 }, { best: 4 }));
+    expect(far.isDone('forge')).toBe(true);
+    expect(far.open).toEqual(expect.arrayContaining(['helper2', 'furnish', 'iron', 'wave5']));
   });
 });

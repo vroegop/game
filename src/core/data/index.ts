@@ -3,7 +3,7 @@ export * from './building';
 export * from './crafting';
 export * from './energy';
 export * from './gathering';
-export * from './goals';
+export * from './quests';
 export * from './goods';
 export * from './helpers';
 export * from './skills';

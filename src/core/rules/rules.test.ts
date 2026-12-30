@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { BOOST_IDS, GOALS } from '../data';
+import { BOOST_IDS } from '../data';
 import { Rng } from '../rng';
 import { feedFurnace, furnaceTime, gemsFor, newFurnace, runFurnace } from './furnace';
-import { Goals } from './goals';
 import { helpersRest } from './helpers';
 import { levelOf, maxHearts, strikePower } from './skills';
 import { Stock } from './stock';
@@ -72,27 +71,6 @@ describe('skills', () => {
     expect(maxHearts(0, 3)).toBe(7);
     expect(maxHearts(1e6, 3)).toBe(11);
     expect(strikePower(0, 3)).toBeGreaterThan(strikePower(0, 2));
-  });
-});
-
-describe('Goals', () => {
-  it('counts what was done before its turn', () => {
-    const goals = new Goals();
-    goals.hit('chest');
-    for (const id of ['flint', 'tree', 'pick', 'stone'] as const) {
-      expect(goals.done).toBe(false);
-      expect(goals.hit(id)).toBe(true);
-      goals.next();
-    }
-    expect(goals.current.id).toBe('chest');
-    expect(goals.done).toBe(true);
-    expect([goals.reached('stone'), goals.reached('gate')]).toEqual([true, false]);
-  });
-  it('counts waves by the highest one, and never runs out of goals', () => {
-    const goals = new Goals({ index: GOALS.length }, 12);
-    expect(goals.current).toMatchObject({ id: 'wave', of: 13 });
-    goals.hit('wave', 13);
-    expect(goals.current.of).toBe(14);
   });
 });
 

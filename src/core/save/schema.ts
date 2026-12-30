@@ -1,13 +1,23 @@
 import * as z from 'zod/mini';
-import { GOOD_IDS, PIECE_IDS, SKILL_IDS, type GoodId, type Goods, type Tier } from '../data';
+import {
+  GOOD_IDS,
+  PIECE_IDS,
+  QUEST_IDS,
+  SKILL_IDS,
+  type GoodId,
+  type Goods,
+  type QuestId,
+  type Tier,
+} from '../data';
 import { newGame, type GameState } from '../game';
+import type { QuestState } from '../rules/quests';
 import type { Migrations } from './store';
 
 /**
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -15,6 +25,7 @@ const place = z.number().check(z.gte(-200), z.lte(200));
 const tier = z.int().check(z.gte(0), z.lte(3)) as unknown as z.ZodMiniType<Tier>;
 const good = z.enum(GOOD_IDS as [GoodId, ...GoodId[]]);
 const goods = z.partialRecord(good, count) as z.ZodMiniType<Goods>;
+const quest = z.enum(QUEST_IDS as [QuestId, ...QuestId[]]);
 const treeKind = z.enum(['pine', 'pineTall', 'round', 'block', 'cone']);
 
 const settings = z.object({
@@ -35,9 +46,12 @@ const player = z.object({
   }),
   gear: z.object({ axe: tier, pick: tier, sword: tier, armor: tier }),
   xp: z.record(z.enum(SKILL_IDS), amount),
-  best: count,
   energy: z.object({ left: amount, nights: count }),
-  goals: z.object({ index: count, count, early: z.record(z.string(), count) }),
+  quests: z.object({
+    counts: z.record(z.string(), count) as unknown as z.ZodMiniType<QuestState['counts']>,
+    done: z.array(quest),
+    pinned: quest,
+  }),
 });
 
 const home = z.object({
@@ -101,6 +115,10 @@ export const migrations: Migrations = {
   }),
   5: forGames((save) => {
     firstMorning(save as unknown as SaveV5);
+    return save;
+  }),
+  6: forGames((save) => {
+    goalsToQuests(save as unknown as SaveV6);
     return save;
   }),
 };
@@ -197,4 +215,58 @@ function firstMorning({ player, home }: SaveV5): void {
   home.brought = 0;
   // Sleeping is a goal of its own, right after the bed.
   if (player.goals.index >= 7) player.goals.index += 1;
+}
+
+/** Until version 6 there was one list of goals in a fixed order. */
+interface SaveV6 {
+  player: {
+    best?: number;
+    goals?: { index: number; count: number; early: Record<string, number> };
+    quests?: { counts: Record<string, number>; done: string[]; pinned: string };
+  };
+  home: { helpers: number };
+}
+/** The quest, the deed that it counts and how often. The furnace and the anvil are part of other quests now. */
+const GOALS_V6: readonly (readonly [quest: string, deed: string, n: number])[] = [
+  ['flint', 'flint', 1],
+  ['tree', 'tree', 1],
+  ['pick', 'pick', 1],
+  ['stone', 'stone', 1],
+  ['chest', 'chest', 1],
+  ['room', 'room', 1],
+  ['bed', 'bed', 1],
+  ['sleep', 'sleep', 1],
+  ['gate', 'gate', 1],
+  ['wave2', 'wave', 2],
+  ['helper', 'helper', 1],
+  ['', 'furnace', 1],
+  ['smelt', 'bar', 3],
+  ['', 'anvil', 1],
+  ['forge', 'forge', 1],
+  ['', 'plant', 1],
+  ['wave5', 'wave', 5],
+  ['iron', 'iron', 1],
+  ['armor', 'armor', 1],
+  ['wave10', 'wave', 10],
+];
+function goalsToQuests({ player, home }: SaveV6): void {
+  const { goals, best = 0 } = player;
+  const { index, count, early } = goals ?? { index: 0, count: 0, early: {} };
+  delete player.goals;
+  delete player.best;
+  const counts: Record<string, number> = { ...early };
+  const atLeast = (deed: string, n: number) => {
+    if (n) counts[deed] = Math.max(counts[deed] ?? 0, n);
+  };
+  const past = GOALS_V6.slice(0, index);
+  for (const [, deed, n] of past) atLeast(deed, n);
+  const now = GOALS_V6[index];
+  if (now) atLeast(now[1], count);
+  atLeast('wave', best);
+  atLeast('helper', home.helpers);
+  if (counts.plant) atLeast('seed', 1);
+  delete counts.furnace;
+  delete counts.anvil;
+  const done = past.map(([quest]) => quest).filter(Boolean);
+  player.quests = { counts, done, pinned: now?.[0] || 'beyond' };
 }

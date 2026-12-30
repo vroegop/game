@@ -41,7 +41,7 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   gateEntered: ['portal', 'medium'],
   fellAsleep: ['lullaby'],
   morning: ['morning', 'light'],
-  goalDone: ['perfect'],
+  questDone: ['perfect', 'light'],
   levelUp: ['level', 'success'],
   boostTaken: ['level'],
   foeRises: ['crumble'],
@@ -150,6 +150,20 @@ function connectHome(events: Emitter<GameEvents>): void {
   events.on('playerMovedIn', () =>
     proud('bed', 'Your own house', 'A second one, with a bed, brings a helper'),
   );
+  events.on('questDone', ({ quest: { icon, text, gems }, pinned }) => {
+    // In the Wildlands the news of the wave goes first.
+    if (useGame.getState().game.trip)
+      return void window.setTimeout(
+        () => say('Quest done', gems ? `You get ${gems} gems` : text, { picture: icon }),
+        2300,
+      );
+    if (gems) got('gem', 'Gems', gems);
+    if (!pinned) say('Quest done', text, { picture: icon });
+  });
+  events.on('questsOpened', () => {
+    useGame.setState({ questNews: true });
+    cheer('house', 'Now you choose', 'Tap your quest to see all the others');
+  });
   events.on('tired', ({ stage }) => {
     const { home } = useGame.getState().game;
     const where = home.isHoused ? 'Your bed is waiting' : 'Rest by the fire, or build a house with a bed';

@@ -36,7 +36,7 @@ function GatePrice() {
   const { home, player } = useGame((s) => s.game);
   const shown = useLive(() => {
     const near = distance(home.gate, home.hero.position) < 9;
-    return !home.gate.open && (near || player.goals.current.id === 'gate');
+    return !home.gate.open && (near || player.quests.pinned === 'gate');
   });
   const left = Object.fromEntries(entries(home.gate.left).filter(([, n]) => n > 0));
   return (

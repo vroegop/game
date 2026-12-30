@@ -1,0 +1,259 @@
+/** Things the player does that quests count. They count from the start, also when no quest asks for them yet. */
+export type DeedId =
+  | 'flint'
+  | 'tree'
+  | 'pick'
+  | 'stone'
+  | 'chest'
+  | 'room'
+  | 'bed'
+  | 'sleep'
+  | 'gate'
+  | 'bar'
+  | 'forge'
+  | 'iron'
+  | 'armor'
+  | 'seed'
+  | 'plant'
+  | 'upgrade'
+  | 'helper'
+  | 'furnish'
+  | 'wave';
+/** For these the highest number counts, and not the sum. */
+export const BEST_DEEDS: readonly DeedId[] = ['wave', 'helper', 'furnish'];
+
+export const QUEST_GROUPS = {
+  start: 'The first day',
+  home: 'Home',
+  craft: 'Craft',
+  wild: 'Wildlands',
+} as const;
+export type QuestGroup = keyof typeof QUEST_GROUPS;
+
+interface QuestInfo {
+  group: QuestGroup;
+  icon: string;
+  text: string;
+  /** How to do it, for the quest list. */
+  hint: string;
+  deed: DeedId;
+  of?: number;
+  /** Opens after this quest. */
+  after?: string;
+  /** Opens after this deed too. */
+  needs?: DeedId;
+  gems?: number;
+  /** Something else that the player gets out of it. */
+  gives?: string;
+}
+
+/**
+ * The first day is a chain that teaches the game. The first night opens the rest, in any order.
+ * When a quest is done, the first open one of this list is next, unless the player picks another.
+ */
+export const QUESTS = {
+  flint: {
+    group: 'start',
+    icon: 'flint',
+    text: 'Find flint by the river',
+    hint: 'It lies on the bank',
+    deed: 'flint',
+  },
+  tree: {
+    group: 'start',
+    after: 'flint',
+    icon: 'tree',
+    text: 'Fell a tree with the flint',
+    hint: 'Stand beside it and let go',
+    deed: 'tree',
+  },
+  pick: {
+    group: 'start',
+    after: 'tree',
+    icon: 'pick1',
+    text: 'Make a pickaxe',
+    hint: 'One flint and two wood',
+    deed: 'pick',
+  },
+  stone: {
+    group: 'start',
+    after: 'pick',
+    icon: 'stone',
+    text: 'Break a grey rock',
+    hint: 'Stand beside it and let go',
+    deed: 'stone',
+  },
+  chest: {
+    group: 'start',
+    after: 'stone',
+    icon: 'chest',
+    text: 'Build a chest',
+    hint: 'It holds more of everything',
+    deed: 'chest',
+  },
+  room: {
+    group: 'start',
+    after: 'chest',
+    icon: 'house',
+    text: 'Build walls and a doorway',
+    hint: 'All the way round four squares',
+    deed: 'room',
+  },
+  bed: {
+    group: 'start',
+    after: 'room',
+    icon: 'bed',
+    text: 'Put your bed inside',
+    hint: 'This house is yours',
+    deed: 'bed',
+  },
+  sleep: {
+    group: 'start',
+    after: 'bed',
+    icon: 'bed',
+    text: 'Sleep in your bed',
+    hint: 'A new day brings new energy',
+    deed: 'sleep',
+  },
+
+  helper: {
+    group: 'home',
+    after: 'sleep',
+    icon: 'house',
+    text: "Build a helper's house",
+    hint: 'Walls, a doorway and a bed, near trees',
+    deed: 'helper',
+    gives: 'A helper',
+  },
+  gate: {
+    group: 'wild',
+    after: 'sleep',
+    icon: 'gate',
+    text: 'Repair the old gate',
+    hint: 'Bring it wood and stone',
+    deed: 'gate',
+    gives: 'The Wildlands',
+  },
+  wave2: {
+    group: 'wild',
+    after: 'gate',
+    icon: 'sabre',
+    text: 'Beat wave 2 in the Wildlands',
+    hint: 'Step out of the red before a blow falls',
+    deed: 'wave',
+    of: 2,
+    gems: 3,
+  },
+  smelt: {
+    group: 'craft',
+    after: 'sleep',
+    icon: 'bar',
+    text: 'Smelt three copper bars',
+    hint: 'Build a furnace and bring it ore and wood',
+    deed: 'bar',
+    of: 3,
+    gems: 3,
+  },
+  forge: {
+    group: 'craft',
+    after: 'smelt',
+    icon: 'anvil',
+    text: 'Forge something from copper',
+    hint: 'Build an anvil and choose what to make',
+    deed: 'forge',
+    gems: 5,
+  },
+  furnish: {
+    group: 'home',
+    after: 'sleep',
+    icon: 'table',
+    text: 'Furnish your house',
+    hint: 'Three kinds: lantern, table, barrel, banner',
+    deed: 'furnish',
+    of: 3,
+    gems: 5,
+    gives: 'Longer days',
+  },
+  upgrade: {
+    group: 'home',
+    after: 'sleep',
+    icon: 'chest',
+    text: 'Make more room in the chest',
+    hint: 'Give up a full stock and a few gems',
+    deed: 'upgrade',
+    gems: 3,
+  },
+  plant: {
+    group: 'home',
+    after: 'sleep',
+    needs: 'seed',
+    icon: 'seed',
+    text: 'Plant five trees',
+    hint: 'Felled trees sometimes drop a seed',
+    deed: 'plant',
+    of: 5,
+    gems: 5,
+  },
+  helper2: {
+    group: 'home',
+    after: 'helper',
+    icon: 'house',
+    text: 'Build a house for a second helper',
+    hint: 'Walls, a doorway and a bed, near trees',
+    deed: 'helper',
+    of: 2,
+    gives: 'A helper',
+  },
+  iron: {
+    group: 'craft',
+    after: 'forge',
+    icon: 'iron',
+    text: 'Mine iron',
+    hint: 'It takes a copper pickaxe',
+    deed: 'iron',
+    gems: 5,
+  },
+  wave5: {
+    group: 'wild',
+    after: 'wave2',
+    icon: 'gem',
+    text: 'Beat the bone captain at wave 5',
+    hint: 'A copper sword and more combat levels help',
+    deed: 'wave',
+    of: 5,
+    gems: 5,
+  },
+  armor: {
+    group: 'craft',
+    after: 'iron',
+    icon: 'armor3',
+    text: 'Forge iron armour',
+    hint: 'Two more hearts in the Wildlands',
+    deed: 'armor',
+    gems: 10,
+  },
+  wave10: {
+    group: 'wild',
+    after: 'wave5',
+    icon: 'sword2',
+    text: 'Beat wave 10',
+    hint: 'Iron makes all the difference',
+    deed: 'wave',
+    of: 10,
+    gems: 10,
+  },
+  /** Never ends: there is always one more wave to beat. */
+  beyond: {
+    group: 'wild',
+    after: 'wave10',
+    icon: 'sword3',
+    text: 'Beat your own record',
+    hint: 'How far can you get?',
+    deed: 'wave',
+  },
+} as const satisfies Record<string, QuestInfo>;
+
+export type QuestId = keyof typeof QUESTS;
+export type QuestIcon = (typeof QUESTS)[QuestId]['icon'];
+export const QUEST_IDS = Object.keys(QUESTS) as QuestId[];
+export const questInfo = (id: QuestId): QuestInfo & { icon: QuestIcon; after?: QuestId } => QUESTS[id];

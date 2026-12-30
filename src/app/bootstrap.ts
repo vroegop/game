@@ -70,7 +70,7 @@ function saveNow(): void {
 /** Saves every few seconds, and at once after something the player would hate to lose. */
 function connectSaving(game: Game): void {
   window.setInterval(saveNow, AUTOSAVE_MS);
-  for (const type of ['goalNext', 'forged', 'gateEntered', 'tripEnded'] as const)
+  for (const type of ['questNext', 'forged', 'gateEntered', 'tripEnded'] as const)
     game.events.on(type, saveNow);
 }
 export async function startOver(): Promise<void> {

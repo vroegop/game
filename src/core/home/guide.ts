@@ -28,26 +28,31 @@ export type Landmark =
 
 const isRock = (good: GoodId): good is RockKind => good in ROCKS;
 
-/** Works out where to go next for the current goal. */
+/** Works out where to go next for the pinned quest. */
 export class Guide {
   private readonly home: HomeSim;
   constructor(home: HomeSim) {
     this.home = home;
   }
 
-  /** The piece that the current goal asks for, to put first in the build menu. */
+  /** The piece that the pinned quest asks for, to put first in the build menu. */
   wantedPiece(): PieceId | null {
-    const { goals } = this.home.player;
-    switch (goals.current.id) {
+    const { pieces, player } = this.home;
+    const missing = (id: PieceId) => (pieces.list.some((p) => p.id === id) ? null : id);
+    switch (player.quests.pinned) {
       case 'chest':
-      case 'furnace':
-      case 'anvil':
-        return goals.current.id;
+        return 'chest';
+      case 'smelt':
+        return missing('furnace');
+      case 'forge':
+        return missing('anvil');
+      case 'furnish':
+        return this.wantedFurniture();
       case 'room':
-        return this.wantedForHouse();
       case 'bed':
         return 'bed';
       case 'helper':
+      case 'helper2':
         return this.wantedForHouse();
       case 'plant':
         return 'seed';
@@ -66,10 +71,20 @@ export class Guide {
     return count('wall') >= 7 * lived + 5 && count('door') <= lived ? 'door' : 'wall';
   }
 
+  /** Furniture that the player's house does not have yet, the cheapest first. */
+  private wantedFurniture(): PieceId | null {
+    const has = this.home.night.furniture;
+    return (['table', 'barrel', 'light', 'banner'] as const).find((id) => !has.includes(id)) ?? null;
+  }
+  /** What a piece still needs. When it can be built, the player's own house is the place to be. */
+  private toBuild(id: PieceId | null): Landmark | null {
+    return id && this.sourceOf(PIECES[id].cost);
+  }
+
   landmark(): Landmark | null {
     const { player, gate } = this.home;
     const { stock, gear } = player;
-    switch (player.goals.current.id) {
+    switch (player.quests.pinned) {
       case 'flint':
         return this.lying('flint');
       case 'pick':
@@ -82,16 +97,20 @@ export class Guide {
         return this.rock('stone');
       case 'gate':
         return this.sourceOf(gate.left) ?? { type: 'gate', gate };
-      case 'wave':
+      case 'wave2':
+      case 'wave5':
+      case 'wave10':
+      case 'beyond':
         return { type: 'gate', gate };
-      case 'furnace':
-        return this.sourceOf(PIECES.furnace.cost);
-      case 'bar':
-        return this.smelting('bar');
-      case 'anvil':
-        return this.sourceOf(PIECES.anvil.cost);
+      case 'smelt':
+        return this.piece('furnace') ? this.smelting('bar') : this.toBuild('furnace');
       case 'forge':
+        if (!this.piece('anvil')) return this.toBuild('anvil');
         return this.sourceOf(FORGE.axe.cost[2]) ?? this.piece('anvil');
+      case 'furnish':
+        return this.toBuild(this.wantedFurniture());
+      case 'upgrade':
+        return this.piece('chest');
       case 'room':
         return this.sourceOf(PIECES.wall.cost);
       case 'bed':
@@ -101,6 +120,7 @@ export class Guide {
         return bed ? { type: 'piece', piece: bed } : null;
       }
       case 'helper':
+      case 'helper2':
         return this.sourceOf(PIECES[this.wantedForHouse()].cost);
       case 'plant':
         return stock.seeds ? null : (this.lying('seed') ?? this.tree());

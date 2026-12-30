@@ -5,7 +5,7 @@ import { levelOf } from '../../core/rules/skills';
 import { Picture } from '../../ui/Picture';
 
 export function Skills() {
-  const { xp, goals } = useLive((g) => g.player);
+  const { xp, quests } = useLive((g) => g.player);
   return (
     <>
       {SKILL_IDS.map((id) => {
@@ -23,7 +23,7 @@ export function Skills() {
           </div>
         );
       })}
-      {goals.best > 0 && <p className="note">Best trip to the Wildlands: wave {goals.best}</p>}
+      {quests.best > 0 && <p className="note">Best trip to the Wildlands: wave {quests.best}</p>}
     </>
   );
 }

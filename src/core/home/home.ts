@@ -592,8 +592,10 @@ export class HomeSim {
   }
   private take({ what }: Loose): boolean {
     const { stock, toolsToMake } = this.player;
-    if (what === 'seed') stock.addSeed();
-    else if (what === 'flint' && stock.count(what) >= toolsToMake) return false;
+    if (what === 'seed') {
+      stock.addSeed();
+      this.player.reach('seed');
+    } else if (what === 'flint' && stock.count(what) >= toolsToMake) return false;
     else if (!stock.pick(what)) {
       this.refuse(what);
       return false;
@@ -637,7 +639,7 @@ export class HomeSim {
     this.cooldown.seed = SEED_FALL.every;
     const { trees } = this.plants;
     const lying = this.loose.filter((l) => l.what === 'seed').length;
-    if (!trees.length || !this.player.goals.reached('pick') || lying >= SEED_FALL.most) return;
+    if (!trees.length || !this.player.quests.reached('pick') || lying >= SEED_FALL.most) return;
     const tree = this.rng.pick(trees);
     const angle = this.rng.range(0, Math.PI * 2);
     const at = { x: tree.x + Math.cos(angle) * 1.5, z: tree.z + Math.sin(angle) * 1.5 };
@@ -680,7 +682,7 @@ export class HomeSim {
     const { gate, player } = this;
     this.cooldown.gate -= dt;
     if (gate.open || !this.playing || this.cooldown.gate > 0) return;
-    if (!player.gear.axe || !player.goals.reached('room') || distance(gate, this.hero.position) >= 3.6)
+    if (!player.gear.axe || !player.quests.reached('room') || distance(gate, this.hero.position) >= 3.6)
       return;
     const next = entries(gate.left).find(([good, n]) => n > 0 && player.stock.count(good) > 0);
     if (!next) return;
@@ -771,7 +773,7 @@ export class HomeSim {
     const closed = this.pieces.add(piece);
     events.emit('built', { piece });
     player.gain('building', XP.build);
-    if (id === 'chest' || id === 'furnace' || id === 'anvil') player.reach(id);
+    if (id === 'chest') player.reach('chest');
     this.roomsClosed(closed);
     return true;
   }
@@ -833,6 +835,7 @@ export class HomeSim {
       events.emit('playerMovedIn', undefined);
     }
     this.housed = isHoused;
+    player.reach('furnish', this.night.furnishings);
     for (const bed of pieces.homes) {
       if (bed.owner !== undefined || helpers.length >= HELPER_NAMES.length) continue;
       const helper = new Helper(this, helpers.length);
@@ -840,7 +843,7 @@ export class HomeSim {
       helper.body.place(this.freeSpot(bed));
       helper.greet(this.hero.position);
       helpers.push(helper);
-      player.reach('helper');
+      player.reach('helper', helpers.length);
       this.timers.after(0.5, () => events.emit('helperMovedIn', { helper }));
     }
   }
@@ -999,6 +1002,7 @@ export class HomeSim {
     if (!stock.upgrade(good)) return false;
     this.events.emit('storageGrown', { good, limit: stock.limit(good) });
     this.player.gain('building', XP.storage);
+    this.player.reach('upgrade');
     return true;
   }
   private offerAtPlant(plant: Plant): Offer | null {
