@@ -22,6 +22,12 @@ The workflow builds the release, starts it on an emulator, and only then signs i
 run, because Google refuses a code it has seen before. For another upload, start a new run instead of repeating an old
 one. The pictures and the log of the emulator are in the run as `emulator`.
 
+## Store page
+
+`npm run store:pictures` plays the game and puts the icon, the banner and the phone pictures in `.store/`, in the sizes
+that Google asks for. Run it again after a change that players see. One name draws one picture again, such as
+`npm run store:pictures -- fishing`.
+
 ## Privacy
 
 `public/privacy.html` is the policy that Google Play links to. The game sends nothing anywhere. Whoever adds crash

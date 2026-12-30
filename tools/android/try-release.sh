@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Starts a release APK on the running emulator, plays for a moment, and fails when it crashes.
+# Starts a release APK on the running emulator, plays for a moment, closes it and checks that the game goes on.
 # Used by .github/workflows/android-release.yml. The pictures and the log end up in emulator/.
 set -euo pipefail
 unsigned=$1
@@ -19,26 +19,56 @@ running() { adb shell pidof "$app" >/dev/null; }
 adb install "$work/app.apk"
 adb logcat -c
 adb shell am start -W -n "$app/$app.MainActivity"
-sleep 45
+
+# Waits for a button and prints its middle. The interface is web content, which Android describes for screen readers.
+button() {
+  local at
+  for _ in $(seq 24); do
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb exec-out cat /sdcard/ui.xml >emulator/ui.xml 2>/dev/null || true
+    at=$(python3 - "$1" <<'PY'
+import re, sys
+import xml.etree.ElementTree as tree
+try:
+    nodes = tree.parse('emulator/ui.xml').iter('node')
+except (OSError, tree.ParseError):
+    sys.exit()
+for node in nodes:
+    if sys.argv[1] in (node.get('text'), node.get('content-desc')) and node.get('class') == 'android.widget.Button':
+        left, top, right, bottom = map(int, re.findall(r'\d+', node.get('bounds')))
+        print((left + right) // 2, (top + bottom) // 2)
+        break
+PY
+    )
+    [ -n "$at" ] && { echo "$at"; return; }
+    sleep 4
+  done
+  picture missing
+  adb logcat -d >emulator/log.txt
+  echo "::error::No button '$1' on the screen" >&2
+  return 1
+}
+
+play=$(button Play)
 picture 1-title
-# "Play" is in the lower middle on every phone.
+adb shell input tap $play
+sleep 15
+picture 2-first-moment
 size=$(adb shell wm size | sed -n 's/.*: //p' | tail -1 | tr -d '\r')
 width=${size%x*}
 height=${size#*x}
-adb shell input tap $((width / 2)) $((height * 82 / 100))
-sleep 20
-picture 2-first-moment
 adb shell input swipe $((width / 2)) $((height * 60 / 100)) $((width / 2)) $((height * 75 / 100)) 2500
 sleep 3
 picture 3-after-walking
 
-# Away and back, which also saves through the Preferences plugin.
+# Away and back. "Continue" only shows when the game was saved, so the plugins work in the shrunk build too.
 adb shell input keyevent KEYCODE_HOME
 sleep 3
 adb shell am force-stop "$app"
 adb shell am start -W -n "$app/$app.MainActivity"
-sleep 30
+button Continue >/dev/null
 picture 4-opened-again
+echo "::notice::The release build starts, saves and continues"
 
 adb logcat -d >emulator/log.txt
 running || { echo "::error::The app is not running any more"; exit 1; }

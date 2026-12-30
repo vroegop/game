@@ -30,3 +30,4 @@ android/app/src/main/assets/public/
 *.keystore
 *.jks
 *.p12
+.store/
