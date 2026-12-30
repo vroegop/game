@@ -1,0 +1,201 @@
+import { ConeGeometry, Group } from 'three';
+import type { PieceRole, StyleId } from '../../core/data';
+import { bake, type Part } from '../engine/geometry';
+import { palette } from '../palette';
+import { block, shapes } from './block';
+import { WALL_HEIGHT } from './timber';
+
+/** Styles of a house that are not made of logs. */
+export type MadeStyle = Exclude<StyleId, 'timber'>;
+
+const HALF_DOOR = 0.64;
+/** Floors are as thick as the wooden one of KayKit, because furniture stands on both. */
+const FLOOR = 0.13;
+const spike = new ConeGeometry(1, 1, 5);
+
+/** Rows of blocks between two points along the wall. The joints of every other row lie elsewhere. */
+function rows(g: Group, from: number, to: number, count: number, depth: number, colors: readonly string[]) {
+  const height = WALL_HEIGHT / count;
+  const width = to - from;
+  for (let row = 0; row < count; row++) {
+    const cuts = width < 1 ? [0, 1] : row % 2 ? [0, 0.2, 0.56, 0.84, 1] : [0, 0.36, 0.7, 1];
+    for (let i = 1; i < cuts.length; i++) {
+      const [a, b] = [from + width * cuts[i - 1]!, from + width * cuts[i]!];
+      const n = row * 2 + i;
+      block(g, shapes.box, {
+        color: colors[n % colors.length]!,
+        at: [(a + b) / 2, height * (row + 0.5), 0],
+        size: [b - a - 0.03, height - 0.03, depth + (n % 3) * 0.035],
+      });
+    }
+  }
+  // Fills the joints.
+  block(g, shapes.box, {
+    color: colors[0]!,
+    at: [(from + to) / 2, WALL_HEIGHT / 2, 0],
+    size: [width, WALL_HEIGHT - 0.02, depth - 0.05],
+  });
+}
+/** What stands at both ends of a wall, so that corners are closed. */
+function pillars(g: Group, color: string, width: number, height: number, at = 1): void {
+  for (const x of [-at, at])
+    block(g, shapes.box, { color, at: [x, height / 2, 0], size: [width, height, width] });
+}
+const lintel = (g: Group, color: string, length: number, y: number, height: number, depth: number) =>
+  block(g, shapes.box, { color, at: [0, y, 0], size: [length, height, depth] });
+/** Slabs on a base that shows in the joints. */
+function slabs(g: Group, base: string, colors: readonly string[], columns: number, lines: number): void {
+  block(g, shapes.box, { color: base, at: [0, FLOOR * 0.4, 0], size: [2, FLOOR * 0.8, 2] });
+  const [w, d] = [2 / columns, 2 / lines];
+  for (let i = 0; i < columns * lines; i++) {
+    const [column, line] = [i % columns, Math.floor(i / columns)];
+    block(g, shapes.box, {
+      color: colors[(column + line) % colors.length]!,
+      at: [-1 + w * (column + 0.5), FLOOR / 2, -1 + d * (line + 0.5)],
+      size: [w - 0.05, FLOOR, d - 0.05],
+    });
+  }
+}
+
+const { stone, blossom, golden, ice } = palette.styles;
+const LOOKS: Record<MadeStyle, Record<PieceRole, (g: Group) => void>> = {
+  stone: {
+    wall(g) {
+      rows(g, -1, 1, 5, 0.34, stone.wall);
+      pillars(g, stone.trim, 0.42, WALL_HEIGHT + 0.1);
+    },
+    door(g) {
+      for (const side of [-1, 1])
+        rows(g, side < 0 ? -1 : HALF_DOOR, side < 0 ? -HALF_DOOR : 1, 5, 0.36, stone.wall);
+      pillars(g, stone.trim, 0.42, WALL_HEIGHT + 0.1);
+      lintel(g, stone.trim, 1.7, WALL_HEIGHT - 0.1, 0.32, 0.48);
+      block(g, shapes.box, {
+        color: stone.wall[2],
+        at: [0, WALL_HEIGHT - 0.08, 0],
+        size: [0.34, 0.42, 0.56],
+      });
+    },
+    floor: (g) => slabs(g, stone.trim, stone.wall, 2, 2),
+  },
+  blossom: {
+    wall(g) {
+      for (let i = 0; i < 3; i++)
+        block(g, shapes.box, {
+          color: blossom.plank[i % 2]!,
+          at: [0, 0.16 + i * 0.29, 0],
+          size: [2, 0.27, 0.26],
+        });
+      block(g, shapes.box, { color: blossom.wall, at: [0, 1.4, 0], size: [2, 1.1, 0.16] });
+      for (const x of [-0.34, 0.34])
+        block(g, shapes.box, { color: blossom.trim, at: [x, 1.4, 0], size: [0.09, 1.1, 0.22] });
+      block(g, shapes.box, { color: blossom.trim, at: [0, 1.42, 0], size: [2, 0.09, 0.22] });
+      for (const y of [0.92, WALL_HEIGHT - 0.06]) lintel(g, blossom.trim, 2, y, 0.13, 0.3);
+      pillars(g, blossom.trim, 0.24, WALL_HEIGHT + 0.12);
+      petals(g, 1);
+    },
+    door(g) {
+      pillars(g, blossom.trim, 0.24, WALL_HEIGHT + 0.12);
+      for (const x of [-0.7, 0.7])
+        block(g, shapes.box, {
+          color: blossom.plank[0],
+          at: [x, WALL_HEIGHT / 2, 0],
+          size: [0.2, WALL_HEIGHT, 0.26],
+        });
+      lintel(g, blossom.trim, 1.9, WALL_HEIGHT - 0.34, 0.12, 0.2);
+      lintel(g, blossom.plank[0], 2.2, WALL_HEIGHT - 0.04, 0.18, 0.36);
+      petals(g, 0.7);
+    },
+    floor: (g) => slabs(g, blossom.trim, blossom.plank, 1, 5),
+  },
+  golden: {
+    wall(g) {
+      rows(g, -1, 1, 4, 0.32, golden.wall);
+      for (const y of [0.1, WALL_HEIGHT - 0.1]) lintel(g, golden.trim, 2, y, 0.2, 0.46);
+      block(g, shapes.box, {
+        color: golden.trim,
+        at: [0, 1.05, 0],
+        size: [0.36, 0.36, 0.46],
+        turn: [0, 0, Math.PI / 4],
+      });
+      pillars(g, golden.wall[0], 0.4, WALL_HEIGHT + 0.06);
+      balls(g);
+    },
+    door(g) {
+      pillars(g, golden.wall[0], 0.4, WALL_HEIGHT + 0.06);
+      for (const x of [-0.72, 0.72])
+        block(g, shapes.cylinder, {
+          color: golden.wall[2],
+          at: [x, WALL_HEIGHT / 2, 0],
+          size: [0.13, WALL_HEIGHT, 0.13],
+        });
+      lintel(g, golden.trim, 1.9, WALL_HEIGHT - 0.1, 0.22, 0.46);
+      balls(g);
+    },
+    floor: (g) => slabs(g, golden.edge, [golden.wall[2], golden.trim], 2, 2),
+  },
+  ice: {
+    wall(g) {
+      rows(g, -1, 1, 3, 0.36, ice.wall);
+      spikes(g);
+    },
+    door(g) {
+      for (const side of [-1, 1])
+        rows(g, side < 0 ? -1 : HALF_DOOR, side < 0 ? -HALF_DOOR : 1, 3, 0.38, ice.wall);
+      lintel(g, ice.trim, 1.8, WALL_HEIGHT - 0.1, 0.24, 0.46);
+      for (const [x, length] of [
+        [-0.42, 0.26],
+        [-0.16, 0.16],
+        [0.2, 0.3],
+        [0.46, 0.18],
+      ] as const)
+        block(g, spike, {
+          color: ice.cap,
+          at: [x, WALL_HEIGHT - 0.22 - length / 2, 0],
+          size: [0.07, length, 0.07],
+          turn: [Math.PI, 0, 0],
+        });
+      spikes(g);
+    },
+    floor: (g) => slabs(g, ice.trim, [ice.wall[2], ice.wall[0]], 2, 2),
+  },
+};
+/** A little cloud of blossom on top of the posts. */
+function petals(g: Group, at: number): void {
+  for (const x of [-at, at])
+    blossom.petals.forEach((color, i) => {
+      const angle = i * 2.1 + x;
+      block(g, shapes.ball, {
+        color,
+        at: [x + Math.cos(angle) * 0.13, WALL_HEIGHT + 0.16 + (i % 2) * 0.09, Math.sin(angle) * 0.13],
+        size: [0.15, 0.13, 0.15],
+      });
+    });
+}
+function balls(g: Group): void {
+  for (const x of [-1, 1])
+    block(g, shapes.ball, { color: golden.trim, at: [x, WALL_HEIGHT + 0.16, 0], size: [0.19, 0.19, 0.19] });
+}
+function spikes(g: Group): void {
+  pillars(g, ice.trim, 0.4, WALL_HEIGHT);
+  for (const x of [-1, 1])
+    block(g, spike, {
+      color: ice.cap,
+      at: [x, WALL_HEIGHT + 0.22, 0],
+      size: [0.2, 0.46, 0.2],
+      turn: [0, x, 0],
+    });
+}
+
+const made = new Map<string, readonly Part[]>();
+/** A wall, doorway or floor in one of the styles, two paces wide like the ones of wood. */
+export function styled(style: MadeStyle, role: PieceRole): readonly Part[] {
+  const key = style + role;
+  let parts = made.get(key);
+  if (!parts) {
+    const group = new Group();
+    LOOKS[style][role](group);
+    parts = bake(group);
+    made.set(key, parts);
+  }
+  return parts;
+}

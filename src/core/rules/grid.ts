@@ -1,4 +1,4 @@
-import { CELL, MAX_ROOM, type PieceId, type PieceKind } from '../data';
+import { CELL, MAX_ROOM, roleOf, type PieceId, type PieceKind, type PieceRole } from '../data';
 import type { Vec2 } from '../math';
 
 /** A place on the building grid. Squares are 2 x 2 and named by their middle. */
@@ -96,11 +96,12 @@ export function follow(kind: PieceKind, at: Spot, last: Spot | null, taken: Read
 
 /** All closed rooms: squares with walls or doorways all round, and at least one doorway. */
 export function findRooms(pieces: readonly Placed[]): Room[] {
-  const edges = new Map<string, PieceId>();
+  const edges = new Map<string, PieceRole>();
   const beside: Square[] = [];
   for (const { id, x, z } of pieces) {
-    if (id !== 'wall' && id !== 'door') continue;
-    edges.set(`${x},${z}`, id);
+    const role = roleOf(id);
+    if (role !== 'wall' && role !== 'door') continue;
+    edges.set(`${x},${z}`, role);
     // The middle of a wall along x has an odd x, because squares are centred on odd numbers.
     if (x % 2) beside.push([x, z - HALF], [x, z + HALF]);
     else beside.push([x - HALF, z], [x + HALF, z]);
@@ -151,7 +152,7 @@ export function blockWalls(p: Vec2, radius: number, walls: readonly Placed[]): v
     const along = w.turn ? p.z - w.z : p.x - w.x;
     const off = w.turn ? p.x - w.x : p.z - w.z;
     if (Math.abs(along) > HALF + radius * 0.6 || Math.abs(off) > reach) continue;
-    if (w.id === 'door' && Math.abs(along) < DOOR_HALF) continue;
+    if (roleOf(w.id) === 'door' && Math.abs(along) < DOOR_HALF) continue;
     const side = off < 0 ? -reach : reach;
     if (w.turn) p.x = w.x + side;
     else p.z = w.z + side;

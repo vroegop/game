@@ -29,6 +29,8 @@ export class Foe {
   warning: Warning | null = null;
   /** Whether the swing of the current warning has started. */
   swinging = false;
+  /** Hit by a cold blade, so it walks slower. */
+  cold = false;
   /** Seconds before it does something again. */
   wait = 0.2;
   /** Speed from being hit. */

@@ -11,7 +11,15 @@ import {
   WebGLRenderer,
 } from 'three';
 import { PICTURE_IDS, type PictureId } from '../../src/assets/pictures';
-import { GOOD_IDS, PIECE_IDS, type GoodId, type PieceId, type Tier } from '../../src/core/data';
+import {
+  GOOD_IDS,
+  PIECE_IDS,
+  pieceInfo,
+  STYLED,
+  type GoodId,
+  type PieceId,
+  type Tier,
+} from '../../src/core/data';
 import { arch, portal } from '../../src/render/craft/gate';
 import { chart } from '../../src/render/craft/chart';
 import { dock } from '../../src/render/craft/dock';
@@ -19,6 +27,7 @@ import { goods } from '../../src/render/craft/goods';
 import { pieceLook } from '../../src/render/craft/pieces';
 import { raft } from '../../src/render/craft/raft';
 import { sailboat } from '../../src/render/craft/sailboat';
+import { outfit } from '../../src/render/craft/outfit';
 import { roof } from '../../src/render/craft/roof';
 import { timber } from '../../src/render/craft/timber';
 import { tool } from '../../src/render/craft/tools';
@@ -65,14 +74,19 @@ const tilted = (object: Object3D) => {
 };
 
 function subject(models: Models, id: PictureId): readonly [Object3D, Direction] {
-  const handTool = /^(axe|pick|sword)([123])$/.exec(id);
+  const handTool = /^(axe|pick|sword)([1-5])$/.exec(id);
   if (handTool) {
     const made = tool(models, handTool[1] as 'axe' | 'pick' | 'sword', Number(handTool[2]) as Tier);
     return [tilted(made), [0.2, 0.25, 1.5]];
   }
   switch (id) {
     case 'armor3':
-      return [models.character('knight'), [0.45, 0.12, 1.5]];
+    case 'armor4':
+    case 'armor5': {
+      const [character, color] = outfit(Number(id.slice(-1)) as Tier);
+      const person = models.character(character);
+      return [color ? tint(person, color) : person, [0.45, 0.12, 1.5]];
+    }
     case 'fern':
       return [models.character('farmerA'), [0.35, 0.15, 1.5]];
     case 'bram':
@@ -115,6 +129,8 @@ function subject(models: Models, id: PictureId): readonly [Object3D, Direction] 
     case 'fence':
       return [build(timber(id)), FLAT];
   }
+  if (STYLED.includes(id as PieceId) && pieceInfo(id as PieceId).kind === 'edge')
+    return [build(pieceLook(models, id as PieceId).parts), FLAT];
   if (id === 'fish' || id === 'grilled') return [goods(models, id), [0.3, 1.4, 1.2]];
   if ((GOOD_IDS as string[]).includes(id)) return [goods(models, id as GoodId), USUAL];
   if ((PIECE_IDS as string[]).includes(id)) return [build(pieceLook(models, id as PieceId).parts), USUAL];

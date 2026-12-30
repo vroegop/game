@@ -203,6 +203,59 @@
 .skill .bar {
   grid-column: 2 / 4;
 }
+.skill p {
+  grid-column: 2 / 4;
+  margin-top: 5px;
+  font-size: 14px;
+}
+/* What a skill opens. Closed things show the level they wait for. */
+.unlocks {
+  grid-column: 2 / 4;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.unlock {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  padding: 3px;
+  border-radius: 13px;
+  background: var(--card-chosen);
+}
+.skill .unlock img {
+  width: 38px;
+  height: 38px;
+}
+.unlock i {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  display: grid;
+  place-items: center;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 4px;
+  border-radius: 10px;
+  background: var(--mint-dark);
+  color: var(--cream);
+  font: 800 12px/1 var(--font-body);
+}
+.unlock .icon {
+  width: 13px;
+  height: 13px;
+}
+.unlock--closed {
+  background: var(--card);
+}
+.unlock--closed img {
+  opacity: 0.4;
+  filter: grayscale(0.7);
+}
+.unlock--closed i {
+  background: var(--muted);
+}
 
 .row {
   display: flex;
@@ -523,7 +576,10 @@
   font-size: 13px;
   line-height: 1.2;
 }
-.kind i {
+.kind .lock {
+  font-size: 12px;
+}
+.kind > i {
   position: absolute;
   top: 5px;
   right: 6px;

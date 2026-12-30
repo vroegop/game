@@ -1,7 +1,7 @@
 import { Box3, ConeGeometry, CylinderGeometry, Group, Vector3 } from 'three';
 import type { GearId, Tier } from '../../core/data';
 import { bake, build } from '../engine/geometry';
-import { tint, type Models } from '../engine/models';
+import { tint, type Models, type Tint } from '../engine/models';
 import { palette } from '../palette';
 import { block, shapes } from './block';
 
@@ -17,7 +17,7 @@ const inGroup = (child: Group, turn: number) => {
 
 function sword(tier: Tier): Group {
   const group = new Group();
-  const [light, dark] = palette.blade[tier === 2 ? 'copper' : 'iron'];
+  const [light, dark] = palette.blade[tier === 2 ? 'copper' : tier === 4 ? 'gold' : 'iron'];
   const flat = new CylinderGeometry(1, 1, 1, 4);
   block(group, flat, { color: light, ends: dark, at: [0, 0.82, 0], size: [0.15, 1.05, 0.045] });
   block(group, new ConeGeometry(1, 1, 4), { color: light, at: [0, 1.48, 0], size: [0.15, 0.27, 0.045] });
@@ -26,6 +26,13 @@ function sword(tier: Tier): Group {
   block(group, shapes.ball, { color: palette.hilt, at: [0, -0.16, 0], size: [0.085, 0.085, 0.085] });
   return build(bake(group));
 }
+
+/** Iron is the color of the model itself. */
+const METALS: Partial<Record<Tier, Tint>> = {
+  2: palette.copperTint,
+  4: palette.goldToolTint,
+  5: palette.crystalToolTint,
+};
 
 /** The first tool: a flint in the bare hand. */
 function sharpFlint(models: Models): Group {
@@ -68,12 +75,14 @@ export function tool(models: Models, id: ToolId, tier: Tier = 1): Group {
     case 'sabre':
       return inGroup(models.make('sabre', 0.9), Math.PI);
     case 'sword':
+      if (tier === 5) return inGroup(models.make('iceSword', 0.95), Math.PI);
       return tier > 1 ? sword(tier) : tool(models, 'axe', tier);
     case 'axe':
     case 'pick': {
       if (tier < 2) return inGroup(flintTool(models, id), Math.PI / 2);
       const metal = models.make(id === 'axe' ? 'axe' : 'pickaxe', 1.1);
-      return inGroup(tier === 2 ? tint(metal, palette.copperTint) : metal, Math.PI);
+      const color = METALS[tier];
+      return inGroup(color ? tint(metal, color) : metal, Math.PI);
     }
   }
 }

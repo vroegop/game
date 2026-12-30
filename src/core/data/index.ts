@@ -12,4 +12,5 @@ export * from './helpers';
 export * from './sailing';
 export * from './skills';
 export * from './time';
+export * from './unlocks';
 export * from './wildlands';

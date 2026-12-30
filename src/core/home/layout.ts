@@ -109,7 +109,7 @@ const LANDMARK_LIST = Object.keys(LANDMARK_SPOTS) as LandmarkId[];
 const landmarks = (spots: Record<LandmarkId, Stand>): Scenery[] =>
   LANDMARK_LIST.map((id) => ({ id, x: spots[id].x, z: spots[id].z, turn: spots[id].turn, size: 1 }));
 
-const isleFire = (id: IsleId): Vec2 => ({ x: ISLES[id].fire[0], z: ISLES[id].fire[1] });
+export const isleFire = (id: IsleId): Vec2 => ({ x: ISLES[id].fire[0], z: ISLES[id].fire[1] });
 /** Where the player can cook and rest: at the camp, at every landmark, and on every far island. */
 export const FIRES: readonly Vec2[] = [
   CAMP,
@@ -311,7 +311,9 @@ export function isleLayout(id: IsleId): Layout {
     isle.hills(id, growth);
     isle.grow(id, growth);
   }
-  return isle;
+  const turns = regionInfo(id).turns ?? {};
+  const rocks = isle.rocks.map((rock) => ({ ...rock, kind: turns[rock.kind] ?? rock.kind }));
+  return { trees: isle.trees, rocks, scenery: isle.scenery };
 }
 
 /** The old island. Nothing here may move, because saves count its trees and rocks one by one. */

@@ -1,4 +1,4 @@
-import { CAMPFIRE, CELL, HELPER, pieceInfo, type PieceId } from '../data';
+import { CAMPFIRE, CELL, HELPER, pieceInfo, roleOf, type PieceId } from '../data';
 import { distance, type Vec2 } from '../math';
 import { snap } from '../rules/grid';
 import type { HomeSim } from './home';
@@ -57,7 +57,7 @@ export function settleCamps(home: HomeSim): void {
 }
 /** Puts something on the nearest open spot, without blocking a doorway. */
 function addClose(home: HomeSim, id: PieceId, near: Vec2, most: number): void {
-  const doors = home.pieces.list.filter((p) => p.id === 'door');
+  const doors = home.pieces.list.filter((p) => roleOf(p.id) === 'door');
   const reach = Math.floor(most / CELL);
   const spots = [];
   for (let i = -reach; i <= reach; i++)

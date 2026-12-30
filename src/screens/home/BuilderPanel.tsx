@@ -2,11 +2,12 @@ import { useEffect, useRef } from 'react';
 import { useLive } from '../../app/live';
 import { say } from '../../app/messages';
 import { useGame } from '../../app/store';
-import { FURNITURE, PIECE_IDS, pieceInfo, type PieceId } from '../../core/data';
+import { FURNITURE, PIECE_IDS, pieceInfo, STYLED, type PieceId } from '../../core/data';
 import { audio } from '../../platform/audio';
 import { Button } from '../../ui/Button';
 import { Cost } from '../../ui/Cost';
 import { Icon } from '../../ui/Icon';
+import { Lock } from '../../ui/Lock';
 import { Picture } from '../../ui/Picture';
 
 /** Choose a piece, turn it, and confirm. Dragging happens on the rest of the screen. */
@@ -25,7 +26,7 @@ export function BuilderPanel() {
       : pieceInfo(id).note;
   const about = moving
     ? 'Drag it somewhere else, turn it, or take it back'
-    : pieces > 2
+    : pieces > 2 && !STYLED.includes(id)
       ? `${note}. Tap a piece to change it`
       : note;
   const takeBack = () => {
@@ -78,13 +79,15 @@ const comfortNote = (comfort: number | 'double' | 'outside') =>
       ? 'Your house has one. Another kind gives more comfort'
       : `Makes your house more cosy: +${comfort} comfort`;
 
-/** What is useful, and what is only comfortable. */
+/** What is useful, what is only comfortable, and other materials for a house. */
 const SHELVES = {
-  build: { name: 'Build', ids: PIECE_IDS.filter((id) => !pieceInfo(id).comfort) },
+  build: { name: 'Build', ids: PIECE_IDS.filter((id) => !pieceInfo(id).comfort && !STYLED.includes(id)) },
   furniture: { name: 'Furniture', ids: FURNITURE },
+  styles: { name: 'Styles', ids: STYLED },
 };
 type ShelfId = keyof typeof SHELVES;
-const shelfOf = (id: PieceId): ShelfId => (pieceInfo(id).comfort ? 'furniture' : 'build');
+const shelfOf = (id: PieceId): ShelfId =>
+  STYLED.includes(id) ? 'styles' : pieceInfo(id).comfort ? 'furniture' : 'build';
 
 /** The shelf follows the chosen piece, so there is nothing to keep in step. */
 function Shelves() {
@@ -149,20 +152,23 @@ function Pieces() {
 
 function PieceCard({ id, chosen, wanted }: { id: PieceId; chosen: boolean; wanted: boolean }) {
   const { home, player } = useGame((s) => s.game);
-  const { name, cost } = pieceInfo(id);
+  const { name, cost, needs } = pieceInfo(id);
+  const locked = useLive(() => !player.meets(needs));
   const { seeds } = useLive(() => player.stock);
   const affordable = id === 'seed' ? seeds > 0 : player.stock.has(cost);
   return (
     <Button
       look="plain"
-      className={`piece ${affordable ? '' : 'piece--poor'} ${wanted ? 'piece--wanted' : ''}`}
+      className={`piece ${affordable && !locked ? '' : 'piece--poor'} ${wanted ? 'piece--wanted' : ''}`}
       data-piece={id}
       aria-pressed={chosen}
       onClick={() => home.builder.choose(id)}
     >
       <Picture id={id} />
       <b>{name}</b>
-      {id === 'seed' ? (
+      {locked ? (
+        <Lock {...needs!} />
+      ) : id === 'seed' ? (
         <span className="cost">
           <i className={seeds ? '' : 'short'}>{seeds} left</i>
         </span>
