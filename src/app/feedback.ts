@@ -8,7 +8,6 @@ import {
   ISLETS,
   isIslet,
   outerName,
-  LANDMARK_IDS,
   LANDMARKS,
   REPAIRS,
   REGIONS,
@@ -318,16 +317,9 @@ function connectHome(events: Emitter<GameEvents>): void {
     else say(REGIONS[region].name, isNew ? 'A new part of your map' : '', { picture: 'map' });
     if (isNew) audio.play('perfect');
   });
-  events.on('landmarkFound', ({ id, found }) => {
-    const left = LANDMARK_IDS.length - found;
-    proud(
-      id,
-      LANDMARKS[id].name,
-      left
-        ? `It fell into ruin. You can repair it, and ${left} more are out there`
-        : 'The last ruin. Can you repair them all?',
-    );
-  });
+  events.on('landmarkFound', ({ id }) =>
+    proud(id, LANDMARKS[id].name, `Repair it for ${lowerFirst(REPAIRS[id].gives)}`),
+  );
   events.on('repairBlow', ({ move }) => {
     audio.play(move === 'mine' ? 'rock' : move === 'chop' ? 'chop' : 'fire');
     haptic('light');
@@ -337,7 +329,14 @@ function connectHome(events: Emitter<GameEvents>): void {
     haptic('medium');
     if (step < of) say(LANDMARKS[id].name, `Step ${step} of ${of} done`, { picture: id });
   });
-  events.on('repaired', ({ id }) => proud(id, REPAIRS[id].title, REPAIRS[id].gift));
+  events.on('repaired', ({ id }) => {
+    proud(id, REPAIRS[id].title, REPAIRS[id].gift);
+    if (id === 'lighthouse') window.setTimeout(showClearedMap, MAP_AFTER_MS);
+  });
+  events.on('seedPlanted', () => {
+    const { repairs } = useGame.getState().game.home;
+    if (repairs.isDone('oak')) note('oak', 'The Great Oak helps it grow');
+  });
   events.on('dockBuilt', () => proud('dock', 'The dock is ready', 'Build a raft from 20 wood'));
   events.on('boatBuilt', ({ boat }) =>
     boat === 'raft'
@@ -405,12 +404,13 @@ function connectHome(events: Emitter<GameEvents>): void {
       surprise && aboutSurprise(surprise),
       tide[0] && `The tide brought new rocks to ${ISLETS[tide[0]].name}.`,
       gifts.length > 0 && aboutGifts(gifts),
-      ore && `The mine sent ${ore} pieces of ore.`,
       entries(brought).length > 0 && `Your helpers brought ${listOf(brought)}.`,
       washedUp > 0 &&
         (abroad ? 'The sea left something on the beach.' : 'The river left something on its banks.'),
       day > 1 && !comfort && 'Furniture in your house makes your days longer.',
     ].filter(Boolean);
+    // On a line of its own, because other news often takes the place in the message.
+    if (ore) note('mine', `${ore} ore from the mine`);
     if (surprise?.id === 'trader') window.setTimeout(() => audio.play('bell'), 1300);
     // The quest says enough in the first mornings.
     cheer(
@@ -504,6 +504,27 @@ const aboutGifts = (gifts: GameEvents['morning']['gifts']) =>
       return `${folkInfo(id).name} brought ${what}.`;
     })
     .join(' ');
+
+/** To go on with inside a sentence. */
+const lowerFirst = (text: string) => text.replace(/^./, (c) => c.toLowerCase());
+
+/** The words about the lighthouse go first. */
+const MAP_AFTER_MS = 4300;
+/** The fog clears before the eyes of the player, unless they are doing something else already. */
+function showClearedMap(): void {
+  const { sheet, game, screen, openSheet } = useGame.getState();
+  const { home, trip } = game;
+  if (
+    sheet ||
+    trip ||
+    screen.current !== 'home' ||
+    home.input.amount ||
+    home.builder.active ||
+    home.night.now
+  )
+    return;
+  openSheet('map');
+}
 
 /** A big moment, with music. */
 function proud(picture: PictureId, title: string, text: string): void {

@@ -10,7 +10,8 @@ import type { SheetProps } from './SheetLayer';
 
 /** What the player can make at the campfire. */
 export function KitchenSheet({ leaving, onClose }: SheetProps) {
-  const { night } = useGame((s) => s.game.home);
+  const { night, kitchen, repairs } = useGame((s) => s.game.home);
+  const thanks = useLive(() => repairs.isDone('mill') && kitchen.mealsLeft > 0);
   const canRest = useLive(() => night.canRest);
   const rest = () => {
     onClose();
@@ -20,6 +21,7 @@ export function KitchenSheet({ leaving, onClose }: SheetProps) {
     <Sheet title="Campfire" leaving={leaving} onClose={onClose}>
       <p className="note kitchen__note">
         A meal makes you work faster until you sleep. <MealsLeft />
+        {thanks && ' The mill gives you one every day.'}
       </p>
       <div className="dishes">
         {MEAL_IDS.map((meal) => (

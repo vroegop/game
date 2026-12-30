@@ -99,10 +99,14 @@ export class Night {
   }
   /** Seconds that the player works at full speed after a night. */
   get awake(): number {
-    return awakeWith(this.comfort) + this.home.greatFire.longerDay;
+    return awakeWith(this.comfort) + this.longer;
   }
   get fullDay(): number {
-    return dayWith(this.comfort) + this.home.greatFire.longerDay;
+    return dayWith(this.comfort) + this.longer;
+  }
+  /** Seconds that lights on the isle add. */
+  private get longer(): number {
+    return this.home.greatFire.longerDay + this.home.repairs.longerDay;
   }
 
   /** Whether the hero can go to bed here and now. */

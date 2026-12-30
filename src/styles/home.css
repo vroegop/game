@@ -312,6 +312,33 @@
   width: 27px;
   height: 27px;
 }
+.reward-sign {
+  translate: -50% -100%;
+  display: grid;
+  justify-items: center;
+  width: max-content;
+  max-width: 200px;
+  padding: 7px 14px 8px;
+  border-radius: 15px;
+  background: var(--cream);
+  box-shadow: 0 3px 0 var(--sand-dark);
+  color: var(--ink);
+  text-align: center;
+}
+.reward-sign small {
+  font-size: 13px;
+  color: var(--muted);
+}
+.reward-sign b {
+  text-wrap: balance;
+  font-size: 15px;
+  line-height: 1.2;
+}
+.reward-sign .cost {
+  gap: 9px;
+  margin-top: 5px;
+  font-size: 17px;
+}
 .furnace-sign .round {
   translate: -50% -100%;
   width: 44px;

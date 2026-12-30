@@ -101,6 +101,9 @@ export class Repairs {
 
   // ---------- What landmarks give ----------
 
+  get longerDay(): number {
+    return this.isDone('lighthouse') ? GIFTS.longerDay : 0;
+  }
   get moreMeals(): number {
     return this.isDone('mill') ? GIFTS.meals : 0;
   }
@@ -117,6 +120,11 @@ export class Repairs {
     for (const [good, n] of entries(GIFTS.ore))
       for (let i = 0; i < n; i++) if (this.home.player.stock.receive(good)) sent += 1;
     return sent;
+  }
+
+  /** The first ore rolls out right away, so the player sees what the mine is good for. */
+  private firstOre(): void {
+    for (const [good, n] of entries(GIFTS.ore)) this.home.scatter(good, n, this.home.hero.position);
   }
 
   // ---------- Repairing ----------
@@ -201,6 +209,7 @@ export class Repairs {
       home.player.gain('building', isDone ? XP.repair : XP.repairStep);
       home.player.reach(`mend:${id}`, step);
       if (!isDone) return;
+      if (id === 'mine') this.firstOre();
       home.events.emit('repaired', { id, count: this.done });
       home.player.reach('repaired', this.done);
     });
