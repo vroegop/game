@@ -4,6 +4,8 @@ A mobile-first 3D game built with the KayKit collection. Web first, Android afte
 your own island, build a home that brings helpers, forge better tools, and go through the gate to the Wildlands
 to fight for gems.
 
+**Play it:** https://vroegop.github.io/game/ always has the latest `main` that passed all checks.
+
 | Title                                   | Your island                          | Building                              | The Wildlands                                |
 | --------------------------------------- | ------------------------------------ | ------------------------------------- | -------------------------------------------- |
 | ![Title screen](docs/images/title.webp) | ![The island](docs/images/home.webp) | ![Build mode](docs/images/build.webp) | ![The Wildlands](docs/images/wildlands.webp) |
