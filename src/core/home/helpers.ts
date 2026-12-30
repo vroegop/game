@@ -156,7 +156,11 @@ export class Helper {
   /** Time passes. This also counts while nobody sees them walk. */
   pass(dt: number): void {
     const { duty } = this;
-    if (duty) this.ready[duty] += dt * helperRate(duty, this.home.player.levels);
+    if (duty) this.ready[duty] += dt * this.rate(duty);
+  }
+  private rate(duty: DutyId): number {
+    const { levels, energy } = this.home.player;
+    return helperRate(duty, levels) * energy.perk('helpers');
   }
   /** One big step for the time the game was closed. Goes down the list as things fill up. */
   away(seconds: number): Goods {
@@ -164,7 +168,7 @@ export class Helper {
     for (let left = seconds * HELPER.awayPace; left > 0;) {
       const { duty } = this;
       if (!duty) break;
-      const rate = helperRate(duty, this.home.player.levels);
+      const rate = this.rate(duty);
       const goal = Math.floor(this.ready[duty]) + this.home.wanted(duty, this.land);
       const time = (goal - this.ready[duty]) / rate;
       if (time > left) this.ready[duty] += left * rate;

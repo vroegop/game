@@ -12,7 +12,8 @@ import {
   REPAIRS,
   REGIONS,
   ENERGY,
-  MEALS,
+  mealInfo,
+  PERKS,
   regionInfo,
   SKILLS,
   TIERS,
@@ -41,6 +42,7 @@ import type { Emitter } from '../core/events';
 import type { GameEvents, HintId } from '../core/gameEvents';
 import type { WhyNot } from '../core/home/helpers';
 import { landAt, outerAt } from '../core/home/sea';
+import { distance } from '../core/math';
 import { captainAt, givesBoost, isBossWave, rankAt, stageOf } from '../core/rules/waves';
 import { audio, type SoundCue } from '../platform/audio';
 import { haptic, type HapticCue } from '../platform/haptics';
@@ -91,6 +93,11 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   favorDone: ['perfect', 'success'],
   boarded: ['splash', 'light'],
   landed: ['thud', 'light'],
+  tilled: ['dig', 'light'],
+  sown: ['snap', 'light'],
+  watered: ['sprinkle', 'light'],
+  harvested: ['pluck', 'light'],
+  ground: ['crumble', 'light'],
   cooked: ['perfect', 'light'],
   ate: ['eat', 'light'],
   fellAsleep: ['lullaby'],
@@ -120,6 +127,7 @@ const HINTS: Record<HintId, (tier: Tier) => [string, string]> = {
   'needs-axe': () => ['You need something sharp', 'Look for flint by the river'],
   'needs-pickaxe': () => ['You need a pickaxe', 'Flint from the river and two wood make one'],
   'needs-better-pickaxe': (tier) => [`You need ${aTool('pick', tier)}`, 'Forge one at the anvil'],
+  'empty-can': () => ['The watering can is empty', 'Walk to the river, the sea or a well to fill it'],
   'needs-better-axe': (tier) => [`You need ${aTool('axe', tier)}`, 'Forge one at the anvil'],
 };
 
@@ -156,6 +164,8 @@ export function skillPicture(skill: SkillId): PictureId {
       return 'anvil';
     case 'building':
       return 'hammer';
+    case 'farming':
+      return gearPicture('hoe', Math.max(2, gear.hoe) as Tier);
     case 'fishing':
       return gearPicture('rod', useGame.getState().game.player.rod);
     case 'cooking':
@@ -276,15 +286,41 @@ function connectHome(events: Emitter<GameEvents>): void {
   const lastOne = (left: number) => {
     if (!left) note('fish', 'No more fish here today');
   };
-  events.on('ate', ({ meal }) =>
-    say(`You work ${percent(MEALS[meal].boost)} faster`, 'Until you sleep', { picture: meal }),
-  );
+  events.on('ate', ({ meal }) => {
+    const { boost, perk } = mealInfo(meal);
+    const more = perk ? `${PERKS[perk].text}, until you sleep` : 'Until you sleep';
+    say(`You work ${percent(boost)} faster`, more, { picture: meal });
+  });
+  events.on('cropRipe', ({ bed, crop, last }) => {
+    if (!last) return;
+    // Who stands in the field sees it.
+    if (distance(bed, useGame.getState().game.home.hero.position) < 5) return audio.play('perfect');
+    note(crop, `Your ${GOODS[crop].name.toLowerCase()} ${crop === 'wheat' ? 'is' : 'are'} ripe`);
+  });
+  events.on('harvested', ({ crop, n, perfect }) => {
+    if (!perfect) return;
+    audio.play('perfect');
+    haptic('success');
+    note(crop, `Perfect! ${n} instead of ${n / 2}`);
+  });
+  events.on('cropChosen', () => {
+    audio.play('tap');
+    haptic('light');
+  });
+  events.on('canFilled', ({ wasLow }) => {
+    if (!wasLow) return;
+    audio.play('splash');
+    haptic('light');
+    note('can', 'Watering can filled');
+  });
   events.on('built', ({ piece }) => {
     window.setTimeout(() => {
       audio.play('build');
       haptic('medium');
     }, 170);
-    const { pieces } = useGame.getState().game.home;
+    const { pieces, fields } = useGame.getState().game.home;
+    if (piece.id === 'field' && fields.beds.length === 1)
+      say('Your first field bed', 'Stand beside it, and you work the land by yourself', { picture: 'field' });
     if (piece.id === 'campfire')
       proud('campfire', 'A new camp', 'Build a house with your bed beside the fire');
     if (piece.id === 'greatfurnace') proud(piece.id, 'Twin furnace', 'Two bars melt at the same time now');
@@ -447,12 +483,13 @@ function connectHome(events: Emitter<GameEvents>): void {
       picture: 'house',
     });
   });
-  events.on('morning', ({ day, brought, washedUp, comfort, tide, ore, surprise, gifts }) => {
+  events.on('morning', ({ day, brought, washedUp, comfort, tide, ore, surprise, gifts, watered }) => {
     const abroad = !!outerAt(useGame.getState().game.home.hero.position);
     const news = [
       surprise && aboutSurprise(surprise),
       tide[0] && `The tide brought new rocks to ${ISLETS[tide[0]].name}.`,
       gifts.length > 0 && aboutGifts(gifts),
+      watered && 'The rain watered your fields.',
       entries(brought).length > 0 && `Your helpers brought ${listOf(brought)}.`,
       washedUp > 0 &&
         (abroad ? 'The sea left something on the beach.' : 'The river left something on its banks.'),

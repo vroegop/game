@@ -5,6 +5,7 @@ import { bake, build, type Part } from '../engine/geometry';
 import { tint, type Models } from '../engine/models';
 import { palette } from '../palette';
 import { crystal, crystalRock } from './crystal';
+import { harvestGood, harvestMeal } from './farm';
 import { blossomRoast, fish, fishPlatter, glowcap, grilledFish, worm } from './food';
 import { emberStone, oldGear, spiritGlass } from './rare';
 import { coil } from './string';
@@ -63,6 +64,21 @@ export function goods(models: Models, what: LooseId): Group {
       return models.make('stew', 0.85);
     case 'feast':
       return models.make('feast', 0.8);
+    case 'carrot':
+    case 'potato':
+    case 'onion':
+    case 'tomato':
+    case 'wheat':
+    case 'pumpkin':
+    case 'flour':
+      return harvestGood(what);
+    case 'carrotsoup':
+    case 'minerstew':
+    case 'fisherpie':
+    case 'tomatosoup':
+    case 'bread':
+    case 'pumpkinpie':
+      return harvestMeal(what);
     case 'seed': {
       const seed = build(timber('seed'));
       seed.scale.setScalar(0.75);

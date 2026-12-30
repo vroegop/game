@@ -198,7 +198,7 @@ test('an old save has the styles that its skills earned, and a wall changes with
 
 test('goes to the Wildlands, strikes, and comes home through the gate', async ({ page }) => {
   await start(page, ({ player, home }) => {
-    player.gear = { axe: 1, pick: 1, sword: 0, armor: 0 };
+    player.gear = { axe: 1, pick: 1, hoe: 0, sword: 0, armor: 0 };
     home.gate = {};
   });
   await page.evaluate(({ x, z }) => {
@@ -429,7 +429,7 @@ test('pinches to look from above, walks there, and comes closer again', async ({
 
 test('repairs a ruin with the button and what is in the chest', async ({ page }) => {
   await start(page, ({ player, home }) => {
-    player.gear = { axe: 1, pick: 1, sword: 0, armor: 0 };
+    player.gear = { axe: 1, pick: 1, hoe: 0, sword: 0, armor: 0 };
     player.quests = {
       counts: {},
       done: ['flint', 'tree', 'pick', 'stone', 'chest', 'room', 'bed', 'sleep'],
@@ -551,7 +551,7 @@ test('shows what may bite here, catches one with a perfect pull, and writes it i
 
 test('leaves trees alone with automatic work off, and chops with the button', async ({ page }) => {
   await start(page, ({ player, home }) => {
-    player.gear = { axe: 2, pick: 2, sword: 0, armor: 0 };
+    player.gear = { axe: 2, pick: 2, hoe: 0, sword: 0, armor: 0 };
     player.quests.done = ['flint', 'tree', 'pick', 'stone', 'chest', 'room', 'bed', 'sleep'];
     home.autoWork = true;
   });
@@ -659,7 +659,7 @@ test('the trader gives a map, swaps, and the map shows the treasure', async ({ p
 
 test('hunts a captain and goes home with its parts and a trophy', async ({ page }) => {
   await start(page, ({ player }) => {
-    player.gear = { axe: 4, pick: 4, sword: 4, armor: 4 };
+    player.gear = { axe: 4, pick: 4, hoe: 0, sword: 4, armor: 4 };
     player.stock.pack = { cog: 1 };
     player.hunts = { prey: 'grumm', beaten: { grumm: { n: 1, rank: 1 } } };
   });
@@ -862,4 +862,41 @@ test('hands feedback to the share menu, with what helps to find the fault', asyn
   const [shared] = await page.evaluate(() => (window as unknown as { __shared: ShareData[] }).__shared);
   expect(shared?.text).toMatch(/^Campfire Isles: idea\n\nThe tree fell on my hat\.\n\nVersion \d/);
   expect(shared?.text).toContain('Harbor Vale');
+});
+
+test('works a field with the thumb on the seeds, and harvests it after a while', async ({ page }) => {
+  await start(page, ({ player, home }) => {
+    player.gear = { axe: 2, pick: 2, hoe: 4, sword: 0, armor: 0 };
+    player.xp.farming = 400;
+    player.quests = {
+      counts: { hoe: 1, field: 3 },
+      done: [...FIRST_DAY, 'smelt', 'forge', 'hoe'],
+      pinned: 'field',
+    };
+    home.fields.can = 24;
+    home.pieces = [-9, -7, -5].map((x) => ({
+      id: 'field',
+      ...snap('thing', x, 1, 0),
+      soil: { tilled: false, crop: null, left: 0, wet: false, perfect: false },
+    }));
+  });
+  await ask(page, (g) => g.home.hero.place({ x: -7, z: 2.4 }));
+  const menu = page.getByRole('region', { name: 'Field' });
+  await expect(menu).toBeVisible({ timeout: 20_000 });
+  await menu.getByRole('button', { name: /^Sow potatoes/ }).tap();
+  await expect(menu.getByRole('button', { name: /^Sow potatoes/ })).toHaveAttribute('aria-pressed', 'true');
+  const wet = () =>
+    ask(page, (g) => g.home.fields.beds.filter((b) => b.soil.wet && b.soil.crop === 'potato').length);
+  await expect.poll(wet, { timeout: 40_000 }).toBe(3);
+
+  await ask(page, (g) => g.home.fields.pass(3600));
+  await expect
+    .poll(() => ask(page, (g) => g.player.crops.potato?.n ?? 0), { timeout: 30_000 })
+    .toBeGreaterThan(5);
+  // Walking away closes the menu.
+  await drag(page, [180, 460], [180, 380], { holdMs: 900 });
+  await expect(menu).toHaveCount(0);
+  await page.getByRole('button', { name: /^Backpack/ }).tap();
+  await page.getByRole('tab', { name: 'Crops' }).tap();
+  await expect(page.getByText(/grown, \d+ perfect/)).toBeVisible();
 });

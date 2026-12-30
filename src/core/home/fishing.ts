@@ -132,6 +132,13 @@ export class Fishing {
   private get level(): number {
     return levelOf(this.home.player.xp.fishing).level;
   }
+  /** The ring for this fish, with the rod and the meal of the player. */
+  private challenge(fish: FishId, waters: Waters): { ring: number; window: number } {
+    const { rod, energy } = this.home.player;
+    const { ring, window } = challengeOf(fish, waters, rod, this.pulled);
+    if (!energy.has('pull')) return { ring, window };
+    return { ring, window: Math.max(window, Math.min(FISHING.most, window * energy.perk('pull'))) };
+  }
 
   /** What the button does while the line is out. It does not tell when to pull: the ring does. */
   get offer(): Offer | null {
@@ -351,7 +358,7 @@ export class Fishing {
     const waters = (this.waters ??= this.watersAt(this.spot));
     // A fish on the hook stays the same, whatever changes around it.
     if (!this.pulled) this.fish = pickFish(waters, new Rng(luck));
-    const { ring, window } = challengeOf(this.fish, waters, this.home.player.rod, this.pulled);
+    const { ring, window } = this.challenge(this.fish, waters);
     Object.assign(this, { phase: 'ring', ring, window, left: ring, warned: false });
     this.home.hero.move('fishIdle');
     this.home.events.emit('changed', undefined);

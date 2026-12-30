@@ -99,6 +99,12 @@ export class Repairs {
     return LANDMARK_IDS.find((id) => this.isOpen(id) && isNear(id)) ?? null;
   }
 
+  /** Whether the hero stands next to a landmark, repaired or not. */
+  isBeside(id: LandmarkId): boolean {
+    const { position } = this.home.hero;
+    return this.all[id].edge.some((e) => distance(e, position) < e.r + REPAIR_REACH);
+  }
+
   // ---------- What landmarks give ----------
 
   get longerDay(): number {

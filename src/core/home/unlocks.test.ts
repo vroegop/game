@@ -72,7 +72,7 @@ function start(change: (state: GameState) => void = () => undefined) {
   const { trees, rocks } = homeLayout();
   state.home.felled = trees.map((_, i) => i);
   state.home.mined = rocks.map((_, i) => i);
-  state.player.gear = { axe: 4, pick: 4, sword: 4, armor: 4 };
+  state.player.gear = { axe: 4, pick: 4, hoe: 0, sword: 4, armor: 4 };
   state.player.quests.done = QUEST_IDS.filter((id) => id !== 'gold');
   state.player.quests.pinned = 'gold';
   state.player.stock.hasChest = true;
@@ -259,7 +259,7 @@ describe('gold and crystal gear', () => {
   const smith = (level: number, tier: Tier) =>
     start((s) => {
       skilled(s, { smithing: level });
-      s.player.gear = { axe: tier, pick: tier, sword: tier, armor: tier };
+      s.player.gear = { axe: tier, pick: tier, hoe: tier, sword: tier, armor: tier };
       s.player.stock.chest = Object.fromEntries(GOOD_IDS.map((id) => [id, 20]));
       s.home.pieces.push({ id: 'anvil', ...snap('thing', 3, -3, 0) });
     });
@@ -276,13 +276,14 @@ describe('gold and crystal gear', () => {
     ] as const) {
       const { home, player, run } = smith(20, tier);
       const { hearts, power } = player;
+      const next = tier + 1;
       for (const gear of GEAR_IDS) {
         for (const id of GOOD_IDS) player.stock.chest[id] = 20;
         expect(home.forge(gear), gear).toBe(true);
         run(12, () => player.gear[gear] === tier + 1);
         run(3);
       }
-      expect(player.gear).toEqual({ axe: tier + 1, pick: tier + 1, sword: tier + 1, armor: tier + 1 });
+      expect(player.gear).toEqual({ axe: next, pick: next, hoe: next, sword: next, armor: next });
       expect(player.hearts).toBeGreaterThan(hearts);
       expect(player.power).toBeGreaterThan(power);
       expect(player.quests.did(deed)).toBe(true);

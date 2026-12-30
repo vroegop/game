@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useLive } from '../../app/live';
 import { useGame } from '../../app/store';
-import { entries, GOODS, pieceInfo } from '../../core/data';
+import { CROPS, entries, GOODS, pieceInfo, SKILLS } from '../../core/data';
 import type { Step } from '../../core/home/guide';
 import { Button } from '../../ui/Button';
 import { Cost } from '../../ui/Cost';
@@ -93,6 +93,22 @@ function Words({ step }: { step: Step }) {
       return `Tap the ${GOODS[step.bar].name.toLowerCase()}`;
     case 'wait':
       return 'The furnace is working';
+    case 'sow':
+      return `Choose ${GOODS[step.crop].name.toLowerCase()} at your field`;
+    case 'farm':
+      return 'Stand beside your field';
+    case 'fill':
+      return 'Fill your watering can at the water';
+    case 'ripen':
+      return 'It grows now. Come back later';
+    case 'learn':
+      return `Opens at ${SKILLS.farming.name.toLowerCase()} level ${CROPS[step.crop].level}`;
+    case 'grind':
+      return 'Grind wheat at the red mill';
+    case 'cook':
+      return `Cook ${GOODS[step.meal].name.toLowerCase()} at a campfire`;
+    case 'eat':
+      return 'Eat it with the button below';
     case 'forge':
       return 'Go to the anvil';
     case 'open':

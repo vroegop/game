@@ -34,6 +34,7 @@ export function unlockName(unlock: Unlock): string {
     }
     case 'gear':
       return gearName(unlock.id, unlock.tier);
+    case 'crop':
     case 'meal':
       return GOODS[unlock.id].name;
     case 'boost':

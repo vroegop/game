@@ -17,6 +17,13 @@ export const GOODS = {
   cog: { name: 'Old gear' },
   glass: { name: 'Spirit glass' },
   string: { name: 'String' },
+  carrot: { name: 'Carrots' },
+  potato: { name: 'Potatoes' },
+  onion: { name: 'Onions' },
+  tomato: { name: 'Tomatoes' },
+  wheat: { name: 'Wheat' },
+  pumpkin: { name: 'Pumpkins' },
+  flour: { name: 'Flour' },
   worm: { name: 'Worm' },
   glowcap: { name: 'Glowcap' },
   fish: { name: 'Fish' },
@@ -25,6 +32,12 @@ export const GOODS = {
   stew: { name: 'Fish stew' },
   roast: { name: 'Blossom roast' },
   feast: { name: 'Feast' },
+  carrotsoup: { name: 'Carrot soup' },
+  minerstew: { name: 'Miner’s stew' },
+  fisherpie: { name: 'Fisher’s pie' },
+  tomatosoup: { name: 'Tomato soup' },
+  bread: { name: 'Fresh bread' },
+  pumpkinpie: { name: 'Pumpkin pie' },
 } as const;
 
 export type GoodId = keyof typeof GOODS;

@@ -33,7 +33,7 @@ interface Shot {
 /** Everything after the first evening, so that the game asks nothing of the player. */
 const village = (save: SaveData) => {
   const { player } = save;
-  player.gear = { axe: 3, pick: 3, sword: 3, armor: 3 };
+  player.gear = { axe: 3, pick: 3, hoe: 0, sword: 3, armor: 3 };
   player.stock.hasChest = true;
   player.stock.chest = { wood: 60, stone: 60, bar: 20 };
   player.stock.gems = 14;

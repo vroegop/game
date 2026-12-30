@@ -20,6 +20,7 @@ import { stateOf, styleOf } from '../rules/houses';
 import type { Circle } from '../rules/path';
 import { Body, type MoveId } from '../sim/body';
 import type { HomeSim } from './home';
+import { strongest } from './kitchen';
 import { HOME_RIVER, settledInland } from './island';
 import { lieDown } from './night';
 import type { Piece } from './pieces';
@@ -491,7 +492,7 @@ export class Folk {
     const goods: Goods = {};
     switch (id) {
       case 'poppy': {
-        const meal = [...MEAL_IDS].reverse().find((m) => kitchen.knows(m))!;
+        const meal = strongest(MEAL_IDS.filter((m) => kitchen.knows(m)))!;
         for (let i = 0; i < NEIGHBOR.meals[level]; i++)
           if (stock.receive(meal, 'home')) goods[meal] = (goods[meal] ?? 0) + 1;
         break;

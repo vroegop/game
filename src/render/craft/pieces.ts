@@ -14,6 +14,7 @@ import type { Vec2 } from '../../core/math';
 import type { Placed } from '../../core/rules/grid';
 import { bake, build, type Part } from '../engine/geometry';
 import type { ModelId, Models } from '../engine/models';
+import { farmPiece } from './farm';
 import { fishPot, wallCatch } from './food';
 import { rock } from './goods';
 import { hearth } from './nature';
@@ -47,6 +48,9 @@ const LOOKS: Record<Exclude<PieceId, InStyle | WallTrophy | WallCatch>, Look> = 
   greatchest: 'made',
   fishpot: 'made',
   spiritlamp: 'made',
+  field: 'made',
+  well: 'made',
+  scarecrow: 'made',
   wall: { timber: 'wall' },
   door: { timber: 'door' },
   bed: { model: 'bed', size: 0.66 },
@@ -118,6 +122,7 @@ function make(models: Models, id: LookId): readonly Part[] | null {
   if (id === 'greatfurnace') return twinFurnace(models);
   if (id === 'greatchest') return clockworkChest(models);
   if (id === 'spiritlamp') return spiritLantern(models);
+  if (id === 'field' || id === 'well' || id === 'scarecrow') return farmPiece(id);
   if (id === 'fishpot') return fishPot();
   const { caught } = pieceInfo(id as PieceId) ?? {};
   if (caught) return wallCatch(caught);

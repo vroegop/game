@@ -75,6 +75,17 @@ export const FORGE = {
       6: { cost: { crystal: 6, goldbar: 2, blossom: 4 }, level: 16 },
     },
   },
+  hoe: {
+    name: 'hoe',
+    gives: 'Works the land, with a larger watering can',
+    tiers: {
+      2: { cost: { bar: 2, wood: 2 }, gives: 'Works the land. A watering can comes with it' },
+      3: { cost: { bronzebar: 2, wood: 4 }, level: 2, gives: 'Two beds with every stroke' },
+      4: { cost: { ironbar: 2, wood: 4 }, gives: 'Three beds with every stroke' },
+      5: { cost: { goldbar: 2, blossom: 4 }, level: 10, gives: 'Four beds with every stroke' },
+      6: { cost: { crystal: 5, goldbar: 2, blossom: 4 }, level: 17, gives: 'Six beds with every stroke' },
+    },
+  },
   sword: {
     name: 'sword',
     gives: 'Hits harder in the Wildlands',

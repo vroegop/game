@@ -3,6 +3,7 @@ import {
   BEST_RANK,
   BEST_TIER,
   CAPTAIN_IDS,
+  CROP_IDS,
   DUTY_IDS,
   FOLK_IDS,
   HELPER_IDS,
@@ -20,6 +21,7 @@ import {
   SKILL_IDS,
   TREE_KINDS,
   type CaptainId,
+  type CropId,
   type DutyId,
   type FishId,
   type GoodId,
@@ -44,7 +46,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 27;
+export const SAVE_VERSION = 28;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -55,6 +57,7 @@ const goods = z.partialRecord(good, count) as z.ZodMiniType<Goods>;
 const helper = z.enum(HELPER_IDS as [HelperId, ...HelperId[]]);
 const duty = z.enum(DUTY_IDS as [DutyId, ...DutyId[]]);
 const folk = z.enum(FOLK_IDS);
+const crop = z.enum(CROP_IDS as [CropId, ...CropId[]]);
 const quest = z.enum(QUEST_IDS as [QuestId, ...QuestId[]]);
 const treeKind = z.enum(TREE_KINDS);
 
@@ -81,9 +84,10 @@ const player = z.object({
     seeds: count,
     gems: count,
   }),
-  gear: z.object({ axe: tier, pick: tier, sword: tier, armor: tier }),
+  gear: z.object({ axe: tier, pick: tier, hoe: tier, sword: tier, armor: tier }),
   rod: tier,
   fish: z.partialRecord(z.enum(FISH_IDS as [FishId, ...FishId[]]), z.object({ n: count, best: count })),
+  crops: z.partialRecord(crop, z.object({ n: count, perfect: count })),
   xp: z.record(z.enum(SKILL_IDS), amount),
   energy: z.object({
     left: amount,
@@ -162,6 +166,15 @@ const home = z.object({
       z: place,
       turn: count,
       owner: z.optional(count),
+      soil: z.optional(
+        z.object({
+          tilled: z.boolean(),
+          crop: z.nullable(crop),
+          left: amount,
+          wet: z.boolean(),
+          perfect: z.boolean(),
+        }),
+      ),
       pot: z.optional(z.object({ fish: count, left: amount })),
       furnace: z.optional(
         z.object({
@@ -178,6 +191,7 @@ const home = z.object({
   helpers: z.array(z.object({ id: helper, duties: z.array(duty), ready: z.partialRecord(duty, amount) })),
   promised: z.array(helper),
   brought: goods,
+  fields: z.object({ crop, can: count }),
   fish: z.array(count),
   map: z.object({
     seen: z.string().check(z.regex(/^[0-9a-f]*$/)),
@@ -332,6 +346,15 @@ export const migrations: Migrations = {
     if (hasGame(data)) heavyPacks(data as unknown as SaveV26);
     return data;
   },
+  // Until version 28 nobody worked the land.
+  27: forGames((save) => {
+    const { player, home } = save as unknown as SaveV27;
+    player.gear.hoe = 0;
+    player.xp.farming = 0;
+    player.crops = {};
+    home.fields = { crop: 'carrot', can: 0 };
+    return save;
+  }),
 };
 
 type AnyGame = { player: object; home: object };
@@ -343,6 +366,10 @@ function forGames(change: (save: AnyGame) => unknown): (data: unknown) => unknow
   return (data) => (hasGame(data) ? change(data) : data);
 }
 
+interface SaveV27 {
+  player: { gear: Record<string, number>; xp: Record<string, number>; crops?: object };
+  home: { fields?: object };
+}
 /** Until version 27 a backpack held a full stock of everything, and boats carried only the player. */
 interface SaveV26 {
   player: {

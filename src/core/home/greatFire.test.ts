@@ -52,7 +52,7 @@ const HOMES: Record<FolkId, { at: Vec2; plan: Plan[] }> = {
 /** After the first copper tool, with everything the fire can ask for. */
 function start(state?: GameState) {
   const fresh = newGame();
-  fresh.player.gear = { axe: 2, pick: 2, sword: 0, armor: 0 };
+  fresh.player.gear = { axe: 2, pick: 2, hoe: 0, sword: 0, armor: 0 };
   fresh.player.quests = {
     counts: { forge: 1 },
     done: ['flint', 'tree', 'pick', 'stone', 'chest', 'room', 'bed', 'sleep', 'smelt', 'forge'],

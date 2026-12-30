@@ -77,14 +77,15 @@ export const STREAK = { each: 0.1, most: 10 } as const;
 export const BAITS = {
   worm: { name: 'Worm', good: 'worm', level: 1, note: 'River fish love it' },
   minnow: { name: 'Small fish', good: 'fish', level: 8, note: 'For fish that eat fish' },
+  dough: { name: 'Dough', good: 'flour', level: 12, note: 'Flour and water, for fish in quiet water' },
   glowcap: { name: 'Glowcap', good: 'glowcap', level: 20, note: 'For what swims in the dark' },
 } as const satisfies Record<string, { name: string; good: GoodId; level: number; note: string }>;
 export type BaitId = keyof typeof BAITS;
 export const BAIT_IDS = Object.keys(BAITS) as BaitId[];
 /** Fish that like the bait are this many times as likely. */
 export const BAIT_PULL = 4;
-/** Where bait comes from: a tree that falls, and the forest after dark. */
-export const FORAGE = { worm: 0.35, glowcaps: 3, near: 7, far: 30 } as const;
+/** Where bait comes from: a tree that falls, earth that is tilled, and the forest after dark. */
+export const FORAGE = { worm: 0.35, tilled: 0.12, glowcaps: 3, near: 7, far: 30 } as const;
 
 /** Fish that only come at night or before a storm are this many times as likely then. */
 export const HOUR_PULL = 3;
@@ -119,7 +120,14 @@ interface FishInfo {
 /** In the order of the fish book. Every rarity up to rare needs a fish in both waters that is always there. */
 export const FISH = {
   perch: { name: 'Perch', rarity: 'common', water: 'river', lives: 'All along the river', size: [12, 38] },
-  bream: { name: 'Bream', rarity: 'common', water: 'river', lives: 'All along the river', size: [18, 55] },
+  bream: {
+    name: 'Bream',
+    rarity: 'common',
+    water: 'river',
+    lives: 'All along the river. Likes dough',
+    size: [18, 55],
+    bait: 'dough',
+  },
   trout: {
     name: 'Trout',
     rarity: 'uncommon',
@@ -132,9 +140,9 @@ export const FISH = {
     name: 'Mirror carp',
     rarity: 'uncommon',
     water: 'river',
-    lives: 'In quiet parts of the river. Likes worms',
+    lives: 'In quiet parts of the river. Likes dough',
     size: [30, 90],
-    bait: 'worm',
+    bait: 'dough',
   },
   eel: {
     name: 'River eel',

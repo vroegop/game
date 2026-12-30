@@ -22,6 +22,9 @@ export const MOVES = {
   cast: { clip: 'fishCast', from: 0, to: 1.93, impact: 1.35 },
   reel: { clip: 'fishCatch', from: 0, to: 2.6, impact: 1 },
   dig: { clip: 'digging', from: 0, to: 1.33, impact: 0.42 },
+  /** Seeds from the hand, and water from a can. */
+  sow: { clip: 'interact', from: 0, to: 1.3, impact: 0.5 },
+  pour: { clip: 'interact', from: 0, to: 1.3, impact: 0.55 },
   stir: { clip: 'working', from: 0, to: 2.53, impact: 1.2 },
   sitDown: { clip: 'sitDown', from: 0, to: 1, impact: 0.8 },
   sitUp: { clip: 'sitUp', from: 0, to: 1.13, impact: 0.8 },

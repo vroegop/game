@@ -71,7 +71,8 @@
   background: var(--sand);
 }
 .tabs .btn-plain {
-  flex: 1;
+  flex: 1 1 auto;
+  padding: 0 4px;
   min-height: 44px;
   border-radius: 13px;
 }
@@ -559,6 +560,11 @@ h3.load {
   font-size: 14px;
   line-height: 1.25;
   color: var(--muted);
+}
+.dish .perk {
+  display: block;
+  font-weight: 800;
+  color: var(--ink);
 }
 .dish--locked > img {
   opacity: 0.45;

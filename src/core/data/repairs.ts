@@ -47,7 +47,7 @@ export const REPAIRS = {
     ],
     title: 'The mill turns again',
     gives: 'One more meal every day',
-    gift: 'Fresh flour gives you one more meal a day',
+    gift: 'You can eat one more meal a day, and grind your wheat into flour here',
   },
   oak: {
     steps: [

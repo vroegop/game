@@ -7,12 +7,14 @@ import { inRoom, type Room } from '../../core/rules/grid';
 import { styleOf } from '../../core/rules/houses';
 import { overlay } from '../../app/overlay';
 import { pops } from '../../app/pops';
+import { farmLooks, type FarmLook } from '../craft/farm';
 import { lookOf, pieceLook, type LookId } from '../craft/pieces';
 import { SPIRIT_LIGHT } from '../craft/rare';
 import { roof } from '../craft/roof';
 import { frame, now, random, smooth } from '../engine/frame';
 import type { Assortment } from '../engine/assortment';
 import type { Copies } from '../engine/flock';
+import type { Part } from '../engine/geometry';
 import type { Stage, View } from '../engine/stage';
 import { palette } from '../palette';
 
@@ -57,7 +59,7 @@ export class PiecesView implements View {
   private readonly copies = new Map<Piece, Copy>();
   private readonly flocks = new Map<LookId, Copies>();
   /** Many kinds with a few of each. All walls are painted the same way, so houses in every style cost one draw call. */
-  private readonly things: Assortment<LookId>;
+  readonly things: Assortment<LookId | FarmLook>;
   private readonly roofs = new Map<string, Roof>();
   private readonly lowWalls = new Set<string>();
   private version = -1;
@@ -65,11 +67,13 @@ export class PiecesView implements View {
   constructor(stage: Stage) {
     this.stage = stage;
     this.things = stage.assortment(
-      new Map(
-        PIECE_IDS.flatMap((id) => (TROPHIES.includes(id) ? RANKS.map((rank) => lookOf(id, rank)) : [id])).map(
-          (look) => [look, pieceLook(stage.models, look).parts] as const,
-        ),
-      ),
+      new Map<LookId | FarmLook, readonly Part[]>([
+        ...PIECE_IDS.flatMap((id) =>
+          TROPHIES.includes(id) ? RANKS.map((rank) => lookOf(id, rank)) : [id],
+        ).map((look) => [look, pieceLook(stage.models, look).parts] as const),
+        // What grows in the fields costs no draw call this way.
+        ...farmLooks(),
+      ]),
     );
     this.sync();
     stage.on('built', ({ piece }) => this.drop(piece));

@@ -198,8 +198,19 @@ export class Night {
     const ore = home.repairs.morningOre();
     const day = energy.nights + 1;
     const surprise = home.surprises.dawn();
+    const watered = surprise?.id === 'storm' && home.fields.rain();
     const gifts = home.folk.dawn();
-    events.emit('morning', { day, brought, washedUp, comfort: this.comfort, tide, ore, surprise, gifts });
+    events.emit('morning', {
+      day,
+      brought,
+      washedUp,
+      comfort: this.comfort,
+      tide,
+      ore,
+      surprise,
+      gifts,
+      watered,
+    });
   }
 
   /** The river leaves driftwood, and nuggets of metals that the player can mine. */

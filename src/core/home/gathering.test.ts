@@ -93,7 +93,7 @@ describe('gathering', () => {
 describe('bronze', () => {
   const smithy = (stock: GameState['player']['stock']['chest'], pick: Tier = TIER.copper) =>
     start((s) => {
-      s.player.gear = { axe: TIER.copper, pick, sword: 0, armor: 0 };
+      s.player.gear = { axe: TIER.copper, pick, hoe: 0, sword: 0, armor: 0 };
       s.player.xp.smithing = 70;
       s.player.stock.chest = stock;
       s.home.pieces = [

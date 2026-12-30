@@ -1,18 +1,32 @@
-import { type Ref, useRef, useState } from 'react';
+import { type Ref, useEffect, useRef, useState } from 'react';
 import { useLive } from '../../app/live';
 import { overlay } from '../../app/overlay';
 import { useGame } from '../../app/store';
-import { GOOD_IDS, GOODS, isLight, isMeal, pieceInfo, SMELT, type GoodId, type OreId } from '../../core/data';
+import {
+  cropInfo,
+  GOOD_IDS,
+  GOODS,
+  isLight,
+  isMeal,
+  pieceInfo,
+  SMELT,
+  type CropId,
+  type GoodId,
+  type OreId,
+} from '../../core/data';
 import type { QuickMenu as Menu } from '../../core/home/home';
 import type { Piece } from '../../core/home/pieces';
 import { isFilled, lanesOf, queueOf } from '../../core/rules/furnace';
 import type { Stock } from '../../core/rules/stock';
+import { isRipe } from '../../core/rules/fields';
 import { audio } from '../../platform/audio';
 import { haptic } from '../../platform/haptics';
+import { shortTime } from '../../ui/time';
 import { Button } from '../../ui/Button';
 import { Cost } from '../../ui/Cost';
 import { motion, useLinger } from '../../ui/hooks';
 import { Icon } from '../../ui/Icon';
+import { Lock } from '../../ui/Lock';
 import { Picture } from '../../ui/Picture';
 import { QuickCard, QuickMenu } from '../../ui/QuickMenu';
 import { Ring } from '../../ui/Ring';
@@ -24,7 +38,10 @@ interface Props {
   piece: Piece;
   leaving: boolean;
 }
-const menus = { furnace: FurnaceMenu, chest: ChestMenu } satisfies Record<Menu['id'], unknown>;
+const menus = { furnace: FurnaceMenu, chest: ChestMenu, field: FieldMenu } satisfies Record<
+  Menu['id'],
+  unknown
+>;
 
 /** The menu of what the hero stands at. It opens and closes by itself. */
 export function StationMenu() {
@@ -32,7 +49,10 @@ export function StationMenu() {
   const { shown, leaving } = useLinger(menu, LEAVE_MS);
   if (!shown) return null;
   const Content = menus[shown.id];
-  return <Content key={shown.piece.key} piece={shown.piece} leaving={leaving} />;
+  // The hero goes from bed to bed, and the menu stays.
+  return (
+    <Content key={shown.id === 'field' ? shown.id : shown.piece.key} piece={shown.piece} leaving={leaving} />
+  );
 }
 
 /** Says no, without words: the thing that is in the way shakes. */
@@ -269,5 +289,99 @@ function About({ good, stock }: { good: GoodId; stock: Stock }) {
         </Button>
       )}
     </>
+  );
+}
+
+// ---------- The field ----------
+
+/** What to sow. The hero goes on by themselves, and a tap also changes what was sown a moment ago. */
+function FieldMenu({ leaving }: Props) {
+  const { home } = useGame((s) => s.game);
+  const { fields } = home;
+  const choices = useLive(() => fields.choices);
+  const wanted = useLive(() => {
+    const { step } = home.guide.next();
+    return step?.do === 'sow' ? step.crop : null;
+  });
+  return (
+    <QuickMenu label="Field" leaving={leaving} top={<FieldNews />}>
+      {choices.map((crop) => (
+        <Seeds key={crop} crop={crop} isWanted={crop === wanted} />
+      ))}
+    </QuickMenu>
+  );
+}
+
+/** How the field around the hero does, and the water that is left. */
+function FieldNews() {
+  const { fields } = useGame((s) => s.game.home);
+  useLive(() => fields.version);
+  const seconds = useSeconds();
+  const { beds, can, canHolds } = fields;
+  const growing = beds.filter(({ soil }) => soil.crop && soil.left > 0);
+  const ripe = beds.filter(({ soil }) => isRipe(soil)).length;
+  const next = Math.min(...growing.map(({ soil }) => soil.left));
+  const first = growing.find(({ soil }) => soil.left === next);
+  return (
+    <>
+      <p data-second={seconds}>
+        <b>
+          {beds.length} of {fields.mostBeds} beds
+        </b>
+        <small>
+          {ripe
+            ? `${ripe} ready to harvest`
+            : first
+              ? `${GOODS[first.soil.crop!].name} in ${shortTime(next)}`
+              : 'Choose what to sow'}
+        </small>
+      </p>
+      <span className={`can ${can ? '' : 'can--empty'}`} aria-label={`Water for ${can} beds`}>
+        <Ring part={canHolds ? can / canHolds : 0}>
+          <Picture id="can" />
+        </Ring>
+        {can}
+      </span>
+    </>
+  );
+}
+/** Runs again every second, for a clock. */
+function useSeconds(): number {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const timer = window.setInterval(() => setSeconds((s) => s + 1), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return seconds;
+}
+
+function Seeds({ crop, isWanted }: { crop: CropId; isWanted: boolean }) {
+  const { home, player } = useGame((s) => s.game);
+  const { fields } = home;
+  const knows = useLive(() => fields.knows(crop));
+  const isPicked = useLive(() => fields.crop === crop);
+  const count = useLive(() => player.stock.count(crop));
+  const card = useRef<HTMLSpanElement>(null);
+  const { name } = GOODS[crop];
+  const { level, seconds } = cropInfo(crop);
+  return (
+    <QuickCard
+      label={
+        knows ? `Sow ${name.toLowerCase()}, you have ${count}` : `${name}, opens at farming level ${level}`
+      }
+      className={`quick-card--crop ${isWanted && !isPicked ? 'quick-card--wanted' : ''}`}
+      pressed={isPicked}
+      off={!knows}
+      onPick={() => {
+        if (!fields.choose(crop)) refuse(card.current);
+      }}
+    >
+      <Picture id={crop} />
+      {knows && <i className="quick-card__count">{count}</i>}
+      <b>{name}</b>
+      <span ref={card} className="quick-card__about">
+        {knows ? shortTime(seconds) : <Lock skill="farming" level={level} />}
+      </span>
+    </QuickCard>
   );
 }
