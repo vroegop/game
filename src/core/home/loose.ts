@@ -10,6 +10,8 @@ export interface Loose extends Vec2 {
   age: number;
   /** From the hero's own work, so it comes from further away. */
   readonly own: boolean;
+  /** There was no room for it, and the player knows. Forgotten when the hero walks away. */
+  refused: boolean;
   /** Seconds since the hero took it, or null while it lies there. */
   taken: number | null;
 }

@@ -46,6 +46,15 @@ function start(chest: Goods, more: PieceId[] = [], change: (state: GameState) =>
 }
 
 describe('the way to copper', () => {
+  it('points at logs that were left behind, but not across the water', () => {
+    const { home, at } = start({ ore: 6 }, ['furnace']);
+    const near = { x: FAR.x + 2, z: FAR.z };
+    const islet = home.plants.list.find((p) => p.outer)!;
+    home.lay('wood', islet);
+    expect(at(FAR)).toMatchObject({ landmark: { type: 'plant', plant: { type: 'tree' } } });
+    home.lay('wood', near);
+    expect(at(FAR)).toMatchObject({ landmark: { type: 'loose', loose: near } });
+  });
   it('goes from a furnace to three bars, and names the wood from the start', () => {
     expect(start({}).home.guide.next().step).toEqual({ do: 'get', goods: { stone: 4 } });
     const { home, at } = start({ stone: 4 });

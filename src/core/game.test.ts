@@ -204,9 +204,33 @@ describe('gathering', () => {
     home.accept();
     run(5);
     expect(felled).toHaveLength(1);
-    // The logs are given up, so nothing is left lying around.
-    expect(home.loose.filter((l) => l.what === 'wood')).toHaveLength(0);
+    // The logs wait on the ground.
+    const logs = () => home.loose.filter((l) => l.what === 'wood').length;
+    const left = logs();
+    expect(left).toBeGreaterThan(0);
     expect(home.offer?.id).toBe('clear');
+    expect(game.save().home.loose.filter((l) => l.what === 'wood')).toHaveLength(left);
+    // As soon as there is room, the hero takes them.
+    game.player.stock.use('wood', 10);
+    run(2);
+    expect(logs()).toBe(0);
+    expect(game.player.stock.count('wood')).toBeGreaterThanOrEqual(left);
+  });
+  it('says once per visit that there is no room for what lies there', () => {
+    const { home, run, count } = start((s) => {
+      s.player.stock.pack = { wood: 10 };
+    });
+    const refused = count('refused');
+    const { x, z } = home.hero.position;
+    for (const off of [1, 1.4, 1.8]) home.lay('wood', { x: x + off, z });
+    run(12);
+    expect(refused).toHaveLength(1);
+    home.hero.place({ x: x - 12, z });
+    run(4);
+    home.hero.place({ x, z });
+    run(12);
+    expect(refused).toHaveLength(2);
+    expect(home.loose.filter((l) => l.what === 'wood')).toHaveLength(3);
   });
   it('still mines with a full stock of wood', () => {
     const { home, game, run } = start((s) => {
