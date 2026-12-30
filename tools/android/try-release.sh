@@ -109,7 +109,9 @@ echo "::notice::The release build starts, saves and continues"
 
 adb logcat -d >emulator/log.txt
 running || { echo "::error::The app is not running any more"; exit 1; }
-if grep -E 'FATAL EXCEPTION|Capacitor/Console.*E |plugin is not implemented' emulator/log.txt; then
+# Android names the app on the line below a crash. The tool that reads the screen can crash too, and that says nothing.
+crashed() { grep -A2 'FATAL EXCEPTION' emulator/log.txt | grep -F "Process: $app"; }
+if crashed || grep -E 'Capacitor/Console.*E |plugin is not implemented' emulator/log.txt; then
   echo '::error::The app reported errors, see the log'
   exit 1
 fi
