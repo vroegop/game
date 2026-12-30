@@ -5,6 +5,11 @@ export interface QualityLimits {
   max: number;
 }
 
+/** A frame longer than this, in seconds, is a hitch: loading, or the game was in the background. */
+const HITCH = 0.25;
+/** So many of them in a row are no hitch. The device cannot keep up at all. */
+const HITCHES_IN_A_ROW = 5;
+
 /**
  * Picks the render resolution from measured frame times. It drops quickly when frames are late
  * and climbs back slowly, and it stops climbing to a level that has already failed.
@@ -17,6 +22,7 @@ export class AdaptiveResolution {
   private frames = 0;
   private time = 0;
   private goodWindows = 0;
+  private hitches = 0;
 
   constructor(limits: QualityLimits) {
     this.min = limits.min;
@@ -27,8 +33,10 @@ export class AdaptiveResolution {
 
   /** Feed every frame. Returns the new pixel ratio when it changes. */
   sample(dt: number): number | undefined {
-    // Loading hitches and background pauses say nothing about the GPU.
-    if (dt > 0.25) return undefined;
+    // One hitch says nothing about the GPU.
+    this.hitches = dt > HITCH ? this.hitches + 1 : 0;
+    if (this.hitches >= HITCHES_IN_A_ROW) return this.giveUp();
+    if (this.hitches > 0) return undefined;
     this.frames += 1;
     this.time += dt;
     if (this.time < 1) return undefined;
@@ -47,6 +55,12 @@ export class AdaptiveResolution {
       return this.set(Math.min(this.value + 0.25, this.ceiling));
     }
     return undefined;
+  }
+
+  private giveUp(): number | undefined {
+    this.hitches = this.frames = this.time = this.goodWindows = 0;
+    this.ceiling = Math.max(this.min, this.value - 0.25);
+    return this.set(this.min);
   }
 
   private set(next: number): number | undefined {
