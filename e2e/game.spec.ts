@@ -592,3 +592,50 @@ test('hunts a captain and goes home with its parts and a trophy', async ({ page 
   await loaded(page);
   expect(await ask(page, (g) => g.player.stock.count('cog'))).toBe(2);
 });
+
+test.describe('in the browser of a phone with a narrow page', () => {
+  // A OnePlus 12R in Chrome, below the address bar.
+  test.use({ viewport: { width: 360, height: 696 } });
+
+  test('everything is smaller, and still lies where the thumb and the world are', async ({ page }) => {
+    await start(page, ({ home }) => {
+      home.gate = {};
+    });
+    await page.mouse.move(180, 500);
+    await page.mouse.down();
+    await page.mouse.move(180, 520, { steps: 3 });
+    const stick = await page.locator('.stick--on').boundingBox();
+    expect(stick!.x).toBeCloseTo(180, 0);
+    expect(stick!.y).toBeCloseTo(500, 0);
+    await page.mouse.up();
+
+    // A bar from the furnace flies from its place in the world into the backpack.
+    const flight = await page.evaluate(async () => {
+      const bag = document.querySelector('.bag')!.getBoundingClientRect();
+      const game = (window as unknown as DebugWindow).__game;
+      return new Promise<{ off: number }>((done) => {
+        new MutationObserver((_, watch) => {
+          const fly = document.querySelector('.fly');
+          const [flight] = fly?.getAnimations() ?? [];
+          if (!fly || !flight) return;
+          watch.disconnect();
+          flight.pause();
+          flight.currentTime = Number(flight.effect!.getComputedTiming().duration) - 0.01;
+          const at = fly.getBoundingClientRect();
+          const dx = at.x + at.width / 2 - (bag.x + bag.width / 2);
+          const dy = at.y + at.height / 2 - (bag.y + bag.height / 2);
+          done({ off: Math.hypot(dx, dy) });
+        }).observe(document.querySelector('.pops')!, { childList: true });
+        const furnace = { ...game.home.hero.position } as never;
+        game.events.emit('barStored', { furnace, bar: 'bar' });
+      });
+    });
+    expect(flight.off).toBeLessThan(3);
+
+    await page.getByRole('button', { name: 'Build', exact: true }).tap();
+    await page.waitForTimeout(800);
+    const panel = await page.locator('.builder').boundingBox();
+    expect(panel!.width).toBeCloseTo(360, 0);
+    expect(696 - panel!.y).toBeLessThan(696 * 0.4);
+  });
+});

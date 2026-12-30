@@ -15,6 +15,13 @@ public class MainActivity extends BridgeActivity {
         EdgeToEdge.enable(this);
     }
 
+    /** The font size of the phone would enlarge words but not their buttons. The page fits itself to the phone. */
+    @Override
+    public void onResume() {
+        super.onResume();
+        getBridge().getWebView().getSettings().setTextZoom(100);
+    }
+
     /** Android shows the system bars again after dialogs and app switches, so hide them on every focus. */
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
