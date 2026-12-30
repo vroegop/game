@@ -12,6 +12,7 @@ import {
   SMELT_ORDER,
   type GoodId,
   type Goods,
+  type HelperId,
   type LandmarkId,
   type LooseId,
   type PieceId,
@@ -37,6 +38,7 @@ export type Landmark =
   | { type: 'islet'; at: Vec2 }
   | { type: 'water'; at: Vec2 }
   | { type: 'fire'; at: Vec2 }
+  | { type: 'person'; id: HelperId; at: Vec2 }
   | { type: 'place'; id: LandmarkId; at: Vec2 };
 
 export function placeOf(landmark: Landmark): Vec2 {
@@ -51,6 +53,7 @@ export function placeOf(landmark: Landmark): Vec2 {
       return landmark.gate;
     case 'water':
     case 'fire':
+    case 'person':
     case 'dock':
     case 'boat':
     case 'islet':
@@ -85,7 +88,6 @@ export class Guide {
       case 'bed':
         return 'bed';
       case 'helper':
-      case 'helper2':
         return this.wantedForHouse();
       case 'plant':
         return 'seed';
@@ -99,7 +101,7 @@ export class Guide {
     const { pieces, helpers } = this.home;
     const empty = pieces.rooms.some((room) => stateOf(room, pieces.list) === 'empty');
     if (empty) return 'bed';
-    const lived = pieces.homes.length ? 1 + helpers.length : 0;
+    const lived = pieces.ownBeds.length + helpers.length;
     const count = (id: PieceId) => pieces.list.filter((p) => p.id === id).length;
     return count('wall') >= 7 * lived + 5 && count('door') <= lived ? 'door' : 'wall';
   }
@@ -188,8 +190,11 @@ export class Guide {
         const bed = this.home.ownBed;
         return bed ? { type: 'piece', piece: bed } : null;
       }
+      case 'meet': {
+        const stranger = this.home.strangers.list[0];
+        return stranger ? { type: 'person', id: stranger.id, at: stranger.body.position } : null;
+      }
       case 'helper':
-      case 'helper2':
         return this.sourceOf(PIECES[this.wantedForHouse()].cost);
       case 'plant':
         return stock.seeds ? null : (this.lying('seed') ?? this.tree());

@@ -195,7 +195,7 @@ describe('a home from before campfires', () => {
   const old = (s: GameState) => {
     s.player.stock.hasChest = true;
     s.home.needsCamps = true;
-    s.home.helpers = [newHelper()];
+    s.home.helpers = [newHelper('fern')];
     const theirs = standing(HOUSE, { x: AWAY.x + 8, z: AWAY.z });
     for (const p of theirs) if (p.id === 'bed') p.owner = 1;
     s.home.pieces = [

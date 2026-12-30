@@ -31,7 +31,7 @@ export const PIECES = {
   anvil: { name: 'Anvil', kind: 'thing', cost: { stone: 4, wood: 2 }, note: 'Forges tools' },
   wall: { name: 'Wall', kind: 'edge', cost: { wood: 2 }, note: 'Closed rooms get a roof' },
   door: { name: 'Doorway', kind: 'edge', cost: { wood: 2 }, note: 'A room needs one' },
-  bed: { name: 'Bed', kind: 'thing', cost: { wood: 6 }, note: 'For you first, then one for each helper' },
+  bed: { name: 'Bed', kind: 'thing', cost: { wood: 6 }, note: 'Makes a room a house. The first is yours' },
   campfire: {
     name: 'Campfire',
     kind: 'thing',

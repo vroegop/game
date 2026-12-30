@@ -200,7 +200,13 @@ function connectHome(events: Emitter<GameEvents>): void {
         picture: 'bed',
       });
     if (state === 'house') return;
-    if (home.isHoused) proud('house', 'Another house!', 'Put a bed inside and a helper moves in');
+    const [guest] = home.strangers.promised;
+    if (home.isHoused)
+      proud(
+        'house',
+        'Another house!',
+        guest ? `Put a bed inside and ${guest.name} moves in` : 'With a bed inside, someone could live here',
+      );
     else proud('house', 'A home!', 'Now put your bed inside');
   });
   events.on('playerMovedIn', () =>
@@ -291,8 +297,9 @@ function connectHome(events: Emitter<GameEvents>): void {
     const [text, picture] = IDLE[why];
     say(`${helper.name} has nothing to do`, text, { bad: true, picture });
   });
+  events.on('strangerTalks', () => useGame.getState().openSheet('talk'));
   events.on('helperMovedIn', ({ helper }) =>
-    proud('bed', `${helper.name} moved in`, 'Choose what they gather first with the button on the left'),
+    proud(helper.id, `${helper.name} moves in`, 'Choose what they gather first with the button on the left'),
   );
   events.on('gateOpened', () =>
     say('The gate is open', 'Your island stays safe while you fight', { picture: 'gate' }),

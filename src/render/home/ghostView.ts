@@ -89,7 +89,14 @@ export class GhostView implements View {
     const { camp, kind } = material.uniforms;
     const [x, z] = [Math.round(this.at.x / 2) * 2, Math.round(this.at.z / 2) * 2];
     const { id, moving } = builder;
-    const ground = [id, moving?.key, plants.version, pieces.version, home.gate.open].join();
+    const ground = [
+      id,
+      moving?.key,
+      plants.version,
+      pieces.version,
+      home.gate.open,
+      home.strangers.version,
+    ].join();
     if (ground !== this.knownFor) {
       this.knownFor = ground;
       this.known.clear();
