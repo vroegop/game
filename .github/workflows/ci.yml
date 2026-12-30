@@ -35,6 +35,26 @@ jobs:
         if: failure()
         with: { name: e2e-results, path: test-results }
 
+  # Puts the build that passed on https://vroegop.github.io/game/
+  pages:
+    if: github.ref == 'refs/heads/main'
+    needs: [check, e2e]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { name: web, path: dist }
+      - uses: actions/upload-pages-artifact@v5
+        with: { path: dist }
+      - id: deploy
+        uses: actions/deploy-pages@v5
+
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 25
