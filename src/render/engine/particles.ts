@@ -193,7 +193,10 @@ export class Sparks {
           vec4 view = modelViewMatrix * vec4(position, 1.);
           gl_Position = projectionMatrix * view;
           // A halo reaches in front of the lamp it belongs to.
-          vec4 near = projectionMatrix * (view + vec4(0., 0., size * .55, 0.));
+          // The lower the camera, the further, or the ground would cut off its bottom.
+          float steep = clamp(viewMatrix[1][2], .25, .95);
+          float reach = max(.55, .5 * sqrt(1. - steep * steep) / steep);
+          vec4 near = projectionMatrix * (view + vec4(0., 0., size * reach, 0.));
           gl_Position.z = near.z / near.w * gl_Position.w;
           vColor = tint * smoothstep(2.5, 8., gl_Position.w);
           gl_PointSize = min(${MAX_POINT_SIZE}., size * pixels * projectionMatrix[1][1] / gl_Position.w);

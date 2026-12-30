@@ -103,9 +103,9 @@ export class Guide {
         return missing('anvil');
       case 'furnish':
         return this.wantedFurniture();
-      case 'room':
       case 'bed':
         return 'bed';
+      case 'room':
       case 'helper':
         return this.wantedForHouse();
       case 'plant':

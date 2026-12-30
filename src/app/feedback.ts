@@ -155,9 +155,14 @@ function connectHome(events: Emitter<GameEvents>): void {
   });
   events.on('tossed', ({ delay }) => window.setTimeout(() => audio.playPickup(), 320 + delay * 1000));
   events.on('refused', ({ good }) => {
-    const { stock } = useGame.getState().game.player;
+    const { player, home } = useGame.getState().game;
+    const { stock } = player;
     const more = stock.nextUpgrade(good) ? 'Make more room at the chest, or use some' : 'Use some first';
-    say(`${GOODS[good].name} storage full`, stock.hasChest ? more : 'Build a chest to hold more', {
+    // Only a camp with a house can have a chest.
+    const chest = home.isHoused
+      ? 'Build a chest to hold more'
+      : 'Build with it. A chest comes after your house';
+    say(`${GOODS[good].name} storage full`, stock.hasChest ? more : chest, {
       bad: true,
       picture: good,
     });

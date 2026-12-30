@@ -114,8 +114,18 @@ const icons = {
         d="M5 11c0-3 2-5 5-5h4c3 0 5 2 5 5v7.500a2.500 2.500 0 0 1-2.500 2.500h-9A2.500 2.500 0 0 1 5 18.500z"
         fill="currentColor"
       />
-      <path d="M8 13.200h8v4.300H8z" fill="var(--ink-deep)" opacity=".55" />
-      <path d="M11 12.300h2v3h-2z" fill="currentColor" />
+      <path
+        d="M5.500 11.300h13M8.800 20.500v-4.300a1.200 1.200 0 0 1 1.200-1.200h4a1.200 1.200 0 0 1 1.200 1.200v4.300"
+        fill="none"
+        stroke="var(--ink-deep)"
+        strokeWidth="1.600"
+      />
+      <path
+        d="M2.700 14v4.300M21.300 14v4.300"
+        stroke="currentColor"
+        strokeWidth="2.200"
+        strokeLinecap="round"
+      />
     </>
   ),
 } satisfies Record<string, ReactNode>;

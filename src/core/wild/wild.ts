@@ -520,7 +520,7 @@ export class WildSim {
     for (const foe of this.foes) if (!foe.dead) foe.interrupt();
     if (!safe) {
       this.slowMotion = 0.12;
-      this.hero.perform('fall', { hold: true });
+      this.hero.perform('collapse', { speed: 1.6, hold: true });
     }
     this.player.stock.gems += kept;
     this.player.stock.onChange();
