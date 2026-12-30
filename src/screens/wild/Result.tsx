@@ -13,6 +13,7 @@ const WAIT_MS = { safe: 350, fallen: 1500 };
 
 export function Result({ result }: { result: TripResult }) {
   const dispatch = useGame((s) => s.dispatchScreen);
+  const openSheet = useGame((s) => s.openSheet);
   const { safe, waves, kills, gems, kept, parts, trophies, record } = result;
   const [shown, setShown] = useState(false);
   // What the parts of this trip are enough for, together with those at home.
@@ -69,6 +70,9 @@ export function Result({ result }: { result: TripResult }) {
         </Button>
         <Button look="cream" cue="open" className="btn--wide" onClick={() => dispatch({ type: 'again' })}>
           Fight again
+        </Button>
+        <Button look="plain" className="link" onClick={() => openSheet('feedback')}>
+          Give feedback
         </Button>
       </div>
     </div>
