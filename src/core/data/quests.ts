@@ -60,6 +60,8 @@ export type DeedId =
   | 'harbor'
   | 'isle'
   | 'seafish'
+  /** Caught a legend of an island. */
+  | 'legend'
   /** Woke up after a storm, met the trader, and got a treasure map. */
   | 'storm'
   | 'trader'
@@ -698,6 +700,16 @@ export const QUESTS = {
     deed: 'seafish',
     of: 3,
     gems: 5,
+  },
+  legends: {
+    group: 'river',
+    after: 'seafish',
+    icon: 'moonfish',
+    text: 'Catch the legend of every island',
+    hint: 'They bite from fishing level 30. The fish book tells where, when and on what bait',
+    deed: 'legend',
+    of: 5,
+    gems: 50,
   },
   furnish: {
     group: 'home',

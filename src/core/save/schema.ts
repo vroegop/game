@@ -44,7 +44,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 26;
+export const SAVE_VERSION = 27;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -82,7 +82,7 @@ const player = z.object({
     gems: count,
   }),
   gear: z.object({ axe: tier, pick: tier, sword: tier, armor: tier }),
-  rod: z.boolean(),
+  rod: tier,
   fish: z.partialRecord(z.enum(FISH_IDS as [FishId, ...FishId[]]), z.object({ n: count, best: count })),
   xp: z.record(z.enum(SKILL_IDS), amount),
   energy: z.object({
@@ -162,6 +162,7 @@ const home = z.object({
       z: place,
       turn: count,
       owner: z.optional(count),
+      pot: z.optional(z.object({ fish: count, left: amount })),
       furnace: z.optional(
         z.object({
           queue: z.array(z.enum(ORE_IDS)),
@@ -320,9 +321,15 @@ export const migrations: Migrations = {
     Object.assign(save.home, { greatFire: null, folk: { promised: [], living: [] } });
     return save;
   }),
-  25: (data) => {
+  // Until version 26 all rods were the same.
+  25: forGames((save) => {
+    const { player } = save as unknown as { player: { rod: boolean | number } };
+    player.rod = player.rod ? 1 : 0;
+    return save;
+  }),
+  26: (data) => {
     (data as { settings: { seaMap?: boolean } }).settings.seaMap = true;
-    if (hasGame(data)) heavyPacks(data as unknown as SaveV25);
+    if (hasGame(data)) heavyPacks(data as unknown as SaveV26);
     return data;
   },
 };
@@ -336,8 +343,8 @@ function forGames(change: (save: AnyGame) => unknown): (data: unknown) => unknow
   return (data) => (hasGame(data) ? change(data) : data);
 }
 
-/** Until version 26 a backpack held a full stock of everything, and boats carried only the player. */
-interface SaveV25 {
+/** Until version 27 a backpack held a full stock of everything, and boats carried only the player. */
+interface SaveV26 {
   player: {
     stock: { pack: Record<string, number>; chest: Record<string, number>; hasChest: boolean };
     xp: Record<string, number>;
@@ -345,7 +352,7 @@ interface SaveV25 {
   home: { boat: object | null };
 }
 /** Whoever has a chest finds everything in it, also when that is more than it holds. */
-function heavyPacks({ player: { stock, xp }, home }: SaveV25): void {
+function heavyPacks({ player: { stock, xp }, home }: SaveV26): void {
   if (stock.hasChest) {
     for (const [good, n] of Object.entries(stock.pack)) stock.chest[good] = (stock.chest[good] ?? 0) + n;
     stock.pack = {};

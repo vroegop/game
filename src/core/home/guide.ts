@@ -357,6 +357,8 @@ export class Guide {
       }
       case 'forge':
         return this.piece('anvil') ? this.toForge(FORGE.axe.tiers[TIER.copper].cost) : this.toBuild('anvil');
+      case 'legends':
+        return null;
       case 'string':
         return this.lying('string');
       case 'fish':

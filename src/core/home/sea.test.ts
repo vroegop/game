@@ -47,7 +47,7 @@ function start(change: (state: GameState) => void = () => undefined) {
   );
   state.player.quests.pinned = 'dock';
   Object.assign(state.player.stock, { hasChest: true, upgrades: { wood: 2 } });
-  state.player.rod = true;
+  state.player.rod = 1;
   change(state);
   const events = new Emitter<GameEvents>();
   const game = new Game(state, new Rng(1), events);

@@ -43,6 +43,13 @@ describe('Stock', () => {
     expect([stock.count('wood'), stock.everywhere('wood')]).toEqual([8, 20]);
     expect(new Stock(stock.save()).everywhere('wood')).toBe(20);
   });
+  it('leaves bait with the player, on every shore', () => {
+    const stock = new Stock({ hasChest: true, pack: { worm: 3 } });
+    stock.holdSize = 9;
+    expect([stock.stow(), stock.stowAboard(), stock.inPack]).toEqual([null, null, 0]);
+    stock.land = 'golden';
+    expect(stock.count('worm')).toBe(3);
+  });
   it('pays with what is on board last, and moves the backpack there piece by piece', () => {
     const stock = new Stock({ hasChest: true, pack: { wood: 3, string: 1 }, chest: { wood: 4 } });
     stock.holdSize = 2;

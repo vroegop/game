@@ -2,6 +2,7 @@ import type {
   BoatId,
   CaptainId,
   GearId,
+  WareId,
   DutyId,
   FolkId,
   HelperId,
@@ -83,7 +84,7 @@ export interface GameEvents {
   // Making things
   toolMade: { gear: GearId; tier: Tier };
   forgeBlow: { at: Vec2 };
-  forged: { gear: GearId; tier: Tier };
+  forged: { gear: WareId; tier: Tier };
   anvilOpened: undefined;
   autoWorkSet: { on: boolean };
   furnaceFed: { furnace: Piece; ore: OreId };
@@ -140,7 +141,11 @@ export interface GameEvents {
   /** A warning: in a moment a pull is perfect. */
   fishBites: { at: Vec2 };
   /** The player pulled too early, or not in time. */
-  fishGone: { at: Vec2; early: boolean };
+  fishGone: { at: Vec2; early: boolean; fight: 'slips' | 'lost' | null };
+  /** A big fish took a perfect pull, and fights on. */
+  fishFights: { at: Vec2; first: boolean };
+  /** Fish out of a pot by the water. */
+  potEmptied: { at: Vec2; n: number };
   /** `left` is how many are still in this spot. */
   fishCaught: {
     at: Vec2;
@@ -151,9 +156,11 @@ export interface GameEvents {
     /** The first of its kind, or the biggest so far. */
     news: 'new' | 'record' | null;
     left: number;
+    /** Perfect catches in a row, with this one. */
+    streak: number;
   };
   /** Gems came up instead of a fish. */
-  gemsFished: { at: Vec2; to: Vec2; n: number; left: number };
+  gemsFished: { at: Vec2; to: Vec2; n: number; left: number; streak: number };
   kitchenOpened: undefined;
   cookingStarted: { meal: MealId };
   cooked: { meal: MealId; at: Vec2 };

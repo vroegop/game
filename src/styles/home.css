@@ -491,6 +491,10 @@
   color: var(--gold);
 }
 
+/* The choice of bait takes the corner of the small map and the wind, which make room for it. */
+.home:has(.action--cast) {
+  --lift: 126px;
+}
 /* At sea, on the side where no other button is. Only its close button catches the thumb. */
 .minimap {
   position: absolute;
@@ -500,8 +504,10 @@
   height: 132px;
   animation: action-in 0.4s var(--bounce);
   transition:
+    translate 0.4s var(--bounce),
     opacity 0.24s,
     scale 0.24s;
+  translate: 0 calc(-1 * var(--lift, 0px));
   pointer-events: none;
 }
 .minimap.leaving {
@@ -609,13 +615,14 @@
   transition:
     translate 0.4s var(--bounce),
     opacity 0.24s;
+  translate: 0 calc(-1 * var(--lift, 0px));
   pointer-events: none;
 }
 .home:has(.minimap__open) .wind {
-  translate: 0 -58px;
+  translate: 0 calc(-58px - var(--lift, 0px));
 }
 .home:has(.minimap__disc) .wind {
-  translate: 0 -150px;
+  translate: 0 calc(-150px - var(--lift, 0px));
 }
 .wind.leaving {
   opacity: 0;
@@ -717,6 +724,8 @@
 }
 .catch__fishes {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 5px;
 }
 .catch__fishes > span {

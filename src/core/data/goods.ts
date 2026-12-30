@@ -17,6 +17,8 @@ export const GOODS = {
   cog: { name: 'Old gear' },
   glass: { name: 'Spirit glass' },
   string: { name: 'String' },
+  worm: { name: 'Worm' },
+  glowcap: { name: 'Glowcap' },
   fish: { name: 'Fish' },
   grilled: { name: 'Grilled fish' },
   platter: { name: 'Fish platter' },
@@ -36,8 +38,11 @@ export type Goods = Partial<Record<GoodId, number>>;
 /** What can lie on the ground. Seeds are not goods: they take no space. */
 export type LooseId = GoodId | 'seed';
 
+/** Bait stays with the player, who may want to fish on any shore. */
+const BAIT: readonly GoodId[] = ['worm', 'glowcap'];
+export const isBait = (good: GoodId) => BAIT.includes(good);
 /** These weigh nothing in the backpack. */
-const LIGHT: readonly GoodId[] = [...PART_IDS, 'flint', 'string'];
+const LIGHT: readonly GoodId[] = [...PART_IDS, ...BAIT, 'flint', 'string'];
 export const isLight = (good: GoodId) => LIGHT.includes(good);
 
 export const entries = (goods: Goods) => Object.entries(goods) as [GoodId, number][];

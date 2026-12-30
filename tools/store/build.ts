@@ -37,7 +37,7 @@ const village = (save: SaveData) => {
   player.stock.hasChest = true;
   player.stock.chest = { wood: 60, stone: 60, bar: 20 };
   player.stock.gems = 14;
-  player.rod = true;
+  player.rod = 1;
   for (const skill of Object.keys(player.xp) as (keyof typeof player.xp)[]) player.xp[skill] = 900;
   player.quests.done = [
     ...(['flint', 'tree', 'pick', 'stone', 'room', 'bed', 'chest', 'sleep', 'meet', 'helper'] as const),

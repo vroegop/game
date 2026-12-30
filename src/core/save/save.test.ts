@@ -145,7 +145,7 @@ describe('game save', () => {
         stock: { chestLevel: 2, pack: { wood: 5 }, chest: { wood: 45, stone: 10 }, seeds: 0, gems: 7 },
       },
     };
-    const loaded = parseSave(migrations[25]!(migrations[2]!(old)));
+    const loaded = parseSave(migrations[26]!(migrations[2]!(old)));
     expect(loaded.player.stock).toMatchObject({ hasChest: true, gems: 7, chest: { wood: 50, stone: 10 } });
     const now = new Stock(loaded.player.stock);
     expect([now.limit('wood'), now.limit('stone'), now.count('wood')]).toEqual([80, 40, 50]);
@@ -327,11 +327,20 @@ describe('game save', () => {
       return { settings, home, player: { ...player, rod, fish: undefined, quests } };
     };
     const angler = fromVersion(19, old(true)).player;
-    expect([angler.rod, angler.fish]).toEqual([true, {}]);
+    expect([angler.rod, angler.fish]).toEqual([1, {}]);
     expect(new Quests(angler.quests).pinned).toBe('fish');
     const other = fromVersion(19, old(false)).player;
-    expect(other.rod).toBe(false);
+    expect(other.rod).toBe(0);
     expect(new Quests(other.quests).pinned).toBe('string');
+  });
+
+  it('keeps the rod of version 25 as the first of its kind', () => {
+    const old = (rod: boolean) => {
+      const { player, home, settings } = defaultSave();
+      return { settings, home, player: { ...player, rod } };
+    };
+    expect(fromVersion(25, old(true)).player.rod).toBe(1);
+    expect(fromVersion(25, old(false)).player.rod).toBe(0);
   });
 
   it('gives whoever beat captains in version 21 the trophy of Grumm', () => {
@@ -367,7 +376,7 @@ describe('game save', () => {
     expect(greatFire.step).toBe(0);
   });
 
-  it('puts a heavy backpack of version 25 in the chest, and gives boats and harbors their place', () => {
+  it('puts a heavy backpack of version 26 in the chest, and gives boats and harbors their place', () => {
     const { player, home, settings } = defaultSave();
     const old = (hasChest: boolean) => ({
       settings: { ...settings, seaMap: undefined },
@@ -384,10 +393,10 @@ describe('game save', () => {
       },
       home: { ...home, harbor: undefined, boat: { id: 'raft', x: -40, z: 30, heading: 0 } },
     });
-    const now = fromVersion(25, old(true));
+    const now = fromVersion(26, old(true));
     expect(now.player.stock).toMatchObject({ pack: {}, chest: { wood: 28, ore: 15 }, isles: {}, hold: {} });
     expect(now.home).toMatchObject({ harbor: 0, boat: { id: 'raft', level: 0, damaged: false } });
     expect([now.settings.seaMap, now.player.xp.carrying]).toEqual([true, 0]);
-    expect(fromVersion(25, old(false)).player.stock.pack).toEqual({ wood: 18, ore: 15 });
+    expect(fromVersion(26, old(false)).player.stock.pack).toEqual({ wood: 18, ore: 15 });
   });
 });

@@ -15,7 +15,11 @@ import {
   FLINT_PICK_COST,
   FLINT_POWER,
   BEST_TIER,
-  gearInfo,
+  wareInfo,
+  fishInfo,
+  FISH_POT,
+  type WareId,
+  type SkillId,
   FORGE_BLOWS,
   isLight,
   GOODS,
@@ -220,6 +224,7 @@ export interface Offer {
     | 'rod'
     | 'pull'
     | 'cast'
+    | 'empty'
     | 'boat'
     | 'fetch'
     | 'unload'
@@ -275,7 +280,8 @@ const WAITS_AT: readonly Offer['id'][] = [
 export interface NextTier {
   tier: Tier;
   cost: Goods;
-  /** The smithing level that opens it. */
+  /** The level that opens it. */
+  skill: SkillId;
   level: number;
   isOpen: boolean;
 }
@@ -556,6 +562,7 @@ export class HomeSim {
     hero.step(dt);
     if (this.playing) this.explorer.step(dt);
 
+    this.fishing.watch();
     this.stepLoose(dt);
     this.stow(dt);
     this.feedSites(dt);
@@ -623,6 +630,7 @@ export class HomeSim {
       sapling.left -= dt * this.repairs.growth;
       this.growUp(sapling);
     }
+    this.fillPots(dt);
     for (const helper of this.helpers) helper.pass(dt);
     this.dropSeeds(dt);
     this.dropFlint(dt);
@@ -642,10 +650,37 @@ export class HomeSim {
       sapling.left -= seconds * this.repairs.growth;
       if (this.growUp(sapling)) trees += 1;
     }
+    this.fillPots(seconds);
     const brought: Goods = {};
     for (const helper of this.helpers)
       for (const [good, n] of entries(helper.away(seconds))) brought[good] = (brought[good] ?? 0) + n;
     return { brought, bars: countBars() - barsBefore, trees };
+  }
+
+  private fillPots(seconds: number): void {
+    for (const { pot } of this.pieces.pots) {
+      pot.left -= seconds;
+      while (pot.left <= 0 && pot.fish < FISH_POT.holds) {
+        pot.fish += 1;
+        pot.left += FISH_POT.every;
+        this.events.emit('changed', undefined);
+      }
+      // A full pot waits for the player.
+      if (pot.fish >= FISH_POT.holds) pot.left = FISH_POT.every;
+    }
+  }
+  /** What there is room for goes along, and the rest swims on in the pot. */
+  private emptyPot(piece: Piece): void {
+    const { pot } = piece;
+    let n = 0;
+    while (pot?.fish && this.player.stock.pick('fish')) {
+      pot.fish -= 1;
+      n += 1;
+    }
+    if (!n) return;
+    this.events.emit('potEmptied', { at: piece, n });
+    this.events.emit('gained', { what: 'fish', n });
+    this.player.gain('fishing', FISH_POT.xp * n);
   }
 
   /** Back from the Wildlands, in front of the gate. */
@@ -912,6 +947,7 @@ export class HomeSim {
       player.reach('tree');
       if (gives === 'blossom') player.reach('blossom');
       if (!player.gear.axe) this.makeAxe();
+      this.fishing.turnUp(target);
       const lastOne = !plants.trees.some((t) => !t.outer) && !plants.saplings.length;
       const stranded = lastOne && !player.stock.seeds && !this.lying('seed');
       if (this.rng.chance(TREE.seedChance) || stranded) this.lay('seed', target, 1);
@@ -929,8 +965,12 @@ export class HomeSim {
     if (move === 'hammer') this.holding = 'hammer';
     else this.takeTool(move === 'mine' ? 'pick' : move === 'chop' ? 'axe' : null);
   }
-  private takeTool(tool: GearId | null): void {
+  private takeTool(tool: WareId | null): void {
     const { gear, stock } = this.player;
+    if (tool === 'rod') {
+      this.holding = 'rod';
+      return;
+    }
     this.holding = tool && gear[tool] ? tool : tool === 'axe' && stock.count('flint') ? 'flint' : null;
   }
 
@@ -1260,7 +1300,8 @@ export class HomeSim {
   }
   /** What a piece still waits for, or an empty string. */
   lockOn(id: PieceId): string {
-    const { needs, plan, giftOf } = pieceInfo(id);
+    const { needs, plan, caught, giftOf } = pieceInfo(id);
+    if (caught && !this.player.fish[caught]) return `Catch ${fishInfo(caught).name} first`;
     if (plan && !this.surprises.hasPlan(id)) return `${TRADER.name} the trader has the plan for this`;
     if (giftOf && (this.folk.neighbor(giftOf)?.hearts ?? 0) < FAVORS.gift)
       return `${folkInfo(giftOf).name} shows you at ${FAVORS.gift} hearts`;
@@ -1301,6 +1342,10 @@ export class HomeSim {
   problemOnSite(id: PieceId, at: Spot, moving: Piece | null = null): string {
     const { kind } = pieceInfo(id);
     if (settledInland(at.x, at.z) < BUILDABLE) return 'Too close to the sea';
+    if (id === 'fishpot') {
+      const water = Math.min(settledInland(at.x, at.z), HOME_RIVER.edge(at.x, at.z));
+      if (water > FISH_POT.fromWater) return 'Place it closer to the water';
+    }
     if (this.wet(kind, at)) return 'Too close to the river';
     const same = this.pieces.at(at.key);
     if (same && same !== moving) return 'Already built here';
@@ -1361,14 +1406,16 @@ export class HomeSim {
     const piece: Piece = { id, key: at.key, x: at.x, z: at.z, turn: at.turn };
     if (worksAs(id, 'furnace')) piece.furnace = newFurnace();
     if (piece.furnace && id === 'greatfurnace') makeTwin(piece.furnace);
+    if (id === 'fishpot') piece.pot = { fish: 0, left: FISH_POT.every };
     const camp = this.camps.at(at);
     // The first bed at a campfire is always the player's.
     if (id === 'bed' && !camp?.bed) piece.owner = PLAYER;
     const closed = this.pieces.add(piece);
     this.checkChest();
     events.emit('built', { piece });
-    if (pieceInfo(id).wonFrom) player.reach('hang');
-    else player.gain('building', XP.build);
+    const { wonFrom, caught } = pieceInfo(id);
+    if (wonFrom) player.reach('hang');
+    else if (!caught) player.gain('building', XP.build);
     if (RARE_PIECES.includes(id)) player.reach('rare');
     if (worksAs(id, 'chest')) player.reach('chest');
     if (id === 'bed' && piece.owner !== PLAYER) this.adviseChest(piece);
@@ -1454,6 +1501,7 @@ export class HomeSim {
     }
     if (piece.id === 'campfire' && this.camps.isUsed(piece)) return 'Things were built around this fire';
     if (piece.furnace?.queue.length || piece.furnace?.out.length) return 'The furnace is still working';
+    if (piece.pot?.fish) return 'There are fish in it';
     const tooMuch = stock.tooMuch(cost);
     if (tooMuch) return `No room for the ${GOODS[tooMuch].name.toLowerCase()}`;
     const hung = roleOf(piece.id) && this.pieces.hungOn(piece);
@@ -1677,7 +1725,7 @@ export class HomeSim {
   /** Stations and planted trees within reach, the closest first. */
   private get placesHere(): (Piece | Plant)[] {
     const near = (p: Vec2) => distance(p, this.hero.position);
-    const places: (Piece | Plant)[] = (['furnace', 'anvil', 'chest'] as const)
+    const places: (Piece | Plant)[] = (['furnace', 'anvil', 'chest', 'fishpot'] as const)
       .map((id) => this.pieces.nearest(id, this.hero.position))
       .filter((p): p is Piece => p !== null && near(p) < STATION_REACH);
     const own = this.plants.near.around(this.hero.position, 2.4).find((p) => isOwn(p) && near(p) < 2.4);
@@ -1706,6 +1754,7 @@ export class HomeSim {
       before?.label === this.offer?.label &&
       before?.gems === this.offer?.gems &&
       before?.ready === this.offer?.ready &&
+      sameFishes(before?.fishes, this.offer?.fishes) &&
       before?.menu?.piece === this.offer?.menu?.piece;
     if (!same) this.events.emit('changed', undefined);
   }
@@ -1858,7 +1907,7 @@ export class HomeSim {
   private makeRod(): void {
     const { player, hero, events } = this;
     if (!player.stock.pay(ROD_COST)) return;
-    player.rod = true;
+    player.rod = 1;
     this.holding = 'rod';
     hero.perform('cheer', { speed: 1.4 });
     events.emit('rodMade', undefined);
@@ -1909,6 +1958,11 @@ export class HomeSim {
     if (piece.id === 'anvil') {
       const run = () => this.events.emit('anvilOpened', undefined);
       return { id: 'forge', label: 'Forge', ready: true, run };
+    }
+    if (piece.pot) {
+      const { fish } = piece.pot;
+      if (!fish || this.player.stock.isFull('fish')) return null;
+      return { id: 'empty', label: 'Empty the fish pot', ready: true, run: () => this.emptyPot(piece) };
     }
     if (this.menuShut || this.asked || this.still < MENU_AFTER) return null;
     const menu: QuickMenu = { id: piece.furnace ? 'furnace' : 'chest', piece };
@@ -1964,19 +2018,23 @@ export class HomeSim {
     if (gear === 'pick') player.reach('pick');
   }
 
+  tierOf(gear: WareId): Tier {
+    const { player } = this;
+    return gear === 'rod' ? player.rod : player.gear[gear];
+  }
   /** The next tier for a tool at the anvil, with its price. Null when it is the best there is. */
-  nextTier(gear: GearId): NextTier | null {
-    const { tiers } = gearInfo(gear);
-    for (let tier = this.player.gear[gear] + 1; tier <= BEST_TIER; tier++) {
+  nextTier(gear: WareId): NextTier | null {
+    const { tiers, skill = 'smithing' } = wareInfo(gear);
+    for (let tier = this.tierOf(gear) + 1; tier <= BEST_TIER; tier++) {
       const info = tiers[tier as Tier];
       if (!info) continue;
       const { cost, level = 1 } = info;
-      const isOpen = this.player.meets({ skill: 'smithing', level });
-      return { tier: tier as Tier, cost, level, isOpen };
+      const isOpen = this.player.meets({ skill, level });
+      return { tier: tier as Tier, cost, skill, level, isOpen };
     }
     return null;
   }
-  forge(gear: GearId): boolean {
+  forge(gear: WareId): boolean {
     const { hero, player, events } = this;
     const next = this.nextTier(gear);
     const anvil = this.pieces.nearest('anvil', hero.position);
@@ -1995,9 +2053,10 @@ export class HomeSim {
     blow(1);
     return true;
   }
-  private finishForging(gear: GearId, tier: Tier): void {
+  private finishForging(gear: WareId, tier: Tier): void {
     const { player, hero } = this;
-    player.gear[gear] = tier;
+    if (gear === 'rod') player.rod = tier;
+    else player.gear[gear] = tier;
     this.still = 0;
     this.takeTool(gear === 'armor' ? 'axe' : gear);
     this.events.emit('forged', { gear, tier });
@@ -2010,6 +2069,11 @@ export class HomeSim {
     hero.perform('cheer', { speed: 1.2 });
   }
 }
+
+/** Whether the player would read the same chances. */
+const sameFishes = (a: readonly FishChance[] = [], b: readonly FishChance[] = []) =>
+  a.length === b.length &&
+  a.every(({ id, chance }, i) => id === b[i]!.id && Math.abs(chance - b[i]!.chance) < 0.005);
 
 export const delivered = ({ left, cost }: Site) => 1 - total(left) / total(cost);
 const site = ({ x, z }: Vec2, cost: Goods, left: Goods): Site => ({

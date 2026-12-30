@@ -3,6 +3,7 @@ import {
   entries,
   GOOD_IDS,
   GREAT_CHEST,
+  isBait,
   isLight,
   isMeal,
   loadOf,
@@ -207,7 +208,7 @@ export class Stock {
     if (!this.hasChest) return null;
     const chest = this.chestOf(this.land!);
     // What was carried over from another island may not fit.
-    return this.unpack(chest, (good) => (chest[good] ?? 0) < this.limit(good));
+    return this.unpack(chest, (good) => !isBait(good) && (chest[good] ?? 0) < this.limit(good));
   }
   /** Moves one thing from the backpack to the hold of the boat, and says what it was. */
   stowAboard(): GoodId | null {

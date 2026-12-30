@@ -18,6 +18,11 @@ export const BOOST_PICTURES: Record<BoostId, PictureId> = {
 const CATCHES = {
   sea: ['Fishing at sea', 'raft'],
   more: ['One more fish from every catch', 'fish'],
+  night: ['Night and storm fish', 'eel'],
+  legends: ['Legends of the islands', 'mossback'],
+  deep: ['Fishing in deep water', 'oarfish'],
+  most: ['Yet another fish from every catch', 'halibut'],
+  master: ['The King of the Deep', 'deepking'],
 } as const;
 
 /** What a skill level opens, in words. */
