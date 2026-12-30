@@ -1,5 +1,5 @@
 import type { Mesh, MeshLambertMaterial } from 'three';
-import { PIECE_IDS, pieceInfo, SMELT, STYLED, type PieceId, type StyleId } from '../../core/data';
+import { PIECE_IDS, pieceInfo, SMELT, type PieceId, type StyleId } from '../../core/data';
 import type { Piece } from '../../core/home/pieces';
 import { clamp, distance, type Vec2 } from '../../core/math';
 import { inRoom, type Room } from '../../core/rules/grid';
@@ -35,8 +35,6 @@ interface Roof {
   /** 1 is solid, 0 is gone. */
   seen: number;
 }
-/** Walls in all styles are painted the same way, so a house of any of them costs one draw call. */
-const THINGS = PIECE_IDS.filter((id) => pieceInfo(id).kind === 'thing' || STYLED.includes(id));
 /** What shines by itself, how high, and how far to the side. */
 const LIGHTS: Partial<Record<PieceId, { y: number; side: number; size: number }>> = {
   light: { y: 1.85, side: 0.62, size: 4.6 },
@@ -51,7 +49,7 @@ export class PiecesView implements View {
   private readonly stage: Stage;
   private readonly copies = new Map<Piece, Copy>();
   private readonly flocks = new Map<PieceId, Copies>();
-  /** Things to stand in a house: many kinds with a few of each. */
+  /** Many kinds with a few of each. All walls are painted the same way, so houses in every style cost one draw call. */
   private readonly things: Assortment<PieceId>;
   private readonly roofs = new Map<string, Roof>();
   private readonly lowWalls = new Set<string>();
@@ -60,7 +58,7 @@ export class PiecesView implements View {
   constructor(stage: Stage) {
     this.stage = stage;
     this.things = stage.assortment(
-      new Map(THINGS.map((id) => [id, pieceLook(stage.models, id).parts] as const)),
+      new Map(PIECE_IDS.map((id) => [id, pieceLook(stage.models, id).parts] as const)),
     );
     this.sync();
     stage.on('built', ({ piece }) => this.drop(piece));
@@ -131,9 +129,7 @@ export class PiecesView implements View {
   private flock(id: PieceId): Copies {
     let flock = this.flocks.get(id);
     if (!flock) {
-      flock = THINGS.includes(id)
-        ? this.things.of(id)
-        : this.stage.flock(pieceLook(this.stage.models, id).parts);
+      flock = this.things.of(id);
       this.flocks.set(id, flock);
     }
     return flock;
