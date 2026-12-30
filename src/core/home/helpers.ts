@@ -74,7 +74,7 @@ export class Helper {
     this.name = helperInfo(from.id).name;
     this.wait = this.owner;
     this.duties = dutiesWith(null, from.duties);
-    this.ready = { wood: 0, stone: 0, ore: 0, iron: 0, ...from.ready };
+    this.ready = { wood: 0, stone: 0, ore: 0, tin: 0, iron: 0, ...from.ready };
     this.body = new Body(home.freeSpot(this.bed));
   }
   save(): HelperState {

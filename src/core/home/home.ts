@@ -11,6 +11,7 @@ import {
   restyles,
   SKILLS,
   timberOf,
+  TIER,
   FLINT_PICK_COST,
   FLINT_POWER,
   BEST_TIER,
@@ -97,6 +98,7 @@ import { Strangers } from './strangers';
 import {
   isOwn,
   Plants,
+  richness,
   yieldOf,
   type Plant,
   type PlantsState,
@@ -764,10 +766,8 @@ export class HomeSim {
       if (target.hits > 0) return events.emit('rockHit', { rock: target });
       plants.remove(target);
       events.emit('rockBreaks', { rock: target });
-      const yields = yieldOf(target);
-      this.scatter(target.kind, yields, target);
-      const { xp, yields: usual } = ROCKS[target.kind];
-      player.gain('mining', (xp * yields) / usual);
+      this.scatter(target.kind, this.amountFrom(target), target);
+      player.gain('mining', ROCKS[target.kind].xp * richness(target));
       if (target.kind !== 'ore') player.reach(target.kind);
       return;
     }
@@ -779,8 +779,8 @@ export class HomeSim {
     events.emit('treeFalls', { tree: target, away });
     this.timers.after(TREE_FALL_SECONDS, () => {
       events.emit('treeDown', { tree: target, away });
-      const { gives, yields, xp } = timberOf(target.kind);
-      this.scatter(gives, yields, target, away);
+      const { gives, xp } = timberOf(target.kind);
+      this.scatter(gives, this.amountFrom(target), target, away);
       player.gain('woodcutting', xp);
       player.reach('tree');
       if (gives === 'blossom') player.reach('blossom');
@@ -789,6 +789,12 @@ export class HomeSim {
       const stranded = lastOne && !player.stock.seeds && !this.lying('seed');
       if (this.rng.chance(TREE.seedChance) || stranded) this.lay('seed', target, 1);
     });
+  }
+
+  /** What comes out this time. Two and a half is two or three, as often. */
+  private amountFrom(target: Target): number {
+    const { gear } = this.player;
+    return Math.floor(yieldOf(target, target.type === 'tree' ? gear.axe : gear.pick) + this.rng.next());
   }
 
   /** Takes the right tool in the hand for a repair. */
@@ -1604,8 +1610,9 @@ export class HomeSim {
     this.events.emit('forged', { gear, tier });
     player.gain('smithing', XP.forge[tier]!);
     player.reach('forge');
-    if (tier === 4) player.reach('forge:gold');
-    if (tier === 5) player.reach('forge:crystal');
+    if (tier === TIER.bronze) player.reach('forge:bronze');
+    if (tier === TIER.gold) player.reach('forge:gold');
+    if (tier === TIER.crystal) player.reach('forge:crystal');
     if (gear === 'armor') player.reach('armor');
     hero.perform('cheer', { speed: 1.2 });
   }

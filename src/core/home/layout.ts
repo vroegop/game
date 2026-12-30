@@ -1,5 +1,6 @@
 import {
   GATE,
+  HEART_TURNS,
   HOME_REGIONS,
   ISLE_IDS,
   ISLES,
@@ -311,10 +312,12 @@ export function isleLayout(id: IsleId): Layout {
     isle.hills(id, growth);
     isle.grow(id, growth);
   }
-  const turns = regionInfo(id).turns ?? {};
-  const rocks = isle.rocks.map((rock) => ({ ...rock, kind: turns[rock.kind] ?? rock.kind }));
+  const rocks = turned(isle.rocks, regionInfo(id).turns);
   return { trees: isle.trees, rocks, scenery: isle.scenery };
 }
+/** Some rocks hold something else than they were laid out with. They stay in the same places. */
+const turned = (rocks: readonly RockSpot[], turns: Partial<Record<RockKind, RockKind>> = {}): RockSpot[] =>
+  rocks.map((rock) => ({ ...rock, kind: turns[rock.kind] ?? rock.kind }));
 
 /** The old island. Nothing here may move, because saves count its trees and rocks one by one. */
 function heartLayout(): Layout {
@@ -387,5 +390,5 @@ function heartLayout(): Layout {
   for (const id of HOME_REGIONS) heart.grow(id, regionInfo(id).heart!);
   // The landmarks themselves may stand elsewhere now.
   const { trees, rocks, scenery } = heart;
-  return { trees, rocks, scenery: scenery.slice(LANDMARK_LIST.length) };
+  return { trees, rocks: turned(rocks, HEART_TURNS), scenery: scenery.slice(LANDMARK_LIST.length) };
 }

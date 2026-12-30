@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOOST_IDS } from '../data';
+import { BOOST_IDS, type Tier } from '../data';
 import { Rng } from '../rng';
 import { feedFurnace, furnaceTime, gemsFor, newFurnace, runFurnace } from './furnace';
 import { dutiesWith, helpersWant } from './helpers';
@@ -68,9 +68,10 @@ describe('skills', () => {
   });
   it('gives hearts for combat and for armour', () => {
     expect(maxHearts(0, 0)).toBe(5);
-    expect(maxHearts(0, 3)).toBe(7);
-    expect(maxHearts(1e6, 3)).toBe(11);
-    expect(strikePower(0, 3)).toBeGreaterThan(strikePower(0, 2));
+    expect(maxHearts(0, 4)).toBe(7);
+    expect(maxHearts(1e6, 4)).toBe(11);
+    for (const tier of [2, 3, 4, 5, 6] as const)
+      expect(strikePower(0, tier)).toBeGreaterThan(strikePower(0, (tier - 1) as Tier));
   });
 });
 
@@ -119,5 +120,5 @@ it('helpers rest without a chest and when there is plenty of wood', () => {
   expect([helpersWant(stock, 'wood'), helpersWant(stock, 'stone'), helpersWant(stock, 'ore')]).toEqual([
     6, 0, 16,
   ]);
-  expect(dutiesWith('ore', ['stone', 'wood'])).toEqual(['ore', 'stone', 'wood', 'iron']);
+  expect(dutiesWith('ore', ['stone', 'wood'])).toEqual(['ore', 'stone', 'wood', 'tin', 'iron']);
 });

@@ -23,6 +23,10 @@ export function goods(models: Models, what: LooseId): Group {
       return tint(models.make('ironNugget', 1.1), palette.ironTint);
     case 'bar':
       return models.make('bar');
+    case 'tin':
+      return tint(models.make('ironNugget', 1.1), palette.tinTint);
+    case 'bronzebar':
+      return tint(models.make('bar'), palette.bronzeBarTint, true);
     case 'ironbar':
       return tint(models.make('bar'), palette.ironBarTint, true);
     case 'blossom':
@@ -88,6 +92,7 @@ export function rock(models: Models, kind: RockKind): RockLook {
 const ORES = {
   ore: { nugget: 'copperNugget', seed: 9, tint: null, rock: null },
   iron: { nugget: 'ironNugget', seed: 4, tint: palette.ironNuggetTint, rock: palette.ironRockTint },
+  tin: { nugget: 'ironNugget', seed: 6, tint: palette.tinNuggetTint, rock: palette.tinRockTint },
   gold: { nugget: 'goldNugget', seed: 13, tint: palette.goldNuggetTint, rock: palette.goldRockTint },
 } as const;
 /** Ore rocks are a KayKit rock with nuggets sticking out. */

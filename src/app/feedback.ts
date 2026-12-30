@@ -15,7 +15,7 @@ import {
   SKILLS,
   TIERS,
   unlocksOf,
-  FORGE,
+  gearGives,
   type GearId,
   type Goods,
   type LooseId,
@@ -189,7 +189,7 @@ function connectHome(events: Emitter<GameEvents>): void {
     ),
   );
   events.on('forged', ({ gear, tier }) =>
-    proud(gearPicture(gear, tier), gearName(gear, tier), FORGE[gear].gives),
+    proud(gearPicture(gear, tier), gearName(gear, tier), gearGives(gear, tier)),
   );
   events.on('rodMade', () => proud('rod', 'Fishing rod', 'Stand by the ripples, and pull when it bites'));
   events.on('kitchenOpened', () => useGame.getState().openSheet('kitchen'));

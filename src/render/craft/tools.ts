@@ -1,5 +1,5 @@
 import { Box3, ConeGeometry, CylinderGeometry, Group, Vector3 } from 'three';
-import type { GearId, Tier } from '../../core/data';
+import { TIER, type GearId, type Tier } from '../../core/data';
 import { bake, build } from '../engine/geometry';
 import { tint, type Models, type Tint } from '../engine/models';
 import { palette } from '../palette';
@@ -15,9 +15,14 @@ const inGroup = (child: Group, turn: number) => {
   return new Group().add(child);
 };
 
+const BLADES: Partial<Record<Tier, keyof typeof palette.blade>> = {
+  [TIER.copper]: 'copper',
+  [TIER.bronze]: 'bronze',
+  [TIER.gold]: 'gold',
+};
 function sword(tier: Tier): Group {
   const group = new Group();
-  const [light, dark] = palette.blade[tier === 2 ? 'copper' : tier === 4 ? 'gold' : 'iron'];
+  const [light, dark] = palette.blade[BLADES[tier] ?? 'iron'];
   const flat = new CylinderGeometry(1, 1, 1, 4);
   block(group, flat, { color: light, ends: dark, at: [0, 0.82, 0], size: [0.15, 1.05, 0.045] });
   block(group, new ConeGeometry(1, 1, 4), { color: light, at: [0, 1.48, 0], size: [0.15, 0.27, 0.045] });
@@ -29,9 +34,10 @@ function sword(tier: Tier): Group {
 
 /** Iron is the color of the model itself. */
 const METALS: Partial<Record<Tier, Tint>> = {
-  2: palette.copperTint,
-  4: palette.goldToolTint,
-  5: palette.crystalToolTint,
+  [TIER.copper]: palette.copperTint,
+  [TIER.bronze]: palette.bronzeToolTint,
+  [TIER.gold]: palette.goldToolTint,
+  [TIER.crystal]: palette.crystalToolTint,
 };
 
 /** The first tool: a flint in the bare hand. */
@@ -75,7 +81,7 @@ export function tool(models: Models, id: ToolId, tier: Tier = 1): Group {
     case 'sabre':
       return inGroup(models.make('sabre', 0.9), Math.PI);
     case 'sword':
-      if (tier === 5) return inGroup(models.make('iceSword', 0.95), Math.PI);
+      if (tier === TIER.crystal) return inGroup(models.make('iceSword', 0.95), Math.PI);
       return tier > 1 ? sword(tier) : tool(models, 'axe', tier);
     case 'axe':
     case 'pick': {

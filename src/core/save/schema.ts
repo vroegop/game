@@ -33,7 +33,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 18;
+export const SAVE_VERSION = 19;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -200,6 +200,10 @@ export const migrations: Migrations = {
   16: (data) => data,
   17: forGames((save) => {
     Object.assign(save.home, { plan: null });
+    return save;
+  }),
+  18: forGames((save) => {
+    bronzeAge(save as unknown as SaveV18);
     return save;
   }),
 };
@@ -435,6 +439,22 @@ function onLargerMap(seen: string): string {
     digits[at >> 2]! |= 1 << (at & 3);
   }
   return Array.from(digits, (digit) => digit.toString(16)).join('');
+}
+
+/** Until version 18 iron came right after copper. Now bronze is in between, and everyone keeps their tools. */
+interface SaveV18 {
+  player: {
+    gear: Record<string, number>;
+    quests: { counts: Record<string, number>; done: string[]; pinned: string };
+  };
+}
+function bronzeAge({ player: { gear, quests } }: SaveV18): void {
+  for (const [id, tier] of Object.entries(gear)) if (tier >= 3) gear[id] = tier + 1;
+  // Whoever breaks iron already has nothing to learn from bronze.
+  if (gear.pick! >= 4) {
+    quests.counts['forge:bronze'] = 1;
+    quests.done.push('bronze');
+  } else if (quests.pinned === 'iron') quests.pinned = 'bronze';
 }
 
 /** Until version 13 a second house brought a helper by itself. Now the player meets them first. */
