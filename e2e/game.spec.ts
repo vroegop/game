@@ -185,6 +185,39 @@ test('goes on at sea where the player left, and finds the whole world on one map
   await expect(page.getByRole('button', { name: 'See the whole map' })).toBeVisible();
 });
 
+test('pinches to look from above, walks there, and comes closer again', async ({ page }) => {
+  await start(page, ({ player }) => {
+    player.quests.done = ['flint', 'tree', 'pick', 'stone', 'chest', 'room', 'bed', 'sleep'];
+  });
+  const touch = await page.context().newCDPSession(page);
+  const fingers = (type: 'touchStart' | 'touchMove', apart: number) =>
+    touch.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: [-1, 1].map((side, id) => ({ x: 200 + side * apart, y: 450, id })),
+    });
+  await fingers('touchStart', 140);
+  for (let apart = 130; apart >= 60; apart -= 10) await fingers('touchMove', apart);
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  const closer = page.getByRole('button', { name: 'Come closer' });
+  await expect(closer).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Your camp' })).toBeVisible();
+
+  const before = await ask(page, (g) => ({ ...g.home.hero.position }));
+  await drag(page, [180, 560], [180, 660], { holdMs: 900 });
+  const after = await ask(page, (g) => ({ ...g.home.hero.position }));
+  expect(after.x + after.z).toBeGreaterThan(before.x + before.z + 1);
+  expect((await debug(page)).drawCalls).toBeLessThan(80);
+
+  await closer.tap();
+  await expect(page.getByRole('button', { name: 'Look from above' })).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Your camp' })).toHaveCount(0);
+  await page.mouse.move(200, 450);
+  await page.mouse.wheel(0, 100);
+  await expect(closer).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(closer).toHaveCount(0);
+});
+
 test('repairs a ruin with the button and what is in the chest', async ({ page }) => {
   await start(page, ({ player, home }) => {
     player.gear = { axe: 1, pick: 1, sword: 0, armor: 0 };

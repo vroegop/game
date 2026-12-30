@@ -80,6 +80,8 @@ export class Stage {
   readonly lamp = new PointLight(palette.pointLight, 0, 11, 1.5);
   /** How dark it is, 0 to 1. */
   glow = 0;
+  /** How far the camera is zoomed out, 0 to 1. The camera of the world sets it. */
+  overview = 0;
   /** Set by the world, because the water takes on the color of the light. */
   land: Land | null = null;
 
@@ -94,12 +96,14 @@ export class Stage {
   private readonly tweens = new Set<Tween>();
   private readonly offs: (() => void)[] = [];
   private shaking = 0;
+  private reach: number;
 
   constructor({ scene, camera, models, game, fov, shadow, fog }: Options) {
     this.scene = scene;
     this.camera = camera;
     this.models = models;
     this.game = game;
+    this.reach = shadow;
     this.fog = fog ? new Fog(palette.white, ...fog) : null;
     scene.background = this.sky;
     scene.fog = this.fog;
@@ -176,8 +180,13 @@ export class Stage {
     this.blend(from, to, ease.inOut((part - start) / (end - start)));
   }
   /** Puts the area with shadows around a place. It moves in whole steps, so shadow edges stay still. */
-  lightAt(x: number, z: number): void {
+  lightAt(x: number, z: number, reach = this.reach): void {
     const { sun, rim, sunAngle } = this;
+    if (Math.abs(reach - this.reach) > 0.01) {
+      this.reach = reach;
+      Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach });
+      sun.shadow.camera.updateProjectionMatrix();
+    }
     sun.target.position.set(Math.round(x * 2) / 2, 0, Math.round(z * 2) / 2);
     sun.position.copy(sun.target.position).addScaledVector(sunAngle, 60);
     rim.target.position.copy(sun.target.position);
@@ -267,7 +276,7 @@ export class Stage {
     // Nothing can be seen behind the fog.
     if (fog) inView.planes[4]!.constant -= camera.far - fog.far;
     const squares = this.squaresInView();
-    for (const flock of this.flocks) flock.cull(inView, squares);
+    for (const flock of this.flocks) flock.cull(inView, squares, this.overview);
   }
   /** The parts of the ground on the screen, with a margin for what stands beside them. */
   private squaresInView(): number[] {

@@ -1,7 +1,8 @@
 import { Vector3 } from 'three';
-import type { GroundPointer } from '../../app/controls';
+import { controls, type GroundPointer } from '../../app/controls';
+import { useGame } from '../../app/store';
 import { CAMP } from '../../core/home/island';
-import { distance, type Vec2 } from '../../core/math';
+import { distance, lerp, type Vec2 } from '../../core/math';
 import { calm, ease, frame, smooth } from '../engine/frame';
 import type { Stage, View } from '../engine/stage';
 import type { GhostView } from './ghostView';
@@ -12,13 +13,31 @@ export const HOME_FOV = 25;
 export const HOME_YAW = Math.PI / 4;
 const DUSK = 0.61;
 const FAR_FROM_HOME = 40;
+/** Zoomed out: higher, steeper and with a wider lens, so the ground around the hero reads like a plan. */
+const OVERVIEW = { fov: 42, tilt: 1.12, far: 100 };
+/** Half the width of the area with shadows, from close by and from above. */
+export const HOME_SHADOW = 23;
+const OVERVIEW_SHADOW = 58;
+/** Where the sea fades into the sky, in paces from the camera. Zoomed out it lies further away. */
+const FADE = [60, 140] as const;
+const OVERVIEW_FADE = [150, 260] as const;
 
 /** The camera from above, the time of day, and the one real lamp. */
 export class HomeCamera implements View, GroundPointer {
   private readonly stage: Stage;
   private readonly ghost: GhostView;
   private readonly pieces: PiecesView;
-  private readonly view = { x: 0, z: 0, yaw: HOME_YAW, tilt: 0.82, far: 53, up: 0.6, ahead: 0 };
+  private readonly view = {
+    x: 0,
+    z: 0,
+    yaw: HOME_YAW,
+    tilt: 0.82,
+    far: 53,
+    up: 0.6,
+    ahead: 0,
+    fov: HOME_FOV,
+    out: 0,
+  };
   private readonly goal = { ...this.view };
   /** After Play the camera comes down slowly for a moment. */
   private swoop = 0;
@@ -39,8 +58,8 @@ export class HomeCamera implements View, GroundPointer {
 
   /** Things in the world move along with the finger. */
   drag(dx: number, dy: number): Vec2 {
-    const { far, tilt } = this.view;
-    const k = (2 * Math.tan((HOME_FOV * Math.PI) / 360) * far) / window.innerHeight;
+    const { far, tilt, fov } = this.view;
+    const k = (2 * Math.tan((fov * Math.PI) / 360) * far) / window.innerHeight;
     const right = dx * k;
     const down = (dy * k) / Math.sin(tilt);
     return { x: (right + down) * Math.SQRT1_2, z: (down - right) * Math.SQRT1_2 };
@@ -75,13 +94,22 @@ export class HomeCamera implements View, GroundPointer {
       z + Math.cos(view.yaw) * flat,
     );
     camera.lookAt(x, view.up, z);
+    if (Math.abs(camera.fov - view.fov) > 1e-3) {
+      camera.fov = view.fov;
+      camera.updateProjectionMatrix();
+    }
     camera.updateMatrixWorld();
+    stage.overview = view.out;
+    const [near, end] = [0, 1].map((i) => lerp(FADE[i]!, OVERVIEW_FADE[i]!, view.out));
+    stage.land?.fogRange.set(near!, end!);
     this.light();
   }
 
   private aim(): void {
     const { goal, stage } = this;
     const { hero, builder, playing } = stage.game.home;
+    goal.fov = HOME_FOV;
+    goal.out = 0;
     const wide = window.innerWidth > window.innerHeight ? 0.72 : 1;
     if (!playing) {
       const sway = calm ? 0 : Math.sin(frame.time * 0.12) * 0.2;
@@ -97,12 +125,16 @@ export class HomeCamera implements View, GroundPointer {
       goal.x = hero.previous.x + (hero.position.x - hero.previous.x) * frame.alpha;
       goal.z = hero.previous.z + (hero.position.z - hero.previous.z) * frame.alpha;
       goal.yaw = HOME_YAW;
-      goal.tilt = 0.82;
       // Closer while the hero sleeps.
       // On the water there is more to look out for.
       const { boat } = stage.game.home;
       const far = !boat.aboard ? 53 : boat.id === 'raft' ? 66 : 78;
-      goal.far = (now === 'bed' ? 34 : now ? 42 : far) * wide;
+      const { overview } = useGame.getState();
+      const out = now ? 0 : (controls.zoom ?? (overview ? 1 : 0));
+      goal.out = out;
+      goal.fov = lerp(HOME_FOV, OVERVIEW.fov, out);
+      goal.tilt = lerp(0.82, OVERVIEW.tilt, out);
+      goal.far = lerp(now === 'bed' ? 34 : now ? 42 : far, OVERVIEW.far, out) * wide;
       goal.up = 0.6;
       goal.ahead = 0;
     }
@@ -116,7 +148,7 @@ export class HomeCamera implements View, GroundPointer {
     const k = ease.inOut(this.evening);
     const from = hour > DUSK ? hour : Math.max(hour, 0.42);
     stage.daylight(this.evening ? from + (DUSK - from) * k : hour);
-    stage.lightAt(view.x, view.z);
+    stage.lightAt(view.x, view.z, lerp(HOME_SHADOW, OVERVIEW_SHADOW, view.out));
 
     const { lamp, glow, game } = stage;
     const hero = game.home.hero.position;

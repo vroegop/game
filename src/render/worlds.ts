@@ -9,15 +9,17 @@ import { Land } from './engine/land';
 import type { Models } from './engine/models';
 import { Stage, type View } from './engine/stage';
 import { decor } from './home/decor';
+import { CloudsView } from './home/cloudsView';
 import { FishingView } from './home/fishingView';
 import { GateView } from './home/gateView';
 import { GhostView } from './home/ghostView';
 import { GuideView } from './home/guideView';
 import { HelpersView } from './home/helpersView';
 import { HeroView } from './home/heroView';
-import { HOME_FOV, HOME_YAW, HomeCamera } from './home/homeCamera';
+import { HOME_FOV, HOME_SHADOW, HOME_YAW, HomeCamera } from './home/homeCamera';
 import { KitchenView } from './home/kitchenView';
 import { LooseView } from './home/looseView';
+import { OverviewView } from './home/overviewView';
 import { PiecesView } from './home/piecesView';
 import { PlantsView } from './home/plantsView';
 import { RiverView } from './home/riverView';
@@ -49,7 +51,7 @@ interface Setting {
 export const worlds: Record<WorldId, (setting: Setting) => World> = {
   home(setting) {
     const { home } = setting.game;
-    const stage = new Stage({ ...setting, fov: HOME_FOV, shadow: 23 });
+    const stage = new Stage({ ...setting, fov: HOME_FOV, shadow: HOME_SHADOW });
     stage.land = new Land(LANDS, meadow, palette.homeSea, HOME_RIVER);
     stage.root.add(stage.land.object);
     const pieces = new PiecesView(stage);
@@ -75,7 +77,9 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
         new GateView(stage),
         ghost,
         camera,
+        new CloudsView(stage),
         new GuideView(stage),
+        new OverviewView(stage),
       ],
       steer() {
         const { x, y, amount } = controls.stick;

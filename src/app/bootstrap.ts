@@ -40,7 +40,7 @@ export async function bootstrap(): Promise<void> {
   const returning = status === 'ok' || (status === 'migrated' && game.player.quests.isDone('flint'));
   useGame.getState().begin({ game, settings, away, returning });
 
-  if (debugEnabled) Object.assign(window, { __game: game });
+  if (debugEnabled) Object.assign(window, { __game: game, __store: useGame });
   // After the time away, which should not play a sound for every log.
   game.events.onAny(() => live.touch());
   connectFeedback(game.events);

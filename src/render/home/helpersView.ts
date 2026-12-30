@@ -5,6 +5,7 @@ import { overlay } from '../../app/overlay';
 import { pops } from '../../app/pops';
 import { inHand } from '../craft/goods';
 import { distance } from '../../core/math';
+import { SIGNS_FROM } from './overviewView';
 import { snore } from './snore';
 import { Figure } from '../engine/figure';
 import type { Stage, View } from '../engine/stage';
@@ -51,7 +52,8 @@ export class HelpersView implements View {
     const { hero } = stage.game.home;
     const { x, z } = helper.body.position;
     const sign = `helper-${helper.owner}`;
-    const isNear = distance(helper.body.position, hero.position) < SIGN_DISTANCE;
+    const isNear =
+      stage.overview > SIGNS_FROM || distance(helper.body.position, hero.position) < SIGN_DISTANCE;
     overlay.place(sign, isNear ? stage.toScreen(x, 2.75, z) : null);
     if (!isNear) return;
     const { activity } = helper;

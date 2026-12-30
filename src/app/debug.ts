@@ -1,7 +1,7 @@
 /**
  * Add ?debug to the URL for frame statistics. It works in production builds, to measure real phones.
- * It also puts the running game on `window.__game` and the 3D scene on `window.__scene`, for browser
- * tests and for trying things in the console.
+ * It also puts the running game on `window.__game`, the store on `window.__store` and the 3D scene on
+ * `window.__scene`, for browser tests and for trying things in the console.
  */
 export const debugEnabled = new URLSearchParams(window.location.search).has('debug');
 

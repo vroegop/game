@@ -121,3 +121,45 @@ export function build(parts: readonly Part[], shadow = true): Group {
   }
   return group;
 }
+
+const coarseOnes = new WeakMap<BufferGeometry, BufferGeometry>();
+/** Cells along the longest side of a model, for its coarse version. */
+const COARSE_CELLS = 5.5;
+/**
+ * A model with about a third of the triangles, to look at from far away. Corners that lie close to each
+ * other move together, and keep their own color and light, so nothing tears.
+ */
+export function coarse(source: BufferGeometry): BufferGeometry {
+  const known = coarseOnes.get(source);
+  if (known) return known;
+  const position = source.getAttribute('position');
+  const box = new Box3().setFromBufferAttribute(position as BufferAttribute);
+  const size = box.getSize(new Vector3());
+  const cell = Math.max(size.x, size.y, size.z) / COARSE_CELLS;
+  const middles = new Map<string, { sum: Vector3; n: number }>();
+  const corners = Array.from({ length: position.count }, (_, i) => {
+    const at = new Vector3().fromBufferAttribute(position, i);
+    const key = [at.x - box.min.x, at.y - box.min.y, at.z - box.min.z]
+      .map((v) => Math.round(v / cell))
+      .join();
+    const middle = middles.get(key) ?? { sum: new Vector3(), n: 0 };
+    middle.sum.add(at);
+    middle.n += 1;
+    middles.set(key, middle);
+    return middle;
+  });
+  for (const { sum, n } of middles.values()) sum.divideScalar(n);
+  const index: number[] = [];
+  const old = source.index!;
+  for (let i = 0; i < old.count; i += 3) {
+    const [a, b, c] = [old.getX(i), old.getX(i + 1), old.getX(i + 2)];
+    if (corners[a] === corners[b] || corners[b] === corners[c] || corners[c] === corners[a]) continue;
+    index.push(a, b, c);
+  }
+  const geometry = source.clone();
+  const moved = geometry.getAttribute('position');
+  corners.forEach(({ sum }, i) => moved.setXYZ(i, sum.x, sum.y, sum.z));
+  geometry.setIndex(index);
+  coarseOnes.set(source, geometry);
+  return geometry;
+}

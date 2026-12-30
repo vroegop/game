@@ -1,5 +1,7 @@
-import { entries, SMELT } from '../../core/data';
+import type { PictureId } from '../../assets/pictures';
+import { entries, LANDMARKS, SMELT } from '../../core/data';
 import type { Helper } from '../../core/home/helpers';
+import { PLAYER } from '../../core/home/home';
 import type { Piece } from '../../core/home/pieces';
 import { distance } from '../../core/math';
 import { useLive } from '../../app/live';
@@ -14,6 +16,7 @@ import { Ring } from '../../ui/Ring';
 export function Signs({ hidden }: { hidden: boolean }) {
   const furnaces = useLive((g) => g.home.pieces.furnaces);
   const helpers = useLive((g) => g.home.helpers);
+  const overview = useGame((s) => s.overview);
   return (
     <div className={`signs ${hidden ? 'signs--hidden' : ''}`}>
       <SitePrice id="gate" />
@@ -26,6 +29,7 @@ export function Signs({ hidden }: { hidden: boolean }) {
       {furnaces.map((piece) => (
         <FurnaceSign key={piece.key} piece={piece} />
       ))}
+      {overview && <FarSigns />}
       <div ref={overlay.ref('edge')} className="edge">
         <span className="round">
           <img alt="" />
@@ -34,6 +38,49 @@ export function Signs({ hidden }: { hidden: boolean }) {
           <Icon name="arrow" />
         </i>
       </div>
+    </div>
+  );
+}
+
+/** What to know from high up: where the player, their home and the places they found are. */
+function FarSigns() {
+  const { home } = useGame((s) => s.game);
+  const hasBed = useLive(() => home.pieces.bedOf(PLAYER) !== undefined);
+  const boat = useLive(() => (home.boat.aboard ? null : home.boat.id));
+  const found = useLive(() => home.explorer.found.length);
+  const { repairs, explorer } = home;
+  return (
+    <>
+      <FarSign id="home" picture={hasBed ? 'house' : 'bed'} label={hasBed ? 'Your house' : 'Your camp'} />
+      <FarSign id="gate" picture="gate" label="The gate" />
+      {boat && <FarSign id="boat" picture={boat} label="Your boat" />}
+      {explorer.found.slice(0, found).map((id) => (
+        <FarSign key={id} id={id} picture={id} label={LANDMARKS[id].name} broken={!repairs.isDone(id)} />
+      ))}
+      <div ref={overlay.ref('far-hero')} className="far-hero">
+        <Icon name="here" />
+      </div>
+    </>
+  );
+}
+interface FarSignProps {
+  id: string;
+  picture: PictureId;
+  label: string;
+  /** A hammer says that it still has to be repaired. */
+  broken?: boolean;
+}
+function FarSign({ id, picture, label, broken = false }: FarSignProps) {
+  return (
+    <div ref={overlay.ref(`far-${id}`)} className={`far-sign ${broken ? 'far-sign--ruin' : ''}`}>
+      <span className="round">
+        <Picture id={picture} label={label} />
+        {broken && (
+          <i>
+            <Picture id="hammer" label="To be repaired" />
+          </i>
+        )}
+      </span>
     </div>
   );
 }

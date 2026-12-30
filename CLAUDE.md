@@ -29,6 +29,10 @@ For a mid-range Android phone at 60 fps: under 80 draw calls, under 150k triangl
 one shadow-casting light, and at most one point light. Check with `?debug`. Home
 uses about 45 to 65 calls and 100k to 130k triangles. The worst case, nine foes in wave 10, is right at the limit.
 
+Looking from above shows about eight times as much ground. It stays within the budget because of three flags on
+`stage.flock`: `small` things thin out, `many` copies get a coarse shape, and low things lose their shadow. Give
+new things that repeat the flag that fits.
+
 ## Add something
 
 - **A thing to build:** `core/data/building.ts`, then its model in `render/craft/pieces.ts`, then the pictures.
@@ -77,6 +81,8 @@ overshoots a little and settles fast.
 | Palms and the sailboat are made in code               | KayKit has no palms, and the sails of its ship hide the captain. Snowy and pink trees are KayKit trees in other colors.                                                             |
 | The map is turned like the camera                     | Up on the map is up on the thumb stick.                                                                                                                                             |
 | The map is drawn from the living world                | What was felled, planted, mined and built shows at once, and nothing about the map is saved but the fog.                                                                            |
+| Two heights for the camera, with nothing in between   | A pinch follows the fingers and settles close by or high up. Both can be tuned and kept within the budget, and a button does the same for one hand.                                 |
+| Clouds hide unseen land from above                    | The view from above would give away what the fog on the map still hides.                                                                                                            |
 | Lambert instead of PBR materials                      | KayKit surfaces are matte, so it looks the same and costs less.                                                                                                                     |
 | Resolution adapts to frame time                       | Holds the frame rate on slow phones without a device list.                                                                                                                          |
 | Capacitor Preferences for saves                       | Android may clear WebView storage. A large world will need a file or database behind `KeyValueStorage`.                                                                             |

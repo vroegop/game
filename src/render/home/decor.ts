@@ -51,7 +51,7 @@ export function decor(stage: Stage): View {
   };
   const sprigs = new Near<Sprig>();
   const scatter = (parts: readonly Part[], list: Spot[], cast = false) => {
-    const flock = stage.flock(parts, { room: list.length, cast });
+    const flock = stage.flock(parts, { room: list.length, cast, small: true });
     for (const spot of list)
       sprigs.add({ flock, spot, slot: flock.add(...spot), x: spot[0], z: spot[2], r: 0 });
   };

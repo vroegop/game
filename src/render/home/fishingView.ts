@@ -150,7 +150,11 @@ export class FishingView implements View {
   /** Reeds show from afar where the fish are. */
   private reeds(spots: readonly FishingSpot[]): void {
     const rng = new Rng(5);
-    const flock = this.stage.flock(this.stage.models.parts('reeds'), { room: spots.length * 6, cast: false });
+    const flock = this.stage.flock(this.stage.models.parts('reeds'), {
+      room: spots.length * 6,
+      cast: false,
+      small: true,
+    });
     for (const spot of spots)
       for (let i = 0; i < 6; i++) {
         const { points } = HOME_RIVER;

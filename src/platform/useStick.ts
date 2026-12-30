@@ -1,5 +1,6 @@
 import { type RefObject, useEffect } from 'react';
 import { controls } from '../app/controls';
+import { Pinch } from '../core/input/pinch';
 import { Stick, type StickKey } from '../core/input/stick';
 
 const KEYS: Record<string, StickKey> = {
@@ -13,16 +14,31 @@ const KEYS: Record<string, StickKey> = {
   arrowdown: 'down',
 };
 
-/** Turns touches in a zone, or keys, into `controls.stick`, and moves the picture of the stick. */
+/** A wheel or trackpad that moves less than this did not mean to zoom. */
+const WHEEL_SLOP = 4;
+
+/** For a world that can be seen from further away. */
+export interface Zoom {
+  isOut: () => boolean;
+  /** Called while the fingers move, and for every turn of the wheel. */
+  set: (out: boolean) => void;
+}
+
+/**
+ * Turns touches in a zone, or keys, into `controls.stick`, and moves the picture of the stick. Two
+ * fingers or the wheel zoom, in a world that has that.
+ */
 export function useStick(
   zone: RefObject<HTMLElement | null>,
   picture: RefObject<HTMLElement | null>,
   enabled: boolean,
+  zoom?: Zoom,
 ): void {
   useEffect(() => {
     const element = zone.current;
     if (!enabled || !element) return;
     const stick = new Stick();
+    const pinch = new Pinch();
     const off = new AbortController();
     const { signal } = off;
     let finger: number | null = null;
@@ -36,18 +52,23 @@ export function useStick(
       base.style.setProperty('--x', `${stick.knob.x}px`);
       base.style.setProperty('--y', `${stick.knob.y}px`);
     };
-    const release = (e: PointerEvent) => {
-      if (e.pointerId !== finger) return;
+    const letGo = () => {
       finger = null;
       stick.up();
       show();
     };
+    const release = (e: PointerEvent) => {
+      pinch.up(e.pointerId);
+      controls.zoom = pinch.zoom;
+      if (e.pointerId === finger) letGo();
+    };
     element.addEventListener(
       'pointerdown',
       (e) => {
+        element.setPointerCapture(e.pointerId);
+        if (zoom) pinch.down(e.pointerId, e.clientX, e.clientY, zoom.isOut());
         if (finger !== null) return;
         finger = e.pointerId;
-        element.setPointerCapture(e.pointerId);
         stick.down(e.clientX, e.clientY);
         show();
       },
@@ -56,6 +77,12 @@ export function useStick(
     element.addEventListener(
       'pointermove',
       (e) => {
+        pinch.move(e.pointerId, e.clientX, e.clientY);
+        controls.zoom = pinch.zoom;
+        if (pinch.zoom !== null) {
+          zoom?.set(pinch.isOut);
+          if (finger !== null) letGo();
+        }
         if (e.pointerId !== finger) return;
         stick.move(e.clientX, e.clientY);
         show();
@@ -64,6 +91,15 @@ export function useStick(
     );
     element.addEventListener('pointerup', release, { signal });
     element.addEventListener('pointercancel', release, { signal });
+    element.addEventListener(
+      'wheel',
+      (e) => {
+        // The pinch of a trackpad arrives as a wheel too, and would zoom the page.
+        e.preventDefault();
+        if (Math.abs(e.deltaY) > WHEEL_SLOP) zoom?.set(e.deltaY > 0);
+      },
+      { signal, passive: false },
+    );
     window.addEventListener(
       'keydown',
       (e) => {
@@ -95,8 +131,9 @@ export function useStick(
       off.abort();
       stick.up();
       stick.keys.clear();
+      controls.zoom = null;
       finger = null;
       show();
     };
-  }, [zone, picture, enabled]);
+  }, [zone, picture, enabled, zoom]);
 }

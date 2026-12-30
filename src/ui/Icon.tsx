@@ -26,6 +26,8 @@ const icons = {
       />
     </>
   ),
+  further: line('M14 4h6v6M20 4l-6.500 6.500M10 20H4v-6M4 20l6.500-6.500'),
+  closer: line('M20 10h-6V4M14 10l6.500-6.500M4 14h6v6M10 14l-6.500 6.500'),
   heart: (
     <>
       <path
