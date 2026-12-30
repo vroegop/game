@@ -31,7 +31,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 16;
+export const SAVE_VERSION = 17;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -100,6 +100,7 @@ const home = z.object({
       ),
     }),
   ),
+  plan: z.nullable(z.object({ x: place, z: place, turn: count })),
   loose: z.array(z.object({ what: z.enum([...GOOD_IDS, 'seed']), x: place, z: place })),
   helpers: z.array(z.object({ id: helper, duties: z.array(duty), ready: z.partialRecord(duty, amount) })),
   promised: z.array(helper),
@@ -193,6 +194,10 @@ export const migrations: Migrations = {
   }),
   15: forGames((save) => {
     shorterDays(save as unknown as SaveV15);
+    return save;
+  }),
+  16: forGames((save) => {
+    Object.assign(save.home, { plan: null });
     return save;
   }),
 };

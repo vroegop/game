@@ -14,6 +14,7 @@ import { FiresView } from './home/firesView';
 import { FishingView } from './home/fishingView';
 import { GateView } from './home/gateView';
 import { GhostView } from './home/ghostView';
+import { HousePlanView } from './home/housePlanView';
 import { GuideView } from './home/guideView';
 import { HelpersView } from './home/helpersView';
 import { HeroView } from './home/heroView';
@@ -79,6 +80,7 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
         new HelpersView(stage),
         new StrangersView(stage),
         new GateView(stage),
+        new HousePlanView(stage),
         ghost,
         camera,
         new CloudsView(stage),

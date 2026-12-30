@@ -530,7 +530,7 @@ describe('quests', () => {
     expect(home.guide.wantedPiece()).toBe('anvil');
   });
 
-  it('suggest walls, then a doorway, and a bed only when the room is closed', () => {
+  it('suggest a house first, or what is missing when the player builds by hand', () => {
     const walls: PlacedAt[] = [
       [1, 0, 0],
       [3, 0, 0],
@@ -546,7 +546,8 @@ describe('quests', () => {
         s.player.quests = upTo('room');
         s.home.pieces = built.map(([x, z, turn]) => ({ id: 'wall', ...snap('edge', x, z, turn) }));
       }).home.guide.wantedPiece();
-    expect(wanted([])).toBe('wall');
+    expect(wanted([])).toBe('house');
+    expect(wanted(walls.slice(0, 1))).toBe('wall');
     expect(wanted(walls)).toBe('door');
   });
 });

@@ -149,6 +149,8 @@ export interface GameEvents {
   chestAdvised: { bed: Piece };
   seedPlanted: { at: Vec2 };
   treeGrown: { tree: Tree; from: number };
+  /** The player chose where a house comes. */
+  housePlanned: { at: Vec2 };
   gateFed: { delivered: number };
   gateOpened: undefined;
   gateEntered: undefined;

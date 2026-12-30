@@ -27,6 +27,8 @@ function spotOf(landmark: Landmark): { x: number; z: number; height: number; sma
       return { x: landmark.loose.x, z: landmark.loose.z, height: 1.2, small: true };
     case 'piece':
       return { x: landmark.piece.x, z: landmark.piece.z, height: 3.4, small: false };
+    case 'plan':
+      return { ...landmark.at, height: 4.6, small: false };
     case 'water':
       return { ...landmark.at, height: 1.1, small: true };
     case 'fire':
@@ -54,6 +56,8 @@ function pictureOf(landmark: Landmark, isKnown: (id: LandmarkId) => boolean): Pi
       return landmark.loose.what;
     case 'piece':
       return landmark.piece.id;
+    case 'plan':
+      return 'house';
     case 'water':
       return 'fish';
     case 'fire':
@@ -91,6 +95,8 @@ export class GuideView implements View {
     const { gate, dock } = home;
     overlay.place('gate-price', stage.toScreen(gate.x, 4.4, gate.z));
     overlay.place('dock-price', stage.toScreen(dock.x, 3, dock.z));
+    const { at: planned } = home.plan;
+    if (planned) overlay.place('house-price', stage.toScreen(planned.x, 2.9, planned.z));
     const ruin = home.repairs.near;
     if (ruin) {
       const at = home.repairs.edgeOf(ruin);

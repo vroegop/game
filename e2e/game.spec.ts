@@ -102,6 +102,27 @@ test('builds a wall where the finger puts it', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Build', exact: true })).toBeVisible();
 });
 
+test('builds the first house from one plan, with wood that the player brings', async ({ page }) => {
+  await start(page, ({ player }) => {
+    player.quests = { counts: {}, done: ['flint', 'tree', 'pick', 'stone'], pinned: 'room' };
+    player.stock = { ...player.stock, pack: { wood: 10 } };
+  });
+  await page.getByRole('button', { name: 'Build', exact: true }).tap({ force: true });
+  await expect(page.locator('[data-piece="house"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Build here' }).tap();
+  const beside = () =>
+    ask(page, (g) => {
+      const { x, z } = g.home.plan.at!;
+      g.home.hero.place(g.home.freeSpot({ x, z: z + 3 }));
+    });
+  await beside();
+  await expect.poll(() => ask(page, (g) => g.home.pieces.list.length), { timeout: 20_000 }).toBe(5);
+  await ask(page, (g) => void (g.player.stock.pack.wood = 6));
+  await expect(page.getByRole('button', { name: /^Current quest: Put your bed inside/ })).toBeVisible({
+    timeout: 20_000,
+  });
+});
+
 test('shows where a campfire lets the player build, and what comes first', async ({ page }) => {
   await start(page, ({ player }) => {
     player.stock = { ...player.stock, hasChest: true, chest: { wood: 20, stone: 20 } };

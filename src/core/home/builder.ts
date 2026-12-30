@@ -45,10 +45,14 @@ export class Builder {
     return pieceInfo(this.id).kind;
   }
   get canTurn(): boolean {
-    return this.kind === 'edge' || this.kind === 'thing';
+    return this.kind === 'edge' || this.kind === 'thing' || this.kind === 'plan';
   }
   get canPlace(): boolean {
     return !this.problem && !this.shortage;
+  }
+  /** Whether there is something in hand that stands already, and that can go away again. */
+  get canTakeBack(): boolean {
+    return !!this.moving || (this.id === 'house' && !!this.home.plan.at);
   }
   /** Who would live here and how many trees they would have, or null when it is not a bed for a helper. */
   get helperBed(): { name: string; trees: number } | null {
@@ -75,13 +79,16 @@ export class Builder {
   footing(x: number, z: number): Footing {
     const { kind, home, id, moving } = this;
     const [oddX, oddZ] = [x % 2 !== 0, z % 2 !== 0];
-    const fits = kind === 'seed' || (kind === 'edge' ? oddX !== oddZ : oddX && oddZ);
+    // A house only fits where all of its walls do.
+    const onSides = kind === 'edge' || kind === 'plan';
+    const fits = kind === 'seed' || (onSides ? oddX !== oddZ : oddX && oddZ);
     if (!fits) return 'free';
-    const at = snap(kind, x, z, kind === 'edge' && oddZ ? 1 : 0);
+    const at = snap(onSides ? 'edge' : kind, x, z, onSides && oddZ ? 1 : 0);
     const same = home.pieces.at(at.key);
     if (same) return same === moving ? 'free' : 'taken';
     if (!home.camps.allows(id, at)) return 'outside';
-    return home.problemWith(id, at, moving) ? 'blocked' : 'free';
+    const problem = kind === 'plan' ? home.problemOnSite('wall', at) : home.problemWith(id, at, moving);
+    return problem ? 'blocked' : 'free';
   }
 
   open(wanted: PieceId | null): void {
@@ -96,6 +103,7 @@ export class Builder {
   }
   private firstChoice(wanted: PieceId | null): PieceId {
     const { camp, home } = this;
+    if (wanted === 'house' && distance(camp, home.hero.position) < FIELD) return wanted;
     if (distance(camp, home.hero.position) > camp.radius + IN_THE_WILD)
       return wanted === 'seed' ? wanted : 'campfire';
     const fits = (id: PieceId) => this.offers(id) && home.camps.allows(id, camp);
@@ -113,7 +121,17 @@ export class Builder {
     this.cancel();
     if (this.kind !== pieceInfo(id).kind) this.last = null;
     this.id = id;
+    if (id === 'house') this.startPlan();
     this.reset();
+  }
+  /** The house starts where it was planned before, or on the nearest open ground. */
+  private startPlan(): void {
+    const { plan } = this.home;
+    const at = plan.at ?? plan.findSpot(this.loose);
+    if (!at) return;
+    this.loose.x = at.x;
+    this.loose.z = at.z;
+    this.turn = at.turn;
   }
 
   /** Drag anywhere: the piece moves along with the finger, wherever the finger is. */
@@ -157,6 +175,11 @@ export class Builder {
       this.reset();
       return;
     }
+    if (this.id === 'house') {
+      home.plan.place(spot);
+      this.id = 'wall';
+      return this.close();
+    }
     if (!home.build(this.id, spot)) return;
     if (STATIONS.includes(this.id)) return this.close();
     // A house comes next.
@@ -184,6 +207,10 @@ export class Builder {
   }
   /** Takes the picked-up piece apart. Returns why that is not possible, or an empty string. */
   takeBack(): string {
+    if (this.id === 'house') {
+      this.home.plan.remove();
+      this.check();
+    }
     if (!this.moving) return '';
     const problem = this.home.takePiece(this.moving);
     if (!problem) this.cancel();
@@ -197,7 +224,9 @@ export class Builder {
     this.shortage = '';
     if (!this.moving) {
       const [short] = entries(stock.missing(pieceInfo(this.id).cost));
-      if (short) this.shortage = `Needs ${short[1]} more ${GOODS[short[0]].name.toLowerCase()}`;
+      // Wood for a house comes later, a load at a time.
+      if (short && this.id !== 'house')
+        this.shortage = `Needs ${short[1]} more ${GOODS[short[0]].name.toLowerCase()}`;
       if (this.id === 'seed' && !stock.seeds) this.shortage = 'No seeds left. Trees drop them now and then';
     }
     this.changed();

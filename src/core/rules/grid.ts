@@ -35,6 +35,11 @@ export function snap(kind: PieceKind, x: number, z: number, turn: number): Spot 
     z = turn ? middle(z) : line(z);
     return { x, z, turn, key: `e${x},${z}` };
   }
+  if (kind === 'plan') {
+    x = line(x);
+    z = line(z);
+    return { x, z, turn, key: `h${x},${z}` };
+  }
   x = middle(x);
   z = middle(z);
   return { x, z, turn, key: `${kind === 'floor' ? 'f' : 'o'}${x},${z}` };
