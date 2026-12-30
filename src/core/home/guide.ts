@@ -61,6 +61,7 @@ export type Landmark =
   | { type: 'fire'; at: Vec2 }
   | { type: 'person'; id: HelperId; at: Vec2 }
   | { type: 'place'; id: LandmarkId; at: Vec2 }
+  | { type: 'wreck' | 'trader' | 'treasure'; at: Vec2 }
   /** Where something can be built. */
   | { type: 'camp'; at: Vec2 };
 
@@ -97,6 +98,9 @@ export function placeOf(landmark: Landmark): Vec2 {
     case 'boat':
     case 'islet':
     case 'place':
+    case 'wreck':
+    case 'trader':
+    case 'treasure':
     case 'camp':
       return landmark.at;
   }
@@ -196,7 +200,7 @@ export class Guide {
   /** Furniture that the player's house does not have yet, the cheapest first. */
   private wantedFurniture(): PieceId | null {
     const has = this.home.night.furniture;
-    return FURNITURE.find((id) => !has.includes(id) && this.home.player.meets(pieceInfo(id).needs)) ?? null;
+    return FURNITURE.find((id) => !has.includes(id) && !this.home.lockOn(id)) ?? null;
   }
   /** What a piece still needs, and then the way to a camp where it can stand. */
   private toBuild(id: PieceId | null): Landmark | null {
@@ -321,6 +325,18 @@ export class Guide {
         return gear.pick < ROCKS.crystal.tier ? this.better('pick') : this.abroad('crystal');
       case 'frosted':
         return this.toForge(FORGE.pick.tiers[TIER.crystal].cost);
+      case 'beach': {
+        const { surprises } = this.home;
+        return surprises.wreck && surprises.hasSalvage ? { type: 'wreck', at: surprises.wreck } : null;
+      }
+      case 'trade': {
+        const { trader } = this.home.surprises;
+        return trader.today ? { type: 'trader', at: trader.body.position } : null;
+      }
+      case 'dig': {
+        const { at } = this.home.surprises.treasure;
+        return at && { type: 'treasure', at };
+      }
       case 'restyle':
         return this.toBuild('wallStone');
     }

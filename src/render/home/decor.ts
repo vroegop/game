@@ -7,7 +7,7 @@ import { inRoom, snap } from '../../core/rules/grid';
 import { Near, type Round } from '../../core/rules/near';
 import { flower, toadstool } from '../craft/nature';
 import type { Flock } from '../engine/flock';
-import { frame, now, random } from '../engine/frame';
+import { frame, now, random, shaderStorm } from '../engine/frame';
 import type { Part } from '../engine/geometry';
 import type { Stage, View } from '../engine/stage';
 import { palette } from '../palette';
@@ -211,7 +211,7 @@ export function decor(stage: Stage): View {
         stage.sparks.add(at, falling, { velocity, size: 0.2, life: 5, wander: 0.8 });
       }
       // Pollen by day, fireflies when it gets dark.
-      if (now(5) && region !== 'frost') {
+      if (now(5) && region !== 'frost' && shaderStorm.value < 0.2) {
         const at = { x: x + random(-9, 9), y: random(0.4, 2.6), z: z + random(-9, 9) };
         const life = random(3, 6);
         if (stage.glow > 0.6) stage.sparks.add(at, palette.firefly, { size: 0.34, life, wander: 0.9 });

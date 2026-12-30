@@ -14,6 +14,8 @@ import type {
   RegionId,
   RepairMove,
   SkillId,
+  SurpriseId,
+  Loot,
   Tier,
 } from './data';
 import type { Helper, WhyNot } from './home/helpers';
@@ -99,7 +101,29 @@ export interface GameEvents {
     comfort: number;
     tide: IsletId[];
     ore: number;
+    /** What came in the night. The first one of a real day is lucky. */
+    surprise: { id: SurpriseId; lucky: boolean; chest: boolean } | null;
   };
+
+  // Surprises
+  /** Clouds gather for a storm in the night. */
+  stormGathers: undefined;
+  /** 0 is far away, 1 is close. */
+  lightning: { near: number };
+  crateHit: { at: Vec2; index: number; breaks: boolean };
+  /** Instead of goods, for someone with no room for any. */
+  gemsWashed: { at: Vec2; n: number };
+  chestOpened: { at: Vec2; loot: Loot };
+  traderTalks: undefined;
+  traded: { loot: Loot };
+  giftTaken: { loot: Loot };
+  /** Until another morning. */
+  traderLeft: undefined;
+  /** The player knows where a treasure lies. */
+  mapFound: { at: Vec2 };
+  /** `part` is how far the hole is, 0 to 1. */
+  dug: { at: Vec2; part: number };
+  treasureFound: { at: Vec2; loot: Loot };
 
   // River and kitchen
   rodMade: undefined;

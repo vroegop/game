@@ -23,7 +23,7 @@ import {
 } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
-import { characters, kits, rigs, simplified } from './manifest.ts';
+import { characterDetail, characters, kits, rigs, simplified } from './manifest.ts';
 import { requireSource, ROOT, SOURCE_DIR } from './source.ts';
 
 const OUT = path.join(ROOT, 'src/assets/models');
@@ -93,13 +93,17 @@ async function write(doc: Document, name: string, extra: Transform[] = []): Prom
   return file;
 }
 
-/** Characters are small on the screen, and each one is drawn twice because of its shadow. */
-const CHARACTER_DETAIL = { simplifier: MeshoptSimplifier, ratio: 0.5, error: 0.004 };
-
 async function buildCharacter(name: string, src: string): Promise<string> {
   const doc = await read(src);
   doc.getRoot().listAnimations().forEach(removeAnimation);
-  return write(doc, `character-${name}`, [mergeSkinnedMeshes(), weld(), simplify(CHARACTER_DETAIL)]);
+  const special = characterDetail[name];
+  // Fewer triangles than usual also need more freedom to move the ones that stay.
+  const detail = { ratio: special ?? characterDetail.usual, error: special ? 0.012 : 0.004 };
+  return write(doc, `character-${name}`, [
+    mergeSkinnedMeshes(),
+    weld(),
+    simplify({ simplifier: MeshoptSimplifier, ...detail }),
+  ]);
 }
 
 /** Collects clips from several files onto one mesh-less skeleton. */
@@ -150,10 +154,21 @@ async function buildRig(
   return write(base, `rig-${name}`, [resample()]);
 }
 
+/** Keeps one named part of a file, moved to the middle. */
+function takePart(doc: Document, name: string): void {
+  const nodes = doc.getRoot().listNodes();
+  const part = nodes.find((n) => n.getName() === name);
+  if (!part) throw new Error(`No part ${name}`);
+  for (const node of nodes) if (node !== part) node.setMesh(null);
+  part.setTranslation([0, 0, 0]);
+}
+
 async function buildKit(name: string, items: Record<string, string>): Promise<string> {
   let kit: Document | undefined;
   for (const [item, src] of Object.entries(items)) {
-    const doc = await read(src);
+    const [file, part] = src.split('#') as [string, string?];
+    const doc = await read(file);
+    if (part) takePart(doc, part);
     await doc.transform(flatten(), join({ keepNamed: false }), weld());
     const ratio = simplified[item];
     if (ratio) await doc.transform(simplify({ simplifier: MeshoptSimplifier, ratio, error: 0.02 }));

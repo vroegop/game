@@ -1,5 +1,5 @@
 import type { PictureId } from '../../assets/pictures';
-import { entries, LANDMARKS, ORE_IDS, SMELT } from '../../core/data';
+import { entries, LANDMARKS, ORE_IDS, SMELT, TRADER } from '../../core/data';
 import type { Helper } from '../../core/home/helpers';
 import type { Piece } from '../../core/home/pieces';
 import { distance } from '../../core/math';
@@ -35,6 +35,11 @@ export function Signs({ hidden }: { hidden: boolean }) {
           </Ring>
         </div>
       ))}
+      <div ref={overlay.ref('trader')} className="helper-sign helper-sign--calls">
+        <Ring>
+          <b>!</b>
+        </Ring>
+      </div>
       {furnaces.map((piece) => (
         <FurnaceSign key={piece.key} piece={piece} />
       ))}
@@ -45,14 +50,16 @@ export function Signs({ hidden }: { hidden: boolean }) {
           <circle className="cast-ring__band" />
         </svg>
       </div>
-      <div ref={overlay.ref('edge')} className="edge">
-        <span className="round">
-          <img alt="" />
-        </span>
-        <i>
-          <Icon name="arrow" />
-        </i>
-      </div>
+      {['news-edge', 'edge'].map((name) => (
+        <div key={name} ref={overlay.ref(name)} className={`edge ${name}`}>
+          <span className="round">
+            <img alt="" />
+          </span>
+          <i>
+            <Icon name="arrow" />
+          </i>
+        </div>
+      ))}
     </div>
   );
 }
@@ -85,6 +92,9 @@ function FarSigns() {
           broken={!repairs.isDone(id)}
         />
       ))}
+      <FarSign sign="far-wreck" picture="flotsam" label="The wreck on the beach" />
+      <FarSign sign="far-trader" picture="trader" label={`${TRADER.name} the trader`} />
+      <FarSign sign="far-treasure" picture="treasuremap" label="Buried treasure" />
       <div ref={overlay.ref('far-hero')} className="far-hero">
         <Icon name="here" />
       </div>

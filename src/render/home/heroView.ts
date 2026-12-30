@@ -1,5 +1,5 @@
 import { Group, type Object3D, Vector3 } from 'three';
-import { entries, GOOD_IDS } from '../../core/data';
+import { entries, GOOD_IDS, type GearId } from '../../core/data';
 import { hitsNeeded } from '../../core/home/plants';
 import { goods } from '../craft/goods';
 import { dial } from '../craft/marks';
@@ -74,8 +74,7 @@ export class HeroView implements View {
   private takeInHand(): void {
     const { home, player } = this.stage.game;
     const holding = home.night.now ? null : home.holding;
-    const tier =
-      holding && holding !== 'hammer' && holding !== 'flint' && holding !== 'rod' ? player.gear[holding] : 1;
+    const tier = holding && holding in player.gear ? player.gear[holding as GearId] : 1;
     const key = holding ? `${holding}${tier}` : '';
     if (key === this.held) return;
     this.held = key;

@@ -21,6 +21,7 @@ export const MOVES = {
   getUp: { clip: 'getUp', from: 0, to: 2.33, impact: 1 },
   cast: { clip: 'fishCast', from: 0, to: 1.93, impact: 1.35 },
   reel: { clip: 'fishCatch', from: 0, to: 2.6, impact: 1 },
+  dig: { clip: 'digging', from: 0, to: 1.33, impact: 0.42 },
   stir: { clip: 'working', from: 0, to: 2.53, impact: 1.2 },
   sitDown: { clip: 'sitDown', from: 0, to: 1, impact: 0.8 },
   sitUp: { clip: 'sitUp', from: 0, to: 1.13, impact: 0.8 },

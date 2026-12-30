@@ -1,18 +1,16 @@
 import { pictureUrl, type PictureId } from '../../assets/pictures';
 import type { LandmarkId } from '../../core/data';
 import type { Landmark } from '../../core/home/guide';
-import { clamp } from '../../core/math';
 import { overlay } from '../../app/overlay';
 import { useGame } from '../../app/store';
 import { pointer } from '../craft/marks';
 import { frame } from '../engine/frame';
 import type { Stage, View } from '../engine/stage';
 import { TREE_HEIGHT } from './plantsView';
+import { offScreen, pointFromEdge, showOnSign } from './edgeSign';
 import { SIGNS_FROM } from './overviewView';
 import { LOOKS } from './sceneryView';
 
-/** The part of the page where a landmark counts as visible. */
-const MARGIN = { side: 40, top: 188, bottom: 170 };
 /** Pixels between the middle of the quest sign and what it points at. */
 const SIGN_ABOVE = 42;
 
@@ -43,6 +41,12 @@ function spotOf(landmark: Landmark): { x: number; z: number; height: number; sma
       return { ...landmark.at, height: 5, small: false };
     case 'camp':
       return { ...landmark.at, height: 2.4, small: false };
+    case 'wreck':
+      return { ...landmark.at, height: 3, small: false };
+    case 'trader':
+      return { ...landmark.at, height: 4, small: true };
+    case 'treasure':
+      return { ...landmark.at, height: 1.9, small: true };
     case 'place':
       return { ...landmark.at, height: LOOKS[landmark.id].height + 1, small: false };
     case 'gate':
@@ -72,6 +76,12 @@ function pictureOf(landmark: Landmark, isKnown: (id: LandmarkId) => boolean): Pi
       return 'raft';
     case 'islet':
       return 'map';
+    case 'wreck':
+      return 'flotsam';
+    case 'trader':
+      return 'trader';
+    case 'treasure':
+      return 'treasuremap';
     case 'place':
       return isKnown(landmark.id) ? landmark.id : 'map';
     case 'camp':
@@ -123,7 +133,7 @@ export class GuideView implements View {
 
     const { x, z, height, small } = spotOf(landmark);
     const screen = stage.toScreen(x, height * 0.5, z);
-    if (screen && !this.offScreen(screen)) {
+    if (screen && !offScreen(screen)) {
       if (above) {
         // From high up a sign that points down is easier to find than the arrow.
         const at = stage.toScreen(x, height, z)!;
@@ -140,7 +150,7 @@ export class GuideView implements View {
       return overlay.place('edge', null);
     }
     if (!screen) return overlay.place('edge', null);
-    this.pointFromEdge(screen);
+    pointFromEdge('edge', screen);
     this.show(this.pictureOf(landmark));
   }
 
@@ -151,20 +161,6 @@ export class GuideView implements View {
   private show(picture: PictureId): void {
     if (picture === this.shown) return;
     this.shown = picture;
-    overlay.get('edge')?.querySelector('img')?.setAttribute('src', pictureUrl(picture));
-  }
-  private offScreen({ x, y }: { x: number; y: number }): boolean {
-    const { innerWidth, innerHeight } = window;
-    return x < 6 || x > innerWidth - 6 || y < MARGIN.top - 108 || y > innerHeight - MARGIN.bottom + 90;
-  }
-  private pointFromEdge(to: { x: number; y: number }): void {
-    const middle = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
-    const dx = to.x - middle.x;
-    const dy = to.y - middle.y;
-    const roomX = middle.x - MARGIN.side;
-    const roomY = middle.y - (dy < 0 ? MARGIN.top : MARGIN.bottom);
-    const k = clamp(Math.min(roomX / Math.abs(dx || 1), roomY / Math.abs(dy || 1)), 0, 1);
-    overlay.place('edge', { x: middle.x + dx * k, y: middle.y + dy * k });
-    overlay.get('edge')?.style.setProperty('--angle', `${Math.atan2(dy, dx)}rad`);
+    showOnSign('edge', pictureUrl(picture));
   }
 }

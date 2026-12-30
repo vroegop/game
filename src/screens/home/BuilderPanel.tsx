@@ -7,7 +7,7 @@ import { audio } from '../../platform/audio';
 import { Button } from '../../ui/Button';
 import { Cost } from '../../ui/Cost';
 import { Icon } from '../../ui/Icon';
-import { Lock } from '../../ui/Lock';
+import { Lock, PlanLock } from '../../ui/Lock';
 import { Picture } from '../../ui/Picture';
 
 /** Choose a piece, turn it, and confirm. Dragging happens on the rest of the screen. */
@@ -156,7 +156,7 @@ function Pieces() {
 function PieceCard({ id, chosen, wanted }: { id: PieceId; chosen: boolean; wanted: boolean }) {
   const { home, player } = useGame((s) => s.game);
   const { name, cost, needs } = pieceInfo(id);
-  const locked = useLive(() => !player.meets(needs));
+  const locked = useLive(() => home.lockOn(id) !== '');
   const { seeds } = useLive(() => player.stock);
   const later = id === 'house';
   const affordable = id === 'seed' ? seeds > 0 : later || player.stock.has(cost);
@@ -171,7 +171,11 @@ function PieceCard({ id, chosen, wanted }: { id: PieceId; chosen: boolean; wante
       <Picture id={id} />
       <b>{name}</b>
       {locked ? (
-        <Lock {...needs!} />
+        needs ? (
+          <Lock {...needs} />
+        ) : (
+          <PlanLock />
+        )
       ) : id === 'seed' ? (
         <span className="cost">
           <i className={seeds ? '' : 'short'}>{seeds} left</i>

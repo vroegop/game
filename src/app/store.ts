@@ -8,7 +8,17 @@ import { clearBanner } from './messages';
 import { screenDefs, type ScreenId } from './screens';
 
 export type SheetId =
-  'menu' | 'quests' | 'map' | 'anvil' | 'furnace' | 'kitchen' | 'helpers' | 'talk' | 'rest' | 'away';
+  | 'menu'
+  | 'quests'
+  | 'map'
+  | 'anvil'
+  | 'furnace'
+  | 'kitchen'
+  | 'helpers'
+  | 'talk'
+  | 'rest'
+  | 'trade'
+  | 'away';
 
 interface GameStore {
   /** The simulation. Read it in the interface with `useLive`. */

@@ -20,6 +20,7 @@ export class Synth {
   private readonly sound: GainNode;
   private readonly music: GainNode;
   private readonly hiss: AudioBuffer;
+  private storm: ReturnType<Synth['startStorm']> | null = null;
 
   constructor() {
     const { context } = this;
@@ -86,6 +87,56 @@ export class Synth {
     source.connect(filter).connect(volume).connect(this.sound);
     source.start(start, Math.random() * 0.4);
     source.stop(start + length + 0.02);
+  }
+
+  /** Rain and wind that go on. `power` is how hard, 0 to 1, and a roof keeps out the high tones. */
+  weather(power: number, indoors: boolean): void {
+    if (!this.running || (!this.storm && !power)) return;
+    this.storm ??= this.startStorm();
+    const { rain, wind, roof } = this.storm;
+    const glide = (param: AudioParam, to: number) => param.setTargetAtTime(to, this.time, 0.5);
+    // Wind comes before the rain.
+    glide(rain.gain, 0.34 * Math.max(0, power - 0.25));
+    glide(wind.gain, 0.5 * power);
+    glide(roof.frequency, indoors ? 620 : 7000);
+  }
+  private startStorm() {
+    const { context } = this;
+    const loop = (type: BiquadFilterType, frequency: number, q: number, rate: number) => {
+      const source = context.createBufferSource();
+      const filter = context.createBiquadFilter();
+      const volume = context.createGain();
+      source.buffer = this.hiss;
+      source.loop = true;
+      source.playbackRate.value = rate;
+      filter.type = type;
+      filter.frequency.value = frequency;
+      filter.Q.value = q;
+      volume.gain.value = 0;
+      source.connect(filter).connect(volume);
+      source.start();
+      return { volume, filter };
+    };
+    const roof = context.createBiquadFilter();
+    roof.type = 'lowpass';
+    roof.connect(this.sound);
+    const { volume: rain } = loop('highpass', 1800, 0.4, 1);
+    const { volume: wind, filter: howl } = loop('bandpass', 420, 2.2, 0.5);
+    rain.connect(roof);
+    wind.connect(roof);
+    // Two slow waves make the wind rise and fall without a pattern.
+    for (const [speed, depth] of [
+      [0.13, 170],
+      [0.31, 90],
+    ] as const) {
+      const wave = context.createOscillator();
+      const amount = context.createGain();
+      wave.frequency.value = speed;
+      amount.gain.value = depth;
+      wave.connect(amount).connect(howl.frequency);
+      wave.start();
+    }
+    return { rain, wind, roof };
   }
 
   /** A little echo gives the music some room. */

@@ -59,6 +59,7 @@ import {
   type PieceKind,
   type RepairMove,
   type Tier,
+  TRADER,
 } from '../data';
 import type { Emitter } from '../events';
 import type { GameEvents, HintId } from '../gameEvents';
@@ -109,6 +110,7 @@ import { atDockEnd, DOCK, dockHeight, inlandAt, isletAt, isOnDock, onDock, outer
 import { Repairs, type RepairsState } from './repairs';
 import { settle, settleCamps } from './settle';
 import { Strangers } from './strangers';
+import { newSurprises, Surprises, type SurprisesState } from './surprises';
 import {
   isOwn,
   Plants,
@@ -144,6 +146,8 @@ export interface HomeState extends PlantsState {
   map: ExploreState;
   /** Landmarks that the player began to repair. */
   repairs: RepairsState;
+  /** Storms, the trader and buried treasure. */
+  surprises: SurprisesState;
   /** Whether the hero starts on trees and rocks by themselves. */
   autoWork: boolean;
   /** From before campfires: what stands far from one gets what it needs, once. */
@@ -167,6 +171,7 @@ export const newHome = (): HomeState => ({
   fish: newFish(),
   map: newExploration(),
   repairs: {},
+  surprises: newSurprises(),
   autoWork: true,
 });
 
@@ -202,7 +207,10 @@ export interface Offer {
     | 'fell'
     | 'work'
     | 'clear'
-    | 'repair';
+    | 'repair'
+    | 'trade'
+    | 'salvage'
+    | 'dig';
   label: string;
   cost?: Goods;
   gems?: number;
@@ -226,6 +234,9 @@ const WAITS_AT: readonly Offer['id'][] = [
   'boat',
   'cast',
   'repair',
+  'trade',
+  'salvage',
+  'dig',
 ];
 
 /** What the anvil can make of a tool. */
@@ -293,6 +304,7 @@ export class HomeSim {
   readonly kitchen: Kitchen;
   readonly explorer: Explorer;
   readonly repairs: Repairs;
+  readonly surprises: Surprises;
   /** The house that the player is building. */
   readonly plan: HousePlan;
   /** What helpers brought in since the morning. */
@@ -312,7 +324,7 @@ export class HomeSim {
   /** 0 to 1. For dust, the bouncing backpack, and picking up. */
   walking = 0;
   /** In the hero's right hand. */
-  holding: GearId | 'hammer' | 'flint' | 'rod' | null = null;
+  holding: GearId | 'hammer' | 'flint' | 'rod' | 'shovel' | null = null;
   /** A furnace the hero stands at with nothing to put in, so the renderer can show what it needs. */
   hungryFurnace: Piece | null = null;
 
@@ -374,6 +386,7 @@ export class HomeSim {
       state.promised,
     );
     this.repairs = new Repairs(this, state.repairs);
+    this.surprises = new Surprises(this, state.surprises);
     this.boat = new Boat(this, state.boat);
     this.left = state.hero;
     this.autoWork = state.autoWork;
@@ -416,6 +429,7 @@ export class HomeSim {
       fish: this.fishing.save(),
       map: this.explorer.save(),
       repairs: this.repairs.save(),
+      surprises: this.surprises.save(),
       autoWork: this.autoWork,
     };
   }
@@ -488,6 +502,7 @@ export class HomeSim {
   private stepOthers(dt: number): void {
     for (const helper of this.helpers) helper.step(dt);
     this.strangers.step(dt);
+    this.surprises.step(dt);
   }
 
   /** On the boat, and on the way to it and back. */
@@ -588,7 +603,7 @@ export class HomeSim {
   private survey() {
     const { plants, pieces, gate } = this;
     const { moving } = this.builder;
-    const key = `${plants.version},${pieces.version},${this.repairs.version},${gate.open},${this.strangers.version},${moving?.key ?? ''}`;
+    const key = `${plants.version},${pieces.version},${this.repairs.version},${gate.open},${this.strangers.version},${this.surprises.version},${moving?.key ?? ''}`;
     if (this.groundCache?.key === key) return this.groundCache;
     const built = new Near<Circle>();
     if (!gate.open) built.add({ x: gate.x, z: gate.z, r: 0.9 });
@@ -598,6 +613,7 @@ export class HomeSim {
       if (pieceInfo(p.id).kind === 'thing' && pieceRadius(p.id) && p !== moving)
         built.add({ x: p.x, z: p.z, r: pieceRadius(p.id), soft: true });
     for (const circle of this.strangers.obstacles) built.add(circle);
+    for (const circle of this.surprises.obstacles) built.add(circle);
     this.built = built;
     const inside = (x: number, z: number) => settledInland(x, z) > 1.9;
     this.groundCache = { key, ground: new Ground(0.28, this.obstacles, pieces.walls, inside) };
@@ -606,6 +622,10 @@ export class HomeSim {
   /** Whether something round stands here, such as a tree or a rock. */
   isBlocked(at: Vec2, radius: number): boolean {
     return this.obstacles(at, radius).length > 0;
+  }
+  /** Whether something stands here that nobody can take away. */
+  isFixedIn(at: Vec2, radius: number): boolean {
+    return this.fixed.around(at, radius).length > 0 || this.plants.near.around(at, radius).length > 0;
   }
   /** Height of what the hero stands on. */
   floorAt(p: Vec2): number {
@@ -652,6 +672,7 @@ export class HomeSim {
     this.fishing.stop();
     this.kitchen.stop();
     this.repairs.stop();
+    this.surprises.stop();
     this.still = 0;
     if (this.hero.busy) this.hero.stop();
     Object.assign(this.anchor, this.hero.position);
@@ -845,7 +866,7 @@ export class HomeSim {
     }
     return best;
   }
-  private lay(what: LooseId, at: Vec2, up = 0, own = false): void {
+  lay(what: LooseId, at: Vec2, up = 0, own = false): void {
     this.loose.push({
       what,
       x: at.x,
@@ -859,7 +880,7 @@ export class HomeSim {
     });
   }
   /** Goods fall around a rock, or along a tree in the direction it fell. */
-  private scatter(what: GoodId, count: number, at: Vec2, away: Vec2 = { x: 0, z: 0 }): void {
+  scatter(what: GoodId, count: number, at: Vec2, away: Vec2 = { x: 0, z: 0 }): void {
     // The player cleared the ground without room for this, and knew it.
     if (this.player.stock.isFull(what)) return;
     for (let i = 0; i < count; i++) {
@@ -1137,9 +1158,14 @@ export class HomeSim {
     this.still = -0.4;
   }
 
-  /** The skill level that a piece still needs, or an empty string. */
+  /** The room that the hero is in. */
+  get room(): Room | null {
+    return this.pieces.rooms.find((room) => inRoom(room, this.hero.position)) ?? null;
+  }
+  /** What a piece still waits for, or an empty string. */
   lockOn(id: PieceId): string {
-    const { needs } = pieceInfo(id);
+    const { needs, plan } = pieceInfo(id);
+    if (plan && !this.surprises.hasPlan(id)) return `${TRADER.name} the trader has the plan for this`;
     if (!needs || this.player.meets(needs)) return '';
     return `Opens at ${SKILLS[needs.skill].name.toLowerCase()} level ${needs.level}`;
   }
@@ -1184,6 +1210,8 @@ export class HomeSim {
     if (plant) return kind === 'seed' ? 'Too close to a tree' : 'Fell this tree first';
     if (distance(this.gate, at) < 2 + size) return 'Too close to the gate';
     if (distance(DOCK, at) < 3 + size) return 'Too close to the dock';
+    const { at: buried } = this.surprises.treasure;
+    if (buried && distance(buried, at) < 1 + size) return 'Something is buried here';
     if (CAMP_OBSTACLES.some((o) => distance(o, at) < o.r + size - 0.15)) return 'Too close to the campfire';
     const fixed = this.fixed.around(at, size - 0.1);
     if (fixed.some((o) => FIRES.some((f) => f.x === o.x && f.z === o.z))) return 'Too close to the campfire';
@@ -1494,6 +1522,8 @@ export class HomeSim {
       const label = stranger.promised ? `Talk to ${stranger.name}` : 'Say hello';
       return { id: 'talk', label, ready: true, run: () => this.strangers.talk(stranger) };
     }
+    const surprise = this.surprises.offer;
+    if (surprise) return surprise;
     const { fishing, kitchen } = this;
     if (fishing.phase) return fishing.offer;
     const { boat, dock } = this;

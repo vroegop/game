@@ -23,6 +23,7 @@ import { HeroView } from './home/heroView';
 import { HOME_FOV, HOME_SHADOW, HOME_YAW, HomeCamera } from './home/homeCamera';
 import { KitchenView } from './home/kitchenView';
 import { LooseView } from './home/looseView';
+import { NewsView } from './home/newsView';
 import { OverviewView } from './home/overviewView';
 import { PiecesView } from './home/piecesView';
 import { PlantsView } from './home/plantsView';
@@ -30,8 +31,12 @@ import { RiverView } from './home/riverView';
 import { SceneryView } from './home/sceneryView';
 import { meadow } from './home/meadow';
 import { SeaView } from './home/seaView';
+import { ShoreView } from './home/shoreView';
 import { StorageView } from './home/storageView';
 import { StrangersView } from './home/strangersView';
+import { TraderView } from './home/traderView';
+import { TreasureView } from './home/treasureView';
+import { WeatherView } from './home/weatherView';
 import { palette } from './palette';
 import { ArenaView } from './wild/arenaView';
 import { FighterView } from './wild/fighterView';
@@ -68,6 +73,7 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
     return {
       stage,
       views: [
+        new WeatherView(stage),
         decor(stage),
         new FiresView(stage),
         new RiverView(stage, HOME_ISLAND, HOME_RIVER),
@@ -84,12 +90,16 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
         new KitchenView(stage),
         new HelpersView(stage),
         new StrangersView(stage),
+        new ShoreView(stage),
+        new TraderView(stage),
+        new TreasureView(stage),
         new GateView(stage),
         new HousePlanView(stage),
         ghost,
         camera,
         new CloudsView(stage),
         new GuideView(stage),
+        new NewsView(stage),
         new OverviewView(stage),
       ],
       steer() {

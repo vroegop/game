@@ -128,6 +128,23 @@
   border-radius: 50%;
   background: var(--cream);
 }
+.sun__storm {
+  position: absolute;
+  right: -7px;
+  top: -4px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--ink-deep);
+  color: var(--cream);
+  animation: action-in 0.4s var(--bounce);
+}
+.sun .sun__storm .icon {
+  width: 17px;
+  height: 17px;
+}
 .sun__meal img {
   width: 100%;
   height: 100%;
@@ -352,6 +369,10 @@
   place-items: center end;
   color: var(--gold);
   rotate: var(--angle, 0);
+}
+/* What the night brought. Calmer than the quest. */
+.news-edge > i {
+  color: var(--cream);
 }
 .edge > i .icon {
   width: 17px;

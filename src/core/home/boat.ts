@@ -212,6 +212,8 @@ export class Boat {
       return false;
     }
     if (inland > -draught && inland > before) return false;
+    const { trader } = this.home.surprises;
+    if (trader.blocks({ x, z }) && !trader.blocks(position)) return false;
     return !isOnDock({ x, z }, 1.1) || isOnDock(position, 1.1);
   }
 

@@ -80,6 +80,10 @@ export class Quests {
   did(deed: DeedId): boolean {
     return !!this.counts[deed];
   }
+  /** How often the player did something. */
+  times(deed: DeedId): number {
+    return this.counts[deed] ?? 0;
+  }
   isDone(id: QuestId): boolean {
     return this.finished.has(id);
   }

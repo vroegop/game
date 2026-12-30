@@ -47,6 +47,14 @@ export type DeedId =
   | 'sailboat'
   | 'isle'
   | 'seafish'
+  /** Woke up after a storm, met the trader, and got a treasure map. */
+  | 'storm'
+  | 'trader'
+  | 'treasuremap'
+  /** Opened something on the beach, swapped something, and dug up a treasure. */
+  | 'salvage'
+  | 'trade'
+  | 'dig'
   | 'wave';
 /** For these the highest number counts, and not the sum. */
 export const BEST_DEEDS: readonly DeedId[] = [
@@ -429,6 +437,37 @@ export const QUESTS = {
     text: 'Give a wall another style',
     hint: 'Place a stone wall over an old one, at mining level 8',
     deed: 'restyle',
+    gems: 5,
+  },
+  beach: {
+    group: 'explore',
+    after: 'forge',
+    needs: 'storm',
+    icon: 'flotsam',
+    text: 'See what the storm left',
+    hint: 'Break the crates on the beach open',
+    deed: 'salvage',
+    of: 3,
+    gems: 3,
+  },
+  trade: {
+    group: 'explore',
+    after: 'forge',
+    needs: 'trader',
+    icon: 'trader',
+    text: 'Swap something with Juno',
+    hint: 'The trader moors at your dock some mornings, and stays for a day',
+    deed: 'trade',
+    gems: 3,
+  },
+  dig: {
+    group: 'explore',
+    after: 'forge',
+    needs: 'treasuremap',
+    icon: 'treasuremap',
+    text: 'Dig up a treasure',
+    hint: 'A cross on your map marks the place',
+    deed: 'dig',
     gems: 5,
   },
   isles: {

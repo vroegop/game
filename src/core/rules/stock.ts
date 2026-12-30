@@ -112,6 +112,10 @@ export class Stock {
     this.onChange();
     return true;
   }
+  addGems(n: number): void {
+    this.gems += n;
+    this.onChange();
+  }
   refund(cost: Goods): void {
     for (const [good, n] of entries(cost)) for (let i = 0; i < n; i++) this.receive(good);
   }

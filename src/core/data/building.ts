@@ -34,6 +34,8 @@ interface Piece {
   /** A skill level that opens it. */
   needs?: Needs;
   role?: PieceRole;
+  /** Needs a plan, which the trader has. */
+  plan?: true;
   /** What walls are made of. The roof follows. */
   style?: StyleId;
 }
@@ -225,6 +227,44 @@ export const PIECES = {
     needs: { skill: 'building', level: 18 },
     note: 'More than a few coins',
   },
+  plush: {
+    name: 'Plush chicken',
+    kind: 'thing',
+    cost: { wood: 6 },
+    comfort: 1,
+    plan: true,
+    note: 'It listens to everything you say',
+  },
+  lavalamp: {
+    name: 'Lava lamp',
+    kind: 'thing',
+    cost: { stone: 6, bar: 2 },
+    comfort: 1,
+    plan: true,
+    note: 'Nobody knows how it works',
+  },
+  beacon: {
+    name: 'Little lighthouse',
+    kind: 'thing',
+    cost: { wood: 8, stone: 8 },
+    comfort: 1,
+    plan: true,
+    note: 'So you always find your bed',
+  },
+  parasol: {
+    name: 'Parasol',
+    kind: 'thing',
+    cost: { wood: 6 },
+    plan: true,
+    note: 'Shade for a lazy afternoon',
+  },
+  sandcastle: {
+    name: 'Sandcastle',
+    kind: 'thing',
+    cost: { stone: 8 },
+    plan: true,
+    note: 'Looks good near the sea',
+  },
   floorStone: {
     name: 'Stone floor',
     kind: 'floor',
@@ -349,7 +389,19 @@ export const FURNITURE = PIECE_IDS.filter((id) => pieceInfo(id).comfort);
 export const comfortOf = (kinds: readonly PieceId[]) =>
   kinds.reduce((sum, id) => sum + (pieceInfo(id).comfort ?? 0), 0);
 
-const SLIM: readonly PieceId[] = ['light', 'banner', 'stool', 'plant', 'trophy', 'lamp', 'bonsai', 'idol'];
+const SLIM: readonly PieceId[] = [
+  'light',
+  'banner',
+  'stool',
+  'plant',
+  'trophy',
+  'lamp',
+  'bonsai',
+  'idol',
+  'plush',
+  'lavalamp',
+  'parasol',
+];
 /** Slim things leave more room to walk past, and a rug does not stand in the way at all. */
 export const pieceRadius = (id: PieceId) => (id === 'rug' ? 0 : SLIM.includes(id) ? 0.35 : 0.78);
 

@@ -51,6 +51,10 @@ new things that repeat the flag that fits.
   deeds, and how it looks after every step in `render/craft/ruins.ts`.
 - **A helper to find:** `core/data/helpers.ts` with a camp and what they say, a quest, and how they look in
   `render/home/helpersView.ts`.
+- **Something for a morning:** `SurpriseId` in `core/data/surprises.ts`, what it does in `core/home/surprises.ts`, its
+  picture in `render/home/newsView.ts` and its words in `app/feedback.ts`. What the trader swaps, asks and says, and what
+  lies in crates and chests, are lists in the same data file.
+- **Furniture from the trader:** a piece with `plan: true`. It can be built once the player has the plan.
 - **A view:** a class with `update()` and maybe `dispose()`, added to its world in `render/worlds.ts`. Listen with
   `stage.on`, animate with `stage.tween`. The stage cleans both up.
 - **A screen or world:** `app/screens.ts` and `screens/ScreenLayer.tsx`. Screens that share a `world` glide between
@@ -87,6 +91,11 @@ overshoots a little and settles fast.
 | Few messages until the first copper tool                | Levels, new regions and tips covered the next step. What the skills opened is told in one message afterwards.                                                                       |
 | A new player is sent back to the fire to build          | Far from every fire build mode starts with a campfire, and that is no first house.                                                                                                  |
 | Meals speed up work, and only comfort makes days longer | If food gave time too, a few fish would beat a furnished house. A meal lasts until the player sleeps, so more comfort also makes every meal worth more.                             |
+| Mornings bring surprises, a lucky one each real day     | It gives a reason to come back. There are no streaks: who stays away for a week gets the same good morning.                                                                         |
+| Storms damage nothing                                   | Nobody should be afraid of the evening. The clouds are a promise that something lies on the beach.                                                                                  |
+| The trader asks for what the player has most of         | Every swap can be paid, and full storage gets a use. Gems only come in, because there is no shop yet.                                                                               |
+| Furniture of the trader gives one comfort at most       | It is there to look nice. Who misses the trader misses no strength.                                                                                                                 |
+| A buried treasure waits until it is dug up              | One at a time, always within reach on foot or with the boat the player has.                                                                                                         |
 | Being tired costs nothing before the first bed          | Nobody should be punished for something they cannot fix yet. The sun stays low and a sign asks for a bed.                                                                           |
 | Only the first of each kind of furniture gives comfort  | A varied house looks better than a room full of stools, and new kinds stay worth finding.                                                                                           |
 | Helpers sleep only while the player does                | Days are short. If helpers stopped when the player is worn out, they would stand still on every voyage.                                                                             |

@@ -1,4 +1,4 @@
-import { comfortOf, ENERGY, FURNITURE, isIslet, MORNING, ROCKS, type PieceId } from '../data';
+import { comfortOf, ENERGY, FURNITURE, isIslet, MORNING, ROCKS, type PieceId, SURPRISE } from '../data';
 import { distance, type Vec2 } from '../math';
 import { dayWith } from '../rules/energy';
 import { inRoom, type Room } from '../rules/grid';
@@ -25,6 +25,8 @@ export function lieDown(body: Body, bed: Vec2 & { turn: number }): void {
 export class Night {
   /** What the hero is doing. */
   now: 'bed' | 'fire' | null = null;
+  /** The hour in which it started. */
+  began = 0;
   private time = 0;
   /** Comfort a moment ago, for each house of the player. */
   private readonly known = new WeakMap<Piece, number>();
@@ -35,7 +37,12 @@ export class Night {
   }
 
   private get length(): number {
-    return this.now === 'bed' ? ENERGY.nightSeconds : ENERGY.restSeconds;
+    if (this.now !== 'bed') return ENERGY.restSeconds;
+    return ENERGY.nightSeconds + (this.home.surprises.isStormy ? SURPRISE.stormNight : 0);
+  }
+  /** How much of the night has passed, 0 to 1. */
+  get part(): number {
+    return this.now ? Math.min(1, this.time / this.length) : 0;
   }
 
   /** The room with the player's bed. */
@@ -96,6 +103,8 @@ export class Night {
   sleep(): void {
     const { home } = this;
     const bed = home.ownBed!;
+    this.began = home.player.energy.hour;
+    home.surprises.nightFalls();
     this.begin('bed');
     home.player.energy.startRest(this.fullDay);
     lieDown(home.hero, bed);
@@ -116,7 +125,7 @@ export class Night {
   step(dt: number): boolean {
     if (!this.now) return false;
     this.time += dt;
-    this.home.player.energy.resting(Math.min(1, this.time / this.length));
+    this.home.player.energy.resting(this.part);
     if (this.time >= this.length) this.wake();
     return true;
   }
@@ -157,7 +166,8 @@ export class Night {
     const tide = home.highTide();
     const ore = home.repairs.morningOre();
     const day = energy.nights + 1;
-    events.emit('morning', { day, brought, washedUp, comfort: this.comfort, tide, ore });
+    const surprise = home.surprises.dawn();
+    events.emit('morning', { day, brought, washedUp, comfort: this.comfort, tide, ore, surprise });
   }
 
   /** The river leaves driftwood, and nuggets of metals that the player can mine. */

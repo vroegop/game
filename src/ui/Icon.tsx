@@ -67,6 +67,15 @@ const icons = {
       fill="currentColor"
     />
   ),
+  storm: (
+    <>
+      <path
+        d="M7 14.500a4.300 4.300 0 0 1-.5-8.500 6 6 0 0 1 11.300 1.300 3.700 3.700 0 0 1-.6 7.200z"
+        fill="currentColor"
+      />
+      <path d="M13 12.500 9.500 17.800h3L11 22.500l5-6.200h-3l1.800-3.800z" fill="var(--gold)" />
+    </>
+  ),
   arrow: (
     <>
       <path d="M4 4.500 21 12 4 19.500 8 12z" fill="currentColor" />
