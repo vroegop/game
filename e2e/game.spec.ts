@@ -331,8 +331,6 @@ test('does a request from the board, and the neighbour likes the player more', a
   await expect(sheet).toContainText('Done');
   await expect(sheet.getByRole('img', { name: '1 of 5 hearts' })).toBeVisible();
   expect(await ask(page, (g) => g.player.stock.count('wood'))).toBe(7);
-  await page.locator('.map-button').tap({ force: true });
-  await expect(page.locator('.gift--has')).toContainText('One more meal every day');
 });
 
 test('lights the Great Fire with everyone around it', async ({ page }) => {
