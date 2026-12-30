@@ -1,4 +1,4 @@
-# Ember (working title)
+# Campfire Isles
 
 A mobile-first 3D game built with the KayKit collection. Web first, Android after that. Gather wood and ore on
 your own island, build a home that brings helpers, forge better tools, and go through the gate to the Wildlands

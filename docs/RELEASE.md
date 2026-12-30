@@ -2,12 +2,9 @@
 
 ## Before the first upload
 
-- Set the final name and app ID. **The ID can never change after the first upload.** They are in `capacitor.config.ts`,
-  `android/app/build.gradle` (twice), `res/values/strings.xml`, the package of `MainActivity.java`, `index.html`,
-  `public/manifest.webmanifest`, `public/privacy.html` and the title screen.
-- Make the upload key once, on your own computer: `tools/android/new-upload-key.sh`. It needs a JDK and `gh`. It puts the
-  key in `~/keys` and gives it to GitHub as the secrets `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD`.
-  Keys and passwords never go into the repository, which is public.
+Make the upload key once, on your own computer: `tools/android/new-upload-key.sh`. It needs a JDK and `gh`. It puts the
+key in `~/keys` and gives it to GitHub as the secrets `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD`.
+Keys and passwords never go into the repository, which is public.
 
 Google keeps the key that signs what players install (Play App Signing). The upload key only proves that an upload is
 ours, so Google can replace it if it is ever lost.

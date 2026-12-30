@@ -12,10 +12,10 @@ def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 def appVersion = new groovy.json.JsonSlurper().parse(file('../../package.json')).version
 
 android {
-    namespace = "com.vroegop.ember"
+    namespace = "com.vroegop.campfireisles"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.vroegop.ember"
+        applicationId "com.vroegop.campfireisles"
         minSdkVersion rootProject.ext.minSdkVersion
         versionCode((project.findProperty("versionCode") ?: "1") as Integer)
         versionName appVersion

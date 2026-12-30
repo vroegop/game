@@ -1,4 +1,4 @@
-package com.vroegop.ember;
+package com.vroegop.campfireisles;
 
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;

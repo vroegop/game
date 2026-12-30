@@ -96,9 +96,9 @@ const SHOTS: Record<string, Shot> = {
     then: async (page) => {
       await page.addStyleTag({
         content: `.ui, .edge { visibility: hidden }
-          .title { padding: 70px 0 0 48px; align-items: start; justify-content: start; text-align: left;
+          .title { padding: 60px 0 0 48px; align-items: start; justify-content: start; text-align: left;
             background: linear-gradient(90deg, rgb(29 18 56 / 0.6), transparent 60%) }
-          .title h1 { font-size: 150px }
+          .title h1 { font-size: 118px; max-width: 5em }
           .title .title__line { font-size: 30px }`,
       });
       await page.evaluate(() => {
