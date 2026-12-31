@@ -407,21 +407,18 @@ test('steers with the rudder and the sail, which stay as the thumb leaves them',
     home.hero = { x: -95, z: 35, aboard: true };
   });
   await expect(page.getByText('Up for sail, sideways to steer')).toBeVisible();
-  await page.mouse.move(200, 520);
-  await page.mouse.down();
-  await page.mouse.move(200, 455, { steps: 5 });
-  await expect.poll(() => ask(page, (g) => g.home.boat.sail)).toBeGreaterThan(0);
-  await page.mouse.up();
-  // On a slow machine the thumb may have rested long enough for all of the sail.
-  await ask(page, (g) => g.home.boat.trim(1));
-  await expect(page.getByRole('button', { name: 'Half sail' })).toBeVisible();
+  await drag(page, [200, 520], [200, 455], { holdMs: 200 });
+  // On a slow computer the thumb stays up long enough to set the full sail too.
+  await expect(page.getByRole('button', { name: /^(Half|Full) sail$/ })).toBeVisible();
+  const set = await ask(page, (g) => g.home.boat.sail);
   const heading = await ask(page, (g) => g.home.boat.body.heading);
   await drag(page, [200, 520], [270, 520], { holdMs: 300 });
   expect(await ask(page, (g) => g.home.boat.helm)).toBe(1);
   await expect.poll(() => ask(page, (g) => g.home.boat.body.heading)).toBeLessThan(heading - 0.3);
   await page.getByRole('button', { name: 'Rudder straight' }).tap();
   await expect.poll(() => ask(page, (g) => g.home.boat.rudder)).toBe(0);
-  await page.getByRole('button', { name: 'Half sail' }).tap();
+  expect(await ask(page, (g) => g.home.boat.sail)).toBe(set);
+  if (set === 1) await page.getByRole('button', { name: 'Half sail' }).tap();
   await page.getByRole('button', { name: 'Full sail' }).tap();
   await expect(page.getByRole('button', { name: 'No sail' })).toBeVisible();
 });
