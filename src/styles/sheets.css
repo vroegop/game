@@ -1319,6 +1319,10 @@ h3.load {
     0 0 0 2px var(--mint-dark),
     0 3px 0 2px rgb(42 23 71 / 0.35);
 }
+/* A cow is long, so its picture has much room around it. */
+.map__sign--herd img {
+  scale: 1.35;
+}
 .map__sign--stone img {
   width: 24px;
   height: 24px;

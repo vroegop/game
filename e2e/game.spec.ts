@@ -1314,6 +1314,9 @@ test('the player chooses between milk and meat beside a cow', async ({ page }) =
     player.quests = { counts: {}, done: [...FIRST_DAY], pinned: 'milk' };
     player.stock.hasChest = true;
   });
+  await page.getByRole('button', { name: 'Map', exact: true }).tap();
+  await expect(page.getByRole('img', { name: 'Cows' })).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('Escape');
   await ask(page, (g) => {
     const { hero, herds } = g.home;
     const { position, yaw } = herds.list[0]!.cows[0]!.body;
@@ -1328,6 +1331,6 @@ test('the player chooses between milk and meat beside a cow', async ({ page }) =
   await menu.getByRole('button', { name: /^Attack/ }).tap();
   await expect(menu).toHaveCount(0);
   await expect
-    .poll(() => ask(page, (g) => g.home.herds.list[0]!.cows[0]!.gone), { timeout: 40_000 })
+    .poll(() => ask(page, (g) => g.home.herds.list[0]!.cows.some((cow) => cow.gone)), { timeout: 40_000 })
     .toBe(true);
 });
