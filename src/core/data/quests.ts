@@ -102,6 +102,7 @@ export type DeedId =
   | 'field'
   /** Picked a wild crop. */
   | 'wild'
+  | 'watered'
   | 'harvest'
   | `grew:${CropId}`
   | 'perfect'

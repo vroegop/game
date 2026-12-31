@@ -222,6 +222,16 @@ describe('water', () => {
     expect(home.fields.can).toBe(CAN_HOLDS[player.gear.hoe]);
     expect(heard).toContain('canFilled');
   });
+  it('is explained with the first bed ever, and never again', () => {
+    const { game, home, run, soilOf } = start();
+    const firsts: boolean[] = [];
+    game.events.on('watered', ({ first }) => firsts.push(first));
+    home.fields.choose('carrot');
+    expect(home.fields.isThirsty).toBe(false);
+    run(40, () => soilOf(0).wet && soilOf(1).wet && soilOf(2).wet);
+    expect(firsts).toEqual([true, false, false]);
+    expect(home.fields.isThirsty).toBe(false);
+  });
   it('comes from a well as well, and from the rain', () => {
     const { home, run, soilOf } = start(
       (s) => {

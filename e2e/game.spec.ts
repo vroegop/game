@@ -1134,6 +1134,9 @@ test('works a field with the thumb on the seeds, and harvests it after a while',
   const wet = () =>
     ask(page, (g) => g.home.fields.beds.filter((b) => b.soil.wet && b.soil.crop === 'potato').length);
   await expect.poll(wet, { timeout: 40_000 }).toBe(3);
+  await expect(menu.getByText(/^Potatoes in .+, watered$/)).toBeVisible();
+  await menu.getByRole('button', { name: /^Watering can, water for/ }).tap();
+  await expect(page.getByText('Watered crops ripen twice as fast')).toBeVisible();
 
   await ask(page, (g) => g.home.fields.pass(3600));
   await expect

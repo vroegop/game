@@ -146,6 +146,9 @@ const TRAINING: Partial<Record<SkillId, string>> = {
   woodcutting: 'Other trees teach you',
   mining: 'Other rocks teach you',
 };
+/** Under what the can says, wherever the player asks about it. */
+export const CAN_FILLS = 'It fills by itself at the river, the sea or a well';
+export const WATER_HELPS = 'Watered crops ripen twice as fast';
 const HINTS: Record<HintId, (about: GameEvents['hint']) => [string, string]> = {
   'needs-axe': () => ['You need something sharp', 'Look for flint by the river'],
   'needs-pickaxe': () => ['You need a pickaxe', 'Flint from the river and two wood make one'],
@@ -154,7 +157,7 @@ const HINTS: Record<HintId, (about: GameEvents['hint']) => [string, string]> = {
     `${good ? GOODS[good].name : 'This'} takes ${SKILLS[skill].name.toLowerCase()} ${level}`,
     `You are level ${levelOf(useGame.getState().game.player.xp[skill]).level}. ${TRAINING[skill] ?? ''}`,
   ],
-  'empty-can': () => ['The watering can is empty', 'Walk to the river, the sea or a well to fill it'],
+  'empty-can': () => ['The watering can is empty', CAN_FILLS],
   'needs-better-axe': ({ tier = 1 }) => [`You need ${aTool('axe', tier)}`, 'Forge one at the anvil'],
   'no-seeds': () => {
     const { last, forSeeds } = useGame.getState().game.home.fields;
@@ -393,11 +396,15 @@ function connectHome(events: Emitter<GameEvents>): void {
     audio.play('tap');
     haptic('light');
   });
+  events.on('watered', ({ first }) => {
+    if (first)
+      say('Watered!', 'Crops in dark earth ripen twice as fast, until the harvest', { picture: 'can' });
+  });
   events.on('canFilled', ({ wasLow }) => {
     if (!wasLow) return;
     audio.play('splash');
     haptic('light');
-    note('can', 'Watering can filled');
+    note('can', `Water for ${useGame.getState().game.home.fields.can} beds`);
   });
   events.on('built', ({ piece }) => {
     window.setTimeout(() => {
