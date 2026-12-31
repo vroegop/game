@@ -134,6 +134,8 @@ export type DeedId =
   | 'runes'
   | 'cloth'
   | 'robe'
+  /** Beat a skeleton with what it fears. */
+  | 'feared'
   /** Skeletons that were beaten, by kind. */
   | `slay:${RankId}`;
 /** For these the highest number counts, and not the sum. */
@@ -1115,6 +1117,16 @@ export const QUESTS = {
     of: 24,
     gems: 3,
   },
+  feared: {
+    group: 'wild',
+    after: 'staff',
+    icon: 'boneShield',
+    text: 'Beat 10 skeletons with what they fear',
+    hint: 'Shields fear spells, archers fear your sword, and mages fear arrows',
+    deed: 'feared',
+    of: 10,
+    gems: 5,
+  },
   cloth: {
     group: 'craft',
     after: 'runes',
@@ -1288,6 +1300,7 @@ export const QUEST_PATH: readonly QuestId[] = [
   'leather',
   'staff',
   'runes',
+  'feared',
   'sailboat',
   'gold',
   'jewel',

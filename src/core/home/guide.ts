@@ -446,6 +446,7 @@ export class Guide {
         return this.toCrew('gate') ?? this.toSite(gate.left, 'gate', { type: 'gate', gate });
       case 'wave2':
       case 'wave5':
+      case 'feared':
       case 'wave10':
       case 'hunt':
       case 'golden':

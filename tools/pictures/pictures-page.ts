@@ -237,6 +237,12 @@ function subject(models: Models, id: PictureId): readonly [Object3D, Direction] 
       gems.position.y = 0.32;
       return [body.add(gems), [0.8, 0.9, 1.5]];
     }
+    case 'boneShield':
+      return [tool(models, 'boneShield'), [0.3, 0.15, 1.5]];
+    case 'boneBow':
+      return [tilted(tool(models, 'crossbow')), [0.4, 0.9, 1.5]];
+    case 'boneStaff':
+      return [tilted(tool(models, 'boneStaff')), [0.2, 0.25, 1.5]];
     case 'spellFire':
       return [spellMark('fire'), [0.25, 0.1, 1.5]];
     case 'spellIce':

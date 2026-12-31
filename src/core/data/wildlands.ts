@@ -88,6 +88,9 @@ export const PRACTICE = { xp: 4, upTo: 5 };
 /** What hits each of them twice as hard. */
 export const WEAK_TO: Record<Fighting, Fighting> = { melee: 'magic', ranged: 'melee', magic: 'ranged' };
 export const WEAK_POWER = 2;
+/** The weapon to take against somebody who fights like this. */
+export const weaponAgainst = (style: Fighting): WeaponId =>
+  WEAPON_IDS.find((id) => WEAPONS[id].by === WEAK_TO[style])!;
 
 interface FoeInfo {
   style: Fighting;
@@ -190,6 +193,8 @@ interface Boost {
   once: boolean;
   /** Combat level that opens it. */
   level?: number;
+  /** Only offered to who brought this weapon, or any two. */
+  with?: WeaponId | 'two';
 }
 export const BOOSTS = {
   blade: { name: 'Whetstone', gives: 'Every hit is 35% harder', once: false },
@@ -203,9 +208,37 @@ export const BOOSTS = {
   fury: { name: 'Fury', gives: 'Every perfect hit in a row is 20% harder', once: true, level: 8 },
   thief: { name: 'Life thief', gives: 'Every tenth foe gives a heart back', once: true, level: 12 },
   frost: { name: 'Cold blade', gives: 'Foes you hit walk half as fast', once: true, level: 16 },
+  sweep: { name: 'Wide swing', gives: 'Every blow also hits who stands close by, half as hard', once: true },
+  twin: {
+    name: 'Twin arrows',
+    gives: 'Every shot sends a free arrow to another foe',
+    once: true,
+    with: 'bow',
+  },
+  surge: {
+    name: 'Rune surge',
+    gives: 'Every third spell is twice as hard and takes no rune',
+    once: true,
+    with: 'staff',
+  },
+  hands: {
+    name: 'Quick hands',
+    gives: 'The first hit with another weapon is twice as hard',
+    once: true,
+    with: 'two',
+  },
 } as const satisfies Record<string, Boost>;
 export const boostInfo = (id: BoostId): Boost => BOOSTS[id];
 /** What the boosts above do, in numbers. */
-export const BOOST_POWER = { fury: 0.2, furyMost: 5, thief: 10, frost: 0.5 };
+export const BOOST_POWER = {
+  fury: 0.2,
+  furyMost: 5,
+  thief: 10,
+  frost: 0.5,
+  sweep: 0.5,
+  surge: 3,
+  surgePower: 2,
+  hands: 2,
+};
 export type BoostId = keyof typeof BOOSTS;
 export const BOOST_IDS = Object.keys(BOOSTS) as BoostId[];

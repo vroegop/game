@@ -102,7 +102,7 @@ export class Foe {
   }
   /** How it fights. Captains are not weak to anything yet. */
   get style(): Fighting | null {
-    return this.kind === 'boss' ? null : FOES[this.kind].style;
+    return this.kind === 'boss' ? (this.captain?.info.style ?? null) : FOES[this.kind].style;
   }
   /** Whether it holds a shield up now. In the middle of a blow, or when it staggers, it cannot. */
   get guarded(): boolean {
