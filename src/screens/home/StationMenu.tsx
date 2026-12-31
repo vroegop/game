@@ -1,6 +1,8 @@
 import { type ComponentProps, type Ref, useEffect, useRef, useState } from 'react';
 import { useLive } from '../../app/live';
 import { overlay } from '../../app/overlay';
+import { CAN_FILLS, WATER_HELPS } from '../../app/feedback';
+import { say } from '../../app/messages';
 import { useGame } from '../../app/store';
 import {
   cropInfo,
@@ -496,7 +498,7 @@ function FieldNews() {
   const { fields } = useGame((s) => s.game.home);
   useLive(() => fields.version);
   const seconds = useSeconds();
-  const { beds, can, canHolds, asksForCrop: asks } = fields;
+  const { beds, can, canHolds, isThirsty, asksForCrop: asks } = fields;
   const growing = beds.filter(({ soil }) => soil.crop && soil.left > 0);
   const ripe = beds.filter(({ soil }) => isRipe(soil)).length;
   const next = Math.min(...growing.map(({ soil }) => soil.left));
@@ -512,17 +514,32 @@ function FieldNews() {
             ? 'Pick what to sow'
             : ripe
               ? `${ripe} ready to harvest`
-              : first
-                ? `${GOODS[first.soil.crop!].name} in ${shortTime(next)}`
-                : 'Nothing grows here'}
+              : isThirsty && !can
+                ? 'Can empty. Fill it at the water'
+                : first
+                  ? `${GOODS[first.soil.crop!].name} in ${shortTime(next)}${first.soil.wet ? ', watered' : ''}`
+                  : 'Nothing grows here'}
         </small>
       </p>
-      <span className={`can ${can ? '' : 'can--empty'}`} aria-label={`Water for ${can} patches`}>
+      <Button
+        look="plain"
+        className={`can ${can ? '' : 'can--empty'}`}
+        aria-label={`Watering can, water for ${can} of ${canHolds} beds`}
+        onClick={() =>
+          say(
+            can ? `Water for ${can} of ${canHolds} beds` : 'The watering can is empty',
+            `${CAN_FILLS}. ${WATER_HELPS}`,
+            {
+              picture: 'can',
+            },
+          )
+        }
+      >
         <Ring part={canHolds ? can / canHolds : 0}>
           <Picture id="can" />
         </Ring>
         {can}
-      </span>
+      </Button>
     </>
   );
 }

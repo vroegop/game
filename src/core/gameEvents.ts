@@ -172,7 +172,8 @@ export interface GameEvents {
   // The fields
   tilled: { bed: Bed };
   sown: { bed: Bed; crop: CropId };
-  watered: { bed: Bed };
+  /** `first` for the first bed ever, when the player learns what it does. */
+  watered: { bed: Bed; first: boolean };
   /** `last` when no other bed with this crop still grows. */
   cropRipe: { bed: Bed; crop: CropId; last: boolean };
   /** `n` pieces of `what` fall on the ground: the crop or its seeds. A perfect one gives twice as many. */
