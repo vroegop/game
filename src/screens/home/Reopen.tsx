@@ -11,6 +11,7 @@ const LOOKS: Record<QuickMenu['id'], [string, PictureId]> = {
   furnace: ['furnace', 'furnace'],
   mill: ['mill', 'flour'],
   field: ['field', 'field'],
+  cow: ['cow', 'cow'],
 };
 
 /** A menu that was put away becomes a small button, for whoever wants it back without walking off first. */

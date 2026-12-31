@@ -77,4 +77,4 @@ android/        The Capacitor Android project
 
 ## Credits
 
-3D models by [Kay Lousberg](https://www.kaylousberg.com), CC0. Fonts: Lilita One and Nunito, SIL Open Font License.
+3D models by [Kay Lousberg](https://www.kaylousberg.com), CC0. Cows by [Quaternius](https://quaternius.com), CC0. Fonts: Lilita One and Nunito, SIL Open Font License.

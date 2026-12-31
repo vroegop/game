@@ -148,6 +148,8 @@ function wayTo(landmark: Landmark, found: readonly LandmarkId[]): string | null 
       return 'Follow the arrow to an old stone';
     case 'wild':
       return `Look for wild ${GOODS[landmark.crop].name.toLowerCase()}`;
+    case 'cow':
+      return 'Go to the cows and stand beside one';
     case 'wreck':
       return 'Break open the crates on the beach';
     case 'trader':

@@ -93,6 +93,10 @@ new things that repeat the flag that fits. An `assortment` with `farCells` shows
 - **A mining site:** which kinds a region holds and how far apart is `sites` in `core/data/regions.ts`, and how a site is laid out is
   `SITE` in `gathering.ts`. `Surveyor` in `core/home/sites.ts` lays them out after the trees, and clears those that stand in the way.
   Saves count rocks by number, so any change to this needs a migration that forgets what was mined (`largeVeins`).
+- **Another herd:** a line at the end of `HERDS` in `core/data/animals.ts`, because saves count cows in that order. What a cow gives and takes is `COW` there.
+- **Another animal:** the pack of Quaternius (Ultimate Animated Animals, CC0) is not in the repository. Describe the animal in `tools/animals/animals.ts` and
+  run `npm run assets:animals -- <folder with the glTF files>`. The file holds parts instead of colors, and `palette.cows` has a color for each part, so one
+  shape has many coats. `HerdMesh` in `engine/animals.ts` draws a whole herd in one draw call.
 - **A look for a deposit:** `GROWTH` in `render/craft/formation.ts` with colors in `palette.veins`. `craft/solid.ts` cuts it into as many
   pieces as `VEIN` has loads, which a test checks. `SitesView` draws a whole deposit as one shape, and its pieces from the first blow on. The
   hole in the ground is `hollowAt` in `render/home/hollows.ts`, and `depositFeet` in `relief.ts` keeps the land level there. Round stones of
@@ -395,5 +399,12 @@ overshoots a little and settles fast.
 | Feedback goes through the share menu of the phone        | There is no server, and no address in a public repository. Testers read everything that goes along, and Google's form can keep saying that nothing is collected.                                            |
 | Capacitor Preferences for saves                          | Android may clear WebView storage. A large world will need a file or database behind `KeyValueStorage`.                                                                                                     |
 | A release is signed in a job of its own                  | The repository is public and the build runs many packages. The job with the upload key runs none of them.                                                                                                   |
+| Cows are the only model that is not from KayKit          | KayKit has no animals with bones, and Randy picked this pack. Smoothing, spots, udder and larger head are ours, to match KayKit.                                                                            |
+| The menu of a cow opens only where the hero stopped      | Cows walk. One that comes by would otherwise disturb who chops a tree beside it.                                                                                                                            |
+| A cow gives milk once a day, and one beef and one hide   | Randy's rule for beef and hide. A herd is complete again every morning, so nothing dies out and hides stay worth a trip.                                                                                    |
+| An attack on a cow shows no blood                        | It falls over and is gone in a puff of dust. That fits the toy world.                                                                                                                                      |
+| A hurt cow is well again after a quarter of a minute     | Who changes their mind has done no harm.                                                                                                                                                                    |
+| Beef lets the player carry more for the day              | Fish stays the fastest food, and crops have their own perks. It also is a reason to eat before a long trip.                                                                                                 |
+| Cows have chance of their own                            | As with villagers: where they walk would otherwise change every other random thing in the world.                                                                                                            |
 | Synthesized sounds                                       | KayKit has no audio. Cues have names, so recordings can replace them without touching callers.                                                                                                              |
 | Campfire Isles, `com.vroegop.campfireisles`              | Everything grows from a campfire, on islands. The app ID is in Google Play and can never change.                                                                                                            |

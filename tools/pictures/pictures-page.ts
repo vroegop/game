@@ -34,6 +34,7 @@ import { pictureOfField } from '../../src/render/craft/farm';
 import { fishOf } from '../../src/render/craft/fish';
 import { lantern } from '../../src/render/craft/lantern';
 import { goods } from '../../src/render/craft/goods';
+import { HerdMesh } from '../../src/render/engine/animals';
 import { pieceLook, type LookId } from '../../src/render/craft/pieces';
 import { board, flameOf, greatFire, heart } from '../../src/render/craft/greatFire';
 import { GreatFlame } from '../../src/render/craft/nature';
@@ -182,6 +183,12 @@ function subject(models: Models, id: PictureId): readonly [Object3D, Direction] 
   const rod = /^rod([2-4])$/.exec(id);
   if (rod) return [tilted(tool(models, 'rod', Number(rod[1]) as Tier)), [1.5, 0.3, 0.2]];
   switch (id) {
+    case 'cow': {
+      const cow = new HerdMesh(models.cow, [palette.cows[0]]);
+      cow.play(0, 'idle');
+      cow.update(0);
+      return [cow.object, [0.85, 0.4, 1.5]];
+    }
     case 'fern':
       return [models.character('farmerA'), [0.35, 0.15, 1.5]];
     case 'bram':

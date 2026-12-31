@@ -1271,3 +1271,26 @@ test('a helper builds with the material for the lighthouse, and the player sees 
   await expect.poll(() => ask(page, (g) => g.home.repairs.stepOf('lighthouse')), { timeout: 20_000 }).toBe(2);
   await expect(sign).toHaveCount(0);
 });
+
+test('the player chooses between milk and meat beside a cow', async ({ page }) => {
+  await start(page, ({ player }) => {
+    player.quests = { counts: {}, done: [...FIRST_DAY], pinned: 'milk' };
+    player.stock.hasChest = true;
+  });
+  await ask(page, (g) => {
+    const { hero, herds } = g.home;
+    const { position, yaw } = herds.list[0]!.cows[0]!.body;
+    hero.place({ x: position.x + Math.cos(yaw) * 1.4, z: position.z - Math.sin(yaw) * 1.4 });
+    herds.stop();
+  });
+  const menu = page.getByRole('region', { name: 'Cow' });
+  await expect(menu.getByRole('button', { name: /^Attack/ })).toBeInViewport({ ratio: 1 });
+  await menu.getByRole('button', { name: /^Milk it/ }).tap();
+  await expect.poll(() => ask(page, (g) => g.player.stock.count('milk')), { timeout: 20_000 }).toBe(1);
+  await expect(menu.getByText('Tomorrow', { exact: true })).toBeVisible();
+  await menu.getByRole('button', { name: /^Attack/ }).tap();
+  await expect(menu).toHaveCount(0);
+  await expect
+    .poll(() => ask(page, (g) => g.home.herds.list[0]!.cows[0]!.gone), { timeout: 40_000 })
+    .toBe(true);
+});

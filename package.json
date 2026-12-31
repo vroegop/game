@@ -20,6 +20,7 @@
     "assets:extract": "node tools/assets/extract.ts",
     "assets:build": "node tools/assets/build.ts",
     "assets:inventory": "node tools/assets/inventory.ts",
+    "assets:animals": "node tools/animals/build.ts",
     "assets:pictures": "node tools/pictures/build.ts",
     "assets:craft": "node tools/craft/sheet.ts",
     "assets:sheet": "node tools/assets/sheet.ts",

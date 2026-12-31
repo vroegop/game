@@ -3,8 +3,10 @@ import { useLive } from '../../app/live';
 import { overlay } from '../../app/overlay';
 import { CAN_FILLS, WATER_HELPS } from '../../app/feedback';
 import { say } from '../../app/messages';
+import { toolPicture } from '../../app/names';
 import { useGame } from '../../app/store';
 import {
+  COW,
   cropInfo,
   FIRE,
   FUEL,
@@ -48,10 +50,13 @@ interface Props {
   menu: Menu;
   leaving: boolean;
 }
-const menus = { furnace: QueueMenu, mill: QueueMenu, chest: ChestMenu, field: FieldMenu } satisfies Record<
-  Exclude<Menu['id'], 'campfire'>,
-  unknown
->;
+const menus = {
+  furnace: QueueMenu,
+  mill: QueueMenu,
+  chest: ChestMenu,
+  field: FieldMenu,
+  cow: CowMenu,
+} satisfies Record<Exclude<Menu['id'], 'campfire'>, unknown>;
 
 /** The menu of what the hero stands at. It opens and closes by itself. */
 export function StationMenu() {
@@ -63,7 +68,7 @@ export function StationMenu() {
   // The hero goes from bed to bed, and the menu stays.
   return (
     <Content
-      key={shown.id === 'field' ? shown.id : (shown.piece?.key ?? shown.id)}
+      key={shown.id === 'field' ? shown.id : (shown.piece?.key ?? shown.cow?.number ?? shown.id)}
       menu={shown}
       leaving={leaving}
     />
@@ -461,6 +466,48 @@ function About({ good, stock }: { good: GoodId; stock: Stock }) {
         </Button>
       )}
     </>
+  );
+}
+
+// ---------- A cow ----------
+
+/** Milk or meat. Nothing happens to the cow before the player picks one. */
+function CowMenu({ menu, leaving }: Props) {
+  const { home, player } = useGame((s) => s.game);
+  const cow = menu.cow!;
+  const isMilked = useLive(() => cow.milked);
+  const count = useLive(() => player.stock.count(COW.milk));
+  const weapon = useLive(() => player.gear.sword);
+  const about = useRef<HTMLSpanElement>(null);
+  return (
+    <Panel
+      label="Cow"
+      leaving={leaving}
+      top={
+        <p>
+          <b>Cow</b>
+          <small>{isMilked ? 'It has milk again tomorrow' : 'It has milk for you'}</small>
+        </p>
+      }
+    >
+      <QuickCard
+        label={isMilked ? 'Milk it, not before tomorrow' : `Milk it, you have ${count} milk`}
+        off={isMilked}
+        onPick={() => !home.herds.milk(cow) && refuse(about.current)}
+      >
+        <Picture id="milk" />
+        <i className="quick-card__count">{count}</i>
+        <b>Milk</b>
+        <span ref={about} className="quick-card__about">
+          {isMilked ? 'Tomorrow' : 'Gives 1 milk'}
+        </span>
+      </QuickCard>
+      <QuickCard label="Attack it for beef and its hide" onPick={() => home.herds.attack(cow)}>
+        <Picture id={weapon ? toolPicture('sword', weapon) : toolPicture('axe', player.gear.axe)} />
+        <b>Attack</b>
+        <span className="quick-card__about">Beef and hide</span>
+      </QuickCard>
+    </Panel>
   );
 }
 

@@ -30,6 +30,8 @@ import {
   type WardrobePart,
 } from '../../assets/generated';
 import { MOVES, type MoveId } from '../../core/sim/body';
+import cowUrl from '../../assets/animals/cow.glb?url';
+import { Animal } from './animals';
 import { bake, build, isSolidMesh, plain, type Part } from './geometry';
 import { paint } from './paint';
 import { calm, shaderStorm, shaderTime } from './frame';
@@ -310,7 +312,17 @@ export class Models {
   private readonly moves = new Map<MoveId, AnimationClip>();
   private readonly wardrobe: Wardrobe;
 
-  constructor(kit: GLTF, rigs: readonly GLTF[], characters: Record<CharacterId, Group>, wardrobe: Group) {
+  /** Cows from the pack of Quaternius, with their own bones and clips. */
+  readonly cow: Animal;
+
+  constructor(
+    kit: GLTF,
+    rigs: readonly GLTF[],
+    characters: Record<CharacterId, Group>,
+    wardrobe: Group,
+    cow: GLTF,
+  ) {
+    this.cow = new Animal(cow);
     this.wardrobe = new Wardrobe(wardrobe);
     const windy = new Map<string, MeshLambertMaterial>();
     for (const item of [...kit.scene.children]) {
@@ -380,17 +392,24 @@ export function loadModels(): Promise<Models> {
   loading ??= (async () => {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     const ids = Object.keys(characterUrls) as CharacterId[];
-    const [kit, medium, large, clothes, ...people] = await Promise.all(
+    const [kit, medium, large, clothes, cow, ...people] = await Promise.all(
       [
         kitUrls.world,
         rigUrls.medium,
         rigUrls.large,
         wardrobeUrls.hero,
+        cowUrl,
         ...ids.map((id) => characterUrls[id]),
       ].map((url) => loader.loadAsync(url)),
     );
     const characters = Object.fromEntries(ids.map((id, i) => [id, mergeCharacter(people[i]!.scene)]));
-    return new Models(kit!, [medium!, large!], characters as Record<CharacterId, Group>, clothes!.scene);
+    return new Models(
+      kit!,
+      [medium!, large!],
+      characters as Record<CharacterId, Group>,
+      clothes!.scene,
+      cow!,
+    );
   })();
   return loading;
 }

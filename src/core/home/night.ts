@@ -190,6 +190,7 @@ export class Night {
     energy.full = this.fullDay;
     energy.endRest();
     energy.meals = [];
+    player.fitBackpack();
     home.fishing.refill();
     hero.lift = 0;
     hero.place(home.freeSpot(hero.position), hero.heading);
@@ -209,6 +210,7 @@ export class Night {
     const surprise = home.surprises.dawn();
     const watered = surprise?.id === 'storm' && home.fields.rain();
     home.wild.dawn();
+    home.herds.dawn();
     const gifts = home.folk.dawn();
     events.emit('morning', {
       day,
