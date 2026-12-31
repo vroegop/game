@@ -24,6 +24,7 @@ import { Rng } from './rng';
 import { inRoom, snap } from './rules/grid';
 import type { QuestState } from './rules/quests';
 import { parseSave } from './save/schema';
+import { wearing } from './rules/items';
 
 const DT = 1 / 60;
 
@@ -61,7 +62,7 @@ function start(change: (state: GameState) => void = () => undefined, seed = 1) {
   return { game, home, events, run, walkTo, give, count };
 }
 const withTools = (state: GameState) => {
-  state.player.gear = { axe: 1, pick: 1, hoe: 0, sword: 0, armor: 0 };
+  state.player.items = wearing({ axe: 1, pick: 1 });
 };
 const upTo = (pinned: QuestId): QuestState => ({
   counts: {},
@@ -771,11 +772,11 @@ describe('stations', () => {
     home.hero.place({ x: -3, z: 2.6 });
     run(0.5);
     expect(home.offer?.id).toBe('forge');
-    expect(home.forge('armor')).toBe(false);
-    expect(home.forge('pick')).toBe(true);
+    expect(home.forge('plate4')).toBe(false);
+    expect(home.forge('pick2')).toBe(true);
     run(5);
     expect(game.player.gear.pick).toBe(2);
-    expect(home.nextTier('pick')?.tier).toBe(3);
+    expect(home.nextFor('pick')?.id).toBe('pick3');
   });
 
   it('open a menu for whoever stands still, and walking on closes it', () => {

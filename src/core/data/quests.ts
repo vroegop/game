@@ -30,7 +30,12 @@ export type DeedId =
   | 'tin'
   | 'forge:bronze'
   | 'iron'
+  /** Each part of a suit of iron or better. */
   | 'armor'
+  /** Forged a ring or a necklace, sold an item, and put a suit on a stand. */
+  | 'jewel'
+  | 'sell'
+  | 'stand'
   /** The first of each material of the far islands, and the first gear made of it. */
   | 'blossom'
   | 'oak'
@@ -1078,10 +1083,39 @@ export const QUESTS = {
   armor: {
     group: 'craft',
     after: 'iron',
-    icon: 'armor4',
-    text: 'Forge iron armour',
-    hint: 'Two more hearts in the Wildlands',
+    icon: 'plate4',
+    text: 'Forge a suit of iron armour',
+    hint: 'A helmet, chestplate, gauntlets, legguards and boots. Better metals count too',
     deed: 'armor',
+    of: 5,
+    gems: 10,
+    gives: 'Three hearts in the Wildlands',
+  },
+  jewel: {
+    group: 'craft',
+    after: 'gold',
+    icon: 'minerring',
+    text: 'Forge a ring or a necklace',
+    hint: 'Gold is too soft for tools. At the anvil it becomes jewelry that helps with your work',
+    deed: 'jewel',
+    gems: 10,
+  },
+  sell: {
+    group: 'explore',
+    after: 'trade',
+    icon: 'coin',
+    text: 'Sell something you forged',
+    hint: 'Juno pays coins for tools and armour that you do not need',
+    deed: 'sell',
+    gems: 3,
+  },
+  stand: {
+    group: 'home',
+    after: 'armor',
+    icon: 'armorstand',
+    text: 'Show a suit on an armour stand',
+    hint: 'Put all five pieces of one metal in a gear chest',
+    deed: 'stand',
     gems: 10,
   },
   wave10: {
@@ -1145,6 +1179,7 @@ export const QUEST_PATH: readonly QuestId[] = [
   'wave2',
   'sailboat',
   'gold',
+  'jewel',
   'amberwood',
   'steel',
   'blossom',

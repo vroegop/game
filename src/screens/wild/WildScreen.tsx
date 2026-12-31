@@ -4,7 +4,7 @@ import { useLive } from '../../app/live';
 import { isTyping } from '../../app/scale';
 import { overlay, THREATS } from '../../app/overlay';
 import { useGame } from '../../app/store';
-import { gearPicture } from '../../app/names';
+import { toolPicture } from '../../app/names';
 import type { WildSim } from '../../core/wild/wild';
 import { useGestures } from '../../platform/useGestures';
 import { Button } from '../../ui/Button';
@@ -86,7 +86,7 @@ function Strike({ trip }: { trip: WildSim }) {
   return (
     <span ref={overlay.ref('strike')} className="strike">
       <Button cue={null} tabIndex={-1} aria-label="Strike" onPointerDown={() => trip.strike()}>
-        <Picture id={gear.sword > 1 ? gearPicture('sword', gear.sword) : gearPicture('axe', gear.axe)} />
+        <Picture id={gear.sword > 1 ? toolPicture('sword', gear.sword) : toolPicture('axe', gear.axe)} />
       </Button>
     </span>
   );

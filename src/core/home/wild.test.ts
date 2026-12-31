@@ -20,11 +20,12 @@ import { snap } from '../rules/grid';
 import { Stock } from '../rules/stock';
 import { levelOf } from '../rules/skills';
 import { outerAt } from './sea';
+import { wearing } from '../rules/items';
 
 const DT = 1 / 60;
 function start(change: (s: GameState) => void = () => undefined, soils: Partial<Soil>[] = []) {
   const state = newGame();
-  Object.assign(state.player.gear, { axe: 2, pick: 2, hoe: 2 });
+  Object.assign(state.player.items.worn, wearing({ axe: 2, pick: 2, hoe: 2 }).worn);
   state.player.stock.hasChest = true;
   state.home.loose = [];
   state.home.fields.can = 12;
@@ -51,7 +52,7 @@ const atLevel = (s: GameState, level: number) => {
 
 describe('wild crops', () => {
   it('wait for the first hoe, and then the first seeds are free and close to home', () => {
-    const before = start((s) => void (s.player.gear.hoe = 0));
+    const before = start((s) => void delete s.player.items.worn.hoe);
     before.run(2);
     expect(before.home.wild.plants).toEqual([]);
 

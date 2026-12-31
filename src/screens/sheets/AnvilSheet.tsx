@@ -1,20 +1,30 @@
+import { useState } from 'react';
 import { useGame } from '../../app/store';
 import { useLive } from '../../app/live';
-import { gearName, gearPicture } from '../../app/names';
+import { itemPicture } from '../../app/names';
 import {
+  ARMOUR_SLOTS,
   BAR_IDS,
   GOODS,
+  itemInfo,
+  itemOf,
+  JEWEL_IDS,
+  METALS,
   NAIL_BAR_IDS,
   NAILS,
+  SET_POWER,
   SKILLS,
+  TIER,
+  TIERS,
   WARE_IDS,
-  gearGives,
   wareInfo,
+  type GoodId,
+  type ItemId,
   type NailBarId,
   type Needs,
-  type WareId,
+  type Tier,
 } from '../../core/data';
-import type { HomeSim } from '../../core/home/home';
+import type { Game } from '../../core/game';
 import { Button } from '../../ui/Button';
 import { Cost } from '../../ui/Cost';
 import { Icon } from '../../ui/Icon';
@@ -23,31 +33,143 @@ import { Picture } from '../../ui/Picture';
 import { Sheet } from '../../ui/Sheet';
 import type { SheetProps } from './SheetLayer';
 
+const PAGES = { tools: 'Tools', armour: 'Armour', jewels: 'Jewelry' } as const;
+type PageId = keyof typeof PAGES;
+
 export function AnvilSheet({ leaving, onClose }: SheetProps) {
+  const game = useGame((s) => s.game);
+  const { player } = game;
   const noBars = useLive(({ player: { stock } }) => BAR_IDS.every((bar) => !stock.count(bar)));
-  const hasRod = useLive((g) => g.player.rod > 0);
   // The first tools go before everything else.
-  const knowsNails = useLive((g) => !g.player.quests.learning);
-  // What begins a new skill comes first, because nobody looks for it here.
-  const fresh = useLive((g) => WARE_IDS.filter((gear) => isStart(g.home, gear)));
-  const wares = [...fresh, ...WARE_IDS.filter((gear) => !fresh.includes(gear))];
+  const isNew = useLive(() => player.quests.learning);
+  const knowsGold = useLive(() => player.stock.count('goldbar') > 0 || player.quests.did('gold'));
+  const [page, setPage] = useState<PageId>('tools');
+  const pages = (Object.keys(PAGES) as PageId[]).filter((id) => id !== 'jewels' || knowsGold);
   return (
     <Sheet title="Anvil" leaving={leaving} onClose={onClose}>
-      {knowsNails && <Nails />}
-      <div className="forge">
-        {wares
-          .filter((gear) => gear !== 'rod' || hasRod)
-          .map((gear) => (
-            <Ware key={gear} gear={gear} />
+      {!isNew && (
+        <div className="tabs" role="tablist">
+          {pages.map((id) => (
+            <Button key={id} look="plain" role="tab" aria-selected={id === page} onClick={() => setPage(id)}>
+              {PAGES[id]}
+            </Button>
           ))}
-      </div>
+        </div>
+      )}
+      {page === 'jewels' ? (
+        <div className="forge">
+          {JEWEL_IDS.map((id) => (
+            <Ware key={id} id={id} />
+          ))}
+        </div>
+      ) : (
+        <Metals key={page} page={page} isNew={isNew} />
+      )}
+      {!isNew && page === 'tools' && <Nails />}
       {noBars && <p className="note note--center">Melt ore in a furnace to get bars.</p>}
     </Sheet>
   );
 }
 
+const barOf = (tier: Tier) => Object.keys(itemInfo(`plate${tier}` as ItemId).forge!.cost)[0] as GoodId;
+
+/** What a page shows of one metal. What begins a new skill comes first, because nobody looks for it here. */
+function waresOf({ player }: Game, page: PageId, tier: Tier): ItemId[] {
+  if (page === 'armour') return ARMOUR_SLOTS.map((slot) => itemOf(slot, tier)!.id);
+  const { items } = player;
+  const starts = (id: ItemId) => isStart(items.tierOf(itemInfo(id).slot), id);
+  const all = WARE_IDS.filter((id) => id !== 'rod' || player.rod > 0).flatMap(
+    (id) => itemOf(id, tier)?.id ?? [],
+  );
+  return [...all.filter(starts), ...all.filter((id) => !starts(id))];
+}
+const isStart = (worn: Tier, id: ItemId) => {
+  const { slot } = itemInfo(id);
+  return !worn && slot in wareStarts;
+};
+const wareStarts = Object.fromEntries(
+  WARE_IDS.flatMap((id) => {
+    const { starts } = wareInfo(id);
+    return starts ? [[id, starts]] : [];
+  }),
+) as Partial<Record<string, keyof typeof SKILLS>>;
+
+/** The metals that the player can work, and the next one as a goal. */
+function metalsFor({ home }: Game): Tier[] {
+  const isOpen = (tier: Tier) =>
+    [...ARMOUR_SLOTS, ...WARE_IDS].some((slot) => {
+      const item = itemOf(slot, tier);
+      return !!item && !!home.craftOf(item.id)?.isOpen;
+    });
+  const best = Math.max(TIER.copper, ...METALS.filter(isOpen));
+  return METALS.filter((tier) => tier <= best + 1);
+}
+/** Opens at the best metal with something new that can be made now, or else at the first with something new. */
+function firstMetal(game: Game, page: PageId): Tier {
+  const { home, player } = game;
+  const isNew = (id: ItemId) => {
+    const { slot, tier } = itemInfo(id);
+    return !player.items.hasFrom(slot, tier);
+  };
+  const open = metalsFor(game).filter((tier) =>
+    waresOf(game, page, tier).some((id) => isNew(id) && home.craftOf(id)?.isOpen),
+  );
+  const ready = open.filter((tier) =>
+    waresOf(game, page, tier).some((id) => isNew(id) && player.stock.has(itemInfo(id).forge!.cost)),
+  );
+  return ready.at(-1) ?? open[0] ?? metalsFor(game).at(-1)!;
+}
+
+function Metals({ page, isNew }: { page: PageId; isNew: boolean }) {
+  const game = useGame((s) => s.game);
+  const metals = useLive(() => metalsFor(game));
+  const [tier, setTier] = useState<Tier>(() => firstMetal(game, page));
+  const wares = useLive(() => waresOf(game, page, tier));
+  const items = useLive(() => game.player.items);
+  const owned = wares.filter((id) => items.count(id)).length;
+  return (
+    <>
+      {!isNew && (
+        <div className="metals" role="radiogroup" aria-label="Metal">
+          {metals.map((one) => (
+            <Button
+              key={one}
+              look="plain"
+              role="radio"
+              aria-checked={one === tier}
+              aria-label={TIERS[one]}
+              onClick={() => setTier(one)}
+            >
+              <Picture id={barOf(one)} />
+            </Button>
+          ))}
+        </div>
+      )}
+      {!isNew && (
+        <h3 className="load forge__title">
+          {TIERS[tier]} {page === 'armour' ? 'suit' : 'tools'}
+          <small>{page === 'armour' && `You have ${owned} of ${wares.length}`}</small>
+        </h3>
+      )}
+      <div className="forge">
+        {wares.map((id) => (
+          <Ware key={id} id={id} />
+        ))}
+        {page === 'armour' && (
+          <div className="ware ware--note">
+            <Picture id="armorstand" />
+            <small>
+              All five of one metal: hits {Math.round(SET_POWER * 100)}% harder. A gear chest can show them on
+              a stand.
+            </small>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
 const takes = ({ skill, level }: Needs) => `takes ${SKILLS[skill].name.toLowerCase()} level ${level}`;
-const isStart = (home: HomeSim, gear: WareId) => !!wareInfo(gear).starts && !home.tierOf(gear);
 
 /** One tap, and the hero makes nails until the bars run out or the player walks on. */
 function Nails() {
@@ -87,39 +209,42 @@ function NailButton({ bar }: { bar: NailBarId }) {
   );
 }
 
-function Ware({ gear }: { gear: WareId }) {
+function Ware({ id }: { id: ItemId }) {
   const { home, player } = useGame((s) => s.game);
-  const next = useLive(() => home.nextTier(gear));
-  const starts = useLive(() => (isStart(home, gear) ? wareInfo(gear).starts : undefined));
-  const tier = next?.tier ?? home.tierOf(gear);
+  const craft = useLive(() => home.craftOf(id));
+  const owned = useLive(() => player.items.count(id));
+  const problem = useLive(() => home.forgeProblem(id));
+  const { name, gives, slot } = itemInfo(id);
+  const starts = isStart(player.items.tierOf(slot), id) ? wareStarts[slot] : undefined;
+  if (!craft) return null;
+  const { cost, locks, isOpen } = craft;
   const forge = () => {
     // Close first: an open sheet would stop the hero.
     useGame.getState().openSheet(null);
-    home.forge(gear);
+    home.forge(id);
   };
   return (
     <div className={starts ? 'ware ware--new' : 'ware'}>
       {starts && <em>New skill: {SKILLS[starts].name.toLowerCase()}</em>}
-      <Picture id={gearPicture(gear, tier)} />
-      <b>{gearName(gear, tier)}</b>
-      <small>
-        {next?.locks.length
-          ? next.locks.map((need) => <Lock key={need.skill} {...need} />)
-          : gearGives(gear, tier)}
-      </small>
-      {next ? (
-        <Button
-          disabled={!next.isOpen || !player.stock.has(next.cost)}
-          aria-label={[`Forge ${gearName(gear, tier)}`, ...next.locks.map(takes)].join(', ')}
-          onClick={forge}
-        >
-          <Cost goods={next.cost} />
-        </Button>
-      ) : (
-        <span className="ware__best">
-          <Icon name="check" /> The best there is
+      <Picture id={itemPicture(id)} />
+      {owned > 0 && (
+        <span className="ware__owned" aria-label={`You have ${owned}`}>
+          <Icon name="check" />
+          {owned > 1 && owned}
         </span>
       )}
+      <b>{name}</b>
+      <small>
+        {locks.length ? locks.map((need) => <Lock key={need.skill} {...need} />) : problem || gives}
+      </small>
+      <Button
+        look={owned ? 'sand' : 'gold'}
+        disabled={!isOpen || problem !== '' || !player.stock.has(cost)}
+        aria-label={[`Forge ${name}`, ...locks.map(takes)].join(', ')}
+        onClick={forge}
+      >
+        <Cost goods={cost} />
+      </Button>
     </div>
   );
 }

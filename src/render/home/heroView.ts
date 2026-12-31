@@ -1,9 +1,18 @@
 import { Group, type Object3D, Vector3 } from 'three';
-import { entries, GOOD_IDS, isLight, isWood, type GearId } from '../../core/data';
+import {
+  entries,
+  GEAR_IDS,
+  GOOD_IDS,
+  isLight,
+  isToolSlot,
+  isWood,
+  itemInfo,
+  type GearId,
+} from '../../core/data';
 import { hitsNeeded } from '../../core/home/plants';
 import { goods } from '../craft/goods';
 import { dial } from '../craft/marks';
-import { outfit } from '../craft/outfit';
+import { dressed, undress } from '../craft/outfit';
 import { ROD_TIP, tool } from '../craft/tools';
 import { snore } from './snore';
 import { Figure } from '../engine/figure';
@@ -12,6 +21,7 @@ import { bake, build, isSolidMesh } from '../engine/geometry';
 import type { Stage, View } from '../engine/stage';
 import { palette } from '../palette';
 
+const isGear = (id: string): id is GearId => (GEAR_IDS as string[]).includes(id);
 /** A higher stack would cover the hero. */
 const MOST_ON_BACK = 10;
 const tip = new Vector3();
@@ -24,13 +34,15 @@ export class HeroView implements View {
   private readonly ring = dial();
   private packed = '';
   private held = '';
+  private dressedFor: number;
   private item: Group | null = null;
 
   constructor(stage: Stage) {
     this.stage = stage;
     const { game, models } = stage;
     const { hero } = game.home;
-    this.figure = new Figure(models, hero, ...outfit(game.player.gear.armor));
+    this.dressedFor = game.player.items.version;
+    this.figure = new Figure(models, hero, dressed(models, game.player.items));
     stage.stand(this.figure.object);
     // Carried, so it is as high as the hero is.
     stage.standAt(this.figure.object.position, this.pack);
@@ -41,10 +53,9 @@ export class HeroView implements View {
       stage.sparks.burst(this.chest(), [palette.gold, palette.goldLight, palette.goldDeep], 22, { up: 6 }),
     );
     stage.on('toolMade', celebrate);
-    stage.on('forged', ({ gear, tier }) => {
-      if (gear !== 'armor') return;
-      this.figure.wear(...outfit(tier));
-      stage.sparks.burst(this.chest(), palette.armor, 30, { speed: 6, up: 6 });
+    stage.on('forged', ({ item, worn }) => {
+      const { slot } = itemInfo(item);
+      if (worn && !isToolSlot(slot)) stage.sparks.burst(this.chest(), palette.armor, 30, { speed: 6, up: 6 });
     });
   }
 
@@ -52,6 +63,7 @@ export class HeroView implements View {
     const { home } = this.stage.game;
     if (home.night.now === 'bed') snore(this.stage, home.hero);
     this.pack.visible = !home.night.now;
+    this.getDressed();
     this.takeInHand();
     this.figure.update();
     this.carry();
@@ -76,15 +88,22 @@ export class HeroView implements View {
     const { x, z } = this.figure.object.position;
     return { x, y: 1.6, z };
   }
+  /** Puts on what the player chose. */
+  private getDressed(): void {
+    const { items } = this.stage.game.player;
+    if (items.version === this.dressedFor) return;
+    this.dressedFor = items.version;
+    const old = this.figure.wear(dressed(this.stage.models, items));
+    if (old) undress(old);
+  }
   private takeInHand(): void {
     const { home, player } = this.stage.game;
     const holding = home.night.now ? null : home.holding;
-    const tier =
-      holding === 'rod' ? player.rod : holding && holding in player.gear ? player.gear[holding as GearId] : 1;
+    const tier = holding === 'rod' ? player.rod : holding && isGear(holding) ? player.gear[holding] : 1;
     const key = holding ? `${holding}${tier}` : '';
     if (key === this.held) return;
     this.held = key;
-    const item = holding && holding !== 'armor' ? tool(this.stage.models, holding, tier) : null;
+    const item = holding ? tool(this.stage.models, holding, tier) : null;
     this.figure.hold('right', item);
     this.item = item;
   }

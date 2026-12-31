@@ -1,9 +1,11 @@
 import {
   CHESTS,
+  COIN_WARES,
   entries,
   FLOTSAM,
   FROM_AFAR,
   ORDERS,
+  SEEDS,
   STAPLES,
   TRADER,
   WORTH,
@@ -32,6 +34,12 @@ export interface Deal {
   give: Goods;
   get: Loot;
   /** How often it is still for sale. */
+  left: number;
+}
+/** Something for coins, a few times. */
+export interface Ware {
+  get: Loot;
+  coins: number;
   left: number;
 }
 export interface Order {
@@ -139,6 +147,28 @@ const inGoods = ({ good, n }: { good: GoodId; n: number }): [value: number, get:
   n * WORTH[good]!,
   { goods: { [good]: n } },
 ];
+
+/** What the trader sells for coins: bait, seeds, and something nice when there is any. */
+export function coinWares({ quests, plans, hasMap }: Taste, rng: Rng, deals: readonly Deal[]): Ware[] {
+  const { worms, glowcaps, cropSeeds, treeSeeds, plan, map } = COIN_WARES;
+  const wares: Ware[] = [];
+  if (quests.did('fish')) wares.push({ get: { goods: { worm: worms.n } }, coins: worms.coins, left: 3 });
+  if (quests.did('seafish'))
+    wares.push({ get: { goods: { glowcap: glowcaps.n } }, coins: glowcaps.coins, left: 2 });
+  const grown = entriesOf(SEEDS).filter(([, crop]) => quests.did(`grew:${crop}`));
+  if (grown.length) {
+    const [seed, crop] = rng.pick(grown);
+    const coins = Math.ceil(cropSeeds.n * cropSeeds.share * WORTH[crop]!);
+    wares.push({ get: { goods: { [seed]: cropSeeds.n } }, coins, left: 2 });
+  }
+  wares.push({ get: { seeds: treeSeeds.n }, coins: treeSeeds.coins, left: 2 });
+  const swapped = deals.map(({ get }) => get.plan);
+  const other = plans.find((id) => !swapped.includes(id));
+  if (other) wares.push({ get: { plan: other }, coins: plan, left: 1 });
+  else if (!hasMap && !deals.some(({ get }) => get.map))
+    wares.push({ get: { map: true }, coins: map, left: 1 });
+  return wares;
+}
 
 /** Something that someone across the sea asked for. Gems for whoever has it. */
 export function traderOrder({ quests, stock }: Taste, rng: Rng, pays = 1): Order | null {

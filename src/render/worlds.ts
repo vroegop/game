@@ -1,4 +1,4 @@
-import type { PerspectiveCamera, Scene } from 'three';
+import type { PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import type { WorldId } from '../app/screens';
 import { controls } from '../app/controls';
 import type { Game } from '../core/game';
@@ -52,6 +52,7 @@ import { BuildsView } from './home/buildsView';
 import { WorksView } from './home/worksView';
 import { palette } from './palette';
 import { ArenaView } from './wild/arenaView';
+import { WardrobeView } from './home/wardrobeView';
 import { WaystonesView } from './home/waystonesView';
 import { DropsView } from './wild/dropsView';
 import { FighterView } from './wild/fighterView';
@@ -67,6 +68,7 @@ export interface World {
   steer: () => void;
 }
 interface Setting {
+  gl: WebGLRenderer;
   scene: Scene;
   camera: PerspectiveCamera;
   models: Models;
@@ -132,6 +134,7 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
         new MiniMapView(stage),
         new WindView(stage),
         new HelmView(stage),
+        new WardrobeView(stage, setting.gl),
       ],
       steer() {
         const { x, y, amount } = controls.stick;

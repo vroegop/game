@@ -143,6 +143,8 @@ export const palette = {
   bronzeBarTint: '#935a22',
   tinTint: [2.1, 1.75, 1.3],
   steelToolTint: [1.75, 1.95, 2.3],
+  copperArmorTint: [2.0, 0.78, 0.36],
+  bronzeArmorTint: [1.35, 0.72, 0.2],
   steelArmorTint: [1.5, 1.6, 1.8],
   crystal: ['#8fdcff', '#6fc4f4', '#a9e8ff'],
   crystalTip: '#e6fbff',
@@ -286,7 +288,20 @@ export const palette = {
   embers: ['#ffb04a', '#ff7a2b'],
   furnaceSparks: ['#ffb04a', '#ffe08a'],
   forge: ['#ffd257', '#ff8f3f', '#fff2c0'],
+  /** Iron plates, which other metals tint. */
+  armorIron: '#8d9698',
   armor: ['#dfe8ff', '#ffffff'],
+  wardrobe: { light: '#ffffff', shade: '#b08a9e', sun: '#fff1d6', rim: '#a9b8ff' },
+  gearChest: { wood: '#4f6296', iron: '#a9b4cc', field: '#b8443a', cross: '#f3e6c8' },
+  /** The stones in gold jewelry. */
+  jewels: {
+    minerring: '#e0603c',
+    forestring: '#4fae5c',
+    harvestring: '#ffb52e',
+    fishercharm: '#3f9fe0',
+    carrierchain: '#c06be0',
+    helperbell: '#e8f0ff',
+  },
   firefly: '#d9ff7a',
   pollen: '#fff3c4',
 

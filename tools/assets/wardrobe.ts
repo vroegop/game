@@ -5,7 +5,6 @@
 import type { Document, Node, Primitive, Skin } from '@gltf-transform/core';
 import { joinPrimitives, simplify, weld, weldPrimitive } from '@gltf-transform/functions';
 import type { MeshoptSimplifier } from 'meshoptimizer';
-import sharp from 'sharp';
 
 /** What each part is made of: meshes by the end of their name, and which side of a cut they are on. */
 const PARTS = {
@@ -215,24 +214,24 @@ export interface Look {
   parts: readonly string[];
 }
 /**
- * One file with a mesh for every part of every look, such as `knight_boots`, on the skeleton of the first. The
- * pictures of all looks lie side by side in one, and the last quarter is white for what is made in code.
+ * One file with a mesh for every part of every look, such as `knight_boots`, on the skeleton of the first. Every
+ * look keeps its own picture.
  */
 export async function wardrobe(
   looks: Record<string, Look>,
   { simplifier, ratio, error }: { simplifier: typeof MeshoptSimplifier; ratio: number; error: number },
 ): Promise<Document> {
   const names = Object.keys(looks);
-  if (names.length > 3) throw new Error('There is room for three looks in the picture');
   const doc = looks[names[0]!]!.doc;
   const root = doc.getRoot();
   const skin = root.listSkins()[0]!;
   const bones = skin.listJoints().map((joint) => joint.getName());
   const rest = restOf(skin);
 
-  const made: { name: string; triangles: Triangle[]; lids: Triangle[] }[] = [];
-  for (const [i, look] of names.entries()) {
+  const made: { name: string; picture: Uint8Array; triangles: Triangle[]; lids: Triangle[] }[] = [];
+  for (const look of names) {
     const { doc: source, parts } = looks[look]!;
+    const picture = source.getRoot().listMaterials()[0]!.getBaseColorTexture()!.getImage()!;
     for (const [bone, matrix] of restOf(source.getRoot().listSkins()[0]!))
       if (rest.get(bone)?.some((v, k) => Math.abs(v - matrix[k]!) > 1e-3) ?? true)
         throw new Error(`${look} has another skeleton: ${bone}`);
@@ -255,33 +254,9 @@ export async function wardrobe(
           if (closed) lids.push(...lid(edge, outOf(cut, side, edge)));
         }
       if (!triangles.length) throw new Error(`${look} has no ${part}`);
-      const quarter = ({ uv: [u, v], ...corner }: Corner): Corner => ({
-        ...corner,
-        uv: [(u + (i % 2)) / 2, (v + (i >> 1)) / 2],
-      });
-      const placed = (list: Triangle[]) => list.map((t) => t.map(quarter) as Triangle);
-      made.push({ name: `${look}_${part}`, triangles: placed(triangles), lids: placed(lids) });
+      made.push({ name: `${look}_${part}`, picture, triangles, lids });
     }
   }
-
-  const QUARTER = 512;
-  const pictures = await Promise.all(
-    names.map(async (look, i) => ({
-      input: await sharp(looks[look]!.doc.getRoot().listMaterials()[0]!.getBaseColorTexture()!.getImage()!)
-        .resize(QUARTER, QUARTER)
-        .removeAlpha()
-        .png()
-        .toBuffer(),
-      left: (i % 2) * QUARTER,
-      top: (i >> 1) * QUARTER,
-    })),
-  );
-  const picture = await sharp({
-    create: { width: 2 * QUARTER, height: 2 * QUARTER, channels: 3, background: '#ffffff' },
-  })
-    .composite(pictures)
-    .png()
-    .toBuffer();
 
   // The body it came with makes room for the parts.
   const parent = root
@@ -290,9 +265,16 @@ export async function wardrobe(
     .getParentNode();
   for (const node of root.listNodes()) if (node.getMesh()) node.dispose();
   for (const old of [...root.listMeshes(), ...root.listMaterials(), ...root.listTextures()]) old.dispose();
-  const texture = doc.createTexture('wardrobe').setImage(new Uint8Array(picture)).setMimeType('image/png');
-  const material = doc.createMaterial('wardrobe').setBaseColorTexture(texture).setMetallicFactor(0);
-  const meshes = made.map(({ name, triangles }) => {
+  const materials = new Map(
+    made.map(({ picture }) => [
+      picture,
+      doc
+        .createMaterial()
+        .setBaseColorTexture(doc.createTexture().setImage(picture).setMimeType('image/png')),
+    ]),
+  );
+  const meshes = made.map(({ name, picture, triangles }) => {
+    const material = materials.get(picture)!;
     const mesh = doc.createMesh(name).addPrimitive(primitiveOf(doc, triangles, bones).setMaterial(material));
     const node = doc.createNode(name).setMesh(mesh).setSkin(skin);
     if (parent) parent.addChild(node);
@@ -301,14 +283,13 @@ export async function wardrobe(
   });
   // The edges of a cut stay as they are, so that the parts of different looks still meet.
   await doc.transform(weld(), simplify({ simplifier, ratio, error, lockBorder: true }));
-  for (const [i, { lids }] of made.entries()) {
+  for (const [i, { lids, picture }] of made.entries()) {
     if (!lids.length) continue;
     const [prim] = meshes[i]!.listPrimitives();
-    const top = primitiveOf(doc, lids, bones).setMaterial(material);
+    const top = primitiveOf(doc, lids, bones).setMaterial(materials.get(picture)!);
     weldPrimitive(top);
     const joined = joinPrimitives([prim!, top]);
     meshes[i]!.removePrimitive(prim!).addPrimitive(joined);
   }
-  await doc.transform(weld());
   return doc;
 }

@@ -235,7 +235,7 @@ test('picks up what stands there, and builds another one like it', async ({ page
 
 test('goes to the Wildlands, strikes, and comes home through the gate', async ({ page }) => {
   await start(page, ({ player, home }) => {
-    player.gear = { axe: 1, pick: 1, hoe: 0, sword: 0, armor: 0 };
+    player.items.worn = { axe: { id: 'axe1' }, pick: { id: 'pick1' } };
     home.gate = {};
   });
   await page.evaluate(({ x, z }) => {
@@ -588,7 +588,7 @@ test('shows the isle from above on the second morning, and then the way to coppe
 
 test('shows a new player one chapter at a time, and everything to who asks for it', async ({ page }) => {
   await start(page, ({ player }) => {
-    player.gear = { axe: 2, pick: 1, hoe: 0, sword: 0, armor: 0 };
+    player.items.worn = { axe: { id: 'axe2' }, pick: { id: 'pick1' } };
     player.quests = {
       counts: { forge: 1 },
       done: [...FIRST_DAY, 'smelt', 'forge'],
@@ -613,7 +613,7 @@ test('shows a new player one chapter at a time, and everything to who asks for i
 
 test('shows what is left of a quest, and follows it from there', async ({ page }) => {
   await start(page, ({ player, home }) => {
-    player.gear = { axe: 1, pick: 1, hoe: 0, sword: 0, armor: 0 };
+    player.items.worn = { axe: { id: 'axe1' }, pick: { id: 'pick1' } };
     player.quests = { counts: {}, done: [...FIRST_DAY], pinned: 'smelt' };
     player.stock = { ...player.stock, hasChest: true, chest: { wood: 5 } };
     home.repairs = { mill: { step: 1, left: { wood: 12 }, blows: 0 } };
@@ -641,7 +641,7 @@ test('shows what is left of a quest, and follows it from there', async ({ page }
 
 test('repairs a ruin with the button and what is in the chest', async ({ page }) => {
   await start(page, ({ player, home }) => {
-    player.gear = { axe: 1, pick: 1, hoe: 0, sword: 0, armor: 0 };
+    player.items.worn = { axe: { id: 'axe1' }, pick: { id: 'pick1' } };
     player.quests = {
       counts: {},
       done: ['flint', 'tree', 'pick', 'stone', 'chest', 'room', 'bed', 'sleep'],
@@ -730,7 +730,7 @@ test('shows what may bite here, catches one with a perfect pull, and writes it i
 }) => {
   await start(page, ({ player }) => {
     player.quests = { counts: { string: 1 }, done: ['sleep', 'string'], pinned: 'fish' };
-    player.rod = 1;
+    player.items.worn.rod = { id: 'rod1' };
     // Slow frames on CI need a wide window.
     player.xp.fishing = 3700;
     player.stock.pack = { worm: 2 };
@@ -771,7 +771,7 @@ test('shows what may bite here, catches one with a perfect pull, and writes it i
 
 test('leaves trees alone with automatic work off, and chops with the button', async ({ page }) => {
   await start(page, ({ player, home }) => {
-    player.gear = { axe: 2, pick: 2, hoe: 0, sword: 0, armor: 0 };
+    player.items.worn = { axe: { id: 'axe2' }, pick: { id: 'pick2' } };
     player.quests.done = ['flint', 'tree', 'pick', 'stone', 'chest', 'room', 'bed', 'sleep'];
     home.autoWork = true;
   });
@@ -893,7 +893,16 @@ test('the village welcomes the player, who trades there and comes back with a qu
 
 test('hunts a captain and goes home with its parts and a trophy', async ({ page }) => {
   await start(page, ({ player }) => {
-    player.gear = { axe: 4, pick: 4, hoe: 0, sword: 4, armor: 4 };
+    player.items.worn = {
+      axe: { id: 'axe4' },
+      pick: { id: 'pick4' },
+      sword: { id: 'sword4' },
+      helmet: { id: 'helmet4' },
+      plate: { id: 'plate4' },
+      gloves: { id: 'gloves4' },
+      legs: { id: 'legs4' },
+      boots: { id: 'boots4' },
+    };
     player.stock.pack = { cog: 1 };
     player.hunts = { prey: 'grumm', beaten: { grumm: { n: 1, rank: 1 } } };
   });
@@ -935,6 +944,39 @@ test('hunts a captain and goes home with its parts and a trophy', async ({ page 
   await page.getByRole('button', { name: 'Back to my island' }).tap();
   await loaded(page);
   expect(await ask(page, (g) => g.player.stock.count('cog'))).toBe(2);
+});
+
+test('wears a helmet from the gear bag, hides it, and puts a suit on a stand', async ({ page }) => {
+  await start(page, ({ player }) => {
+    player.items.worn = { axe: { id: 'axe4' }, pick: { id: 'pick4' } };
+    player.items.bag = [{ id: 'helmet4' }, { id: 'minerring' }];
+    player.items.chest = (['helmet2', 'plate2', 'gloves2', 'legs2', 'boots2'] as const).map((id) => ({ id }));
+  });
+  await page.locator('.bag').tap();
+  const sheet = page.getByRole('dialog');
+  await sheet.getByRole('tab', { name: 'Gear' }).tap();
+  await sheet.getByRole('button', { name: 'Iron helmet' }).tap();
+  await sheet.getByRole('button', { name: 'Wear it' }).tap();
+  await expect(sheet.getByRole('button', { name: 'Head: Iron helmet' })).toBeVisible();
+  // The hero is drawn on the page, so its picture is not empty.
+  await expect
+    .poll(() =>
+      page.locator('.gear__hero').evaluate((canvas: HTMLCanvasElement) => {
+        const { width, height } = canvas;
+        return canvas.getContext('2d')!.getImageData(width / 2, height / 2, 1, 1).data[3];
+      }),
+    )
+    .toBe(255);
+  await sheet.getByRole('switch', { name: 'Show the helmet' }).tap();
+  expect(await ask(page, (g) => g.player.items.hideHelmet)).toBe(true);
+  await sheet.getByRole('button', { name: 'Close' }).tap();
+
+  await ask(page, (g) => g.events.emit('gearChestOpened', undefined));
+  const chest = page.getByRole('dialog', { name: 'Gear chest' });
+  await chest.getByRole('button', { name: /Store everything/ }).tap();
+  expect(await ask(page, (g) => g.player.items.bag.length)).toBe(0);
+  await chest.getByRole('button', { name: 'Put the copper suit on a stand' }).tap();
+  await expect.poll(() => ask(page, (g) => g.home.builder.id)).toBe('armorstand');
 });
 
 test.describe('in the browser of a phone with a narrow page', () => {
@@ -1108,7 +1150,7 @@ test('hands feedback to the share menu, with what helps to find the fault', asyn
 
 test('works a field with the thumb on the seeds, and harvests it after a while', async ({ page }) => {
   await start(page, ({ player, home }) => {
-    player.gear = { axe: 2, pick: 2, hoe: 4, sword: 0, armor: 0 };
+    player.items.worn = { axe: { id: 'axe2' }, pick: { id: 'pick2' }, hoe: { id: 'hoe4' } };
     player.xp.farming = 500;
     player.quests = {
       counts: { hoe: 1, field: 3, wild: 3 },

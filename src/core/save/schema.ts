@@ -1,7 +1,6 @@
 import * as z from 'zod/mini';
 import {
   BEST_RANK,
-  BEST_TIER,
   CAPTAIN_IDS,
   CROP_IDS,
   DUTY_IDS,
@@ -21,6 +20,10 @@ import {
   WAYSTONE_IDS,
   SKILL_IDS,
   STATION_IDS,
+  ITEM_IDS,
+  SLOT_IDS,
+  type ItemId,
+  type SlotId,
   TREE_KINDS,
   type CaptainId,
   type CropId,
@@ -38,7 +41,6 @@ import {
   type RegionId,
   type WaystoneId,
   type Rank,
-  type Tier,
 } from '../data';
 import { newGame, type GameState } from '../game';
 import { CRATES } from '../home/surprises';
@@ -49,12 +51,11 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 42;
+export const SAVE_VERSION = 43;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
 const place = z.number().check(z.gte(-1100), z.lte(1100));
-const tier = z.int().check(z.gte(0), z.lte(BEST_TIER)) as unknown as z.ZodMiniType<Tier>;
 const good = z.enum(GOOD_IDS as [GoodId, ...GoodId[]]);
 const goods = z.partialRecord(good, count) as z.ZodMiniType<Goods>;
 const helper = z.enum(HELPER_IDS as [HelperId, ...HelperId[]]);
@@ -66,6 +67,8 @@ const treeKind = z.enum(TREE_KINDS);
 
 const captain = z.enum(CAPTAIN_IDS as [CaptainId, ...CaptainId[]]);
 const rank = z.int().check(z.gte(1), z.lte(BEST_RANK)) as unknown as z.ZodMiniType<Rank>;
+
+const item = z.object({ id: z.enum(ITEM_IDS as [ItemId, ...ItemId[]]) });
 
 const settings = z.object({
   music: z.boolean(),
@@ -86,9 +89,14 @@ const player = z.object({
     upgrades: goods,
     seeds: count,
     gems: count,
+    coins: count,
   }),
-  gear: z.object({ axe: tier, pick: tier, hoe: tier, sword: tier, armor: tier }),
-  rod: tier,
+  items: z.object({
+    worn: z.partialRecord(z.enum(SLOT_IDS as [SlotId, ...SlotId[]]), item),
+    bag: z.array(item),
+    chest: z.array(item),
+    hideHelmet: z.boolean(),
+  }),
   fish: z.partialRecord(z.enum(FISH_IDS as [FishId, ...FishId[]]), z.object({ n: count, best: count })),
   crops: z.partialRecord(crop, z.object({ n: count, perfect: count })),
   xp: z.record(z.enum(SKILL_IDS), amount),
@@ -171,6 +179,7 @@ const home = z.object({
     trader: z.nullable(
       z.object({
         deals: z.array(z.object({ give: goods, get: loot, left: count })),
+        wares: z.nullable(z.array(z.object({ get: loot, coins: count, left: count }))),
         order: z.nullable(z.object({ give: goods, gems: count, index: count })),
         gift: z.nullable(loot),
       }),
@@ -199,6 +208,7 @@ const home = z.object({
       ),
       pot: z.optional(z.object({ fish: count, left: amount })),
       furnace: z.optional(workQueue),
+      suit: z.optional(z.array(item)),
     }),
   ),
   plan: z.nullable(z.object({ x: place, z: place, turn: count })),
@@ -472,7 +482,39 @@ export const migrations: Migrations = {
       if (furnace?.queue.length) furnace.overdue = true;
     return save;
   }),
+  42: forGames((save) => {
+    toolsToItems(save as unknown as SaveV42);
+    return save;
+  }),
 };
+
+interface SaveV42 {
+  player: {
+    stock: { coins?: number };
+    gear?: Record<string, number>;
+    rod?: number;
+    items?: object;
+    quests: { counts: Record<string, number> };
+  };
+  home: { surprises: { trader: { wares?: null } | null } };
+}
+/** Until version 43 the player had one tier of every tool, and armour was one thing. It became five pieces. */
+function toolsToItems({ player, home }: SaveV42): void {
+  const { stock, gear = {}, rod = 0, quests } = player;
+  const { armor = 0, ...tools } = gear;
+  const worn: Record<string, { id: string }> = {};
+  for (const [slot, tier] of Object.entries({ ...tools, rod }))
+    if (tier) worn[slot] = { id: `${slot}${tier}` };
+  if (armor) {
+    for (const slot of ['helmet', 'plate', 'gloves', 'legs', 'boots']) worn[slot] = { id: `${slot}${armor}` };
+    quests.counts.armor = 5;
+  }
+  player.items = { worn, bag: [], chest: [], hideHelmet: false };
+  delete player.gear;
+  delete player.rod;
+  stock.coins = 0;
+  if (home.surprises.trader) home.surprises.trader.wares = null;
+}
 
 interface SaveV41 {
   home: { pieces: { furnace?: { queue: string[]; overdue?: boolean } }[] };

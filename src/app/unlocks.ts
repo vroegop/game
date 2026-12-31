@@ -1,6 +1,17 @@
 import type { PictureId } from '../assets/pictures';
-import { BOOSTS, GOODS, pieceInfo, SMELT, STYLES, TIERS, type BoostId, type Unlock } from '../core/data';
-import { gearName, gearPicture } from './names';
+import {
+  BOOSTS,
+  GOODS,
+  itemInfo,
+  itemOf,
+  pieceInfo,
+  SMELT,
+  STYLES,
+  TIERS,
+  type BoostId,
+  type Unlock,
+} from '../core/data';
+import { itemPicture } from './names';
 
 export const BOOST_PICTURES: Record<BoostId, PictureId> = {
   blade: 'sword2',
@@ -10,7 +21,7 @@ export const BOOST_PICTURES: Record<BoostId, PictureId> = {
   feet: 'banner',
   wave: 'hammer',
   luck: 'gem',
-  guard: 'armor4',
+  guard: 'plate4',
   fury: 'sword5',
   thief: 'trophy',
   frost: 'sword6',
@@ -39,8 +50,8 @@ export function unlockName(unlock: Unlock): string {
       return GOODS[SMELT[unlock.id].gives].name;
     case 'hold':
       return `You can hold ${TIERS[unlock.tier].toLowerCase()}`;
-    case 'gear':
-      return gearName(unlock.id, unlock.tier);
+    case 'item':
+      return itemInfo(unlock.id).name;
     case 'crop':
     case 'meal':
       return GOODS[unlock.id].name;
@@ -52,12 +63,12 @@ export function unlockName(unlock: Unlock): string {
 }
 export function unlockPicture(unlock: Unlock): PictureId {
   switch (unlock.type) {
-    case 'gear':
-      return gearPicture(unlock.id, unlock.tier);
+    case 'item':
+      return itemPicture(unlock.id);
     case 'bar':
       return SMELT[unlock.id].gives;
     case 'hold':
-      return gearPicture('sword', unlock.tier);
+      return itemPicture(itemOf('sword', unlock.tier)!.id);
     case 'boost':
       return BOOST_PICTURES[unlock.id];
     case 'catch':

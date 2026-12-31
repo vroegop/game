@@ -3,7 +3,7 @@ import type {
   CaptainId,
   GearId,
   CropId,
-  WareId,
+  ItemId,
   DutyId,
   FolkId,
   HelperId,
@@ -103,7 +103,14 @@ export interface GameEvents {
   // Making things
   toolMade: { gear: GearId; tier: Tier };
   forgeBlow: { at: Vec2 };
-  forged: { gear: WareId; tier: Tier };
+  /** `worn` when the hero put it on or took it in hand at once. */
+  forged: { item: ItemId; worn: boolean };
+  /** Something from the gear bag was put on, or taken off. */
+  itemWorn: { item: ItemId };
+  itemTakenOff: { item: ItemId };
+  gearChestOpened: undefined;
+  itemSold: { item: ItemId; coins: number };
+  coinsSpent: { n: number };
   /** From one bar. `left` is how many more there are. */
   nailsMade: { at: Vec2; n: number; left: number };
   anvilOpened: undefined;
@@ -177,7 +184,7 @@ export interface GameEvents {
   /** `last` when no other bed with this crop still grows. */
   cropRipe: { bed: Bed; crop: CropId; last: boolean };
   /** `n` pieces of `what` fall on the ground: the crop or its seeds. A perfect one gives twice as many. */
-  harvested: { bed: Bed; crop: CropId; what: GoodId; n: number; perfect: boolean };
+  harvested: { bed: Bed; crop: CropId; what: GoodId; n: number; perfect: boolean; doubled: boolean };
   /** Seeds from a wild crop. `first` when the player never found any. */
   wildPicked: { at: Vec2; crop: CropId; n: number; first: boolean };
   /** Free seeds of a crop that just opened wait on Homestead Isle. */

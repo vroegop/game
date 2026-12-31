@@ -237,7 +237,10 @@ export class WildSim {
     if (amount) {
       if (!hero.busy) hero.heading = input.heading;
       const { x, z } = position;
-      hero.advance(WALK_SPEED * (1 + this.count('feet') * 0.15) * amount * dt, input.heading);
+      hero.advance(
+        WALK_SPEED * this.player.items.pace * (1 + this.count('feet') * 0.15) * amount * dt,
+        input.heading,
+      );
       if (ARENA.inland(position.x, position.z) < 2.2) Object.assign(position, { x, z });
     }
     pushOut(position, HERO_RADIUS, SCENERY);

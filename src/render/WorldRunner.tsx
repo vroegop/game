@@ -16,20 +16,21 @@ const LONGEST_FRAME = 0.1;
 export function WorldRunner({ id }: { id: WorldId }) {
   const models = use(loadModels());
   const game = useGame((s) => s.game);
+  const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const camera = useThree((s) => s.camera) as PerspectiveCamera;
   const steps = useMemo(() => new FixedStep(), []);
   const world = useRef<World | null>(null);
 
   useLayoutEffect(() => {
-    const opened = worlds[id]({ scene, camera, models, game });
+    const opened = worlds[id]({ gl, scene, camera, models, game });
     world.current = opened;
     return () => {
       world.current = null;
       for (const view of opened.views) view.dispose?.();
       opened.stage.dispose();
     };
-  }, [id, scene, camera, models, game]);
+  }, [id, gl, scene, camera, models, game]);
 
   useFrame(({ gl }, delta) => {
     const open = world.current;

@@ -1,11 +1,20 @@
 import type { Mesh, MeshLambertMaterial } from 'three';
-import { PIECE_IDS, pieceInfo, STATIONS, TROPHIES, type PieceId, type StyleId } from '../../core/data';
+import {
+  METALS,
+  PIECE_IDS,
+  pieceInfo,
+  STATIONS,
+  TROPHIES,
+  type PieceId,
+  type StyleId,
+} from '../../core/data';
 import type { Piece } from '../../core/home/pieces';
 import { clamp, distance, type Vec2 } from '../../core/math';
 import { inRoom, type Room } from '../../core/rules/grid';
+import { metalOf } from '../../core/rules/items';
 import { styleOf } from '../../core/rules/houses';
 import { farmLooks, type FarmLook } from '../craft/farm';
-import { furnaceLook, lookOf, pieceLook, type LookId } from '../craft/pieces';
+import { furnaceLook, lookOf, pieceLook, standLook, type LookId } from '../craft/pieces';
 import { SPIRIT_LIGHT } from '../craft/rare';
 import { roof } from '../craft/roof';
 import { frame, now, random, smooth } from '../engine/frame';
@@ -49,6 +58,7 @@ const SPIRIT_REACH = 15;
 const RANKS = [1, 2, 3] as const;
 /** As it is built, and after every upgrade. */
 const FURNACES = [0, ...STATIONS.furnace.upgrades.map((_, i) => i + 1)].map(furnaceLook);
+const STANDS = METALS.map(standLook);
 const LOW_WALL = 0.28;
 export const FLOOR_THICKNESS = 0.13;
 
@@ -68,7 +78,13 @@ export class PiecesView implements View {
     this.things = stage.assortment(
       new Map<LookId | FarmLook, readonly Part[]>([
         ...PIECE_IDS.flatMap((id) =>
-          TROPHIES.includes(id) ? RANKS.map((rank) => lookOf(id, rank)) : id === 'furnace' ? FURNACES : [id],
+          TROPHIES.includes(id)
+            ? RANKS.map((rank) => lookOf(id, rank))
+            : id === 'furnace'
+              ? FURNACES
+              : id === 'armorstand'
+                ? STANDS
+                : [id],
         ).map((look) => [look, pieceLook(stage.models, look).parts] as const),
         // What grows in the fields costs no draw call this way.
         ...farmLooks(stage.models),
@@ -146,7 +162,8 @@ export class PiecesView implements View {
   // ---------- Keeping up with the simulation ----------
 
   /** How a piece looks now. */
-  private lookOf({ id }: Piece): LookId {
+  private lookOf({ id, suit }: Piece): LookId {
+    if (suit) return standLook(metalOf(suit));
     if (id === 'furnace') return furnaceLook(this.stage.game.home.works.levels.furnace);
     const { wonFrom } = pieceInfo(id);
     return lookOf(id, wonFrom ? this.stage.game.player.hunts.rankOf(wonFrom) : 0);

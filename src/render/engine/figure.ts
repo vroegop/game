@@ -3,7 +3,7 @@ import type { CharacterId } from '../../assets/generated';
 import { angleDelta, lerp } from '../../core/math';
 import type { Action, Body, Gait } from '../../core/sim/body';
 import { frame } from './frame';
-import { tint, type Models, type Tint } from './models';
+import type { Models } from './models';
 
 type Hand = 'right' | 'left';
 
@@ -14,32 +14,28 @@ export class Figure {
   private readonly body: Body;
   private readonly items: Record<Hand, Object3D | null> = { right: null, left: null };
   private readonly hands: Record<Hand, Object3D | null> = { right: null, left: null };
-  private wearing = '';
   private skin: Object3D | null = null;
   private mixer!: AnimationMixer;
   private playing: AnimationAction | null = null;
   private action: Action | null = null;
   private gait: Gait | null = null;
 
-  constructor(models: Models, body: Body, character: CharacterId, color?: Tint) {
+  constructor(models: Models, body: Body, look: CharacterId | Object3D) {
     this.models = models;
     this.body = body;
-    this.wear(character, color);
+    this.wear(typeof look === 'string' ? models.character(look) : look);
     this.update();
   }
 
-  /** Changes the whole body, for example into armour, and keeps what is in the hands. */
-  wear(character: CharacterId, color?: Tint): void {
-    const wearing = `${character}${String(color)}`;
-    if (this.wearing === wearing) return;
-    this.wearing = wearing;
-    if (this.skin) {
+  /** Changes the whole body, for example into armour, and keeps what is in the hands. Returns the old one. */
+  wear(skin: Object3D): Object3D | null {
+    const old = this.skin;
+    if (old) {
       this.mixer.stopAllAction();
-      this.object.remove(this.skin);
+      this.object.remove(old);
     }
-    this.skin = this.models.character(character);
-    if (color) tint(this.skin, color, character === 'paladin' ? 'plate' : 'metal');
-    this.object.add(this.skin);
+    this.skin = skin;
+    this.object.add(skin);
     this.mixer = new AnimationMixer(this.skin);
     this.playing = null;
     this.action = null;
@@ -52,6 +48,7 @@ export class Figure {
       const item = this.items[hand];
       if (item) this.hands[hand]?.add(item);
     }
+    return old;
   }
   hold(hand: Hand, item: Object3D | null): void {
     this.items[hand]?.removeFromParent();

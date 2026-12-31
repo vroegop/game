@@ -451,6 +451,61 @@ h3.load {
   width: 28px;
   height: 28px;
 }
+.ware {
+  position: relative;
+}
+.ware__owned {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 26px;
+  padding: 0 7px;
+  border-radius: 13px;
+  background: var(--mint-dark);
+  color: var(--white);
+  font: 400 16px/1 var(--font-display);
+}
+.ware__owned .icon {
+  width: 14px;
+  height: 14px;
+}
+.ware--note {
+  align-content: center;
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--card-edge);
+}
+/* One bar for every metal that can be worked. */
+.metals {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.metals .btn-plain {
+  display: grid;
+  place-items: center;
+  min-height: 52px;
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: inset 0 0 0 2px var(--card-edge);
+}
+.metals img {
+  width: 38px;
+  height: 38px;
+}
+.metals [aria-checked='true'] {
+  background: var(--card-chosen);
+  box-shadow: inset 0 0 0 3px var(--gold-dark);
+}
+.forge__title {
+  align-items: baseline;
+}
+.forge + .nails {
+  margin: 12px 0 0;
+}
 .ware .btn {
   width: 100%;
 }
@@ -1525,7 +1580,155 @@ h3.load {
   height: 32px;
 }
 
+/* The gear of the hero */
+.gear__stage {
+  display: grid;
+  grid-template-columns: 60px 1fr 60px;
+  gap: 8px;
+  padding: 9px;
+  border-radius: 24px;
+  background: radial-gradient(ellipse at 50% 62%, var(--cream) 12%, var(--card) 62%);
+  box-shadow: inset 0 0 0 2px var(--card-edge);
+}
+.gear__slots {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.gear__hero {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  touch-action: pan-y;
+  cursor: grab;
+}
+.gear__slot {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 56px;
+  border-radius: 16px;
+  background: var(--plate);
+  box-shadow: inset 0 0 0 2px var(--card-edge);
+}
+.gear__slot img {
+  width: 50px;
+  height: 50px;
+}
+.gear__slot small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.gear__slot--empty {
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--sand);
+}
+.gear__slot[aria-pressed='true'] {
+  background: var(--card-chosen);
+  box-shadow: inset 0 0 0 3px var(--gold-dark);
+}
+.gear__helmet {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  min-height: 62px;
+  margin-top: auto;
+}
+.gear__helmet small {
+  font-size: 12px;
+  line-height: 1.1;
+  color: var(--muted);
+}
+.gear__stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 7px 4px;
+  margin: 10px 0;
+  text-align: center;
+}
+.gear__stats b {
+  display: block;
+  font: 400 22px/1.1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+.gear__stats small {
+  font-size: 13px;
+  color: var(--muted);
+}
+.gear__suit {
+  grid-column: 1 / -1;
+  padding: 5px 6px;
+  border-radius: 12px;
+  background: var(--mint-dark);
+  color: var(--white);
+  font: 800 14px/1.25 var(--font-body);
+}
+.gear__suit--off {
+  background: var(--card);
+  color: var(--muted);
+}
+.gear__tools {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 7px;
+}
+/* Armour and tools have more to show than wood and stone. */
+.slots--gear .slot > img {
+  width: 62px;
+  height: 62px;
+}
+/* The bag stays where it is, whatever is picked. */
+.gear .picked {
+  flex-wrap: nowrap;
+  min-height: 66px;
+}
+.gear .picked p {
+  flex: 1 1 0;
+}
+.gear .picked .btn {
+  flex: none;
+}
+.picked__now {
+  display: block;
+}
+.slot__better {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 20px;
+  height: 20px;
+  padding: 3px;
+  border-radius: 50%;
+  background: var(--mint-dark);
+  color: var(--white);
+}
+
 /* The trader */
+.purse {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 12px 0 auto;
+  font: 400 21px/1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+.purse img {
+  width: 34px;
+  height: 34px;
+}
+.trade[hidden] {
+  display: none;
+}
+.slot--priced b {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 17px;
+}
+.slots--small .slot--priced b img {
+  width: 19px;
+  height: 19px;
+}
 .trade {
   display: grid;
   gap: 10px;

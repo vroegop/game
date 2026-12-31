@@ -6,12 +6,14 @@ import { Sheet } from '../../ui/Sheet';
 import { Backpack } from './Backpack';
 import { CropBook } from './CropBook';
 import { FishBook } from './FishBook';
+import { Gear } from './Gear';
 import { Settings } from './Settings';
 import type { SheetProps } from './SheetLayer';
 import { Skills } from './Skills';
 
 const tabs = {
   bag: { name: 'Backpack', Page: Backpack },
+  gear: { name: 'Gear', Page: Gear },
   skills: { name: 'Skills', Page: Skills },
   fish: { name: 'Fish book', Page: FishBook },
   crops: { name: 'Crop book', Page: CropBook },

@@ -1,0 +1,191 @@
+import { describe, expect, it } from 'vitest';
+import { entries, ITEM_IDS, itemInfo, PIECES, suitOf, TIER, WORTH, type ItemId } from '../data';
+import { Emitter } from '../events';
+import { Game, newGame, type GameState } from '../game';
+import type { GameEvents } from '../gameEvents';
+import { Rng } from '../rng';
+import { snap } from '../rules/grid';
+import { wearing } from '../rules/items';
+import { homeLayout } from './layout';
+import { todoOf } from './todo';
+
+const DT = 1 / 60;
+const copies = (ids: readonly ItemId[]) => ids.map((id) => ({ id }));
+
+/** A house with the bed of the player, and what is needed here beside it. */
+const PLACED = [
+  ['wall', -3, -4, 0],
+  ['wall', -1, -4, 0],
+  ['wall', -3, 0, 0],
+  ['door', -1, 0, 0],
+  ['wall', -4, -3, 1],
+  ['wall', -4, -1, 1],
+  ['wall', 0, -3, 1],
+  ['wall', 0, -1, 1],
+  ['bed', -3, -3, 0],
+  ['gearchest', -1, -3, 0],
+  ['chest', -3, 3, 0],
+  ['anvil', 1, 3, 0],
+] as const;
+/** Someone who can forge everything, beside an anvil and a gear chest, with nothing in the way. */
+function start(change: (state: GameState) => void = () => undefined) {
+  const state = newGame();
+  const { player, home } = state;
+  player.items = wearing({ axe: 4, pick: 4 });
+  for (const skill of ['smithing', 'carrying'] as const) player.xp[skill] = 1e7;
+  player.quests.done = ['flint', 'tree', 'pick', 'stone', 'room', 'bed', 'chest', 'sleep', 'smelt', 'forge'];
+  player.quests.counts = { forge: 1 };
+  Object.assign(player.stock, { hasChest: true, chest: { wood: 20, ironbar: 60, goldbar: 20 } });
+  const { trees, rocks } = homeLayout();
+  home.felled = trees.map((_, i) => i);
+  home.mined = rocks.map((_, i) => i);
+  for (const [id, x, z, turn] of PLACED)
+    home.pieces.push({ id, ...snap(PIECES[id].kind, x, z, turn), ...(id === 'bed' && { owner: 0 }) });
+  change(state);
+  const events = new Emitter<GameEvents>();
+  const game = new Game(state, new Rng(1), events);
+  const { home: sim } = game;
+  sim.playing = true;
+  const run = (seconds: number) => {
+    for (let t = 0; t < seconds; t += DT) game.step(DT);
+  };
+  const forge = (id: ItemId) => {
+    sim.hero.place({ x: 1, z: 1.5 });
+    const began = sim.forge(id);
+    run(6);
+    return began;
+  };
+  return { game, home: sim, player: game.player, events, run, forge };
+}
+
+describe('forging', () => {
+  it('puts on what is better, and keeps every other copy in the bag', () => {
+    const { player, forge } = start();
+    const bars = player.stock.count('ironbar');
+    expect(forge('helmet4')).toBe(true);
+    expect(player.items.worn.helmet).toEqual({ id: 'helmet4' });
+    expect(player.stock.count('ironbar')).toBe(bars - itemInfo('helmet4').forge!.cost.ironbar!);
+    forge('helmet4');
+    expect(player.items.bag).toEqual([{ id: 'helmet4' }]);
+    expect(player.items.count('helmet4')).toBe(2);
+  });
+
+  it('counts five different pieces for the quest of the iron suit', () => {
+    const { home, player, forge } = start();
+    forge('helmet4');
+    forge('helmet4');
+    expect(player.quests.quest('armor').count).toBe(1);
+    expect(todoOf(home, 'armor').filter(({ done }) => done)).toHaveLength(1);
+    for (const id of suitOf(TIER.iron)) forge(id);
+    expect(player.items.suit).toBe(TIER.iron);
+    expect(player.quests.quest('armor').count).toBe(5);
+  });
+
+  it('stops when the bag is full, before anything is paid', () => {
+    const { home, player, forge } = start((s) => {
+      s.player.items.bag = copies(Array<ItemId>(20).fill('boots2'));
+    });
+    const before = player.stock.count('ironbar');
+    expect(home.forgeProblem('axe4')).not.toBe('');
+    expect(forge('axe4')).toBe(false);
+    expect(player.stock.count('ironbar')).toBe(before);
+  });
+});
+
+describe('an armour stand', () => {
+  const withSuit = (state: GameState) => {
+    state.player.items.chest = copies([...suitOf(TIER.iron), ...suitOf(TIER.copper), 'boots4']);
+  };
+  it('takes the suit out of the gear chest, and gives it back when it is taken down', () => {
+    const { home, player } = start(withSuit);
+    expect(player.items.suits).toEqual([TIER.iron, TIER.copper]);
+    home.builder.showSuit(TIER.copper);
+    expect(home.builder.suit).toBe(TIER.copper);
+    home.builder.drag(3 - home.builder.spot.x, -3 - home.builder.spot.z);
+    home.builder.confirm();
+    const stand = home.pieces.list.find(({ id }) => id === 'armorstand')!;
+    expect(stand.suit).toEqual(copies(suitOf(TIER.copper)));
+    expect(player.items.chest).toHaveLength(6);
+    expect(player.quests.did('stand')).toBe(true);
+    // The chest cannot go while suits belong in it.
+    expect(home.takePiece(home.pieces.list.find(({ id }) => id === 'gearchest')!)).not.toBe('');
+    expect(home.takePiece(stand)).toBe('');
+    expect(player.items.suits).toEqual([TIER.iron, TIER.copper]);
+  });
+  it('is saved with its suit', () => {
+    const { game, home } = start(withSuit);
+    home.builder.showSuit(TIER.iron);
+    home.builder.drag(3 - home.builder.spot.x, -3 - home.builder.spot.z);
+    home.builder.confirm();
+    const again = new Game(structuredClone(game.save()), new Rng(1));
+    expect(again.home.pieces.list.find(({ suit }) => suit)?.suit).toEqual(copies(suitOf(TIER.iron)));
+  });
+});
+
+describe('coins', () => {
+  const stocked = (state: GameState) => {
+    state.player.items.bag = copies(['axe3', 'helmet4', 'minerring']);
+    state.player.stock.coins = 10;
+    state.home.surprises.trader = {
+      deals: [],
+      wares: [
+        { get: { seeds: 3 }, coins: 8, left: 2 },
+        { get: { goods: { worm: 5 } }, coins: 900, left: 1 },
+      ],
+      order: null,
+      gift: null,
+    };
+  };
+  it('come from selling a copy, which can be taken back for the same', () => {
+    const { home, player } = start(stocked);
+    const { trader } = home.surprises;
+    const { worth } = itemInfo('helmet4');
+    expect(trader.sell(1)).toBe(true);
+    expect(player.stock.coins).toBe(10 + worth);
+    expect(player.items.bag).toEqual(copies(['axe3', 'minerring']));
+    expect(player.quests.did('sell')).toBe(true);
+    expect(trader.buyBack(0)).toBe(true);
+    expect(player.stock.coins).toBe(10);
+    expect(player.items.count('helmet4')).toBe(1);
+    expect(trader.sell(9)).toBe(false);
+  });
+  it('buy what is on the counter, as often as it is there and as far as they go', () => {
+    const { home, player } = start(stocked);
+    const { trader } = home.surprises;
+    const { seeds } = player.stock;
+    expect(trader.buy(1)).toBe(false);
+    expect(trader.buy(0)).toBe(true);
+    expect(player.stock.coins).toBe(2);
+    expect(player.stock.seeds).toBe(seeds + 3);
+    expect(trader.today!.wares![0]!.left).toBe(1);
+    expect(trader.buy(0)).toBe(false);
+  });
+  it('never make forging a way to earn more than the material is worth', () => {
+    // The best anvil saves one bar in five.
+    for (const { worth, forge } of ITEM_IDS.map(itemInfo)) {
+      if (!forge) continue;
+      const material = entries(forge.cost).reduce((sum, [good, n]) => sum + WORTH[good]! * n, 0);
+      expect(worth).toBeLessThanOrEqual(Math.ceil(material * 0.8));
+    }
+  });
+});
+
+describe('jewelry', () => {
+  it('helps while it is worn, and only then', () => {
+    const { home, player } = start((s) => {
+      s.player.items.bag = copies(['carrierchain', 'minerring', 'helperbell']);
+    });
+    const { carry } = player.stock;
+    const [rocks, helpers] = [player.perk('rocks'), player.perk('helpers')];
+    home.wear(0);
+    expect(player.stock.carry).toBe(carry + 8);
+    home.wear(player.items.bag.findIndex(({ id }) => id === 'minerring'));
+    expect(player.perk('rocks')).toBeCloseTo(rocks * 1.1);
+    // One necklace at a time.
+    home.wear(player.items.bag.findIndex(({ id }) => id === 'helperbell'));
+    expect(player.stock.carry).toBe(carry);
+    expect(player.perk('helpers')).toBeCloseTo(helpers * 1.25);
+    home.takeOff('ring');
+    expect(player.perk('rocks')).toBeCloseTo(rocks);
+  });
+});

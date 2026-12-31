@@ -80,7 +80,7 @@ const packed = (): Transform[] => [meshopt({ encoder: MeshoptEncoder, level: 'me
 /** The same, but every corner stays exactly where it is, so that parts of different meshes still meet. */
 const packedInPlace = (): Transform[] => [
   reorder({ encoder: MeshoptEncoder, target: 'size' }),
-  quantize({ pattern: /^(NORMAL|TEXCOORD_0|JOINTS_0|WEIGHTS_0)$/ }),
+  quantize({ pattern: /^(NORMAL|COLOR_0|JOINTS_0|WEIGHTS_0)$/ }),
   (doc) => {
     doc
       .createExtension(EXTMeshoptCompression)
@@ -145,7 +145,9 @@ async function buildWardrobe(
     ratio: characterDetail.usual,
     error: 0.004,
   });
-  return write(doc, `wardrobe-${name}`, [], { size: 2 * TEXTURE_SIZE, pack: packedInPlace() });
+  // With their colors in the corners all looks share one material, and every part can be dyed by itself.
+  await paint(doc);
+  return write(doc, `wardrobe-${name}`, [weld()], { pack: packedInPlace() });
 }
 
 /** Collects clips from several files onto one mesh-less skeleton. */
@@ -293,6 +295,12 @@ const names = (group: Record<string, object>) =>
     )
     .join('\n');
 
+const wardrobeParts = Object.values(wardrobes)
+  .flatMap((looks) =>
+    Object.entries(looks).flatMap(([look, { parts }]) => parts.map((part) => `'${look}_${part}'`)),
+  )
+  .join(' | ');
+
 const body = `export const characterUrls = {\n${section(files.characters)}\n} as const;
 
 /** The parts of characters that the hero can wear, in any mix. */
@@ -304,6 +312,8 @@ export const kitUrls = {\n${section(files.kits)}\n} as const;
 
 export type CharacterId = keyof typeof characterUrls;
 export type WardrobeId = keyof typeof wardrobeUrls;
+/** A part of somebody in the wardrobe. */
+export type WardrobePart = ${wardrobeParts};
 export type RigId = keyof typeof rigUrls;
 export type KitId = keyof typeof kitUrls;
 

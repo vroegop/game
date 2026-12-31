@@ -7,11 +7,12 @@ import { distance } from '../math';
 import { Rng } from '../rng';
 import { newHelper } from './helpers';
 import { footprint, LANDMARK_SPOTS } from './layout';
+import { wearing } from '../rules/items';
 
 /** After the first day, with tools and a well filled chest. */
 function start(state?: GameState) {
   const fresh = newGame();
-  fresh.player.gear = { axe: 1, pick: 1, hoe: 0, sword: 0, armor: 0 };
+  fresh.player.items = wearing({ axe: 1, pick: 1 });
   fresh.player.quests = {
     counts: {},
     done: ['flint', 'tree', 'pick', 'stone', 'chest', 'room', 'bed', 'sleep'],

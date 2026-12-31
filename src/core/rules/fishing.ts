@@ -46,6 +46,8 @@ export interface Waters {
   kind: 'river' | 'sea' | 'deep';
   /** How good the water is, from 0 to 1. */
   rich: number;
+  /** Jewelry that rare fish like. It counts as much as water further from home, but they are not harder to catch. */
+  charm?: number;
   isle: FishingIsle | null;
   night: boolean;
   storm: boolean;
@@ -69,6 +71,7 @@ const isMore = <T>(a: T | undefined, b: T | null) => a !== undefined && a === b;
 
 /** Every fish that can bite here, the most likely first. Further from home rare ones are more likely. */
 export function chancesOf(waters: Waters): FishChance[] {
+  const rich = Math.min(1, waters.rich + (waters.charm ?? 0));
   const here = FISH_IDS.filter((id) => swims(id, waters));
   const weights = here
     .filter((id) => !isLegend(id))
@@ -76,7 +79,7 @@ export function chancesOf(waters: Waters): FishChance[] {
       const { rarity, when, bait } = fishInfo(id);
       // Kinds that are always there share the chance of their rarity.
       const usual = here.filter((o) => fishInfo(o).rarity === rarity && !fishInfo(o).when).length;
-      let weight = mix(RARITIES[rarity].share, waters.rich) / Math.max(1, usual);
+      let weight = mix(RARITIES[rarity].share, rich) / Math.max(1, usual);
       if (when) weight *= HOUR_PULL[when];
       if (isMore(bait, waters.bait)) weight *= BAIT_PULL;
       return { id, weight };

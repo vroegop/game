@@ -25,6 +25,7 @@ export function Backpack() {
   const extras = [
     { id: 'seed', name: 'Tree seeds', n: stock.seeds },
     { id: 'gem', name: 'Gems', n: stock.gems },
+    { id: 'coin', name: 'Coins', n: stock.coins },
   ] as const;
   const shown = extras.filter(({ n }) => n > 0);
   const empty = Math.max(0, FEWEST_SLOTS - carried.length - shown.length);

@@ -20,7 +20,7 @@ export const isSolidMesh = (node: Object3D): node is SolidMesh =>
   node instanceof Mesh && !Array.isArray(node.material);
 
 /** Compressed files store small integers. Plain floats can be merged and moved. */
-function plain(source: BufferAttribute | InterleavedBufferAttribute, size: number): BufferAttribute {
+export function plain(source: BufferAttribute | InterleavedBufferAttribute, size: number): BufferAttribute {
   const out = new Float32Array(source.count * size);
   for (let i = 0; i < source.count; i++)
     for (let j = 0; j < size; j++) out[i * size + j] = source.getComponent(i, j);
