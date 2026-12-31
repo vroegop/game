@@ -198,6 +198,33 @@ export const palette = {
     7: '#8c2f28',
     8: '#5d489c',
   },
+  /** The wood of a staff by its metal, its grip, and the stone at its top. */
+  staffs: {
+    2: ['#9a5f38', '#5b7fc0', '#6fd0ff'],
+    3: ['#c98f52', '#4f7a38', '#8fe05a'],
+    4: ['#d9cf96', '#7f9a45', '#ffd24d'],
+    5: ['#f08a3c', '#7a4a2c', '#ff7a4d'],
+    6: ['#ffb3cb', '#fff0dc', '#ff6fa8'],
+    7: ['#b9d4ee', '#f3f8ff', '#5fd6ff'],
+    8: ['#8a6cf0', '#cfc4ff', '#ffe39a'],
+  },
+  /** Cloth by the metal of its trim. The first one is not dyed. */
+  cloth: { 4: '#d9c49a', 5: '#4f74c4', 6: '#3fa7b8', 7: '#b23a36', 8: '#6a48b8' },
+  loom: {
+    frame: '#b47a48',
+    dark: '#8a5a36',
+    thread: '#fff6e0',
+    cloth: '#f4e6c6',
+    fold: '#e6d2a8',
+    stripes: ['#5f8fd0', '#e2785a'],
+  },
+  rune: { stones: ['#8d93a8', '#7c8298', '#a2a8bb'], sign: '#7fe8ff' },
+  /** The deep color first. */
+  spells: {
+    fire: ['#ff5a26', '#ff9a2e', '#ffe27a'],
+    ice: ['#5fb8f5', '#d6f4ff'],
+    lightning: ['#8f6bff', '#fff3a0'],
+  },
   blade: {
     copper: ['#f59a5c', '#c9683a'],
     bronze: ['#b06e2a', '#744517'],
@@ -281,6 +308,8 @@ export const palette = {
     potato: '#d9a766',
     potatoDark: '#c08d50',
     onion: '#e8b878',
+    cotton: '#fffaf0',
+    husk: '#a5794c',
     tomato: '#e8432f',
     wheat: ['#e3b548', '#ffd76a'],
     pumpkin: ['#ff8f2a', '#ee7a1c'],

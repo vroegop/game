@@ -8,9 +8,9 @@ import type { Stage, View } from '../engine/stage';
 import { palette } from '../palette';
 
 /** How high the sign hangs. The mill has it over its door, where the player fills it. */
-const SIGN = { furnace: 3.3, mill: 3.9 } as const;
+const SIGN = { furnace: 3.3, mill: 3.9, loom: 2.7 } as const;
 
-/** What furnaces and the mill tell: a sign with the queue, how far things are, and what is done. */
+/** What furnaces, looms and the mill tell: a sign with the queue, how far things are, and what is done. */
 export class WorksView implements View {
   private readonly stage: Stage;
   constructor(stage: Stage) {

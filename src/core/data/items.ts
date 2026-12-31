@@ -22,6 +22,7 @@ export const SLOTS: Record<SlotId, string> = {
   ring: 'Ring',
   sword: 'Sword',
   bow: 'Bow',
+  staff: 'Staff',
   axe: 'Axe',
   pick: 'Pickaxe',
   hoe: 'Hoe',
@@ -43,6 +44,8 @@ export interface Stats {
   power?: number;
   /** The same for arrows. */
   aim?: number;
+  /** The same for spells. */
+  spell?: number;
   /** Part that the hero walks faster. */
   pace?: number;
 }
@@ -54,15 +57,17 @@ export const ARMOUR_PER_HEART = 10;
 export const MAKES = {
   metal: { name: 'Metal', by: 'melee' },
   leather: { name: 'Leather', by: 'ranged' },
+  cloth: { name: 'Cloth', by: 'magic' },
 } as const satisfies Record<string, { name: string; by: Fighting }>;
 export type Make = keyof typeof MAKES;
 /** Which stat makes a way to fight stronger. */
-export const POWER_OF = { melee: 'power', ranged: 'aim' } as const satisfies Partial<
-  Record<Fighting, keyof Stats>
+export const POWER_OF = { melee: 'power', ranged: 'aim', magic: 'spell' } as const satisfies Record<
+  Fighting,
+  keyof Stats
 >;
 /** Part that blows are harder in five pieces of the same kind, for the way to fight that it is made for. */
 export const SET_POWER = 0.1;
-/** Every piece of metal makes shooting this much slower. */
+/** Every piece of metal makes shooting and casting this much slower. */
 export const METAL_SLOWS = 0.04;
 /** Places in the gear bag, which weighs nothing, and in the gear chests, which all open the same storage. */
 export const GEAR_BAG = 20;
@@ -164,6 +169,33 @@ const LEATHER: Record<ArmourSlot, LeatherInfo> = {
   },
 };
 
+/** Cloth takes the needle, so it comes with iron. It is plain first, and has a trim of metal from steel on. */
+const TRIMS = [4, 5, 6, 7, 8] as const;
+type Trim = (typeof TRIMS)[number];
+interface ClothInfo {
+  name: string;
+  cloth: number;
+  /** Bars for the trim, from steel on. */
+  bars: number;
+  /** Added to the crafting level of the metal. */
+  level: number;
+  stats: Partial<Record<keyof Stats, readonly number[]>>;
+}
+/** It protects half as well as metal, and is for who casts spells. */
+const CLOTH: Record<ArmourSlot, ClothInfo> = {
+  helmet: {
+    name: 'hat',
+    cloth: 1,
+    bars: 2,
+    level: 3,
+    stats: { armour: [4, 5, 6, 8, 9], spell: [0.04, 0.05, 0.06, 0.07, 0.08] },
+  },
+  plate: { name: 'robe', cloth: 3, bars: 3, level: 5, stats: { armour: [7, 9, 11, 13, 15] } },
+  gloves: { name: 'mittens', cloth: 1, bars: 2, level: 1, stats: { spell: [0.1, 0.13, 0.16, 0.2, 0.24] } },
+  legs: { name: 'trousers', cloth: 2, bars: 2, level: 4, stats: { armour: [4, 5, 6, 8, 9] } },
+  boots: { name: 'shoes', cloth: 1, bars: 2, level: 2, stats: { pace: [0.06, 0.08, 0.1, 0.12, 0.14] } },
+};
+
 interface JewelInfo {
   name: string;
   slot: JewelSlot;
@@ -234,7 +266,11 @@ export type JewelId = keyof typeof JEWELS;
 export const JEWEL_IDS = Object.keys(JEWELS) as JewelId[];
 
 export type ItemId =
-  `${WareId}${Exclude<Tier, 0>}` | `${ArmourSlot}${Metal}` | `leather${ArmourSlot}${Studs}` | JewelId;
+  | `${WareId}${Exclude<Tier, 0>}`
+  | `${ArmourSlot}${Metal}`
+  | `leather${ArmourSlot}${Studs}`
+  | `cloth${ArmourSlot}${Trim}`
+  | JewelId;
 /** Everything there is to know about a kind of item. Something that is found or won simply has no `forge`. */
 export interface ItemInfo {
   id: ItemId;
@@ -258,17 +294,28 @@ const STAT_WORDS: Record<keyof Stats, (n: number) => string> = {
   armour: (n) => `Armour ${n}`,
   power: (n) => `Sword hits ${percent(n)} harder`,
   aim: (n) => `Arrows hit ${percent(n)} harder`,
+  spell: (n) => `Spells hit ${percent(n)} harder`,
   pace: (n) => `Walk ${percent(n)} faster`,
 };
 /** Juno does not trade in everything, such as hides. That counts for next to nothing. */
 const worthOf = (cost: Goods) =>
   Math.max(1, Math.round(entries(cost).reduce((sum, [good, n]) => sum + (WORTH[good] ?? 1) * n, 0) * RESALE));
-/** The part that a bow teaches of what a tool does. */
+/** The part that a bow or a staff teaches of what a tool does. */
 const BOW_XP = 0.6;
 /** For a hide in a plain piece of leather. */
 const LEATHER_XP = 30;
+/** For a piece of cloth in something plain. */
+const CLOTH_XP = 160;
 /** A bar gives the same XP in armour as in a tool. */
 const barXp = (tier: Metal) => XP.forge[tier]! / Object.values(FORGE.axe.tiers[tier].cost)[0]!;
+
+function statsAt(by: LeatherInfo['stats'], i: number): Pick<ItemInfo, 'stats' | 'gives'> {
+  const all = Object.entries(by).map(([stat, values]) => [stat, values[i]!]) as [keyof Stats, number][];
+  return {
+    stats: Object.fromEntries(all),
+    gives: all.map(([stat, n]) => STAT_WORDS[stat](n)).join('. '),
+  };
+}
 
 function collect(): Partial<Record<ItemId, ItemInfo>> {
   const all: Partial<Record<ItemId, ItemInfo>> = {};
@@ -293,8 +340,8 @@ function collect(): Partial<Record<ItemId, ItemInfo>> {
           forge: {
             cost: forging.cost,
             needs,
-            // Most of a bow is wood.
-            xp: XP.forge[tier]! * (slot === 'bow' ? BOW_XP : 1),
+            // Most of a bow and a staff is wood.
+            xp: XP.forge[tier]! * (slot === 'bow' || slot === 'staff' ? BOW_XP : 1),
             trains: skill === 'crafting' ? skill : 'smithing',
           },
         }),
@@ -331,25 +378,40 @@ function collect(): Partial<Record<ItemId, ItemInfo>> {
     for (const [i, tier] of STUDS.entries()) {
       const plain = tier === TIER.copper;
       const cost: Goods = { hide: leather.hides, ...(!plain && { [METAL_BARS[tier]]: leather.bars }) };
-      const stats = Object.fromEntries(
-        Object.entries(leather.stats).map(([stat, by]) => [stat, by[i]!]),
-      ) as Stats;
       add({
         id: `leather${slot}${tier}`,
         name: plain ? `Leather ${leather.name}` : `${TIERS[tier]} studded ${leather.name}`,
         slot,
         tier,
         make: 'leather',
-        gives: (Object.entries(stats) as [keyof Stats, number][])
-          .map(([stat, n]) => STAT_WORDS[stat](n))
-          .join('. '),
-        stats,
+        ...statsAt(leather.stats, i),
         forge: {
           cost,
           needs: [{ skill: 'crafting', level: plain ? leather.level : 10 * (tier - 2) + leather.level }],
           xp: plain ? LEATHER_XP * leather.hides : Math.round(barXp(tier) * leather.bars),
           trains: 'crafting',
           needle: !plain,
+        },
+        worth: worthOf(cost),
+      });
+    }
+    const cloth = CLOTH[slot];
+    for (const [i, tier] of TRIMS.entries()) {
+      const plain = tier === TIER.iron;
+      const cost: Goods = { cloth: cloth.cloth, ...(!plain && { [METAL_BARS[tier]]: cloth.bars }) };
+      add({
+        id: `cloth${slot}${tier}`,
+        name: plain ? `Cloth ${cloth.name}` : `${TIERS[tier]} trimmed ${cloth.name}`,
+        slot,
+        tier,
+        make: 'cloth',
+        ...statsAt(cloth.stats, i),
+        forge: {
+          cost,
+          needs: [{ skill: 'crafting', level: 10 * (tier - 2) + cloth.level }],
+          xp: plain ? CLOTH_XP * cloth.cloth : Math.round(barXp(tier) * cloth.bars),
+          trains: 'crafting',
+          needle: true,
         },
         worth: worthOf(cost),
       });
@@ -376,12 +438,14 @@ export const ITEM_IDS = Object.keys(ITEMS) as ItemId[];
 export const itemInfo = (id: ItemId): ItemInfo => ITEMS[id];
 /** The tools or the metal for a slot, the simplest first. */
 export const forgedFor = (slot: SlotId): ItemInfo[] =>
-  ITEM_IDS.map(itemInfo).filter((item) => item.slot === slot && item.forge && item.make !== 'leather');
+  ITEM_IDS.map(itemInfo).filter(
+    (item) => item.slot === slot && item.forge && (!item.make || item.make === 'metal'),
+  );
 /** A tool or a piece of metal armour. Null when there is none. */
 export const itemOf = (slot: SlotId, tier: Tier): ItemInfo | null =>
   ITEMS[`${slot}${tier}` as ItemId] ?? null;
 
-export type SuitId = `metal${Metal}` | `leather${Studs}`;
+export type SuitId = `metal${Metal}` | `leather${Studs}` | `cloth${Trim}`;
 export interface SuitInfo {
   id: SuitId;
   make: Make;
@@ -391,18 +455,25 @@ export interface SuitInfo {
   /** Five pieces, the head first. */
   items: readonly ItemId[];
 }
+function suitName(make: Make, tier: Metal): string {
+  if (make === 'leather') return tier === TIER.copper ? 'Leather' : `${TIERS[tier]} studded`;
+  if (make === 'cloth') return tier === TIER.iron ? 'Cloth' : `${TIERS[tier]} trimmed`;
+  return TIERS[tier];
+}
 const suitOf = (make: Make, tier: Metal): SuitInfo => ({
   id: `${make}${tier}` as SuitId,
   make,
   tier,
-  name: make === 'metal' ? TIERS[tier] : tier === TIER.copper ? 'Leather' : `${TIERS[tier]} studded`,
+  name: suitName(make, tier),
   items: ARMOUR_SLOTS.map((slot) => `${make === 'metal' ? '' : make}${slot}${tier}` as ItemId),
 });
 /** Everything that is a set when all five pieces of it are worn. */
 const SUITS = Object.fromEntries(
-  [...METALS.map((tier) => suitOf('metal', tier)), ...STUDS.map((tier) => suitOf('leather', tier))].map(
-    (suit) => [suit.id, suit],
-  ),
+  [
+    ...METALS.map((tier) => suitOf('metal', tier)),
+    ...STUDS.map((tier) => suitOf('leather', tier)),
+    ...TRIMS.map((tier) => suitOf('cloth', tier)),
+  ].map((suit) => [suit.id, suit]),
 ) as Record<SuitId, SuitInfo>;
 export const SUIT_IDS = Object.keys(SUITS) as SuitId[];
 export const suitInfo = (id: SuitId): SuitInfo => SUITS[id];

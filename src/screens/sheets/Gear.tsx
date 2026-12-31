@@ -17,6 +17,8 @@ import {
   WARE_IDS,
   type ItemId,
   type SlotId,
+  type Make,
+  type WeaponId,
 } from '../../core/data';
 import type { Items } from '../../core/rules/items';
 import { maxHearts } from '../../core/rules/skills';
@@ -166,6 +168,10 @@ function Slot(props: { slot: SlotId; item: ItemId | undefined; picked: boolean; 
   );
 }
 
+const WEAPON_OF = { metal: 'sword', leather: 'bow', cloth: 'staff' } as const satisfies Record<
+  Make,
+  WeaponId
+>;
 const more = (part: number) => `${part < -0.004 ? '−' : '+'}${Math.abs(Math.round(part * 100))}%`;
 /** What everything together does. */
 function Stats({ items }: { items: Items }) {
@@ -191,12 +197,16 @@ function Stats({ items }: { items: Items }) {
         <small>bow</small>
       </p>
       <p>
+        <b>{more(items.powerOf('staff') * items.draw - 1)}</b>
+        <small>staff</small>
+      </p>
+      <p>
         <b>{more(items.pace - 1)}</b>
         <small>walking</small>
       </p>
       <span className={suit ? 'gear__suit' : 'gear__suit gear__suit--off'}>
         {suit
-          ? `Full ${suit.name.toLowerCase()} suit: ${more(SET_POWER)} for your ${suit.make === 'metal' ? 'sword' : 'bow'}`
+          ? `Full ${suit.name.toLowerCase()} suit: ${more(SET_POWER)} for your ${WEAPON_OF[suit.make]}`
           : `${ARMOUR_PER_HEART} armour is a heart. Five of one kind hit ${Math.round(SET_POWER * 100)}% harder`}
       </span>
     </div>

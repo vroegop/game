@@ -17,7 +17,7 @@ export interface Camp extends Vec2 {
 }
 
 /** What a campfire has one of at most. */
-const ONE_FOR_EACH = ['chest', 'furnace', 'anvil'] as const;
+const ONE_FOR_EACH = ['chest', 'furnace', 'anvil', 'loom'] as const;
 
 /** Closest first, so that the ground grows from the fire outwards. Things far away do not count. */
 function campAround(fire: Vec2, near: Piece[], homes: readonly Piece[]): Camp {

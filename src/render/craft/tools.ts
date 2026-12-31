@@ -18,6 +18,8 @@ export type ToolId =
   | 'maul'
   | 'dagger'
   | 'staff'
+  /** The one that the mages of the Wildlands have. */
+  | 'boneStaff'
   | 'blade'
   | 'crossbow'
   | 'boneShield'
@@ -67,6 +69,28 @@ function bow(models: Models, tier: Tier): Group {
   const made = build(parts);
   if (isLong) made.scale.setScalar(0.85);
   return inGroup(made, Math.PI * (isLong ? 1.5 : 1));
+}
+
+/** A stone on a stick, later in roots, and at last a sun. */
+function staff(models: Models, tier: Tier): Group {
+  const [id, size]: [ModelId, number] =
+    tier >= TIER.starmetal
+      ? ['sunStaff', 0.86]
+      : tier >= TIER.froststeel
+        ? ['vineStaff', 0.86]
+        : ['orbStaff', 1];
+  const [wood, grip, stone] = palette.staffs[Math.max(TIER.copper, tier) as keyof typeof palette.staffs];
+  const parts = dye(models.parts(id), ({ r, g, b }) => {
+    const [most, least] = [Math.max(r, g, b), Math.min(r, g, b)];
+    // Metal and stone keep their grey.
+    if (least > most * 0.62) return id === 'orbStaff' ? null : grip;
+    if (id === 'sunStaff') return r > 0.5 && g > r * 0.35 ? stone : wood;
+    if (g > r * 1.15) return id === 'orbStaff' && b > g * 0.8 ? grip : stone;
+    return wood;
+  });
+  const made = build(parts);
+  made.scale.setScalar(size);
+  return inGroup(made, Math.PI);
 }
 
 /** Between the fingers that draw the string. */
@@ -135,6 +159,8 @@ export function tool(models: Models, id: ToolId, tier: Tier = 1): Group {
     case 'dagger':
       return inGroup(models.make('dagger', 1.15), Math.PI);
     case 'staff':
+      return staff(models, tier);
+    case 'boneStaff':
       return models.make('staff');
     case 'crossbow':
       // In the pose that aims, the side of the hand points forward.

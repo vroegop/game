@@ -113,3 +113,4 @@ export function gemsFor(seconds: number): number {
   // What a clock leaves behind the comma is no gem of its own.
   return Math.max(0, Math.ceil(gems - 1e-6));
 }
+export const copyQueue = (q: WorkQueue): WorkQueue => ({ ...q, queue: [...q.queue], out: [...q.out] });

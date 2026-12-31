@@ -22,7 +22,7 @@ export function settle(home: HomeSim): void {
   for (const piece of [...pieces.list]) {
     if (pieceInfo(piece.id).kind === 'hung') continue;
     if (!home.problemOnSite(piece.id, piece, piece)) continue;
-    if (worksAs(piece.id, 'chest') || piece.furnace) moveClose(home, piece);
+    if (worksAs(piece.id, 'chest') || piece.furnace || piece.loom) moveClose(home, piece);
     else {
       pieces.remove(piece);
       player.stock.refund(pieceInfo(piece.id).cost);

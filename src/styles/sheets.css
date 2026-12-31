@@ -454,6 +454,10 @@ h3.load {
   width: 28px;
   height: 28px;
 }
+.nails--runes .btn {
+  flex-direction: column;
+  height: 60px;
+}
 .ware {
   position: relative;
 }
@@ -1654,8 +1658,8 @@ h3.load {
 }
 .gear__stats {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 7px 4px;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 7px 2px;
   margin: 10px 0;
   text-align: center;
 }

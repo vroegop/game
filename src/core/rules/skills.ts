@@ -24,6 +24,7 @@ export const noXp = (): Xp => ({
   combat: 0,
   swords: 0,
   archery: 0,
+  magic: 0,
 });
 
 /** XP to get from a level to the next one. */

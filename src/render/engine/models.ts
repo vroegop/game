@@ -199,8 +199,12 @@ export interface Garment {
   how?: 'metal' | 'plate';
   /** Leather instead: this replaces the green cloth of the rogue, and `tint` is for the buckles. */
   hide?: string;
-  /** All of it is leather, and not only what is green. */
+  /** Cloth instead: this replaces the blue of the mage. */
+  cloth?: string;
+  /** All of it is leather or cloth, and not only what is green or blue. */
   whole?: boolean;
+  /** A wide hat gets smaller outside this distance from the middle, or it hides the hero from above. */
+  brim?: number;
 }
 /** Something made in code that moves along with one bone. It stands where it is on a body with its arms wide. */
 export interface Trinket {
@@ -247,8 +251,9 @@ class Wardrobe {
     });
     const bones = mesh!.skeleton.bones.map(({ name }) => name);
     mesh!.geometry = mergeGeometries([
-      ...garments.map(({ id, tint: color, how = 'metal', hide, whole }) => {
-        const part = hide ? inLeather(this.parts.get(id)!, hide, whole) : this.parts.get(id)!;
+      ...garments.map(({ id, tint: color, how = 'metal', hide, cloth, whole, brim }) => {
+        const own = this.parts.get(id)!;
+        const part = hide ? inLeather(own, hide, whole) : cloth ? inCloth(own, cloth, whole, brim) : own;
         return color ? inMetal(part, color, how) : part;
       }),
       ...trinkets.flatMap(({ bone, parts }) => parts.map(([part]) => onBone(part, bones.indexOf(bone)))),
@@ -289,6 +294,36 @@ function inLeather(source: BufferGeometry, hide: string, whole = false): BufferG
   copy.setAttribute('color', colors);
   return copy;
 }
+/** Every shade of blue and purple becomes the same shade of this cloth. Belts and silver stay as they are. */
+function inCloth(source: BufferGeometry, cloth: string, whole = false, brim = Infinity): BufferGeometry {
+  const color = new Color(cloth);
+  const colors = source.getAttribute('color').clone();
+  for (let i = 0; i < colors.count; i++) {
+    const [r, g, b] = [colors.getX(i), colors.getY(i), colors.getZ(i)];
+    // The mage has bare hands, and mittens are closed.
+    const isSkin = r > 0.6 && g > 0.3 && b < g;
+    if (!whole && !isSkin && (b < g * 1.35 || b < r)) continue;
+    const shade = MathUtils.clamp(
+      isSkin ? 0.85 : whole ? Math.max(r, g, b) / BROWN : 0.55 + (b / BLUE) * 0.45,
+      0.6,
+      1.3,
+    );
+    colors.setXYZ(i, color.r * shade, color.g * shade, color.b * shade);
+  }
+  const copy = source.clone();
+  copy.setAttribute('color', colors);
+  const at = copy.getAttribute('position');
+  for (let i = 0; i < at.count; i++) {
+    const [x, z] = [at.getX(i), at.getZ(i)];
+    const far = Math.hypot(x, z);
+    if (far <= brim) continue;
+    const by = (brim + (far - brim) * 0.4) / far;
+    at.setXYZ(i, x * by, at.getY(i), z * by);
+  }
+  return copy;
+}
+/** How bright the blue is on most of the mage. */
+const BLUE = 0.2;
 /** How bright the green is on most of the rogue. */
 const GREEN = 0.25;
 /** And the brown on its boots. */

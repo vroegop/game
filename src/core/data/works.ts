@@ -13,11 +13,22 @@ export interface Job {
   /** It takes embers of a Great Fire that burns. */
   embers?: boolean;
 }
+/** What a loom makes of cotton, with thread that costs nothing. */
+export const WEAVING = { gives: 'cloth', needs: { cotton: 2 }, time: 40, xp: 25 } as const satisfies {
+  gives: GoodId;
+  needs: Goods;
+  time: number;
+  xp: number;
+};
 /** Everything that can wait in a queue. */
-export const JOBS = { ...SMELT, flour: { ...MILLING, level: 1 } } satisfies Record<string, Job>;
+export const JOBS = {
+  ...SMELT,
+  flour: { ...MILLING, level: 1 },
+  cloth: { ...WEAVING, level: 1 },
+} satisfies Record<string, Job>;
 export type JobId = keyof typeof JOBS;
 export const JOB_IDS = Object.keys(JOBS) as JobId[];
-export type MadeId = BarId | 'flour';
+export type MadeId = BarId | 'flour' | 'cloth';
 
 interface StationInfo {
   jobs: readonly JobId[];
@@ -49,6 +60,15 @@ export const STATIONS = {
       { places: 15, cost: { willow: 30, ironbar: 6 } },
     ],
     larger: 'Larger mill',
+  },
+  loom: {
+    jobs: ['cloth'],
+    places: 6,
+    upgrades: [
+      { places: 10, cost: { willow: 20, ironbar: 4 } },
+      { places: 15, cost: { amberwood: 25, steelbar: 5 } },
+    ],
+    larger: 'Larger loom',
   },
 } as const satisfies Record<string, StationInfo>;
 export type StationId = keyof typeof STATIONS;

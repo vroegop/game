@@ -24,6 +24,7 @@ export const GOODS = {
   starbar: { name: 'Starmetal bar' },
   nails: { name: 'Nails' },
   arrow: { name: 'Arrows' },
+  rune: { name: 'Runes' },
   flint: { name: 'Flint' },
   ember: { name: 'Ember stone' },
   cog: { name: 'Old gear' },
@@ -32,13 +33,16 @@ export const GOODS = {
   carrot: { name: 'Carrots' },
   potato: { name: 'Potatoes' },
   onion: { name: 'Onions' },
+  cotton: { name: 'Cotton' },
   tomato: { name: 'Tomatoes' },
   wheat: { name: 'Wheat' },
   pumpkin: { name: 'Pumpkins' },
   flour: { name: 'Flour' },
+  cloth: { name: 'Cloth' },
   carrotseed: { name: 'Carrot seeds' },
   potatoseed: { name: 'Potato seeds' },
   onionseed: { name: 'Onion seeds' },
+  cottonseed: { name: 'Cotton seeds' },
   tomatoseed: { name: 'Tomato seeds' },
   wheatseed: { name: 'Wheat seeds' },
   pumpkinseed: { name: 'Pumpkin seeds' },
@@ -88,11 +92,13 @@ export type Goods = Partial<Record<GoodId, number>>;
 /** What can lie on the ground. Seeds are not goods: they take no space. */
 export type LooseId = GoodId | 'seed';
 
-/** Bait and arrows stay with the player, who may want to fish or shoot anywhere. */
+/** Bait, arrows and runes stay with the player, who may want to fish or fight anywhere. */
 const BAIT: readonly GoodId[] = ['worm', 'glowcap'];
-export const staysInPack = (good: GoodId) => BAIT.includes(good) || good === 'arrow';
+/** Every shot takes one. */
+const SHOTS: readonly GoodId[] = ['arrow', 'rune'];
+export const staysInPack = (good: GoodId) => BAIT.includes(good) || SHOTS.includes(good);
 /** These weigh nothing in the backpack. */
-const LIGHT: readonly GoodId[] = [...PART_IDS, ...BAIT, 'flint', 'string', 'nails', 'arrow'];
+const LIGHT: readonly GoodId[] = [...PART_IDS, ...BAIT, 'flint', 'string', 'nails', ...SHOTS];
 export const isLight = (good: GoodId) => LIGHT.includes(good);
 
 /** What grows out of a seed. The chest has room for twice as many seeds as crops. */
@@ -100,6 +106,7 @@ export const SEEDS = {
   carrotseed: 'carrot',
   potatoseed: 'potato',
   onionseed: 'onion',
+  cottonseed: 'cotton',
   tomatoseed: 'tomato',
   wheatseed: 'wheat',
   pumpkinseed: 'pumpkin',

@@ -67,6 +67,8 @@ export class Foe {
   readonly warnings: Warning[] = [];
   /** Hit by a cold blade, so it walks slower. */
   cold = false;
+  /** Seconds that a spell of ice still slows it. */
+  chill = 0;
   /** Seconds before it does something again. */
   wait = 0.2;
   /** Seconds that it still walks away before it strikes, for who fights from afar. */

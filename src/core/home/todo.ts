@@ -251,6 +251,8 @@ export function todoOf(home: HomeSim, id: QuestId): Todo[] {
       return suitInfo('metal4').items.map((id) => line(itemInfo(id).name, player.items.hasLike(id)));
     case 'leather':
       return suitInfo('leather2').items.map((id) => line(itemInfo(id).name, player.items.hasLike(id)));
+    case 'robe':
+      return suitInfo('cloth4').items.map((id) => line(itemInfo(id).name, player.items.hasLike(id)));
     case 'jewel':
       return smithed('gold', itemInfo('minerring').forge!.needs[0]!.level);
     case 'stand': {

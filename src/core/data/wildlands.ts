@@ -1,4 +1,5 @@
 import type { Tier } from './crafting';
+import type { GoodId } from './goods';
 import type { SkillId } from './skills';
 
 export const HEARTS = { base: 5, everyLevels: 3, most: 9 } as const;
@@ -6,9 +7,59 @@ export const HEARTS = { base: 5, everyLevels: 3, most: 9 } as const;
 export const SWORD_POWER = [1, 1, 2, 2.7, 3.4, 4.8, 6.6, 8.8, 11.5] as const satisfies Record<Tier, number>;
 /** By bow tier. It hits one foe at a time from a safe distance, so it hits less hard than a sword. */
 export const BOW_POWER = [0, 1, 1.7, 2.3, 2.9, 4.1, 5.6, 7.5, 9.8] as const satisfies Record<Tier, number>;
+/** By staff tier. A spell also reaches who stands around its target. */
+export const STAFF_POWER = [0, 1, 1.5, 2.1, 2.7, 3.8, 5.2, 7, 9.1] as const satisfies Record<Tier, number>;
 export const STRIKE_REACH = 2.9;
 /** The hero's own arrows turn a little towards who they are meant for. `half` is how close they have to pass. */
 export const BOW = { reach: 11, speed: 24, half: 0.55, draw: 1.5 } as const;
+/** Spells fly slower than arrows, and not as far. */
+export const STAFF = { reach: 8.5, speed: 15, half: 0.6, cast: 1.25 } as const;
+interface Spell {
+  name: string;
+  gives: string;
+  /** Magic level that opens it. */
+  level: number;
+  /** Part of the power of the staff that its target gets. */
+  power: number;
+  /** It also hits everyone this close to the target, with `part` of that. */
+  splash?: { radius: number; part: number };
+  /** Seconds that everyone in the splash walks slower. */
+  chill?: number;
+  /** It jumps to the closest foe within reach, so many times, with `part` of its power. */
+  jumps?: { times: number; reach: number; part: number };
+}
+/** One of these is chosen before each wave, for the whole wave. */
+export const SPELLS = {
+  fire: {
+    name: 'Fire',
+    gives: 'Bursts, and burns everyone around',
+    level: 1,
+    power: 1,
+    splash: { radius: 1.9, part: 0.5 },
+  },
+  ice: {
+    name: 'Ice',
+    gives: 'Slows a whole group down',
+    level: 10,
+    power: 0.8,
+    splash: { radius: 2.8, part: 0.35 },
+    chill: 3.5,
+  },
+  lightning: {
+    name: 'Lightning',
+    gives: 'Jumps on to two others',
+    level: 20,
+    power: 1.05,
+    jumps: { times: 2, reach: 5, part: 0.7 },
+  },
+} as const satisfies Record<string, Spell>;
+export type SpellId = keyof typeof SPELLS;
+export const SPELL_IDS = Object.keys(SPELLS) as SpellId[];
+export const spellInfo = (id: SpellId): Spell => SPELLS[id];
+/** How fast someone in the cold still walks. */
+export const CHILLED = 0.45;
+/** Seconds more before a wave for whoever has spells to choose from. */
+export const CHOOSING = 1.8;
 /** Part of the arrows of a wave that the hero finds back after it. */
 export const ARROWS_BACK = 0.5;
 /** The closing ring takes `time` seconds. Between `from` and `to` a strike is perfect. */
@@ -17,13 +68,21 @@ export const PERFECT_POWER = 3;
 
 /** The three ways to fight, for the hero and for foes. */
 export type Fighting = 'melee' | 'ranged' | 'magic';
+interface WeaponInfo {
+  by: Fighting;
+  skill: SkillId;
+  /** Every shot takes one of these. */
+  uses?: GoodId;
+}
 /** What the hero can have in hand on a trip, and the skill that it trains. */
 export const WEAPONS = {
   sword: { by: 'melee', skill: 'swords' },
-  bow: { by: 'ranged', skill: 'archery' },
-} as const satisfies Record<string, { by: Fighting; skill: SkillId }>;
+  bow: { by: 'ranged', skill: 'archery', uses: 'arrow' },
+  staff: { by: 'magic', skill: 'magic', uses: 'rune' },
+} as const satisfies Record<string, WeaponInfo>;
 export type WeaponId = keyof typeof WEAPONS;
 export const WEAPON_IDS = Object.keys(WEAPONS) as WeaponId[];
+export const weaponInfo = (id: WeaponId): WeaponInfo => WEAPONS[id];
 /** What a blow at the practice dummy teaches, and up to which level. */
 export const PRACTICE = { xp: 4, upTo: 5 };
 /** What hits each of them twice as hard. */
@@ -114,7 +173,7 @@ export const SHIELDED = 0.5;
 
 /** What to do about each kind. It shows until the player beat a few of them. */
 export const FOE_TIPS: Partial<Record<RankId, string>> = {
-  warrior: 'Strike shields when the rings meet',
+  warrior: 'Spells go past shields and hit twice as hard',
   archer: 'Step off the red line. Your sword hits archers hard',
   mage: 'Leave the circle. Arrows hit mages hard',
 };

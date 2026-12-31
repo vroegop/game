@@ -138,6 +138,52 @@
   color: var(--rose);
 }
 
+/* The spell for the next wave, left of the button that strikes. */
+.spells {
+  position: absolute;
+  right: calc(var(--side) + 114px);
+  bottom: calc(var(--bottom) + 34px);
+  display: flex;
+  gap: 8px;
+  animation: pop 0.35s var(--bounce);
+}
+.spells p {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 9px);
+  display: grid;
+  gap: 2px;
+  padding: 7px 13px 8px;
+  border-radius: 16px;
+  background: var(--glass);
+  text-align: right;
+  white-space: nowrap;
+}
+.spells b {
+  font: 400 18px/1 var(--font-display);
+}
+.spells small {
+  font-size: 13px;
+}
+.spells .btn {
+  width: 62px;
+  height: 62px;
+  padding: 0;
+  border-radius: 50%;
+}
+.spells .btn[aria-checked='true'] {
+  outline: 5px solid var(--gold);
+}
+.spells img {
+  width: 46px;
+  height: 46px;
+}
+.spells.leaving {
+  opacity: 0;
+  transition: opacity 0.2s;
+  pointer-events: none;
+}
+
 /* Strike when the outer ring meets the inner one. */
 .aim i {
   position: absolute;

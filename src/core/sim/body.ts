@@ -40,6 +40,8 @@ export const MOVES = {
   /** Of the hero with a bow: `draw` ends when the arrow flies. */
   draw: { clip: 'bowDraw', from: 0.1, to: 0.95, impact: 0.5 },
   loose: { clip: 'bowRelease', from: 0, to: 0.5, impact: 0.1 },
+  /** And with a staff. */
+  spell: { clip: 'magicShoot', from: 0, to: 0.93, impact: 0.42 },
   /** Of archers, and of who holds up a shield. */
   shoot: { clip: 'shoot', from: 0, to: 1.07, impact: 0.12 },
   block: { clip: 'blockHit', from: 0, to: 0.6, impact: 0.1 },

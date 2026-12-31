@@ -5,7 +5,8 @@ import { isTyping } from '../../app/scale';
 import { overlay, THREATS } from '../../app/overlay';
 import { useGame } from '../../app/store';
 import { toolPicture } from '../../app/names';
-import { FOE_TIPS, TIPS_UNTIL, type WeaponId } from '../../core/data';
+import { FOE_TIPS, spellInfo, TIPS_UNTIL, weaponInfo, type SpellId, type WeaponId } from '../../core/data';
+import type { PictureId } from '../../assets/pictures';
 import type { Gear } from '../../core/rules/items';
 import type { WildSim } from '../../core/wild/wild';
 import { useGestures } from '../../platform/useGestures';
@@ -51,6 +52,7 @@ function Trip({ trip }: { trip: WildSim }) {
         <div className="bar" />
       </div>
       {fighting && <Arms trip={trip} />}
+      {fighting && <Spells trip={trip} />}
       <Strike trip={trip} />
       <Hurt />
       {fighting && <Coach trip={trip} />}
@@ -94,18 +96,13 @@ function Strike({ trip }: { trip: WildSim }) {
     <span ref={overlay.ref('strike')} className="strike">
       <Button cue={null} tabIndex={-1} aria-label="Strike" onPointerDown={() => trip.strike()}>
         <Picture id={weaponPicture(weapon, gear)} />
-        {weapon === 'bow' && <Quiver trip={trip} />}
+        <Quiver trip={trip} weapon={weapon} />
       </Button>
     </span>
   );
 }
-const weaponPicture = (weapon: WeaponId, { sword, axe, bow }: Gear) =>
-  weapon === 'bow'
-    ? toolPicture('bow', bow)
-    : sword > 1
-      ? toolPicture('sword', sword)
-      : toolPicture('axe', axe);
-const WEAPON_NAMES: Record<WeaponId, string> = { sword: 'sword', bow: 'bow' };
+const weaponPicture = (weapon: WeaponId, gear: Gear) =>
+  weapon === 'sword' && gear.sword < 2 ? toolPicture('axe', gear.axe) : toolPicture(weapon, gear[weapon]);
 
 /** Every other weapon, above the thumb that strikes. */
 function Arms({ trip }: { trip: WildSim }) {
@@ -119,20 +116,60 @@ function Arms({ trip }: { trip: WildSim }) {
           look="sand"
           cue={null}
           tabIndex={-1}
-          aria-label={`Take your ${WEAPON_NAMES[id]}`}
+          aria-label={`Take your ${id}`}
           onPointerDown={() => trip.swap(id)}
         >
           <Picture id={weaponPicture(id, gear)} />
-          {id === 'bow' && <Quiver trip={trip} />}
+          <Quiver trip={trip} weapon={id} />
         </Button>
       ))}
     </div>
   );
 }
-/** Arrows that are left. */
-function Quiver({ trip }: { trip: WildSim }) {
-  const n = useLive(() => trip.quiver);
+/** Arrows or runes that are left. */
+function Quiver({ trip, weapon }: { trip: WildSim; weapon: WeaponId }) {
+  const n = useLive(() => trip.shotsLeft(weapon));
+  if (!weaponInfo(weapon).uses) return null;
   return <span className={n ? 'quiver' : 'quiver quiver--empty'}>{n}</span>;
+}
+
+const SPELL_PICTURES = {
+  fire: 'spellFire',
+  ice: 'spellIce',
+  lightning: 'spellLightning',
+} as const satisfies Record<SpellId, PictureId>;
+/** What the staff casts in the next wave. It stays in reach of the thumb until the first spell of the wave. */
+function Spells({ trip }: { trip: WildSim }) {
+  const canChoose = useLive(() => trip.canChoose);
+  const { spells, spell } = useLive(() => ({ spells: trip.spells, spell: trip.spell }));
+  const { shown, leaving } = useLinger(canChoose || null, 200);
+  if (!shown) return null;
+  return (
+    <div
+      className={leaving ? 'spells leaving' : 'spells'}
+      role="radiogroup"
+      aria-label="Spell for the next wave"
+    >
+      <p>
+        <b>{spellInfo(spell).name}</b>
+        <small>{spellInfo(spell).gives}</small>
+      </p>
+      {spells.map((id) => (
+        <Button
+          key={id}
+          look="cream"
+          cue={null}
+          tabIndex={-1}
+          role="radio"
+          aria-checked={id === spell}
+          aria-label={spellInfo(id).name}
+          onPointerDown={() => trip.chooseSpell(id)}
+        >
+          <Picture id={SPELL_PICTURES[id]} />
+        </Button>
+      ))}
+    </div>
+  );
 }
 
 /** A red edge for a moment. */

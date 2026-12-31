@@ -102,7 +102,7 @@ export class HeroView implements View {
     const tier =
       holding === 'rod'
         ? player.rod
-        : holding && (isGear(holding) || holding === 'bow')
+        : holding && (isGear(holding) || holding === 'bow' || holding === 'staff')
           ? player.gear[holding]
           : 1;
     const key = holding ? `${holding}${tier}` : '';

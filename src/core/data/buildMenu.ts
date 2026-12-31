@@ -27,7 +27,10 @@ export const PAGES = {
   },
   kitchen: { name: 'Kitchen', ids: ['barrel', 'dinner', 'keg', 'fishbarrel', 'logs', 'cauldron'] },
   lights: { name: 'Lights', ids: ['light', 'candles', 'lamp', 'lavalamp', 'beacon'] },
-  work: { name: 'Work', ids: ['crates', 'grindstone', 'workbench', 'wheelbarrow', 'armorstand', 'dummy'] },
+  work: {
+    name: 'Work',
+    ids: ['crates', 'grindstone', 'workbench', 'wheelbarrow', 'loom', 'armorstand', 'dummy'],
+  },
   decor: {
     name: 'Decor',
     ids: ['plant', 'banner', 'trophy', 'idol', 'cluster', 'bonsai', 'treasure', 'plush'],

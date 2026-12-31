@@ -117,6 +117,33 @@ const PLANTS: Record<CropId, (g: Group, ripe: boolean, models: Models) => void> 
       if (ripe) block(g, bush, { color: crops.onion, at: [x, 0.34, z], size: [0.13, 0.12, 0.13] });
       tuft(g, x, z, ripe ? 0.58 : 0.4, 0.055, ripe ? crops.reed : crops.young, ripe ? 0.4 : 0.27);
     }),
+  cotton: (g, ripe) =>
+    each(
+      9,
+      (x, z, rng) => {
+        block(g, stick, { color: palette.stick, at: [x, 0.22, z], size: [0.03, ripe ? 0.5 : 0.24, 0.03] });
+        block(g, bush, {
+          color: ripe ? crops.dark : crops.young,
+          at: [x, ripe ? 0.5 : 0.42, z],
+          size: ripe ? [0.23, 0.2, 0.23] : [0.15, 0.14, 0.15],
+          turn: [0, rng.next() * 3, 0],
+        });
+        if (!ripe) return;
+        for (const [a, y, size] of [
+          [0.5, 0.56, 0.125],
+          [2.7, 0.64, 0.115],
+          [4.4, 0.52, 0.11],
+          [1.4, 0.78, 0.13],
+        ] as const)
+          block(g, lump, {
+            color: crops.cotton,
+            at: [x + Math.cos(a) * 0.17, y, z + Math.sin(a) * 0.17],
+            size: [size, size, size],
+            fade: 0.05,
+          });
+      },
+      [-0.5, 0.5],
+    ),
   tomato: (g, ripe) =>
     each(
       4,
@@ -316,6 +343,35 @@ const GOODS: Record<CropId | 'flour', (g: Group, models: Models) => void> = {
     add(g, models.make('potato', 0.5), [0.27, 0.16, -0.12], [Math.PI / 2, 0.3, -0.5]);
   },
   onion: (g, models) => add(g, models.make('onion', 0.72), [0, 0, 0]),
+  cotton(g) {
+    for (const [x, z, size, lean] of [
+      [-0.2, 0.05, 1, 0.2],
+      [0.27, -0.08, 0.8, -0.35],
+    ] as const) {
+      const one = new Group();
+      block(one, stick, { color: crops.husk, at: [0, 0, 0], size: [0.035, 0.24, 0.035] });
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * TURN + 0.5;
+        block(one, sprig, {
+          color: crops.husk,
+          at: [0, 0.2, 0],
+          size: [0.13, 0.36, 0.1],
+          turn: [Math.cos(a) * 0.85, 0, Math.sin(a) * 0.85],
+        });
+        block(one, round, {
+          color: crops.cotton,
+          at: [Math.cos(a + 0.8) * 0.13, 0.42, Math.sin(a + 0.8) * 0.13],
+          size: [0.18, 0.17, 0.18],
+          fade: 0.08,
+        });
+      }
+      block(one, round, { color: crops.cotton, at: [0, 0.54, 0], size: [0.17, 0.16, 0.17], fade: 0.08 });
+      one.scale.setScalar(size);
+      one.rotation.z = lean;
+      one.position.set(x, 0, z);
+      g.add(one);
+    }
+  },
   tomato(g, models) {
     add(g, models.make('tomato', 0.66), [-0.16, 0, 0.04]);
     add(g, models.make('tomato', 0.52), [0.27, 0, -0.1], [0.12, 1, -0.16]);

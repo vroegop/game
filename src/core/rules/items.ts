@@ -68,6 +68,9 @@ class ToolTiers implements Gear {
   get bow(): Tier {
     return this.items.tierOf('bow');
   }
+  get staff(): Tier {
+    return this.items.tierOf('staff');
+  }
 }
 
 /** What the player wears and works with, and every other item they have. */
@@ -124,7 +127,7 @@ export class Items {
     const { suit } = this;
     return 1 + this.sum(POWER_OF[by]) + (suit && MAKES[suit.make].by === by ? SET_POWER : 0);
   }
-  /** What to multiply the speed of shooting with. Metal is stiff. */
+  /** What to multiply the speed of shooting and casting with. Metal is stiff. */
   get draw(): number {
     return 1 - METAL_SLOWS * this.wornIds.filter((id) => itemInfo(id).make === 'metal').length;
   }
@@ -145,7 +148,7 @@ export class Items {
     const { slot } = itemInfo(id);
     return [this.worn[slot], ...this.bag, ...this.chest].filter((copy) => copy?.id === id).length;
   }
-  /** Whether there is one like this or a better one, worn or not. Leather and metal are not alike. */
+  /** Whether there is one like this or a better one, worn or not. Leather, cloth and metal are not alike. */
   hasLike(id: ItemId): boolean {
     const { slot, make, tier } = itemInfo(id);
     return [this.worn[slot], ...this.bag, ...this.chest].some((copy) => {

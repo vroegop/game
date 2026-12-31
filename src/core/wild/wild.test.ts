@@ -11,6 +11,7 @@ import {
   type Fighting,
   type Rank,
   type RankId,
+  type SpellId,
   type Tier,
 } from '../data';
 import { Emitter } from '../events';
@@ -29,20 +30,26 @@ interface Plan {
   skill?: Skill;
   sword?: Tier;
   combat?: number;
-  /** Without one the player only has a sword. `both` takes what hits the target hardest. */
+  /** Without these the player only has a sword. `both` and `all` take what hits the target hardest. */
   bow?: Tier;
-  uses?: 'sword' | 'bow' | 'both';
+  staff?: Tier;
+  uses?: 'sword' | 'bow' | 'staff' | 'both' | 'all';
+  spell?: SpellId;
   prey?: CaptainId;
   /** Goes home at the crossroads after this wave. */
   until?: number;
   change?: (state: GameState) => void;
 }
 
-function trip(seed: number, { sword = 0, combat = 0, prey = 'grumm', bow = 0, change }: Plan = {}) {
+function trip(
+  seed: number,
+  { sword = 0, combat = 0, prey = 'grumm', bow = 0, staff = 0, change }: Plan = {},
+) {
   const state = newGame();
-  state.player.items = wearing({ axe: 1, pick: 1, sword, bow });
+  state.player.items = wearing({ axe: 1, pick: 1, sword, bow, staff });
   state.player.stock.pack.arrow = bow ? 500 : 0;
-  Object.assign(state.player.xp, { combat, swords: combat, archery: combat });
+  state.player.stock.pack.rune = staff ? 500 : 0;
+  Object.assign(state.player.xp, { combat, swords: combat, archery: combat, magic: combat });
   state.player.hunts.prey = prey;
   change?.(state);
   const events = new Emitter<GameEvents>();
@@ -91,7 +98,10 @@ function play(seed: number, plan: Plan = {}) {
     const blows = wild.foes.flatMap((f) => f.warnings).filter((w) => w.filled > 0.25);
     const danger = blows.some((blow) => covers(blow, hero.position, 0.3));
     const foe = nearest(wild);
-    if (plan.uses === 'bow') wild.swap('bow');
+    if (plan.uses === 'bow' || plan.uses === 'staff') wild.swap(plan.uses);
+    wild.chooseSpell(plan.spell ?? 'fire');
+    if (plan.uses === 'all' && foe && !hero.busy)
+      wild.swap(foe.style === 'magic' ? 'bow' : foe.style === 'ranged' ? 'sword' : 'staff');
     if (plan.uses === 'both' && foe && !hero.busy) {
       const away = distance(hero.position, foe.body.position);
       wild.swap(away < 3.2 && foe.style !== 'magic' ? 'sword' : 'bow');
@@ -396,41 +406,42 @@ describe('skeletons', () => {
   });
 });
 
-describe('the bow', () => {
-  /** One foe on the field, this many paces ahead. */
-  const facing = (kind: RankId, away: number, more: number[] = []) => {
-    const world = trip(1, { sword: 4, bow: 4 });
-    const { trip: wild, game } = world;
-    wild.wave = 1;
-    const foes = [away, ...more].map((d) => {
-      const at = { x: wild.hero.position.x, z: wild.hero.position.z + d };
-      const foe = new Foe({ kind, gem: false, at, size: 1, speed: 0, health: 99 });
-      foe.ready = true;
-      foe.wait = 99;
-      wild.foes.push(foe);
-      return foe;
-    });
-    wild.foesLeft = 99;
-    wild.hero.heading = 0;
-    const run = (seconds: number) => {
-      for (let t = 0; t < seconds; t += DT) game.step(DT);
-    };
-    const shoot = (perfect: boolean) => {
-      for (let t = 0; t < 3 && wild.perfect !== perfect; t += DT) game.step(DT);
-      wild.strike();
-      run(1.2);
-    };
-    wild.swap('bow');
-    run(DT);
-    return { ...world, wild, foes, run, shoot, first: foes[0]! };
+/** One foe on the field, this many paces ahead, and more behind it. */
+function facing(kind: RankId, away: number, more: number[] = [], plan: Plan = {}) {
+  const world = trip(1, { sword: 4, bow: 4, staff: 4, ...plan });
+  const { trip: wild, game } = world;
+  wild.wave = 1;
+  const foes = [away, ...more].map((d) => {
+    const at = { x: wild.hero.position.x, z: wild.hero.position.z + d };
+    const foe = new Foe({ kind, gem: false, at, size: 1, speed: 0, health: 99 });
+    foe.ready = true;
+    foe.wait = 99;
+    wild.foes.push(foe);
+    return foe;
+  });
+  wild.foesLeft = 99;
+  wild.hero.heading = 0;
+  const run = (seconds: number) => {
+    for (let t = 0; t < seconds; t += DT) game.step(DT);
   };
+  const shoot = (perfect: boolean) => {
+    for (let t = 0; t < 3 && wild.perfect !== perfect; t += DT) game.step(DT);
+    wild.strike();
+    run(1.2);
+  };
+  wild.swap(plan.uses === 'staff' ? 'staff' : 'bow');
+  run(DT);
+  return { ...world, wild, foes, run, shoot, first: foes[0]! };
+}
+
+describe('the bow', () => {
   it('hits from far away, uses an arrow, and trains archery', () => {
     const { wild, first, shoot, game } = facing('minion', 9);
     first.health = 1;
     expect(wild.target).toBe(first);
     shoot(false);
     expect(first.dead).toBe(true);
-    expect(wild.quiver).toBe(499);
+    expect(wild.shotsLeft()).toBe(499);
     expect([game.player.xp.archery, game.player.xp.swords, game.player.xp.combat]).toEqual([10, 0, 10]);
   });
   it('hits mages twice as hard, and archers as usual', () => {
@@ -459,12 +470,12 @@ describe('the bow', () => {
   it('gives half of the arrows back after a wave', () => {
     const { wild, first, shoot, run } = facing('minion', 5);
     for (let i = 0; i < 4; i++) shoot(false);
-    expect(wild.quiver).toBe(496);
+    expect(wild.shotsLeft()).toBe(496);
     wild.foesLeft = 1;
     first.health = 0.1;
     shoot(false);
     run(1);
-    expect(wild.quiver).toBe(497);
+    expect(wild.shotsLeft()).toBe(497);
   });
   it('is slower in metal', () => {
     const seconds = (suit: Tier) => {
@@ -480,5 +491,74 @@ describe('the bow', () => {
       );
     for (const uses of ['bow', 'both'] as const)
       for (const { trip: wild } of reached(uses)) expect(wild.wave).toBeGreaterThanOrEqual(8);
+  });
+});
+
+describe('the staff', () => {
+  const casting = (spell: SpellId, kind: RankId, more: number[] = []) => {
+    const world = facing(kind, 5, more, { uses: 'staff', combat: 20000 });
+    expect(world.wild.chooseSpell(spell)).toBe(true);
+    return world;
+  };
+  const LOST = ({ health }: Foe) => 99 - health;
+  it('uses a rune, trains magic, and hits who has a shield twice as hard', () => {
+    const { wild, foes, first, shoot, game } = casting('fire', 'warrior');
+    const { magic } = game.player.xp;
+    shoot(false);
+    expect(wild.shotsLeft()).toBe(499);
+    expect(LOST(first)).toBeCloseTo(game.player.powerOf('staff') * WEAK_POWER);
+    first.health = 0.1;
+    shoot(false);
+    expect(foes[0]!.dead).toBe(true);
+    expect(game.player.xp.magic).toBeGreaterThan(magic);
+  });
+  it('burns who stands around with fire, and nobody further away', () => {
+    const { foes, shoot } = casting('fire', 'archer', [6.2, 9]);
+    shoot(false);
+    expect(foes.map((foe) => LOST(foe) / LOST(foes[0]!))).toEqual([1, expect.closeTo(0.5), 0]);
+  });
+  it('slows a group down with ice, for a while', () => {
+    const { foes, shoot, run } = casting('ice', 'archer', [7]);
+    shoot(false);
+    expect(foes.every(({ chill }) => chill > 0)).toBe(true);
+    run(4);
+    expect(foes.some(({ chill }) => chill > 0)).toBe(false);
+  });
+  it('lets lightning jump to two others, and less hard every time', () => {
+    const { foes, shoot } = casting('lightning', 'archer', [8, 11, 14]);
+    shoot(false);
+    const [first, second, third, last] = foes.map(LOST) as [number, number, number, number];
+    expect(first).toBeGreaterThan(second);
+    expect(second).toBeGreaterThan(third);
+    expect(third).toBeGreaterThan(0);
+    expect(last).toBe(0);
+  });
+  it('keeps its spell from the first cast of a wave until the next wave', () => {
+    const { wild, shoot, run } = casting('ice', 'minion');
+    shoot(false);
+    expect([wild.canChoose, wild.chooseSpell('fire'), wild.spell]).toEqual([false, false, 'ice']);
+    for (const foe of wild.foes) foe.health = 0.1;
+    wild.foesLeft = 1;
+    shoot(false);
+    run(1);
+    expect(wild.chooseSpell('fire')).toBe(true);
+  });
+  it('knows only fire at first, and has nothing to choose then', () => {
+    const { wild } = facing('minion', 5, [], { uses: 'staff' });
+    expect(wild.spells).toEqual(['fire']);
+    expect([wild.canChoose, wild.chooseSpell('lightning')]).toEqual([false, false]);
+  });
+  it('gives way to the sword without runes', () => {
+    const { wild, shoot, game } = casting('fire', 'minion');
+    game.player.stock.pack.rune = 1;
+    shoot(false);
+    expect([wild.weapon, wild.swap('staff'), wild.swap('bow')]).toEqual(['sword', false, true]);
+  });
+  it('is as good a way to fight as the others', () => {
+    for (const uses of ['staff', 'all'] as const)
+      for (const seed of [1, 2]) {
+        const plan = { sword: 4, bow: 4, staff: 4, combat: 1500, uses, until: 10 } as const;
+        expect(play(seed, { ...plan, skill: 'steps aside' }).trip.wave).toBeGreaterThanOrEqual(8);
+      }
   });
 });

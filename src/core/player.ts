@@ -1,5 +1,6 @@
 import {
   BOW_POWER,
+  STAFF_POWER,
   isLight,
   PERKS,
   SWORD_POWER,
@@ -74,6 +75,8 @@ export const newPlayer = (): PlayerState => ({
   hunts: newHunts(),
 });
 
+const POWERS = { sword: SWORD_POWER, bow: BOW_POWER, staff: STAFF_POWER } as const;
+
 /** What the player has and knows. The same at home and in the Wildlands. */
 export class Player {
   readonly stock: Stock;
@@ -140,8 +143,11 @@ export class Player {
   }
   /** How hard a weapon hits. */
   powerOf(weapon: WeaponId): number {
-    const base = weapon === 'bow' ? BOW_POWER[this.gear.bow] : SWORD_POWER[this.gear.sword];
-    return base * weaponSkill(this.xp[WEAPONS[weapon].skill]) * this.items.powerOf(weapon);
+    return (
+      POWERS[weapon][this.gear[weapon]] *
+      weaponSkill(this.xp[WEAPONS[weapon].skill]) *
+      this.items.powerOf(weapon)
+    );
   }
   /** What to multiply walking with, wherever the hero walks. */
   get pace(): number {

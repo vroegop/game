@@ -77,6 +77,9 @@ new things that repeat the flag that fits. An `assortment` with `farCells` shows
   and how it is held in `render/wild/fighterView.ts`. Its button in a fight comes by itself (`trip.weapons`).
 - **A bow, or armour that is not metal:** `BOW` in `core/data/crafting.ts`, `LEATHER` and `STUDS` in `items.ts`. A suit is a make and a tier (`SuitId`),
   and colors are in `palette.bows` and `palette.leather`. What every shot uses up is made like nails (`ARROWS`, `home.makeArrows`).
+- **A spell:** `SPELLS` in `core/data/wildlands.ts` with its level, what it does when it lands in `burst` in `core/wild/wild.ts`, its shape in
+  `render/craft/spells.ts` with colors in `palette.spells`, and its picture in `assets/pictures.ts`. Runes are `RUNES` in `crafting.ts`.
+- **A staff or cloth armour:** `STAFF` in `core/data/crafting.ts`, `CLOTH` in `items.ts`, colors in `palette.staffs` and `palette.cloth`.
 - **Clothes from another character:** `wardrobes` in `tools/assets/manifest.ts`. `wardrobe.ts` there cuts any medium KayKit character into the five parts.
 - **Something for coins:** `COIN_WARES` in `core/data/surprises.ts` and `coinWares` in `core/rules/loot.ts`.
 - **A wood:** `TIMBER` and `TREE_KINDS` in `core/data/gathering.ts`, a good with the same id, a style for houses, a tree for `Seeds`, the
@@ -359,6 +362,12 @@ overshoots a little and settles fast.
 | A bow is slower and needs a clear line                   | A simulated player gets about as far with bow or sword, and is hit less with a bow in leather.                                                                                                              |
 | Metal slows shooting, leather gives arrows more force    | Both suits stay worth having. New armour is only put on by itself when it is of the same make.                                                                                                              |
 | Leather takes hides, and later studs of metal            | Randy's rule: a hide needs no other work, and seven make a suit. A needle of iron is for the studs, which make it stronger.                                                                                 |
+| Three spells on one staff, chosen before each wave       | Randy's choice. Fire hurts everybody around, ice makes foes slow and lightning jumps on. The choice comes when it is calm, so no thumb has to do it in a fight.                                             |
+| Every spell uses a rune                                  | Randy's rule, as with arrows. Runes are made of stone, so what lies around at home gets a use.                                                                                                              |
+| Cotton comes from a field, and a loom makes cloth of it  | Randy's rule. It gives farming a part in fights, and the loom has a queue like the furnace and the mill.                                                                                                    |
+| Cloth needs the needle from the first piece on           | Randy's rule. Leather needs no work, so cloth starts at iron and magic from the first wood.                                                                                                                 |
+| The brim of a hat is smaller than in KayKit              | From above it hid the hero, the staff and the foe in front (`brim` in `models.ts`).                                                                                                                         |
+| A staff is held up and out, whatever the hand does       | Otherwise the hat covers it and it goes through the cape. Only a spell follows the hand (`holdStaff`).                                                                                                      |
 | A dummy at home teaches up to level five                 | Another weapon is no punishment, and nobody can level up without fighting.                                                                                                                                  |
 | One goal for a whole isle: its Great Fire                | Randy felt the game end after the first buildings. Six steps change one big thing in the middle of the isle, and every metal and most skills have a part in it.                                             |
 | A ruin shows its reward before the work                  | Randy could not tell that landmarks give anything. The sign, message, quest and list under the map read `gives`.                                                                                            |

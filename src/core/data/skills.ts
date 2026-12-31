@@ -12,12 +12,13 @@ export const SKILLS = {
   cooking: { name: 'Cooking', gives: 'Better meals, and more a day' },
   /** What the player can carry, and which tools they can hold. */
   carrying: { name: 'Strength', gives: 'Hold better tools, carry more' },
-  /** Making things of leather, and bows with their arrows. */
-  crafting: { name: 'Crafting', gives: 'Make better bows and leather' },
+  /** Making things of leather and cloth, bows and staffs, and what they use up. */
+  crafting: { name: 'Crafting', gives: 'Make bows, staffs and clothes' },
   /** Every foe that falls trains this, whatever weapon hit it. */
   combat: { name: 'Combat', gives: 'More hearts, better boosts' },
   swords: { name: 'Swords', gives: 'Hit harder with a sword' },
   archery: { name: 'Archery', gives: 'Hit harder with a bow' },
+  magic: { name: 'Magic', gives: 'Stronger spells, and new ones' },
 } as const;
 export type SkillId = keyof typeof SKILLS;
 /** What a skill has to be before something opens. */

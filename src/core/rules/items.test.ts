@@ -30,7 +30,7 @@ describe('what can be forged', () => {
     for (const id of ITEM_IDS) {
       const { slot, tier, perk, make } = itemInfo(id);
       expect(SLOT_IDS).toContain(slot);
-      if (!perk && make !== 'leather') expect(itemOf(slot, tier)?.id).toBe(id);
+      if (!perk && (!make || make === 'metal')) expect(itemOf(slot, tier)?.id).toBe(id);
     }
   });
   it('takes 25 bars for a suit of iron, three to eight for each piece, and less for copper and bronze', () => {

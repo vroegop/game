@@ -51,7 +51,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 47;
+export const SAVE_VERSION = 48;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -208,6 +208,7 @@ const home = z.object({
       ),
       pot: z.optional(z.object({ fish: count, left: amount })),
       furnace: z.optional(workQueue),
+      loom: z.optional(workQueue),
       suit: z.optional(z.array(item)),
     }),
   ),
@@ -508,7 +509,19 @@ export const migrations: Migrations = {
     Object.assign(xp, { swords: xp.combat, archery: 0, crafting: 0 });
     return save;
   }),
+  // Until version 48 nobody could cast a spell, or weave.
+  47: forGames((save) => {
+    const { player, home } = save as unknown as SaveV47;
+    player.xp.magic = 0;
+    home.works.levels.loom = 0;
+    return save;
+  }),
 };
+
+interface SaveV47 {
+  player: { xp: Record<string, number> };
+  home: { works: { levels: Record<string, number> } };
+}
 
 interface SaveV46 {
   player: { xp: Record<string, number> };

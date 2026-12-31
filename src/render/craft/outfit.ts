@@ -25,6 +25,8 @@ const COLORS: Partial<Record<Tier, Tint>> = {
   [TIER.starmetal]: palette.starArmorTint,
 };
 const WINGED: readonly Tier[] = [TIER.steel, TIER.starmetal];
+/** Where the brim of a hat begins, from the middle of the head. */
+const HAT = 0.62;
 const PART = {
   helmet: 'helmet',
   plate: 'chest',
@@ -42,6 +44,14 @@ export function garment(slot: ArmourSlot, id?: ItemId): Garment {
       hide: palette.leather[tier as keyof typeof palette.leather],
       whole: slot === 'boots',
       tint: tier > TIER.copper ? COLORS[tier] : undefined,
+    };
+  if (make === 'cloth')
+    return {
+      id: `mage_${PART[slot]}`,
+      cloth: palette.cloth[tier as keyof typeof palette.cloth],
+      tint: tier > TIER.iron ? COLORS[tier] : undefined,
+      whole: slot === 'boots',
+      brim: slot === 'helmet' ? HAT : undefined,
     };
   const winged = WINGED.includes(tier);
   const who = tier < TIER.copper ? 'barbarian' : winged ? 'paladin' : 'knight';
@@ -111,7 +121,8 @@ export function dressed(models: Models, items: Items) {
   const helmet = shown('helmet');
   const { tier, make } = helmet ? itemInfo(helmet) : { tier: 0 as Tier, make: null };
   // Skin would show through a helmet that is closed, and a hood has a face of its own.
-  if (make !== 'leather' && !WINGED.includes(tier)) garments.push({ id: 'barbarian_face' });
+  const isClosed = make === 'leather' || (make === 'metal' && WINGED.includes(tier));
+  if (!isClosed) garments.push({ id: 'barbarian_face' });
   const { necklace: chain, ring: band } = items.worn;
   const trinkets: Trinket[] = ARMOUR_SLOTS.flatMap((slot) => studs(slot, items.worn[slot]?.id));
   if (chain) trinkets.push(necklace(palette.jewels[chain.id as JewelId]));

@@ -107,6 +107,12 @@ function Words({ step }: { step: Step }) {
       return 'Forge nails at the anvil';
     case 'arrows':
       return 'Make arrows at the anvil';
+    case 'runes':
+      return 'Make runes at the anvil';
+    case 'needle':
+      return 'Make a needle at the anvil';
+    case 'weave':
+      return step.isOpen ? 'Tap the cloth' : 'Bring your cotton to a loom';
     case 'open':
       return `${pieceInfo(step.piece).name}: ${step.lock.toLowerCase()}`;
     case 'nearWater':
