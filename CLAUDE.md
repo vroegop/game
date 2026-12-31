@@ -60,8 +60,8 @@ new things that repeat the flag that fits.
   the good itself in `render/craft/farm.ts`, then the pictures. The level opens it, and the field menu shows it by itself.
 - **A meal from the fields:** `core/data/food.ts`. Give it a `perk` instead of the most speed, which is for fish. Read a
   perk with `energy.perk()` where the work happens.
-- **A ship or an upgrade of it:** `BOATS` in `core/data/sailing.ts`, its look per level in `render/craft/ships.ts`, its hull in
-  `render/home/hullWater.ts`, then the pictures. The harbor is `HARBOR` there, its stones are in `core/home/sea.ts`.
+- **A ship or an upgrade of it:** `BOATS` in `core/data/sailing.ts`, its look per level in `render/craft/ships.ts` with sails
+  that turn (`craft/sails.ts`), its hull in `render/home/hullWater.ts`, then the pictures. The harbor is `HARBOR` there, its stones are in `core/home/sea.ts`.
 - **A landmark:** `core/data/regions.ts`, its repair and reward in `core/data/repairs.ts`, a quest with `found:` and `mend:`
   deeds, and how it looks after every step in `render/craft/ruins.ts`.
 - **A helper to find:** `core/data/helpers.ts` with a camp and what they say, a quest, and how they look in
@@ -161,7 +161,10 @@ overshoots a little and settles fast.
 | Chests belong to their island, boats bring goods over    | Room on board means nothing if every chest opens the same storage. What the player can use is the backpack, the chests on this island and the boat on this shore.                   |
 | Going on board empties the backpack into the hold        | A voyage needs no menu for it. After it, one button empties the boat into the chest.                                                                                                |
 | Every ship starts just above the best of the last one    | Randy's rule: a bit faster and larger, with one more upgrade. A test in `sailing.test.ts` guards it.                                                                                |
-| No boat sails within 40 degrees of the wind              | Randy's rule. Steering into it sails as close as it can on the side of the thumb, so nobody has to know how to tack. Close to the shore the crew rows, so everybody can land.       |
+| No boat sails within 40 degrees of the wind              | Randy's rule. A bow that points too close to it is pushed aside, so the way there goes from side to side. Close to the shore the crew rows, so everybody can land.                  |
+| The thumb sets a rudder and a sail, as in Valheim        | Randy's wish. Both stay as they are, so a long voyage needs no thumb. The camera does not turn with the boat, so marks on the water show where the rudder leads.                    |
+| Boats are slower than walking at first                   | Randy felt that they raced over the water. Upgrades and wind make the difference, and only a brig is faster than the hero.                                                          |
+| The hold opens like a chest, in two sides                | Valheim, Minecraft and Stardew Valley all do it this way: a tap brings a kind to the other side, one button brings everything. It needs no chest on the island.                     |
 | The wind follows from the day, and turns only at sea     | Nothing is saved, and every 30 seconds a voyage changes a little. The lines in the air start upwind and are one draw call (`craft/wind.ts`).                                        |
 | The small map comes 9 paces from the coast and goes at 6 | Two distances, so it never flickers along a beach. It is drawn again only after a while, and glides in between.                                                                     |
 | Goods without room stay on the ground                    | Randy wants to clear trees with a full backpack and walk past later. They are saved, up to 120 of them, and the player hears once per visit that there is no room.                  |

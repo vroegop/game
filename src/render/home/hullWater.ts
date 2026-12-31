@@ -1,7 +1,7 @@
 import type { Vector3 } from 'three';
 import { Color, Mesh, PlaneGeometry, ShaderMaterial } from 'three';
 import type { BoatId } from '../../core/data';
-import { angleDelta } from '../../core/math';
+import { angleDelta, clamp } from '../../core/math';
 import { frame, shaderTime, smooth } from '../engine/frame';
 import { NOISE } from '../engine/land';
 import type { Stage } from '../engine/stage';
@@ -12,7 +12,7 @@ const LEVEL = -0.525;
 /** The picture reaches this far around the boat, and further behind it for the wake. */
 const SIZE = { across: 16, ahead: 8, behind: 26 } as const;
 /** At this speed the wake is as long as it gets. */
-const FULL_SPEED = 10;
+const FULL_SPEED = 7;
 /** Half the width of the hull in the water, where it ends, and where it starts to get narrow. */
 const HULLS: Record<BoatId, { half: number; stern: number; bow: number; taper: number }> = {
   raft: { half: 1.5, stern: -2.2, bow: 2.2, taper: 0 },
@@ -113,7 +113,7 @@ export class HullWater {
     hull[1] = stern;
     hull[2] = bow;
     hull[3] = taper;
-    const pace = Math.min(1, speed / FULL_SPEED);
+    const pace = clamp(speed / FULL_SPEED, 0, 1);
     uPace!.value += (pace - uPace!.value) * smooth(4);
     // How far the course turns per pace.
     const turned = angleDelta(this.last, yaw) / Math.max(0.001, frame.delta);
