@@ -175,6 +175,9 @@ export class WildSim {
   private otherSide = false;
   /** Whether the staff was used in this wave, so its spell stays as it is until the next one. */
   private hasCast = false;
+  /** Spells on this trip, and whether the weapon in hand has not hit yet. */
+  private casts = 0;
+  private isFresh = false;
   /** Arrows shot in this wave. */
   private spent = 0;
   private readonly wins: Win[] = [];
@@ -294,6 +297,7 @@ export class WildSim {
     }
     if (this.hero.busy && this.hero.action?.move !== 'hurt') this.hero.stop();
     this.weapon = to;
+    this.isFresh = true;
     this.target = null;
     this.ringTime = 0;
     this.events.emit('weaponDrawn', { weapon: to });
@@ -491,7 +495,7 @@ export class WildSim {
   private offerChoice(): void {
     const { wave } = this;
     if (!givesBoost(wave)) return;
-    this.choice = offerBoosts(this.rng, this.boosts, levelOf(this.player.xp.combat).level);
+    this.choice = offerBoosts(this.rng, this.boosts, levelOf(this.player.xp.combat).level, this.weapons);
     this.events.emit('boostsOffered', { wave });
   }
   takeBoost(id: BoostId): void {
@@ -548,7 +552,9 @@ export class WildSim {
       this.events.emit('perfectStrike', { combo: this.combo });
     }
     const fury = this.count('fury') * Math.min(this.combo, BOOST_POWER.furyMost) * BOOST_POWER.fury;
-    return this.power * (perfect ? PERFECT_POWER * (1 + fury) : 1);
+    const fresh = this.isFresh && this.count('hands') ? BOOST_POWER.hands : 1;
+    this.isFresh = false;
+    return this.power * fresh * (perfect ? PERFECT_POWER * (1 + fury) : 1);
   }
   /** Without anybody in sight no arrow is wasted. */
   private draw(target: Foe | null, perfect: boolean): void {
@@ -578,22 +584,36 @@ export class WildSim {
   private loose(target: Foe, perfect: boolean, spell: SpellId | null): void {
     this.ringTime = 0;
     const { position } = this.hero;
-    if (!this.player.stock.use(spell ? 'rune' : 'arrow')) return;
+    const surges = !!spell && this.count('surge') > 0 && ++this.casts % BOOST_POWER.surge === 0;
+    if (!surges && !this.player.stock.use(spell ? 'rune' : 'arrow')) return;
     if (!spell) this.spent += 1;
-    const heading = target.dead ? this.hero.heading : headingTo(position, target.body.position);
-    const [x, z] = [position.x + Math.sin(heading) * 0.5, position.z + Math.cos(heading) * 0.5];
-    this.shots.push({
-      x,
-      z,
-      previous: { x, z },
-      heading,
-      left: this.reach + 3,
-      power: this.powerNow(perfect) * (spell ? spellInfo(spell).power : 1),
-      perfect,
-      target,
-      struck: [],
-      spell,
-    });
+    const power =
+      this.powerNow(perfect) * (spell ? spellInfo(spell).power : 1) * (surges ? BOOST_POWER.surgePower : 1);
+    const send = (at: Foe) => {
+      const heading = at.dead ? this.hero.heading : headingTo(position, at.body.position);
+      const [x, z] = [position.x + Math.sin(heading) * 0.5, position.z + Math.cos(heading) * 0.5];
+      const left = this.reach + 3;
+      this.shots.push({
+        x,
+        z,
+        previous: { x, z },
+        heading,
+        left,
+        power,
+        perfect,
+        target: at,
+        struck: [],
+        spell,
+      });
+    };
+    send(target);
+    if (!spell && this.count('twin')) {
+      const far = (foe: Foe) => distance(foe.body.position, position);
+      const [other] = this.foes
+        .filter((foe) => foe !== target && foe.inReach && far(foe) < this.reach)
+        .sort((a, b) => far(a) - far(b));
+      if (other) send(other);
+    }
     this.events.emit('shot', { perfect, spell });
     if (perfect && this.count('wave')) this.shockwave();
     if (this.shotsLeft()) return;
@@ -667,8 +687,9 @@ export class WildSim {
     // A perfect strike goes through everyone within reach.
     for (const foe of [...this.foes]) {
       if (!foe.inReach) continue;
-      const swept = perfect && distance(foe.body.position, position) < this.reach + 0.3;
-      if (foe === target || swept) this.hit(foe, power, perfect, 'sword');
+      const isClose = distance(foe.body.position, position) < this.reach + 0.3;
+      if (foe === target || (perfect && isClose)) this.hit(foe, power, perfect, 'sword');
+      else if (isClose && this.count('sweep')) this.hit(foe, power * BOOST_POWER.sweep, false, 'sword');
     }
     if (perfect && this.count('wave')) this.shockwave();
   }
@@ -686,7 +707,10 @@ export class WildSim {
     const push = foe.isBoss ? 1.5 : perfect ? 9 : blocked ? 2.5 : 5;
     this.pushBack(foe, by === 'melee' ? push : push * 0.6);
     this.events.emit('struck', { foe, damage, perfect, weak, blocked });
-    if (foe.health <= 0) return this.kill(foe, weapon);
+    if (foe.health <= 0) {
+      if (weak) this.player.reach('feared');
+      return this.kill(foe, weapon);
+    }
     if (foe.captain?.vanishes(foe, this.field)) return;
     // Only a perfect strike stops a warrior in the middle of a blow, and nothing stops the captain.
     if (foe.isBoss && (!perfect || foe.striking)) return;

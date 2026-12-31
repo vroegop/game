@@ -13,6 +13,7 @@ import {
   type FoeKind,
   type Rank,
   type RankId,
+  type WeaponId,
 } from '../data';
 import type { Rng } from '../rng';
 
@@ -77,10 +78,16 @@ export const windupAt = (seconds: number, n: number) =>
   seconds * Math.max(TOUGHER.fastest, 1 - n * TOUGHER.haste);
 export const bossGems = (n: number) => 3 + stageOf(n);
 
-/** Three to choose from. Some open with the combat level. */
-export function offerBoosts(rng: Rng, taken: readonly BoostId[], level: number): BoostId[] {
+/** Three to choose from. Some open with the combat level, and some only suit one weapon. */
+export function offerBoosts(
+  rng: Rng,
+  taken: readonly BoostId[],
+  level: number,
+  weapons: readonly WeaponId[],
+): BoostId[] {
   const open = BOOST_IDS.filter((id) => {
-    const { once, level: needed = 1 } = boostInfo(id);
+    const { once, level: needed = 1, with: suits } = boostInfo(id);
+    if (suits && (suits === 'two' ? weapons.length < 2 : !weapons.includes(suits))) return false;
     return level >= needed && !(once && taken.includes(id));
   });
   return rng.shuffle(open).slice(0, 3);

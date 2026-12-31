@@ -25,6 +25,10 @@ export const BOOST_PICTURES: Record<BoostId, PictureId> = {
   fury: 'sword5',
   thief: 'trophy',
   frost: 'sword6',
+  sweep: 'sword4',
+  twin: 'arrow',
+  surge: 'rune',
+  hands: 'bow4',
 };
 const CATCHES = {
   sea: ['Fishing at sea', 'raft'],

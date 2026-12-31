@@ -80,6 +80,8 @@ new things that repeat the flag that fits. An `assortment` with `farCells` shows
 - **A spell:** `SPELLS` in `core/data/wildlands.ts` with its level, what it does when it lands in `burst` in `core/wild/wild.ts`, its shape in
   `render/craft/spells.ts` with colors in `palette.spells`, and its picture in `assets/pictures.ts`. Runes are `RUNES` in `crafting.ts`.
 - **A staff or cloth armour:** `STAFF` in `core/data/crafting.ts`, `CLOTH` in `items.ts`, colors in `palette.staffs` and `palette.cloth`.
+- **A boost of a trip:** `BOOSTS` in `core/data/wildlands.ts`, with `with` when it suits one weapon, its numbers in `BOOST_POWER`, what it does in
+  `core/wild/wild.ts` and its picture in `app/unlocks.ts`.
 - **Clothes from another character:** `wardrobes` in `tools/assets/manifest.ts`. `wardrobe.ts` there cuts any medium KayKit character into the five parts.
 - **Something for coins:** `COIN_WARES` in `core/data/surprises.ts` and `coinWares` in `core/rules/loot.ts`.
 - **A wood:** `TIMBER` and `TREE_KINDS` in `core/data/gathering.ts`, a good with the same id, a style for houses, a tree for `Seeds`, the
@@ -138,7 +140,7 @@ new things that repeat the flag that fits. An `assortment` with `farCells` shows
 - **Furniture from the trader:** a piece with `plan: true`. It can be built once the player has the plan.
 - **A kind of skeleton:** `FOES`, `MIX` and `FOE_TIPS` in `core/data/wildlands.ts`, how it strikes in `core/wild/ranks.ts`, its look in `LOOKS` in
   `render/wild/foesView.ts`. Its `style` says what hits it twice as hard (`WEAK_TO`). Every blow, arrow and spell shows its red first.
-- **A captain:** `core/data/captains.ts` for its numbers, words, part and piece, how it fights in `core/wild/captain.ts`,
+- **A captain:** `core/data/captains.ts` for its `style` (which says what it fears), numbers, words, part and piece, how it fights in `core/wild/captain.ts`,
   its look in `render/wild/foesView.ts`, and its trophy (`wonFrom`) in `building.ts` and `render/craft/rare.ts`.
 - **Something better than an older piece:** `betterThan` in `building.ts`. It is placed over the old one, and `worksAs`
   and `pieces.nearest` treat it as that piece.
@@ -368,6 +370,9 @@ overshoots a little and settles fast.
 | Cloth needs the needle from the first piece on           | Randy's rule. Leather needs no work, so cloth starts at iron and magic from the first wood.                                                                                                                 |
 | The brim of a hat is smaller than in KayKit              | From above it hid the hero, the staff and the foe in front (`brim` in `models.ts`).                                                                                                                         |
 | A staff is held up and out, whatever the hand does       | Otherwise the hat covers it and it goes through the cape. Only a spell follows the hand (`holdStaff`).                                                                                                      |
+| Every captain fears another weapon                       | Randy's circle counts for them too. They have half as much health more, so that the right weapon helps but does not end it in a moment.                                                                     |
+| The board at the gate says what everybody fears          | It also counts runes and arrows, so nobody finds out in the forest that something is missing.                                                                                                               |
+| Some boosts only come with a bow or a staff              | One rewards changing weapons, which is what the three kinds of skeletons ask for.                                                                                                                           |
 | A dummy at home teaches up to level five                 | Another weapon is no punishment, and nobody can level up without fighting.                                                                                                                                  |
 | One goal for a whole isle: its Great Fire                | Randy felt the game end after the first buildings. Six steps change one big thing in the middle of the isle, and every metal and most skills have a part in it.                                             |
 | A ruin shows its reward before the work                  | Randy could not tell that landmarks give anything. The sign, message, quest and list under the map read `gives`.                                                                                            |

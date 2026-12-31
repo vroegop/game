@@ -1,6 +1,6 @@
 import type { PartId } from './goods';
 import type { PieceId } from './building';
-import type { BoostId } from './wildlands';
+import type { BoostId, Fighting } from './wildlands';
 
 /** Beaten on three levels: at the first captain wave of a trip, at the second, and at the third or later. */
 export type Rank = 1 | 2 | 3;
@@ -11,6 +11,8 @@ export const BEST_RANK = 3;
 interface Captain {
   name: string;
   title: string;
+  /** How it fights, which says what hits it twice as hard (`WEAK_TO`). */
+  style: Fighting;
   /** What to know before a fight, for the hunt board. */
   fights: string;
   /** What to do, when it climbs out of the ground. */
@@ -35,10 +37,11 @@ export const CAPTAINS = {
   grumm: {
     name: 'Grumm',
     title: 'the Hammer',
+    style: 'melee',
     fights: 'Slow, and it hits a wide circle',
     tip: 'Leave the red, then hit back while the hammer is down',
     later: 'Its hammer shakes the ground around you',
-    hp: 26,
+    hp: 36,
     speed: 1.8,
     windup: 1.4,
     rest: 1.8,
@@ -50,10 +53,11 @@ export const CAPTAINS = {
   skitter: {
     name: 'Skitter',
     title: 'the Leaper',
+    style: 'ranged',
     fights: 'Fast, and it jumps on top of you',
     tip: 'Step aside. After a leap it is dizzy for a moment',
     later: 'It leaps twice in a row',
-    hp: 19,
+    hp: 28,
     speed: 3.3,
     windup: 1,
     rest: 0.9,
@@ -65,10 +69,11 @@ export const CAPTAINS = {
   whisper: {
     name: 'Whisper',
     title: 'the Caller',
+    style: 'magic',
     fights: 'It keeps away and calls others',
     tip: 'Run to it. When it falls, those it called fall too',
     later: 'It throws three spirits in a row',
-    hp: 17,
+    hp: 25,
     speed: 2.3,
     windup: 1.15,
     rest: 1.7,

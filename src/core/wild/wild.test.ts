@@ -7,6 +7,8 @@ import {
   SHIELDED,
   WEAK_POWER,
   WEAK_TO,
+  weaponAgainst,
+  captainInfo,
   type CaptainId,
   type Fighting,
   type Rank,
@@ -561,4 +563,54 @@ describe('the staff', () => {
         expect(play(seed, { ...plan, skill: 'steps aside' }).trip.wave).toBeGreaterThanOrEqual(8);
       }
   });
+});
+
+describe('boosts for one way to fight', () => {
+  const lost = ({ health }: Foe) => 99 - health;
+  it('let a blow with the sword hit who stands close by, half as hard', () => {
+    const { wild, foes, shoot, run } = facing('archer', 1.4, [1.6], {});
+    wild.swap('sword');
+    wild.boosts.push('sweep');
+    run(DT);
+    shoot(false);
+    const [least, most] = foes.map(lost).sort((a, b) => a - b) as [number, number];
+    expect(least).toBeGreaterThan(0);
+    expect(most / least).toBeCloseTo(2);
+  });
+  it('send a free arrow to somebody else', () => {
+    const { wild, foes, shoot } = facing('archer', 5, [7.5], { uses: 'bow' });
+    wild.boosts.push('twin');
+    foes[1]!.body.place({ x: 2.5, z: 11 });
+    shoot(false);
+    expect(foes.map((foe) => lost(foe) > 0)).toEqual([true, true]);
+    expect(wild.shotsLeft()).toBe(499);
+  });
+  it('make every third spell stronger, and free', () => {
+    const { wild, first, shoot } = facing('archer', 5, [], { uses: 'staff', combat: 20000 });
+    wild.boosts.push('surge');
+    const blows = [1, 2, 3].map(() => {
+      const before = lost(first);
+      shoot(false);
+      return lost(first) - before;
+    });
+    expect(blows[2]).toBeCloseTo(blows[0]! * 2);
+    expect(wild.shotsLeft()).toBe(498);
+  });
+  it('reward whoever changes weapons, once each time', () => {
+    const { wild, first, shoot, run } = facing('archer', 5, [], { uses: 'staff', combat: 20000 });
+    wild.boosts.push('hands');
+    wild.swap('bow');
+    run(DT);
+    const blows = [1, 2].map(() => {
+      const before = lost(first);
+      shoot(false);
+      return lost(first) - before;
+    });
+    expect(blows[0]).toBeCloseTo(blows[1]! * 2);
+  });
+});
+it('makes each captain weak to another weapon', () => {
+  const against = CAPTAIN_IDS.map((id) => weaponAgainst(captainInfo(id).style));
+  expect(new Set(against).size).toBe(3);
+  for (const id of CAPTAIN_IDS) expect(meet(id, 1).boss.style).toBe(captainInfo(id).style);
 });

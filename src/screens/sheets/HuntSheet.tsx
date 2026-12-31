@@ -1,4 +1,4 @@
-import { captainName } from '../../app/names';
+import { captainName, itemPicture } from '../../app/names';
 import { useLive } from '../../app/live';
 import { useGame } from '../../app/store';
 import {
@@ -12,12 +12,17 @@ import {
   pieceInfo,
   type CaptainId,
   type PartId,
+  weaponAgainst,
+  weaponInfo,
+  type Fighting,
+  type WeaponId,
 } from '../../core/data';
 import { captainAt } from '../../core/rules/waves';
 import { Button } from '../../ui/Button';
 import { Icon } from '../../ui/Icon';
 import { Medals } from '../../ui/Medals';
 import { Picture } from '../../ui/Picture';
+import type { PictureId } from '../../assets/pictures';
 import { Sheet } from '../../ui/Sheet';
 import type { SheetProps } from './SheetLayer';
 
@@ -40,6 +45,7 @@ export function HuntSheet({ leaving, onClose }: SheetProps) {
         ))}
       </div>
       <Advice />
+      <Fears />
       {parts.length > 0 && (
         <>
           <h3 className="rest__title">Take along, for this trip only</h3>
@@ -90,14 +96,14 @@ const waveOf = (id: CaptainId, prey: CaptainId): number =>
 function Advice() {
   const { hunts } = useGame((s) => s.game.player);
   const prey = useLive(() => hunts.prey);
-  const { fights, tip, drops } = captainInfo(prey);
+  const { fights, tip, drops, style } = captainInfo(prey);
   const builds = pieceInfo(PARTS[drops].builds);
   const rank = hunts.rankOf(prey);
   return (
     <div className="hunt__advice">
       <p>
         <b>{rank ? captainName(prey) : 'Someone you never met'}</b>
-        {fights}.{rank > 0 && ` ${tip}.`}
+        {fights}.{rank > 0 && ` ${tip}.`} It fears {FEARED[weaponAgainst(style)]}.
       </p>
       <p>
         <Picture id={drops} />
@@ -106,6 +112,40 @@ function Advice() {
         </span>
       </p>
     </div>
+  );
+}
+
+const FEARED: Record<WeaponId, string> = { sword: 'your sword', bow: 'arrows', staff: 'spells' };
+const SKELETONS: readonly { style: Fighting; name: string; picture: PictureId }[] = [
+  { style: 'melee', name: 'Shields', picture: 'boneShield' },
+  { style: 'ranged', name: 'Archers', picture: 'boneBow' },
+  { style: 'magic', name: 'Mages', picture: 'boneStaff' },
+];
+/** What hits each kind of skeleton twice as hard, and whether the player can use it. */
+function Fears() {
+  const { items, stock } = useGame((s) => s.game.player);
+  return (
+    <>
+      <h3 className="rest__title">What skeletons fear</h3>
+      <ul className="fears">
+        {SKELETONS.map(({ style, name, picture }) => {
+          const weapon = weaponAgainst(style);
+          const { uses } = weaponInfo(weapon);
+          const own = items.worn[weapon]?.id;
+          const left = uses ? stock.count(uses) : 1;
+          const without = weapon !== 'sword' && !own ? `No ${weapon} yet` : '';
+          return (
+            <li key={style} className={without || !left ? 'fears__short' : ''}>
+              <Picture id={picture} />
+              <Icon name="arrow" />
+              <Picture id={own ? itemPicture(own) : `${weapon}2`} />
+              <b>{name}</b>
+              <small>{without || (uses ? `${left} ${GOODS[uses].name.toLowerCase()}` : FEARED.sword)}</small>
+            </li>
+          );
+        })}
+      </ul>
+    </>
   );
 }
 

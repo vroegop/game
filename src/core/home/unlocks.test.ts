@@ -21,6 +21,8 @@ import {
   UNLOCKS,
   unlocksOf,
   WEAPONS,
+  WEAPON_IDS,
+  type WeaponId,
   type PieceId,
   type SkillId,
   type Tier,
@@ -156,13 +158,16 @@ describe('what skills open', () => {
     expect(player.stock.count('stone')).toBe(20);
   });
   it('offers new boosts to better fighters', () => {
-    const seen = (level: number) => {
+    const seen = (level: number, weapons: readonly WeaponId[] = WEAPON_IDS) => {
       const rng = new Rng(4);
-      return new Set(Array.from({ length: 80 }, () => offerBoosts(rng, [], level)).flat());
+      return new Set(Array.from({ length: 80 }, () => offerBoosts(rng, [], level, weapons)).flat());
     };
     expect(seen(1)).not.toContain('guard');
     expect(seen(4)).toContain('guard');
     expect(seen(16).size).toBe(BOOST_IDS.length);
+    // Nobody gets twin arrows without a bow.
+    for (const id of ['twin', 'surge', 'hands'] as const) expect(seen(16, ['sword'])).not.toContain(id);
+    expect(seen(16, ['sword', 'bow'])).toContain('hands');
   });
 });
 

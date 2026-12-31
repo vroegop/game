@@ -1034,6 +1034,38 @@ h3.load {
   bottom: 0;
   margin-top: 16px;
 }
+.fears {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+}
+.fears li {
+  display: grid;
+  grid-template-columns: 1fr 14px 1fr;
+  align-items: center;
+  justify-items: center;
+  padding: 6px 4px 9px;
+  border-radius: 18px;
+  background: var(--card);
+}
+.fears img {
+  width: 46px;
+  height: 46px;
+}
+.fears b,
+.fears small {
+  grid-column: 1 / -1;
+}
+.fears b {
+  font: 400 17px/1.2 var(--font-display);
+}
+.fears small {
+  font-size: 13px;
+  color: var(--muted);
+}
+.fears__short img:last-of-type {
+  filter: grayscale(1) opacity(0.5);
+}
 .charms {
   display: grid;
   gap: 7px;
