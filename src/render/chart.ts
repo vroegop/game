@@ -15,6 +15,7 @@ import {
   VILLAGE_ROADS,
   VILLAGE_THINGS,
 } from '../core/home/villageLayout';
+import type { Frame } from '../core/input/mapHand';
 import { clamp, type Vec2 } from '../core/math';
 import { Rng } from '../core/rng';
 import { inRoom } from '../core/rules/grid';
@@ -35,8 +36,10 @@ export interface ChartView extends Vec2 {
 const LEAST = 62;
 /** Paces of fog around what was explored. */
 const BORDER = 16;
-/** The map around the player, when they look closer. */
+/** The map around the player, when they look closer. A small map gets twice as close. */
 const CLOSE = 72;
+/** The closest that fingers can zoom. */
+export const CLOSEST = 40;
 
 /** The map of everything that was explored. It grows with the world that the player knows. */
 export function wholeView({ seen }: Explorer): ChartView {
@@ -59,7 +62,18 @@ export function wholeView({ seen }: Explorer): ChartView {
     half: Math.max(LEAST, half),
   };
 }
-export const closeView = ({ x, z }: Vec2): ChartView => ({ x, z, half: CLOSE });
+export const closeView = ({ x, z }: Vec2, whole: ChartView): ChartView => ({
+  x,
+  z,
+  half: Math.min(CLOSE, whole.half / 2),
+});
+/** The same view along the sides of the map, which is turned, and back. */
+export const toFrame = ({ x, z, half }: ChartView): Frame => ({ x: (x - z) * COS, y: (x + z) * COS, half });
+export const fromFrame = ({ x, y, half }: Frame): ChartView => ({
+  x: (x + y) * COS,
+  z: (y - x) * COS,
+  half,
+});
 
 /** Where to write the name of every region that was visited: in the middle of what the player saw of it. */
 export function regionLabels({ seen, regions }: Explorer): [RegionId, Vec2][] {
@@ -385,33 +399,41 @@ function drawBuildings(ctx: CanvasRenderingContext2D, home: HomeSim): void {
   }
 }
 
-/** Dots along each side of the picture of the fog, however much of the world it covers. */
+/** Dots along each side of the picture that says where the fog is, however much of the world it covers. */
 const FOG_SIZE = 420;
-const PUFFS = 1500;
-/** Size of a puff, in dots. */
-const PUFF = [7, 18] as const;
+/** The clouds repeat after so many dots. A dot covers more of the world on a map that shows more. */
+const TILE = 640;
+const PUFFS = 2600;
+/** Size of a puff, in dots of its tile. */
+const PUFF = [10, 26] as const;
+/** Dots of the clouds from the middle of a map to its side. */
+const SIDE = 230;
+/** Clouds of the next size fade in over this last part of the way there, so they never jump. */
+const FADE = 0.25;
 /** How far the border of the fog curls, in squares of the map. */
 const CURL = 0.6;
 const ease = (k: number) => k * k * (3 - 2 * k);
-interface Fog {
-  picture: HTMLCanvasElement;
-  image: ImageData;
-}
-let fog: Fog | null = null;
-/** Puffs of cloud, light on top. They stay the same, only how much of them is left changes. */
-function clouds(): Fog {
-  if (fog) return fog;
-  const picture = newCanvas(FOG_SIZE);
-  const ctx = picture.getContext('2d')!;
+
+let tile: HTMLCanvasElement | null = null;
+/** Puffs of cloud, light on top, on a square that fits to itself on every side. */
+function clouds(): HTMLCanvasElement {
+  if (tile) return tile;
+  tile = newCanvas(TILE);
+  const ctx = tile.getContext('2d')!;
   const [light, middle, dark] = palette.chart.fog;
   ctx.fillStyle = middle;
-  ctx.fillRect(0, 0, FOG_SIZE, FOG_SIZE);
+  ctx.fillRect(0, 0, TILE, TILE);
   const rng = new Rng(12);
-  const puffs = Array.from({ length: PUFFS }, () => ({
-    x: rng.range(0, FOG_SIZE),
-    y: rng.range(0, FOG_SIZE),
-    r: rng.range(...PUFF),
-  }));
+  const puffs = [];
+  for (let i = 0; i < PUFFS; i++) {
+    const [x, y, r] = [rng.range(0, TILE), rng.range(0, TILE), rng.range(...PUFF)];
+    // Whatever sticks out on one side comes in on the other.
+    for (const dx of [-TILE, 0, TILE])
+      for (const dy of [-TILE, 0, TILE]) {
+        const [px, py] = [x + dx, y + dy];
+        if (Math.min(px, py) > -r && Math.max(px, py) < TILE + r) puffs.push({ x: px, y: py, r });
+      }
+  }
   // Up on the map is where x and y are small. Lower puffs lie over the higher ones.
   puffs.sort((p, q) => p.x + p.y - q.x - q.y);
   for (const { x, y, r } of puffs) {
@@ -425,8 +447,30 @@ function clouds(): Fog {
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();
   }
-  return (fog = { picture, image: ctx.getImageData(0, 0, FOG_SIZE, FOG_SIZE) });
+  return tile;
 }
+/** The clouds hang still over the world, so they stay where they are when the map moves. */
+function drawClouds(ctx: CanvasRenderingContext2D, view: ChartView): void {
+  const pattern = ctx.createPattern(clouds(), 'repeat')!;
+  const size = Math.log2(view.half / SIDE);
+  const step = Math.floor(size);
+  const next = clamp((size - step - 1 + FADE) / FADE, 0, 1);
+  const { left, top, size: across } = fogArea(view);
+  ctx.fillStyle = pattern;
+  for (const [power, alpha] of [
+    [step, 1],
+    [step + 1, ease(next)],
+  ] as const) {
+    if (!alpha) continue;
+    const dot = 2 ** power;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.scale(dot, dot);
+    ctx.fillRect(left / dot, top / dot, across / dot, across / dot);
+    ctx.restore();
+  }
+}
+
 /**
  * Where every dot of the fog looks for clear squares: a bit beside its own place, so the border curls
  * like a cloud. It depends on the part of the world that the map shows.
@@ -451,6 +495,7 @@ function fogArea({ x, z, half }: ChartView) {
   return { left: x - reach, top: z - reach, size: reach * 2 };
 }
 
+let clearing: { picture: HTMLCanvasElement; image: ImageData } | null = null;
 /** Fog over everything the player did not see yet. `clear` says for every square how clear it is, 0 to 1. */
 export function drawFog(
   canvas: HTMLCanvasElement,
@@ -460,7 +505,8 @@ export function drawFog(
 ): void {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
-  const { picture, image } = clouds();
+  clearing ??= { picture: newCanvas(FOG_SIZE), image: new ImageData(FOG_SIZE, FOG_SIZE) };
+  const { picture, image } = clearing;
   const cell = (i: number, j: number) =>
     i < 0 || j < 0 || i >= CHART_CELLS || j >= CHART_CELLS ? 0 : clear[j * CHART_CELLS + i]!;
   for (let n = 0; n < FOG_SIZE * FOG_SIZE; n++) {
@@ -472,15 +518,16 @@ export function drawFog(
     const top = cell(i, j) * (1 - a) + cell(i + 1, j) * a;
     const bottom = cell(i, j + 1) * (1 - a) + cell(i + 1, j + 1) * a;
     const b = ease(v - j);
-    image.data[n * 4 + 3] = 255 * (1 - ease(clamp((top * (1 - b) + bottom * b - 0.3) / 0.45, 0, 1)));
+    image.data[n * 4 + 3] = 255 * ease(clamp((top * (1 - b) + bottom * b - 0.3) / 0.45, 0, 1));
   }
   picture.getContext('2d')!.putImageData(image, 0, 0);
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.clearRect(0, 0, canvas.width, canvas.width);
   inPaces(ctx, view);
+  drawClouds(ctx, view);
   ctx.imageSmoothingQuality = 'high';
   const { left, top, size } = fogArea(view);
+  ctx.globalCompositeOperation = 'destination-out';
   ctx.drawImage(picture, left, top, size, size);
+  ctx.globalCompositeOperation = 'source-over';
 }
 
 /** Fog for a small map: soft squares instead of clouds, which is quick enough to draw at sea. */
