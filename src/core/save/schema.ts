@@ -46,7 +46,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 30;
+export const SAVE_VERSION = 31;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -199,6 +199,7 @@ const home = z.object({
     regions: z.array(z.enum(REGION_IDS as [RegionId, ...RegionId[]])),
   }),
   autoWork: z.boolean(),
+  knownPieces: z.nullable(z.array(z.enum(PIECE_IDS))),
   needsCamps: z.optional(z.boolean()),
   repairs: z.partialRecord(
     z.enum(LANDMARK_IDS as [LandmarkId, ...LandmarkId[]]),
@@ -366,6 +367,11 @@ export const migrations: Migrations = {
   29: forGames((save) => {
     const { xp } = (save as unknown as SaveV29).player;
     for (const [skill, n] of Object.entries(xp)) xp[skill] = slowerLevels(n);
+    return save;
+  }),
+  // Until version 31 the build menu did not mark what is new.
+  30: forGames((save) => {
+    Object.assign(save.home, { knownPieces: null });
     return save;
   }),
 };

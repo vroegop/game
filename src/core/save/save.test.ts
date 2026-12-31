@@ -310,6 +310,7 @@ describe('game save', () => {
     const now = structuredClone(old);
     // Bronze came between copper and iron since.
     Object.assign(now.player.gear, { axe: 4, armor: 4 });
+    now.home.knownPieces = null;
     // Levels take more XP since, so the same level is a higher number.
     now.player.xp.mining = 1479;
     expect(fromVersion(16, structuredClone(old))).toEqual(now);
@@ -398,6 +399,24 @@ describe('game save', () => {
     game.home.fields.beds[0]!.soil.left = 7;
     expect(game.save().home.pieces.at(-1)!.soil).toEqual({ ...soil, left: 7 });
     expect(soil.left).toBe(12.5);
+  });
+
+  it('has no news in the build menu for a home of version 30, also for what opened before', () => {
+    const { player, home, settings } = defaultSave();
+    const xp = { ...player.xp, building: 2500 };
+    const old = {
+      settings,
+      player: { ...player, xp, quests: { counts: {}, done: ['sleep'], pinned: 'smelt' } },
+      home: { ...home, knownPieces: undefined },
+    };
+    const now = fromVersion(30, old);
+    expect(now.home.knownPieces).toBeNull();
+    const game = new Game(now, new Rng(1));
+    expect(game.save().home.knownPieces).toBeNull();
+    game.home.openBuilder();
+    expect(game.home.lockOn('sofa')).toBe('');
+    expect(game.home.builder.menu.isNew('sofa')).toBe(false);
+    expect(game.save().home.knownPieces).toContain('sofa');
   });
 
   it('shows farming once to whoever was past it in version 28', () => {

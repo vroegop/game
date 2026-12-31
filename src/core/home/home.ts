@@ -176,6 +176,8 @@ export interface HomeState extends PlantsState {
   surprises: SurprisesState;
   /** Whether the hero starts on trees and rocks by themselves. */
   autoWork: boolean;
+  /** What opened in the build menu and was looked at there. Null in a home from before that was noted. */
+  knownPieces: PieceId[] | null;
   /** From before campfires: what stands far from one gets what it needs, once. */
   needsCamps?: boolean | undefined;
 }
@@ -203,6 +205,7 @@ export const newHome = (): HomeState => ({
   folk: newFolk(),
   surprises: newSurprises(),
   autoWork: true,
+  knownPieces: [],
 });
 
 /** Something large that takes its material bit by bit. */
@@ -455,7 +458,7 @@ export class HomeSim {
     this.boat = new Boat(this, state.boat);
     this.left = state.hero;
     this.autoWork = state.autoWork;
-    this.builder = new Builder(this);
+    this.builder = new Builder(this, state.knownPieces);
     this.guide = new Guide(this);
     this.night = new Night(this);
     this.fishing = new Fishing(this, state.fish);
@@ -504,6 +507,7 @@ export class HomeSim {
       folk: this.folk.save(),
       surprises: this.surprises.save(),
       autoWork: this.autoWork,
+      knownPieces: this.builder.menu.save(),
     };
   }
 
