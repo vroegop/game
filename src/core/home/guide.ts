@@ -79,6 +79,8 @@ export type Landmark =
   | { type: 'wreck' | 'trader' | 'treasure' | 'greatfire' | 'board'; at: Vec2 }
   /** The house that something belongs in. */
   | { type: 'home'; at: Vec2 }
+  /** A wild crop, for its seeds. */
+  | { type: 'wild'; crop: CropId; at: Vec2 }
   /** Where something can be built. */
   | { type: 'camp'; at: Vec2 };
 
@@ -107,6 +109,10 @@ export type Step =
   | { do: 'forge' }
   /** Choose this in the menu of the field. */
   | { do: 'sow'; crop: CropId }
+  /** Choose to plant the crop itself, for more seeds. */
+  | { do: 'replant'; crop: CropId }
+  /** Look for a wild one. */
+  | { do: 'wild'; crop: CropId }
   | { do: 'farm' }
   /** The watering can is empty. */
   | { do: 'fill' }
@@ -133,6 +139,7 @@ export function placeOf(landmark: Landmark): Vec2 {
     case 'gate':
       return landmark.gate;
     case 'plan':
+    case 'wild':
     case 'water':
     case 'fire':
     case 'person':
@@ -387,6 +394,11 @@ export class Guide {
         return this.toForge(FORGE.hoe.tiers[TIER.copper].cost);
       case 'field':
         return this.toBuild('field');
+      case 'wild': {
+        const at = this.home.wild.nearest('carrot');
+        this.step = { do: 'wild', crop: 'carrot' };
+        return at && { type: 'wild', crop: 'carrot', at };
+      }
       case 'carrots':
       case 'farmer':
       case 'perfect':
@@ -582,11 +594,25 @@ export class Guide {
     if (!player.gear.hoe) return this.toForge(FORGE.hoe.tiers[TIER.copper].cost);
     const goal = fields.goal(crop);
     if (!goal) return this.toBuild('field');
+    const wanted = crop ?? fields.crop;
+    if (goal.do === 'seeds' && fields.knows(wanted)) return this.toSeeds(wanted, goal.bed);
     if (crop && !fields.knows(crop)) this.step = { do: 'learn', crop };
-    else if (goal.do === 'sow' && crop && fields.crop !== crop) this.step = { do: 'sow', crop };
-    else this.step = { do: goal.do === 'sow' ? 'farm' : goal.do };
+    else if (goal.do === 'sow' && (fields.crop !== wanted || fields.forSeeds))
+      this.step = { do: 'sow', crop: wanted };
+    else this.step = { do: goal.do === 'sow' || goal.do === 'seeds' ? 'farm' : goal.do };
     if (goal.do === 'fill') return { type: 'water', at: fields.waterPlace };
     return { type: 'piece', piece: goal.bed };
+  }
+  /** Out of seeds: plant a crop for them, or look for a wild one. */
+  private toSeeds(crop: CropId, bed: Piece): Landmark | null {
+    const { player, wild } = this.home;
+    if (player.stock.count(crop)) {
+      this.step = { do: 'replant', crop };
+      return { type: 'piece', piece: bed };
+    }
+    const at = wild.nearest(crop);
+    this.step = { do: 'wild', crop };
+    return at && { type: 'wild', crop, at };
   }
   private toMill(flour: number): Landmark | null {
     const { repairs, player, works, menu } = this.home;

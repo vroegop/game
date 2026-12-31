@@ -1,13 +1,26 @@
-import { bedsAt, CAN_HOLDS, CROP_IDS, cropInfo, FIELD, FORAGE, HOE_BEDS, type CropId } from '../data';
+import {
+  bedsAt,
+  CAN_HOLDS,
+  CROP_IDS,
+  cropInfo,
+  FIELD,
+  FORAGE,
+  HOE_BEDS,
+  seedOf,
+  type CropId,
+  type GoodId,
+} from '../data';
 import { distance, type Vec2 } from '../math';
 import {
   choreOf,
+  givenBy,
   grow,
   harvest,
   isRipe,
   newSoil,
   perfectShare,
   sow,
+  sownFor,
   water,
   type Chore,
   type Soil,
@@ -24,6 +37,8 @@ export interface FieldsState {
   crop: CropId;
   /** Beds that the watering can is still enough for. */
   can: number;
+  /** Crops go in the earth instead of seeds, and give more seeds. */
+  forSeeds: boolean;
 }
 /** What the player grew of one kind. */
 export interface CropRecord {
@@ -31,7 +46,7 @@ export interface CropRecord {
   perfect: number;
 }
 export type CropBook = Partial<Record<CropId, CropRecord>>;
-export const newFields = (): FieldsState => ({ crop: 'carrot', can: 0 });
+export const newFields = (): FieldsState => ({ crop: 'carrot', can: 0, forSeeds: false });
 
 const MOVES: Record<Chore, { move: MoveId; speed: number }> = {
   till: { move: 'mine', speed: 1.9 },
@@ -50,6 +65,7 @@ export class Fields {
   version = 0;
   crop: CropId;
   can: number;
+  forSeeds: boolean;
   /** The player asked for work here with a tap or the button. */
   asked = false;
   /** Null when the hero does not work the land. */
@@ -66,14 +82,15 @@ export class Fields {
   private listed = -1;
   private readonly home: HomeSim;
 
-  constructor(home: HomeSim, { crop, can }: FieldsState) {
+  constructor(home: HomeSim, { crop, can, forSeeds }: FieldsState) {
     this.home = home;
     this.crop = crop;
     this.can = can;
+    this.forSeeds = forSeeds;
     for (const piece of home.pieces.list) if (piece.id === 'field') piece.soil ??= newSoil();
   }
   save(): FieldsState {
-    return { crop: this.crop, can: this.can };
+    return { crop: this.crop, can: this.can, forSeeds: this.forSeeds };
   }
 
   get beds(): readonly Bed[] {
@@ -95,6 +112,10 @@ export class Fields {
   }
   knows(crop: CropId): boolean {
     return cropInfo(crop).level <= this.level;
+  }
+  /** What goes in the earth now: seeds, or the crop itself. */
+  get sows(): GoodId {
+    return sownFor(this.crop, this.forSeeds);
   }
   /** Everything the player can sow, and the next one that they cannot. */
   get choices(): CropId[] {
@@ -151,8 +172,9 @@ export class Fields {
   private choreAt(bed: Bed): Chore | null {
     const chore = choreOf(bed.soil);
     if (chore === 'water' && !this.can) return null;
-    const { crop } = bed.soil;
-    return chore === 'harvest' && crop && this.home.player.stock.isFull(crop) ? null : chore;
+    const { stock } = this.home.player;
+    if (chore === 'sow' && !stock.count(this.sows)) return null;
+    return isRipe(bed.soil) && stock.isFull(givenBy(bed.soil)) ? null : chore;
   }
   /** The next bed with something to do: this one first, and then the closest. */
   private get next(): Bed | null {
@@ -222,8 +244,11 @@ export class Fields {
     const { position } = home.hero;
     this.told = true;
     const around = this.beds.filter((bed) => distance(bed, position) < FIELD.next);
-    const full = around.find(({ soil }) => isRipe(soil) && home.player.stock.isFull(soil.crop));
-    if (full?.soil.crop) home.refuse(full.soil.crop);
+    const { stock } = home.player;
+    const full = around.map(({ soil }) => soil).find((soil) => isRipe(soil) && stock.isFull(givenBy(soil)));
+    if (full && isRipe(full)) home.refuse(givenBy(full));
+    else if (around.some(({ soil }) => choreOf(soil) === 'sow') && !stock.count(this.sows))
+      home.hint('no-seeds');
     else if (!this.can && around.some(({ soil }) => choreOf(soil) === 'water')) home.hint('empty-can');
   }
   private start(bed: Bed): void {
@@ -265,7 +290,8 @@ export class Fields {
           home.lay('worm', bed, 1);
         return this.gain(FIELD.xp.till);
       case 'sow':
-        sow(soil, crop);
+        player.stock.use(this.sows);
+        sow(soil, crop, this.forSeeds);
         this.fresh.push(bed);
         home.events.emit('sown', { bed, crop });
         return this.gain(FIELD.xp.sow);
@@ -283,12 +309,13 @@ export class Fields {
     const { player, events } = home;
     const { soil } = bed;
     if (!isRipe(soil)) return;
-    const { crop, perfect } = soil;
+    const { crop, perfect, seeds } = soil;
+    const what = givenBy(soil);
     const n = harvest(soil);
     this.version += 1;
-    player.noteCrop(crop, n, perfect);
-    events.emit('harvested', { bed, crop, n, perfect });
-    home.scatter(crop, n, bed);
+    player.noteCrop(crop, seeds ? 0 : n, perfect);
+    events.emit('harvested', { bed, crop, what, n, perfect });
+    home.scatter(what, n, bed);
     this.gain(cropInfo(crop).xp * (perfect ? 2 : 1));
     player.reach('harvest');
     player.reach(`grew:${crop}`);
@@ -304,14 +331,21 @@ export class Fields {
   walkOver(): void {
     const { player } = this.home;
     const bed = player.gear.hoe ? this.under : null;
-    if (bed && isRipe(bed.soil) && !player.stock.isFull(bed.soil.crop)) this.pick(bed);
+    if (bed && isRipe(bed.soil) && !player.stock.isFull(givenBy(bed.soil))) this.pick(bed);
   }
 
-  /** Chooses what to sow. What the hero sowed a moment ago changes too, so a wrong tap costs nothing. */
-  choose(crop: CropId): boolean {
+  /** Chooses what to sow. What the hero sowed a moment ago comes out again, so a wrong tap costs nothing. */
+  choose(crop: CropId, forSeeds = this.forSeeds): boolean {
     if (!this.knows(crop)) return false;
+    const { stock } = this.home.player;
     this.crop = crop;
-    for (const { soil } of this.fresh) if (soil.crop && soil.crop !== crop && soil.left > 0) sow(soil, crop);
+    this.forSeeds = forSeeds;
+    for (const { soil } of this.fresh) {
+      if (!soil.crop || soil.left <= 0 || (soil.crop === crop && soil.seeds === forSeeds)) continue;
+      stock.refund({ [sownFor(soil.crop, soil.seeds)]: 1 });
+      if (stock.use(this.sows)) sow(soil, crop, forSeeds);
+      else Object.assign(soil, { crop: null, left: 0, seeds: false });
+    }
     this.version += 1;
     this.home.events.emit('cropChosen', { crop });
     return true;
@@ -354,18 +388,23 @@ export class Fields {
     return { id: 'field', label: 'Field', ready: true, menu, run: () => undefined };
   }
   /** For the quests: where something can be done, with a crop if it matters which. */
-  goal(crop?: CropId): { do: 'farm' | 'sow' | 'fill' | 'ripen'; bed: Bed } | null {
+  goal(crop?: CropId): { do: 'farm' | 'sow' | 'seeds' | 'fill' | 'ripen'; bed: Bed } | null {
     const { position } = this.home.hero;
     const closest = (test: (bed: Bed) => boolean) => nearest(this.beds.filter(test), position);
     const chore = (bed: Bed) => this.choreAt(bed);
+    const wanted = crop ?? this.crop;
+    const { stock } = this.home.player;
+    const canSow = stock.count(seedOf(wanted)) > 0 || (wanted === this.crop && stock.count(this.sows) > 0);
     const ripe = closest((bed) => chore(bed) === 'harvest' && (!crop || bed.soil.crop === crop));
     if (ripe) return { do: 'farm', bed: ripe };
     const thirsty = closest(({ soil }) => choreOf(soil) === 'water');
     if (thirsty) return { do: this.can ? 'farm' : 'fill', bed: thirsty };
     const grows = this.beds.some(({ soil }) => soil.crop && (!crop || soil.crop === crop) && soil.left > 0);
-    const open = closest((bed) => chore(bed) !== null);
+    const open = closest(({ soil }) => !soil.tilled || (!soil.crop && canSow));
     // What is asked for grows already, but there is room for more.
-    if (open) return { do: chore(open) === 'sow' ? 'sow' : 'farm', bed: open };
+    if (open) return { do: open.soil.tilled ? 'sow' : 'farm', bed: open };
+    const empty = closest(({ soil }) => !soil.crop);
+    if (empty && !grows) return { do: 'seeds', bed: empty };
     const bed = closest(() => true);
     return bed && { do: grows ? 'ripen' : 'farm', bed };
   }

@@ -369,7 +369,7 @@ describe('game save', () => {
     expect(now.home.pieces[0]!.furnace).toEqual({ queue: ['ore', 'tin'], left: 5, out: [] });
   });
 
-  it('lets whoever has two furnaces in version 31 keep them', () => {
+  it('lets whoever has two furnaces in version 32 keep them', () => {
     const { player, home, settings } = defaultSave();
     const furnace = { queue: [], left: 0, out: [] };
     const old = (n: number) => {
@@ -378,8 +378,8 @@ describe('game save', () => {
         .map((x) => ({ id: 'furnace', key: `c${x},1`, x, z: 1, turn: 0, furnace }));
       return { settings, player, home: { ...home, pieces, works: undefined } };
     };
-    expect(fromVersion(31, old(0)).home.works.furnaces).toBe(1);
-    const two = fromVersion(31, old(2));
+    expect(fromVersion(32, old(0)).home.works.furnaces).toBe(1);
+    const two = fromVersion(32, old(2));
     expect(two.home.works).toMatchObject({ furnaces: 2, levels: { furnace: 0, mill: 0 } });
     expect(two.player.quests.counts.secondfurnace).toBe(1);
     expect(new Game(two, new Rng(1)).home.pieces.furnaces).toHaveLength(2);
@@ -407,9 +407,16 @@ describe('game save', () => {
     };
     const now = fromVersion(27, old);
     expect([now.player.gear.hoe, now.player.xp.farming, now.player.crops]).toEqual([0, 0, {}]);
-    expect(now.home.fields).toEqual({ crop: 'carrot', can: 0 });
+    expect(now.home.fields).toEqual({ crop: 'carrot', can: 0, forSeeds: false });
 
-    const soil = { tilled: true, crop: 'onion' as const, left: 12.5, wet: true, perfect: false };
+    const soil = {
+      tilled: true,
+      crop: 'onion' as const,
+      left: 12.5,
+      wet: true,
+      seeds: false,
+      perfect: false,
+    };
     now.home.pieces.push({ id: 'field', key: 'c1,1', x: 3, z: 3, turn: 0, soil });
     const game = new Game(now, new Rng(1));
     game.home.fields.beds[0]!.soil.left = 7;

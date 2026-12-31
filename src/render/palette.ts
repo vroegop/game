@@ -193,6 +193,7 @@ export const palette = {
   },
   meals: { crust: '#c98440', crustLight: '#efb869', carrotsoup: '#ffae4d', stew: '#a5673a' },
   flour: { sack: '#f1e4c8', tie: '#b27a45' },
+  seedBag: { cloth: '#a8713f', rim: '#d8a869', inside: '#5b3a22' },
   can: { body: '#5fa8d8', rim: '#3f7fb0' },
   water: ['#8fe0ff', '#c9f4ff', '#5fb8e8'],
   scarecrow: { shirt: '#4f86b8', patch: '#e2603f', straw: '#f0cf74', hat: '#a06a37' },

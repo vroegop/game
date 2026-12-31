@@ -44,6 +44,20 @@ function weeds(g: Group): void {
     tuft(g, x, z, 0.24, 0.05, crops.weed, 0.13);
   block(g, lump, { color: stone[0], at: [0.48, 0.17, 0.42], size: [0.11, 0.07, 0.09] });
 }
+/** Loose earth with stones and leaves around it, under a wild crop. Without it nobody would see one in the grass. */
+function mound(g: Group): void {
+  block(g, new CylinderGeometry(0.72, 1, 1, 9), {
+    color: soil.tilled[0],
+    at: [0, 0.07, 0],
+    size: [1, 0.16, 0.95],
+  });
+  for (let i = 0; i < 5; i++) {
+    const a = i * 1.3 + 0.4;
+    const at = [Math.cos(a) * 0.95, 0.08, Math.sin(a) * 0.92] as const;
+    if (i % 2) block(g, lump, { color: stone[i % 3]!, at, size: [0.16, 0.12, 0.13] });
+    else tuft(g, at[0], at[2], 0.42, 0.09, crops.dark, 0.02);
+  }
+}
 function ridges(g: Group, colors: readonly [string, string]): void {
   block(g, shapes.box, { color: colors[1], at: [0, 0.09, 0], size: [1.69, 0.16, 1.69] });
   for (const z of ROWS)
@@ -184,7 +198,8 @@ function pumpkinShape(g: Group, x: number, y: number, z: number, r: number): voi
 }
 
 /** Everything that lies or stands in a bed. */
-export type FarmLook = 'weeds' | 'tilled' | 'wet' | 'seeds' | 'sprouts' | `${CropId}Young` | `${CropId}Ripe`;
+export type FarmLook =
+  'mound' | 'weeds' | 'tilled' | 'wet' | 'seeds' | 'sprouts' | `${CropId}Young` | `${CropId}Ripe`;
 export function farmLooks(): [FarmLook, readonly Part[]][] {
   const made = (fill: (g: Group) => void) => {
     const g = new Group();
@@ -192,6 +207,7 @@ export function farmLooks(): [FarmLook, readonly Part[]][] {
     return bake(g);
   };
   return [
+    ['mound', made(mound)],
     ['weeds', made(weeds)],
     ['tilled', made((g) => ridges(g, soil.tilled))],
     ['wet', made((g) => ridges(g, soil.wet))],
@@ -421,6 +437,32 @@ const GOODS: Record<CropId | 'flour', (g: Group) => void> = {
   },
 };
 export const harvestGood = (id: CropId | 'flour'): Group => made(GOODS[id]);
+
+/** A small open bag of seeds. What grows out of them looks over its edge. */
+export function cropSeeds(id: CropId): Group {
+  const { cloth, rim, inside } = palette.seedBag;
+  const all = made((g) => {
+    block(g, round, { color: cloth, at: [0, 0.24, 0], size: [0.38, 0.27, 0.34] });
+    block(g, new CylinderGeometry(1, 0.72, 1, 9), {
+      color: cloth,
+      at: [0, 0.48, 0],
+      size: [0.36, 0.2, 0.32],
+    });
+    block(g, new CylinderGeometry(1, 0.9, 1, 9), { color: rim, at: [0, 0.6, 0], size: [0.4, 0.09, 0.36] });
+    block(g, disc, { color: inside, at: [0, 0.645, 0], size: [0.32, 0.02, 0.28] });
+    for (const [x, z] of [
+      [0.46, 0.22],
+      [0.34, 0.4],
+      [-0.42, 0.32],
+    ] as const)
+      block(g, lump, { color: crops.seed, at: [x, 0.05, z], size: [0.09, 0.055, 0.06] });
+  });
+  const crop = harvestGood(id);
+  crop.scale.setScalar(0.8);
+  crop.rotation.z = id === 'carrot' ? 0.9 : 0;
+  crop.position.set(0, id === 'carrot' ? 0.62 : 0.56, 0);
+  return new Group().add(build(bake(new Group().add(all, crop))));
+}
 
 // ---------- Meals ----------
 

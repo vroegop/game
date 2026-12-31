@@ -47,7 +47,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 32;
+export const SAVE_VERSION = 33;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -179,6 +179,7 @@ const home = z.object({
           crop: z.nullable(crop),
           left: amount,
           wet: z.boolean(),
+          seeds: z.boolean(),
           perfect: z.boolean(),
         }),
       ),
@@ -192,7 +193,8 @@ const home = z.object({
   promised: z.array(helper),
   brought: goods,
   works: z.object({ levels: z.record(z.enum(STATION_IDS), count), furnaces: count, mill: workQueue }),
-  fields: z.object({ crop, can: count }),
+  fields: z.object({ crop, can: count, forSeeds: z.boolean() }),
+  wild: z.object({ plants: z.array(z.object({ crop, x: place, z: place })), first: z.array(crop) }),
   fish: z.array(count),
   map: z.object({
     seen: z.string().check(z.regex(/^[0-9a-f]*$/)),
@@ -370,14 +372,22 @@ export const migrations: Migrations = {
     for (const [skill, n] of Object.entries(xp)) xp[skill] = slowerLevels(n);
     return save;
   }),
-  // Until version 31 the build menu did not mark what is new.
+  // Until version 31 seeds were free. The first ones of every crop grow on Homestead Isle now.
   30: forGames((save) => {
+    const { home } = save as unknown as SaveV30;
+    home.fields.forSeeds = false;
+    home.wild = { plants: [], first: [] };
+    for (const { soil } of home.pieces) if (soil) soil.seeds = false;
+    return save;
+  }),
+  // Until version 32 the build menu did not mark what is new.
+  31: forGames((save) => {
     Object.assign(save.home, { knownPieces: null });
     return save;
   }),
-  // Until version 32 every furnace had the price of the first. Whoever has more of them keeps their places.
-  31: forGames((save) => {
-    keepFurnaces(save as unknown as SaveV31);
+  // Until version 33 every furnace had the price of the first. Whoever has more of them keeps their places.
+  32: forGames((save) => {
+    keepFurnaces(save as unknown as SaveV32);
     return save;
   }),
 };
@@ -391,11 +401,11 @@ function forGames(change: (save: AnyGame) => unknown): (data: unknown) => unknow
   return (data) => (hasGame(data) ? change(data) : data);
 }
 
-interface SaveV31 {
+interface SaveV32 {
   player: { quests: { counts: Record<string, number> } };
   home: { pieces: { furnace?: object }[]; works?: object };
 }
-function keepFurnaces({ player, home }: SaveV31): void {
+function keepFurnaces({ player, home }: SaveV32): void {
   const furnaces = home.pieces.filter(({ furnace }) => furnace).length;
   if (furnaces > 1) player.quests.counts.secondfurnace = 1;
   home.works = {
@@ -403,6 +413,9 @@ function keepFurnaces({ player, home }: SaveV31): void {
     furnaces: Math.max(1, furnaces),
     mill: { queue: [], left: 0, out: [] },
   };
+}
+interface SaveV30 {
+  home: { fields: { forSeeds?: boolean }; wild?: object; pieces: { soil?: { seeds?: boolean } }[] };
 }
 interface SaveV29 {
   player: { xp: Record<string, number> };

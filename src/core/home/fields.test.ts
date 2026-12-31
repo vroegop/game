@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   bedsAt,
+  seedOf,
   CAN_HOLDS,
   CROP_IDS,
   CROPS,
@@ -49,6 +50,9 @@ function start(change: (state: GameState) => void = () => undefined, soils: Part
   state.player.quests.pinned = 'carrots';
   state.home.loose = [];
   state.home.fields.can = 12;
+  state.player.stock.chest = Object.fromEntries(CROP_IDS.map((crop) => [seedOf(crop), 5]));
+  // Nothing wild grows in the way.
+  state.home.wild.first = [...CROP_IDS];
   state.home.pieces = soils.map((soil, i) => ({
     id: 'field',
     ...snap('thing', 2 * i - 9, 1, 0),

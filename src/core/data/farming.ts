@@ -1,27 +1,67 @@
 import type { Tier } from './crafting';
-import type { GoodId, Goods } from './goods';
+import type { CropSeedId, GoodId, Goods } from './goods';
+import type { IsletId, IsleId } from './sailing';
 
 interface Crop {
   /** Farming level that opens it. */
   level: number;
   /** Seconds until it is ripe without water. They pass while the game is closed too. */
   seconds: number;
-  /** How many one bed gives. */
-  gives: number;
   xp: number;
 }
 /** The id of a crop is the good that it gives. */
 export const CROPS = {
-  carrot: { level: 1, seconds: 5 * 60, gives: 2, xp: 8 },
-  potato: { level: 4, seconds: 20 * 60, gives: 2, xp: 14 },
-  onion: { level: 7, seconds: 60 * 60, gives: 2, xp: 24 },
-  tomato: { level: 10, seconds: 2 * 60 * 60, gives: 3, xp: 36 },
-  wheat: { level: 13, seconds: 4 * 60 * 60, gives: 3, xp: 50 },
-  pumpkin: { level: 20, seconds: 24 * 60 * 60, gives: 1, xp: 160 },
+  carrot: { level: 1, seconds: 5 * 60, xp: 8 },
+  potato: { level: 4, seconds: 20 * 60, xp: 14 },
+  onion: { level: 7, seconds: 60 * 60, xp: 24 },
+  tomato: { level: 10, seconds: 2 * 60 * 60, xp: 36 },
+  wheat: { level: 13, seconds: 4 * 60 * 60, xp: 50 },
+  pumpkin: { level: 20, seconds: 24 * 60 * 60, xp: 160 },
 } as const satisfies Record<string, Crop>;
 export type CropId = keyof typeof CROPS;
 export const CROP_IDS = Object.keys(CROPS) as CropId[];
 export const cropInfo = (id: CropId): Crop => CROPS[id];
+
+export const seedOf = (crop: CropId): CropSeedId => `${crop}seed`;
+/** What one bed gives. A seed grows into crops. A crop that is planted again goes to seed. */
+export const HARVEST = { crops: 2, seeds: 3 } as const;
+
+interface WildInfo {
+  crops: readonly CropId[];
+  /** How many stand there at most. */
+  plants: number;
+  /** Seeds in each of them. */
+  gives: readonly [least: number, most: number];
+  /** How many come up in a night. */
+  back: number;
+}
+/** Wild crops, for seeds. The far islands have many more than the islets close to home. */
+export const WILD: Record<IsletId | IsleId, WildInfo> = {
+  copper: { crops: ['carrot', 'potato'], plants: 2, gives: [1, 2], back: 1 },
+  gull: { crops: ['potato', 'onion'], plants: 2, gives: [1, 2], back: 1 },
+  pine: { crops: ['carrot', 'onion', 'tomato'], plants: 3, gives: [1, 2], back: 1 },
+  iron: { crops: ['onion', 'tomato'], plants: 3, gives: [2, 2], back: 1 },
+  golden: { crops: ['tomato', 'wheat', 'carrot'], plants: 9, gives: [2, 4], back: 3 },
+  frost: { crops: ['potato', 'onion', 'wheat'], plants: 9, gives: [3, 4], back: 3 },
+  blossom: { crops: ['pumpkin', 'wheat', 'tomato'], plants: 9, gives: [3, 4], back: 3 },
+};
+/**
+ * The first seeds of every crop are free. They wait on Homestead Isle from the level that opens the crop, and
+ * come back only for someone who has nothing left of it.
+ */
+export const FIRST_WILD = {
+  plants: 3,
+  gives: 2,
+  at: {
+    carrot: [8, -9],
+    potato: [-14, -52],
+    onion: [36, 30],
+    tomato: [84, 0],
+    wheat: [70, 62],
+    pumpkin: [100, 92],
+  } satisfies Record<CropId, readonly [x: number, z: number]>,
+} as const;
+export const WILD_XP = 5;
 
 export const FIELD = {
   /** Beds that a new farmer can look after, one more for every level, and never more than this. */

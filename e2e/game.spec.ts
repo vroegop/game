@@ -928,15 +928,16 @@ test('works a field with the thumb on the seeds, and harvests it after a while',
     player.gear = { axe: 2, pick: 2, hoe: 4, sword: 0, armor: 0 };
     player.xp.farming = 500;
     player.quests = {
-      counts: { hoe: 1, field: 3 },
+      counts: { hoe: 1, field: 3, wild: 3 },
       done: [...FIRST_DAY, 'smelt', 'forge', 'hoe'],
       pinned: 'field',
     };
+    Object.assign(player.stock, { hasChest: true, chest: { carrotseed: 5, potatoseed: 3 } });
     home.fields.can = 24;
     home.pieces = [-9, -7, -5].map((x) => ({
       id: 'field',
       ...snap('thing', x, 1, 0),
-      soil: { tilled: false, crop: null, left: 0, wet: false, perfect: false },
+      soil: { tilled: false, crop: null, left: 0, wet: false, seeds: false, perfect: false },
     }));
   });
   await ask(page, (g) => g.home.hero.place({ x: -7, z: 2.4 }));
