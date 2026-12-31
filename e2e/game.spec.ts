@@ -528,6 +528,7 @@ test('shows what may bite here, catches one with a perfect pull, and writes it i
   await page.getByRole('button', { name: /^Worm, you have 2/ }).tap({ force: true });
   await expect(cast).toHaveCount(0);
   await page.getByRole('button', { name: /^Cast.*Trout/ }).tap({ force: true });
+  await expect(page.getByText('Worm: 2 left')).toBeVisible();
   await page.waitForFunction(
     () => {
       const { fishing } = (window as unknown as DebugWindow).__game.home;

@@ -3,6 +3,7 @@ import { useGame } from '../../app/store';
 import { Button } from '../../ui/Button';
 import { Cost } from '../../ui/Cost';
 import { Picture } from '../../ui/Picture';
+import { BaitSign } from './BaitSign';
 import { CastMenu } from './CastMenu';
 import { StationMenu } from './StationMenu';
 
@@ -18,6 +19,7 @@ export function Dock() {
     <div className="dock">
       <StationMenu />
       {offer?.fishes && <CastMenu offer={offer} />}
+      {offer?.id === 'pull' && <BaitSign />}
       {offer && !offer.menu && !offer.fishes && (
         <Button
           key={offer.id}

@@ -14,7 +14,7 @@ import type { Fishing, FishingSpot } from '../../core/home/fishing';
 import { HOME_RIVER } from '../../core/home/island';
 import type { Vec2 } from '../../core/math';
 import { Rng } from '../../core/rng';
-import type { FishId } from '../../core/data';
+import { BAITS, type FishId } from '../../core/data';
 import { overlay } from '../../app/overlay';
 import { pops } from '../../app/pops';
 import { fishOf } from '../craft/food';
@@ -77,6 +77,10 @@ export class FishingView implements View {
       this.splash(at, 5);
       const miss = early ? 'Too early' : 'Too late';
       this.say(at, fight === 'lost' ? 'It broke free' : miss, 'plain');
+    });
+    // Above the words about the miss. After a catch the number at the button says enough.
+    stage.on('baitUsed', ({ at, bait, caught }) => {
+      if (!caught) this.say(at, `${BAITS[bait].name} eaten`, 'plain');
     });
     stage.on('fishFights', ({ at, first }) => {
       this.say(at, first ? 'A big one!' : 'Perfect!', 'gold');
