@@ -31,6 +31,9 @@ export class Near<T extends Round> {
     if (i >= 0) there!.splice(i, 1);
   }
 
+  *[Symbol.iterator](): Iterator<T> {
+    for (const there of this.cells.values()) yield* there;
+  }
   /** Everything whose edge is closer than `reach`. */
   around(p: Vec2, reach: number): T[] {
     const found: T[] = [];

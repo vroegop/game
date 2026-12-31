@@ -182,7 +182,9 @@ export class PlantsView implements View {
     // It has left the simulation, so from here this tween owns the copy.
     this.copies.delete(tree);
     stage.stop(copy.tween);
-    const end = Math.PI * 0.485;
+    // It comes to rest on the slope.
+    const rise = stage.heightAt(tree.x + away.x * 4, tree.z + away.z * 4) - stage.heightAt(tree.x, tree.z);
+    const end = Math.PI * 0.485 - Math.atan(rise / 4);
     stage.tween(
       TREE_FALL_SECONDS,
       (k) => this.tilt(tree, copy, away, end * k ** 3),
@@ -196,7 +198,7 @@ export class PlantsView implements View {
     const stump = stage.models.make('stump');
     stump.scale.set(5.2, 2.2, 5.2);
     stump.position.set(tree.x, 0, tree.z);
-    stage.root.add(stump);
+    stage.stand(stump);
     stage.after(2.6, () =>
       stage.tween(
         0.5,

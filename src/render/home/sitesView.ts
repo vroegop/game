@@ -43,6 +43,8 @@ export class SitesView implements View {
   private readonly rocks = new Map<Rock, Shown>();
   private readonly props = new Map<Prop, ShownProp>();
   private version = -1;
+  /** The ground that the rocks were put on. */
+  private ground = -1;
   private ready = { left: 0, right: 0, top: 0, bottom: 0 };
 
   constructor(stage: Stage) {
@@ -69,7 +71,10 @@ export class SitesView implements View {
     const lit = Math.max(0, (stage.glow - 0.4) / 0.6);
     this.light.value.set(palette.window.lit).multiplyScalar(Math.min(1, lit * 1.7));
     const isInside = left >= ready.left && right <= ready.right && top >= ready.top && bottom <= ready.bottom;
-    if (isInside && plants.version === this.version) return;
+    const ground = stage.relief?.version ?? 0;
+    if (isInside && plants.version === this.version && ground === this.ground) return;
+    if (ground !== this.ground) for (const [rock, shown] of this.rocks) this.release(rock, shown);
+    this.ground = ground;
     this.version = plants.version;
     if (!isInside)
       this.ready = {
@@ -122,7 +127,7 @@ export class SitesView implements View {
     if (known?.step === step) return known;
     if (known) this.release(rock, known);
     const copies = this.things.of(`${rock.kind} ${step}`);
-    const slot = copies.add(rock.x, 0, rock.z, rock.turn, sizeOf(rock));
+    const slot = copies.add(rock.x, this.footOf(rock), rock.z, rock.turn, sizeOf(rock));
     const shown: Shown = { copies, slot, step, tween: null };
     this.rocks.set(rock, shown);
     return shown;
@@ -172,12 +177,16 @@ export class SitesView implements View {
     stage.chips.burst({ x, y: 1.1, z }, palette.rock[kind], 26, { speed: 7, up: 6, size: 0.2, spread: 0.7 });
     stage.dust({ x, y: 0.3, z }, 14);
   }
+  /** On a slope it stands a little deeper, so that no side of it hangs in the air. */
+  private footOf(rock: Rock): number {
+    return this.stage.footing(rock, sizeOf(rock) * 0.8);
+  }
   /** Changes how wide and how high a rock is for a moment. */
   private move(rock: Rock, shown: Shown, seconds: number, at: (k: number) => [number, number]): void {
     const { stage } = this;
     stage.stop(shown.tween);
     shown.tween = stage.tween(seconds, (k) =>
-      shown.copies.set(shown.slot, rock.x, 0, rock.z, rock.turn, ...at(k)),
+      shown.copies.set(shown.slot, rock.x, this.footOf(rock), rock.z, rock.turn, ...at(k)),
     );
   }
 }

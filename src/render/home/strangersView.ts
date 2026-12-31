@@ -58,7 +58,7 @@ export class StrangersView implements View {
     const smoke = new Smoke();
     smoke.object.position.set(fire.x, 1.5, fire.z);
     const things = [figure.object, stones, flame.object, seat, smoke.object];
-    stage.root.add(...things);
+    stage.stand(...things);
     const darken = stage.halo({ x: fire.x, y: 0.8, z: fire.z }, palette.fire, 5.5, true);
     return { figure, flame, smoke, things, darken };
   }

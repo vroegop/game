@@ -52,13 +52,13 @@ export class HelpersView implements View {
     });
   }
   update(): void {
-    const { models, root, game } = this.stage;
+    const { models, game } = this.stage;
     game.home.helpers.forEach((helper) => {
       let shown = this.figures.get(helper);
       if (!shown) {
         shown = { figure: new Figure(models, helper.body, LOOKS_OF[helper.id]), holding: null };
         this.figures.set(helper, shown);
-        root.add(shown.figure.object);
+        this.stage.stand(shown.figure.object);
       }
       const holding = helper.hasHammer ? 'hammer' : helper.carrying;
       if (holding !== shown.holding) {

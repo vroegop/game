@@ -19,7 +19,7 @@ export class LooseView implements View {
     stage.on('tossed', ({ good, from, to, height, delay }) =>
       stage.after(Math.max(delay, 0.001), () => {
         const object = new Group().add(goods(stage.models, good));
-        stage.root.add(object);
+        stage.stand(object);
         stage.tween(
           0.32,
           (k) => {

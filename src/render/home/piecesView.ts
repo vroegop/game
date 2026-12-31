@@ -298,7 +298,8 @@ export class PiecesView implements View {
   private addRoof(room: Room, style: StyleId, seen: number | null): void {
     const mesh = roof(room.squares, style);
     this.roofs.set(room.key, { room, style, mesh, material: mesh.material, seen: seen ?? 0 });
-    this.stage.root.add(mesh);
+    const [x, z] = room.squares[0]!;
+    this.stage.standAt({ x, z }, mesh);
     if (seen !== null) return;
     this.stage.tween(0.7, (k) => (mesh.position.y = 5 * (1 - k) ** 3));
   }

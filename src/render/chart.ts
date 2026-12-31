@@ -4,6 +4,7 @@ import type { HomeSim } from '../core/home/home';
 import { HOME_ISLAND, HOME_RIVER, SETTLED, settledInland } from '../core/home/island';
 import { regionAt } from '../core/home/layout';
 import type { Coast, Island } from '../core/home/coast';
+import { naturalHeight } from '../core/home/relief';
 import { DOCK, LANDS, onDock } from '../core/home/sea';
 import type { Plant } from '../core/home/plants';
 import {
@@ -203,14 +204,24 @@ function regions(land: Coast): HTMLCanvasElement {
   ];
   const picture = newCanvas(across, down);
   const ctx = picture.getContext('2d')!;
+  const heights = new Float32Array(across * down);
   for (let j = 0; j < down; j++)
     for (let i = 0; i < across; i++) {
-      const region = regionAt(
+      const [x, z] = [
         left + ((i + 0.5) / across) * (right - left),
         top + ((j + 0.5) / down) * (bottom - top),
-      );
-      ctx.fillStyle = palette.chart.regions[region];
+      ];
+      ctx.fillStyle = palette.chart.regions[regionAt(x, z)];
       ctx.fillRect(i, j, 1, 1);
+      // Hills have a light side at the top of the map and a dark one below, as in the world.
+      const height = naturalHeight(x, z);
+      const rise = i && j ? height - heights[(j - 1) * across + i - 1]! : 0;
+      heights[j * across + i] = height;
+      if (Math.abs(rise) < 0.3) continue;
+      ctx.globalAlpha = Math.min(0.3, Math.abs(rise) * 0.1);
+      ctx.fillStyle = rise > 0 ? palette.white : INK;
+      ctx.fillRect(i, j, 1, 1);
+      ctx.globalAlpha = 1;
     }
   regionPictures.set(land, picture);
   return picture;

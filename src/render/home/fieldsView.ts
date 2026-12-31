@@ -117,10 +117,16 @@ export class FieldsView implements View {
     }
     const planned = plannedPatch(this.stage.game.home)?.patch ?? null;
     const key = [...patches, planned].map((p) => p && `${p.x},${p.z}${p.earth}${p.rise.toFixed(2)}`).join();
-    if (key === this.laid) return;
-    this.laid = key;
+    const { relief } = this.stage;
+    const laid = `${key} ${relief?.version}`;
+    if (laid === this.laid) return;
+    this.laid = laid;
     this.earth.geometry.dispose();
     this.earth.geometry = fieldShape(patches, { beside: planned });
+    // One shape can lie in several camps, and each has a height of its own.
+    const corners = this.earth.geometry.getAttribute('position');
+    for (let i = 0; i < corners.count; i++)
+      corners.setY(i, corners.getY(i) + this.stage.heightAt(corners.getX(i), corners.getZ(i)));
     this.earth.visible = patches.length > 0;
   }
 

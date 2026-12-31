@@ -6,6 +6,7 @@ import {
   Group,
   HemisphereLight,
   Matrix4,
+  type Mesh,
   type Object3D,
   type PerspectiveCamera,
   PointLight,
@@ -15,7 +16,8 @@ import {
 } from 'three';
 import type { Game } from '../../core/game';
 import type { GameEvents } from '../../core/gameEvents';
-import { clamp, lerp } from '../../core/math';
+import type { Area, Relief } from '../../core/home/relief';
+import { clamp, lerp, type Vec2 } from '../../core/math';
 import { HOURS, looks, palette, type Look, type LookId } from '../palette';
 import { calm, ease, frame, random } from './frame';
 import { Assortment } from './assortment';
@@ -46,6 +48,8 @@ interface Options {
   /** Half the width of the area with shadows. */
   shadow: number;
   fog?: readonly [near: number, far: number];
+  /** Hills. Without them all ground is flat. */
+  relief?: Relief;
 }
 
 const mixed = new Color();
@@ -76,8 +80,9 @@ export class Stage {
   readonly models: Models;
   readonly game: Game;
   readonly camera: PerspectiveCamera;
-  readonly chips = new Chips();
-  readonly sparks = new Sparks();
+  readonly relief: Relief | null;
+  readonly chips = new Chips((x, z) => this.heightAt(x, z));
+  readonly sparks = new Sparks((x, z) => this.heightAt(x, z));
   /** The one real lamp. It moves to the lamp or fire that is nearest to the hero. */
   readonly lamp = new PointLight(palette.pointLight, 0, 11, 1.5);
   /** How dark it is, 0 to 1. */
@@ -101,17 +106,18 @@ export class Stage {
   private readonly fill = new HemisphereLight();
   private readonly sunAngle = new Vector3(0, 1, 0);
   private readonly flocks: Flock[] = [];
-  private readonly assortments: { dispose(): void }[] = [];
+  private readonly assortments: { dispose(): void; settle(area: Area): void }[] = [];
   private readonly tweens = new Set<Tween>();
   private readonly offs: (() => void)[] = [];
   private shaking = 0;
   private reach: number;
 
-  constructor({ scene, camera, models, game, fov, shadow, fog }: Options) {
+  constructor({ scene, camera, models, game, fov, shadow, fog, relief }: Options) {
     this.scene = scene;
     this.camera = camera;
     this.models = models;
     this.game = game;
+    this.relief = relief ?? null;
     this.reach = shadow;
     this.fog = fog ? new Fog(palette.white, ...fog) : null;
     scene.background = this.sky;
@@ -138,9 +144,66 @@ export class Stage {
     scene.add(root);
   }
 
+  // ---------- Hills ----------
+
+  /** How high the ground is. Everything else that takes a height counts it from there. */
+  heightAt(x: number, z: number): number {
+    return this.relief?.height(x, z) ?? 0;
+  }
+  /** How far something this wide sinks into a slope, so that none of it hangs in the air. */
+  footing({ x, z }: Vec2, r: number): number {
+    return this.relief?.footing(x, z, r) ?? 0;
+  }
+  /** Puts things in the world. Their height counts from the ground beneath them, wherever they go. */
+  stand(...objects: Object3D[]): void {
+    for (const object of objects) this.follow(object, object.position);
+  }
+  /** The same for something that belongs to a place other than its own middle. */
+  standAt(at: Vec2, object: Object3D): void {
+    this.follow(object, at);
+  }
+  /** The same for something flat, which leans with the ground. */
+  lay(...objects: Object3D[]): void {
+    for (const object of objects) this.follow(object, object.position, true);
+  }
+  private follow(object: Object3D, at: Vec2, leans = false): void {
+    const { relief } = this;
+    this.root.add(object);
+    if (!relief) return;
+    const compose = object.updateMatrix.bind(object);
+    object.updateMatrix = () => {
+      compose();
+      const { elements } = object.matrix;
+      if (leans) {
+        // Every point goes up as far as the slope does there.
+        const [dx, dz] = relief.slope(at.x, at.z);
+        for (const i of [0, 4, 8]) elements[i + 1]! += elements[i]! * dx + elements[i + 2]! * dz;
+      }
+      elements[13] += relief.height(at.x, at.z);
+    };
+  }
+  /** Lays a wide flat mesh over the hills. Its geometry lies on its side, as in `craft/marks.ts`, with a corner every few paces. */
+  drape(mesh: Mesh): void {
+    const { relief } = this;
+    const { x, z } = mesh.position;
+    const key = `${x},${z},${relief?.version}`;
+    if (!relief || mesh.userData.draped === key) return;
+    mesh.userData.draped = key;
+    mesh.frustumCulled = false;
+    const corners = mesh.geometry.getAttribute('position');
+    for (let i = 0; i < corners.count; i++)
+      corners.setZ(i, relief.height(x + corners.getX(i), z - corners.getY(i)));
+    corners.needsUpdate = true;
+  }
+  /** After the ground changed in a part of the world. */
+  settle(area: Area): void {
+    this.land?.settle(area);
+    for (const things of [...this.flocks, ...this.assortments]) things.settle(area);
+  }
+
   /** Many copies of one model, for as long as this world is open. */
   flock(parts: readonly Part[], options?: FlockOptions): Flock {
-    const flock = new Flock(parts, options);
+    const flock = new Flock(parts, options, this.relief);
     this.flocks.push(flock);
     this.root.add(flock.object);
     return flock;
@@ -151,7 +214,7 @@ export class Stage {
     models: ReadonlyMap<Id, readonly Part[]>,
     options?: { cast?: boolean; farCells?: number },
   ): Assortment<Id> {
-    const assortment = new Assortment(models, options);
+    const assortment = new Assortment(models, options, this.relief);
     this.assortments.push(assortment);
     this.root.add(assortment.object);
     return assortment;
@@ -232,7 +295,8 @@ export class Stage {
       Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach });
       sun.shadow.camera.updateProjectionMatrix();
     }
-    sun.target.position.set(Math.round(x * 2) / 2, 0, Math.round(z * 2) / 2);
+    const y = Math.round(this.heightAt(x, z));
+    sun.target.position.set(Math.round(x * 2) / 2, y, Math.round(z * 2) / 2);
     sun.position.copy(sun.target.position).addScaledVector(sunAngle, 60);
     rim.target.position.copy(sun.target.position);
     rim.position.copy(sun.target.position).add(mixedOffset.set(-sunAngle.x * 40, 22, -sunAngle.z * 40 - 12));
@@ -282,16 +346,16 @@ export class Stage {
     this.chips.burst(at, palette.dust, n, { speed: 3.5, up: 1.6, size, life: 0.7, gravity: 1, spread: 0.5 });
   }
 
-  /** Where a place in the world is on the page, in CSS pixels. Null when it is behind the camera. */
+  /** Where a place in the world, `y` above the ground, is on the page, in CSS pixels. Null when it is behind the camera. */
   toScreen(x: number, y: number, z: number): { x: number; y: number } | null {
-    const v = projected.set(x, y, z).project(this.camera);
+    const v = projected.set(x, y + this.heightAt(x, z), z).project(this.camera);
     if (v.z >= 1) return null;
     return { x: ((v.x + 1) / 2) * window.innerWidth, y: ((1 - v.y) / 2) * window.innerHeight };
   }
 
   /** Whether something this large was in the last picture. Leave room for its shadow. */
   sees({ x, y, z }: Point, radius: number): boolean {
-    seen.center.set(x, y, z);
+    seen.center.set(x, y + this.heightAt(x, z), z);
     seen.radius = radius;
     return inView.intersectsSphere(seen);
   }

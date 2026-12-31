@@ -14,7 +14,7 @@ export class HousePlanView implements View {
 
   constructor(stage: Stage) {
     this.stage = stage;
-    stage.root.add(this.object);
+    stage.stand(this.object);
     stage.on('housePlanned', ({ at: { x, z } }) => {
       this.pop = 0.85;
       stage.dust({ x, y: 0.2, z }, 12, 0.22);

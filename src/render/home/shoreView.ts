@@ -29,7 +29,7 @@ export class ShoreView implements View {
     this.chest = trunk(stage.models, TRUNK_SIZE);
     this.crates = stage.flock(stage.models.parts('crate'), { room: CRATES.length });
     this.slots = CRATES.map(() => this.crates.add(0, 0, 0));
-    stage.root.add(this.hull, this.chest.body);
+    stage.stand(this.hull, this.chest.body);
 
     stage.on('crateHit', ({ at, index, breaks }) => {
       const { chips } = stage;
