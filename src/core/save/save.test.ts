@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GREAT_FIRE } from '../data';
+import { GREAT_FIRE, type QuestId } from '../data';
 import { Game } from '../game';
 import { Rng } from '../rng';
 import { Quests } from '../rules/quests';
@@ -287,7 +287,8 @@ describe('game save', () => {
     const { player, home, settings } = defaultSave();
     const old = (gear: object, pinned = 'iron') => {
       const done = ['flint', 'tree', 'pick', 'stone', 'room', 'bed', 'chest', 'sleep', 'smelt', 'forge'];
-      const quests = { counts: { forge: 1 }, done: [...done], pinned };
+      // Who knows farming gets no new quest from version 29.
+      const quests = { counts: { forge: 1 }, done: [...done, 'hoe', 'field', 'carrots'], pinned };
       const stock = { ...player.stock, chest: { iron: 7, ironbar: 4 } };
       return fromVersion(18, { settings, home, player: { ...player, stock, gear, quests } }).player;
     };
@@ -399,6 +400,18 @@ describe('game save', () => {
     expect(soil.left).toBe(12.5);
   });
 
+  it('shows farming once to whoever was past it in version 28', () => {
+    const pinnedWith = (...done: QuestId[]) => {
+      const save = defaultSave();
+      const quests = { counts: {}, done, pinned: 'armor' };
+      return fromVersion(28, { ...save, player: { ...save.player, quests } }).player.quests.pinned;
+    };
+    expect(pinnedWith('forge', 'iron')).toBe('hoe');
+    expect(pinnedWith('forge', 'iron', 'hoe')).toBe('field');
+    expect(pinnedWith('forge', 'iron', 'hoe', 'field', 'carrots')).toBe('armor');
+    expect(pinnedWith('flint')).toBe('armor');
+  });
+
   it('puts a heavy backpack of version 26 in the chest, and gives boats and harbors their place', () => {
     const { player, home, settings } = defaultSave();
     const old = (hasChest: boolean) => ({
@@ -423,11 +436,11 @@ describe('game save', () => {
     expect(fromVersion(26, old(false)).player.stock.pack).toEqual({ wood: 18, ore: 15 });
   });
 
-  it('lets everyone of version 28 keep their levels, just as far along the next one', () => {
+  it('lets everyone of version 29 keep their levels, just as far along the next one', () => {
     const { player, home, settings } = defaultSave();
     // 50 and 55 XP were the first two levels, and 4920 was level 26.
     const xp = { ...player.xp, smithing: 50, mining: 104, woodcutting: 4920, building: 77.5 };
-    const now = fromVersion(28, { settings, player: { ...player, xp }, home }).player.xp;
+    const now = fromVersion(29, { settings, player: { ...player, xp }, home }).player.xp;
     expect(levelOf(now.combat)).toEqual({ level: 1, progress: 0 });
     expect(levelOf(now.smithing)).toEqual({ level: 2, progress: 0 });
     expect(levelOf(now.building).level).toBe(2);

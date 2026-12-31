@@ -46,7 +46,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 29;
+export const SAVE_VERSION = 30;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -355,9 +355,16 @@ export const migrations: Migrations = {
     home.fields = { crop: 'carrot', can: 0 };
     return save;
   }),
-  // Until version 29 levels took about half the XP. Everyone keeps the levels they have.
+  // Until version 29 whoever was past the first tools never heard of farming. Now it is their next quest, once.
   28: forGames((save) => {
-    const { xp } = (save as unknown as SaveV28).player;
+    const { quests } = (save as unknown as SaveV28).player;
+    const next = ['hoe', 'field', 'carrots'].find((id) => !quests.done.includes(id));
+    if (next && quests.done.includes('forge')) quests.pinned = next;
+    return save;
+  }),
+  // Until version 30 levels took about half the XP. Everyone keeps the levels they have.
+  29: forGames((save) => {
+    const { xp } = (save as unknown as SaveV29).player;
     for (const [skill, n] of Object.entries(xp)) xp[skill] = slowerLevels(n);
     return save;
   }),
@@ -372,7 +379,7 @@ function forGames(change: (save: AnyGame) => unknown): (data: unknown) => unknow
   return (data) => (hasGame(data) ? change(data) : data);
 }
 
-interface SaveV28 {
+interface SaveV29 {
   player: { xp: Record<string, number> };
 }
 /** The XP for the same level, just as far along the next one. */
@@ -389,6 +396,9 @@ function slowerLevels(xp: number): number {
   return sum + Math.floor((xp / before(steps)) * now(steps));
 }
 
+interface SaveV28 {
+  player: { quests: { done: string[]; pinned: string } };
+}
 interface SaveV27 {
   player: { gear: Record<string, number>; xp: Record<string, number>; crops?: object };
   home: { fields?: object };
