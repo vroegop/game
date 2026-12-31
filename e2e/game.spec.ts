@@ -68,6 +68,9 @@ test('a new player walks with the thumb, and comes back to the same game', async
   await page.goto('/?debug');
   await loaded(page);
   await page.getByRole('button', { name: 'Play' }).tap();
+  // The story of the isle, which a tap ends.
+  await expect(page.getByText('The Great Fire went out, and everyone left.')).toBeVisible();
+  await page.getByRole('button', { name: 'Skip' }).tap();
   await expect(page.getByText('Drag to walk')).toBeVisible();
   const before = await ask(page, (g) => ({ ...g.home.hero.position }));
 
@@ -567,6 +570,20 @@ test('pinches to look from above, walks there, and comes closer again', async ({
   await expect(closer).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(closer).toHaveCount(0);
+});
+
+test('shows the isle from above on the second morning, and then the way to copper', async ({ page }) => {
+  await start(page, ({ player, home }) => {
+    player.quests = { counts: {}, done: FIRST_DAY.slice(0, -1), pinned: 'sleep', free: false };
+    home.pieces = [];
+  });
+  await ask(page, (g) => g.player.reach('sleep'));
+  const words = page.getByText('A whole isle to bring back to life.');
+  await expect(words).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('button', { name: 'Skip' })).toHaveCount(0, { timeout: 40_000 });
+  await expect(page.getByText('There is copper in these rocks')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Map', exact: true })).toBeVisible();
+  expect(await ask(page, (g) => g.home.sheetOpen)).toBe(false);
 });
 
 test('shows a new player one chapter at a time, and everything to who asks for it', async ({ page }) => {
