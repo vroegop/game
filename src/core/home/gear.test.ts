@@ -191,7 +191,7 @@ describe('coins', () => {
     // The best anvil saves one bar in five.
     for (const { worth, forge } of ITEM_IDS.map(itemInfo)) {
       if (!forge) continue;
-      const material = entries(forge.cost).reduce((sum, [good, n]) => sum + WORTH[good]! * n, 0);
+      const material = entries(forge.cost).reduce((sum, [good, n]) => sum + (WORTH[good] ?? 1) * n, 0);
       expect(worth).toBeLessThanOrEqual(Math.ceil(material * 0.8));
     }
   });
@@ -208,19 +208,20 @@ describe('what archers use', () => {
     expect(player.stock.count('wood')).toBe(1);
     expect(player.quests.quest('arrows').count).toBe(30);
   });
-  it('puts studs on leather only with a needle, and makes free leather once', () => {
+  it('puts studs on leather only with a needle, and takes hides for every piece', () => {
     const { home, player, forge, run } = start();
     expect(home.forgeProblem('leatherplate4')).not.toBe('');
     expect(home.makeNeedle()).toBe(true);
     run(4);
     expect(home.hasNeedle).toBe(true);
     expect(home.makeNeedle()).toBe(false);
+    expect(forge('leatherhelmet2')).toBe(false);
+    player.stock.chest.hide = 20;
     for (const id of suitInfo('leather4').items) expect(forge(id), id).toBe(true);
+    expect(player.stock.count('hide')).toBe(13);
     expect(player.items.suit?.id).toBe('leather4');
     expect(player.quests.quest('leather').count).toBe(5);
     expect(player.quests.quest('armor').count).toBe(0);
-    expect(forge('leatherhelmet2')).toBe(true);
-    expect(forge('leatherhelmet2')).toBe(false);
   });
   it('can be learned at a dummy up to level five, the weaker weapon first', () => {
     const { home, player, run } = start((s) => {

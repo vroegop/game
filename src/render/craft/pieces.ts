@@ -16,6 +16,7 @@ import type { Placed } from '../../core/rules/grid';
 import { bake, build, type Part } from '../engine/geometry';
 import type { ModelId, Models } from '../engine/models';
 import { paint } from '../engine/paint';
+import { cowRug } from './cow';
 import { farmPiece } from './farm';
 import { fishPot, wallCatch } from './food';
 import { formation } from './formation';
@@ -60,6 +61,7 @@ const LOOKS: Record<Exclude<PieceId, InStyle | WallTrophy | WallCatch>, Look> = 
   spiritlamp: 'made',
   gearchest: 'made',
   armorstand: 'made',
+  cowrug: 'made',
   field: 'made',
   well: 'made',
   scarecrow: 'made',
@@ -142,6 +144,7 @@ function make(models: Models, id: LookId): readonly Part[] | null {
   if (id === 'greatchest') return clockworkChest(models);
   if (id === 'spiritlamp') return spiritLantern(models);
   if (id === 'field' || id === 'well' || id === 'scarecrow') return farmPiece(models, id);
+  if (id === 'cowrug') return cowRug();
   if (id === 'gearchest') return gearChest(models);
   if (id.startsWith('armorstand')) return armourStand(models, (id.split('-')[1] ?? 'metal4') as SuitId);
   if (id === 'fishpot') return fishPot();

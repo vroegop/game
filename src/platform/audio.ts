@@ -152,6 +152,15 @@ const CUES = {
     s.noise(0.12, 400, { gain: 0.4 });
   },
   warn: (s) => s.tone(620, 0.12, { type: 'square', gain: 0.035, to: 560 }),
+  moo: (s, j) => {
+    s.tone(118 * j, 0.85, { type: 'sawtooth', gain: 0.045, to: 98 * j, attack: 0.16 });
+    s.tone(165 * j, 0.85, { type: 'triangle', gain: 0.15, to: 124 * j, attack: 0.16 });
+    s.tone(236 * j, 0.5, { gain: 0.05, to: 330 * j, attack: 0.1 });
+  },
+  /** Milk in a bucket. */
+  squirt: (s, j) => {
+    for (let i = 0; i < 3; i++) s.noise(0.13, (1700 + i * 260) * j, { q: 2.2, gain: 0.26, delay: i * 0.24 });
+  },
   horn: (s) => {
     s.tone(147, 1.1, { type: 'sawtooth', gain: 0.08, to: 139, attack: 0.12 });
     s.tone(220, 1.1, { type: 'triangle', gain: 0.2, to: 208, attack: 0.12 });

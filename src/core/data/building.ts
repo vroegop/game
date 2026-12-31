@@ -278,6 +278,13 @@ export const PIECES = {
   table: { name: 'Table', kind: 'thing', cost: { wood: 3 }, comfort: 1, note: 'Every house needs one' },
   barrel: { name: 'Barrel', kind: 'thing', cost: { wood: 3 }, comfort: 1, note: 'Smells of apples' },
   rug: { name: 'Rug', kind: 'thing', cost: { wood: 5 }, comfort: 1, note: 'Soft, and you can walk on it' },
+  cowrug: {
+    name: 'Cowhide rug',
+    kind: 'thing',
+    cost: { hide: 2 },
+    comfort: 1,
+    note: 'Every cow has other spots',
+  },
   plant: {
     name: 'Cactus',
     kind: 'thing',
@@ -783,7 +790,7 @@ const SLIM: readonly PieceId[] = [
 ];
 /** Slim things leave more room to walk past, and nobody walks around a rug or a field. */
 export const pieceRadius = (id: PieceId) =>
-  id === 'rug' || id === 'field' ? 0 : SLIM.includes(id) ? 0.35 : 0.78;
+  id === 'rug' || id === 'cowrug' || id === 'field' ? 0 : SLIM.includes(id) ? 0.35 : 0.78;
 
 /** What can be built at a campfire before the player has a house with a bed there. */
 export const HOUSE_PIECES = PIECE_IDS.filter((id) => id === 'house' || id === 'bed' || roleOf(id));

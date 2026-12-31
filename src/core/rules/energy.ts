@@ -84,7 +84,7 @@ export class Energy {
     return this.meals.some((meal) => mealInfo(meal).perk === perk);
   }
   /** What to multiply something with because of a meal: 1 without it. */
-  perk(perk: Exclude<PerkId, 'heart'>): number {
+  perk(perk: Exclude<PerkId, 'heart' | 'pack'>): number {
     return this.has(perk) ? PERKS[perk].power : 1;
   }
 

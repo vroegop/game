@@ -109,6 +109,8 @@ export type DeedId =
   | 'field'
   /** Picked a wild crop. */
   | 'wild'
+  | 'milk'
+  | 'cow'
   | 'watered'
   | 'harvest'
   | `grew:${CropId}`
@@ -515,6 +517,16 @@ export const QUESTS = {
     deed: 'soup',
     gems: 5,
     gives: 'Faster work and quick feet',
+  },
+  milk: {
+    group: 'farm',
+    after: 'soup',
+    icon: 'milk',
+    text: 'Milk a cow',
+    hint: 'A herd grazes in the meadows east of your camp. Stand beside a cow and choose',
+    deed: 'milk',
+    gems: 3,
+    gives: 'Milk for soup and pancakes',
   },
   farmer: {
     group: 'farm',
@@ -1074,7 +1086,7 @@ export const QUESTS = {
     after: 'arrows',
     icon: 'leatherplate2',
     text: 'Make a suit of leather',
-    hint: 'Five pieces for who shoots with a bow. Leather is light, and metal makes shooting slower',
+    hint: 'Five pieces from the hides of seven cows. Leather is light, and metal makes shooting slower',
     deed: 'leather',
     of: 5,
     gems: 5,
@@ -1203,6 +1215,7 @@ export const QUEST_PATH: readonly QuestId[] = [
   'bowl',
   'oak',
   'nails',
+  'milk',
   'largerfurnace',
   'betteranvil',
   'bronze',

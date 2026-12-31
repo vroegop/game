@@ -640,10 +640,10 @@ describe('game save', () => {
     expect(levelOf(now.woodcutting).level).toBe(26);
   });
 
-  it('makes whoever fought well in version 45 as good with a sword', () => {
+  it('makes whoever fought well in version 46 as good with a sword', () => {
     const { player, home, settings } = defaultSave();
     const xp = { ...player.xp, combat: 900, swords: undefined, archery: undefined, crafting: undefined };
-    const now = fromVersion(45, { settings, player: { ...player, xp }, home }).player.xp;
+    const now = fromVersion(46, { settings, player: { ...player, xp }, home }).player.xp;
     expect(now).toMatchObject({ combat: 900, swords: 900, archery: 0, crafting: 0 });
   });
 });

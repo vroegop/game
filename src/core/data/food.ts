@@ -7,6 +7,7 @@ export const PERKS = {
   pull: { text: 'More time for a perfect pull', power: 1.3 },
   trees: { text: 'More from every tree', power: 1.25 },
   helpers: { text: 'Helpers work twice as fast', power: 2 },
+  pack: { text: 'Carry ten more', power: 10 },
   heart: { text: 'One more heart in the Wildlands', power: 1 },
 } as const;
 export type PerkId = keyof typeof PERKS;
@@ -18,7 +19,7 @@ interface Meal {
   cost: Goods;
   /** Part that the player works faster until they sleep. Meals of one day add up, up to `MEAL_SPEED`. */
   boost: number;
-  /** Fish gives the most speed. What grows in the fields gives something of its own as well. */
+  /** Fish gives the most speed. What comes from fields and cows gives something of its own as well. */
   perk?: PerkId;
   xp: number;
 }
@@ -53,7 +54,25 @@ export const MEALS = {
     perk: 'trees',
     xp: 85,
   },
+  steak: { name: 'Grilled steak', level: 3, cost: { beef: 1 }, boost: 0.14, perk: 'pack', xp: 55 },
+  creamsoup: {
+    name: 'Creamy potato soup',
+    level: 5,
+    cost: { milk: 1, potato: 2 },
+    boost: 0.13,
+    perk: 'trees',
+    xp: 65,
+  },
+  beefstew: {
+    name: 'Beef stew',
+    level: 8,
+    cost: { beef: 1, potato: 1, carrot: 1 },
+    boost: 0.18,
+    perk: 'pack',
+    xp: 95,
+  },
   bread: { name: 'Fresh bread', level: 12, cost: { flour: 2 }, boost: 0.12, perk: 'helpers', xp: 100 },
+  pancakes: { name: 'Pancakes', level: 14, cost: { milk: 1, flour: 1 }, boost: 0.16, perk: 'feet', xp: 110 },
   pumpkinpie: {
     name: 'Pumpkin pie',
     level: 18,

@@ -136,6 +136,7 @@ const STUDS = [2, 4, 5, 6, 7, 8] as const;
 type Studs = (typeof STUDS)[number];
 interface LeatherInfo {
   name: string;
+  hides: number;
   /** Bars for the studs, from iron on. */
   bars: number;
   /** Crafting level for plain leather. Iron studs open twenty levels later, and every metal after that ten. */
@@ -144,11 +145,23 @@ interface LeatherInfo {
 }
 /** It protects about two thirds as well as metal, walks faster, and is for who shoots. */
 const LEATHER: Record<ArmourSlot, LeatherInfo> = {
-  helmet: { name: 'hood', bars: 3, level: 4, stats: { armour: [2, 6, 8, 10, 12, 14] } },
-  plate: { name: 'jerkin', bars: 4, level: 5, stats: { armour: [3, 8, 10, 13, 16, 18] } },
-  gloves: { name: 'gloves', bars: 2, level: 1, stats: { aim: [0.05, 0.12, 0.16, 0.2, 0.24, 0.28] } },
-  legs: { name: 'leggings', bars: 3, level: 3, stats: { armour: [2, 6, 8, 10, 12, 14] } },
-  boots: { name: 'soft boots', bars: 2, level: 2, stats: { pace: [0.04, 0.07, 0.09, 0.11, 0.13, 0.15] } },
+  helmet: { name: 'hood', hides: 1, bars: 3, level: 4, stats: { armour: [2, 6, 8, 10, 12, 14] } },
+  plate: { name: 'jerkin', hides: 2, bars: 4, level: 5, stats: { armour: [3, 8, 10, 13, 16, 18] } },
+  gloves: {
+    name: 'gloves',
+    hides: 1,
+    bars: 2,
+    level: 1,
+    stats: { aim: [0.05, 0.12, 0.16, 0.2, 0.24, 0.28] },
+  },
+  legs: { name: 'leggings', hides: 2, bars: 3, level: 3, stats: { armour: [2, 6, 8, 10, 12, 14] } },
+  boots: {
+    name: 'soft boots',
+    hides: 1,
+    bars: 2,
+    level: 2,
+    stats: { pace: [0.04, 0.07, 0.09, 0.11, 0.13, 0.15] },
+  },
 };
 
 interface JewelInfo {
@@ -236,7 +249,7 @@ export interface ItemInfo {
   perk?: { id: JewelPerk; power: number };
   /** `trains` is the skill that gets the XP. Studs take a needle. */
   forge?: { cost: Goods; needs: readonly Needs[]; xp: number; trains: SkillId; needle?: boolean };
-  /** Coins that the trader pays. 0 for what cost nothing: nobody wants that. */
+  /** Coins that the trader pays. */
   worth: number;
 }
 
@@ -247,11 +260,12 @@ const STAT_WORDS: Record<keyof Stats, (n: number) => string> = {
   aim: (n) => `Arrows hit ${percent(n)} harder`,
   pace: (n) => `Walk ${percent(n)} faster`,
 };
+/** Juno does not trade in everything, such as hides. That counts for next to nothing. */
 const worthOf = (cost: Goods) =>
   Math.max(1, Math.round(entries(cost).reduce((sum, [good, n]) => sum + (WORTH[good] ?? 1) * n, 0) * RESALE));
 /** The part that a bow teaches of what a tool does. */
 const BOW_XP = 0.6;
-/** For a plain piece of leather. */
+/** For a hide in a plain piece of leather. */
 const LEATHER_XP = 30;
 /** A bar gives the same XP in armour as in a tool. */
 const barXp = (tier: Metal) => XP.forge[tier]! / Object.values(FORGE.axe.tiers[tier].cost)[0]!;
@@ -316,8 +330,7 @@ function collect(): Partial<Record<ItemId, ItemInfo>> {
     const leather = LEATHER[slot];
     for (const [i, tier] of STUDS.entries()) {
       const plain = tier === TIER.copper;
-      // Hides come with the first cows. Until then leather costs nothing.
-      const cost: Goods = plain ? {} : { [METAL_BARS[tier]]: leather.bars };
+      const cost: Goods = { hide: leather.hides, ...(!plain && { [METAL_BARS[tier]]: leather.bars }) };
       const stats = Object.fromEntries(
         Object.entries(leather.stats).map(([stat, by]) => [stat, by[i]!]),
       ) as Stats;
@@ -334,11 +347,11 @@ function collect(): Partial<Record<ItemId, ItemInfo>> {
         forge: {
           cost,
           needs: [{ skill: 'crafting', level: plain ? leather.level : 10 * (tier - 2) + leather.level }],
-          xp: plain ? LEATHER_XP : Math.round(barXp(tier) * leather.bars),
+          xp: plain ? LEATHER_XP * leather.hides : Math.round(barXp(tier) * leather.bars),
           trains: 'crafting',
           needle: !plain,
         },
-        worth: plain ? 0 : worthOf(cost),
+        worth: worthOf(cost),
       });
     }
   }

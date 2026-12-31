@@ -197,6 +197,16 @@ export interface GameEvents {
   wildPicked: { at: Vec2; crop: CropId; n: number; first: boolean };
   /** Free seeds of a crop that just opened wait on Homestead Isle. */
   wildCame: { crop: CropId; at: Vec2 };
+  // Cows
+  /** Something to hear from a herd close by. */
+  cowMoos: { at: Vec2 };
+  /** The first milk in the bucket, and then all of it. */
+  cowMilking: { at: Vec2 };
+  cowMilked: { at: Vec2; first: boolean };
+  cowHit: { at: Vec2 };
+  /** It falls over, and a moment later only what it gives is left. */
+  cowFell: { at: Vec2 };
+  cowGone: { at: Vec2; first: boolean };
   cropChosen: undefined;
   /** `wasLow` when there was little left in it. */
   canFilled: { wasLow: boolean };

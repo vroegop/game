@@ -100,6 +100,7 @@ export type Landmark =
   | { type: 'home'; at: Vec2 }
   /** A wild crop, for its seeds. */
   | { type: 'wild'; crop: CropId; at: Vec2 }
+  | { type: 'cow'; at: Vec2 }
   /** Where something can be built. */
   | { type: 'camp'; at: Vec2 };
 
@@ -184,6 +185,7 @@ export function placeOf(landmark: Landmark): Vec2 {
       return landmark.gate;
     case 'plan':
     case 'wild':
+    case 'cow':
     case 'water':
     case 'fire':
     case 'person':
@@ -458,6 +460,8 @@ export class Guide {
         this.step = { do: 'wild', crop: 'carrot' };
         return at && { type: 'wild', crop: 'carrot', at };
       }
+      case 'milk':
+        return this.cow();
       case 'carrots':
       case 'farmer':
       case 'perfect':
@@ -924,6 +928,7 @@ export class Guide {
       if (good === 'wood') return this.tree();
       if (good === 'fish') return this.fish();
       if (isCrop(good)) return this.toField(good);
+      if (good === 'milk' || good === 'beef' || good === 'hide') return this.cow(good === 'milk');
       if (good === 'flour') return this.toMill(n);
       if (isPart(good)) return { type: 'gate', gate: this.home.gate };
       if (isBar(good)) return this.smelting(good, n);
@@ -933,6 +938,11 @@ export class Guide {
       return isRock(good) ? this.mine(good) : null;
     }
     return null;
+  }
+  /** The closest cow, or the closest one that has milk. */
+  private cow(milk = true): Landmark | null {
+    const cow = this.home.herds.closest(milk);
+    return cow && { type: 'cow', at: cow.body.position };
   }
   /** Something of a far island: the boat, the island, and once there the thing itself. */
   private abroad(good: GoodId): Landmark | null {

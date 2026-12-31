@@ -23,7 +23,7 @@ export const PAGES = {
   },
   living: {
     name: 'Living',
-    ids: ['stool', 'table', 'armchair', 'sofa', 'rug', 'bookcase', 'cabinet'],
+    ids: ['stool', 'table', 'armchair', 'sofa', 'rug', 'cowrug', 'bookcase', 'cabinet'],
   },
   kitchen: { name: 'Kitchen', ids: ['barrel', 'dinner', 'keg', 'fishbarrel', 'logs', 'cauldron'] },
   lights: { name: 'Lights', ids: ['light', 'candles', 'lamp', 'lavalamp', 'beacon'] },

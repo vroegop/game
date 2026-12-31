@@ -1,0 +1,331 @@
+/**
+ * Makes the animals ready for the game: `npm run assets:animals -- <glTF folder of the pack>`. Writes one file each
+ * in src/assets/animals. `animals.ts` says which, and where the pack comes from.
+ */
+import { mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { NodeIO, type Document, type Node } from '@gltf-transform/core';
+import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+import { dedup, meshopt, prune, resample, unpartition } from '@gltf-transform/functions';
+import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
+import { IcosahedronGeometry, MathUtils, Matrix4, Vector3 } from 'three';
+import { ROOT } from '../assets/source.ts';
+import { ANIMALS, REGIONS, type Animal, type Region } from './animals.ts';
+
+/** Faces that meet at a sharper angle than this keep an edge between them. The rest is smooth, as in KayKit. */
+const CREASE = Math.cos(MathUtils.degToRad(52));
+/** Part of the triangles that stays. */
+const DETAIL = 0.62;
+const SIDES = ['L', 'R'];
+
+interface Corner {
+  at: Vector3;
+  /** Share of every joint. */
+  hangs: Map<number, number>;
+}
+interface Face {
+  corners: [number, number, number];
+  region: Region;
+}
+interface Shape {
+  corners: Corner[];
+  faces: Face[];
+}
+
+/** The model as corners that faces share, whatever material they have. */
+function read(doc: Document, animal: Animal): Shape {
+  const corners: Corner[] = [];
+  const faces: Face[] = [];
+  const known = new Map<string, number>();
+  for (const prim of doc.getRoot().listMeshes()[0]!.listPrimitives()) {
+    const region = animal.regions[prim.getMaterial()!.getName()];
+    if (!region) throw new Error(`No region for ${prim.getMaterial()!.getName()}`);
+    const [position, joints, weights] = ['POSITION', 'JOINTS_0', 'WEIGHTS_0'].map((id) =>
+      prim.getAttribute(id)!,
+    );
+    const own = Array.from({ length: position!.getCount() }, (_, i) => {
+      const at = new Vector3().fromArray(position!.getElement(i, []));
+      const key = at
+        .toArray()
+        .map((v) => v.toFixed(3))
+        .join();
+      let index = known.get(key);
+      if (index === undefined) {
+        const share: number[] = weights!.getElement(i, []);
+        const hangs = new Map<number, number>();
+        joints!.getElement(i, []).forEach((joint, k) => {
+          if (share[k]) hangs.set(joint, (hangs.get(joint) ?? 0) + share[k]);
+        });
+        index = corners.push({ at, hangs }) - 1;
+        known.set(key, index);
+      }
+      return index;
+    });
+    const indices = prim.getIndices()!;
+    for (let i = 0; i < indices.getCount(); i += 3) {
+      const face = [0, 1, 2].map((k) => own[indices.getScalar(i + k)]!) as Face['corners'];
+      if (new Set(face).size === 3) faces.push({ corners: face, region });
+    }
+  }
+  return { corners, faces };
+}
+
+function between(a: Corner, b: Corner, k: number): Corner {
+  const hangs = new Map<number, number>();
+  for (const [corner, share] of [
+    [a, 1 - k],
+    [b, k],
+  ] as const)
+    for (const [joint, weight] of corner.hangs) hangs.set(joint, (hangs.get(joint) ?? 0) + weight * share);
+  return { at: a.at.clone().lerp(b.at, k), hangs };
+}
+
+/** Cuts the coat along the edge of a round spot, so that the edge is clean, and colors what is inside. */
+function spot({ corners, faces }: Shape, { at, reach }: NonNullable<Animal['patches']>[number]): Face[] {
+  const middle = new Vector3(...at);
+  const size = new Vector3(...reach);
+  const depth = corners.map((c) => {
+    const d = c.at.clone().sub(middle).divide(size).length() - 1;
+    // Never cuts off a sliver.
+    return Math.abs(d) < 0.06 ? 0 : d;
+  });
+  const cuts = new Map<string, number>();
+  const cut = (a: number, b: number) => {
+    const key = a < b ? `${a},${b}` : `${b},${a}`;
+    let index = cuts.get(key);
+    if (index === undefined) {
+      index = corners.push(between(corners[a]!, corners[b]!, depth[a]! / (depth[a]! - depth[b]!))) - 1;
+      depth.push(0);
+      cuts.set(key, index);
+    }
+    return index;
+  };
+  return faces.flatMap((face) => {
+    if (face.region !== 'coat') return [face];
+    const parts = [-1, 1].flatMap((side) => {
+      const ring: number[] = [];
+      face.corners.forEach((a, i) => {
+        const b = face.corners[(i + 1) % 3]!;
+        const [da, db] = [depth[a]! * side, depth[b]! * side];
+        if (da >= 0) ring.push(a);
+        if (da * db < 0) ring.push(cut(a, b));
+      });
+      if (ring.length < 3 || ring.every((c) => depth[c] === 0)) return [];
+      return ring.slice(2).map((c, i) => ({
+        corners: [ring[0]!, ring[i + 1]!, c] as Face['corners'],
+        region: side < 0 ? ('patch' as const) : ('coat' as const),
+      }));
+    });
+    return parts.length ? parts : [face];
+  });
+}
+
+function addRound(
+  shape: Shape,
+  { region, at, reach }: NonNullable<Animal['extra']>[number],
+  joint: number,
+): void {
+  const ball = new IcosahedronGeometry(1, reach[0] > 0.2 ? 2 : 1).getAttribute('position');
+  const known = new Map<string, number>();
+  const own = Array.from({ length: ball.count }, (_, i) => {
+    const p = new Vector3().fromBufferAttribute(ball, i);
+    const key = p
+      .toArray()
+      .map((v) => v.toFixed(3))
+      .join();
+    if (!known.has(key)) {
+      const place = p.multiply(new Vector3(...reach)).add(new Vector3(...at));
+      known.set(key, shape.corners.push({ at: place, hangs: new Map([[joint, 1]]) }) - 1);
+    }
+    return known.get(key)!;
+  });
+  for (let i = 0; i < own.length; i += 3)
+    shape.faces.push({ corners: [own[i]!, own[i + 1]!, own[i + 2]!], region });
+}
+
+/** Smooth normals with edges where faces meet at a sharp angle, and a lighter top as KayKit has. */
+function finish({ corners, faces }: Shape) {
+  const normals = faces.map(({ corners: [a, b, c] }) => {
+    const [p, q, r] = [corners[a]!.at, corners[b]!.at, corners[c]!.at];
+    return q.clone().sub(p).cross(r.clone().sub(p));
+  });
+  const units = normals.map((n) => n.clone().normalize());
+  const around = new Map<number, number[]>();
+  faces.forEach(({ corners: own }, f) => own.forEach((c) => around.set(c, [...(around.get(c) ?? []), f])));
+  const top = Math.max(...corners.map(({ at }) => at.y));
+  const out = { position: [], normal: [], color: [], joints: [], weights: [], indices: [] } as Record<
+    string,
+    number[]
+  >;
+  const known = new Map<string, number>();
+  faces.forEach(({ corners: own, region }, f) => {
+    for (const c of own) {
+      const normal = new Vector3();
+      for (const other of around.get(c)!)
+        if (units[other]!.dot(units[f]!) > CREASE) normal.add(normals[other]!);
+      normal.normalize();
+      const key = [c, region, ...normal.toArray().map((v) => v.toFixed(2))].join();
+      let index = known.get(key);
+      if (index === undefined) {
+        const { at, hangs } = corners[c]!;
+        index = out.position!.push(...at) / 3 - 1;
+        out.normal!.push(...normal);
+        const light = MathUtils.clamp(0.84 + 0.1 * normal.y + 0.12 * (at.y / top), 0, 1);
+        out.color!.push(light * 255, REGIONS.indexOf(region) * 16, 0, 255);
+        const four = [...hangs].sort((a, b) => b[1] - a[1]).slice(0, 4);
+        const whole = four.reduce((sum, [, w]) => sum + w, 0);
+        for (let i = 0; i < 4; i++) {
+          out.joints!.push(four[i]?.[0] ?? 0);
+          out.weights!.push((four[i]?.[1] ?? 0) / whole);
+        }
+        known.set(key, index);
+      }
+      out.indices!.push(index);
+    }
+  });
+  return out;
+}
+
+/** Leaves out triangles that nobody misses, but never around the eyes. */
+function lighter(shape: Record<string, number[]>): Record<string, number[]> {
+  const { position, normal, color, indices } = shape as Record<
+    'position' | 'normal' | 'color' | 'indices',
+    number[]
+  >;
+  const places = Array.from({ length: position.length / 3 }, (_, i) =>
+    new Vector3().fromArray(position, i * 3),
+  );
+  const eyes = places.filter((_, i) => color[i * 4 + 1] === REGIONS.indexOf('eye') * 16);
+  const [kept] = MeshoptSimplifier.simplifyWithAttributes(
+    new Uint32Array(indices),
+    new Float32Array(position),
+    3,
+    new Float32Array(normal),
+    3,
+    [0.3, 0.3, 0.3],
+    new Uint8Array(places.map((p) => (eyes.some((eye) => eye.distanceTo(p) < 0.3) ? 1 : 0))),
+    Math.floor((indices.length / 3) * DETAIL) * 3,
+    0.01,
+  );
+  const [remap, count] = MeshoptSimplifier.compactMesh(kept);
+  const pick = (id: string, size: number) => {
+    const out = new Array<number>(count * size);
+    remap.forEach((to, from) => {
+      if (to < count) for (let k = 0; k < size; k++) out[to * size + k] = shape[id]![from * size + k]!;
+    });
+    return out;
+  };
+  return {
+    position: pick('position', 3),
+    normal: pick('normal', 3),
+    color: pick('color', 4),
+    joints: pick('joints', 4),
+    weights: pick('weights', 4),
+    // Compacting already changed these.
+    indices: [...kept],
+  };
+}
+
+async function make(id: string, animal: Animal, folder: string): Promise<void> {
+  const doc = await new NodeIO().read(path.join(folder, animal.file));
+  const root = doc.getRoot();
+  const skin = root.listSkins()[0]!;
+  const joints = skin.listJoints();
+  const jointOf = (bone: string) => {
+    const joint = joints.findIndex((node) => node.getName() === bone);
+    if (joint < 0) throw new Error(`No bone ${bone} in ${animal.file}`);
+    return joint;
+  };
+  const shape = read(doc, animal);
+  for (const patch of animal.patches ?? []) shape.faces = spot(shape, patch);
+  const { bone, by } = animal.head;
+  const head = jointOf(bone);
+  const undo = new Matrix4().fromArray(skin.getInverseBindMatrices()!.getElement(head, []));
+  const neck = new Vector3().setFromMatrixPosition(undo.invert());
+  for (const { at, hangs } of shape.corners)
+    at.sub(neck)
+      .multiplyScalar(1 + (by - 1) * (hangs.get(head) ?? 0))
+      .add(neck);
+  for (const extra of animal.extra ?? []) addRound(shape, extra, jointOf(extra.bone));
+
+  // One mesh with one material, so one draw call.
+  const done = lighter(finish(shape));
+  const buffer = root.listBuffers()[0]!;
+  const add = (type: 'SCALAR' | 'VEC3' | 'VEC4', array: Float32Array | Uint16Array | Uint8Array) =>
+    doc.createAccessor().setType(type).setArray(array).setBuffer(buffer);
+  const mesh = root.listMeshes()[0]!.setName(id);
+  for (const prim of mesh.listPrimitives()) prim.dispose();
+  mesh.addPrimitive(
+    doc
+      .createPrimitive()
+      .setMaterial(doc.createMaterial('paint'))
+      .setAttribute('POSITION', add('VEC3', new Float32Array(done.position!)))
+      .setAttribute('NORMAL', add('VEC3', new Float32Array(done.normal!)))
+      // Red is how light a corner is, and green which region it belongs to. The game makes colors of it.
+      .setAttribute('COLOR_0', add('VEC4', new Uint8Array(done.color!)).setNormalized(true))
+      .setAttribute('JOINTS_0', add('VEC4', new Uint8Array(done.joints!)))
+      .setAttribute('WEIGHTS_0', add('VEC4', new Float32Array(done.weights!)))
+      .setIndices(add('SCALAR', new Uint16Array(done.indices!))),
+  );
+
+  // Bones that nothing hangs on only helped the animator.
+  const used = new Set<Node>();
+  done.joints!.forEach((joint, i) => {
+    if (done.weights![i]) for (let n: Node | null = joints[joint]!; n; n = n.getParentNode()) used.add(n);
+  });
+  const names = new Map(Object.entries(animal.clips).map(([name, clip]) => [clip, name]));
+  for (const clip of root.listAnimations()) {
+    const name = names.get(clip.getName());
+    names.delete(clip.getName());
+    for (const channel of clip.listChannels()) {
+      const node = channel.getTargetNode()!;
+      const path = channel.getTargetPath();
+      // Bones keep their length. Only what stands by itself moves.
+      const isFree = node.getName() === 'Body' || /^(Back$|IK)/.test(node.getName());
+      const moves = used.has(node) && (path === 'rotation' || (path === 'translation' && isFree));
+      if (name && moves) continue;
+      channel.getSampler()?.dispose();
+      channel.dispose();
+    }
+    if (name) clip.setName(name);
+    else clip.dispose();
+  }
+  if (names.size) throw new Error(`No clip ${[...names.keys()].join(', ')} in ${animal.file}`);
+
+  // The game finds bones by name, and dots mean something else to Three.js.
+  for (const node of root.listNodes())
+    for (const side of SIDES) node.setName(node.getName().replace(`.${side}`, side));
+  const stage = root.getDefaultScene() ?? root.listScenes()[0]!;
+  const top = doc.createNode(id).setScale([animal.size, animal.size, animal.size]);
+  for (const child of stage.listChildren()) top.addChild(child);
+  stage.addChild(top);
+
+  await doc.transform(
+    resample({ tolerance: 0.002 }),
+    dedup(),
+    prune({ keepLeaves: true }),
+    meshopt({ encoder: MeshoptEncoder, level: 'high' }),
+    unpartition(),
+  );
+  const io = new NodeIO()
+    .registerExtensions(ALL_EXTENSIONS)
+    .registerDependencies({ 'meshopt.encoder': MeshoptEncoder });
+  const bytes = await io.writeBinary(doc);
+  const out = path.join(ROOT, 'src/assets/animals');
+  await mkdir(out, { recursive: true });
+  await writeFile(path.join(out, `${id}.glb`), bytes);
+  const [prim] = mesh.listPrimitives();
+  const [corners, triangles] = [
+    prim!.getAttribute('POSITION')!.getCount(),
+    prim!.getIndices()!.getCount() / 3,
+  ];
+  console.log(
+    `${id}.glb ${(bytes.byteLength / 1024).toFixed(0)} KB, ${triangles} triangles, ${corners} corners`,
+  );
+}
+
+const [folder] = process.argv.slice(2);
+if (!folder) throw new Error('Give the glTF folder of the pack. animals.ts says where it comes from');
+await MeshoptEncoder.ready;
+await MeshoptSimplifier.ready;
+for (const [id, animal] of Object.entries(ANIMALS)) await make(id, animal, folder);

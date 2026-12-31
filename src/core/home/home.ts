@@ -115,6 +115,7 @@ import { Camps } from './camps';
 import { Crew, type BuildState } from './crew';
 import { Fields, newFields, type FieldsState } from './fields';
 import { newWild, Wild, type WildState } from './wild';
+import { Herds, newHerds, type Cow, type HerdsState } from './herds';
 import { Fishing, newFish } from './fishing';
 import { Folk, newFolk, type FolkState } from './folk';
 import { GreatFire, type GreatFireState } from './greatFire';
@@ -185,6 +186,7 @@ export interface HomeState extends PlantsState {
   fields: FieldsState;
   works: WorksState;
   wild: WildState;
+  herds: HerdsState;
   /** Fish left at each fishing spot. */
   fish: number[];
   map: ExploreState;
@@ -229,6 +231,7 @@ export const newHome = (): HomeState => ({
   fields: newFields(),
   works: newWorks(),
   wild: newWild(),
+  herds: newHerds(),
   fish: newFish(),
   map: newExploration(),
   quickMoves: newQuickMoves(),
@@ -252,10 +255,12 @@ export interface Site extends Vec2 {
 
 /** The menu of something that the hero stands at. The player can walk on without closing it first. */
 export type QuickMenu =
-  | { id: 'chest' | 'field'; piece: Piece; station?: undefined; at?: undefined }
+  | { id: 'chest' | 'field'; piece: Piece; station?: undefined; at?: undefined; cow?: undefined }
+  /** To milk or to attack. */
+  | { id: 'cow'; cow: Cow; piece?: undefined; station?: undefined; at?: undefined }
   /** What has a queue. The mill is no piece, because nobody built it here. */
-  | { id: StationId; piece: Piece | null; station: Station; at?: undefined }
-  | { id: 'campfire'; piece?: undefined; station?: undefined; at: Vec2 };
+  | { id: StationId; piece: Piece | null; station: Station; at?: undefined; cow?: undefined }
+  | { id: 'campfire'; piece?: undefined; station?: undefined; at: Vec2; cow?: undefined };
 
 /** What the button beside the thumb does right now. */
 export interface Offer {
@@ -410,6 +415,7 @@ export class HomeSim {
   readonly fields: Fields;
   readonly works: Works;
   readonly wild: Wild;
+  readonly herds: Herds;
   readonly kitchen: Kitchen;
   readonly hearths: Hearths;
   readonly explorer: Explorer;
@@ -539,6 +545,7 @@ export class HomeSim {
     this.fields = new Fields(this, state.fields);
     this.works = new Works(this, state.works);
     this.wild = new Wild(this, state.wild);
+    this.herds = new Herds(this, state.herds);
     settle(this);
     this.layString();
     this.hero.place(this.freeSpot(START));
@@ -579,6 +586,7 @@ export class HomeSim {
       fields: this.fields.save(),
       works: this.works.save(),
       wild: this.wild.save(),
+      herds: this.herds.save(),
       fish: this.fishing.save(),
       map: this.explorer.save(),
       quickMoves: this.quickMoves.save(),
@@ -677,8 +685,8 @@ export class HomeSim {
       }
       this.fields.fill();
     }
-    pushOut(hero.position, HERO_RADIUS, this.obstacles(hero.position, HERO_RADIUS));
-    blockWalls(hero.position, 0.3, this.pieces.walls);
+    this.herds.keepOut(hero.position, HERO_RADIUS);
+    this.keepOut(hero.position, HERO_RADIUS, 0.3);
     hero.step(dt);
     if (this.playing) this.explorer.step(dt);
 
@@ -700,6 +708,7 @@ export class HomeSim {
   private stepOthers(dt: number): void {
     for (const helper of this.helpers) helper.step(dt);
     this.strangers.step(dt);
+    this.herds.step(dt);
     this.folk.step(dt);
     this.surprises.step(dt);
     this.village.step(dt);
@@ -873,6 +882,11 @@ export class HomeSim {
     this.groundCache = { key, ground: new Ground(0.28, this.obstacles, pieces.walls, inside) };
     return this.groundCache;
   }
+  /** Out of whatever stands in the way. */
+  keepOut(p: Vec2, radius: number, byWalls = radius): void {
+    pushOut(p, radius, this.obstacles(p, radius));
+    blockWalls(p, byWalls, this.pieces.walls);
+  }
   /** Whether something round stands here, such as a tree or a rock. */
   isBlocked(at: Vec2, radius: number): boolean {
     return this.obstacles(at, radius).length > 0;
@@ -930,6 +944,7 @@ export class HomeSim {
     this.greatFire.stop();
     this.surprises.stop();
     this.fields.stop();
+    this.herds.stop();
     this.still = 0;
     this.menuShut = false;
     if (this.hero.busy) this.hero.stop();
@@ -952,6 +967,10 @@ export class HomeSim {
     if (hero.busy || this.still < SETTLE || this.sheetOpen) return;
     this.spared = null;
     if (this.fishing.phase) {
+      this.target = null;
+      return;
+    }
+    if (this.herds.work(dt)) {
       this.target = null;
       return;
     }
@@ -1134,6 +1153,9 @@ export class HomeSim {
   holdFor(move: RepairMove): void {
     if (move === 'hammer') this.holding = 'hammer';
     else this.takeTool(move === 'mine' ? 'pick' : move === 'chop' ? 'axe' : null);
+  }
+  holdToStrike(): void {
+    this.takeTool(this.player.gear.sword ? 'sword' : 'axe');
   }
   holdForField(chore: Chore): void {
     this.holding = chore === 'till' ? 'hoe' : chore === 'water' ? 'can' : null;
@@ -1897,7 +1919,8 @@ export class HomeSim {
     return this.putAway.some((away) => sameMenu(away.menu, menu));
   }
   /** Whether the hero stands where this menu opens. */
-  private isAtMenu({ id, piece, at }: QuickMenu): boolean {
+  private isAtMenu({ id, piece, at, cow }: QuickMenu): boolean {
+    if (cow) return this.herds.near === cow;
     if (id === 'field') return this.fields.near !== null;
     if (id === 'mill') return this.repairs.isBeside('mill');
     if (at) return this.hearths.near !== null && samePlace(this.hearths.near, at);
@@ -1988,6 +2011,12 @@ export class HomeSim {
     if (stands && fields.under) {
       const offer = this.offerField(opens);
       if (offer) return offer;
+    }
+    const { herds } = this;
+    if (herds.busy) return null;
+    if (opens && herds.near && !this.asked) {
+      const menu: QuickMenu = { id: 'cow', cow: herds.near };
+      if (!this.isPutAway(menu)) return { id: 'menu', label: 'Cow', ready: true, menu, run: () => undefined };
     }
     const station = this.stationFirst;
     if (station) {
@@ -2309,8 +2338,6 @@ export class HomeSim {
     const { items } = this.player;
     const { forge } = itemInfo(id);
     if (forge?.needle && !this.hasNeedle) return 'Make a needle first';
-    // Otherwise what is free would teach crafting without end.
-    if (forge && !entries(forge.cost).length && items.count(id)) return 'You have one';
     return items.hasRoomFor(id) ? '' : 'Your gear bag is full';
   }
   /** Something is paid for once it is done, so nothing is lost when the game closes halfway. */
@@ -2497,7 +2524,8 @@ const isStar = (p: Plant) => p.index !== null && (p.kind === 'star' || p.kind ==
 const samePlace = (a: Vec2, b: Vec2) => a.x === b.x && a.z === b.z;
 /** Beds of one field share a menu. */
 const sameMenu = (a: QuickMenu, b: QuickMenu) =>
-  a.id === b.id && (a.id === 'field' || (a.at && b.at ? samePlace(a.at, b.at) : a.piece === b.piece));
+  a.id === b.id &&
+  (a.id === 'field' || (a.at && b.at ? samePlace(a.at, b.at) : a.piece === b.piece && a.cow === b.cow));
 const sameOffer = (a: Offer | null, b: Offer | null) =>
   a?.id === b?.id &&
   a?.label === b?.label &&
@@ -2505,7 +2533,8 @@ const sameOffer = (a: Offer | null, b: Offer | null) =>
   a?.ready === b?.ready &&
   sameFishes(a?.fishes, b?.fishes) &&
   a?.menu?.id === b?.menu?.id &&
-  a?.menu?.piece === b?.menu?.piece;
+  a?.menu?.piece === b?.menu?.piece &&
+  a?.menu?.cow === b?.menu?.cow;
 /** Whether the player would read the same chances. */
 const sameFishes = (a: readonly FishChance[] = [], b: readonly FishChance[] = []) =>
   a.length === b.length &&

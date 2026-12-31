@@ -286,7 +286,30 @@ export const palette = {
     pumpkin: ['#ff8f2a', '#ee7a1c'],
   },
   mealBowl: '#c48a52',
-  meals: { crust: '#c98440', crustLight: '#efb869', carrotsoup: '#ffae4d', stew: '#a5673a' },
+  meals: {
+    crust: '#c98440',
+    crustLight: '#efb869',
+    carrotsoup: '#ffae4d',
+    stew: '#a5673a',
+    creamsoup: '#fff0cf',
+    beefstew: '#7d4128',
+    steak: ['#8a4a2c', '#4a2618'],
+    pancake: ['#f4c878', '#c67c38'],
+    butter: '#ffe680',
+    syrup: '#9a4a1e',
+  },
+  /**
+   * Every coat has the colors of the parts of a cow, in the order of `REGIONS` in tools/animals: coat, patches, light
+   * parts, nose, hooves, horns, eyes, their shine, udder.
+   */
+  cows: [
+    ['#f6ead9', '#40303a', '#f6ead9', '#e79a94', '#4a3a42', '#ead7b0', '#1d1420', '#ffffff', '#eba39b'],
+    ['#96604a', '#96604a', '#f2e0c6', '#e8a08f', '#4d3630', '#ecd9b0', '#1d1420', '#ffffff', '#eba39b'],
+    ['#e2b076', '#e2b076', '#f7e6cb', '#d98f80', '#5b4237', '#f1e2c0', '#1d1420', '#ffffff', '#eba39b'],
+  ],
+  hide: { fur: '#f6ead9', spots: '#40303a', inside: '#c9966a' },
+  milk: { bottle: '#fffaf0', glass: '#cfe6ee', cork: '#c48a52' },
+  beef: { meat: '#d8434a', vein: '#f3a9a0', fat: '#ffe6d0' },
   flour: { sack: '#fff3da' },
   seedBag: { cloth: '#b98250' },
   can: { body: '#5fa8d8', rim: '#3f7fb0' },
