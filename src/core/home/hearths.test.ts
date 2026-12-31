@@ -96,7 +96,7 @@ describe('a campfire', () => {
   it('has to burn before the player can sleep, cook or rest, and nothing built is lost', () => {
     const { home, player, goToBed, goToFire, run } = start((s) => {
       withWood(0)(s);
-      s.player.stock.chest!.fish = 3;
+      s.player.stock.chest.fish = 3;
     });
     const { hearths, night, camps } = home;
     goToBed();
