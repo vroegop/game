@@ -1,6 +1,8 @@
 import {
   ARROW,
   ARROWS_BACK,
+  CHILLED,
+  CHOOSING,
   BOOST_POWER,
   BOW,
   FOES,
@@ -8,10 +10,14 @@ import {
   PERFECT_POWER,
   RING,
   SHIELDED,
+  SPELL_IDS,
+  spellInfo,
+  STAFF,
   STRIKE_REACH,
   WEAK_POWER,
   WEAK_TO,
   WEAPON_IDS,
+  weaponInfo,
   WEAPONS,
   XP,
   type BoostId,
@@ -19,6 +25,7 @@ import {
   type Fighting,
   type PartId,
   type Rank,
+  type SpellId,
   type WeaponId,
 } from '../data';
 import type { Emitter } from '../events';
@@ -67,7 +74,7 @@ export interface Arrow extends Vec2 {
   /** Paces that it still flies. */
   left: number;
 }
-/** An arrow of the hero. A perfect one goes on through everyone in its way. */
+/** An arrow or a spell of the hero. A perfect arrow goes on through everyone in its way. */
 export interface Shot extends Arrow {
   heading: number;
   readonly power: number;
@@ -75,6 +82,8 @@ export interface Shot extends Arrow {
   /** Who it turns to, until it was there. */
   target: Foe | null;
   readonly struck: Foe[];
+  /** Null for an arrow. */
+  readonly spell: SpellId | null;
 }
 
 export type Parts = Partial<Record<PartId, number>>;
@@ -99,6 +108,7 @@ export interface TripResult {
   record: boolean;
 }
 
+const REACH = { sword: STRIKE_REACH, bow: BOW.reach, staff: STAFF.reach } as const;
 const HERO_RADIUS = 0.38;
 const WALK_SPEED = 5.9;
 /** Seconds to stand in the gate before going home. */
@@ -118,6 +128,8 @@ export class WildSim {
   readonly shots: Shot[] = [];
   /** What the hero has in hand. The others are on their back. */
   weapon: WeaponId = 'sword';
+  /** What the staff casts. The player chooses it before a wave. */
+  spell: SpellId = 'fire';
   readonly boosts: BoostId[] = [];
   readonly input = { heading: 0, amount: 0 };
 
@@ -155,12 +167,14 @@ export class WildSim {
   private readonly bestBefore: number;
   private queue: Newcomer[] = [];
   /** Seconds until the next wave, and until the next foe. */
-  private rest = 2;
+  private rest: number;
   private arrival = 0;
   /** Seconds until the end of a wave is celebrated. */
   private celebration = 0;
   private ringTime = 0;
   private otherSide = false;
+  /** Whether the staff was used in this wave, so its spell stays as it is until the next one. */
+  private hasCast = false;
   /** Arrows shot in this wave. */
   private spent = 0;
   private readonly wins: Win[] = [];
@@ -174,6 +188,7 @@ export class WildSim {
     this.hearts = this.player.hearts;
     this.boosts.push(...world.player.hunts.unpack(world.player.stock));
     this.field = this.fieldFor();
+    this.rest = this.pause(2);
   }
   /** What captains see of the fight. */
   private fieldFor(): Field {
@@ -236,7 +251,7 @@ export class WildSim {
     return this.boosts.filter((b) => b === boost).length;
   }
   private get reach(): number {
-    return (this.weapon === 'bow' ? BOW.reach : STRIKE_REACH) + this.count('reach') * 0.8;
+    return REACH[this.weapon] + this.count('reach') * 0.8;
   }
   private get power(): number {
     return this.player.powerOf(this.weapon) * (1 + this.count('blade') * 0.35);
@@ -245,15 +260,36 @@ export class WildSim {
   get weapons(): WeaponId[] {
     return WEAPON_IDS.filter((id) => id === 'sword' || this.player.gear[id] > 0);
   }
-  /** Arrows that are left. */
-  get quiver(): number {
-    return this.player.stock.count('arrow');
+  /** Arrows for the bow, or runes for the staff. A sword never runs out. */
+  shotsLeft(weapon: WeaponId = this.weapon): number {
+    const { uses } = weaponInfo(weapon);
+    return uses ? this.player.stock.count(uses) : Infinity;
+  }
+  /** Spells that the player knows. */
+  get spells(): SpellId[] {
+    if (!this.player.gear.staff) return [];
+    return SPELL_IDS.filter((id) => this.player.meets({ skill: 'magic', level: spellInfo(id).level }));
+  }
+  /** Between waves, and until the first spell of a wave. */
+  get canChoose(): boolean {
+    if (this.result || this.choice || this.crossroads) return false;
+    return (!this.foesLeft || !this.hasCast) && this.spells.length > 1;
+  }
+  chooseSpell(spell: SpellId): boolean {
+    if (!this.canChoose || !this.spells.includes(spell)) return false;
+    this.spell = spell;
+    this.events.emit('spellChosen', { spell });
+    return true;
+  }
+  /** Seconds until the next wave, with a moment more for whoever has a spell to choose. */
+  private pause(seconds: number): number {
+    return seconds + (this.spells.length > 1 ? CHOOSING : 0);
   }
   /** Takes another weapon in hand. Nobody can do that in the middle of a blow. */
   swap(to: WeaponId): boolean {
     if (this.result || to === this.weapon || !this.weapons.includes(to)) return false;
-    if (to === 'bow' && !this.quiver) {
-      this.events.emit('quiverEmpty', undefined);
+    if (!this.shotsLeft(to)) {
+      this.events.emit('quiverEmpty', { weapon: to });
       return false;
     }
     if (this.hero.busy && this.hero.action?.move !== 'hurt') this.hero.stop();
@@ -297,7 +333,7 @@ export class WildSim {
     const { hero, input } = this;
     const { position } = hero;
     const striking = hero.busy && hero.action?.move !== 'hurt';
-    const amount = this.result ? 0 : input.amount * (striking ? (this.weapon === 'bow' ? 0.6 : 0.45) : 1);
+    const amount = this.result ? 0 : input.amount * (striking ? (this.weapon === 'sword' ? 0.45 : 0.6) : 1);
     if (amount) {
       if (!hero.busy) hero.heading = input.heading;
       const { x, z } = position;
@@ -347,6 +383,7 @@ export class WildSim {
     this.queue = newWave(this.wave, this.rng, this.player.hunts.prey);
     this.waveSize = this.foesLeft = this.queue.length;
     this.arrival = 0;
+    this.hasCast = false;
     this.guarded = this.count('guard') > 0;
     this.events.emit('waveStarted', { wave: this.wave });
   }
@@ -414,7 +451,7 @@ export class WildSim {
   }
   private waveBeaten(): void {
     const { wave } = this;
-    this.rest = 3.4;
+    this.rest = this.pause(3.4);
     this.celebration = 0.7;
     if (givesBoost(wave) && this.hearts < this.mostHearts) this.hearts += 1;
     for (const drop of this.drops) drop.called = true;
@@ -447,7 +484,7 @@ export class WildSim {
   fightOn(): void {
     if (!this.crossroads) return;
     this.crossroads = null;
-    this.rest = 2.6;
+    this.rest = this.pause(2.6);
     this.offerChoice();
     this.events.emit('foughtOn', undefined);
   }
@@ -462,7 +499,7 @@ export class WildSim {
     this.choice = null;
     this.boosts.push(id);
     if (id === 'heal') this.hearts = Math.min(this.mostHearts, this.hearts + 3);
-    this.rest = 2.2;
+    this.rest = this.pause(2.2);
     this.events.emit('boostTaken', undefined);
   }
 
@@ -477,10 +514,11 @@ export class WildSim {
       const d = distance(foe.body.position, hero.position);
       if (d > this.reach + (foe.isBoss ? 0.8 : 0)) continue;
       const ahead = Math.cos(headingTo(hero.position, foe.body.position) - hero.heading);
-      // From afar the thumb points at somebody, and an arrow is for who fears it most.
+      // From afar the thumb points at somebody, and a shot is for who fears it most.
+      const { by } = WEAPONS[this.weapon];
       const score =
-        this.weapon === 'bow'
-          ? d * 0.6 - ahead * 2.5 - (this.fears(foe, 'ranged') ? 2 : 0) - (foe === this.target ? 1 : 0)
+        by !== 'melee'
+          ? d * 0.6 - ahead * 2.5 - (this.fears(foe, by) ? 2 : 0) - (foe === this.target ? 1 : 0)
           : d - ahead * 0.8 - (foe === this.target ? 0.5 : 0);
       if (score >= lowest) continue;
       lowest = score;
@@ -494,6 +532,7 @@ export class WildSim {
     if (this.result || this.choice || this.crossroads || (hero.busy && hero.action?.move !== 'hurt')) return;
     if (target) hero.look(target.body.position);
     if (this.weapon === 'bow') return this.draw(target, perfect);
+    if (this.weapon === 'staff') return this.cast(target, perfect);
     this.otherSide = !this.otherSide;
     this.events.emit('swung', { perfect });
     hero.perform(perfect ? 'hack' : this.otherSide ? 'slash' : 'slashBack', {
@@ -521,15 +560,26 @@ export class WildSim {
       speed: speed * 2,
       onDone: () => {
         hero.perform('loose', { speed });
-        this.loose(target, perfect);
+        this.loose(target, perfect, null);
       },
     });
   }
-  private loose(target: Foe, perfect: boolean): void {
+  private cast(target: Foe | null, perfect: boolean): void {
+    if (!target) return;
+    const { spell } = this;
+    this.hasCast = true;
+    this.events.emit('casting', { perfect, spell });
+    this.hero.perform('spell', {
+      speed: STAFF.cast * this.player.items.draw,
+      onImpact: () => this.loose(target, perfect, spell),
+    });
+  }
+  /** An arrow, or a spell. */
+  private loose(target: Foe, perfect: boolean, spell: SpellId | null): void {
     this.ringTime = 0;
     const { position } = this.hero;
-    if (!this.player.stock.use('arrow')) return;
-    this.spent += 1;
+    if (!this.player.stock.use(spell ? 'rune' : 'arrow')) return;
+    if (!spell) this.spent += 1;
     const heading = target.dead ? this.hero.heading : headingTo(position, target.body.position);
     const [x, z] = [position.x + Math.sin(heading) * 0.5, position.z + Math.cos(heading) * 0.5];
     this.shots.push({
@@ -538,34 +588,39 @@ export class WildSim {
       previous: { x, z },
       heading,
       left: this.reach + 3,
-      power: this.powerNow(perfect),
+      power: this.powerNow(perfect) * (spell ? spellInfo(spell).power : 1),
       perfect,
       target,
       struck: [],
+      spell,
     });
-    this.events.emit('shot', { perfect });
+    this.events.emit('shot', { perfect, spell });
     if (perfect && this.count('wave')) this.shockwave();
-    if (this.quiver) return;
-    this.events.emit('quiverEmpty', undefined);
+    if (this.shotsLeft()) return;
+    this.events.emit('quiverEmpty', { weapon: this.weapon });
     this.weapon = 'sword';
     this.events.emit('weaponDrawn', { weapon: 'sword' });
   }
   private flyShot(shot: Shot, dt: number): void {
-    const { target } = shot;
+    const { target, spell } = shot;
+    const { speed, half } = spell ? STAFF : BOW;
     if (target?.inReach) shot.heading = headingTo(shot, target.body.position);
-    const step = Math.min(shot.left, BOW.speed * dt);
+    const step = Math.min(shot.left, speed * dt);
     shot.left -= step;
     shot.x += Math.sin(shot.heading) * step;
     shot.z += Math.cos(shot.heading) * step;
     let stops = shot.left <= 0;
     for (const foe of [...this.foes]) {
       if (!foe.inReach || shot.struck.includes(foe)) continue;
-      if (distance(foe.body.position, shot) > BOW.half * foe.size) continue;
+      if (distance(foe.body.position, shot) > half * foe.size) continue;
       shot.struck.push(foe);
       // From here on it flies straight, or it would turn around.
       if (foe === target) shot.target = null;
-      this.hit(foe, shot.power, shot.perfect, 'bow');
-      if (shot.perfect) continue;
+      if (spell) this.burst(foe, shot, spell);
+      else {
+        this.hit(foe, shot.power, shot.perfect, 'bow');
+        if (shot.perfect) continue;
+      }
       stops = true;
       break;
     }
@@ -574,6 +629,35 @@ export class WildSim {
       this.events.emit('arrowStops', { at: { x: shot.x, z: shot.z } });
     }
     if (stops) this.shots.splice(this.shots.indexOf(shot), 1);
+  }
+  /** What a spell does where it hits: it spreads, or jumps on. */
+  private burst(first: Foe, { power, perfect }: Shot, spell: SpellId): void {
+    const { splash, chill = 0, jumps } = spellInfo(spell);
+    const at = { ...first.body.position };
+    this.events.emit('spellBurst', { at, spell, radius: splash?.radius ?? 0 });
+    const others = this.foes.filter((foe) => foe !== first && foe.inReach);
+    const strike = (foe: Foe, part: number) => {
+      foe.chill = Math.max(foe.chill, chill);
+      this.hit(foe, power * part, perfect, 'staff');
+    };
+    strike(first, 1);
+    if (splash)
+      for (const foe of others)
+        if (!foe.dead && distance(foe.body.position, at) < splash.radius) strike(foe, splash.part);
+    if (!jumps) return;
+    let from: Vec2 = at;
+    for (let i = 0, part = jumps.part; i < jumps.times; i++, part *= jumps.part) {
+      const far = (foe: Foe) => distance(foe.body.position, from);
+      const next = others
+        .filter((foe) => !foe.dead && far(foe) < jumps.reach)
+        .sort((a, b) => far(a) - far(b))[0];
+      if (!next) return;
+      others.splice(others.indexOf(next), 1);
+      const to = { ...next.body.position };
+      this.events.emit('spellJumped', { from, to });
+      strike(next, part);
+      from = to;
+    }
   }
   private land(target: Foe | null, perfect: boolean): void {
     this.ringTime = 0;
@@ -592,13 +676,15 @@ export class WildSim {
     return !!foe.style && WEAK_TO[foe.style] === by;
   }
   private hit(foe: Foe, power: number, perfect: boolean, weapon: WeaponId): void {
-    const weak = this.fears(foe, WEAPONS[weapon].by);
-    const blocked = foe.guarded && !perfect;
+    const { by } = WEAPONS[weapon];
+    const weak = this.fears(foe, by);
+    // Spells go right through a shield.
+    const blocked = foe.guarded && !perfect && by !== 'magic';
     const damage = power * (weak ? WEAK_POWER : 1) * (blocked ? SHIELDED : 1);
     foe.health -= damage;
     if (this.count('frost')) foe.cold = true;
     const push = foe.isBoss ? 1.5 : perfect ? 9 : blocked ? 2.5 : 5;
-    this.pushBack(foe, weapon === 'bow' ? push * 0.6 : push);
+    this.pushBack(foe, by === 'melee' ? push : push * 0.6);
     this.events.emit('struck', { foe, damage, perfect, weak, blocked });
     if (foe.health <= 0) return this.kill(foe, weapon);
     if (foe.captain?.vanishes(foe, this.field)) return;
@@ -706,6 +792,7 @@ export class WildSim {
   private act(foe: Foe, dt: number): void {
     const { body } = foe;
     foe.wait -= dt;
+    foe.chill = Math.max(0, foe.chill - dt);
     for (const warning of [...foe.warnings]) this.windUp(foe, warning, dt);
     if (this.result) {
       if (!body.busy) body.move(foe.moves.idle);
@@ -718,7 +805,8 @@ export class WildSim {
   private approach(foe: Foe, dt: number, pace: number): void {
     const { body } = foe;
     const { x, z } = body.position;
-    const speed = foe.speed * (foe.cold ? BOOST_POWER.frost : 1) * pace;
+    const cold = Math.min(foe.cold ? BOOST_POWER.frost : 1, foe.chill ? CHILLED : 1);
+    const speed = foe.speed * cold * pace;
     body.advance(speed * dt * (distance(body.position, this.hero.position) > 7 ? 1.35 : 1));
     if (pace < 0 && ARENA.inland(body.position.x, body.position.z) < 6)
       Object.assign(body.position, { x, z });

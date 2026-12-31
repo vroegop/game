@@ -14,6 +14,8 @@ export const CROPS = {
   carrot: { level: 1, seconds: 5 * 60, xp: 8 },
   potato: { level: 4, seconds: 20 * 60, xp: 14 },
   onion: { level: 7, seconds: 60 * 60, xp: 24 },
+  /** Not to eat: a loom makes cloth of it. */
+  cotton: { level: 8, seconds: 80 * 60, xp: 28 },
   tomato: { level: 10, seconds: 2 * 60 * 60, xp: 36 },
   wheat: { level: 13, seconds: 4 * 60 * 60, xp: 50 },
   pumpkin: { level: 20, seconds: 24 * 60 * 60, xp: 160 },
@@ -39,9 +41,9 @@ interface WildInfo {
 export const WILD: Record<IsletId | IsleId, WildInfo> = {
   copper: { crops: ['carrot', 'potato'], plants: 2, gives: [1, 2], back: 1 },
   gull: { crops: ['potato', 'onion'], plants: 2, gives: [1, 2], back: 1 },
-  pine: { crops: ['carrot', 'onion', 'tomato'], plants: 3, gives: [1, 2], back: 1 },
+  pine: { crops: ['carrot', 'onion', 'cotton', 'tomato'], plants: 3, gives: [1, 2], back: 1 },
   iron: { crops: ['onion', 'tomato'], plants: 3, gives: [2, 2], back: 1 },
-  golden: { crops: ['tomato', 'wheat', 'carrot'], plants: 24, gives: [2, 4], back: 6 },
+  golden: { crops: ['tomato', 'cotton', 'wheat', 'carrot'], plants: 24, gives: [2, 4], back: 6 },
   frost: { crops: ['potato', 'onion', 'wheat'], plants: 24, gives: [3, 4], back: 6 },
   blossom: { crops: ['pumpkin', 'wheat', 'tomato'], plants: 24, gives: [3, 4], back: 6 },
 };
@@ -56,6 +58,7 @@ export const FIRST_WILD = {
     carrot: [8, -9],
     potato: [-14, -52],
     onion: [36, 30],
+    cotton: [60, -20],
     tomato: [84, 0],
     wheat: [70, 62],
     pumpkin: [100, 92],

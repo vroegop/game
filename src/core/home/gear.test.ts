@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { ARROWS, entries, ITEM_IDS, itemInfo, PIECES, suitInfo, WORTH, type ItemId } from '../data';
+import {
+  ARROWS,
+  entries,
+  ITEM_IDS,
+  itemInfo,
+  PIECES,
+  RUNES,
+  suitInfo,
+  WEAVING,
+  WORTH,
+  type ItemId,
+} from '../data';
 import { Emitter } from '../events';
 import { Game, newGame, type GameState } from '../game';
 import type { GameEvents } from '../gameEvents';
@@ -7,6 +18,7 @@ import { Rng } from '../rng';
 import { snap } from '../rules/grid';
 import { levelOf } from '../rules/skills';
 import { wearing } from '../rules/items';
+import { newQueue } from '../rules/workQueue';
 import { homeLayout } from './layout';
 import { todoOf } from './todo';
 
@@ -238,6 +250,44 @@ describe('what archers use', () => {
     expect(levelOf(player.xp.swords).level).toBe(5);
     expect(player.xp.combat).toBe(0);
     expect(home.offer).toBeNull();
+  });
+});
+
+describe('what wizards use', () => {
+  it('cuts runes out of stone, and far more with ice crystal', () => {
+    const { home, player, run } = start();
+    Object.assign(player.stock.chest, { stone: 12, crystal: 1 });
+    expect(home.makeRunes('crystal')).toBe(true);
+    run(6);
+    expect(player.stock.pack.rune).toBe(RUNES.crystal.gives);
+    expect(home.makeRunes('plain')).toBe(true);
+    run(12);
+    expect(player.stock.pack.rune).toBe(RUNES.crystal.gives + 2 * RUNES.plain.gives);
+    expect(player.stock.count('stone')).toBe(0);
+    expect(player.quests.quest('runes').count).toBe(24);
+  });
+  it('weaves cotton in a loom, one at each campfire, and wears a suit of it', () => {
+    const { home, player, run, forge } = start((s) => {
+      s.player.stock.chest.cotton = 16;
+      s.home.pieces.push({ id: 'loom', ...snap('thing', -7, -5, 0), loom: newQueue() });
+    });
+    home.hero.place({ x: -7, z: -3.8 });
+    run(1);
+    expect(home.menu).toMatchObject({ id: 'loom' });
+    for (let i = 0; i < 6; i++) expect(home.works.add('cloth')).toBe(true);
+    expect(home.works.add('cloth')).toBe(false);
+    run(WEAVING.time * 2 + 1);
+    expect(player.stock.count('cloth')).toBe(2);
+    expect(home.away(3600).cloth).toBe(4);
+    expect(player.quests.quest('cloth').count).toBe(6);
+    player.stock.chest.cloth = 8;
+    expect(forge('clothgloves4')).toBe(false);
+    home.makeNeedle();
+    run(4);
+    for (const id of suitInfo('cloth4').items) expect(forge(id), id).toBe(true);
+    expect([player.stock.count('cloth'), player.items.suit?.id]).toEqual([0, 'cloth4']);
+    expect(player.quests.quest('robe').count).toBe(5);
+    expect(player.items.powerOf('staff')).toBeCloseTo(1.24);
   });
 });
 

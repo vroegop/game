@@ -530,7 +530,7 @@ describe('game save', () => {
     const { player, home, settings } = defaultSave();
     const works = { ...home.works, levels: { furnace: 2, mill: 1 } };
     const now = fromVersion(42, { settings, player, home: { ...home, works } });
-    expect(now.home.works.levels).toEqual({ furnace: 2, mill: 1, anvil: 0 });
+    expect(now.home.works.levels).toEqual({ furnace: 2, mill: 1, loom: 0, anvil: 0 });
   });
 
   it('brings the Great Fire to a home of version 24, away from what stands there', () => {
@@ -645,5 +645,16 @@ describe('game save', () => {
     const xp = { ...player.xp, combat: 900, swords: undefined, archery: undefined, crafting: undefined };
     const now = fromVersion(46, { settings, player: { ...player, xp }, home }).player.xp;
     expect(now).toMatchObject({ combat: 900, swords: 900, archery: 0, crafting: 0 });
+  });
+
+  it('gives a home of version 47 magic to learn, and looms as they come', () => {
+    const { player, home, settings } = defaultSave();
+    const { levels } = home.works;
+    const now = fromVersion(47, {
+      settings,
+      player: { ...player, xp: { ...player.xp, magic: undefined } },
+      home: { ...home, works: { ...home.works, levels: { ...levels, loom: undefined } } },
+    });
+    expect([now.player.xp.magic, now.home.works.levels.loom]).toEqual([0, 0]);
   });
 });

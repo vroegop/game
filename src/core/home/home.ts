@@ -84,6 +84,8 @@ import {
   WAYSTONE_IDS,
   waystoneAt,
   ARROWS,
+  RUNES,
+  type RuneId,
   arrowCost,
   ARROW_WOOD,
   NEEDLE,
@@ -347,6 +349,7 @@ export interface AwayReport {
   brought: Goods;
   bars: number;
   flour: number;
+  cloth: number;
   trees: number;
   /** Field beds that are ripe since then. */
   crops: number;
@@ -446,7 +449,7 @@ export class HomeSim {
   /** 0 to 1. For dust, the bouncing backpack, and picking up. */
   walking = 0;
   /** In the hero's right hand. */
-  holding: GearId | 'bow' | 'hammer' | 'flint' | 'rod' | 'shovel' | 'can' | null = null;
+  holding: GearId | 'bow' | 'staff' | 'hammer' | 'flint' | 'rod' | 'shovel' | 'can' | null = null;
   /** Since the game was opened. A new player gets a hint until then. */
   hasWalked = false;
 
@@ -776,6 +779,7 @@ export class HomeSim {
     const countBars = () => BAR_IDS.reduce((sum, bar) => sum + made(bar), 0);
     const barsBefore = countBars();
     const flourBefore = made('flour');
+    const clothBefore = made('cloth');
     let trees = 0;
     this.works.pass(seconds, true);
     this.quickMoves.pass(seconds);
@@ -791,7 +795,8 @@ export class HomeSim {
       for (const [good, n] of entries(helper.away(seconds - (busy.get(helper) ?? 0))))
         brought[good] = (brought[good] ?? 0) + n;
     const flour = made('flour') - flourBefore;
-    return { brought, bars: countBars() - barsBefore, flour, trees, crops, built };
+    const cloth = made('cloth') - clothBefore;
+    return { brought, bars: countBars() - barsBefore, flour, cloth, trees, crops, built };
   }
 
   private fillPots(seconds: number): void {
@@ -1639,6 +1644,7 @@ export class HomeSim {
     const piece: Piece = { id, key: at.key, x: at.x, z: at.z, turn: at.turn };
     if (worksAs(id, 'furnace')) piece.furnace = newQueue();
     if (piece.furnace && id === 'greatfurnace') makeTwin(piece.furnace);
+    if (id === 'loom') piece.loom = newQueue();
     if (id === 'field') piece.soil = newSoil();
     if (id === 'fishpot') piece.pot = { fish: 0, left: FISH_POT.every };
     if (id === 'armorstand')
@@ -1740,6 +1746,7 @@ export class HomeSim {
     }
     if (piece.id === 'campfire' && this.camps.isUsed(piece)) return 'Things were built around this fire';
     if (piece.furnace?.queue.length || piece.furnace?.out.length) return 'The furnace is still working';
+    if (piece.loom?.queue.length || piece.loom?.out.length) return 'The loom is still working';
     if (piece.soil?.crop && piece.soil.left <= 0) return 'Harvest it first';
     if (piece.id === 'gearchest') {
       const { list } = this.pieces;
@@ -1949,7 +1956,7 @@ export class HomeSim {
   private get placesHere(): (Piece | Plant)[] {
     const near = (p: Vec2) => distance(p, this.hero.position);
     const places: (Piece | Plant)[] = (
-      ['furnace', 'anvil', 'chest', 'gearchest', 'fishpot', 'dummy'] as const
+      ['furnace', 'anvil', 'chest', 'gearchest', 'fishpot', 'loom', 'dummy'] as const
     )
       .map((id) => this.pieces.nearest(id, this.hero.position))
       .filter((p): p is Piece => p !== null && near(p) < STATION_REACH);
@@ -2273,7 +2280,7 @@ export class HomeSim {
       return { id: 'empty', label: 'Empty the fish pot', ready: true, run: () => this.emptyPot(piece) };
     }
     if (!opens || this.putAway.some(({ menu }) => menu.piece === piece)) return null;
-    if (piece.furnace) return this.works.menuOf(this.works.stationOf(piece));
+    if (piece.furnace || piece.loom) return this.works.menuOf(this.works.stationOf(piece));
     const menu: QuickMenu = { id: 'chest', piece };
     return { id: 'menu', label: pieceInfo(piece.id).name, ready: true, menu, run: () => undefined };
   }
@@ -2392,6 +2399,19 @@ export class HomeSim {
       player.reach('arrows', gives);
     });
   }
+  makeRunes(id: RuneId): boolean {
+    const { player, events } = this;
+    const { cost, gives, xp, level } = RUNES[id];
+    if (!player.meets({ skill: 'crafting', level })) return false;
+    return this.hammerOut(cost, true, (anvil) => {
+      const { stock } = player;
+      for (let i = 0; i < gives; i++) stock.pick('rune');
+      const left = Math.min(...entries(cost).map(([good, n]) => Math.floor(stock.count(good) / n)));
+      events.emit('runesMade', { at: anvil, n: gives, left });
+      player.gain('crafting', xp);
+      player.reach('runes', gives);
+    });
+  }
   get hasNeedle(): boolean {
     return this.player.quests.did('needle');
   }
@@ -2457,6 +2477,7 @@ export class HomeSim {
     };
     const again = () => this.practise(dummy, weapon);
     if (weapon === 'sword') hero.perform('slash', { speed: 1.5, onImpact: hit, onDone: again });
+    else if (weapon === 'staff') hero.perform('spell', { speed: 1.1, onImpact: hit, onDone: again });
     else
       hero.perform('draw', {
         speed: 1.5,
@@ -2478,16 +2499,18 @@ export class HomeSim {
     const isMetal = make === 'metal';
     const isNew = isMetal && tier >= TIER.iron && !player.items.hasLike(`${slot as ArmourSlot}4`);
     const isNewLeather = make === 'leather' && !player.items.hasLike(`leather${slot as ArmourSlot}2`);
+    const isNewCloth = make === 'cloth' && !player.items.hasLike(`cloth${slot as ArmourSlot}4`);
     const worn = player.items.receive({ id }) === 'worn';
     this.still = 0;
     this.takeTool(isToolSlot(slot) ? slot : 'axe');
     this.events.emit('forged', { item: id, worn });
     this.works.saveBars(forge.cost, anvil);
     player.gain(forge.trains, forge.xp);
-    // Leather is no work for a smith.
-    if (make !== 'leather') player.reach('forge');
+    // Leather and cloth are no work for a smith.
+    if (make !== 'leather' && make !== 'cloth') player.reach('forge');
+    if (isNewCloth) player.reach('robe');
     if (isNewLeather) player.reach('leather');
-    if (slot === 'bow') player.reach('bow');
+    if (slot === 'bow' || slot === 'staff') player.reach(slot);
     if (slot === 'hoe') {
       player.reach('hoe');
       this.fields.can = this.fields.canHolds;

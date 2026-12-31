@@ -106,6 +106,7 @@ export const rigs = {
       shoot: ['Rig_Medium_CombatRanged.glb', 'Ranged_2H_Shoot'],
       bowDraw: ['Rig_Medium_CombatRanged.glb', 'Ranged_Bow_Draw'],
       bowRelease: ['Rig_Medium_CombatRanged.glb', 'Ranged_Bow_Release'],
+      magicShoot: ['Rig_Medium_CombatRanged.glb', 'Ranged_Magic_Shoot'],
       blockHit: ['Rig_Medium_CombatMelee.glb', 'Melee_Block_Hit'],
     },
   },

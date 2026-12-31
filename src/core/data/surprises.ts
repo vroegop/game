@@ -105,6 +105,8 @@ export const WORTH: Partial<Record<GoodId, number>> = {
   iron: 4,
   amberwood: 4,
   tomato: 4,
+  cotton: 3.7,
+  cloth: 9,
   wheat: 4.5,
   blossom: 5,
   gold: 7,

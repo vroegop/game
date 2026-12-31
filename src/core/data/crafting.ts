@@ -100,6 +100,13 @@ export const ARROWS = {
 } satisfies Record<NailBarId, { gives: number; xp: number; level: number }>;
 export const ARROW_WOOD = 2;
 export const arrowCost = (bar: NailBarId): Goods => ({ wood: ARROW_WOOD, [bar]: 1 });
+/** Runes are cut out of stone. A bit of ice crystal in the ink makes three times as many. The level is of crafting. */
+export const RUNES = {
+  plain: { cost: { stone: 4 }, gives: 12, xp: 60, level: 1 },
+  crystal: { cost: { stone: 4, crystal: 1 }, gives: 35, xp: 700, level: 30 },
+} as const satisfies Record<string, { cost: Goods; gives: number; xp: number; level: number }>;
+export type RuneId = keyof typeof RUNES;
+export const RUNE_IDS = Object.keys(RUNES) as RuneId[];
 /** Made once, and never used up. Studs and cloth cannot do without it. */
 export const NEEDLE = { cost: { ironbar: 1 }, level: 20, xp: 400 } as const satisfies {
   cost: Goods;
@@ -226,10 +233,27 @@ const BOW: GearInfo = {
     8: { name: 'Starwood bow', cost: { starbar: 6, starwood: 14 }, level: 60 },
   },
 };
+/** The staff is named after its wood too. The bar holds the stone at its top. */
+const STAFF: GearInfo = {
+  name: 'staff',
+  gives: 'Casts spells in the Wildlands',
+  skill: 'crafting',
+  starts: 'magic',
+  tiers: {
+    2: { name: 'Staff', cost: { bar: 2, wood: 8, stone: 6 } },
+    3: { name: 'Oak staff', cost: { bronzebar: 3, oak: 10 }, level: 11 },
+    4: { name: 'Willow staff', cost: { ironbar: 4, willow: 12 }, level: 21 },
+    5: { name: 'Amberwood staff', cost: { steelbar: 4, amberwood: 12, crystal: 2 }, level: 31 },
+    6: { name: 'Blossom staff', cost: { froststeelbar: 4, blossom: 12, crystal: 3 }, level: 41 },
+    7: { name: 'Frostpine staff', cost: { embersteelbar: 4, frostpine: 14, crystal: 4 }, level: 51 },
+    8: { name: 'Starwood staff', cost: { starbar: 5, starwood: 14, star: 4 }, level: 61 },
+  },
+};
 /** Every tool that the anvil makes. Armour and jewelry are in `items.ts`, and so are the tools as items. */
-export type WareId = GearId | 'bow' | 'rod';
-export const WARE_IDS: readonly WareId[] = [...GEAR_IDS, 'bow', 'rod'];
-export const wareInfo = (id: WareId): GearInfo => (id === 'rod' ? ROD : id === 'bow' ? BOW : gearInfo(id));
+export type WareId = GearId | 'bow' | 'staff' | 'rod';
+export const WARE_IDS: readonly WareId[] = [...GEAR_IDS, 'bow', 'staff', 'rod'];
+const WARES: Record<WareId, GearInfo> = { ...FORGE, bow: BOW, staff: STAFF, rod: ROD };
+export const wareInfo = (id: WareId): GearInfo => WARES[id];
 /** From which tier a rod does something. A better one does all that the older ones do. */
 export const RODS = { window: { from: 2, adds: 0.08 }, slack: { from: 3 }, strong: { from: 4 } } as const;
 /** Hammer blows it takes to forge something. */

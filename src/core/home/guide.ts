@@ -35,6 +35,9 @@ import {
   suitInfo,
   ARROW_WOOD,
   ARROWS,
+  NEEDLE,
+  RUNES,
+  WEAVING,
   type SuitId,
   type WoodId,
   ROCKS,
@@ -163,7 +166,11 @@ export type Step =
   /** A skill has to be better first. */
   | { do: 'train'; skill: SkillId; level: number }
   | { do: 'nails' }
-  | { do: 'arrows' };
+  | { do: 'arrows' }
+  | { do: 'runes' }
+  | { do: 'needle' }
+  /** At the loom, and in its menu. */
+  | { do: 'weave'; isOpen: boolean };
 
 /** What cannot go on with a full backpack. */
 const FILLS_PACK: readonly Step['do'][] = ['get', 'farm', 'train'];
@@ -587,6 +594,14 @@ export class Guide {
         return this.toWare('bow');
       case 'arrows':
         return this.toArrows();
+      case 'staff':
+        return this.toWare('staff');
+      case 'runes':
+        return this.toRunes();
+      case 'cloth':
+        return this.toLoom(1);
+      case 'robe':
+        return this.home.hasNeedle ? this.toSuit('cloth4') : this.toNeedle();
       case 'jewel':
         return this.toCraft(this.home.craftOf('minerring'));
       case 'sell':
@@ -724,6 +739,34 @@ export class Guide {
     if (!this.piece('anvil')) return this.toBuild('anvil');
     this.step = { do: 'arrows' };
     return this.piece('anvil');
+  }
+  private toRunes(): Landmark | null {
+    const source = this.sourceOf(RUNES.plain.cost);
+    if (source) return source;
+    if (!this.piece('anvil')) return this.toBuild('anvil');
+    this.step = { do: 'runes' };
+    return this.piece('anvil');
+  }
+  private toNeedle(): Landmark | null {
+    const { level, cost } = NEEDLE;
+    if (!this.home.player.meets({ skill: 'smithing', level }))
+      return this.train({ skill: 'smithing', level });
+    const source = this.sourceOf(cost);
+    if (source) return source;
+    if (!this.piece('anvil')) return this.toBuild('anvil');
+    this.step = { do: 'needle' };
+    return this.piece('anvil');
+  }
+  /** Cotton, and the loom. */
+  private toLoom(cloth: number): Landmark | null {
+    const { pieces, player, menu, hero } = this.home;
+    const piece = pieces.nearest('loom', hero.position);
+    if (!piece) return this.toBuild('loom');
+    const isOpen = menu?.piece === piece;
+    if (comingFrom(piece.loom!, 'cloth') >= cloth) this.step = { do: 'wait', at: 'loom' };
+    else if (!player.stock.has(WEAVING.needs)) return this.toField('cotton');
+    else this.step = { do: 'weave', isOpen };
+    return { type: 'piece', piece };
   }
   /** Metals that the player can melt and knows the ore of, the best first. */
   private get metals(): OreId[] {
@@ -934,6 +977,8 @@ export class Guide {
       if (isBar(good)) return this.smelting(good, n);
       if (good === 'nails') return this.toNails();
       if (good === 'arrow') return this.toArrows();
+      if (good === 'rune') return this.toRunes();
+      if (good === 'cloth') return this.toLoom(n);
       if (isWood(good)) return this.timber(good);
       return isRock(good) ? this.mine(good) : null;
     }

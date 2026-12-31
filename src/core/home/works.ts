@@ -8,6 +8,7 @@ import {
   pieceInfo,
   SECOND_FURNACE,
   stationInfo,
+  WEAVING,
   XP,
   type DeedId,
   type GoodId,
@@ -22,6 +23,7 @@ import type { Vec2 } from '../math';
 import {
   addJob,
   comingFrom,
+  copyQueue,
   gemsFor,
   newQueue,
   placesOf,
@@ -35,7 +37,7 @@ import { LANDMARK_SPOTS } from './layout';
 import type { Piece } from './pieces';
 import { landAt } from './sea';
 
-/** Something with a queue: a furnace, or the mill. */
+/** Something with a queue: a furnace, a loom, or the mill. */
 export interface Station extends Vec2 {
   id: StationId;
   /** The same as long as it stands, also after it moved. */
@@ -52,7 +54,7 @@ export interface WorksState {
   mill: WorkQueue;
 }
 export const newWorks = (): WorksState => ({
-  levels: { furnace: 0, mill: 0, anvil: 0 },
+  levels: { furnace: 0, mill: 0, loom: 0, anvil: 0 },
   furnaces: 1,
   mill: newQueue(),
 });
@@ -88,28 +90,29 @@ export class Works {
     this.levels = { ...levels };
     this.furnaces = Math.max(furnaces, home.pieces.furnaces.length);
     const { x, z } = LANDMARK_SPOTS.mill;
-    this.mill = { id: 'mill', key: 'mill', x, z, work: copyOf(mill), piece: null };
+    this.mill = { id: 'mill', key: 'mill', x, z, work: copyQueue(mill), piece: null };
   }
   save(): WorksState {
     const { levels, furnaces, mill } = this;
-    return { levels: { ...levels }, furnaces, mill: copyOf(mill.work) };
+    return { levels: { ...levels }, furnaces, mill: copyQueue(mill.work) };
   }
 
   /** Every station that the player has. */
   get list(): Station[] {
     const { pieces, repairs } = this.home;
-    const all = pieces.furnaces.map((piece) => this.stationOf(piece));
+    const all = [...pieces.furnaces, ...pieces.looms].map((piece) => this.stationOf(piece));
     return repairs.isDone('mill') ? [...all, this.mill] : all;
   }
   stationOf(piece: Piece): Station {
     const { x, z, key } = piece;
-    return { id: 'furnace', key, x, z, work: piece.furnace!, piece };
+    const { loom } = piece;
+    return { id: loom ? 'loom' : 'furnace', key, x, z, work: (loom ?? piece.furnace)!, piece };
   }
   /** What a station can make, as far as the player knows it. */
   jobsAt(id: StationId): JobId[] {
     const { stock, quests } = this.home.player;
     return stationInfo(id).jobs.filter((job) => {
-      if (job === 'ore' || job === 'flour' || stock.count(JOBS[job].gives)) return true;
+      if (job === 'ore' || job === 'flour' || job === 'cloth' || stock.count(JOBS[job].gives)) return true;
       // Whoever knows everything that goes in also sees what comes out, and what it takes.
       return entries(JOBS[job].needs).every(
         ([good]) =>
@@ -152,6 +155,10 @@ export class Works {
     player.barsMade(jobs.filter(isOre).map((ore) => JOBS[ore].gives));
     const flour = jobs.filter((job) => job === 'flour').length;
     if (flour) player.gain('cooking', MILLING.xp * flour);
+    const cloth = jobs.filter((job) => job === 'cloth').length;
+    if (!cloth) return;
+    player.gain('crafting', WEAVING.xp * cloth);
+    player.reach('cloth', cloth);
   }
   /** Brings what is done to a chest on the island. The rest waits until there is room. */
   private empty(station: Station): void {
@@ -323,4 +330,3 @@ export class Works {
 }
 
 const BARS: readonly GoodId[] = BAR_IDS;
-const copyOf = (work: WorkQueue): WorkQueue => ({ ...work, queue: [...work.queue], out: [...work.out] });

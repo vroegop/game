@@ -2,7 +2,7 @@ import { pieceInfo, worksAs, type PieceId } from '../data';
 import { distance, type Vec2 } from '../math';
 import type { Soil } from '../rules/fields';
 import type { Copy } from '../rules/items';
-import type { WorkQueue } from '../rules/workQueue';
+import { copyQueue, type WorkQueue } from '../rules/workQueue';
 import { stateOf } from '../rules/houses';
 import { findRooms, inRoom, type Placed, type Room, type Spot } from '../rules/grid';
 
@@ -12,6 +12,7 @@ export const PLAYER = 0;
 /** Something the player built. */
 export interface Piece extends Placed {
   furnace?: WorkQueue;
+  loom?: WorkQueue;
   /** Of a field bed. */
   soil?: Soil;
   /** A fish pot: how many are in it, and the seconds until the next. */
@@ -39,7 +40,8 @@ export class Pieces {
   save(): Piece[] {
     return this.list.map((p) => {
       const copy = { ...p };
-      if (p.furnace) copy.furnace = { ...p.furnace, queue: [...p.furnace.queue], out: [...p.furnace.out] };
+      if (p.furnace) copy.furnace = copyQueue(p.furnace);
+      if (p.loom) copy.loom = copyQueue(p.loom);
       if (p.pot) copy.pot = { ...p.pot };
       if (p.soil) copy.soil = { ...p.soil };
       if (p.suit) copy.suit = p.suit.map((item) => ({ ...item }));
@@ -49,6 +51,9 @@ export class Pieces {
 
   get furnaces(): (Piece & { furnace: WorkQueue })[] {
     return this.list.filter((p): p is Piece & { furnace: WorkQueue } => p.furnace !== undefined);
+  }
+  get looms(): Piece[] {
+    return this.list.filter((p) => p.loom);
   }
   get pots(): (Piece & { pot: NonNullable<Piece['pot']> })[] {
     return this.list.filter((p): p is Piece & { pot: NonNullable<Piece['pot']> } => p.pot !== undefined);

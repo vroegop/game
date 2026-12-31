@@ -130,6 +130,10 @@ export type DeedId =
   | 'arrows'
   | 'needle'
   | 'leather'
+  | 'staff'
+  | 'runes'
+  | 'cloth'
+  | 'robe'
   /** Skeletons that were beaten, by kind. */
   | `slay:${RankId}`;
 /** For these the highest number counts, and not the sum. */
@@ -1092,6 +1096,46 @@ export const QUESTS = {
     gems: 5,
     gives: 'Arrows that hit harder',
   },
+  staff: {
+    group: 'craft',
+    after: 'bow',
+    icon: 'staff2',
+    text: 'Make a staff',
+    hint: 'At the anvil, from wood, stone and two copper bars. Spells go right through shields',
+    deed: 'staff',
+    gems: 3,
+  },
+  runes: {
+    group: 'craft',
+    after: 'staff',
+    icon: 'rune',
+    text: 'Make 24 runes',
+    hint: 'At the anvil, from nothing but stone. Every spell takes one',
+    deed: 'runes',
+    of: 24,
+    gems: 3,
+  },
+  cloth: {
+    group: 'craft',
+    after: 'runes',
+    icon: 'cloth',
+    text: 'Weave 8 pieces of cloth',
+    hint: 'Grow cotton on your field, and put it in a loom',
+    deed: 'cloth',
+    of: 8,
+    gems: 5,
+  },
+  robe: {
+    group: 'craft',
+    after: 'cloth',
+    icon: 'clothplate4',
+    text: 'Make a suit of cloth',
+    hint: 'Five pieces at the anvil, with a needle of iron. Cloth is for who casts spells',
+    deed: 'robe',
+    of: 5,
+    gems: 10,
+    gives: 'Spells that hit harder',
+  },
   wave5: {
     group: 'wild',
     after: 'wave2',
@@ -1242,9 +1286,13 @@ export const QUEST_PATH: readonly QuestId[] = [
   'arrows',
   'wave2',
   'leather',
+  'staff',
+  'runes',
   'sailboat',
   'gold',
   'jewel',
+  'cloth',
+  'robe',
   'amberwood',
   'steel',
   'blossom',

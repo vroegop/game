@@ -22,6 +22,7 @@ import type {
   PartId,
   Rank,
   WeaponId,
+  SpellId,
   RegionId,
   SiteId,
   RepairMove,
@@ -114,6 +115,7 @@ export interface GameEvents {
   coinsSpent: { n: number };
   /** From one bar and some wood. `left` is for how many more there is enough. */
   arrowsMade: { at: Vec2; n: number; left: number };
+  runesMade: { at: Vec2; n: number; left: number };
   needleMade: undefined;
   practised: { at: Vec2; weapon: WeaponId };
   /** From one bar. `left` is how many more there are. */
@@ -355,12 +357,20 @@ export interface GameEvents {
   boostTaken: undefined;
   swung: { perfect: boolean };
   bowDrawn: { perfect: boolean };
-  /** An arrow of the hero left. */
-  shot: { perfect: boolean };
+  /** The hero raises the staff. */
+  casting: { perfect: boolean; spell: SpellId };
+  /** An arrow or a spell of the hero left. */
+  shot: { perfect: boolean; spell: SpellId | null };
+  /** A spell hit somebody, and reaches this far around. */
+  spellBurst: { at: Vec2; spell: SpellId; radius: number };
+  /** Lightning goes on to the next one. */
+  spellJumped: { from: Vec2; to: Vec2 };
+  /** For the next wave. */
+  spellChosen: { spell: SpellId };
   /** The hero has another weapon in hand. */
   weaponDrawn: { weapon: WeaponId };
-  /** No arrows, so the bow is of no use. */
-  quiverEmpty: undefined;
+  /** No arrows or runes are left, so this weapon is of no use. */
+  quiverEmpty: { weapon: WeaponId };
   /** After a wave: arrows that are still good. */
   arrowsFound: { n: number };
   /** `weak` when it was hit by what it is weak to, and `blocked` when its shield took a part of it. */
