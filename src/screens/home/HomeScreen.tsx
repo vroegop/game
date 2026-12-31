@@ -11,6 +11,7 @@ import { StickZone } from '../../ui/StickZone';
 import { Bag } from './Bag';
 import { BuilderPanel } from './BuilderPanel';
 import { Dock } from './Dock';
+import { Helm } from './Helm';
 import { HelpersButton } from './HelpersButton';
 import { MapButton } from './MapButton';
 import { WindDial } from './WindDial';
@@ -58,12 +59,14 @@ export function HomeScreen() {
         <Feed />
         <WindDial />
         <MiniMap />
+        <Helm />
         <ZoomButton />
         <Dock />
       </div>
       <BuilderPanel />
       {!busy && <Coach />}
       {!busy && <FishingCoach />}
+      {!busy && <HelmCoach />}
     </>
   );
 }
@@ -106,6 +109,18 @@ function Coach() {
     <div className={`coach ${leaving ? 'leaving' : ''}`}>
       <p>Drag to walk</p>
       <div className="coach__hand" />
+    </div>
+  );
+}
+
+/** How to sail, until the first sail is set. */
+function HelmCoach() {
+  const waiting = useLive(({ home: { boat, fishing } }) => boat.aboard && !boat.hasSailed && !fishing.phase);
+  const { shown, leaving } = useLinger(waiting ? true : null, 400);
+  if (!shown) return null;
+  return (
+    <div className={`coach coach--helm ${leaving ? 'leaving' : ''}`}>
+      <p>Up for sail, sideways to steer</p>
     </div>
   );
 }

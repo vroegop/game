@@ -3,7 +3,7 @@ import { bake, type Part } from '../engine/geometry';
 import type { Models } from '../engine/models';
 import { palette } from '../palette';
 import { block, shapes } from './block';
-import { sheet, type Point } from './sailboat';
+import { sheet, type Point } from './sheet';
 
 const { post, wood, trader } = palette;
 /** Half the width of the stall. */

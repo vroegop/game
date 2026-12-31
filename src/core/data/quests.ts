@@ -787,7 +787,7 @@ export const QUESTS = {
     after: 'dock',
     icon: 'fish',
     text: 'Catch three times at sea',
-    hint: 'From a boat or the end of the dock, at fishing level 10',
+    hint: 'From a boat without sail or the end of the dock, at fishing level 10',
     deed: 'seafish',
     of: 3,
     gems: 5,

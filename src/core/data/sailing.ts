@@ -14,7 +14,7 @@ interface BoatInfo {
   upgrades: readonly BoatUpgrade[];
   /** What it takes to repair it after a storm. */
   mend: Goods;
-  /** Radians per second. */
+  /** Radians per second with the rudder hard over, at speed. */
   turn: number;
   /** Paces from the closest coast. Further out needs a better boat. */
   reach: number;
@@ -40,14 +40,14 @@ export const BOATS = {
   raft: {
     name: 'Raft',
     cost: { wood: 20, stone: 10 },
-    speed: 5,
+    speed: 3.4,
     hold: 20,
     upgrades: [
-      { name: 'A larger sail', cost: { wood: 30, bar: 8 }, speed: 0.4, hold: 8 },
-      { name: 'A deck of planks', cost: { wood: 40, bronzebar: 8 }, speed: 0.4, hold: 8 },
+      { name: 'A larger sail', cost: { wood: 30, bar: 8 }, speed: 0.2, hold: 8 },
+      { name: 'A deck of planks', cost: { wood: 40, bronzebar: 8 }, speed: 0.2, hold: 8 },
     ],
     mend: { wood: 12 },
-    turn: 2.6,
+    turn: 1.05,
     reach: 52,
     draught: 1.9,
     berth: 2.75,
@@ -56,15 +56,15 @@ export const BOATS = {
   sailboat: {
     name: 'Sailboat',
     cost: { wood: 60, ironbar: 12 },
-    speed: 6.4,
+    speed: 4.2,
     hold: 42,
     upgrades: [
-      { name: 'A deeper hold', cost: { wood: 60, bronzebar: 12 }, speed: 0.5, hold: 12 },
-      { name: 'A copper hull', cost: { wood: 40, bar: 40 }, speed: 0.5, hold: 12 },
-      { name: 'Masts of blossom wood', cost: { blossom: 30, ironbar: 16 }, speed: 0.5, hold: 12 },
+      { name: 'A deeper hold', cost: { wood: 60, bronzebar: 12 }, speed: 0.3, hold: 12 },
+      { name: 'A copper hull', cost: { wood: 40, bar: 40 }, speed: 0.3, hold: 12 },
+      { name: 'Masts of blossom wood', cost: { blossom: 30, ironbar: 16 }, speed: 0.3, hold: 12 },
     ],
     mend: { wood: 24, bar: 4 },
-    turn: 2.2,
+    turn: 0.9,
     reach: Infinity,
     draught: 2.4,
     berth: 3.5,
@@ -73,16 +73,16 @@ export const BOATS = {
   brig: {
     name: 'Brig',
     cost: { blossom: 60, ironbar: 30, goldbar: 12 },
-    speed: 8.5,
+    speed: 5.5,
     hold: 84,
     upgrades: [
-      { name: 'Iron ribs', cost: { wood: 120, ironbar: 30 }, speed: 0.5, hold: 14 },
-      { name: 'Sails from the south', cost: { blossom: 60, goldbar: 16 }, speed: 0.5, hold: 14 },
-      { name: 'An ice breaker', cost: { ironbar: 40, crystal: 30 }, speed: 0.5, hold: 14 },
-      { name: 'A golden figurehead', cost: { goldbar: 40, crystal: 40 }, speed: 0.5, hold: 14 },
+      { name: 'Iron ribs', cost: { wood: 120, ironbar: 30 }, speed: 0.3, hold: 14 },
+      { name: 'Sails from the south', cost: { blossom: 60, goldbar: 16 }, speed: 0.3, hold: 14 },
+      { name: 'An ice breaker', cost: { ironbar: 40, crystal: 30 }, speed: 0.3, hold: 14 },
+      { name: 'A golden figurehead', cost: { goldbar: 40, crystal: 40 }, speed: 0.3, hold: 14 },
     ],
     mend: { wood: 40, ironbar: 6 },
-    turn: 1.9,
+    turn: 0.75,
     reach: Infinity,
     draught: 2.8,
     berth: 4.4,
@@ -213,14 +213,30 @@ export const WIND = {
   settles: 0.7,
   /** No boat sails closer to where the wind comes from than this: about 40 degrees. */
   closest: 0.7,
-  /** Steering almost straight into it, a boat stays on the side where it is. */
-  keeps: 0.18,
   /** Part of its speed that a boat gets: as close to the wind as it can, and along with it. */
-  pace: [0.6, 1.25],
-  /** What is left of it straight into the wind, in a turn. */
-  stalled: 0.2,
+  pace: [0.55, 1.15],
+  /** Radians per second that the wind pushes a bow aside that points too close to it. */
+  pushes: 0.3,
   /** How quickly it gets to its speed, per second, for the same two courses. */
   gain: [0.35, 0.8],
   /** The crew rows the last bit to the shore, whatever the wind does. */
   rowing: 0.45,
+} as const;
+/** How a boat is sailed: the thumb sets the rudder and the sail, and both stay as they are. */
+export const HELM = {
+  /** Part of its speed that a boat gets, for no sail, half of it and all of it. */
+  sails: [0, 0.55, 1],
+  /** The same for the crew that rows it backwards. */
+  back: -0.35,
+  /** How quickly the rudder turns, from the middle to one side, per second. */
+  rudder: 2,
+  /** The thumb this far from the middle does not mean the rudder, 0 to 1. */
+  straight: 0.22,
+  /** The thumb this far up or down changes the sail, and again after so many seconds. */
+  pull: 0.62,
+  again: 0.7,
+  /** What is left of a turn without any speed, so nobody is ever stuck. */
+  still: 0.35,
+  /** Speed that a turn costs with the rudder hard over. */
+  drag: 0.2,
 } as const;

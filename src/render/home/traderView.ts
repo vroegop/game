@@ -1,13 +1,14 @@
-import type { Group } from 'three';
+import { Group } from 'three';
 import { overlay } from '../../app/overlay';
 import { DOCK } from '../../core/home/sea';
 import { STALL, TRADER_BERTH } from '../../core/home/trader';
-import { distance } from '../../core/math';
+import { angleDelta, distance } from '../../core/math';
 import { SAILBOAT_DECK, sailboat } from '../craft/sailboat';
+import { Rig } from '../craft/sails';
 import { stall, STALL_LAMP } from '../craft/stall';
 import { Figure } from '../engine/figure';
 import { ease, frame, now, random, shaderStorm } from '../engine/frame';
-import { build } from '../engine/geometry';
+import { bake, build } from '../engine/geometry';
 import type { Stage, Tween, View } from '../engine/stage';
 import { palette } from '../palette';
 import { SIGNS_FROM } from './overviewView';
@@ -23,6 +24,7 @@ const SAILS_OFF = { seconds: 11, paces: 62 };
 export class TraderView implements View {
   private readonly stage: Stage;
   private readonly boat: Group;
+  private readonly rig: Rig;
   private readonly stand: Group;
   private readonly figure: Figure;
   private isHere = false;
@@ -34,7 +36,9 @@ export class TraderView implements View {
   constructor(stage: Stage) {
     this.stage = stage;
     const { trader } = stage.game.home.surprises;
-    this.boat = build(sailboat(palette.trader.sails, palette.trader.hull));
+    const { hull, sails } = sailboat(palette.trader.sails, palette.trader.hull);
+    this.rig = new Rig(sails);
+    this.boat = new Group().add(build(bake(hull)), this.rig.object);
     this.stand = build(stall(stage.models));
     // The shadow of the awning covers those of what lies under it.
     this.stand.children.slice(2).forEach((part) => (part.castShadow = false));
@@ -72,6 +76,7 @@ export class TraderView implements View {
       Math.sin(time * 1.05 + 2) * 0.024 * rough + Math.sin(this.gone * Math.PI) * 0.09,
       'YXZ',
     );
+    this.rig.update(angleDelta(heading, stage.game.home.wind.heading), this.leaving ? 1 : 0);
     if (this.leaving && this.gone > 0.02 && now(9)) this.foam(heading);
     if (!this.isHere) return void overlay.place('trader', null);
     const away = distance(STALL, hero.position);

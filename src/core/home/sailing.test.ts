@@ -3,10 +3,11 @@ import { BOAT_IDS, BOATS, boatInfo, boatWith, CARRY, HARBOR, isleInfo, STORM, WI
 import { Emitter } from '../events';
 import { Game, newGame, type GameState } from '../game';
 import type { GameEvents } from '../gameEvents';
-import { angleDelta } from '../math';
+import { angleDelta, distance } from '../math';
 import { Rng } from '../rng';
 import { snap } from '../rules/grid';
 import { inlandAt, JETTY, mooringOf } from './sea';
+import { letGo, pilot } from './testPilot';
 
 const DT = 1 / 60;
 
@@ -106,6 +107,43 @@ describe('the hold', () => {
     expect(home.offer?.id).not.toBe('unload');
   });
 
+  it('opens like a chest on an island without one, and goes in the backpack', () => {
+    const { home, player, run, count } = start((s) => {
+      s.player.stock.hasChest = false;
+      s.player.stock.hold = { wood: 30, stone: 4 };
+    });
+    const { stock } = player;
+    const opened = count('holdOpened');
+    home.hero.place(JETTY);
+    run(0.1);
+    home.boat.board();
+    run(1);
+    home.boat.goAshore();
+    run(1);
+    expect(home.offer).toMatchObject({ id: 'cargo' });
+    home.accept();
+    expect(opened).toHaveLength(1);
+    home.takeCargo('pack', 'stone');
+    home.takeCargo('pack');
+    expect(stock.pack).toMatchObject({ stone: 4, wood: stock.carry - 4 });
+    home.loadBoat('pack', 'wood', 1);
+    expect([stock.hold.wood, stock.free]).toEqual([30 - stock.carry + 5, 1]);
+    run(0.1);
+    expect(home.offer?.id).toBe('board');
+  });
+
+  it('leaves in the backpack what the player takes along at sea', () => {
+    const { home, player, run } = start((s) => {
+      atSea(s);
+      s.player.stock.hold = { wood: 9 };
+    });
+    home.play();
+    run(1);
+    home.takeCargo('pack', 'wood', 5);
+    run(2);
+    expect(player.stock).toMatchObject({ inPack: 5, inHold: 4 });
+  });
+
   it('belongs to the shore where the boat lies', () => {
     const { home, player, run } = start((s) => {
       s.player.stock.hold = { wood: 5 };
@@ -182,10 +220,8 @@ describe('the wind', () => {
   const speedAt = (angle: number) => {
     const { home, run } = sailing();
     home.boat.body.heading = home.wind.heading + angle;
-    run(8, () => {
-      home.input.heading = home.boat.body.heading;
-      home.input.amount = 1;
-    });
+    home.boat.trim(2);
+    run(8);
     return home.boat.speed;
   };
   it('makes a boat faster along with it and slower against it', () => {
@@ -200,26 +236,29 @@ describe('the wind', () => {
     const { home, run, count } = sailing();
     const told = count('windAgainst');
     const off = () => Math.abs(angleDelta(home.wind.eye, home.boat.body.heading));
-    const steer = (aside: number) => () => {
-      home.input.heading = home.wind.eye + aside;
-      home.input.amount = 1;
-    };
-    run(6, steer(0));
+    const steer = (aside: number) => () => pilot(home, home.wind.eye + aside);
+    home.boat.body.heading = home.wind.eye + 0.1;
+    home.boat.trim(2);
+    const before = { ...home.boat.body.position };
+    run(1);
+    expect(distance(before, home.boat.body.position)).toBeLessThan(0.5);
+    // With the rudder in the middle the wind turns the bow away.
+    run(4);
     expect(off()).toBeGreaterThan(WIND.closest - 0.05);
     expect(told).toHaveLength(1);
     // Steering to the other side brings the boat through the wind.
     const side = angleDelta(home.wind.eye, home.boat.body.heading) > 0 ? -1 : 1;
-    run(4, steer(side * 0.4));
+    run(9, steer(side * 0.4));
     expect(angleDelta(home.wind.eye, home.boat.body.heading) * side).toBeGreaterThan(WIND.closest - 0.05);
   });
 
   it('brings a boat to speed bit by bit, sooner with the wind', () => {
     const after = (seconds: number, angle: number) => {
       const { home, run } = sailing();
-      home.input.heading = home.boat.body.heading = home.wind.heading + angle;
-      home.input.amount = 1;
+      home.boat.body.heading = home.wind.heading + angle;
+      home.boat.trim(2);
       run(seconds);
-      return home.boat.speed / (home.boat.pace * home.wind.pace(home.input.heading));
+      return home.boat.speed / (home.boat.pace * home.wind.pace(home.boat.body.heading));
     };
     expect(after(0.5, 0)).toBeLessThan(0.5);
     expect(after(5, 0)).toBeGreaterThan(0.9);
@@ -235,6 +274,94 @@ describe('the wind', () => {
     run(10);
     expect(turns).toHaveLength(1);
     expect(Math.abs(home.wind.heading - before)).toBeGreaterThan(WIND.turns[0] * 0.9);
+  });
+});
+
+describe('the helm', () => {
+  const thumb = (across: number, up: number) => ({ across, up, amount: Math.hypot(across, up) });
+
+  it('sets the rudder, which stays there and turns the boat bit by bit', () => {
+    const { home, run } = sailing();
+    const { boat, input } = home;
+    const turned = (seconds: number) => {
+      const before = boat.body.heading;
+      run(seconds);
+      return angleDelta(before, boat.body.heading);
+    };
+    boat.body.heading = home.wind.heading;
+    Object.assign(input, thumb(1, 0));
+    const first = turned(0.2);
+    // Seen from above, to the right is a smaller heading.
+    expect(first).toBeLessThan(0);
+    expect(first).toBeGreaterThan(-0.05);
+    turned(1);
+    letGo(home);
+    const later = turned(0.2);
+    expect(later).toBeLessThan(first);
+    expect(boat.rudder).toBe(1);
+
+    // Straight up means straight ahead.
+    Object.assign(input, thumb(0.1, 0.9));
+    turned(1);
+    letGo(home);
+    expect(boat.rudder).toBe(0);
+    expect(turned(1)).toBeCloseTo(0);
+  });
+
+  it('sets and takes in the sail, and goes on without a hand', () => {
+    const { home, run, count } = sailing();
+    const { boat, input } = home;
+    const set = count('sailSet');
+    boat.body.heading = home.wind.heading;
+    const pull = (up: number, seconds = 0.2) => {
+      Object.assign(input, thumb(0, up));
+      run(seconds);
+      letGo(home);
+      run(0.1);
+    };
+    pull(1);
+    expect(boat.sail).toBe(1);
+    run(5);
+    const half = boat.speed;
+    expect(half).toBeGreaterThan(1);
+    pull(1);
+    expect(boat.sail).toBe(2);
+    run(5);
+    expect(boat.speed).toBeGreaterThan(half * 1.4);
+    // One long pull takes everything in, and never more than that.
+    pull(-1, 4);
+    expect(boat.sail).toBe(0);
+    run(8);
+    expect(boat.speed).toBeCloseTo(0, 1);
+    Object.assign(input, thumb(0, -1));
+    run(2);
+    expect(boat.speed).toBeLessThan(-0.5);
+    letGo(home);
+    run(0.1);
+    expect(boat.sail).toBe(0);
+    expect(set.map(({ sail }) => sail)).toEqual([1, 2, 1, 0, -1, 0]);
+  });
+
+  it('tells once how to stop going in circles', () => {
+    const { home, run, count } = sailing();
+    const told = count('goesRound');
+    home.boat.trim(2);
+    home.boat.helm = 1;
+    run(30);
+    expect(told).toHaveLength(1);
+  });
+
+  it('drifts to a stop in a menu, and sails on after it', () => {
+    const { home, run } = sailing();
+    home.boat.body.heading = home.wind.heading;
+    home.boat.trim(2);
+    run(4);
+    home.playing = false;
+    run(6);
+    expect(home.boat.speed).toBeLessThan(0.1);
+    home.playing = true;
+    run(4);
+    expect(home.boat.speed).toBeGreaterThan(2);
   });
 });
 
