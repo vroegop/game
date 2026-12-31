@@ -39,7 +39,7 @@ import type { Quest } from './rules/quests';
 import type { Foe, Warning } from './wild/foe';
 
 export type HintId =
-  'needs-axe' | 'needs-pickaxe' | 'needs-better-pickaxe' | 'needs-better-axe' | 'empty-can';
+  'needs-axe' | 'needs-pickaxe' | 'needs-better-pickaxe' | 'needs-better-axe' | 'empty-can' | 'no-seeds';
 
 /**
  * Everything the simulation reports. Rendering, sound, vibration, messages and saving hang on these,
@@ -147,8 +147,12 @@ export interface GameEvents {
   watered: { bed: Bed };
   /** `last` when no other bed with this crop still grows. */
   cropRipe: { bed: Bed; crop: CropId; last: boolean };
-  /** `n` pieces fall on the ground. A perfect crop gives twice as many. */
-  harvested: { bed: Bed; crop: CropId; n: number; perfect: boolean };
+  /** `n` pieces of `what` fall on the ground: the crop or its seeds. A perfect one gives twice as many. */
+  harvested: { bed: Bed; crop: CropId; what: GoodId; n: number; perfect: boolean };
+  /** Seeds from a wild crop. `first` when the player never found any. */
+  wildPicked: { at: Vec2; crop: CropId; n: number; first: boolean };
+  /** Free seeds of a crop that just opened wait on Homestead Isle. */
+  wildCame: { crop: CropId; at: Vec2 };
   cropChosen: { crop: CropId };
   /** `wasLow` when there was little left in it. */
   canFilled: { wasLow: boolean };

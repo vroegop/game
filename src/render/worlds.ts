@@ -11,6 +11,7 @@ import { Stage, type View } from './engine/stage';
 import { decor } from './home/decor';
 import { CloudsView } from './home/cloudsView';
 import { FieldsView } from './home/fieldsView';
+import { WildView } from './home/wildView';
 import { FiresView } from './home/firesView';
 import { FishingView } from './home/fishingView';
 import { GateView } from './home/gateView';
@@ -89,6 +90,7 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
         ground,
         pieces,
         new FieldsView(stage, pieces),
+        new WildView(stage, pieces),
         new WindowsView(stage, pieces),
         new StorageView(stage),
         new LooseView(stage),

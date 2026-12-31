@@ -4,9 +4,12 @@ import {
   GOOD_IDS,
   GREAT_CHEST,
   isBait,
+  isCropSeed,
   isLight,
   isMeal,
   loadOf,
+  SEED_ROOM,
+  SEEDS,
   STORAGE,
   UPGRADE_GEMS,
   type GoodId,
@@ -154,6 +157,7 @@ export class Stock {
   limit(good: GoodId, land: LandId | null = this.land): number {
     if (isLight(good)) return Infinity;
     if (!land || !this.chestsOn.has(land)) return this.carry;
+    if (isCropSeed(good)) return this.limit(SEEDS[good], land) * SEED_ROOM;
     return this.sizeOf(STORAGE[this.level(good)] ?? STORAGE[STORAGE.length - 1]!);
   }
   /** How much more of it can be kept on an island. */
@@ -286,11 +290,12 @@ export class Stock {
 
   // ---------- More room ----------
 
-  /** The price for more room, or null without a chest and at the last step. Meals always have enough. */
+  /** The price for more room, or null without a chest and at the last step. Meals always have enough, and seeds
+   * get their room with their crop. */
   nextUpgrade(good: GoodId): Upgrade | null {
     const gems = UPGRADE_GEMS[this.level(good)];
     const limit = STORAGE[this.level(good) + 1];
-    if (!this.hasChest || !gems || !limit || isMeal(good) || isLight(good)) return null;
+    if (!this.hasChest || !gems || !limit || isMeal(good) || isLight(good) || isCropSeed(good)) return null;
     // A clockwork chest makes nothing more expensive.
     return { cost: { [good]: STORAGE[this.level(good)]! }, gems, limit: this.sizeOf(limit) };
   }
