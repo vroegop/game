@@ -1,5 +1,6 @@
 /* A small menu beside the thumb, for what the hero stands at. The world stays in view and can be walked in. */
 .quick {
+  position: relative;
   flex: 1;
   display: grid;
   gap: 8px;
@@ -29,6 +30,31 @@
 .quick .btn,
 .quick .btn-plain {
   touch-action: inherit;
+}
+/* Floats above the menu: what else can be done here, and the way to put the menu away. */
+.quick__above {
+  position: absolute;
+  inset: auto 0 calc(100% + 8px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+.quick__above .btn {
+  pointer-events: auto;
+}
+.quick__close {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 17px;
+}
+.quick__close .icon {
+  width: 22px;
+  height: 22px;
 }
 .quick__top {
   display: flex;

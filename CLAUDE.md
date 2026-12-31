@@ -110,7 +110,8 @@ new things that repeat the flag that fits.
   camera poses. A new world goes in `render/worlds.ts` and gets a wipe with loading for free.
 - **A menu for something to stand at:** `QuickMenu` in `core/home/home.ts` with an offer that has `menu`, and its cards in
   `screens/home/StationMenu.tsx`. `ui/QuickMenu` has the touch rules: a tap picks, a swipe along the cards scrolls, and
-  every other drag walks. Use a sheet only for what needs reading or cannot be undone.
+  every other drag walks. `Panel` there gives it the close button, and shows what the action button would do (`home.beside`) above it.
+  Its picture for when it is put away goes in `Reopen.tsx`. Use a sheet only for what needs reading or cannot be undone.
 - **Something with a queue** (a furnace, the mill, later perhaps a kitchen or a loom): its jobs and `STATIONS` entry in
   `core/data/works.ts`, where it stands in `Works.list`, and its `id` in `menus` in `StationMenu.tsx`. Waiting, gems, taking
   back, upgrades, saving and time away come with it.
@@ -293,7 +294,10 @@ overshoots a little and settles fast.
 | Crop seeds are found, and managed like other goods       | Randy's rule. One seed gives 2 crops, a crop that is planted gives 3 seeds, and seeds have twice the room of their crop. The first ones are free.                                   |
 | Wild crops give seeds, most of them far away             | Randy wants a reason to explore islands. At home they come back only for someone who has nothing left of a crop, so nobody gets stuck.                                              |
 | Ripe crops wait forever, and water only helps            | Nobody should feel late, and closing the game for a week costs nothing. Water halves the wait and gives a chance of a perfect crop.                                                 |
-| The choice of seeds also changes what was just sown      | The hero starts sowing before the player has read the menu, so a late tap gives the seed back.                                                                                      |
+| Every visit to a field starts with nothing picked        | Randy's rule. The hero sowed what was picked last time before the player could change it. Nothing is sown without a tap on this visit.                                              |
+| A wrong tap on a crop can be put right for 5 seconds     | After that the player wants another crop in the other beds, and what was sown stays.                                                                                                |
+| A menu that was closed stays away until the hero left    | Randy's wish. Walking a few steps along the fire brought it back. A small button opens it again without leaving.                                                                    |
+| A menu never covers the action button                    | Randy could not cook because the wood was in the way. What the button would do shows above every menu.                                                                              |
 | Meals from the fields give a perk, not the most speed    | Fish stays the fastest food, so both skills are worth it. Food still never makes a day longer.                                                                                      |
 | Farming sets how many beds there are                     | A field that grows with the skill is something to look forward to, and it keeps the triangles within the budget.                                                                    |
 | Beds do not make a camp larger                           | Forty of them would push the border of a camp over the whole vale.                                                                                                                  |

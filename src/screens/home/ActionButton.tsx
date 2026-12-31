@@ -1,0 +1,22 @@
+import { useGame } from '../../app/store';
+import type { Offer } from '../../core/home/home';
+import { Button } from '../../ui/Button';
+import { Cost } from '../../ui/Cost';
+
+/** Does what the hero can do here. */
+export function ActionButton({ offer }: { offer: Offer }) {
+  const { home } = useGame((s) => s.game);
+  const { id, label, cost, gems, ready } = offer;
+  return (
+    <Button
+      look={gems ? 'gem' : 'gold'}
+      className={`action action--${id}`}
+      disabled={!ready}
+      onClick={(e) => (id !== 'pull' || !e.detail) && home.accept(offer)}
+      onPointerDown={() => id === 'pull' && home.accept(offer)}
+    >
+      {label}
+      {(cost ?? gems) && <Cost goods={cost ?? {}} gems={gems ?? 0} />}
+    </Button>
+  );
+}
