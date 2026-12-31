@@ -390,8 +390,8 @@ export const migrations: Migrations = {
     Object.assign(save.home, { knownPieces: null });
     return save;
   }),
-  32: forGames((save) => {
-    levelsForMetals(save as unknown as SaveV32);
+  34: forGames((save) => {
+    levelsForMetals(save as unknown as SaveV34);
     return save;
   }),
 };
@@ -405,8 +405,8 @@ function forGames(change: (save: AnyGame) => unknown): (data: unknown) => unknow
   return (data) => (hasGame(data) ? change(data) : data);
 }
 
-/** Until version 33 smelting was a part of smithing, and no metal asked for a level or for strength. */
-interface SaveV32 {
+/** Until version 35 smelting was a part of smithing, and no metal asked for a level or for strength. */
+interface SaveV34 {
   player: {
     xp: Record<string, number>;
     gear: Record<string, number>;
@@ -416,7 +416,7 @@ interface SaveV32 {
   };
 }
 /** Everyone is at least as good as what they made and hold already, so they go on where they were. */
-function levelsForMetals({ player: { xp, gear, stock } }: SaveV32): void {
+function levelsForMetals({ player: { xp, gear, stock } }: SaveV34): void {
   const xpFor = (level: number) => {
     let sum = 0;
     for (let steps = 0; steps < level - 1; steps++)
