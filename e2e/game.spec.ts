@@ -115,7 +115,7 @@ test('builds the first house from one plan, with wood that the player brings', a
   await expect(page.locator('[data-piece="house"]')).toHaveAttribute('aria-pressed', 'true');
   // On the first day only a house shows.
   await expect(page.locator('[data-piece]')).toHaveCount(4);
-  await expect(page.getByRole('tab', { name: 'Furniture' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Everything to build' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Build here' }).tap();
   const beside = () =>
     ask(page, (g) => {
@@ -155,10 +155,20 @@ test('shows where a campfire lets the player build, and what comes first', async
     player.stock = { ...player.stock, hasChest: true, chest: { wood: 20, stone: 20 } };
   });
   await page.getByRole('button', { name: 'Build', exact: true }).tap({ force: true });
-  await page.getByRole('tab', { name: 'Furniture' }).tap();
-  await expect(page.locator('[data-piece="armchair"]')).toBeAttached();
-  await expect(page.locator('[data-piece="wall"]')).toHaveCount(0);
-  await page.locator('[data-piece="barrel"]').tap();
+  await page.getByRole('button', { name: 'Everything to build' }).tap();
+  const menu = page.getByRole('dialog', { name: 'Build' });
+  await menu.getByRole('tab', { name: 'Furniture' }).tap();
+  await expect(menu.locator('[data-piece="armchair"]')).toBeInViewport();
+  await expect(menu.locator('[data-piece="wall"]')).toHaveCount(0);
+  await menu.getByRole('tab', { name: 'Kitchen' }).tap();
+  // Escape is the back button of Android, and closes only the menu.
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await page.getByRole('button', { name: 'Everything to build' }).tap();
+  await menu.getByRole('tab', { name: 'Furniture' }).tap();
+  await menu.getByRole('tab', { name: 'Kitchen' }).tap();
+  await menu.locator('[data-piece="barrel"]').tap();
+  await expect(menu).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'First a house with your bed here' })).toBeDisabled();
   await page.keyboard.press('Escape');
 
@@ -181,9 +191,11 @@ test('an old save has the styles that its skills earned, and a wall changes with
     home.pieces = [{ id: 'wall', ...snap('edge', -3, 0, 0) }];
   });
   await page.getByRole('button', { name: 'Build', exact: true }).tap({ force: true });
-  await page.getByRole('tab', { name: 'Styles' }).tap();
-  await expect(page.locator('[data-piece="wallGolden"]')).toContainText('Mining 14');
-  await page.locator('[data-piece="wallStone"]').tap();
+  // What is open, and what opens next.
+  await expect(page.getByRole('radio', { name: /^Blossom wall.*woodcutting level 10/ })).toBeVisible();
+  await expect(page.getByRole('radio', { name: /^Golden wall/ })).toHaveCount(0);
+  await page.getByRole('radio', { name: /^Stone wall/ }).tap();
+  await expect(page.getByText('Enough for 3')).toBeVisible();
   await ask(page, (g) => g.home.builder.tap({ x: -3, z: 0 }));
   await page.getByRole('button', { name: 'Place' }).tap();
   await expect.poll(() => ask(page, (g) => g.home.pieces.list.map((p) => p.id))).toEqual(['wallStone']);
@@ -194,6 +206,20 @@ test('an old save has the styles that its skills earned, and a wall changes with
   await page.getByRole('tab', { name: 'Skills' }).tap();
   await expect(page.getByText('Level 14 opens: Golden house')).toBeVisible();
   await expect(page.getByLabel('Stone house, open')).toBeVisible();
+});
+
+test('picks up what stands there, and builds another one like it', async ({ page }) => {
+  await start(page, ({ player, home }) => {
+    player.quests.done = [...FIRST_DAY];
+    player.stock = { ...player.stock, hasChest: true, chest: { wood: 10 } };
+    home.pieces = [{ id: 'wall', ...snap('edge', -3, 0, 0) }];
+  });
+  await page.getByRole('button', { name: 'Build', exact: true }).tap({ force: true });
+  await ask(page, (g) => g.home.builder.tap({ x: -3, z: 0 }));
+  await expect(page.getByRole('button', { name: 'Take back' })).toBeVisible();
+  await page.getByRole('button', { name: 'Build another' }).tap();
+  await page.getByRole('button', { name: 'Place' }).tap();
+  await expect.poll(() => ask(page, (g) => g.home.pieces.list.map((p) => p.id))).toEqual(['wall', 'wall']);
 });
 
 test('goes to the Wildlands, strikes, and comes home through the gate', async ({ page }) => {

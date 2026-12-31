@@ -55,7 +55,7 @@ const SHOTS: Record<string, Shot> = {
     save: village,
     then: async (page) => {
       await page.getByRole('button', { name: 'Build', exact: true }).tap({ force: true });
-      await page.locator('[data-piece="house"]').dispatchEvent('click');
+      await page.evaluate(() => (window as unknown as { __game: Game }).__game.home.builder.pick('house'));
       await page.waitForTimeout(3000);
     },
   },

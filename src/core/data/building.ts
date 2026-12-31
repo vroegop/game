@@ -53,7 +53,7 @@ interface Piece {
   caught?: FishId;
 }
 
-/** The order is the order in the build menu. */
+/** Where each one stands in the build menu is in `buildMenu.ts`. */
 export const PIECES = {
   house: {
     name: 'House',
