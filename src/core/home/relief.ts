@@ -135,9 +135,11 @@ function capAt(room: number): number {
   // It starts without a kink.
   return d < 10 ? (climb / 20) * d * d : climb * (d - 5);
 }
-/** Paces to the closest beach, lake or river. */
-function roomAt(x: number, z: number): number {
-  const inland = settledInland(x, z) - SETTLED[0]!.beach;
+/** So far from the water it no longer matters to the hills. */
+const FAR_INLAND = 45;
+/** Paces to the closest beach, lake or river, but never more than `most`. */
+function roomAt(x: number, z: number, most = FAR_INLAND): number {
+  const inland = Math.min(most, settledInland(x, z) - SETTLED[0]!.beach);
   return inland <= 0 ? inland : HOME_RIVER.edge(x, z, inland);
 }
 /** The lower of two heights, with a soft bend where they meet. */
@@ -254,7 +256,7 @@ export class Relief {
     if (known === this.known) return [];
     this.known = known;
     const levels = joined(places, RELIEF.joins, ({ x, z, r }) =>
-      Math.min(naturalHeight(x, z), Math.max(0, capAt(roomAt(x, z) - r) - 0.8)),
+      Math.min(naturalHeight(x, z), Math.max(0, capAt(roomAt(x, z, r + FAR_INLAND) - r) - 0.8)),
     );
     const sign = ({ x, z, r, height }: Level) => `${x},${z},${r},${height}`;
     const [before, after] = [this.levels, levels].map((list) => new Map(list.map((l) => [sign(l), l]))) as [

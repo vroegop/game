@@ -568,7 +568,7 @@ export class Land {
     for (const [n, island] of this.islands.entries()) {
       const geometry = yield* tile(island, i * TILE, j * TILE, this.meadow, this.river, this.relief);
       if (!geometry) continue;
-      const mesh = new Mesh(geometry, this.materials[n]!);
+      const mesh = new Mesh(geometry, this.materials[n]);
       mesh.receiveShadow = true;
       meshes.push(mesh);
     }

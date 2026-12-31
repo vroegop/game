@@ -16,6 +16,9 @@ run on that commit is green, and merge only if `main` has not moved in the meant
   `app/feedback.ts`, its particles and movement in a view. Commands are methods, such as `home.accept()`.
 - **Rendering reads the simulation and never changes it.** Interpolate between fixed steps, as `Figure` does.
 - **Randomness and waiting** in the core use the given `Rng` and `Timers`, so tests can replay everything.
+- **The simulation is flat, and hills are only drawn** (`core/home/relief.ts`). Every height that a view gives to a flock, an assortment,
+  particles, `halo`, `sees` or `toScreen` counts from the ground. Put objects in the world with `stage.stand(object)`, `stage.lay` when
+  they lie flat, and `stage.drape` for wide flat meshes. `stage.root.add` is only for the sea, the sky and what stands in water.
 - **No React state per frame.** Components read the game with `useLive`, which runs again only after an event.
   Signs that follow something in the world register with `overlay.ref(name)` and a view moves them.
 - **Never commit KayKit source files.** Use the asset pipeline. Do not edit `src/assets/generated.ts` by hand.
@@ -86,6 +89,8 @@ new things that repeat the flag that fits. An `assortment` with `farCells` shows
 - **A look for rocks, or something that miners left:** `render/craft/mining.ts` with colors in `palette.veins`. All of it has one
   material and is one draw call. A new prop goes in `PROP_IDS`, with its size in `SITE.propSize`.
 - **Which trees grow where:** `HABITATS` in `gathering.ts`. Only the kind of a tree may change, never its place or number.
+- **Hills:** `core/data/relief.ts`, with how high they get in each region (`HILLS`). Something that has to stand level where it always was
+  goes in `PLACES` in `core/home/relief.ts`. What the player builds makes the ground level by itself.
 - **A region:** `core/data/regions.ts` with `far` for how much grows there, colors in `palette.regions` and `palette.chart.regions`,
   and shares of grass and flowers in `render/home/decor.ts`.
 - **An old stone:** one line in `WAYSTONES` in `core/data/regions.ts`.
@@ -216,6 +221,9 @@ overshoots a little and settles fast.
 | Sailing costs no energy                                  | A day starts at three minutes, and the way to a far island and back would take most of it.                                                                                          |
 | The world is the same for everyone                       | It is made from fixed seeds, so a save lists only what the player changed, by number. The old middle (`heartLayout`) must never change: new land adds trees at the end of the list. |
 | Islets keep their shape and get new contents             | A mined out islet has new rocks after a night, from the same seed plus a round number. The land never has to be rebuilt, and ore never runs out.                                    |
+| Hills are only drawn, the simulation stays flat          | No save, path or rule changes, and a hill can never trap anybody. Feet stand on the same triangles that are drawn.                                                                  |
+| Camps are level, and camps side by side equally high     | Walls, roofs and fields have to stand straight. A new camp levels its hill, and it is not saved: it follows from what stands there.                                                 |
+| Hills are round, with a bright and a dark side           | From this high, wide gentle slopes looked flat. The side towards the camera is darker at every hour, and no slope hides anybody.                                                    |
 | Ruins are KayKit models taken apart                      | KayKit has no broken versions of the landmarks. `loosePieces` splits a model, so a ruin costs no download.                                                                          |
 | A house is placed as one plan                            | Eight pieces and three walks for wood were too much for a first house. The plan costs nothing, wood builds it part by part, and the parts are ordinary walls.                       |
 | Wear and shade are one picture under the whole world     | Paths, bare earth and darker grass cost no draw call, and `GroundView` paints them from what stands there, so nothing is saved.                                                     |
