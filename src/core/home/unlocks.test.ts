@@ -7,7 +7,6 @@ import {
   gearInfo,
   GOOD_IDS,
   ISLE_IDS,
-  LEVEL_XP,
   PIECE_IDS,
   PIECES,
   pieceInfo,
@@ -29,6 +28,7 @@ import type { Vec2 } from '../math';
 import { Rng } from '../rng';
 import { snap } from '../rules/grid';
 import { stateOf, styleOf } from '../rules/houses';
+import { xpAfter } from '../rules/skills';
 import { offerBoosts } from '../rules/waves';
 import type { Foe } from '../wild/foe';
 import { WildSim } from '../wild/wild';
@@ -60,7 +60,7 @@ const standing = (off: Vec2 = { x: 0, z: 0 }): Piece[] =>
 /** The XP of someone who just got to a level. */
 function xpFor(level: number): number {
   let xp = 0;
-  for (let l = 1; l < level; l++) xp += Math.round(LEVEL_XP.base * LEVEL_XP.growth ** (l - 1));
+  for (let l = 1; l < level; l++) xp += xpAfter(l);
   return xp;
 }
 const skilled = (state: GameState, levels: Partial<Record<SkillId, number>>) => {

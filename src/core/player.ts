@@ -27,6 +27,7 @@ import {
   noXp,
   strikePower,
   workSpeed,
+  workYield,
   type Xp,
 } from './rules/skills';
 import { Stock, type StockState } from './rules/stock';
@@ -124,6 +125,12 @@ export class Player {
   }
   speed(skill: SkillId): number {
     return workSpeed(this.xp[skill]) * this.energy.pace;
+  }
+
+  /** What to multiply the wood from a tree or the ore from a rock with. */
+  yield(skill: 'woodcutting' | 'mining'): number {
+    const perk = this.energy.perk(skill === 'woodcutting' ? 'trees' : 'rocks');
+    return workYield(this.xp[skill]) * this.energy.extra * perk;
   }
 
   gain(skill: SkillId, amount: number): void {

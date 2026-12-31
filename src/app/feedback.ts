@@ -43,6 +43,7 @@ import type { GameEvents, HintId } from '../core/gameEvents';
 import type { WhyNot } from '../core/home/helpers';
 import { landAt, outerAt } from '../core/home/sea';
 import { distance } from '../core/math';
+import { mealGives } from '../core/rules/energy';
 import { captainAt, givesBoost, isBossWave, rankAt, stageOf } from '../core/rules/waves';
 import { audio, type SoundCue } from '../platform/audio';
 import { haptic, type HapticCue } from '../platform/haptics';
@@ -177,6 +178,11 @@ export function skillPicture(skill: SkillId): PictureId {
   }
 }
 export const percent = (part: number) => `${Math.round(part * 100)}%`;
+/** Faster work, more wood and ore, or both. */
+export const workText = (faster: number, more: number) =>
+  [faster > 0.001 && `${percent(faster)} faster work`, more > 0.001 && `${percent(more)} more wood and ore`]
+    .filter(Boolean)
+    .join(', ');
 export const looseName = (what: LooseId) => (what === 'seed' ? 'Seed' : GOODS[what].name);
 
 /** The new tool, the choice of quests and the level of the smith go first. */
@@ -287,9 +293,14 @@ function connectHome(events: Emitter<GameEvents>): void {
     if (!left) note('fish', 'No more fish here today');
   };
   events.on('ate', ({ meal }) => {
-    const { boost, perk } = mealInfo(meal);
-    const more = perk ? `${PERKS[perk].text}, until you sleep` : 'Until you sleep';
-    say(`You work ${percent(boost)} faster`, more, { picture: meal });
+    const { perk } = mealInfo(meal);
+    const { faster, more } = mealGives(useGame.getState().game.player.energy.boost);
+    const also = [perk && PERKS[perk].text, more > 0 && `${percent(more)} more wood and ore`].filter(Boolean);
+    say(
+      `You work ${percent(faster)} faster`,
+      also.length ? `${also.join(', ')}, until you sleep` : 'Until you sleep',
+      { picture: meal },
+    );
   });
   events.on('cropRipe', ({ bed, crop, last }) => {
     if (!last) return;

@@ -1,4 +1,4 @@
-import { ENERGY, mealInfo, MEALS, PERKS, type MealId, type PerkId } from '../data';
+import { ENERGY, MEAL_SPEED, mealInfo, MEALS, PERKS, type MealId, type PerkId } from '../data';
 import { lerp } from '../math';
 
 export interface EnergyState {
@@ -14,6 +14,12 @@ export const awakeWith = (comfort: number) => ENERGY.awake + comfort * ENERGY.pe
 /** The whole day, with the dusk in which work slows down. */
 export const dayWith = (comfort: number) => awakeWith(comfort) + ENERGY.tired;
 export const newEnergy = (): EnergyState => ({ left: dayWith(0), nights: 0, meals: [] });
+
+/** How much faster work goes with meals that add up to this, and how much more wood and ore it gives. */
+export const mealGives = (boost: number) => ({
+  faster: Math.min(MEAL_SPEED, boost),
+  more: Math.max(0, boost - MEAL_SPEED),
+});
 
 /** Where the light turns from day to dusk, and where it is night. Parts of a day, 0 to 1. */
 const DUSK = 0.5;
@@ -62,9 +68,14 @@ export class Energy {
   eat(meal: MealId): void {
     this.meals.push(meal);
   }
-  /** How much faster the player works because of what they ate today. */
+  /** What the meals of today add up to: faster work first, and more wood and ore with the rest. */
   get boost(): number {
     return this.meals.reduce((sum, meal) => sum + MEALS[meal].boost, 0);
+  }
+
+  /** What to multiply wood and ore with because of the meals of today. */
+  get extra(): number {
+    return 1 + mealGives(this.boost).more;
   }
 
   /** Whether something the player ate today does this. */
@@ -86,7 +97,7 @@ export class Energy {
   get pace(): number {
     const slowest = this.lit ? ENERGY.litPace : ENERGY.tiredPace;
     const tired = this.slows ? lerp(1, slowest, this.stage / ENERGY.steps) : 1;
-    return tired * (1 + this.boost);
+    return tired * (1 + mealGives(this.boost).faster);
   }
   /** Seconds until the player is tired. */
   get untilTired(): number {

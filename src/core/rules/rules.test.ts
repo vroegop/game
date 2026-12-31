@@ -12,7 +12,7 @@ import {
   takeBack,
 } from './furnace';
 import { dutiesWith, helpersWant } from './helpers';
-import { levelOf, maxHearts, strikePower } from './skills';
+import { levelOf, maxHearts, strikePower, workSpeed, workYield, xpAfter } from './skills';
 import { Stock } from './stock';
 import { windupAt, kept, isBossWave, newWave, offerBoosts } from './waves';
 
@@ -103,11 +103,26 @@ describe('Stock', () => {
 });
 
 describe('skills', () => {
-  it('needs 10% more XP for every level', () => {
+  /** The XP of someone who just got to a level. */
+  const xpOf = (level: number) => {
+    let xp = 0;
+    for (let l = 1; l < level; l++) xp += xpAfter(l);
+    return xp;
+  };
+  it('needs 20% more XP for each of the first levels, and 10% more after that', () => {
     expect(levelOf(0)).toEqual({ level: 1, progress: 0 });
     expect(levelOf(50).level).toBe(2);
-    expect(levelOf(104).level).toBe(2);
-    expect(levelOf(105).level).toBe(3);
+    expect(levelOf(109).level).toBe(2);
+    expect(levelOf(110).level).toBe(3);
+    expect(xpAfter(9) / xpAfter(8)).toBeCloseTo(1.2, 1);
+    expect(xpAfter(30) / xpAfter(29)).toBeCloseTo(1.1, 2);
+  });
+  it('makes work faster up to level 11, and gives more wood and ore after that', () => {
+    const at = (level: number) => [workSpeed(xpOf(level)), workYield(xpOf(level))];
+    expect(at(1)).toEqual([1, 1]);
+    expect(at(6)).toEqual([1.125, 1]);
+    expect(at(11)).toEqual([1.25, 1]);
+    expect(at(26)).toEqual([1.25, 1.3]);
   });
   it('gives hearts for combat and for armour', () => {
     expect(maxHearts(0, 0)).toBe(5);
