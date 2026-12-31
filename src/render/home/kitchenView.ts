@@ -1,5 +1,5 @@
 import type { Group } from 'three';
-import { fish } from '../craft/food';
+import { fish } from '../craft/fish';
 import { frame, now, random } from '../engine/frame';
 import type { Stage, View } from '../engine/stage';
 import { palette } from '../palette';

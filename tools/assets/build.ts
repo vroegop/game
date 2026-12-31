@@ -195,7 +195,9 @@ async function buildKit(name: string, items: Record<string, string>): Promise<st
     if (part) takePart(doc, part);
     await doc.transform(flatten(), join({ keepNamed: false }), weld());
     const ratio = simplified[item];
-    if (ratio) await doc.transform(simplify({ simplifier: MeshoptSimplifier, ratio, error: 0.02 }));
+    // Painted models are the smallest, so they may lose more of their shape.
+    const error = painted.has(item) ? 0.05 : 0.02;
+    if (ratio) await doc.transform(simplify({ simplifier: MeshoptSimplifier, ratio, error }));
     if (painted.has(item)) await paint(doc);
     const scene = doc.getRoot().listScenes()[0]!;
     const wrapper = doc.createNode(item);

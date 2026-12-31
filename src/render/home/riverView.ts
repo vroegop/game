@@ -7,11 +7,14 @@ import {
   Mesh,
   MeshLambertMaterial,
   ShaderMaterial,
+  LatheGeometry,
+  Vector2,
 } from 'three';
 import type { Coast } from '../../core/home/coast';
 import { FORD_LENGTH, type River, type RiverPoint } from '../../core/home/river';
 import { Rng } from '../../core/rng';
-import { block, shapes } from '../craft/block';
+import { block, faceted, shapes } from '../craft/block';
+import { lilyPad, rosette } from '../craft/leaves';
 import { shaderTime } from '../engine/frame';
 import { bake, build, type Part } from '../engine/geometry';
 import { landHeight, NOISE } from '../engine/land';
@@ -202,7 +205,7 @@ function stones(river: River, ford: RiverPoint, rng: Rng): Part[] {
       const { x, z } = river.bank(p, 1, across - p.half);
       const size = rng.range(0.3, 0.4);
       const d = along - p.along;
-      block(group, shapes.cylinder, {
+      block(group, steppingStone, {
         color: rng.pick(palette.stone),
         at: [x + Math.sin(p.heading) * d, -0.24 + rng.range(-0.03, 0.02), z + Math.cos(p.heading) * d],
         size: [size, 0.5, size * rng.range(0.8, 1)],
@@ -212,6 +215,18 @@ function stones(river: River, ford: RiverPoint, rng: Rng): Part[] {
   return bake(group);
 }
 
+/** Worn at the top, and cut off below, where nobody sees it. */
+const steppingStone = faceted(
+  new LatheGeometry(
+    [
+      [1, -0.5],
+      [0.96, 0.36],
+      [0.8, 0.5],
+      [0, 0.52],
+    ].map(([x, y]) => new Vector2(x, y)),
+    8,
+  ),
+);
 function lilies(river: River, rng: Rng): Part[] {
   const group = new Group();
   const [dark, light] = palette.river.lily;
@@ -220,17 +235,30 @@ function lilies(river: River, rng: Rng): Part[] {
     if (river.fords.some((f) => Math.abs(f.along - p.along) < FORD_LENGTH)) continue;
     const { x, z } = river.bank(p, rng.chance(0.5) ? 1 : -1, -rng.range(0.35, 0.6));
     const size = rng.range(0.16, 0.27);
-    block(group, shapes.cylinder, {
+    block(group, lilyPad, {
       color: i % 2 ? dark : light,
       at: [x, WATER + 0.02, z],
-      size: [size, 0.04, size],
+      size: [size, size, size],
+      turn: [0, i * 2.4, 0],
     });
-    if (i % 4 === 0)
-      block(group, shapes.ball, {
+    if (i % 4 !== 0) continue;
+    // Two rings of petals, one inside the other.
+    for (const [up, wide, high] of [
+      [0.03, 0.13, 0.13],
+      [0.06, 0.085, 0.3],
+    ] as const)
+      block(group, rosette, {
         color: palette.river.blossom,
-        at: [x, WATER + 0.1, z],
-        size: [0.1, 0.09, 0.1],
+        at: [x, WATER + up, z],
+        size: [wide, high, wide],
+        turn: [0, up * 21, 0],
+        fade: 0,
       });
+    block(group, shapes.ball, {
+      color: palette.flowerHeart,
+      at: [x, WATER + 0.09, z],
+      size: [0.032, 0.03, 0.032],
+    });
   }
   return bake(group);
 }

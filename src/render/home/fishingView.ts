@@ -17,7 +17,7 @@ import { Rng } from '../../core/rng';
 import { BAITS, type FishId } from '../../core/data';
 import { overlay } from '../../app/overlay';
 import { pops } from '../../app/pops';
-import { fishOf } from '../craft/food';
+import { fishOf } from '../craft/fish';
 import { ease, frame, now, random, shaderTime, smooth } from '../engine/frame';
 import { tint } from '../engine/models';
 import type { Stage, View } from '../engine/stage';

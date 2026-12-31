@@ -1,86 +1,12 @@
-import { ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry } from 'three';
+import { Group } from 'three';
 import type { FishId } from '../../core/data';
 import { bake, build, type Part } from '../engine/geometry';
+import type { Models } from '../engine/models';
+import { dye } from '../engine/paint';
 import { palette } from '../palette';
 import { block, shapes } from './block';
-
-const round = new IcosahedronGeometry(1, 1);
-const disc = new CylinderGeometry(1, 0.8, 1, 14);
-const point = new ConeGeometry(1, 1, 4);
-
-interface FishColors {
-  back: string;
-  belly: string;
-  fin: string;
-}
-/** KayKit has fish in a barrel, but no loose one. This one lies on its side, as long as a log is wide. */
-export function fish(cooked = false, colors: FishColors = cooked ? palette.grilled : palette.fish): Group {
-  const { back, belly, fin } = colors;
-  const { eye } = palette.fish;
-  const g = new Group();
-  block(g, round, { color: back, at: [0, 0.13, 0], size: [0.4, 0.12, 0.19] });
-  block(g, round, { color: belly, at: [0.03, 0.115, 0.06], size: [0.33, 0.105, 0.16] });
-  block(g, point, {
-    color: fin,
-    at: [-0.47, 0.13, 0],
-    size: [0.2, 0.26, 0.05],
-    turn: [Math.PI / 2, 0, -Math.PI / 2],
-  });
-  block(g, point, {
-    color: fin,
-    at: [-0.02, 0.13, -0.21],
-    size: [0.13, 0.16, 0.04],
-    turn: [-Math.PI / 2, 0, 0.5],
-  });
-  block(g, shapes.ball, { color: palette.white, at: [0.25, 0.21, -0.03], size: [0.055, 0.045, 0.055] });
-  block(g, shapes.ball, { color: eye, at: [0.262, 0.245, -0.028], size: [0.03, 0.025, 0.03] });
-  if (cooked)
-    for (const x of [-0.16, -0.02, 0.12])
-      block(g, shapes.box, {
-        color: palette.grilled.stripe,
-        at: [x, 0.235, 0],
-        size: [0.035, 0.03, 0.2],
-        turn: [0, 0.4, 0],
-      });
-  return build(bake(g));
-}
-
-/** How long and how high each kind is, next to the usual fish. */
-const SHAPES: Record<FishId, readonly [length: number, height: number]> = {
-  perch: [0.85, 1.05],
-  bream: [0.85, 1.5],
-  trout: [1, 1],
-  pike: [1.4, 0.8],
-  goldenCarp: [1, 1.35],
-  herring: [0.9, 0.7],
-  mackerel: [1.05, 0.8],
-  seaBass: [1.1, 1.15],
-  tuna: [1.35, 1.35],
-  moonfish: [0.9, 1.9],
-  carp: [1, 1.45],
-  eel: [1.5, 0.5],
-  catfish: [1.3, 1.15],
-  salmon: [1.25, 1.05],
-  sunbream: [0.85, 1.6],
-  icecod: [1.15, 1.05],
-  petalfish: [0.75, 1.6],
-  lanternfish: [0.75, 1.15],
-  marlin: [1.6, 0.95],
-  halibut: [1.1, 2],
-  oarfish: [1.9, 0.6],
-  mossback: [1.45, 1.6],
-  sunscale: [1.4, 1.75],
-  frostfang: [1.7, 1.25],
-  petalqueen: [1.2, 2.1],
-  deepking: [1.8, 1.7],
-};
-/** One kind of fish, in its own colors and shape. */
-export function fishOf(id: FishId): Group {
-  const one = fish(false, palette.fishes[id]);
-  const [length, height] = SHAPES[id];
-  one.scale.set(length, 1, height);
-  return new Group().add(one);
-}
+import { cookedFish, fish, fishOf, sizeOf } from './fish';
+import { blade, sprig } from './leaves';
 
 /** A legend on a board, for on a wall. */
 export function wallCatch(id: FishId): readonly Part[] {
@@ -91,7 +17,7 @@ export function wallCatch(id: FishId): readonly Part[] {
   const caught = fishOf(id);
   // It lies on its side, so it only has to be turned towards the room.
   caught.rotation.x = Math.PI / 2;
-  const [length, height] = SHAPES[id];
+  const [length, height] = sizeOf(id);
   caught.scale.multiplyScalar(Math.min(1.3 / length, 1.5 / height) * 0.95);
   caught.position.set(0.04, 1.42, 0.06);
   g.add(caught);
@@ -126,119 +52,91 @@ export function fishPot(): readonly Part[] {
   g.add(inside);
   return bake(g);
 }
-/** A worm that looks around. */
-export function worm(): Group {
-  const g = new Group();
-  for (let i = 0; i < 8; i++) {
-    const k = i / 7;
-    block(g, round, {
-      color: palette.worm[i % 2]!,
-      at: [k * 0.62 - 0.31, 0.09 + Math.max(0, k - 0.6) * 0.65, Math.sin(k * 7) * 0.09],
-      size: [0.08, 0.075, 0.075],
-    });
-  }
-  return build(bake(g));
-}
 /** Two mushrooms that shine in the dark. */
-export function glowcap(): Group {
-  const g = new Group();
+export function glowcap(models: Models): Group {
   const { stem, cap, spots } = palette.glowcap;
-  for (const [x, z, size] of [
-    [-0.08, 0, 1],
-    [0.19, 0.08, 0.62],
+  // Red is the cap, and what is almost white the spots on it.
+  const parts = dye(models.parts('mushroom'), ({ r, g, b }) => (g < r / 2 ? cap : b > 0.5 ? spots : stem));
+  const all = new Group();
+  for (const [x, z, size, lean] of [
+    [-0.09, 0, 1.6, 0.05],
+    [0.24, 0.12, 1, -0.2],
   ] as const) {
-    block(g, shapes.cylinder, {
-      color: stem,
-      at: [x, 0.17 * size, z],
-      size: [0.06 * size, 0.34 * size, 0.06 * size],
-    });
-    block(g, round, {
-      color: cap,
-      at: [x, 0.36 * size, z],
-      size: [0.23 * size, 0.15 * size, 0.23 * size],
-    });
-    for (const a of [0.4, 2.3, 4.4])
-      block(g, shapes.ball, {
-        color: spots,
-        at: [x + Math.cos(a) * 0.13 * size, 0.46 * size, z + Math.sin(a) * 0.13 * size],
-        size: [0.04 * size, 0.03 * size, 0.04 * size],
-      });
+    const one = build(parts);
+    one.position.set(x, 0.02, z);
+    one.rotation.set(0, x * 9, lean);
+    one.scale.setScalar(size);
+    all.add(one);
   }
-  return build(bake(g));
+  return build(bake(new Group().add(all)));
 }
 
 /** Grilled fish on a wooden board. */
-export function grilledFish(): Group {
+export function grilledFish(models: Models): Group {
   const g = new Group();
-  block(g, shapes.cylinder, {
-    color: palette.wood[2],
-    ends: palette.woodEnd,
-    at: [0, 0.04, 0],
-    size: [0.52, 0.08, 0.36],
-  });
-  const board = build(bake(g));
-  const meal = fish(true);
-  meal.position.y = 0.05;
-  return new Group().add(board, meal);
+  const board = models.make('cuttingBoard', 0.78);
+  const meal = cookedFish();
+  meal.position.set(0.05, 0.09, 0);
+  herbs(g, -0.36, 0.25, 0.12);
+  return build(bake(new Group().add(g, board, meal)));
 }
 
-const plate = (g: Group) => {
-  block(g, disc, {
-    color: palette.plate[1],
-    ends: palette.plate[0],
-    at: [0, 0.05, 0],
-    size: [0.62, 0.1, 0.52],
-  });
-  block(g, disc, {
-    color: palette.plate[1],
-    ends: palette.plate[1],
-    at: [0, 0.101, 0],
-    size: [0.47, 0.01, 0.38],
-  });
+const plate = (models: Models): Group => {
+  const one = models.make('plate');
+  one.scale.set(1.36, 1.1, 1.16);
+  return new Group().add(one);
 };
 /** Something green beside the fish. */
-const herbs = (g: Group, x: number, z: number) =>
-  palette.sproutLeaves.forEach((color, i) =>
-    block(g, round, {
-      color,
-      at: [x + i * 0.09, 0.15, z - i * 0.05],
-      size: [0.1, 0.05, 0.05],
-      turn: [0, 0.6 + i * 1.3, 0.2],
+const herbs = (g: Group, x: number, z: number, y = 0.08) =>
+  [0.4, 1.3, 2.2].forEach((turn, i) =>
+    block(g, sprig, {
+      color: palette.sproutLeaves[i % 2]!,
+      at: [x, y, z],
+      size: [0.06, 0.2, 0.05],
+      turn: [Math.PI / 2 - 0.35, 0, turn - 2.2],
     }),
   );
 /** Two fish side by side on a plate. */
-export function fishPlatter(): Group {
-  const g = new Group();
-  plate(g);
-  herbs(g, 0.32, 0.3);
-  const meal = new Group().add(build(bake(g)));
+export function fishPlatter(models: Models): Group {
+  const g = plate(models);
+  herbs(g, 0.3, 0.34, 0.1);
   for (const [z, turn, size] of [
-    [-0.13, 0.15, 0.82],
-    [0.15, -0.1, 0.76],
+    [-0.14, 0.15, 0.84],
+    [0.14, -0.1, 0.78],
   ] as const) {
-    const one = fish(true);
-    one.position.set(-0.02, 0.06, z);
+    const one = cookedFish();
+    one.position.set(0.02, 0.07, z);
     one.rotation.y = turn;
     one.scale.setScalar(size);
-    meal.add(one);
+    g.add(one);
   }
-  return meal;
+  return build(bake(new Group().add(g)));
 }
+const petal = blade({
+  outline: [
+    [0, 0.15],
+    [0.5, 0.42],
+    [0.85, 0.36],
+    [1, 0.1],
+  ],
+  rise: 0.7,
+  droop: 0.35,
+  fold: 0.2,
+});
 /** A large fish between petals. */
-export function blossomRoast(): Group {
-  const g = new Group();
-  plate(g);
-  for (let i = 0; i < 9; i++) {
-    const angle = (i / 9) * Math.PI * 2;
-    block(g, round, {
+export function blossomRoast(models: Models): Group {
+  const g = plate(models);
+  for (let i = 0; i < 13; i++) {
+    const angle = (i / 13) * Math.PI * 2;
+    block(g, petal, {
       color: palette.styles.blossom.petals[i % 3]!,
-      at: [Math.cos(angle) * 0.47, 0.13, Math.sin(angle) * 0.38],
-      size: [0.1, 0.045, 0.075],
-      turn: [0, -angle, 0.3],
+      at: [Math.cos(angle) * 0.42, 0.1, Math.sin(angle) * 0.34],
+      size: [0.22, 0.24, 0.22],
+      turn: [0, -angle, 0],
     });
   }
-  const large = fish(true);
-  large.position.y = 0.08;
-  large.scale.set(0.98, 1.35, 1.15);
-  return new Group().add(build(bake(g)), large);
+  const large = cookedFish({ height: 1.25 });
+  large.position.set(0.05, 0.08, 0);
+  large.scale.set(0.95, 1.2, 0.95);
+  return build(bake(new Group().add(g, large)));
 }

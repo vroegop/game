@@ -4,6 +4,8 @@ import { Rng } from '../../core/rng';
 import { bake, build, loosePieces, type LoosePiece, type Part } from '../engine/geometry';
 import type { ModelId, Models } from '../engine/models';
 import { palette } from '../palette';
+import { lantern } from './lantern';
+import { flower } from './nature';
 import { block, shapes } from './block';
 import { lighthouse } from './lighthouse';
 
@@ -204,9 +206,8 @@ const mine: Make = (g, models, step) => {
   if (step === 2) planks(g, 8, 4, 2.1, 4, 0.4);
   if (step > 3)
     for (const x of [-1.6, 1.6]) {
-      block(g, shapes.box, { color: post, at: [x, 2.62, 3], size: [0.5, 0.1, 0.5] });
-      block(g, shapes.box, { color: palette.lighthouse.glass, at: [x, 2.35, 3], size: [0.34, 0.44, 0.34] });
-      block(g, shapes.box, { color: post, at: [x, 2.1, 3], size: [0.44, 0.08, 0.44] });
+      block(g, shapes.box, { color: post, at: [x, 2.95, 2.8], size: [0.14, 0.14, 0.7] });
+      g.add(lantern(models, [x, 2.9, 3.02], 0.62));
     }
 };
 /** Where its lanterns hang. */
@@ -322,12 +323,11 @@ const oak: Make = (g, models, step) => {
       const a = (i / 16) * Math.PI * 2;
       const d = rng.range(1.7, 2.5);
       const at = [Math.cos(a) * d, Math.sin(a) * d] as const;
-      block(g, shapes.cylinder, { color: palette.stem, at: [at[0], 0.16, at[1]], size: [0.03, 0.32, 0.03] });
-      block(g, shapes.ball, {
-        color: rng.pick(palette.petals),
-        at: [at[0], 0.36, at[1]],
-        size: [0.16, 0.1, 0.16],
-      });
+      const one = build(flower(Math.floor(rng.next() * palette.petals.length)));
+      one.position.set(at[0], 0, at[1]);
+      one.rotation.y = a * 3;
+      one.scale.setScalar(1.15);
+      g.add(one);
     }
   }
 };

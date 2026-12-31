@@ -20,7 +20,6 @@ import {
 import { distance, lerp, type Vec2 } from '../../core/math';
 import { Rng } from '../../core/rng';
 import type { MoveId } from '../../core/sim/body';
-import { paint } from '../craft/block';
 import { farmLooks, farmPiece, wateringCan, type FarmLook } from '../craft/farm';
 import { stall } from '../craft/stall';
 import {
@@ -58,6 +57,7 @@ import type { Copies } from '../engine/flock';
 import { ease, frame, now, random } from '../engine/frame';
 import { bake, isSolidMesh, type Part, type SolidMesh } from '../engine/geometry';
 import { type ModelId, type Models, seeThrough } from '../engine/models';
+import { paint } from '../engine/paint';
 import type { Stage, View } from '../engine/stage';
 import { palette } from '../palette';
 import { SIGNS_FROM } from './overviewView';
@@ -65,6 +65,9 @@ import { SIGNS_FROM } from './overviewView';
 /** Paces from the square to the hero, close by and from above. Further away nothing of it is drawn. */
 const DRAWN = 85;
 const DRAWN_ABOVE = 175;
+/** Detail of large and small things from above, where all of it is in view. */
+const FAR_CELLS = 14;
+const FAR_CELLS_SMALL = 7;
 /** People and lights, which cost more. */
 const ALIVE = 62;
 const PEOPLE = 40;
@@ -95,7 +98,7 @@ const LOOKS: Partial<Record<VillageThing, (models: Models) => readonly Part[]>> 
   anvil,
   wheelbarrow,
   wildflowers,
-  scarecrow: () => farmPiece('scarecrow'),
+  scarecrow: (models) => farmPiece(models, 'scarecrow'),
   waystone: () => waystone(true),
   boatOnLand: (models) => bake(models.make('boat', 5)),
 };
@@ -244,8 +247,8 @@ export class VillageView implements View {
     );
     for (let i = 0; i < COOP.length * 2; i++) looks.set(`hen${i}` as VillageThing, this.dress(bake(hen(i))));
     const pick = (low: boolean) => new Map([...looks].filter(([id]) => LOW.has(id) === low));
-    this.things = stage.assortment(pick(false));
-    this.small = stage.assortment(pick(true));
+    this.things = stage.assortment(pick(false), { farCells: FAR_CELLS });
+    this.small = stage.assortment(pick(true), { farCells: FAR_CELLS_SMALL });
     const hiding = ids.filter((id) => id in HIDES);
     const clear = new Map<object, Part[1]>();
     this.glass = stage.assortment(
@@ -290,6 +293,8 @@ export class VillageView implements View {
     const drawn = away < (stage.overview ? DRAWN_ABOVE : DRAWN);
     for (const { object } of [this.things, this.small, this.glass, this.flat]) object.visible = drawn;
     for (const mesh of this.small.object.children) mesh.castShadow = !above;
+    this.things.lookFrom(above);
+    this.small.lookFrom(above);
     const alive = drawn && away < (stage.overview ? DRAWN_ABOVE : ALIVE);
     this.shine(alive);
     people.forEach((person, i) => {
@@ -347,7 +352,7 @@ export class VillageView implements View {
       ['paving', paving()],
       ['slab', slab()],
     ]);
-    for (const [look, parts] of farmLooks())
+    for (const [look, parts] of farmLooks(this.stage.models))
       if (look === 'tilled' || /(Young|Ripe)$/.test(look)) looks.set(look as Flat, parts);
     LINES.forEach(([from, to, lights], i) => {
       const [a, b] = [from, to].map((place) => {

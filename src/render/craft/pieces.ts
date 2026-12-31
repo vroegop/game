@@ -114,7 +114,7 @@ export function planned(parts: readonly Placed[], middle: Vec2): readonly Part[]
 let wholePlan: readonly Part[] | null = null;
 
 const isStyled = (id: PieceId): id is InStyle => STYLED.includes(id);
-const stones = hearth();
+let stones: readonly Part[] | null = null;
 /** How something the player can build looks. */
 export function pieceLook(models: Models, id: LookId): { parts: readonly Part[]; size: number } {
   const parts = made.get(id) ?? make(models, id);
@@ -132,7 +132,7 @@ function make(models: Models, id: LookId): readonly Part[] | null {
   if (level) return largerFurnace(models, Number(level));
   if (id === 'greatchest') return clockworkChest(models);
   if (id === 'spiritlamp') return spiritLantern(models);
-  if (id === 'field' || id === 'well' || id === 'scarecrow') return farmPiece(id);
+  if (id === 'field' || id === 'well' || id === 'scarecrow') return farmPiece(models, id);
   if (id === 'fishpot') return fishPot();
   const { caught } = pieceInfo(id as PieceId) ?? {};
   if (caught) return wallCatch(caught);
@@ -148,7 +148,7 @@ function simpleLook(
     return { parts: styled(style as MadeStyle, role!), size: 1 };
   }
   const look = LOOKS[id];
-  if (look === 'hearth') return { parts: stones, size: 1 };
+  if (look === 'hearth') return { parts: (stones ??= hearth(models)), size: 1 };
   if (look === 'plan') {
     const at = { x: 0, z: 0, turn: 0 };
     wholePlan ??= planned(partsOf(at), at);

@@ -28,8 +28,11 @@ import { stall } from '../../src/render/craft/stall';
 import { styled, type MadeStyle } from '../../src/render/craft/styles';
 import { timber } from '../../src/render/craft/timber';
 import { treeParts } from '../../src/render/craft/trees';
+import { VILLAGE_THINGS } from '../../src/core/home/villageLayout';
+import { hen } from '../../src/render/craft/village';
+import { partsOf as villageParts } from '../../src/render/home/villageView';
 import { waystone } from '../../src/render/craft/waystone';
-import { bake, build, type Part } from '../../src/render/engine/geometry';
+import { build, type Part } from '../../src/render/engine/geometry';
 import { loadModels, type Models } from '../../src/render/engine/models';
 import { looks, palette } from '../../src/render/palette';
 
@@ -70,16 +73,16 @@ function house(style: StyleId): Group {
 /** Everything that no picture in the interface shows. */
 function subjects(models: Models): Record<string, () => Object3D> {
   const of = (parts: readonly Part[]) => () => build(parts);
-  const looks = new Map(farmLooks());
+  const looks = new Map(farmLooks(models));
   const inBed = (names: string[]) => () => {
-    const group = new Group().add(build(farmPiece('field')));
+    const group = new Group().add(build(farmPiece(models, 'field')));
     for (const name of names) group.add(build(looks.get(name as never)!));
     return group;
   };
   return {
-    ...Object.fromEntries(palette.petals.map((petal, i) => [`flower ${i + 1}`, of(flower(petal))])),
-    toadstool: of(toadstool()),
-    hearth: of(hearth()),
+    ...Object.fromEntries(palette.petals.map((_, i) => [`flower ${i + 1}`, of(flower(i))])),
+    toadstool: of(toadstool(models)),
+    hearth: of(hearth(models)),
     'wild crop': () => new Group().add(build(looks.get('mound')!), build(looks.get('potatoRipe')!)),
     weeds: inBed(['weeds']),
     seeds: inBed(['tilled', 'seeds']),
@@ -97,7 +100,10 @@ function subjects(models: Models): Record<string, () => Object3D> {
       ]),
     ),
     ...Object.fromEntries(
-      (Object.keys(ROCKS) as RockKind[]).map((kind) => [`rock ${kind}`, () => build(rock(models, kind).parts)]),
+      (Object.keys(ROCKS) as RockKind[]).map((kind) => [
+        `rock ${kind}`,
+        () => build(rock(models, kind).parts),
+      ]),
     ),
     waystone: of(waystone(false)),
     'waystone awake': of(waystone(true)),
@@ -105,13 +111,15 @@ function subjects(models: Models): Record<string, () => Object3D> {
     pit: of(pit()),
     cross: of(crossMark()),
     stall: of(stall(models)),
-    dock: of(dock()),
+    dock: of(dock(models)),
     raft: () => ship(models, 'raft', 1),
     sailboat: () => ship(models, 'sailboat', 1),
     brig: () => ship(models, 'brig', 3),
     'gate ruin': () => arch(false).object,
     gate: () => arch(true).object,
-    ...Object.fromEntries([0, 1, 2, 3, 4].map((n) => [`lighthouse ${n}`, of(landmark(models, 'lighthouse', n))])),
+    ...Object.fromEntries(
+      [0, 1, 2, 3, 4].map((n) => [`lighthouse ${n}`, of(landmark(models, 'lighthouse', n))]),
+    ),
     ...Object.fromEntries([0, 2].map((n) => [`mill ${n}`, of(landmark(models, 'mill', n))])),
     'mine 0': of(landmark(models, 'mine', 0)),
     'mine built': of(landmark(models, 'mine', 1, true)),
@@ -119,6 +127,13 @@ function subjects(models: Models): Record<string, () => Object3D> {
     'oak 0': of(landmark(models, 'oak', 0)),
     'oak 4': of(landmark(models, 'oak', 4)),
     ...Object.fromEntries([0, 2, 4, 5, 6].map((n) => [`fire ${n}`, of(greatFire(n, { notes: 3 }))])),
+    ...Object.fromEntries(
+      [...new Set(VILLAGE_THINGS.map(({ id }) => id))].map((id) => [
+        `village ${id}`,
+        of(villageParts(models, id)),
+      ]),
+    ),
+    'village hen': () => hen(0),
     ...Object.fromEntries(STYLES.map((style) => [`house ${style}`, () => house(style)])),
   };
 }

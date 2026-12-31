@@ -80,7 +80,10 @@ export function block(
   euler.set(...turn);
   let reach = 0;
   const heights = Array.from({ length: position.count }, (_, i) => {
-    const { y } = spot.fromBufferAttribute(position, i).multiply(scale.set(...size)).applyEuler(euler);
+    const { y } = spot
+      .fromBufferAttribute(position, i)
+      .multiply(scale.set(...size))
+      .applyEuler(euler);
     reach = Math.max(reach, Math.abs(y));
     return y;
   });
@@ -112,13 +115,19 @@ function shapeFor(shape: BufferGeometry, size: Triple, worn?: number): BufferGeo
   if (shape === shapes.cylinder) {
     const radius = Math.max(size[0], size[2]);
     const sides = radius > 0.6 ? 16 : radius > 0.24 ? 12 : radius > 0.08 ? 8 : 6;
-    return wornCylinder(size, sides, worn ?? Math.min(MOST_WORN, radius * WORN, size[1] * 0.3));
+    // Nobody looks at the ends of a pole, but a disc or a stump shows its edge.
+    const isLong = size[1] > radius * 5;
+    return wornCylinder(
+      size,
+      sides,
+      worn ?? (isLong ? 0 : Math.min(MOST_WORN, radius * WORN, size[1] * 0.3)),
+    );
   }
   return shape.clone();
 }
 
-/** Below this nobody can see it, and a plain box has a quarter of the triangles. */
-const SEEN = 0.008;
+/** Smaller than this is less than a pixel or two, and a plain box has a quarter of the triangles. */
+const SEEN = 0.02;
 /** A box of 1 by 1 by 1 that has edges of `worn` paces once it has its size. As many corners as any box. */
 function wornBox(size: Triple, worn: number): BufferGeometry {
   const corners: number[] = [];
@@ -200,7 +209,12 @@ function wornCylinder(size: Triple, sides: number, worn: number): BufferGeometry
   for (let i = 0; i < sides; i++) {
     const next = (i + 1) % sides;
     for (let row = 0; row < 3; row++) {
-      const [a, b, c, d] = [row * sides + i, row * sides + next, (row + 1) * sides + i, (row + 1) * sides + next];
+      const [a, b, c, d] = [
+        row * sides + i,
+        row * sides + next,
+        (row + 1) * sides + i,
+        (row + 1) * sides + next,
+      ];
       index.push(a, c, b, b, c, d);
     }
     if (i > 0 && next > 0) {

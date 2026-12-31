@@ -2,7 +2,7 @@ import { ConeGeometry, Group } from 'three';
 import type { PieceRole, StyleId } from '../../core/data';
 import { bake, type Part } from '../engine/geometry';
 import { palette } from '../palette';
-import { block, shapes } from './block';
+import { block, faceted, shapes } from './block';
 import { WALL_HEIGHT } from './timber';
 
 /** Styles of a house that are not made of logs. */
@@ -11,7 +11,7 @@ export type MadeStyle = Exclude<StyleId, 'timber'>;
 const HALF_DOOR = 0.64;
 /** Floors are as thick as the wooden one of KayKit, because furniture stands on both. */
 const FLOOR = 0.13;
-const spike = new ConeGeometry(1, 1, 5);
+const spike = faceted(new ConeGeometry(1, 1, 5));
 
 /** Rows of blocks between two points along the wall. The joints of every other row lie elsewhere. */
 function rows(g: Group, from: number, to: number, count: number, depth: number, colors: readonly string[]) {
@@ -34,6 +34,7 @@ function rows(g: Group, from: number, to: number, count: number, depth: number, 
     color: colors[0]!,
     at: [(from + to) / 2, WALL_HEIGHT / 2, 0],
     size: [width, WALL_HEIGHT - 0.02, depth - 0.05],
+    worn: 0,
   });
 }
 /** What stands at both ends of a wall, so that corners are closed. */
@@ -45,7 +46,7 @@ const lintel = (g: Group, color: string, length: number, y: number, height: numb
   block(g, shapes.box, { color, at: [0, y, 0], size: [length, height, depth] });
 /** Slabs on a base that shows in the joints. */
 function slabs(g: Group, base: string, colors: readonly string[], columns: number, lines: number): void {
-  block(g, shapes.box, { color: base, at: [0, FLOOR * 0.4, 0], size: [2, FLOOR * 0.8, 2] });
+  block(g, shapes.box, { color: base, at: [0, FLOOR * 0.4, 0], size: [2, FLOOR * 0.8, 2], worn: 0 });
   const [w, d] = [2 / columns, 2 / lines];
   for (let i = 0; i < columns * lines; i++) {
     const [column, line] = [i % columns, Math.floor(i / columns)];
@@ -62,7 +63,7 @@ const LOOKS: Record<MadeStyle, Record<PieceRole, (g: Group) => void>> = {
   // Dark beams with light plaster between them.
   oak: {
     wall(g) {
-      block(g, shapes.box, { color: oak.plaster, at: [0, 1.2, 0], size: [2, 1.7, 0.18] });
+      block(g, shapes.box, { color: oak.plaster, at: [0, 1.2, 0], size: [2, 1.7, 0.18], worn: 0 });
       for (let i = 0; i < 2; i++)
         block(g, shapes.box, { color: oak.beam[i]!, at: [0, 0.15 + i * 0.27, 0], size: [2, 0.26, 0.3] });
       for (const side of [-1, 1])
@@ -153,7 +154,7 @@ const LOOKS: Record<MadeStyle, Record<PieceRole, (g: Group) => void>> = {
           at: [0, 0.16 + i * 0.29, 0],
           size: [2, 0.27, 0.26],
         });
-      block(g, shapes.box, { color: blossom.wall, at: [0, 1.4, 0], size: [2, 1.1, 0.16] });
+      block(g, shapes.box, { color: blossom.wall, at: [0, 1.4, 0], size: [2, 1.1, 0.16], worn: 0 });
       for (const x of [-0.34, 0.34])
         block(g, shapes.box, { color: blossom.trim, at: [x, 1.4, 0], size: [0.09, 1.1, 0.22] });
       block(g, shapes.box, { color: blossom.trim, at: [0, 1.42, 0], size: [2, 0.09, 0.22] });
@@ -272,16 +273,18 @@ function weave(g: Group, from: number, to: number): void {
       color: willow.post,
       at: [from + (width / stakes) * (i + 0.5), WALL_HEIGHT / 2, 0],
       size: [0.1, WALL_HEIGHT - 0.1, 0.23],
+      worn: 0,
     });
   for (let line = 0; line < lines; line++) {
     const y = height * (line + 0.5);
     const color = willow.weave[line % 2]!;
-    block(g, shapes.box, { color, at: [(from + to) / 2, y, 0], size: [width, height - 0.04, 0.17] });
+    block(g, shapes.box, { color, at: [(from + to) / 2, y, 0], size: [width, height - 0.04, 0.17], worn: 0 });
     for (let i = line % 2; i < stakes; i += 2)
       block(g, shapes.box, {
         color,
         at: [from + (width / stakes) * (i + 0.5), y, 0],
         size: [0.26, height - 0.03, 0.29],
+        worn: 0,
       });
   }
 }
@@ -303,7 +306,7 @@ function petals(g: Group, at: number): void {
       block(g, shapes.ball, {
         color,
         at: [x + Math.cos(angle) * 0.13, WALL_HEIGHT + 0.16 + (i % 2) * 0.09, Math.sin(angle) * 0.13],
-        size: [0.15, 0.13, 0.15],
+        size: [0.13, 0.12, 0.13],
       });
     });
 }
@@ -349,6 +352,7 @@ function uprights(g: Group, from: number, to: number): void {
       color: starwood.board[i % 3]!,
       at: [from + width * (i + 0.5), WALL_HEIGHT / 2, 0],
       size: [width - 0.02, WALL_HEIGHT - 0.04, 0.24 - (i % 2) * 0.05],
+      worn: 0,
     });
 }
 /** Two squares on top of each other, seen from both sides of the wall. */

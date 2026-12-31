@@ -1,7 +1,8 @@
-import { Group, IcosahedronGeometry, SphereGeometry } from 'three';
+import { Group, IcosahedronGeometry } from 'three';
 import { bake, type Part } from '../engine/geometry';
 import { palette } from '../palette';
 import { block, shapes } from './block';
+import { sprig } from './leaves';
 
 export type TimberId = 'wall' | 'door' | 'fence' | 'seed';
 export const WALL_HEIGHT = 2.1;
@@ -31,16 +32,15 @@ const make: Record<TimberId, (g: Group) => void> = {
   },
   seed(g) {
     const shell = new IcosahedronGeometry(1, 1);
-    const leaf = new SphereGeometry(1, 7, 5);
-    block(g, shell, { color: palette.seedShell, at: [0, 0.2, 0], size: [0.24, 0.26, 0.24] });
-    block(g, shapes.cylinder, { color: palette.sprout, at: [0, 0.52, 0], size: [0.035, 0.4, 0.035] });
+    block(g, shell, { color: palette.seedShell, at: [0, 0.2, 0], size: [0.24, 0.27, 0.24], fade: 0.2 });
+    block(g, shapes.cylinder, { color: palette.sprout, at: [0, 0.52, 0], size: [0.03, 0.4, 0.03] });
     palette.sproutLeaves.forEach((color, i) => {
       const side = i ? -1 : 1;
-      block(g, leaf, {
+      block(g, sprig, {
         color,
-        at: [side * 0.2, 0.74, 0],
-        size: [0.23, 0.05, 0.13],
-        turn: [0, 0, side * 0.55],
+        at: [0, 0.68, 0],
+        size: [0.13, 0.46, 0.08],
+        turn: [0, side > 0 ? 0 : Math.PI, -0.95],
       });
     });
   },

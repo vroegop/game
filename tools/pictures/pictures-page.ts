@@ -27,7 +27,8 @@ import { arch, portal } from '../../src/render/craft/gate';
 import { chart } from '../../src/render/craft/chart';
 import { dock } from '../../src/render/craft/dock';
 import { pictureOfField } from '../../src/render/craft/farm';
-import { fishOf } from '../../src/render/craft/food';
+import { fishOf } from '../../src/render/craft/fish';
+import { lantern } from '../../src/render/craft/lantern';
 import { goods } from '../../src/render/craft/goods';
 import { pieceLook, type LookId } from '../../src/render/craft/pieces';
 import { board, flameOf, greatFire, heart } from '../../src/render/craft/greatFire';
@@ -104,27 +105,40 @@ function breakwater(models: Models): Group {
     stone.rotation.y = x * 2;
     group.add(stone);
   }
-  const { post, gold, goldLight } = palette;
-  block(group, shapes.cylinder, { color: post, at: [0.1, 2, 0], size: [0.12, 2.2, 0.12] });
-  block(group, shapes.box, { color: goldLight, at: [0.1, 3.2, 0], size: [0.6, 0.7, 0.6] });
-  block(group, shapes.box, { color: gold, at: [0.1, 3.65, 0], size: [0.9, 0.2, 0.9] });
+  const { post } = palette;
+  block(group, shapes.cylinder, { color: post, at: [0.1, 2.4, 0], size: [0.13, 3, 0.13] });
+  block(group, shapes.box, { color: post, at: [0.55, 3.75, 0], size: [1.3, 0.16, 0.16] });
+  group.add(lantern(models, [1, 3.68, 0], 1.1));
   return group;
 }
 
 function backpack(): Group {
   const group = new Group();
-  const { wood, gold, sail, styles } = palette;
-  block(group, shapes.box, { color: wood[0], at: [0, 1, 0], size: [1.5, 1.8, 0.85] });
-  block(group, shapes.box, { color: wood[2], at: [0, 1.75, 0.06], size: [1.62, 0.65, 1] });
-  block(group, shapes.box, { color: wood[2], at: [0, 0.6, 0.5], size: [1, 0.7, 0.3] });
-  block(group, shapes.box, { color: gold, at: [0, 1.4, 0.6], size: [0.26, 0.34, 0.1] });
+  const { wood, gold, sail, styles, grip } = palette;
+  block(group, shapes.box, { color: wood[0], at: [0, 1, 0], size: [1.5, 1.8, 0.85], worn: 0.22 });
+  // The flap, which hangs over the front.
+  block(group, shapes.box, { color: wood[2], at: [0, 1.62, 0.07], size: [1.64, 0.72, 1.02], worn: 0.2 });
+  block(group, shapes.box, { color: wood[2], at: [0, 0.6, 0.5], size: [1, 0.72, 0.42], worn: 0.12 });
+  for (const x of [-0.42, 0.42]) {
+    block(group, shapes.box, { color: grip, at: [x, 1.3, 0.56], size: [0.17, 0.95, 0.1], worn: 0.03 });
+    block(group, shapes.box, { color: gold, at: [x, 1.12, 0.6], size: [0.28, 0.24, 0.1], worn: 0.04 });
+  }
+  // A blanket on top, held by the same straps.
   block(group, shapes.cylinder, {
     color: styles.blossom.petals[0],
     ends: sail.cloth,
-    at: [0, 2.35, 0],
-    size: [0.3, 1.9, 0.3],
+    at: [0, 2.3, 0],
+    size: [0.34, 2, 0.34],
     turn: [0, 0, Math.PI / 2],
+    worn: 0.08,
   });
+  for (const x of [-0.42, 0.42])
+    block(group, shapes.cylinder, {
+      color: grip,
+      at: [x, 2.3, 0],
+      size: [0.37, 0.17, 0.37],
+      turn: [0, 0, Math.PI / 2],
+    });
   return group;
 }
 
@@ -254,7 +268,7 @@ function subject(models: Models, id: PictureId): readonly [Object3D, Direction] 
     case 'wreck':
       return [build(LOOKS[id].parts(models)), [1.5, 0.7, 0.5]];
     case 'dock':
-      return [build(dock()), [1.2, 0.9, 1.2]];
+      return [build(dock(models)), [1.2, 0.9, 1.2]];
     case 'raft':
       return [ship(models, 'raft', 0), [1.3, 0.7, 1.2]];
     case 'sailboat':
@@ -268,7 +282,7 @@ function subject(models: Models, id: PictureId): readonly [Object3D, Direction] 
     case 'can':
       return [tool(models, 'can'), [0.3, 0.5, 1.5]];
     case 'field':
-      return [pictureOfField(), USUAL];
+      return [pictureOfField(models), USUAL];
     case 'well':
     case 'scarecrow':
       return [build(pieceLook(models, id).parts), [0.6, 0.45, 1.5]];
@@ -296,13 +310,13 @@ function subject(models: Models, id: PictureId): readonly [Object3D, Direction] 
   throw new Error(`No model for picture ${id}`);
 }
 
-async function renderPictures(size: number): Promise<Record<string, string>> {
+async function renderPictures(size: number, only = ''): Promise<Record<string, string>> {
   const models = await loadModels();
   const renderer = new WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   renderer.setSize(size, size);
   document.body.append(renderer.domElement);
   const pictures: Record<string, string> = {};
-  for (const id of PICTURE_IDS) {
+  for (const id of PICTURE_IDS.filter((name) => new RegExp(only).test(name))) {
     const [object, direction] = subject(models, id);
     const sun = new DirectionalLight('#fff3dc', 2.6);
     sun.position.set(-2, 4, 3);
