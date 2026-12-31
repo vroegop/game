@@ -149,7 +149,7 @@ function JobCard({ job, isFull, isWanted, onFull }: JobProps) {
     <QuickCard
       label={
         isKnown
-          ? `Add a ${name.toLowerCase()}, you have ${count}`
+          ? `Add a ${name.toLowerCase()}, takes ${shortTime(JOBS[job].time)}, you have ${count}`
           : needsEmbers
             ? `${name}, takes embers of the Great Fire`
             : `${name}, opens at smelting level ${JOBS[job].level}`
@@ -161,6 +161,7 @@ function JobCard({ job, isFull, isWanted, onFull }: JobProps) {
       <Picture id={gives} />
       <i className="quick-card__count">{count}</i>
       <b>{name}</b>
+      {isKnown && <span className="quick-card__about">{shortTime(JOBS[job].time)}</span>}
       <span ref={price}>
         {isKnown ? (
           <Cost goods={needs} />

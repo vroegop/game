@@ -110,6 +110,8 @@ export type Step =
   /** In the menu of the furnace, which is open. */
   | { do: 'smelt'; bar: BarId }
   | { do: 'wait'; at: StationId }
+  /** The first bars take minutes, and there is a whole isle to see. */
+  | { do: 'explore' }
   /** In the same menu: a longer queue. */
   | { do: 'enlarge' }
   /** A helper builds there. Without a name everybody is busy somewhere else. */
@@ -432,7 +434,8 @@ export class Guide {
         return { type: 'gate', gate };
       case 'smelt': {
         const { count, of } = player.quests.quest(id);
-        return this.smelting('bar', of - count);
+        const furnace = this.smelting('bar', of - count);
+        return this.step?.do === 'wait' ? this.whileMelting(furnace) : furnace;
       }
       case 'forge':
         return this.piece('anvil') ? this.toWare('axe') : this.toBuild('anvil');
@@ -932,6 +935,15 @@ export class Guide {
       return { type: 'piece', piece };
     }
     return this.sourceOf(all);
+  }
+
+  /** The first bars take minutes. That is time for the anvil, and then for a look at what lies around. */
+  private whileMelting(furnace: Landmark | null): Landmark | null {
+    if (!this.piece('anvil')) return this.toBuild('anvil');
+    const [id] = this.home.explorer.missing;
+    if (!id) return furnace;
+    this.step = { do: 'explore' };
+    return { type: 'place', id, at: LANDMARK_SPOTS[id] };
   }
 
   /** To the furnace with what its next upgrade takes. */

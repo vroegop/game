@@ -77,7 +77,12 @@ describe('the way to copper', () => {
     const { home, at: later } = start({ ore: 15, wood: 5 }, ['furnace']);
     expect(later(FAR)).toMatchObject({ step: { do: 'bring', to: 'furnace' }, landmark: { type: 'piece' } });
     home.pieces.furnaces[0]!.furnace.queue.push('ore', 'ore', 'ore', 'ore', 'ore');
-    expect(later(FAR).step).toEqual({ do: 'wait', at: 'furnace' });
+    // The first bars take minutes: first the anvil, and then a walk.
+    expect(later(FAR).step).toEqual({ do: 'get', goods: { stone: 4 } });
+    expect(home.lockOn('anvil')).toBe('');
+    const forged = start({}, ['furnace', 'anvil']);
+    forged.home.pieces.furnaces[0]!.furnace.queue.push('ore', 'ore', 'ore', 'ore', 'ore');
+    expect(forged.at(FAR)).toMatchObject({ step: { do: 'explore' }, landmark: { type: 'place' } });
   });
 
   it('counts the bars that are done, and goes on to the anvil', () => {
