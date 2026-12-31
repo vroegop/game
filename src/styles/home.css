@@ -292,6 +292,44 @@
   min-width: 176px;
 }
 
+/* What is on the hook, above the button to pull. */
+.bait-sign {
+  position: absolute;
+  left: 0;
+  /* As wide as the space of the button, beside the one to build. */
+  right: 88px;
+  bottom: calc(100% + 8px);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: fit-content;
+  height: 36px;
+  margin: 0 auto;
+  padding: 0 14px;
+  border-radius: 18px;
+  background: var(--glass);
+  color: var(--cream);
+  font: 400 16px/1 var(--font-display);
+  white-space: nowrap;
+  pointer-events: none;
+  animation: action-in 0.32s var(--bounce);
+}
+.bait-sign img {
+  width: 28px;
+  height: 28px;
+  margin-left: -10px;
+  padding: 2px;
+  border-radius: 50%;
+  background: var(--plate);
+}
+.bait-sign span {
+  animation: queue-in 0.3s var(--bounce);
+}
+.bait-sign--out {
+  background: var(--coral);
+  color: var(--white);
+}
+
 /* Signs that hang in the world. The views put them in place, and until then they stay hidden. */
 .signs {
   position: absolute;

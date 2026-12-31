@@ -19,6 +19,7 @@ import {
   TIERS,
   UNLOCKS,
   unlocksOf,
+  BAITS,
   fishInfo,
   boatInfo,
   isLegend,
@@ -284,6 +285,9 @@ function connectHome(events: Emitter<GameEvents>): void {
       });
     else note(fish, news ? `${name}, ${size} cm. Your biggest!` : `${name}, ${size} cm`);
     lastOne(left);
+  });
+  events.on('baitUsed', ({ bait, left }) => {
+    if (!left) note(BAITS[bait].good, `That was your last ${BAITS[bait].name.toLowerCase()}`);
   });
   events.on('gemsFished', ({ n, left }) => {
     say(n > 1 ? 'Two gems!' : 'A gem!', 'On the line instead of a fish', { picture: 'gem' });

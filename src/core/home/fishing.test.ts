@@ -368,6 +368,32 @@ describe('what decides the fish', () => {
     expect(player.stock.count('worm')).toBe(0);
     expect(home.fishing.bait).toBeNull();
   });
+  it('tells when a miss costs the bait, and when the last one is gone', () => {
+    const { home, player, events, run, toWater } = start((s) => {
+      withRod(s);
+      s.player.stock.pack = { worm: 2 };
+    });
+    const used: [left: number, caught: boolean][] = [];
+    events.on('baitUsed', ({ left, caught }) => used.push([left, caught]));
+    toWater();
+    home.fishing.putOn('worm');
+    home.accept();
+    run(3);
+    // Too early: the fish has not touched it.
+    home.accept();
+    expect(home.fishing.phase).toBe('lost');
+    expect([used, player.stock.count('worm')]).toEqual([[], 2]);
+    // Nobody pulls, so the fish eat them one by one.
+    run(40, () => used.length === 1 && expect(home.fishing.isOutOfBait).toBe(false));
+    expect(used).toEqual([
+      [1, false],
+      [0, false],
+    ]);
+    expect(home.fishing.isOutOfBait).toBe(true);
+    home.fishing.stop();
+    home.fishing.putOn(null);
+    expect(home.fishing.isOutOfBait).toBe(false);
+  });
 });
 
 describe('a big fish', () => {
