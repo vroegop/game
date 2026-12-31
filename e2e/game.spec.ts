@@ -608,7 +608,7 @@ test('shows a new player one chapter at a time, and everything to who asks for i
   await page.keyboard.press('Escape');
   await expect(page.getByRole('switch', { name: 'Automatic work' })).toBeVisible();
   await page.getByRole('button', { name: /^Backpack/ }).tap();
-  await expect(page.getByRole('tab')).toHaveText(['Backpack', 'Skills', 'Settings']);
+  await expect(page.getByRole('tab')).toHaveText(['Backpack', 'Gear', 'Skills', 'Settings']);
 });
 
 test('shows what is left of a quest, and follows it from there', async ({ page }) => {
