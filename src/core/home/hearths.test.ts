@@ -104,6 +104,9 @@ describe('a campfire', () => {
     home.accept();
     expect(night.now).toBeNull();
     expect(home.guide.next()).toMatchObject({ step: { do: 'light' }, landmark: { type: 'camp' } });
+    // Another quest in the list still tells its own next step.
+    const other = QUEST_IDS.findLast((id) => id !== player.quests.pinned)!;
+    expect(home.guide.next(other).step).not.toEqual({ do: 'light' });
     expect(camps.at(CAMP)!.open).toBe(true);
     goToFire();
     expect(home.kitchen.atFire).toBe(false);

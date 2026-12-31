@@ -80,6 +80,8 @@ new things that repeat the flag that fits.
   its look in `render/wild/foesView.ts`, and its trophy (`wonFrom`) in `building.ts` and `render/craft/rare.ts`.
 - **Something better than an older piece:** `betterThan` in `building.ts`. It is placed over the old one, and `worksAs`
   and `pieces.nearest` treat it as that piece.
+- **A quest:** `core/data/quests.ts` and its place in `QUEST_PATH`, where the arrow leads in `core/home/guide.ts`, and with more than
+  one thing to do, its checklist in `core/home/todo.ts`.
 - **A view:** a class with `update()` and maybe `dispose()`, added to its world in `render/worlds.ts`. Listen with
   `stage.on`, animate with `stage.tween`. The stage cleans both up.
 - **A screen or world:** `app/screens.ts` and `screens/ScreenLayer.tsx`. Screens that share a `world` glide between
@@ -115,6 +117,7 @@ overshoots a little and settles fast.
 | Energy is the time of day                                | The light shows how tired the player is without another bar, and only play at home uses it.                                                                                         |
 | Quests only read counted deeds                           | Whatever the player does counts from the start, so quests can open in any order and nothing is done twice.                                                                          |
 | The quest stays readable, with the next step under it    | Randy could not always see what to do without tapping. `Guide.next()` gives the step and the arrow together, so they never disagree.                                                |
+| A tap on a quest opens it, and a button follows it       | Randy had to walk to the mill to find out what it takes. The checklist and next step show for every open quest, before the player chooses one.                                      |
 | Quests lead to landmarks and Fern before the gate        | Randy felt that the game ended after the first tools, with only waves left. Repairs and Fern were suggested almost last.                                                            |
 | The arrow always shows until the first copper tool       | It hid after the first night, just when the player had to find out about furnaces. Later it shows for a moment with every step.                                                     |
 | Few messages until the first copper tool                 | Levels, new regions and tips covered the next step. What the skills opened is told in one message afterwards.                                                                       |
