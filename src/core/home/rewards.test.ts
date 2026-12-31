@@ -129,7 +129,7 @@ describe('pieces made of rare parts', () => {
     const stone = player.stock.count('stone');
     expect(place('greatfurnace', -7, 1)).toBe(true);
     expect(furnace.id).toBe('greatfurnace');
-    expect(furnace.furnace).toMatchObject({ queue: ['ore', 'ore', 'ore'], left: 4, twin: { left: 8 } });
+    expect(furnace.furnace).toMatchObject({ queue: ['ore', 'ore', 'ore'], left: 4, twin: { left: 60 } });
     expect(player.stock.count('stone')).toBe(
       stone + PIECES.furnace.cost.stone - PIECES.greatfurnace.cost.stone,
     );
@@ -137,7 +137,7 @@ describe('pieces made of rare parts', () => {
     expect(home.pieces.nearest('furnace', { x: 0, z: 0 })).toBe(furnace);
     // And it is still one after closing the game.
     const saved = parseSave(JSON.parse(JSON.stringify({ settings: settings(), ...game.save() })));
-    expect(saved.home.pieces.find((p) => p.id === 'greatfurnace')?.furnace?.twin).toEqual({ left: 8 });
+    expect(saved.home.pieces.find((p) => p.id === 'greatfurnace')?.furnace?.twin).toEqual({ left: 60 });
     // An old furnace cannot take its place.
     expect(place('furnace', -7, 1)).toBe(false);
   });

@@ -49,7 +49,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 41;
+export const SAVE_VERSION = 42;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -121,6 +121,7 @@ const workQueue = z.object({
   left: amount,
   twin: z.optional(z.object({ left: amount })),
   out: z.array(good),
+  overdue: z.optional(z.boolean()),
 });
 const veins = z.record(z.string(), count) as unknown as z.ZodMiniType<Record<string, number>>;
 const outer = z.object({
@@ -465,8 +466,17 @@ export const migrations: Migrations = {
     if (fire?.step === 1) for (const good in fire.left) fire.left[good] = Math.ceil(fire.left[good]! / 2);
     return save;
   }),
+  // Until version 42 a bar took seconds. What was in a furnace is done, instead of taking minutes now.
+  41: forGames((save) => {
+    for (const { furnace } of (save as unknown as SaveV41).home.pieces)
+      if (furnace?.queue.length) furnace.overdue = true;
+    return save;
+  }),
 };
 
+interface SaveV41 {
+  home: { pieces: { furnace?: { queue: string[]; overdue?: boolean } }[] };
+}
 interface SaveV40 {
   player: { quests: { done: string[]; free?: boolean } };
   home: { greatFire: { step: number; left: Record<string, number> } | null };

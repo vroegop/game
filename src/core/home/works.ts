@@ -137,7 +137,9 @@ export class Works {
   /** Lets time pass. In `silence` nothing is reported, for the time that the game was closed. */
   pass(dt: number, silence = false): void {
     for (const station of this.list) {
-      const done = runQueue(station.work, dt);
+      const { work } = station;
+      const done = runQueue(work, work.overdue ? Infinity : dt);
+      delete work.overdue;
       if (done.length && !silence) this.home.events.emit('jobsDone', { station });
       this.finished(done);
       this.empty(station);

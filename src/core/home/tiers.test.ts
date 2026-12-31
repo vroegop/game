@@ -281,7 +281,7 @@ describe('metals', () => {
         run(1);
         expect(home.works.add(ore), ore).toBe(isAble);
         const before = player.xp.smelting;
-        run(120, () => player.stock.count(gives) > 0);
+        run(SMELT[ore].time + 1, () => player.stock.count(gives) > 0);
         expect(player.stock.count(gives)).toBe(isAble ? 1 : 0);
         expect(player.xp.smelting > before).toBe(isAble);
       }

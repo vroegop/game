@@ -433,7 +433,13 @@ function connectHome(events: Emitter<GameEvents>): void {
   });
   events.on('jobsDone', ({ station }) => {
     // The mill is far from most camps, and nobody hears it there.
-    if (station.id === 'furnace') return audio.play('fire');
+    if (station.id === 'furnace') {
+      audio.play('fire');
+      const { home, player } = useGame.getState().game;
+      const isLast = !station.work.queue.length && !home.works.open && !player.quests.learning;
+      if (isLast) note(station.work.out.at(-1)!, 'Your bars are done');
+      return;
+    }
     if (useGame.getState().game.home.works.open?.id === 'mill') audio.play('crumble');
     else if (!station.work.queue.length) note('flour', 'The mill has ground all your wheat');
   });

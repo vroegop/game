@@ -67,7 +67,9 @@ function Words({ step }: { step: Step }) {
     case 'findHelper':
       return `It takes a helper. Find ${step.name} under the smoke`;
     case 'wait':
-      return `The ${step.at} is working`;
+      return step.at === 'furnace' ? 'Your bars are melting. Come back later' : `The ${step.at} is working`;
+    case 'explore':
+      return 'Look around while your copper melts';
     case 'enlarge':
       return 'Tap the larger furnace';
     case 'sow':

@@ -43,24 +43,25 @@ interface Smelting {
   /** It takes embers of a Great Fire that burns. */
   embers?: boolean;
 }
+/** Two minutes more for every metal, so bars are made while the player does something else. */
 export const SMELT = {
-  ore: { gives: 'bar', needs: { ore: 3, wood: 1 }, time: 8, level: 1 },
-  tin: { gives: 'bronzebar', needs: { ore: 4, tin: 2, wood: 1 }, time: 11, level: 10 },
-  iron: { gives: 'ironbar', needs: { iron: 4, wood: 1 }, time: 14, level: 20 },
+  ore: { gives: 'bar', needs: { ore: 3, wood: 1 }, time: 60, level: 1 },
+  tin: { gives: 'bronzebar', needs: { ore: 4, tin: 2, wood: 1 }, time: 120, level: 10 },
+  iron: { gives: 'ironbar', needs: { iron: 4, wood: 1 }, time: 240, level: 20 },
   /** Hard wood burns hot enough to make steel. */
-  steel: { gives: 'steelbar', needs: { iron: 4, oak: 3 }, time: 22, level: 30 },
+  steel: { gives: 'steelbar', needs: { iron: 4, oak: 3 }, time: 360, level: 30 },
   /** For furniture, houses and ships, never for tools. */
-  gold: { gives: 'goldbar', needs: { gold: 4, wood: 1 }, time: 30, level: 30 },
-  froststeel: { gives: 'froststeelbar', needs: { steelbar: 1, crystal: 4, wood: 1 }, time: 35, level: 40 },
+  gold: { gives: 'goldbar', needs: { gold: 4, wood: 1 }, time: 360, level: 30 },
+  froststeel: { gives: 'froststeelbar', needs: { steelbar: 1, crystal: 4, wood: 1 }, time: 480, level: 40 },
   /** Embers of a Great Fire go into the furnace with it, so that has to burn first. */
   embersteel: {
     gives: 'embersteelbar',
     needs: { froststeelbar: 1, frostpine: 4 },
-    time: 50,
+    time: 600,
     level: 50,
     embers: true,
   },
-  starmetal: { gives: 'starbar', needs: { star: 5, starwood: 1 }, time: 70, level: 60 },
+  starmetal: { gives: 'starbar', needs: { star: 5, starwood: 1 }, time: 720, level: 60 },
 } satisfies Record<string, Smelting>;
 export type OreId = keyof typeof SMELT;
 export const ORE_IDS = Object.keys(SMELT) as OreId[];

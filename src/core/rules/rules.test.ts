@@ -172,7 +172,7 @@ describe('a queue', () => {
     addJob(furnace, 'iron', PLACES, stock);
     runQueue(furnace, 3);
     expect(takeBack(furnace)).toBe('iron');
-    expect(furnace).toEqual({ queue: ['ore'], left: 5, out: [] });
+    expect(furnace).toEqual({ queue: ['ore'], left: 57, out: [] });
     expect(takeBack(furnace)).toBe('ore');
     expect(furnace).toEqual(newQueue());
 
@@ -180,18 +180,18 @@ describe('a queue', () => {
     addJob(furnace, 'ore', PLACES, stock);
     addJob(furnace, 'ore', PLACES, stock);
     expect(takeBack(furnace)).toBe('ore');
-    expect(queueTime(furnace)).toBe(8);
-    expect(runQueue(furnace, 8)).toEqual(['ore']);
+    expect(queueTime(furnace)).toBe(60);
+    expect(runQueue(furnace, 60)).toEqual(['ore']);
   });
   it('works through its queue, and keeps bars without room', () => {
     const stock = new Stock({ hasChest: true, chest: { ore: 4, wood: 3, iron: 4 } });
     const furnace = newQueue();
     addJob(furnace, 'iron', PLACES, stock);
     addJob(furnace, 'ore', PLACES, stock);
-    expect(queueTime(furnace)).toBe(22);
-    expect(gemsFor(queueTime(furnace))).toBe(3);
-    expect(runQueue(furnace, 15)).toEqual(['iron']);
-    expect(queueTime(furnace)).toBeCloseTo(7);
+    expect(queueTime(furnace)).toBe(300);
+    expect(gemsFor(queueTime(furnace))).toBe(30);
+    expect(runQueue(furnace, 250)).toEqual(['iron']);
+    expect(queueTime(furnace)).toBeCloseTo(50);
     expect(runQueue(furnace, Infinity)).toEqual(['ore']);
     expect(furnace).toEqual({ queue: [], left: 0, out: ['ironbar', 'bar'] });
   });
@@ -201,27 +201,27 @@ describe('a queue', () => {
     for (let i = 0; i < 3; i++) addJob(furnace, 'ore', PLACES, stock);
     runQueue(furnace, 5);
     makeTwin(furnace);
-    // Lanes: 3 + 8 for the third, and 8 for the second.
-    expect(queueTime(furnace)).toBe(11);
-    expect(runQueue(furnace, 3)).toEqual(['ore']);
+    // Lanes: 55 + 60 for the third, and 60 for the second.
+    expect(queueTime(furnace)).toBe(115);
+    expect(runQueue(furnace, 55)).toEqual(['ore']);
     expect(runQueue(furnace, 5)).toEqual(['ore']);
-    expect(runQueue(furnace, 2.9)).toEqual([]);
+    expect(runQueue(furnace, 54.9)).toEqual([]);
     expect(runQueue(furnace, 0.2)).toEqual(['ore']);
     for (let i = 0; i < 7; i++)
       expect(addJob(furnace, 'ore', placesOf(furnace, 'furnace', 0), stock)).toBe(true);
-    expect(queueTime(furnace)).toBe(32);
+    expect(queueTime(furnace)).toBe(240);
     let steps = 0;
     while (furnace.queue.length) {
       runQueue(furnace, 0.1);
       steps += 1;
     }
-    expect(steps / 10).toBeCloseTo(32, 0);
+    expect(steps / 10).toBeCloseTo(240, 0);
     // In one go it is the same as step by step.
     furnace.queue = ['iron', 'ore', 'ore', 'iron'];
-    furnace.left = 14;
-    furnace.twin!.left = 8;
-    expect(queueTime(furnace)).toBe(28);
-    expect(runQueue(furnace, Infinity)).toEqual(['ore', 'iron', 'ore', 'iron']);
+    furnace.left = 240;
+    furnace.twin!.left = 60;
+    expect(queueTime(furnace)).toBe(360);
+    expect(runQueue(furnace, Infinity)).toEqual(['ore', 'ore', 'iron', 'iron']);
   });
   it('gets longer with every upgrade, and a twin furnace holds more on top', () => {
     const furnace = newQueue();

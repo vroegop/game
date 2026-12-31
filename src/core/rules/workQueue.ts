@@ -18,6 +18,8 @@ export interface WorkQueue {
   twin?: { left: number } | undefined;
   /** Finished things that found no room. */
   out: GoodId[];
+  /** From before bars took minutes. Everything in it is done at once, so nobody waits longer than they were told. */
+  overdue?: boolean | undefined;
 }
 export const newQueue = (): WorkQueue => ({ queue: [], left: 0, out: [] });
 
