@@ -487,10 +487,15 @@ h3.load {
   }
 }
 
-/* The quest list */
-.quests__intro {
-  margin-bottom: 12px;
+.unlocks__all {
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 13px;
+  font-size: 14px;
+  color: var(--muted);
 }
+
+/* The quest list */
 .quests {
   display: grid;
   gap: 8px;
@@ -671,6 +676,40 @@ h3.load {
 .quests__next b {
   display: block;
   font-size: 15px;
+}
+/* The chapters. The ones to come are closed. */
+.chapter {
+  margin-bottom: 14px;
+  text-align: center;
+}
+.chapter small {
+  font-size: 14px;
+  color: var(--muted);
+}
+.chapter h3 {
+  margin: 2px 0 8px;
+  font: 400 24px/1.1 var(--font-display);
+}
+.chapter ol {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  list-style: none;
+}
+.chapter li {
+  width: 26px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--card-edge);
+}
+.chapter .chapter__done {
+  background: var(--mint-dark);
+}
+.quests__all {
+  min-height: 44px;
+  width: 100%;
+  font-size: 14px;
+  color: var(--muted);
 }
 .quests__done {
   display: grid;

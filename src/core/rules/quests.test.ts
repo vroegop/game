@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { QUEST_IDS, QUEST_PATH, questInfo } from '../data';
+import { CALM_UNTIL, CHAPTERS, QUEST_IDS, QUEST_PATH, questInfo } from '../data';
 import { newQuests, Quests } from './quests';
 
 const FIRST_DAY = ['flint', 'tree', 'pick', 'stone', 'room', 'bed', 'chest', 'sleep'] as const;
@@ -71,13 +71,48 @@ describe('Quests', () => {
     expect(afterFirstDay().isOpen('mendOak')).toBe(false);
   });
 
-  it('lead to a field right after the first copper tool, and long before armour', () => {
+  it('lead to a field soon after the first copper tool, and long before armour', () => {
     const quests = afterFirstDay();
     for (const id of ['smelt', 'forge'] as const) quests.finish(id);
+    // The first neighbour comes first, and whoever wants the hoe now finds it right there.
+    expect(quests.pinned).toBe('embers');
+    expect(quests.offered).toEqual(['village', 'hoe']);
+    for (const id of ['embers', 'hearth', 'meetPoppy', 'homePoppy'] as const) quests.finish(id);
     expect(quests.pinned).toBe('hoe');
     quests.finish('hoe');
     expect(quests.pinned).toBe('field');
     expect(QUEST_PATH.indexOf('soup')).toBeLessThan(QUEST_PATH.indexOf('armor'));
+  });
+
+  it('come a chapter at a time, with at most two others, until the player knows the game', () => {
+    const quests = new Quests();
+    quests.hit('meet');
+    CHAPTERS.forEach((chapter, i) => {
+      for (const id of chapter.quests) {
+        expect(quests.chapter).toBe(i);
+        expect(quests.pinned).toBe(id);
+        expect(quests.offered.length).toBeLessThanOrEqual(2);
+        expect(quests.offered).not.toContain(id);
+        expect(quests.calm).toBe(i < CALM_UNTIL);
+        // On the first day there is nothing else.
+        if (!i) expect(quests.offered).toEqual([]);
+        quests.finish(id);
+      }
+    });
+    expect([quests.chapter, quests.calm, quests.offered]).toEqual([null, false, []]);
+    expect(quests.open.length).toBeGreaterThan(10);
+  });
+
+  it('keep the way back to the chapter while the player follows another', () => {
+    const quests = afterFirstDay();
+    quests.pin('landmarks');
+    expect(quests.offered).toEqual(['smelt', 'meet']);
+  });
+
+  it('are all open at once for who knows the game already', () => {
+    const quests = new Quests({ ...newQuests(), done: [...FIRST_DAY, 'smelt', 'forge'], free: true });
+    expect([quests.chapter, quests.calm, quests.inChapter(4)]).toEqual([null, false, true]);
+    expect(quests.save().free).toBe(true);
   });
 
   it('show something else while a helper works on the followed one', () => {

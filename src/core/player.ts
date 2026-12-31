@@ -182,6 +182,12 @@ export class Player {
     this.events.emit('changed', undefined);
   }
 
+  /** For who knows the game: every open quest shows from now on. */
+  chooseFreely(): void {
+    this.quests.free = true;
+    this.events.emit('changed', undefined);
+  }
+
   barsMade(bars: readonly BarId[]): void {
     if (!bars.length) return;
     this.gain(
@@ -204,10 +210,11 @@ export class Player {
   }
   private finish({ id, gems }: Quest): void {
     this.closing.delete(id);
+    const { chapter } = this.quests;
     this.quests.finish(id);
     this.stock.gems += gems;
     this.events.emit('questNext', undefined);
-    if (id === 'forge') this.events.emit('questsOpened', undefined);
+    if (this.quests.chapter !== chapter) this.events.emit('chapterBegan', { chapter: this.quests.chapter });
     this.events.emit('changed', undefined);
     // The next one may have been done already.
     this.checkQuests();

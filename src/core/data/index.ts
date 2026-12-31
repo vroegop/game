@@ -3,6 +3,7 @@ export * from './building';
 export * from './campfire';
 export * from './buildMenu';
 export * from './captains';
+export * from './chapters';
 export * from './crafting';
 export * from './energy';
 export * from './farming';

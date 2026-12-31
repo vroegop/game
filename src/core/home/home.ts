@@ -728,6 +728,7 @@ export class HomeSim {
       this.growUp(sapling);
     }
     this.fields.pass(dt);
+    this.fields.giveWay();
     this.fillPots(dt);
     this.crew.pass(dt);
     for (const helper of this.helpers) helper.pass(dt);
@@ -1353,7 +1354,7 @@ export class HomeSim {
     this.cooldown.gate -= dt;
     const { gate, dock, player, hero } = this;
     if (!this.playing || !player.gear.axe || this.cooldown.gate > 0) return;
-    if (!gate.open && player.quests.reached('room') && distance(gate, hero.position) < 3.6) {
+    if (!gate.open && player.quests.reached('gate') && distance(gate, hero.position) < 3.6) {
       if (this.feed(gate, 'gateFed', 0.16) && !this.crew.of('gate')) this.crew.begin('gate');
     }
     if (!dock.open && player.quests.reached('dock') && distance(dock, hero.position) < 4) {

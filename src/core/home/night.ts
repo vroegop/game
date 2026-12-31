@@ -99,10 +99,13 @@ export class Night {
   }
   /** Seconds that the player works at full speed after a night. */
   get awake(): number {
-    return awakeWith(this.comfort) + this.longer;
+    return awakeWith(this.comfort, this.home.player.energy.nights) + this.longer;
   }
   get fullDay(): number {
-    return dayWith(this.comfort) + this.longer;
+    return this.dayAfter(this.home.player.energy.nights);
+  }
+  private dayAfter(nights: number): number {
+    return dayWith(this.comfort, nights) + this.longer;
   }
   /** Seconds that lights on the isle add. */
   private get longer(): number {
@@ -139,7 +142,7 @@ export class Night {
     this.began = home.player.energy.hour;
     home.surprises.nightFalls();
     this.begin('bed');
-    home.player.energy.startRest(this.fullDay);
+    home.player.energy.startRest(this.dayAfter(home.player.energy.nights + 1));
     lieDown(home.hero, bed);
     for (const helper of home.helpers) helper.sleep();
     for (const neighbor of home.folk.living) neighbor.sleep();
@@ -183,9 +186,9 @@ export class Night {
       events.emit('changed', undefined);
       return;
     }
+    energy.nights += 1;
     energy.full = this.fullDay;
     energy.endRest();
-    energy.nights += 1;
     energy.meals = [];
     home.fishing.refill();
     hero.lift = 0;

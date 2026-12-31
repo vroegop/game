@@ -2,7 +2,7 @@ import { Group, type Mesh } from 'three';
 import { useGame } from '../../app/store';
 import { GREAT_FIRE } from '../../core/data';
 import { distance } from '../../core/math';
-import { flameOf, greatFire } from '../craft/greatFire';
+import { flameOf, greatFire, HEARTH_STONES } from '../craft/greatFire';
 import { GreatFlame, Smoke } from '../craft/nature';
 import { ease, now, random } from '../engine/frame';
 import { build } from '../engine/geometry';
@@ -25,6 +25,8 @@ export class GreatFireView implements View {
   private readonly root = new Group();
   private fire = new Group();
   private notes: number;
+  /** Stones of the hearth that lie there now. */
+  private laid = 0;
   private readonly flame = new GreatFlame();
   private readonly smoke = new Smoke();
   private dark: (() => void)[] = [];
@@ -36,10 +38,14 @@ export class GreatFireView implements View {
     this.root.add(this.fire, this.flame.object, this.smoke.object);
     stage.stand(this.root);
     this.notes = this.asked;
+    this.laid = this.brought;
     this.show(fire.step);
     this.kindle(fire.step);
 
-    stage.on('fireFed', () => stage.dust({ x: fire.x, y: 1, z: fire.z }, 2, 0.18));
+    stage.on('fireFed', () => {
+      stage.dust({ x: fire.x, y: 1, z: fire.z }, 2, 0.18);
+      this.lay();
+    });
     stage.on('fireBlow', ({ at, move }) => {
       stage.chips.burst({ x: at.x, y: 0.7, z: at.z }, CHIPS[move], 10, { speed: 3.6, up: 3.4, size: 0.19 });
       stage.shake(0.06);
@@ -59,9 +65,10 @@ export class GreatFireView implements View {
     root.visible = away < (stage.overview || fire.isLit ? SEEN : IN_SIGHT);
     if (!root.visible) return;
     if (this.asked !== this.notes) this.pin();
-    if (!flameOf(fire.step) || away > IN_SIGHT) return;
-    flame.update();
+    if (!smoke.object.visible || away > IN_SIGHT) return;
     smoke.update();
+    if (!flameOf(fire.step)) return;
+    flame.update();
     if (!now(fire.isLit ? 16 : 5)) return;
     const { y, size } = flameOf(fire.step)!;
     const wide = size * 0.24;
@@ -83,8 +90,20 @@ export class GreatFireView implements View {
   private show(step: number): void {
     drop(this.fire);
     this.root.remove(this.fire);
-    this.fire = build(greatFire(step, { notes: this.notes }));
+    this.fire = build(greatFire(step, { notes: this.notes, laid: this.laid }));
     this.root.add(this.fire);
+  }
+  private get brought(): number {
+    const { step, part } = this.stage.game.home.greatFire;
+    return step === 1 ? Math.floor(part * HEARTH_STONES) : 0;
+  }
+  /** The hearth rises with every load, and halfway the ashes begin to smoke. */
+  private lay(): void {
+    const { brought } = this;
+    if (brought <= this.laid) return;
+    this.laid = brought;
+    this.show(1);
+    if (!this.smoke.object.visible && brought >= HEARTH_STONES / 2) this.kindle(1);
   }
   /** New notes on the board, or taken off. It is part of the same mesh, which saves two draw calls. */
   private pin(): void {
@@ -97,10 +116,14 @@ export class GreatFireView implements View {
     const isLit = step >= GREAT_FIRE.steps.length;
     const { object } = this.flame;
     object.visible = !!flame;
-    this.smoke.object.visible = !!flame;
+    this.smoke.object.visible = !!flame || this.laid >= HEARTH_STONES / 2;
     for (const out of this.dark) out();
     this.dark = [];
-    if (!flame) return;
+    if (!flame) {
+      this.smoke.object.position.y = 0.6;
+      this.smoke.object.scale.setScalar(0.5);
+      return;
+    }
     const { x, z } = this.root.position;
     object.position.y = flame.y;
     object.scale.setScalar(flame.size);

@@ -32,13 +32,18 @@ const PILLARS = [0, 1, 2, 3].map((i) => (i / 4) * TURN + Math.PI / 4);
 const TO_PILLAR = 1.78;
 const PILLAR_TOP = 3.3;
 
-/** The fire in the middle of the village, after so many steps. */
-export function greatFire(step: number, { bench = true, notes = -1 } = {}): readonly Part[] {
+/** Stones that still have to be laid for the hearth, one by one while the player brings them. */
+const MISSING = [2, 6, 7];
+const ROUND = 13;
+export const HEARTH_STONES = MISSING.length + ROUND;
+
+/** The fire in the middle of the village, after so many steps. `laid` stones of the hearth are back already. */
+export function greatFire(step: number, { bench = true, notes = -1, laid = 0 } = {}): readonly Part[] {
   const g = new Group();
   // The ground it stands on, with a rim of worn stones.
   block(g, new CylinderGeometry(1.95, 2.1, 0.16, 18), { color: stone[1], at: [0, 0.08, 0], size: [1, 1, 1] });
   if (step < 1) ruin(g);
-  else if (step < 2) cleared(g);
+  else if (step < 2) cleared(g, laid);
   else hearth(g);
   if (step >= 3) bowl(g);
   if (step >= 4) for (const a of PILLARS) pillar(g, a);
@@ -99,8 +104,10 @@ function ruin(g: Group): void {
     turn: [Math.PI / 2, 0, 0.7],
   });
 }
-function cleared(g: Group): void {
-  ring(g, 4, 1.4, 0.14, 13, [2, 6, 7]);
+function cleared(g: Group, laid: number): void {
+  ring(g, 4, 1.4, 0.14, ROUND, MISSING.slice(laid));
+  const above = Array.from({ length: ROUND }, (_, i) => i).slice(Math.max(0, laid - MISSING.length));
+  if (above.length < ROUND) ring(g, 5, 1.36, 0.54, ROUND, above);
   ashes(g, 0.2);
 }
 function hearth(g: Group): void {

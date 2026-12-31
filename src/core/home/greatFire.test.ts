@@ -57,6 +57,7 @@ function start(state?: GameState) {
     counts: { forge: 1 },
     done: ['flint', 'tree', 'pick', 'stone', 'chest', 'room', 'bed', 'sleep', 'smelt', 'forge'],
     pinned: 'embers',
+    free: true,
   };
   fresh.player.stock.hasChest = true;
   const events = new Emitter<GameEvents>();
@@ -158,8 +159,23 @@ describe('The Great Fire', () => {
     workUntil(1);
     const { left, step } = game.save().home.greatFire!;
     expect(step).toBe(1);
-    expect(left.stone).toBeLessThan(40);
+    expect(left.stone).toBeLessThan(20);
     expect(start(game.save()).home.greatFire.left).toEqual(home.greatFire.left);
+  });
+
+  it('takes nothing between two chapters, before the first neighbour lives here', () => {
+    const { home, player, fill, visit, run, workUntil } = start();
+    player.quests.free = false;
+    workUntil(2);
+    fill();
+    const { left } = home.greatFire;
+    const before = { ...left };
+    visit();
+    run(3);
+    expect([home.greatFire.asks, home.greatFire.left]).toEqual([false, before]);
+    player.chooseFreely();
+    run(3);
+    expect(left.stone).toBeLessThan(before.stone!);
   });
 
   it('comes back step by step, with a neighbour for each of the last ones', () => {
@@ -322,7 +338,7 @@ describe('Neighbours', () => {
     ownHouse();
     workUntil(2);
     settle('poppy');
-    player.energy.use(dayWith(0) * 0.8);
+    player.energy.use(dayWith(0, 0) * 0.8);
     home.hero.place({ x: 9, z: 16 });
     home.setAutoWork(false);
     run(45);
