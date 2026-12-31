@@ -73,6 +73,7 @@ export class Kitchen {
     if (!this.canEat(meal)) return;
     player.stock.use(meal);
     player.energy.eat(meal);
+    player.fitBackpack();
     if (!hero.busy) hero.perform('use', { speed: 1.2 });
     events.emit('ate', { meal, left: this.mealsLeft });
     player.reach('eat');

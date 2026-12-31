@@ -43,6 +43,9 @@ export const GOODS = {
   pumpkinseed: { name: 'Pumpkin seeds' },
   worm: { name: 'Worm' },
   glowcap: { name: 'Glowcap' },
+  milk: { name: 'Milk' },
+  beef: { name: 'Beef' },
+  hide: { name: 'Cowhide' },
   fish: { name: 'Fish' },
   grilled: { name: 'Grilled fish' },
   platter: { name: 'Fish platter' },
@@ -53,7 +56,11 @@ export const GOODS = {
   minerstew: { name: 'Miner’s stew' },
   fisherpie: { name: 'Fisher’s pie' },
   tomatosoup: { name: 'Tomato soup' },
+  steak: { name: 'Grilled steak' },
+  creamsoup: { name: 'Creamy potato soup' },
+  beefstew: { name: 'Beef stew' },
   bread: { name: 'Fresh bread' },
+  pancakes: { name: 'Pancakes' },
   pumpkinpie: { name: 'Pumpkin pie' },
 } as const;
 

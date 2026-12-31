@@ -124,6 +124,11 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   watered: ['sprinkle', 'light'],
   harvested: ['pluck', 'light'],
   wildPicked: ['pluck', 'light'],
+  cowMoos: ['moo'],
+  cowMilking: ['squirt', 'light'],
+  cowMilked: ['perfect', 'success'],
+  cowHit: ['thud', 'medium'],
+  cowFell: ['moo', 'heavy'],
   cooked: ['perfect', 'light'],
   ate: ['eat', 'light'],
   fellAsleep: ['lullaby'],
@@ -401,6 +406,15 @@ function connectHome(events: Emitter<GameEvents>): void {
   events.on('wildPicked', ({ crop, first }) => {
     if (first)
       say('Seeds!', `One seed grows into ${HARVEST.crops} crops in your field`, { picture: seedOf(crop) });
+  });
+  events.on('cowMilked', ({ first }) => {
+    if (first) say('Fresh milk!', 'For soup and pancakes. The cow has more tomorrow', { picture: 'milk' });
+  });
+  events.on('cowGone', ({ first }) => {
+    if (first)
+      say('Beef and a cowhide', 'Cook the beef at a fire. The herd is complete again tomorrow', {
+        picture: 'hide',
+      });
   });
   events.on('cropChosen', () => {
     audio.play('tap');

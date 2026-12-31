@@ -142,7 +142,7 @@ export class Player {
     return this.items.pace * this.perk('feet');
   }
   /** What meals and jewelry multiply something with: 1 without them. */
-  perk(perk: Exclude<PerkId, 'heart'>): number {
+  perk(perk: Exclude<PerkId, 'heart' | 'pack'>): number {
     const jewels = perk === 'rocks' || perk === 'trees' || perk === 'helpers' ? this.items.bonus(perk) : 0;
     return this.energy.perk(perk) * (1 + jewels);
   }
@@ -172,8 +172,10 @@ export class Player {
   carried(good: GoodId, n = 1): void {
     if (!isLight(good)) this.gain('carrying', n * (XP.stow[good] ?? 1));
   }
-  private fitBackpack(): void {
-    this.stock.carry = carryWith(this.xp.carrying) + this.items.bonus('pack');
+  /** After anything that changes how much the player can carry. */
+  fitBackpack(): void {
+    const meal = this.energy.has('pack') ? PERKS.pack.power : 0;
+    this.stock.carry = carryWith(this.xp.carrying) + this.items.bonus('pack') + meal;
   }
   gain(skill: SkillId, amount: number): void {
     const before = levelOf(this.xp[skill]).level;

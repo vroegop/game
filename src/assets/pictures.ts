@@ -13,6 +13,7 @@ import {
 /** Things without an own place in the data: tools per tier, and signs for quests and boosts. */
 const EXTRA = [
   'can',
+  'cow',
   'sword1',
   'gate',
   'house',

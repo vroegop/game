@@ -16,6 +16,7 @@ import { dye, paint } from '../engine/paint';
 import { palette } from '../palette';
 import { block, faceted, shapes, smooth } from './block';
 import { fieldShape, ROWS, type Earth } from './field';
+import { slab } from './cow';
 import { cookedFish } from './fish';
 import { sprig } from './leaves';
 
@@ -473,6 +474,85 @@ const MEALS = {
     ] as const)
       block(g, round, { color: cream, at: [0, y, 0], size: [r, r * 0.55, r] });
     block(g, sprig, { color: cream, at: [0, 0.48, 0], size: [0.05, 0.13, 0.05], turn: [0.3, 0, 0.2] });
+  },
+  steak: (g: Group, models: Models) => {
+    const [meat, grilled] = palette.meals.steak;
+    g.add(models.make('cuttingBoard', 0.76));
+    const cut = slab(g, meat, 0.17, 1);
+    cut.position.set(0, 0.09, 0);
+    for (const x of [-0.2, -0.02, 0.16])
+      block(g, shapes.box, {
+        color: grilled,
+        at: [x, 0.272, 0.01 - x * 0.1],
+        size: [0.05, 0.02, 0.4 - Math.abs(x) * 0.5],
+        turn: [0, 0.5, 0],
+        worn: 0,
+      });
+    herb(g, 0.36, 0.24, 0.2, 0.12);
+    herb(g, 0.4, 0.2, 0.17, 0.12);
+  },
+  creamsoup: (g: Group, models: Models) => {
+    bowl(g, models, palette.meals.creamsoup);
+    float(g, crops.potato, -0.14, 0.06, [0.13, 0.09, 0.11]);
+    float(g, crops.potato, 0.15, 0.13, [0.11, 0.08, 0.1]);
+    float(g, crops.potato, 0.06, -0.17, [0.12, 0.08, 0.1]);
+    herb(g, 0, 0.02, 0.18);
+    herb(g, 0.03, 0.05, 0.15);
+  },
+  beefstew: (g: Group, models: Models) => {
+    const [meat] = palette.meals.steak;
+    bowl(g, models, palette.meals.beefstew);
+    for (const [x, z, turn] of [
+      [-0.17, 0.02, 0.3],
+      [0.05, 0.17, 1.1],
+      [0.13, -0.12, 0.7],
+    ] as const)
+      block(g, shapes.box, {
+        color: meat,
+        at: [x, 0.31, z],
+        size: [0.17, 0.12, 0.15],
+        turn: [0.2, turn, 0.15],
+        worn: 0.04,
+        fade: 0.3,
+      });
+    float(g, crops.carrot, -0.06, -0.2, [0.09, 0.06, 0.08]);
+    float(g, crops.carrot, 0.25, 0.07, [0.08, 0.06, 0.07]);
+    float(g, crops.potato, -0.13, 0.23, [0.1, 0.08, 0.09]);
+    herb(g, -0.01, 0, 0.16, 0.34);
+  },
+  pancakes: (g: Group, models: Models) => {
+    const [top, side] = palette.meals.pancake;
+    const { butter, syrup } = palette.meals;
+    g.add(models.make('plate', 1.2));
+    for (let i = 0; i < 4; i++)
+      block(g, shapes.cylinder, {
+        color: side,
+        ends: top,
+        at: [Math.sin(i * 2.1) * 0.025, 0.12 + i * 0.085, Math.cos(i * 2.1) * 0.025],
+        size: [0.4 - i * 0.008, 0.085, 0.4 - i * 0.008],
+        worn: 0.03,
+      });
+    block(g, disc, { color: syrup, at: [0, 0.425, 0], size: [0.25, 0.02, 0.23] });
+    for (const [a, long] of [
+      [0.5, 0.13],
+      [2.2, 0.07],
+      [4.1, 0.1],
+    ] as const) {
+      const [x, z] = [Math.sin(a), Math.cos(a)];
+      block(g, round, { color: syrup, at: [x * 0.3, 0.415, z * 0.3], size: [0.1, 0.02, 0.1] });
+      block(g, round, {
+        color: syrup,
+        at: [x * 0.375, 0.425 - long, z * 0.375],
+        size: [0.042, long, 0.042],
+      });
+    }
+    block(g, shapes.box, {
+      color: butter,
+      at: [0.02, 0.475, 0],
+      size: [0.17, 0.09, 0.17],
+      turn: [0, 0.5, 0.06],
+      worn: 0.025,
+    });
   },
   bread: (g: Group, models: Models) => {
     const { crust, crustLight } = palette.meals;
