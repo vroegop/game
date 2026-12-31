@@ -1,4 +1,4 @@
-import { Color, type MeshLambertMaterial, type Object3D, Vector3 } from 'three';
+import { Color, Group, Mesh, type MeshLambertMaterial, type Object3D, Vector3 } from 'three';
 import type { CharacterId } from '../../assets/generated';
 import type { CropId, VillagerId } from '../../core/data';
 import {
@@ -20,7 +20,8 @@ import {
 import { distance, lerp, type Vec2 } from '../../core/math';
 import { Rng } from '../../core/rng';
 import type { MoveId } from '../../core/sim/body';
-import { farmLooks, farmPiece, wateringCan, type FarmLook } from '../craft/farm';
+import { fieldShape, type Patch } from '../craft/field';
+import { farmLooks, farmPiece, SINKS, wateringCan } from '../craft/farm';
 import { stall } from '../craft/stall';
 import {
   arch,
@@ -148,8 +149,7 @@ const LOW = new Set<string>([
   ...['hen0', 'hen1', 'hen2', 'hen3', 'signpost', 'hay', 'scarecrow'],
 ]);
 /** Things that lie flat need no shadow. */
-type Flat =
-  'paving' | 'slab' | `garland${number}` | Extract<FarmLook, 'tilled'> | `${CropId}${'Young' | 'Ripe'}`;
+type Flat = 'paving' | 'slab' | `garland${number}` | 'earth' | `${CropId}${'Young' | 'Ripe'}`;
 
 /** Lines from lamp to lamp. The ones around the fountain have lights, the ones over the road have flags. */
 const LINES: readonly (readonly [from: Place, to: Place, lights: boolean])[] = [
@@ -351,9 +351,10 @@ export class VillageView implements View {
     const looks = new Map<Flat, readonly Part[]>([
       ['paving', paving()],
       ['slab', slab()],
+      ['earth', villageFields()],
     ]);
     for (const [look, parts] of farmLooks(this.stage.models))
-      if (look === 'tilled' || /(Young|Ripe)$/.test(look)) looks.set(look as Flat, parts);
+      if (/(Young|Ripe)$/.test(look)) looks.set(look as Flat, parts);
     LINES.forEach(([from, to, lights], i) => {
       const [a, b] = [from, to].map((place) => {
         const { x, z } = inVillage(place);
@@ -366,10 +367,9 @@ export class VillageView implements View {
     });
     flat.of('paving').add(SQUARE.x, 0, SQUARE.z, turned(0));
     LINES.forEach((_, i) => flat.of(`garland${i}`).add(SQUARE.x, 0, SQUARE.z));
-    const tilled = flat.of('tilled');
+    flat.of('earth').add(SQUARE.x, 0, SQUARE.z);
     for (const { x, z, turn, crop, ripe } of VILLAGE_BEDS) {
-      tilled.add(x, 0, z, turn);
-      flat.of(`${crop}${ripe ? 'Ripe' : 'Young'}`).add(x, 0, z, turn);
+      flat.of(`${crop}${ripe ? 'Ripe' : 'Young'}`).add(x, -SINKS, z, turn);
     }
     const slabs = flat.of('slab');
     const rng = new Rng(31);
@@ -518,4 +518,15 @@ export class VillageView implements View {
       solid.set(hider.slot, x, 0.01, z, turn, size);
     }
   }
+}
+
+/** All fields of the village in one shape, seen from the square. */
+function villageFields(): readonly Part[] {
+  const back = -turned(0);
+  const [cos, sin] = [Math.cos(back), Math.sin(back)];
+  const patches = VILLAGE_BEDS.map(({ x, z, ripe }): Patch => {
+    const [dx, dz] = [x - SQUARE.x, z - SQUARE.z];
+    return { x: dx * cos + dz * sin, z: dz * cos - dx * sin, earth: ripe ? 'tilled' : 'wet', rise: 1 };
+  });
+  return bake(new Group().add(new Mesh(fieldShape(patches).rotateY(-back), paint)));
 }

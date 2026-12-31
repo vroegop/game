@@ -244,11 +244,12 @@ export const PIECES = {
   },
   fence: { name: 'Fence', kind: 'edge', cost: { wood: 1 }, note: 'Keeps things tidy' },
   field: {
-    name: 'Field bed',
+    name: 'Field',
     kind: 'thing',
-    cost: { wood: 2 },
+    // It is only earth. Farming sets how many there can be.
+    cost: {},
     outdoors: true,
-    note: 'Stand beside it to work the land. Put beds side by side',
+    note: 'Patches side by side become one field. Stand beside it to work the land',
   },
   well: {
     name: 'Well',

@@ -3,6 +3,7 @@ import {
   CylinderGeometry,
   Group,
   IcosahedronGeometry,
+  Mesh,
   OctahedronGeometry,
   type Object3D,
   TorusGeometry,
@@ -11,13 +12,14 @@ import { CROP_IDS, TIER, type CropId, type Tier } from '../../core/data';
 import { Rng } from '../../core/rng';
 import { bake, build, type Part } from '../engine/geometry';
 import type { Models } from '../engine/models';
-import { dye } from '../engine/paint';
+import { dye, paint } from '../engine/paint';
 import { palette } from '../palette';
 import { block, faceted, shapes, smooth } from './block';
+import { fieldShape, ROWS, type Earth } from './field';
 import { cookedFish } from './fish';
 import { sprig } from './leaves';
 
-const { crops, soil, wood, woodEnd, post, stone } = palette;
+const { crops, soil, post, stone, woodEnd } = palette;
 const TURN = Math.PI * 2;
 // A field has hundreds of plants, so they have as few corners as they can.
 const straw = new ConeGeometry(1, 1, 3, 1, true).translate(0, 0.5, 0);
@@ -29,29 +31,11 @@ const round = new IcosahedronGeometry(1, 1);
 const stick = new CylinderGeometry(1, 1, 1, 4, 1, true).translate(0, 0.5, 0);
 const disc = new CylinderGeometry(1, 1, 1, 14);
 
-/** Where the earth in a bed ends. */
-export const EARTH = 0.2;
-const ROWS = [-0.52, 0, 0.52] as const;
+/** What grows is made for earth this much higher than it lies. */
+export const SINKS = 0.07;
 
-// ---------- Beds ----------
+// ---------- Earth ----------
 
-/** A bed with low planks around it, and earth that nobody worked yet. */
-function bed(g: Group): void {
-  for (const k of [-1, 1]) {
-    block(g, shapes.box, { color: wood[0], at: [0, 0.12, k * 0.88], size: [1.86, 0.24, 0.1], worn: 0 });
-    block(g, shapes.box, { color: wood[1], at: [k * 0.88, 0.12, 0], size: [0.1, 0.24, 1.7], worn: 0 });
-  }
-  for (const x of [-0.88, 0.88])
-    for (const z of [-0.88, 0.88])
-      block(g, shapes.box, {
-        color: post,
-        ends: woodEnd,
-        at: [x, 0.15, z],
-        size: [0.17, 0.32, 0.17],
-        worn: 0,
-      });
-  block(g, shapes.box, { color: soil.dry, at: [0, 0.07, 0], size: [1.7, 0.16, 1.7], worn: 0 });
-}
 /** Grass and a pebble on earth that waits for a hoe. */
 function weeds(g: Group): void {
   for (const [x, z] of [
@@ -75,16 +59,6 @@ function mound(g: Group): void {
     if (i % 2) block(g, pebble, { color: stone[i % 3]!, at, size: [0.16, 0.12, 0.13] });
     else tuft(g, at[0], at[2], 0.42, 0.09, crops.dark, 0.02);
   }
-}
-function ridges(g: Group, colors: readonly [string, string]): void {
-  block(g, shapes.box, { color: colors[1], at: [0, 0.09, 0], size: [1.69, 0.16, 1.69], worn: 0 });
-  for (const z of ROWS)
-    block(g, new CylinderGeometry(1, 1, 1, 6), {
-      color: colors[0],
-      at: [0, 0.13, z],
-      size: [0.21, 1.6, 0.21],
-      turn: [Math.PI / 6, 0, Math.PI / 2],
-    });
 }
 /** Leaves that come out of one point. */
 function tuft(g: Group, x: number, z: number, height: number, width: number, color: string, y = 0.27): void {
@@ -166,7 +140,7 @@ const PLANTS: Record<CropId, (g: Group, ripe: boolean, models: Models) => void> 
             size: [0.12, 0.12, 0.12],
           });
       },
-      [-0.42, 0.42],
+      [-0.5, 0.5],
     ),
   wheat: (g, ripe) =>
     each(
@@ -187,7 +161,7 @@ const PLANTS: Record<CropId, (g: Group, ripe: boolean, models: Models) => void> 
           });
         }
       },
-      [-0.6, -0.2, 0.2, 0.6],
+      [-0.75, -0.25, 0.25, 0.75],
     ),
   pumpkin: (g, ripe, models) => {
     for (const [x, z, size] of [
@@ -207,9 +181,8 @@ const PLANTS: Record<CropId, (g: Group, ripe: boolean, models: Models) => void> 
     }
   },
 };
-/** Everything that lies or stands in a bed. */
-export type FarmLook =
-  'mound' | 'weeds' | 'tilled' | 'wet' | 'seeds' | 'sprouts' | `${CropId}Young` | `${CropId}Ripe`;
+/** Everything that lies or stands on the earth, which is made in `field.ts`. */
+export type FarmLook = 'mound' | 'weeds' | 'seeds' | 'sprouts' | `${CropId}Young` | `${CropId}Ripe`;
 export function farmLooks(models: Models): [FarmLook, readonly Part[]][] {
   const made = (fill: (g: Group) => void) => {
     const g = new Group();
@@ -219,8 +192,6 @@ export function farmLooks(models: Models): [FarmLook, readonly Part[]][] {
   return [
     ['mound', made(mound)],
     ['weeds', made(weeds)],
-    ['tilled', made((g) => ridges(g, soil.tilled))],
-    ['wet', made((g) => ridges(g, soil.wet))],
     [
       'seeds',
       made((g) =>
@@ -258,7 +229,7 @@ export function farmPiece(models: Models, id: FarmPiece): readonly Part[] {
   let parts = builtParts.get(id);
   if (!parts) {
     const g = new Group();
-    if (id === 'field') bed(g);
+    if (id === 'field') g.add(earth('dry'));
     else if (id === 'scarecrow') scarecrow(g);
     else g.add(models.make('homeWell', 2.8));
     parts = bake(g);
@@ -266,12 +237,15 @@ export function farmPiece(models: Models, id: FarmPiece): readonly Part[] {
   }
   return parts;
 }
-/** A bed with carrots, for its picture. */
+/** One patch of earth. */
+const earth = (look: Earth) => new Mesh(fieldShape([{ x: 0, z: 0, earth: look, rise: 1 }]), paint);
+/** A patch with carrots, for its picture. */
 export function pictureOfField(models: Models): Group {
   const g = new Group();
-  bed(g);
-  ridges(g, soil.tilled);
-  PLANTS.carrot(g, true, models);
+  const plants = new Group();
+  PLANTS.carrot(plants, true, models);
+  plants.position.y = -SINKS;
+  g.add(earth('tilled'), plants);
   return build(bake(g));
 }
 
