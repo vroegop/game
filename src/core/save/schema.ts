@@ -139,6 +139,7 @@ const home = z.object({
     last: z.nullable(z.enum(['storm', 'trader'])),
     since: amount,
     day: count,
+    calm: count,
     wreck: z.nullable(
       z.object({
         x: place,
@@ -379,8 +380,13 @@ export const migrations: Migrations = {
     for (const { soil } of home.pieces) if (soil) soil.seeds = false;
     return save;
   }),
-  // Until version 32 the build menu did not mark what is new.
+  // Until version 32 every second surprise was a storm, and nobody counted the nights in between.
   31: forGames((save) => {
+    Object.assign((save as { home: { surprises: object } }).home.surprises, { calm: 0 });
+    return save;
+  }),
+  // Until version 33 the build menu did not mark what is new.
+  32: forGames((save) => {
     Object.assign(save.home, { knownPieces: null });
     return save;
   }),
