@@ -63,10 +63,13 @@ function start(change: (state: GameState) => void = () => {}) {
 const miner = (level: number) => (s: GameState) => void (s.player.xp.mining = xpFor(level));
 
 describe('the pages of the build menu', () => {
-  it('have every piece on one card, with the styles of a house on the card of the part', () => {
+  it('have every piece on one card, with styles and kinds of trees as a choice on it', () => {
     const cards: PieceId[] = PAGE_IDS.flatMap((page) => [...PAGES[page].ids]);
     expect(new Set(cards).size).toBe(cards.length);
-    expect([...cards].sort()).toEqual(PIECE_IDS.filter((id) => !STYLED.includes(id)).sort());
+    expect([...cards].sort()).toEqual(PIECE_IDS.filter((id) => cardOf(id) === id).sort());
+    expect(['seedOak', 'seedWillow', 'seedMaple'].map((id) => cardOf(id as PieceId))).toEqual(
+      Array(3).fill('seed'),
+    );
     expect(STYLED.map(cardOf).every((card) => pageOf(card) === 'house')).toBe(true);
   });
   it('fit on the screen, so that nobody has to scroll', () => {
@@ -138,7 +141,7 @@ describe('the style of a house', () => {
   });
   it('offers what is open and the next one', () => {
     const { menu } = start(miner(8));
-    expect(menu.stylesOf('wall')).toEqual(['wall', 'wallStone', 'wallBlossom']);
+    expect(menu.stylesOf('wall')).toEqual(['wall', 'wallOak', 'wallStone']);
     expect(menu.stylesOf('barrel')).toEqual([]);
   });
   it('goes on with what the house was built of last', () => {

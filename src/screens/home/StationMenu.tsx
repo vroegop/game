@@ -104,29 +104,32 @@ interface MetalProps {
 }
 function Metal({ ore, isFull, isWanted, onFull }: MetalProps) {
   const { home, player } = useGame((s) => s.game);
-  const { gives, needs } = SMELT[ore];
+  const { gives, needs, level } = SMELT[ore];
+  const isKnown = useLive(() => home.canSmelt(ore));
   const canPay = useLive(() => player.stock.has(needs));
   const count = useLive(() => player.stock.count(gives));
   const price = useRef<HTMLSpanElement>(null);
   const { name } = GOODS[gives];
   const add = () => {
     if (home.smelt(ore)) return;
-    if (canPay) onFull();
+    if (canPay && isKnown) onFull();
     else refuse(price.current);
   };
   return (
     <QuickCard
-      label={`Add a ${name.toLowerCase()}, you have ${count}`}
-      className={isWanted && canPay ? 'quick-card--wanted' : ''}
-      off={!canPay || isFull}
+      label={
+        isKnown
+          ? `Add a ${name.toLowerCase()}, you have ${count}`
+          : `${name}, opens at smelting level ${level}`
+      }
+      className={isWanted && canPay && isKnown ? 'quick-card--wanted' : ''}
+      off={!canPay || isFull || !isKnown}
       onPick={add}
     >
       <Picture id={gives} />
       <i className="quick-card__count">{count}</i>
       <b>{name}</b>
-      <span ref={price}>
-        <Cost goods={needs} />
-      </span>
+      <span ref={price}>{isKnown ? <Cost goods={needs} /> : <Lock skill="smelting" level={level} />}</span>
     </QuickCard>
   );
 }

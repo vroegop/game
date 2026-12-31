@@ -15,6 +15,7 @@ export type Xp = Record<SkillId, number>;
 export const noXp = (): Xp => ({
   woodcutting: 0,
   mining: 0,
+  smelting: 0,
   smithing: 0,
   building: 0,
   farming: 0,

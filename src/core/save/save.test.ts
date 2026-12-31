@@ -313,6 +313,8 @@ describe('game save', () => {
     now.home.knownPieces = null;
     // Levels take more XP since, so the same level is a higher number.
     now.player.xp.mining = 1479;
+    // And iron takes a level at every step since, which they have.
+    Object.assign(now.player.xp, { smelting: 496, smithing: 496, carrying: 268 });
     expect(fromVersion(16, structuredClone(old))).toEqual(now);
     Object.assign(old.player.gear, { axe: 6, armor: 5 });
     old.player.stock.chest = { gold: 3, crystal: 2 };

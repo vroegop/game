@@ -1,12 +1,16 @@
+import type { DeedId } from './quests';
+
 export const SKILLS = {
   woodcutting: { name: 'Woodcutting', gives: 'Chop faster, later more wood' },
   mining: { name: 'Mining', gives: 'Mine faster, later more ore' },
+  smelting: { name: 'Smelting', gives: 'Melt better metals' },
   smithing: { name: 'Smithing', gives: 'Helpers work faster' },
   building: { name: 'Building', gives: 'Helpers work faster' },
   farming: { name: 'Farming', gives: 'Work the land faster, with more beds' },
   fishing: { name: 'Fishing', gives: 'More time for a perfect pull' },
   cooking: { name: 'Cooking', gives: 'Better meals, and more a day' },
-  carrying: { name: 'Carrying', gives: 'More room in your backpack' },
+  /** What the player can carry, and which tools they can hold. */
+  carrying: { name: 'Strength', gives: 'Hold better tools, carry more' },
   combat: { name: 'Combat', gives: 'Hit harder, more hearts' },
 } as const;
 export type SkillId = keyof typeof SKILLS;
@@ -14,6 +18,8 @@ export type SkillId = keyof typeof SKILLS;
 export interface Needs {
   skill: SkillId;
   level: number;
+  /** Whoever did this before there were levels for it may go on. */
+  unless?: DeedId;
 }
 export const SKILL_IDS = Object.keys(SKILLS) as SkillId[];
 
@@ -28,7 +34,7 @@ export const COMBAT_PER_LEVEL = 0.1;
 
 /** What trees, rocks and fish give stands with them, in gathering.ts and fishing.ts. */
 export const XP = {
-  smelt: { bar: 10, bronzebar: 13, ironbar: 15, goldbar: 40 },
+  smelt: { bar: 10, bronzebar: 16, ironbar: 20, goldbar: 40 },
   /** By tier. */
   forge: [0, 0, 40, 50, 60, 110, 160],
   build: 10,

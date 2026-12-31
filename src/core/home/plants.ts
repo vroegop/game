@@ -151,8 +151,8 @@ export class Plants {
     return this.near.around(plant, 0.1).includes(plant);
   }
 
-  /** A seed grows into a tree of the land it is planted on. */
-  plant(at: Vec2, rng: Rng): Sapling {
+  /** A seed grows into a tree of the land it is planted on, unless something was grafted on it. */
+  plant(at: Vec2, rng: Rng, kind?: TreeKind): Sapling {
     const isle = outerAt(at);
     const kinds = isle && !isIslet(isle) ? regionInfo(isle).trees : PLANTED_KINDS;
     const sapling: Sapling = {
@@ -161,7 +161,7 @@ export class Plants {
       x: at.x,
       z: at.z,
       r: 0.2,
-      kind: rng.pick(kinds),
+      kind: kind ?? rng.pick(kinds),
       size: rng.range(0.85, 1.05),
       turn: rng.range(0, Math.PI * 2),
       left: TREE.growSeconds,

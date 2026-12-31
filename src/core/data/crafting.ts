@@ -19,12 +19,14 @@ interface Smelting {
   needs: Goods;
   /** Seconds. */
   time: number;
+  /** Smelting level that it takes. */
+  level: number;
 }
 export const SMELT = {
-  ore: { gives: 'bar', needs: { ore: 2, wood: 1 }, time: 8 },
-  tin: { gives: 'bronzebar', needs: { ore: 2, tin: 1, wood: 1 }, time: 11 },
-  iron: { gives: 'ironbar', needs: { iron: 2, wood: 1 }, time: 14 },
-  gold: { gives: 'goldbar', needs: { gold: 2, wood: 1 }, time: 30 },
+  ore: { gives: 'bar', needs: { ore: 2, wood: 1 }, time: 8, level: 1 },
+  tin: { gives: 'bronzebar', needs: { ore: 2, tin: 1, wood: 1 }, time: 11, level: 4 },
+  iron: { gives: 'ironbar', needs: { iron: 2, wood: 1 }, time: 14, level: 7 },
+  gold: { gives: 'goldbar', needs: { gold: 2, wood: 1 }, time: 30, level: 10 },
 } satisfies Record<string, Smelting>;
 export type OreId = keyof typeof SMELT;
 export const ORE_IDS = Object.keys(SMELT) as OreId[];
@@ -36,6 +38,19 @@ export const SMELT_ORDER: readonly OreId[] = ['gold', 'iron', 'tin', 'ore'];
 export const FURNACE_QUEUE = 6;
 /** One gem takes this off anything that takes time. */
 export const GEM_SECONDS = 10;
+
+/** Nails hold houses, furniture and ships of better wood together. They are how a smith learns the trade. */
+export const NAILS = {
+  bar: { gives: 4, xp: 10, level: 1 },
+  bronzebar: { gives: 6, xp: 16, level: 3 },
+  ironbar: { gives: 8, xp: 24, level: 7 },
+} satisfies Partial<Record<BarId, { gives: number; xp: number; level: number }>>;
+export type NailBarId = keyof typeof NAILS;
+export const NAIL_BAR_IDS = Object.keys(NAILS) as NailBarId[];
+/** Hammer blows for the nails of one bar. */
+export const NAIL_BLOWS = 2;
+/** The strength that it takes to hold something of a tier. */
+export const HOLD = [1, 1, 1, 3, 5, 8, 12] as const satisfies Record<Tier, number>;
 
 interface Forging {
   cost: Goods;
@@ -53,17 +68,17 @@ interface GearInfo {
   starts?: SkillId;
   tiers: Partial<Record<Tier, Forging>>;
 }
-/** Gold needs blossom wood, and crystal needs gold: every far island has a part in the best gear. */
+/** Every tier takes the wood of its time for the handle. Crystal needs gold too: every far island has a part in the best. */
 export const FORGE = {
   axe: {
     name: 'axe',
     gives: 'Fells trees faster',
     tiers: {
       2: { cost: { bar: 3 }, gives: 'More wood from trees' },
-      3: { cost: { bronzebar: 3 }, level: 2, gives: 'Even more wood from trees' },
-      4: { cost: { ironbar: 3 } },
-      5: { cost: { goldbar: 3, blossom: 4 }, level: 10 },
-      6: { cost: { crystal: 6, goldbar: 2, blossom: 4 }, level: 17 },
+      3: { cost: { bronzebar: 3, oak: 2 }, level: 3, gives: 'Even more wood from trees' },
+      4: { cost: { ironbar: 3, willow: 3 }, level: 7 },
+      5: { cost: { goldbar: 3, maple: 4 }, level: 10 },
+      6: { cost: { crystal: 6, goldbar: 2, blossom: 4 }, level: 15 },
     },
   },
   pick: {
@@ -71,10 +86,10 @@ export const FORGE = {
     gives: 'Breaks rocks faster',
     tiers: {
       2: { cost: { bar: 3 }, gives: 'Breaks tin, more from rocks' },
-      3: { cost: { bronzebar: 3 }, level: 2, gives: 'Breaks iron, more from rocks' },
-      4: { cost: { ironbar: 3 } },
-      5: { cost: { goldbar: 3, blossom: 4 }, level: 9 },
-      6: { cost: { crystal: 6, goldbar: 2, blossom: 4 }, level: 16 },
+      3: { cost: { bronzebar: 3, oak: 2 }, level: 3, gives: 'Breaks iron, more from rocks' },
+      4: { cost: { ironbar: 3, willow: 3 }, level: 7 },
+      5: { cost: { goldbar: 3, maple: 4 }, level: 10 },
+      6: { cost: { crystal: 6, goldbar: 2, blossom: 4 }, level: 14 },
     },
   },
   hoe: {
@@ -83,10 +98,10 @@ export const FORGE = {
     gives: 'Works the land, with a larger watering can',
     tiers: {
       2: { cost: { bar: 2, wood: 2 }, gives: 'Works the land. A watering can comes with it' },
-      3: { cost: { bronzebar: 2, wood: 4 }, level: 2, gives: 'Two beds with every stroke' },
-      4: { cost: { ironbar: 2, wood: 4 }, gives: 'Three beds with every stroke' },
-      5: { cost: { goldbar: 2, blossom: 4 }, level: 10, gives: 'Four beds with every stroke' },
-      6: { cost: { crystal: 5, goldbar: 2, blossom: 4 }, level: 17, gives: 'Six beds with every stroke' },
+      3: { cost: { bronzebar: 2, oak: 3 }, level: 3, gives: 'Two beds with every stroke' },
+      4: { cost: { ironbar: 2, willow: 3 }, level: 7, gives: 'Three beds with every stroke' },
+      5: { cost: { goldbar: 2, maple: 4 }, level: 10, gives: 'Four beds with every stroke' },
+      6: { cost: { crystal: 5, goldbar: 2, blossom: 4 }, level: 15, gives: 'Six beds with every stroke' },
     },
   },
   sword: {
@@ -94,19 +109,19 @@ export const FORGE = {
     gives: 'Hits harder in the Wildlands',
     tiers: {
       2: { cost: { bar: 4 } },
-      3: { cost: { bronzebar: 4 }, level: 2 },
-      4: { cost: { ironbar: 4 } },
-      5: { cost: { goldbar: 4, blossom: 2 }, level: 11 },
-      6: { cost: { crystal: 8, goldbar: 2, blossom: 2 }, level: 18 },
+      3: { cost: { bronzebar: 4, oak: 1 }, level: 3 },
+      4: { cost: { ironbar: 4, willow: 1 }, level: 7 },
+      5: { cost: { goldbar: 4, maple: 2 }, level: 11 },
+      6: { cost: { crystal: 8, goldbar: 2, blossom: 2 }, level: 16 },
     },
   },
   armor: {
     name: 'armour',
     gives: 'More hearts in the Wildlands',
     tiers: {
-      4: { cost: { ironbar: 5 } },
-      5: { cost: { goldbar: 6, blossom: 4 }, level: 12 },
-      6: { cost: { crystal: 12, goldbar: 4 }, level: 20 },
+      4: { cost: { ironbar: 5 }, level: 7 },
+      5: { cost: { goldbar: 7 }, level: 12 },
+      6: { cost: { crystal: 12, goldbar: 4 }, level: 18 },
     },
   },
 } satisfies Record<string, GearInfo>;
@@ -124,8 +139,8 @@ const ROD: GearInfo = {
   skill: 'fishing',
   tiers: {
     2: { cost: { bar: 3, wood: 3 }, level: 5, gives: 'More time for a perfect pull' },
-    3: { cost: { bronzebar: 4, wood: 4 }, level: 15, gives: 'Big fish may slip once more' },
-    4: { cost: { ironbar: 6, blossom: 2 }, level: 35, gives: 'Big fish give up a pull sooner' },
+    3: { cost: { bronzebar: 4, willow: 3 }, level: 15, gives: 'Big fish may slip once more' },
+    4: { cost: { ironbar: 6, maple: 4 }, level: 35, gives: 'Big fish give up a pull sooner' },
   },
 };
 /** Everything that the anvil makes better. */

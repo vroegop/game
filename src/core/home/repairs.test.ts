@@ -16,7 +16,7 @@ function start(state?: GameState) {
     done: ['flint', 'tree', 'pick', 'stone', 'chest', 'room', 'bed', 'sleep'],
     pinned: 'landmarks',
   };
-  const stock = { wood: 80, stone: 80, bar: 40, ironbar: 40, fish: 40 };
+  const stock = { wood: 80, oak: 40, willow: 40, stone: 80, bar: 40, ironbar: 40, fish: 40 };
   fresh.player.stock = { ...fresh.player.stock, hasChest: true, chest: { ...stock } };
   const events = new Emitter<GameEvents>();
   const game = new Game(state ?? fresh, new Rng(1), events);

@@ -49,6 +49,9 @@ export const WRECK = {
 /** What lies in a crate, how much of it, and what the player must have done to know it. */
 export const FLOTSAM: Partial<Record<GoodId, { n: number; after?: DeedId }>> = {
   wood: { n: 5 },
+  oak: { n: 4, after: 'oak' },
+  willow: { n: 3, after: 'willow' },
+  maple: { n: 3, after: 'maple' },
   stone: { n: 5 },
   ore: { n: 4 },
   tin: { n: 3, after: 'tin' },
@@ -92,12 +95,15 @@ export const WORTH: Partial<Record<GoodId, number>> = {
   stone: 1.2,
   carrot: 1.5,
   ore: 2,
+  oak: 2,
   potato: 2.5,
   tin: 3,
+  willow: 3,
   fish: 3,
   onion: 3.5,
   bar: 4,
   iron: 4,
+  maple: 4,
   tomato: 4,
   wheat: 4.5,
   blossom: 5,
@@ -136,7 +142,9 @@ export const STAPLES: readonly { good: GoodId; n: number; after?: DeedId }[] = [
   { good: 'wood', n: 12 },
   { good: 'stone', n: 10 },
   { good: 'ore', n: 8 },
+  { good: 'oak', n: 8, after: 'oak' },
   { good: 'tin', n: 5, after: 'forge:bronze' },
+  { good: 'willow', n: 6, after: 'willow' },
   { good: 'iron', n: 5, after: 'iron' },
 ];
 /** Things from far away. The player can get them from the trader a little sooner than from the land. */
@@ -163,4 +171,13 @@ export const ORDERS: readonly { good: GoodId; n: number; after: DeedId; who: str
   { good: 'ironbar', n: 2, after: 'armor', who: 'An old knight wants to mend a suit of armour.' },
   { good: 'blossom', n: 5, after: 'blossom', who: 'A fiddle maker dreams of blossom wood.' },
   { good: 'goldbar', n: 2, after: 'forge:gold', who: 'A queen has lost her crown. Say no more.' },
+  { good: 'oak', n: 10, after: 'oak', who: 'A cooper is out of oak, and the wine will not wait.' },
+  {
+    good: 'willow',
+    n: 8,
+    after: 'willow',
+    who: 'They weave the best baskets where I am from. From willow, of course.',
+  },
+  { good: 'maple', n: 6, after: 'maple', who: 'A concert hall wants a floor of maple.' },
+  { good: 'nails', n: 24, after: 'nails', worth: 1, who: 'A shipyard ran out of nails. A shipyard!' },
 ];

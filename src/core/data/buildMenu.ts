@@ -71,8 +71,15 @@ export const partOf = (role: PieceRole, style: StyleId): PieceId =>
 /** The card that a piece belongs to: a stone wall is a wall. */
 export function cardOf(id: PieceId): PieceId {
   const role = roleOf(id);
-  return role ? partOf(role, 'timber') : id;
+  return role ? partOf(role, 'timber') : pieceInfo(id).kind === 'seed' ? 'seed' : id;
 }
+/** Everything that one card stands for: the styles of a part of a house, or the trees that a seed can become. */
+export function variantsOf(card: PieceId): readonly PieceId[] {
+  const role = roleOf(card);
+  if (role) return STYLE_IDS.map((style) => partOf(role, style));
+  return card === 'seed' ? SEEDS : [card];
+}
+const SEEDS = PIECE_IDS.filter((id) => pieceInfo(id).kind === 'seed');
 export const pageOf = (id: PieceId): PageId =>
   PAGE_IDS.find((page) => (PAGES[page].ids as readonly PieceId[]).includes(cardOf(id)))!;
 export const shelfOf = (page: PageId): ShelfId =>

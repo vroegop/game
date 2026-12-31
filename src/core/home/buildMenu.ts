@@ -10,7 +10,7 @@ import {
   QUICK_START,
   RARE_PIECES,
   roleOf,
-  STYLE_IDS,
+  variantsOf,
   type PageId,
   type PieceId,
   type StyleId,
@@ -99,9 +99,7 @@ export class BuildMenu {
   }
   /** The styles of a part of a house: all that are open, and the one that opens next. */
   stylesOf(id: PieceId): PieceId[] {
-    const role = roleOf(id);
-    if (!role) return [];
-    const all = STYLE_IDS.map((style) => partOf(role, style)).filter((part) => this.builder.offers(part));
+    const all = variantsOf(cardOf(id)).filter((part) => this.builder.offers(part));
     const [next] = all.filter((part) => !this.isOpen(part)).sort((a, b) => this.wait(a) - this.wait(b));
     const styles = all.filter((part) => part === next || part === id || this.isOpen(part));
     return styles.length > 1 ? styles : [];
@@ -134,20 +132,15 @@ export class BuildMenu {
   /** How many of a piece the player can pay for. */
   enoughFor(id: PieceId): number {
     const { stock } = this.home.player;
-    if (id === 'seed') return stock.seeds;
     const cost = entries(pieceInfo(id).cost);
-    return Math.min(...cost.map(([good, n]) => Math.floor(stock.count(good) / n)));
+    const most = pieceInfo(id).kind === 'seed' ? stock.seeds : Infinity;
+    return Math.min(most, ...cost.map(([good, n]) => Math.floor(stock.count(good) / n)));
   }
 
-  /** A card of a house stands for all of its styles. */
-  private piecesOn(card: PieceId): PieceId[] {
-    const role = roleOf(card);
-    return role ? STYLE_IDS.map((style) => partOf(role, style)) : [card];
-  }
   /** Whether something on this card opened since the player last looked. */
   isNew(card: PieceId): boolean {
     const { known } = this;
-    return !!known && this.piecesOn(card).some((id) => isEarned(id) && !known.has(id) && this.isOpen(id));
+    return !!known && variantsOf(card).some((id) => isEarned(id) && !known.has(id) && this.isOpen(id));
   }
   hasNews(page: PageId): boolean {
     return PAGES[page].ids.some((id) => this.isNew(id));
@@ -159,6 +152,6 @@ export class BuildMenu {
     this.home.events.emit('changed', undefined);
   }
   private note(card: PieceId): void {
-    for (const id of this.piecesOn(card)) if (isEarned(id) && this.isOpen(id)) this.known?.add(id);
+    for (const id of variantsOf(card)) if (isEarned(id) && this.isOpen(id)) this.known?.add(id);
   }
 }

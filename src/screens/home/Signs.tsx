@@ -5,6 +5,7 @@ import type { Helper } from '../../core/home/helpers';
 import type { Piece } from '../../core/home/pieces';
 import { distance } from '../../core/math';
 import { useLive } from '../../app/live';
+import { landmarkPicture } from '../../app/names';
 import { useMessages } from '../../app/messages';
 import { campSign, overlay } from '../../app/overlay';
 import { useGame } from '../../app/store';
@@ -94,7 +95,7 @@ function FarSigns() {
         <FarSign
           key={id}
           sign={`far-${id}`}
-          picture={id}
+          picture={landmarkPicture(id)}
           label={LANDMARKS[id].name}
           broken={!repairs.isDone(id)}
         />

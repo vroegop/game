@@ -393,7 +393,7 @@ export class Builder {
       // Wood for a house comes later, a load at a time.
       if (short && this.id !== 'house')
         this.shortage = `Needs ${short[1]} more ${GOODS[short[0]].name.toLowerCase()}`;
-      if (this.id === 'seed' && !stock.seeds) this.shortage = 'No seeds left. Trees drop them now and then';
+      if (this.kind === 'seed' && !stock.seeds) this.shortage = 'No seeds left. Trees drop them now and then';
     }
     this.changed();
   }

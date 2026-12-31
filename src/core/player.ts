@@ -121,7 +121,7 @@ export class Player {
   }
   /** Whether a skill level that opens something was reached. */
   meets(needs?: Needs): boolean {
-    return meets(this.xp, needs);
+    return meets(this.xp, needs) || (!!needs?.unless && this.quests.did(needs.unless));
   }
   speed(skill: SkillId): number {
     return workSpeed(this.xp[skill]) * this.energy.pace;
@@ -173,7 +173,7 @@ export class Player {
   barsMade(bars: readonly BarId[]): void {
     if (!bars.length) return;
     this.gain(
-      'smithing',
+      'smelting',
       bars.reduce((sum, bar) => sum + XP.smelt[bar], 0),
     );
     for (const bar of bars) if (bar === 'bar') this.reach('bar');

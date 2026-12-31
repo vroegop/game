@@ -57,8 +57,76 @@ function slabs(g: Group, base: string, colors: readonly string[], columns: numbe
   }
 }
 
-const { stone, blossom, golden, ice } = palette.styles;
+const { oak, willow, maple, stone, blossom, golden, ice } = palette.styles;
 const LOOKS: Record<MadeStyle, Record<PieceRole, (g: Group) => void>> = {
+  // Dark beams with light plaster between them.
+  oak: {
+    wall(g) {
+      block(g, shapes.box, { color: oak.plaster, at: [0, 1.2, 0], size: [2, 1.7, 0.18] });
+      for (let i = 0; i < 2; i++)
+        block(g, shapes.box, { color: oak.beam[i]!, at: [0, 0.15 + i * 0.27, 0], size: [2, 0.26, 0.3] });
+      for (const side of [-1, 1])
+        block(g, shapes.box, {
+          color: oak.beam[1],
+          at: [side * 0.5, 1.25, 0],
+          size: [0.14, 1.5, 0.25],
+          turn: [0, 0, side * 0.55],
+        });
+      block(g, shapes.box, { color: oak.beam[0], at: [0, 1.25, 0], size: [0.16, 1.5, 0.27] });
+      lintel(g, oak.beam[0], 2, WALL_HEIGHT - 0.1, 0.2, 0.3);
+      pillars(g, oak.beam[1], 0.3, WALL_HEIGHT + 0.12);
+    },
+    door(g) {
+      pillars(g, oak.beam[1], 0.3, WALL_HEIGHT + 0.12);
+      for (const x of [-0.75, 0.75])
+        block(g, shapes.box, {
+          color: oak.beam[0],
+          at: [x, WALL_HEIGHT / 2, 0],
+          size: [0.22, WALL_HEIGHT, 0.26],
+        });
+      lintel(g, oak.beam[0], 2.2, WALL_HEIGHT - 0.08, 0.24, 0.36);
+      for (const side of [-1, 1])
+        block(g, shapes.box, {
+          color: oak.beam[1],
+          at: [side * 0.48, WALL_HEIGHT - 0.34, 0],
+          size: [0.12, 0.5, 0.2],
+          turn: [0, 0, side * 0.8],
+        });
+    },
+    floor: (g) => slabs(g, oak.beam[1], [oak.beam[0], oak.beam[2]], 1, 4),
+  },
+  // Branches, woven between thin posts.
+  willow: {
+    wall(g) {
+      weave(g, -1, 1);
+      lintel(g, willow.post, 2.1, WALL_HEIGHT - 0.05, 0.12, 0.26);
+      pillars(g, willow.post, 0.22, WALL_HEIGHT + 0.14);
+    },
+    door(g) {
+      for (const side of [-1, 1]) weave(g, side < 0 ? -1 : HALF_DOOR, side < 0 ? -HALF_DOOR : 1);
+      pillars(g, willow.post, 0.22, WALL_HEIGHT + 0.14);
+      pillars(g, willow.post, 0.12, WALL_HEIGHT, HALF_DOOR);
+      lintel(g, willow.post, 2.1, WALL_HEIGHT - 0.05, 0.14, 0.28);
+      lintel(g, willow.weave[1], 1.3, WALL_HEIGHT - 0.24, 0.2, 0.18);
+    },
+    floor: (g) => slabs(g, willow.post, willow.weave, 4, 4),
+  },
+  // Red boards that overlap, with white trim.
+  maple: {
+    wall(g) {
+      boards(g, -1, 1);
+      lintel(g, maple.trim, 2, WALL_HEIGHT - 0.07, 0.14, 0.3);
+      lintel(g, maple.trim, 2, 0.07, 0.14, 0.34);
+      pillars(g, maple.trim, 0.26, WALL_HEIGHT + 0.08);
+    },
+    door(g) {
+      for (const side of [-1, 1]) boards(g, side < 0 ? -1 : HALF_DOOR, side < 0 ? -HALF_DOOR : 1);
+      pillars(g, maple.trim, 0.26, WALL_HEIGHT + 0.08);
+      pillars(g, maple.trim, 0.16, WALL_HEIGHT, HALF_DOOR);
+      lintel(g, maple.trim, 1.9, WALL_HEIGHT - 0.1, 0.24, 0.34);
+    },
+    floor: (g) => slabs(g, maple.roof[1], [maple.board[0], maple.board[2]], 1, 5),
+  },
   stone: {
     wall(g) {
       rows(g, -1, 1, 5, 0.34, stone.wall);
@@ -159,6 +227,40 @@ const LOOKS: Record<MadeStyle, Record<PieceRole, (g: Group) => void>> = {
     floor: (g) => slabs(g, ice.trim, [ice.wall[2], ice.wall[0]], 2, 2),
   },
 };
+/** Strands between two points of a wall, that go in front of one stake and behind the next. */
+function weave(g: Group, from: number, to: number): void {
+  const width = to - from;
+  const stakes = Math.max(1, Math.round(width / 0.4));
+  const lines = 8;
+  const height = (WALL_HEIGHT - 0.1) / lines;
+  for (let i = 0; i < stakes; i++)
+    block(g, shapes.box, {
+      color: willow.post,
+      at: [from + (width / stakes) * (i + 0.5), WALL_HEIGHT / 2, 0],
+      size: [0.1, WALL_HEIGHT - 0.1, 0.23],
+    });
+  for (let line = 0; line < lines; line++) {
+    const y = height * (line + 0.5);
+    const color = willow.weave[line % 2]!;
+    block(g, shapes.box, { color, at: [(from + to) / 2, y, 0], size: [width, height - 0.04, 0.17] });
+    for (let i = line % 2; i < stakes; i += 2)
+      block(g, shapes.box, {
+        color,
+        at: [from + (width / stakes) * (i + 0.5), y, 0],
+        size: [0.26, height - 0.03, 0.29],
+      });
+  }
+}
+function boards(g: Group, from: number, to: number): void {
+  const lines = 7;
+  const height = WALL_HEIGHT / lines;
+  for (let i = 0; i < lines; i++)
+    block(g, shapes.box, {
+      color: maple.board[i % 3]!,
+      at: [(from + to) / 2, height * (i + 0.5), 0],
+      size: [to - from, height - 0.02, 0.24 - (i % 2) * 0.05],
+    });
+}
 /** A little cloud of blossom on top of the posts. */
 function petals(g: Group, at: number): void {
   for (const x of [-at, at])

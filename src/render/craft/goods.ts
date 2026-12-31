@@ -4,6 +4,7 @@ import { Rng } from '../../core/rng';
 import { bake, build, type Part } from '../engine/geometry';
 import { tint, type Models } from '../engine/models';
 import { palette } from '../palette';
+import { block, shapes } from './block';
 import { crystal, crystalRock } from './crystal';
 import { harvestGood, harvestMeal } from './farm';
 import { blossomRoast, fish, fishPlatter, glowcap, grilledFish, worm } from './food';
@@ -44,6 +45,12 @@ export function goods(models: Models, what: LooseId): Group {
       return tint(models.make('bar'), palette.bronzeBarTint, true);
     case 'ironbar':
       return tint(models.make('bar'), palette.ironBarTint, true);
+    case 'oak':
+    case 'willow':
+    case 'maple':
+      return log(what);
+    case 'nails':
+      return nails();
     case 'blossom':
       return tint(models.make('woodLog', 0.62), palette.blossomLogTint);
     case 'gold':
@@ -85,6 +92,57 @@ export function goods(models: Models, what: LooseId): Group {
       return seed;
     }
   }
+}
+
+/** As large as the log of KayKit, but bark, wood and leaf each have their own color. */
+function log(kind: keyof typeof palette.logs): Group {
+  const g = new Group();
+  const { bark, end, leaf } = palette.logs[kind];
+  const along = [Math.PI / 2, 0, 0] as const;
+  const y = 0.03;
+  block(g, shapes.cylinder, { color: bark, at: [0, y, 0], size: [0.2, 0.9, 0.2], turn: along });
+  block(g, shapes.cylinder, { color: end, at: [0, y, 0], size: [0.155, 0.93, 0.155], turn: along });
+  block(g, shapes.cylinder, {
+    color: bark,
+    ends: end,
+    at: [0.02, y + 0.22, -0.18],
+    size: [0.07, 0.24, 0.07],
+    turn: [-0.55, 0, 0],
+  });
+  for (const side of [-1, 1])
+    block(g, shapes.ball, {
+      color: leaf,
+      at: [0.04 + side * 0.07, y + 0.23, 0.14],
+      size: [0.1, 0.035, 0.06],
+      turn: [0, side * 0.5, side * 0.5],
+    });
+  return build(bake(g));
+}
+
+/** A handful of nails, one across the other. */
+function nails(): Group {
+  const g = new Group();
+  const [shaft, head] = palette.nail;
+  for (const [x, y, z, turn] of [
+    [-0.1, 0.05, -0.14, 0.35],
+    [0.06, 0.05, 0.02, -0.3],
+    [-0.02, 0.05, 0.2, 0.15],
+    [0.02, 0.15, 0.04, 1.2],
+  ] as const) {
+    const nail = new Group();
+    block(nail, shapes.cylinder, { color: shaft, at: [0, 0.02, 0], size: [0.038, 0.44, 0.038] });
+    block(nail, shapes.cone, {
+      color: shaft,
+      at: [0, -0.27, 0],
+      size: [0.04, 0.14, 0.04],
+      turn: [Math.PI, 0, 0],
+    });
+    block(nail, shapes.cylinder, { color: head, at: [0, 0.25, 0], size: [0.1, 0.05, 0.1] });
+    nail.rotation.set(0, turn, Math.PI / 2, 'YXZ');
+    nail.position.set(x, y, z);
+    g.add(nail);
+  }
+  return build(bake(g));
 }
 
 /** What helpers carry: a branch from under the trees, or a small piece of something else. */

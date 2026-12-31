@@ -46,7 +46,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 31;
+export const SAVE_VERSION = 32;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -374,6 +374,10 @@ export const migrations: Migrations = {
     Object.assign(save.home, { knownPieces: null });
     return save;
   }),
+  31: forGames((save) => {
+    levelsForMetals(save as unknown as SaveV31);
+    return save;
+  }),
 };
 
 type AnyGame = { player: object; home: object };
@@ -383,6 +387,35 @@ function hasGame(data: unknown): data is AnyGame {
 /** For changes to the game itself. Saves without one pass through. */
 function forGames(change: (save: AnyGame) => unknown): (data: unknown) => unknown {
   return (data) => (hasGame(data) ? change(data) : data);
+}
+
+/** Until version 32 smelting was a part of smithing, and no metal asked for a level or for strength. */
+interface SaveV31 {
+  player: {
+    xp: Record<string, number>;
+    gear: Record<string, number>;
+    stock: Record<'pack' | 'chest' | 'hold', Record<string, number>> & {
+      isles: Record<string, Record<string, number>>;
+    };
+  };
+}
+/** Everyone is at least as good as what they made and hold already, so they go on where they were. */
+function levelsForMetals({ player: { xp, gear, stock } }: SaveV31): void {
+  const xpFor = (level: number) => {
+    let sum = 0;
+    for (let steps = 0; steps < level - 1; steps++)
+      sum += Math.round(50 * 1.2 ** Math.min(steps, 8) * 1.1 ** Math.max(0, steps - 8));
+    return sum;
+  };
+  const atLeast = (skill: string, level: number) => (xp[skill] = Math.max(xp[skill] ?? 0, xpFor(level)));
+  const best = Math.max(...Object.values(gear));
+  const places = [stock.pack, stock.chest, stock.hold, ...Object.values(stock.isles)];
+  const has = (good: string) => places.some((goods) => goods[good]);
+  const melted = has('goldbar') ? 5 : has('ironbar') ? 4 : has('bronzebar') ? 3 : 0;
+  xp.smelting = xp.smithing ?? 0;
+  atLeast('smelting', [1, 1, 1, 4, 7, 10, 10][Math.max(best, melted)]!);
+  atLeast('smithing', [1, 1, 1, 3, 7, 10, 14][best]!);
+  atLeast('carrying', [1, 1, 1, 3, 5, 8, 12][best]!);
 }
 
 interface SaveV29 {

@@ -1,5 +1,6 @@
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import { useLive } from '../../app/live';
+import { landmarkPicture } from '../../app/names';
 import { useGame } from '../../app/store';
 import {
   isIslet,
@@ -139,7 +140,7 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
               className={`map__sign ${isFound ? '' : 'map__sign--unknown'} ${isFound && !repairs.isDone(id) ? 'map__sign--ruin' : ''} ${next ? 'map__sign--goal' : ''}`}
               style={towards(LANDMARK_SPOTS[id])}
             >
-              {isFound ? <Picture id={id} label={LANDMARKS[id].name} /> : <b>?</b>}
+              {isFound ? <Picture id={landmarkPicture(id)} label={LANDMARKS[id].name} /> : <b>?</b>}
               {isFound && !repairs.isDone(id) && (
                 <i className="map__broken">
                   <Picture id="hammer" label="To be repaired" />

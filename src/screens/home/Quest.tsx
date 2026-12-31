@@ -111,6 +111,10 @@ function Words({ step }: { step: Step }) {
       return 'Eat it with the button below';
     case 'forge':
       return 'Go to the anvil';
+    case 'train':
+      return `Train ${SKILLS[step.skill].name.toLowerCase()} to level ${step.level}`;
+    case 'nails':
+      return 'Forge nails at the anvil';
     case 'open':
       return `${pieceInfo(step.piece).name}: ${step.lock.toLowerCase()}`;
     case 'nearWater':

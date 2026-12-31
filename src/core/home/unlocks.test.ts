@@ -96,8 +96,7 @@ function start(change: (state: GameState) => void = () => undefined) {
 
 describe('what skills open', () => {
   it('gives every skill something every few levels', () => {
-    // Carrying gives a larger backpack with every level instead.
-    for (const skill of SKILL_IDS.filter((id) => id !== 'carrying')) {
+    for (const skill of SKILL_IDS) {
       const levels = unlocksOf(skill).map(({ level }) => level);
       expect(levels.length, skill).toBeGreaterThanOrEqual(3);
       expect(levels).toEqual([...levels].sort((a, b) => a - b));
@@ -108,12 +107,17 @@ describe('what skills open', () => {
       }
     }
   });
-  it('never closes what players could already make', () => {
-    const old = 'wall door floor fence bed chest furnace anvil light stool table barrel rug plant bookcase';
-    for (const id of old.split(' ') as PieceId[]) expect(pieceInfo(id).needs, id).toBeUndefined();
-    for (const id of GEAR_IDS)
-      for (const tier of [TIER.copper, TIER.iron] as const)
-        expect(gearInfo(id).tiers[tier]?.level).toBeUndefined();
+  it('never closes what a first home is made of', () => {
+    const old = 'wall door floor fence bed chest furnace anvil light stool table barrel rug plant';
+    for (const id of old.split(' ') as PieceId[]) {
+      expect(pieceInfo(id).needs, id).toBeUndefined();
+      const cost = Object.keys(pieceInfo(id).cost);
+      expect(
+        cost.every((good) => ['wood', 'stone'].includes(good)),
+        id,
+      ).toBe(true);
+    }
+    for (const id of GEAR_IDS) expect(gearInfo(id).tiers[TIER.copper]?.level).toBeUndefined();
   });
   it('lists every piece with a level, and one line for each style of house', () => {
     const listed = new Set(UNLOCKS.flatMap((u) => (u.type === 'piece' ? [u.id] : [])));
@@ -200,20 +204,37 @@ describe('the materials of the far islands', () => {
     home.input.amount = 0;
     return { ...world, plant };
   };
-  it('takes the pickaxe or axe of the island before', () => {
+  it('takes a level, and then the pickaxe or axe of the island before', () => {
     const cases = [
       ['gold', { pick: 3 }, { pick: 4 }, 'needs-better-pickaxe'],
       ['crystal', { pick: 4 }, { pick: 5 }, 'needs-better-pickaxe'],
       ['blossom', { axe: 3 }, { axe: 4 }, 'needs-better-axe'],
     ] as const;
     for (const [kind, before, after, hint] of cases) {
-      const poor = beside(kind, (s) => void Object.assign(s.player.gear, before));
+      const skill = kind === 'blossom' ? 'woodcutting' : 'mining';
+      const level = { gold: 15, crystal: 20, blossom: 20 }[kind];
+      const novice = beside(kind, (s) => {
+        skilled(s, { [skill]: level - 1 });
+        Object.assign(s.player.gear, after);
+      });
+      const told = novice.count('hint');
+      novice.run(4);
+      expect(told[0], kind).toMatchObject({ id: 'needs-level', good: kind, needs: { skill, level } });
+      expect(novice.home.plants.has(novice.plant)).toBe(true);
+
+      const poor = beside(kind, (s) => {
+        skilled(s, { [skill]: level });
+        Object.assign(s.player.gear, before);
+      });
       const hints = poor.count('hint');
       poor.run(4);
       expect(hints[0], kind).toMatchObject({ id: hint });
       expect(poor.home.plants.has(poor.plant)).toBe(true);
 
-      const rich = beside(kind, (s) => void Object.assign(s.player.gear, after));
+      const rich = beside(kind, (s) => {
+        skilled(s, { [skill]: level });
+        Object.assign(s.player.gear, after);
+      });
       rich.run(40, () => rich.player.stock.count(kind) > 0);
       expect(rich.player.stock.count(kind), kind).toBeGreaterThan(0);
       expect(rich.player.quests.did(kind)).toBe(true);
@@ -258,16 +279,20 @@ describe('the materials of the far islands', () => {
 describe('gold and crystal gear', () => {
   const smith = (level: number, tier: Tier) =>
     start((s) => {
-      skilled(s, { smithing: level });
+      skilled(s, { smithing: level, carrying: 12 });
       s.player.gear = { axe: tier, pick: tier, hoe: tier, sword: tier, armor: tier };
       s.player.stock.chest = Object.fromEntries(GOOD_IDS.map((id) => [id, 20]));
       s.home.pieces.push({ id: 'anvil', ...snap('thing', 3, -3, 0) });
     });
   it('opens with smithing, and shows its price before', () => {
-    const { home } = smith(8, TIER.iron);
-    expect(home.nextTier('pick')).toMatchObject({ tier: TIER.gold, level: 9, isOpen: false });
+    const { home } = smith(9, TIER.iron);
+    expect(home.nextTier('pick')).toMatchObject({
+      tier: TIER.gold,
+      locks: [{ skill: 'smithing', level: 10 }],
+      isOpen: false,
+    });
     expect(home.forge('pick')).toBe(false);
-    expect(smith(9, TIER.iron).home.nextTier('pick')).toMatchObject({ isOpen: true });
+    expect(smith(10, TIER.iron).home.nextTier('pick')).toMatchObject({ isOpen: true });
   });
   it('is forged, counts for its quest, and there is nothing after crystal', () => {
     for (const [tier, deed] of [

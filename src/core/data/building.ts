@@ -1,6 +1,7 @@
 import type { CaptainId } from './captains';
 import type { FishId } from './fishing';
 import type { FolkId } from './folk';
+import type { TreeKind } from './gathering';
 import { PART_IDS, type Goods } from './goods';
 import type { Needs } from './skills';
 
@@ -21,6 +22,9 @@ export type PieceRole = 'wall' | 'door' | 'floor';
 /** What a house can be made of. */
 export const STYLES = {
   timber: 'Wooden house',
+  oak: 'Oak house',
+  willow: 'Willow house',
+  maple: 'Maple house',
   stone: 'Stone house',
   blossom: 'Blossom house',
   golden: 'Golden house',
@@ -49,11 +53,17 @@ interface Piece {
   betterThan?: 'furnace' | 'chest';
   /** Won from this captain instead of built. Its comfort is the rank of the trophy. */
   wonFrom?: CaptainId;
+  /** The tree that comes out of a seed. Without one it depends on the island. */
+  grows?: TreeKind;
   /** The legend that hangs here. It was caught, and costs nothing. */
   caught?: FishId;
 }
 
 /** Where each one stands in the build menu is in `buildMenu.ts`. */
+/** With the first tree or rock of an island comes its house. */
+const BLOSSOM: Needs = { skill: 'woodcutting', level: 20, unless: 'blossom' };
+const GOLD: Needs = { skill: 'mining', level: 15, unless: 'gold' };
+
 export const PIECES = {
   house: {
     name: 'House',
@@ -78,7 +88,7 @@ export const PIECES = {
   greatchest: {
     name: 'Clockwork chest',
     kind: 'thing',
-    cost: { cog: 4, wood: 20, bar: 4 },
+    cost: { cog: 4, oak: 14, nails: 12 },
     betterThan: 'chest',
     note: 'Half as much room again. Fits over an old chest',
   },
@@ -152,7 +162,7 @@ export const PIECES = {
   fishpot: {
     name: 'Fish pot',
     kind: 'thing',
-    cost: { wood: 10, ironbar: 1 },
+    cost: { willow: 6, ironbar: 1 },
     needs: { skill: 'fishing', level: 25 },
     note: 'Place it by the water. It catches fish while you are away',
   },
@@ -189,6 +199,30 @@ export const PIECES = {
     note: 'Looks good under a roof',
   },
   seed: { name: 'Tree seed', kind: 'seed', cost: {}, note: 'Grows into a tree' },
+  seedOak: {
+    name: 'Oak seedling',
+    kind: 'seed',
+    grows: 'oak',
+    cost: { oak: 1 },
+    needs: { skill: 'woodcutting', level: 5 },
+    note: 'A tree seed and a cutting grow into an oak',
+  },
+  seedWillow: {
+    name: 'Willow seedling',
+    kind: 'seed',
+    grows: 'willow',
+    cost: { willow: 1 },
+    needs: { skill: 'woodcutting', level: 10 },
+    note: 'A tree seed and a cutting grow into a willow',
+  },
+  seedMaple: {
+    name: 'Maple seedling',
+    kind: 'seed',
+    grows: 'autumnRound',
+    cost: { maple: 1 },
+    needs: { skill: 'woodcutting', level: 15 },
+    note: 'A tree seed and a cutting grow into a maple',
+  },
   fence: { name: 'Fence', kind: 'edge', cost: { wood: 1 }, note: 'Keeps things tidy' },
   field: {
     name: 'Field bed',
@@ -231,8 +265,20 @@ export const PIECES = {
     comfort: 1,
     note: 'Never asks for water',
   },
-  bookcase: { name: 'Bookcase', kind: 'thing', cost: { wood: 10 }, comfort: 1, note: 'For long evenings' },
-  armchair: { name: 'Armchair', kind: 'thing', cost: { wood: 12 }, comfort: 1, note: 'The best seat' },
+  bookcase: {
+    name: 'Bookcase',
+    kind: 'thing',
+    cost: { oak: 8, nails: 2 },
+    comfort: 1,
+    note: 'For long evenings',
+  },
+  armchair: {
+    name: 'Armchair',
+    kind: 'thing',
+    cost: { oak: 8, nails: 2 },
+    comfort: 1,
+    note: 'The best seat',
+  },
   banner: {
     name: 'Banner',
     kind: 'thing',
@@ -243,15 +289,15 @@ export const PIECES = {
   cabinet: {
     name: 'Cabinet',
     kind: 'thing',
-    cost: { wood: 8, bar: 2 },
+    cost: { oak: 6, bar: 2 },
     comfort: 2,
     note: 'With copper knobs',
   },
-  keg: { name: 'Keg', kind: 'thing', cost: { wood: 8, ironbar: 1 }, comfort: 2, note: 'Held by iron hoops' },
+  keg: { name: 'Keg', kind: 'thing', cost: { oak: 6, ironbar: 1 }, comfort: 2, note: 'Held by iron hoops' },
   dinner: {
     name: 'Laid table',
     kind: 'thing',
-    cost: { wood: 10, ironbar: 2 },
+    cost: { willow: 8, ironbar: 2 },
     comfort: 2,
     note: 'Ready for guests',
   },
@@ -290,7 +336,7 @@ export const PIECES = {
   crates: {
     name: 'Crates',
     kind: 'thing',
-    cost: { wood: 8 },
+    cost: { wood: 8, nails: 4 },
     comfort: 1,
     needs: { skill: 'building', level: 6 },
     note: 'You never know when you need them',
@@ -306,7 +352,7 @@ export const PIECES = {
   sofa: {
     name: 'Sofa',
     kind: 'thing',
-    cost: { wood: 14, bar: 2 },
+    cost: { willow: 10, nails: 4 },
     comfort: 2,
     needs: { skill: 'building', level: 10 },
     note: 'Room for a friend',
@@ -314,7 +360,7 @@ export const PIECES = {
   lamp: {
     name: 'Floor lamp',
     kind: 'thing',
-    cost: { wood: 4, ironbar: 2 },
+    cost: { willow: 3, ironbar: 2 },
     comfort: 2,
     needs: { skill: 'building', level: 14 },
     note: 'Soft light in a corner',
@@ -332,7 +378,7 @@ export const PIECES = {
     kind: 'thing',
     cost: { crystal: 8 },
     comfort: 3,
-    needs: { skill: 'mining', level: 17 },
+    needs: { skill: 'mining', level: 22 },
     note: 'They shine like the north',
   },
   bonsai: {
@@ -340,13 +386,13 @@ export const PIECES = {
     kind: 'thing',
     cost: { blossom: 6, stone: 4 },
     comfort: 3,
-    needs: { skill: 'woodcutting', level: 16 },
+    needs: { skill: 'woodcutting', level: 22 },
     note: 'A small tree with great patience',
   },
   treasure: {
     name: 'Treasure',
     kind: 'thing',
-    cost: { wood: 6, goldbar: 3 },
+    cost: { maple: 6, goldbar: 3 },
     comfort: 3,
     needs: { skill: 'building', level: 18 },
     note: 'More than a few coins',
@@ -392,7 +438,7 @@ export const PIECES = {
   cauldron: {
     name: 'Kitchen table',
     kind: 'thing',
-    cost: { wood: 12, bar: 3 },
+    cost: { oak: 10, bar: 3 },
     comfort: 2,
     giftOf: 'poppy',
     note: 'Smells of soup and secrets',
@@ -400,7 +446,7 @@ export const PIECES = {
   workbench: {
     name: 'Workbench',
     kind: 'thing',
-    cost: { wood: 14, bronzebar: 2 },
+    cost: { oak: 10, bronzebar: 2 },
     comfort: 2,
     giftOf: 'torben',
     note: 'Everything has its place, says Torben',
@@ -408,10 +454,91 @@ export const PIECES = {
   wheelbarrow: {
     name: 'Wheelbarrow',
     kind: 'thing',
-    cost: { wood: 12, bronzebar: 1 },
+    cost: { oak: 8, bronzebar: 1 },
     comfort: 2,
     giftOf: 'wren',
     note: 'Full of things that will grow',
+  },
+  wallOak: {
+    name: 'Oak wall',
+    kind: 'edge',
+    role: 'wall',
+    style: 'oak',
+    cost: { oak: 2, nails: 1 },
+    needs: { skill: 'woodcutting', level: 5 },
+    note: 'Place it over an old wall to change it',
+  },
+  doorOak: {
+    name: 'Oak doorway',
+    kind: 'edge',
+    role: 'door',
+    style: 'oak',
+    cost: { oak: 2, nails: 1 },
+    needs: { skill: 'woodcutting', level: 5 },
+    note: 'Place it over an old doorway to change it',
+  },
+  floorOak: {
+    name: 'Oak floor',
+    kind: 'floor',
+    role: 'floor',
+    style: 'oak',
+    cost: { oak: 1 },
+    needs: { skill: 'woodcutting', level: 5 },
+    note: 'Place it over an old floor to change it',
+  },
+  wallWillow: {
+    name: 'Willow wall',
+    kind: 'edge',
+    role: 'wall',
+    style: 'willow',
+    cost: { willow: 2, nails: 1 },
+    needs: { skill: 'woodcutting', level: 10 },
+    note: 'Place it over an old wall to change it',
+  },
+  doorWillow: {
+    name: 'Willow doorway',
+    kind: 'edge',
+    role: 'door',
+    style: 'willow',
+    cost: { willow: 2, nails: 1 },
+    needs: { skill: 'woodcutting', level: 10 },
+    note: 'Place it over an old doorway to change it',
+  },
+  floorWillow: {
+    name: 'Willow floor',
+    kind: 'floor',
+    role: 'floor',
+    style: 'willow',
+    cost: { willow: 1 },
+    needs: { skill: 'woodcutting', level: 10 },
+    note: 'Place it over an old floor to change it',
+  },
+  wallMaple: {
+    name: 'Maple wall',
+    kind: 'edge',
+    role: 'wall',
+    style: 'maple',
+    cost: { maple: 2, nails: 1 },
+    needs: { skill: 'woodcutting', level: 15 },
+    note: 'Place it over an old wall to change it',
+  },
+  doorMaple: {
+    name: 'Maple doorway',
+    kind: 'edge',
+    role: 'door',
+    style: 'maple',
+    cost: { maple: 2, nails: 1 },
+    needs: { skill: 'woodcutting', level: 15 },
+    note: 'Place it over an old doorway to change it',
+  },
+  floorMaple: {
+    name: 'Maple floor',
+    kind: 'floor',
+    role: 'floor',
+    style: 'maple',
+    cost: { maple: 1 },
+    needs: { skill: 'woodcutting', level: 15 },
+    note: 'Place it over an old floor to change it',
   },
   floorStone: {
     name: 'Stone floor',
@@ -446,7 +573,7 @@ export const PIECES = {
     role: 'wall',
     style: 'blossom',
     cost: { blossom: 2 },
-    needs: { skill: 'woodcutting', level: 10 },
+    needs: BLOSSOM,
     note: 'Place it over an old wall to change it',
   },
   doorBlossom: {
@@ -455,7 +582,7 @@ export const PIECES = {
     role: 'door',
     style: 'blossom',
     cost: { blossom: 2 },
-    needs: { skill: 'woodcutting', level: 10 },
+    needs: BLOSSOM,
     note: 'Place it over an old doorway to change it',
   },
   floorBlossom: {
@@ -464,7 +591,7 @@ export const PIECES = {
     role: 'floor',
     style: 'blossom',
     cost: { blossom: 1 },
-    needs: { skill: 'woodcutting', level: 10 },
+    needs: BLOSSOM,
     note: 'Place it over an old floor to change it',
   },
   wallGolden: {
@@ -473,7 +600,7 @@ export const PIECES = {
     role: 'wall',
     style: 'golden',
     cost: { stone: 2, gold: 1 },
-    needs: { skill: 'mining', level: 14 },
+    needs: GOLD,
     note: 'Place it over an old wall to change it',
   },
   doorGolden: {
@@ -482,7 +609,7 @@ export const PIECES = {
     role: 'door',
     style: 'golden',
     cost: { stone: 2, gold: 1 },
-    needs: { skill: 'mining', level: 14 },
+    needs: GOLD,
     note: 'Place it over an old doorway to change it',
   },
   floorGolden: {
@@ -491,7 +618,7 @@ export const PIECES = {
     role: 'floor',
     style: 'golden',
     cost: { stone: 1, gold: 1 },
-    needs: { skill: 'mining', level: 14 },
+    needs: GOLD,
     note: 'Place it over an old floor to change it',
   },
   wallIce: {

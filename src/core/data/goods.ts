@@ -1,6 +1,10 @@
 /** Everything that goes in the backpack and the chest. Lists and stowing follow this order. */
 export const GOODS = {
   wood: { name: 'Wood' },
+  oak: { name: 'Oak' },
+  willow: { name: 'Willow' },
+  maple: { name: 'Maple' },
+  blossom: { name: 'Blossom wood' },
   stone: { name: 'Stone' },
   ore: { name: 'Copper ore' },
   bar: { name: 'Copper bar' },
@@ -8,10 +12,10 @@ export const GOODS = {
   bronzebar: { name: 'Bronze bar' },
   iron: { name: 'Iron ore' },
   ironbar: { name: 'Iron bar' },
-  blossom: { name: 'Blossom wood' },
   gold: { name: 'Gold ore' },
   goldbar: { name: 'Gold bar' },
   crystal: { name: 'Ice crystal' },
+  nails: { name: 'Nails' },
   flint: { name: 'Flint' },
   ember: { name: 'Ember stone' },
   cog: { name: 'Old gear' },
@@ -41,6 +45,10 @@ export const GOODS = {
 } as const;
 
 export type GoodId = keyof typeof GOODS;
+/** Every kind of wood, the simplest first. */
+export const WOOD_IDS = ['wood', 'oak', 'willow', 'maple', 'blossom'] as const satisfies readonly GoodId[];
+export type WoodId = (typeof WOOD_IDS)[number];
+export const isWood = (good: GoodId): good is WoodId => (WOOD_IDS as readonly GoodId[]).includes(good);
 export const GOOD_IDS = Object.keys(GOODS) as GoodId[];
 /** Only the captains of the Wildlands have these. There is always room for them. */
 export const PART_IDS = ['ember', 'cog', 'glass'] as const satisfies readonly GoodId[];
@@ -55,7 +63,7 @@ export type LooseId = GoodId | 'seed';
 const BAIT: readonly GoodId[] = ['worm', 'glowcap'];
 export const isBait = (good: GoodId) => BAIT.includes(good);
 /** These weigh nothing in the backpack. */
-const LIGHT: readonly GoodId[] = [...PART_IDS, ...BAIT, 'flint', 'string'];
+const LIGHT: readonly GoodId[] = [...PART_IDS, ...BAIT, 'flint', 'string', 'nails'];
 export const isLight = (good: GoodId) => LIGHT.includes(good);
 
 export const entries = (goods: Goods) => Object.entries(goods) as [GoodId, number][];
@@ -64,7 +72,7 @@ export const total = (goods: Goods) => Object.values(goods).reduce((a, b) => a +
 export const loadOf = (goods: Goods) =>
   entries(goods).reduce((sum, [good, n]) => sum + (isLight(good) ? 0 : n), 0);
 
-/** Pieces that fit in the backpack, of all kinds together. Every level of carrying adds some. */
+/** Pieces that fit in the backpack, of all kinds together. Every level of strength adds some. */
 export const CARRY = { first: 20, perLevel: 2 } as const;
 /**
  * How much of one kind of goods the chests on an island hold: at first, and after each upgrade. Every kind has

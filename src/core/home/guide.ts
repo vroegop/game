@@ -4,7 +4,6 @@ import {
   FOLK_IDS,
   folkInfo,
   FLINT_PICK_COST,
-  FORGE,
   FURNITURE,
   HOUSE_PIECES,
   LANDMARK_IDS,
@@ -22,13 +21,20 @@ import {
   roleOf,
   total,
   timberOf,
+  TIMBER,
+  NAILS,
+  NAIL_BAR_IDS,
+  isWood,
+  ORE_IDS,
+  type Needs,
+  type SkillId,
+  type WareId,
+  type WoodId,
   ROCKS,
   ROD_COST,
   SMELT,
   SMELT_ORDER,
   TIER,
-  BEST_TIER,
-  gearInfo,
   CROPS,
   MILLING,
   mealInfo,
@@ -45,7 +51,6 @@ import {
   type PieceId,
   type PieceRole,
   type RockKind,
-  type Tier,
 } from '../data';
 import { FIELD } from './builder';
 import { HOME_QUESTS } from './folk';
@@ -113,7 +118,10 @@ export type Step =
   | { do: 'learn'; crop: CropId }
   | { do: 'grind' }
   | { do: 'cook'; meal: MealId }
-  | { do: 'eat' };
+  | { do: 'eat' }
+  /** A skill has to be better first. */
+  | { do: 'train'; skill: SkillId; level: number }
+  | { do: 'nails' };
 
 /** From this close the player goes to the furnace with less than everything. */
 const AT_FURNACE = 6;
@@ -376,9 +384,9 @@ export class Guide {
         return this.smelting('bar', of - count);
       }
       case 'forge':
-        return this.piece('anvil') ? this.toForge(FORGE.axe.tiers[TIER.copper].cost) : this.toBuild('anvil');
+        return this.piece('anvil') ? this.toWare('axe') : this.toBuild('anvil');
       case 'hoe':
-        return this.toForge(FORGE.hoe.tiers[TIER.copper].cost);
+        return this.toWare('hoe');
       case 'field':
         return this.toBuild('field');
       case 'carrots':
@@ -483,23 +491,27 @@ export class Guide {
         if (stock.seeds) return this.toBuild('seed');
         return this.lying('seed') ?? this.tree();
       case 'bronze':
-        return gear.pick < TIER.bronze
-          ? this.better('pick')
-          : this.toForge(FORGE.axe.tiers[TIER.bronze].cost);
+        return gear.pick < TIER.bronze ? this.toWare('pick') : this.toWare('axe');
       case 'iron':
         return this.mine('iron');
       case 'armor':
-        return this.toForge(FORGE.armor.tiers[TIER.iron].cost);
+        return this.toWare('armor');
       case 'blossom':
-        return gear.axe < timberOf('blossomRound').tier ? this.better('axe') : this.abroad('blossom');
+        return this.timber('blossom');
+      case 'oak':
+      case 'willow':
+      case 'maple':
+        return this.timber(player.quests.pinned);
+      case 'nails':
+        return this.toNails();
       case 'gold':
-        return gear.pick < ROCKS.gold.tier ? this.better('pick') : this.abroad('gold');
+        return this.mine('gold');
       case 'gilded':
-        return this.toForge(FORGE.pick.tiers[TIER.gold].cost);
+        return this.toWare('pick');
       case 'crystal':
-        return gear.pick < ROCKS.crystal.tier ? this.better('pick') : this.abroad('crystal');
+        return this.mine('crystal');
       case 'frosted':
-        return this.toForge(FORGE.pick.tiers[TIER.crystal].cost);
+        return this.toWare('pick');
       case 'beach': {
         const { surprises } = this.home;
         return surprises.wreck && surprises.hasSalvage ? { type: 'wreck', at: surprises.wreck } : null;
@@ -524,6 +536,64 @@ export class Guide {
   private bring(to: 'gate' | 'dock', landmark: Landmark): Landmark {
     this.step = { do: 'bring', to };
     return landmark;
+  }
+  /** On to the next tier of something at the anvil: the levels first, then what it is made of. */
+  private toWare(ware: WareId): Landmark | null {
+    const next = this.home.nextTier(ware);
+    if (!next) return null;
+    const [lock] = next.locks;
+    return lock ? this.train(lock) : this.toForge(next.cost);
+  }
+  /** Where a skill gets better with what the player has. */
+  private train({ skill, level }: Needs): Landmark | null {
+    const landmark = this.practice(skill);
+    this.step = { do: 'train', skill, level };
+    return landmark;
+  }
+  private practice(skill: SkillId): Landmark | null {
+    const { player } = this.home;
+    switch (skill) {
+      case 'woodcutting':
+        return this.anyPlant('tree');
+      case 'mining':
+        return this.anyPlant('rock');
+      case 'smelting': {
+        const best = SMELT_ORDER.find((ore) => this.home.canSmelt(ore) && player.stock.has(SMELT[ore].needs));
+        return this.smelting(SMELT[best ?? 'ore'].gives, 1);
+      }
+      case 'smithing':
+        return this.toNails();
+      case 'carrying':
+        return this.piece('chest');
+      default:
+        return null;
+    }
+  }
+  /** The best bar that the player can make nails of, and the anvil. */
+  private toNails(): Landmark | null {
+    const { player } = this.home;
+    const can = NAIL_BAR_IDS.some(
+      (bar) => player.stock.count(bar) && player.meets({ skill: 'smithing', level: NAILS[bar].level }),
+    );
+    if (!can) return this.smelting('bar', 1);
+    if (!this.piece('anvil')) return this.toBuild('anvil');
+    this.step = { do: 'nails' };
+    return this.piece('anvil');
+  }
+  /** The closest wild tree or rock that the player can work on. */
+  private anyPlant(type: 'tree' | 'rock'): Landmark | null {
+    const { home } = this;
+    const { position } = home.hero;
+    const plant = home.plants.nearest(
+      position,
+      (p) =>
+        p.type === type &&
+        p.index !== null &&
+        home.masters(p) &&
+        home.sameLand(p, position) &&
+        !HOME_RIVER.between(position, p),
+    );
+    return plant && plant.type !== 'sapling' ? { type: 'plant', plant } : null;
   }
   /** What the anvil needs for something, and then the anvil. */
   private toForge(cost: Goods): Landmark | null {
@@ -569,7 +639,7 @@ export class Guide {
   /** The field, with what to do there: sow the right thing, water it, or wait. */
   private toField(crop?: CropId): Landmark | null {
     const { fields, player } = this.home;
-    if (!player.gear.hoe) return this.toForge(FORGE.hoe.tiers[TIER.copper].cost);
+    if (!player.gear.hoe) return this.toWare('hoe');
     const goal = fields.goal(crop);
     if (!goal) return this.toBuild('field');
     if (crop && !fields.knows(crop)) this.step = { do: 'learn', crop };
@@ -624,7 +694,8 @@ export class Guide {
       if (good === 'flour') return this.toMill();
       if (isPart(good)) return { type: 'gate', gate: this.home.gate };
       if (isBar(good)) return this.smelting(good, n);
-      if (ABROAD[good]) return this.abroad(good);
+      if (good === 'nails') return this.toNails();
+      if (isWood(good)) return this.timber(good);
       return isRock(good) ? this.mine(good) : null;
     }
     return null;
@@ -635,7 +706,7 @@ export class Guide {
     if (!isle) return null;
     const { hero, boat } = this.home;
     if (outerAt(hero.position) === isle && !boat.aboard)
-      return this.lying(good) ?? (isRock(good) ? this.rock(good) : this.tree('blossom'));
+      return this.lying(good) ?? (isRock(good) ? this.rock(good) : this.tree(good));
     if (!boat.built || boat.info.reach < Infinity)
       return this.sourceOf(boatInfo('sailboat').cost) ?? { type: 'dock', at: this.home.dock };
     return this.atSea() ?? { type: 'islet', at: boat.destination((id) => id === isle) };
@@ -653,6 +724,8 @@ export class Guide {
     const { stock } = player;
     const piece = pieces.nearest('furnace', hero.position);
     if (!piece) return this.toBuild('furnace');
+    const metal = ORE_IDS.find((ore) => SMELT[ore].gives === bar)!;
+    if (!this.home.canSmelt(metal)) return this.train({ skill: 'smelting', level: SMELT[metal].level });
     const { queue, out } = piece.furnace!;
     const coming =
       queue.filter((ore) => SMELT[ore].gives === bar).length + out.filter((b) => b === bar).length;
@@ -660,8 +733,7 @@ export class Guide {
       this.step = { do: 'wait' };
       return { type: 'piece', piece };
     }
-    const wanted = SMELT_ORDER.find((ore) => SMELT[ore].gives === bar)!;
-    const { needs } = SMELT[wanted];
+    const { needs } = SMELT[metal];
     const loads = entries(needs).map(([good, n]) => Math.floor(stock.limit(good) / n));
     // Without a chest, everything has to fit in the backpack.
     if (!stock.hasChest) loads.push(Math.floor(stock.carry / total(needs)));
@@ -696,12 +768,23 @@ export class Guide {
   }
   /** What the next axe or pickaxe still needs, or the anvil. */
   private better(tool: 'axe' | 'pick'): Landmark | null {
-    const next = Math.min(BEST_TIER, this.home.player.gear[tool] + 1) as Tier;
-    return this.toForge(gearInfo(tool).tiers[next]?.cost ?? FLINT_PICK_COST);
+    return this.home.player.gear[tool] ? this.toWare(tool) : this.toForge(FLINT_PICK_COST);
   }
-  /** A rock, or first the pickaxe that breaks it. */
+  /** A tree of some wood, and before that the level and the axe for it. */
+  private timber(wood: WoodId): Landmark | null {
+    const { needs, tier } = TIMBER[wood];
+    const { player } = this.home;
+    if (needs && !player.meets(needs)) return this.train(needs);
+    if (player.gear.axe < tier) return this.better('axe');
+    return ABROAD[wood] ? this.abroad(wood) : this.tree(wood);
+  }
+  /** A rock, and before that the level and the pickaxe for it. */
   private mine(kind: RockKind): Landmark | null {
-    return this.home.player.gear.pick < ROCKS[kind].tier ? this.better('pick') : this.rock(kind);
+    const { needs, tier } = ROCKS[kind];
+    const { player } = this.home;
+    if (needs && !player.meets(needs)) return this.train(needs);
+    if (player.gear.pick < tier) return this.better('pick');
+    return ABROAD[kind] ? this.abroad(kind) : this.rock(kind);
   }
   private rock(kind: RockKind): Landmark | null {
     const { plants, hero } = this.home;

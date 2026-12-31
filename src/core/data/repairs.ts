@@ -63,7 +63,7 @@ export const REPAIRS = {
   mine: {
     steps: [
       { label: 'Break the rubble', move: 'mine', blows: 12 },
-      { bring: { wood: 30 } },
+      { bring: { oak: 24 } },
       { bring: { ironbar: 4 } },
       { label: 'Light the lanterns', move: 'use', blows: 1 },
     ],
@@ -74,8 +74,8 @@ export const REPAIRS = {
   wreck: {
     steps: [
       { label: 'Cut away the wreckage', move: 'chop', blows: 8 },
-      { bring: { wood: 40 } },
-      { bring: { wood: 10, ironbar: 3 } },
+      { bring: { oak: 30 } },
+      { bring: { willow: 12, ironbar: 3 } },
       { label: 'Hoist the sails', move: 'use', blows: 1 },
     ],
     title: 'The ship stands proud again',

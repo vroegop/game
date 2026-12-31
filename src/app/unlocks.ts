@@ -1,5 +1,5 @@
 import type { PictureId } from '../assets/pictures';
-import { BOOSTS, GOODS, pieceInfo, STYLES, type BoostId, type Unlock } from '../core/data';
+import { BOOSTS, GOODS, pieceInfo, SMELT, STYLES, TIERS, type BoostId, type Unlock } from '../core/data';
 import { gearName, gearPicture } from './names';
 
 export const BOOST_PICTURES: Record<BoostId, PictureId> = {
@@ -32,6 +32,13 @@ export function unlockName(unlock: Unlock): string {
       const { name, role, style } = pieceInfo(unlock.id);
       return role === 'wall' && style ? STYLES[style] : name;
     }
+    case 'wood':
+    case 'rock':
+      return GOODS[unlock.id].name;
+    case 'bar':
+      return GOODS[SMELT[unlock.id].gives].name;
+    case 'hold':
+      return `You can hold ${TIERS[unlock.tier].toLowerCase()}`;
     case 'gear':
       return gearName(unlock.id, unlock.tier);
     case 'crop':
@@ -47,6 +54,10 @@ export function unlockPicture(unlock: Unlock): PictureId {
   switch (unlock.type) {
     case 'gear':
       return gearPicture(unlock.id, unlock.tier);
+    case 'bar':
+      return SMELT[unlock.id].gives;
+    case 'hold':
+      return gearPicture('sword', unlock.tier);
     case 'boost':
       return BOOST_PICTURES[unlock.id];
     case 'catch':

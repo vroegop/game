@@ -4,10 +4,9 @@ import {
   roleOf,
   REGION_IDS,
   regionInfo,
-  ROCKS,
+  ROCK_KINDS,
   WORLD,
   type RegionId,
-  type RockKind,
   type TreeKind,
 } from '../core/data';
 import { CHART_CELLS, type Explorer } from '../core/home/explore';
@@ -92,7 +91,6 @@ const INK = palette.chart.ink;
 /** Paces per dot of the picture with the regions. */
 const REGION_DOT = 3;
 const HALF = CELL / 2;
-const ROCK_KINDS = Object.keys(ROCKS) as RockKind[];
 
 /** Draws the world as it is now: what was felled is gone, and what was planted and built is there. */
 export function drawChart(canvas: HTMLCanvasElement, home: HomeSim, view: ChartView): void {
@@ -258,6 +256,8 @@ function drawPlants(ctx: CanvasRenderingContext2D, home: HomeSim, bold: number):
 /** What color trees have, and their shade. */
 const TREES: readonly (readonly [string, string, readonly TreeKind[]])[] = [
   [palette.chart.tree, palette.chart.treeShade, ['pine', 'pineTall', 'round', 'block', 'cone', 'palm']],
+  [...palette.chart.oakTree, ['oak']],
+  [...palette.chart.willowTree, ['willow']],
   [...palette.chart.autumnTree, ['autumnRound', 'autumnBlock']],
   [...palette.chart.snowTree, ['snowPine', 'snowCone']],
   [...palette.chart.blossomTree, ['blossomRound', 'blossomBlock']],

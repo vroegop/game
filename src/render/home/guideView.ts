@@ -1,6 +1,7 @@
 import { pictureUrl, type PictureId } from '../../assets/pictures';
 import type { LandmarkId } from '../../core/data';
 import type { Landmark } from '../../core/home/guide';
+import { landmarkPicture, treePicture } from '../../app/names';
 import { overlay } from '../../app/overlay';
 import { ui } from '../../app/scale';
 import { useGame } from '../../app/store';
@@ -64,7 +65,7 @@ function spotOf(landmark: Landmark): { x: number; z: number; height: number; sma
 function pictureOf(landmark: Landmark, isKnown: (id: LandmarkId) => boolean): PictureId {
   switch (landmark.type) {
     case 'plant':
-      return landmark.plant.type === 'tree' ? 'tree' : landmark.plant.kind;
+      return landmark.plant.type === 'tree' ? treePicture(landmark.plant.kind) : landmark.plant.kind;
     case 'loose':
       return landmark.loose.what;
     case 'piece':
@@ -96,7 +97,7 @@ function pictureOf(landmark: Landmark, isKnown: (id: LandmarkId) => boolean): Pi
     case 'home':
       return 'house';
     case 'place':
-      return isKnown(landmark.id) ? landmark.id : 'map';
+      return isKnown(landmark.id) ? landmarkPicture(landmark.id) : 'map';
     case 'camp':
       return 'campfire';
     case 'gate':

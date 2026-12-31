@@ -8,12 +8,15 @@ import {
   pieceInfo,
   TIER,
   TIERS,
+  timberOf,
   trophyOf,
   type CaptainId,
+  type LandmarkId,
   type WareId,
   type Loot,
   type Rank,
   type Tier,
+  type TreeKind,
 } from '../core/data';
 
 export const gearName = (gear: WareId, tier: Tier) =>
@@ -22,6 +25,25 @@ export const gearPicture = (gear: WareId, tier: Tier): PictureId =>
   gear === 'rod' && tier < 2
     ? 'rod'
     : (`${gear}${gear === 'armor' ? Math.max(TIER.iron, tier) : tier || 1}` as PictureId);
+
+/** An oak is also a kind of wood, so the Great Oak has a picture with another name. */
+export const landmarkPicture = (id: LandmarkId): PictureId => (id === 'oak' ? 'greatoak' : id);
+
+/** What a tree is known by, as far as it matters to a player: which wood it gives. */
+export function treePicture(kind: TreeKind): PictureId {
+  switch (timberOf(kind).gives) {
+    case 'oak':
+      return 'treeOak';
+    case 'willow':
+      return 'treeWillow';
+    case 'maple':
+      return 'treeMaple';
+    case 'blossom':
+      return 'blossom';
+    default:
+      return 'tree';
+  }
+}
 
 /** Everything in a chest or a swap, with a picture and in words. */
 export function lootLines({ goods = {}, seeds = 0, gems = 0, plan, map }: Loot): LootLine[] {

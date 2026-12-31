@@ -43,8 +43,8 @@ export const BOATS = {
     speed: 5,
     hold: 20,
     upgrades: [
-      { name: 'A larger sail', cost: { wood: 30, bar: 8 }, speed: 0.4, hold: 8 },
-      { name: 'A deck of planks', cost: { wood: 40, bronzebar: 8 }, speed: 0.4, hold: 8 },
+      { name: 'A larger sail', cost: { oak: 20, bar: 8 }, speed: 0.4, hold: 8 },
+      { name: 'A deck of planks', cost: { oak: 30, bronzebar: 8, nails: 16 }, speed: 0.4, hold: 8 },
     ],
     mend: { wood: 12 },
     turn: 2.6,
@@ -55,12 +55,12 @@ export const BOATS = {
   },
   sailboat: {
     name: 'Sailboat',
-    cost: { wood: 60, ironbar: 12 },
+    cost: { willow: 40, ironbar: 12, nails: 24 },
     speed: 6.4,
     hold: 42,
     upgrades: [
-      { name: 'A deeper hold', cost: { wood: 60, bronzebar: 12 }, speed: 0.5, hold: 12 },
-      { name: 'A copper hull', cost: { wood: 40, bar: 40 }, speed: 0.5, hold: 12 },
+      { name: 'A deeper hold', cost: { oak: 50, bronzebar: 12 }, speed: 0.5, hold: 12 },
+      { name: 'A copper hull', cost: { willow: 30, bar: 40, nails: 24 }, speed: 0.5, hold: 12 },
       { name: 'Masts of blossom wood', cost: { blossom: 30, ironbar: 16 }, speed: 0.5, hold: 12 },
     ],
     mend: { wood: 24, bar: 4 },
@@ -72,11 +72,11 @@ export const BOATS = {
   },
   brig: {
     name: 'Brig',
-    cost: { blossom: 60, ironbar: 30, goldbar: 12 },
+    cost: { maple: 60, ironbar: 30, goldbar: 12, nails: 60 },
     speed: 8.5,
     hold: 84,
     upgrades: [
-      { name: 'Iron ribs', cost: { wood: 120, ironbar: 30 }, speed: 0.5, hold: 14 },
+      { name: 'Iron ribs', cost: { oak: 80, ironbar: 30, nails: 40 }, speed: 0.5, hold: 14 },
       { name: 'Sails from the south', cost: { blossom: 60, goldbar: 16 }, speed: 0.5, hold: 14 },
       { name: 'An ice breaker', cost: { ironbar: 40, crystal: 30 }, speed: 0.5, hold: 14 },
       { name: 'A golden figurehead', cost: { goldbar: 40, crystal: 40 }, speed: 0.5, hold: 14 },

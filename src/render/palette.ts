@@ -35,6 +35,24 @@ export const palette = {
   /** Houses: walls, what holds them together, and two rows of the roof with its edge. */
   styles: {
     timber: { roof: ['#d8643f', '#c65436'], edge: '#8f3b28' },
+    oak: {
+      beam: ['#7d5433', '#6b4529', '#8a5f3b'],
+      plaster: '#f6ead0',
+      roof: ['#6f9a52', '#618947'],
+      edge: '#3f5c33',
+    },
+    willow: {
+      weave: ['#dccb95', '#c4b078'],
+      post: '#8d7a55',
+      roof: ['#d8c184', '#c7ae6f'],
+      edge: '#8f7a48',
+    },
+    maple: {
+      board: ['#c4553c', '#b34a34', '#cf6246'],
+      trim: '#fbeed6',
+      roof: ['#74525c', '#66464f'],
+      edge: '#46303a',
+    },
     stone: {
       wall: ['#9a9fae', '#868b9d', '#abb0bd'],
       trim: '#6f7488',
@@ -106,6 +124,14 @@ export const palette = {
   crystalToolTint: [0.95, 2.1, 2.9],
   crystalArmorTint: [0.8, 1.25, 1.7],
   blossomLogTint: [1.7, 1.35, 1.9],
+  /** Logs of the better woods, with a leaf of their tree. */
+  logs: {
+    oak: { bark: '#553d30', end: '#c98f52', leaf: '#5f9640' },
+    willow: { bark: '#a3a274', end: '#f3e8b6', leaf: '#c9e283' },
+    maple: { bark: '#e6d2bb', end: '#f08a3c', leaf: '#ffab2e' },
+  },
+  /** Points up, and the shine on a head. */
+  nail: ['#b9c2d6', '#dfe6f2'],
   blade: {
     copper: ['#f59a5c', '#c9683a'],
     bronze: ['#b06e2a', '#744517'],
@@ -254,6 +280,8 @@ export const palette = {
     tree: '#5f9a45',
     treeShade: '#4a7c3c',
     autumnTree: ['#e0913f', '#b8692c'],
+    oakTree: ['#3f7a34', '#2c5a28'],
+    willowTree: ['#bcd873', '#8fae4a'],
     snowTree: ['#a9c6dc', '#7fa3c0'],
     blossomTree: ['#ff9ec4', '#d9729c'],
     sapling: '#d3ec8a',
@@ -315,6 +343,8 @@ export const palette = {
   sands: { golden: '#f9e2a2', frost: '#c9d3dd', blossom: '#f8e3cf' },
   /** Leaves that take the place of green. */
   foliage: { snow: '#e9f2fb', blossomRound: '#ffa9cb', blossomBlock: '#ff97bd' },
+  oak: { trunk: ['#7a5535', '#69472b'], leaves: ['#4f8436', '#5f9640', '#73a84a'] },
+  willow: { trunk: ['#94805f', '#83704f'], leaves: ['#a3c45c', '#b6d46c', '#c9e283'] },
   palm: { trunk: ['#a8794a', '#8f6238'], leaf: ['#7fb53f', '#5f9a34'], nut: '#6b3f2a' },
   snowflake: '#ffffff',
   fallingPetal: '#ffc2dc',

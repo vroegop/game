@@ -383,6 +383,41 @@ h3.load {
   line-height: 1.2;
   color: var(--muted);
 }
+/* Nails take one row, so the tools stay in view. */
+.nails {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 12px;
+  padding: 6px 10px 11px 6px;
+  border-radius: 22px;
+  background: var(--card);
+}
+.nails > img {
+  width: 48px;
+  height: 48px;
+}
+.nails p {
+  display: grid;
+  margin-right: auto;
+}
+.nails b {
+  font: 400 19px/1.1 var(--font-display);
+}
+.nails small {
+  font-size: 13px;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.nails .btn {
+  gap: 2px;
+  min-width: 68px;
+  padding-inline: 8px;
+}
+.nails .btn img {
+  width: 28px;
+  height: 28px;
+}
 .ware .btn {
   width: 100%;
 }

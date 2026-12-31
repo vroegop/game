@@ -66,11 +66,11 @@ function Tip() {
 
 function Controls() {
   const builder = useLive((g) => g.home.builder);
-  const { moving, id, canTakeBack, canTurn, canPlace, problem, shortage } = builder;
+  const { moving, id, kind, canTakeBack, canTurn, canPlace, problem, shortage } = builder;
   const label =
     problem ||
     shortage ||
-    (moving ? 'Done' : id === 'seed' ? 'Plant' : id === 'house' ? 'Build here' : 'Place');
+    (moving ? 'Done' : kind === 'seed' ? 'Plant' : id === 'house' ? 'Build here' : 'Place');
   return (
     <div className="builder__controls">
       <Button
@@ -139,7 +139,11 @@ function Styles({ ids, chosen }: { ids: readonly PieceId[]; chosen: PieceId }) {
     lockOn: (id: PieceId) => home.lockOn(id),
   }));
   return (
-    <div className="styles" role="radiogroup" aria-label="Made of">
+    <div
+      className="styles"
+      role="radiogroup"
+      aria-label={pieceInfo(chosen).kind === 'seed' ? 'Kind of tree' : 'Made of'}
+    >
       {ids.map((id) => {
         const lock = lockOn(id);
         const { name, style } = pieceInfo(id);
@@ -150,7 +154,7 @@ function Styles({ ids, chosen }: { ids: readonly PieceId[]; chosen: PieceId }) {
             role="radio"
             className={`style ${lock ? 'style--locked' : ''}`}
             aria-checked={id === chosen}
-            aria-label={`${name}, ${STYLES[style!].toLowerCase()}${lock && `. ${lock}`}`}
+            aria-label={`${name}${style ? `, ${STYLES[style].toLowerCase()}` : ''}${lock && `. ${lock}`}`}
             onClick={() => builder.choose(id)}
           >
             <Picture id={id} />
