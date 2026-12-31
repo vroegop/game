@@ -1,6 +1,7 @@
 import { type PointerEvent, type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
 import { controls } from '../app/controls';
 import { Button } from './Button';
+import { Icon } from './Icon';
 
 /** A finger that moves further than this is not a tap. */
 const SLOP = 9;
@@ -8,6 +9,10 @@ const SLOP = 9;
 interface Props {
   label: string;
   leaving: boolean;
+  /** Puts the menu away. */
+  onClose: () => void;
+  /** A button above the menu, for what else can be done here. */
+  beside?: ReactNode;
   /** One line above the cards. */
   top: ReactNode;
   /** The cards. They scroll sideways when they do not fit. */
@@ -18,7 +23,7 @@ interface Props {
  * A small menu beside the thumb that never stops the player. A tap picks a card and a swipe along the cards
  * scrolls them. Every other drag that starts on it walks, as if the menu was not there.
  */
-export function QuickMenu({ label, leaving, top, children }: Props) {
+export function QuickMenu({ label, leaving, onClose, beside, top, children }: Props) {
   const row = useRef<HTMLDivElement>(null);
   const from = useRef<{ id: number; x: number; y: number } | null>(null);
   const more = useMore(row);
@@ -54,6 +59,17 @@ export function QuickMenu({ label, leaving, top, children }: Props) {
       onPointerCancel={end}
       onContextMenu={(e) => e.preventDefault()}
     >
+      <div className="quick__above">
+        {beside}
+        <Button
+          look="plum"
+          className="quick__close"
+          aria-label={`Close ${label.toLowerCase()}`}
+          onClick={onClose}
+        >
+          <Icon name="close" />
+        </Button>
+      </div>
       <div className="quick__top">{top}</div>
       <div
         ref={row}

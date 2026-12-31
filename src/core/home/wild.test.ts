@@ -139,6 +139,7 @@ describe('seeds', () => {
   it('are used up, and the hero stops when they are gone', () => {
     const { home, player, run, heard } = start(has({ carrotseed: 2 }), [{}, {}, {}]);
     home.hero.place({ x: -9, z: 2.4 });
+    home.fields.choose('carrot');
     run(30);
     expect(home.fields.beds.filter(({ soil }) => soil.crop === 'carrot')).toHaveLength(2);
     expect(player.stock.count('carrotseed')).toBe(0);
@@ -150,8 +151,8 @@ describe('seeds', () => {
     [true, 'carrotseed', HARVEST.seeds],
   ] as const)('one of them gives crops, and a crop gives seeds (%s)', (forSeeds, what, n) => {
     const { home, player, run } = start(has({ carrotseed: 1, carrot: 1 }), [{}]);
-    home.fields.choose('carrot', forSeeds);
     home.hero.place({ x: -9, z: 2.4 });
+    home.fields.choose('carrot', forSeeds);
     run(12);
     const [bed] = home.fields.beds;
     expect(bed!.soil).toMatchObject({ crop: 'carrot', seeds: forSeeds });
@@ -173,6 +174,7 @@ describe('seeds', () => {
       [{ tilled: true }],
     );
     home.hero.place({ x: -9, z: 2.4 });
+    home.fields.choose('carrot');
     for (let i = 0; i < 600 && !home.fields.beds[0]!.soil.crop; i++) run(DT);
     expect(player.stock.count('carrotseed')).toBe(0);
     home.fields.choose('potato');
@@ -211,6 +213,6 @@ describe('the way to seeds', () => {
     player.stock.chest.carrot = 1;
     expect(home.guide.next().step).toEqual({ do: 'replant', crop: 'carrot' });
     player.stock.chest.carrotseed = 1;
-    expect(home.guide.next().step).toEqual({ do: 'farm' });
+    expect(home.guide.next().step).toEqual({ do: 'sow', crop: 'carrot' });
   });
 });

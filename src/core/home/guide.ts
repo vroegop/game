@@ -770,7 +770,7 @@ export class Guide {
     if (!player.gear.hoe) return this.toWare('hoe');
     const goal = fields.goal(crop);
     if (!goal) return this.toBuild('field');
-    const wanted = crop ?? fields.crop;
+    const wanted = crop ?? fields.crop ?? fields.last;
     if (goal.do === 'seeds' && fields.knows(wanted)) return this.toSeeds(wanted, goal.bed);
     if (crop && !fields.knows(crop)) this.step = { do: 'learn', crop };
     else if (goal.do === 'sow' && (fields.crop !== wanted || fields.forSeeds))
