@@ -1,6 +1,9 @@
 import type { PictureId } from '../assets/pictures';
 import {
+  BUTTONS_FROM,
+  CALM_UNTIL,
   captainInfo,
+  CHAPTERS,
   entries,
   GOODS,
   HARVEST,
@@ -179,9 +182,11 @@ export function duration(seconds: number): string {
 
 /** For example "12 wood, 5 stone and 2 copper ore". */
 export function listOf(goods: Goods): string {
-  const parts = entries(goods).map(([good, n]) => `${n} ${GOODS[good].name.toLowerCase()}`);
-  const last = parts.pop() ?? '';
-  return parts.length ? `${parts.join(', ')} and ${last}` : last;
+  return inWords(entries(goods).map(([good, n]) => `${n} ${GOODS[good].name.toLowerCase()}`));
+}
+function inWords(all: readonly string[]): string {
+  const last = all.at(-1) ?? '';
+  return all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${last}` : last;
 }
 
 export function skillPicture(skill: SkillId): PictureId {
@@ -221,9 +226,13 @@ export const looseName = (what: LooseId) => (what === 'seed' ? 'Tree seed' : GOO
 const HEARS_HAMMER = 9;
 /** The new tool, the choice of quests and the level of the smith go first. */
 const SKILLS_AFTER_MS = 7500;
+/** A new button is told when the name of the chapter is gone. */
+const NEWS_AFTER_MS = 4000;
 
 /** Until the first copper tool, messages that can wait stay away from the next step. */
 const isLearning = () => useGame.getState().game.player.quests.learning;
+/** Until the first neighbour lives here, news that no one asked for waits for the morning. */
+const isCalm = () => useGame.getState().game.player.quests.calm;
 
 /** Events of the simulation in; sound, vibration and messages out. */
 export function connectFeedback(events: Emitter<GameEvents>): void {
@@ -240,6 +249,8 @@ export function connectFeedback(events: Emitter<GameEvents>): void {
 }
 
 function connectHome(events: Emitter<GameEvents>): void {
+  /** Levels of today, for the next morning. */
+  const learned = new Map<SkillId, number>();
   // The backpack itself tells how much there is of everything else.
   events.on('gained', ({ what, n }) => {
     if (what === 'seed') got(what, looseName(what), n);
@@ -286,7 +297,7 @@ function connectHome(events: Emitter<GameEvents>): void {
   events.on('levelUp', ({ skill, level, before }) => {
     const { trip } = useGame.getState().game;
     // Smithing opens what the next quest is about, and the rest is told after the first copper tool.
-    if (isLearning() && skill !== 'smithing') return;
+    if (isCalm() && !(isLearning() && skill === 'smithing')) return void learned.set(skill, level);
     const title = `${SKILLS[skill].name} level ${level}`;
     const opens = unlocksOf(skill).filter((unlock) => unlock.level > before && unlock.level <= level);
     const [first] = opens;
@@ -474,7 +485,7 @@ function connectHome(events: Emitter<GameEvents>): void {
     say('Build a chest here too', 'A helper needs one nearby to put things in', { picture: 'chest' }),
   );
   events.on('regionEntered', ({ region, isNew }) => {
-    if (isLearning()) note('map', REGIONS[region].name);
+    if (isCalm()) note('map', REGIONS[region].name);
     else say(REGIONS[region].name, isNew ? 'A new part of your map' : '', { picture: 'map' });
     if (isNew) audio.play('perfect');
   });
@@ -601,14 +612,25 @@ function connectHome(events: Emitter<GameEvents>): void {
         2300,
       );
     if (gems) got('gem', 'Gems', gems);
-    if (!pinned) say('Quest done', text, { picture: icon });
+    if (pinned) return;
+    if (isCalm()) note(icon, text);
+    else say('Quest done', text, { picture: icon });
   });
-  events.on('questsOpened', () => {
+  events.on('chapterBegan', ({ chapter }) => {
     useGame.setState({ questNews: true });
-    cheer('house', 'Now you choose', 'Tap your quest to see all the others');
+    if (chapter === null)
+      cheer('map', 'The wide world', 'Now you choose. Tap your quest to see all the others');
+    else {
+      const { name, icon, text } = CHAPTERS[chapter]!;
+      cheer(icon, name, text);
+    }
+    if (chapter === BUTTONS_FROM.zoom)
+      window.setTimeout(() => note('map', 'New: look from above'), NEWS_AFTER_MS);
+    if (chapter === BUTTONS_FROM.autoWork)
+      window.setTimeout(() => note('axe2', 'New: switch automatic work'), NEWS_AFTER_MS);
     const { player } = useGame.getState().game;
     const opened = UNLOCKS.filter((unlock) => unlock.type === 'piece' && player.meets(unlock)).length;
-    if (!opened) return;
+    if (chapter !== CALM_UNTIL || !opened) return;
     const tell = () =>
       say('Your skills grew', `They opened ${opened} things to build`, { picture: 'hammer' });
     window.setTimeout(tell, SKILLS_AFTER_MS);
@@ -652,12 +674,14 @@ function connectHome(events: Emitter<GameEvents>): void {
     // On a line of its own, because other news often takes the place in the message.
     if (ore) note('mine', `${ore} ore from the mine`);
     if (surprise?.id === 'trader') window.setTimeout(() => audio.play('bell'), 1300);
-    // The quest says enough in the first mornings.
-    cheer(
-      surprise ? SURPRISE_PICTURES[surprise.id] : 'bed',
-      `Day ${day}`,
-      (isLearning() ? [] : news).slice(0, surprise ? 1 : 2).join(' ') || 'You feel fresh again',
-    );
+    const better = [...learned].map(([skill, level]) => `${SKILLS[skill].name.toLowerCase()} ${level}`);
+    learned.clear();
+    const told =
+      isCalm() && !surprise
+        ? better.length > 0 && upperFirst(inWords(better.slice(0, 3)))
+        : news.slice(0, surprise ? 1 : 2).join(' ');
+    // The first mornings only tell what the player got better at.
+    cheer(surprise ? SURPRISE_PICTURES[surprise.id] : 'bed', `Day ${day}`, told || 'You feel fresh again');
   });
   events.on('campfireLow', ({ nights }) => {
     if (nights)

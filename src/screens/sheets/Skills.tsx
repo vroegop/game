@@ -1,18 +1,29 @@
+import { useState } from 'react';
 import { useLive } from '../../app/live';
 import { percent, skillPicture } from '../../app/feedback';
 import { unlockName, unlockPicture } from '../../app/unlocks';
 import { CARRY, SKILL_IDS, SKILLS, unlocksOf, type SkillId } from '../../core/data';
 import { carryWith, levelOf, workSpeed, workYield } from '../../core/rules/skills';
+import { Button } from '../../ui/Button';
 import { Icon } from '../../ui/Icon';
 import { Picture } from '../../ui/Picture';
 
 export function Skills() {
-  const { quests } = useLive((g) => g.player);
+  const { quests, xp } = useLive((g) => g.player);
+  const begun = SKILL_IDS.filter((id) => xp[id] > 0);
+  const left = SKILL_IDS.length - begun.length;
   return (
     <>
-      {SKILL_IDS.map((id) => (
+      {begun.map((id) => (
         <Skill key={id} id={id} />
       ))}
+      {left > 0 && (
+        <p className="note">
+          {begun.length === 0
+            ? 'You get better at everything you do'
+            : `${left} more ${left === 1 ? 'skill waits' : 'skills wait'} until you try something new`}
+        </p>
+      )}
       {quests.best > 0 && <p className="note">Best trip to the Wildlands: wave {quests.best}</p>}
     </>
   );
@@ -26,12 +37,14 @@ function givesNow(id: SkillId, xp: number): string {
   return `${percent(faster)} faster${more ? `, ${percent(more)} more` : ''}`;
 }
 
-/** One skill, with everything that it opens. What is still closed shows its level. */
+/** One skill with the next thing that it opens. A tap shows everything, and closed things show their level. */
 function Skill({ id }: { id: SkillId }) {
   const xp = useLive((g) => g.player.xp[id]);
   const { level, progress } = levelOf(xp);
   const unlocks = unlocksOf(id);
   const next = unlocks.find((unlock) => unlock.level > level);
+  const [all, setAll] = useState(false);
+  const shown = all ? unlocks : [next ?? unlocks.at(-1)!].filter(Boolean);
   return (
     <div className="skill">
       <Picture id={skillPicture(id)} />
@@ -50,7 +63,7 @@ function Skill({ id }: { id: SkillId }) {
             : 'You have opened everything here'}
       </p>
       <ul className="unlocks">
-        {unlocks.map((unlock) => {
+        {shown.map((unlock) => {
           const isOpen = unlock.level <= level;
           const name = unlockName(unlock);
           return (
@@ -64,6 +77,13 @@ function Skill({ id }: { id: SkillId }) {
             </li>
           );
         })}
+        {unlocks.length > 1 && (
+          <li>
+            <Button look="plain" className="unlocks__all" aria-expanded={all} onClick={() => setAll(!all)}>
+              {all ? 'Show less' : `Show all ${unlocks.length}`}
+            </Button>
+          </li>
+        )}
       </ul>
     </div>
   );

@@ -123,6 +123,11 @@ export class GreatFire implements Vec2 {
   get folkNeeded(): number {
     return Math.max(0, (this.now?.folk ?? 0) - this.home.folk.living.length);
   }
+  /** How much of what this step takes is there, 0 to 1. */
+  get part(): number {
+    const all = total(goodsOf(this.now));
+    return all ? 1 - total(this.left) / all : 0;
+  }
   get longerDay(): number {
     return this.isLit ? GREAT_FIRE.longerDay : 0;
   }

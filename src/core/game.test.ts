@@ -636,13 +636,13 @@ describe('energy', () => {
     const { game, home, run } = start();
     const { energy } = game.player;
     run(10);
-    expect(energy.left).toBeCloseTo(230, 0);
+    expect(energy.left).toBeCloseTo(dayWith(0, 0) - 10, 0);
     home.sheetOpen = true;
     run(10);
     home.sheetOpen = false;
     home.openBuilder();
     run(10);
-    expect(energy.left).toBeCloseTo(230, 0);
+    expect(energy.left).toBeCloseTo(dayWith(0, 0) - 10, 0);
   });
 
   it('comes back in the own bed, and the morning brings something to the river', () => {
@@ -660,8 +660,8 @@ describe('energy', () => {
     expect(home.hero.lift).toBeGreaterThan(0);
     run(6);
     // The table gives one level of comfort.
-    expect(energy.left).toBeGreaterThan(dayWith(1) - 5);
-    expect(energy.left).toBeLessThanOrEqual(dayWith(1));
+    expect(energy.left).toBeGreaterThan(dayWith(1, 1) - 5);
+    expect(energy.left).toBeLessThanOrEqual(dayWith(1, 1));
     expect(energy.pace).toBe(1);
     expect(home.hero.lift).toBe(0);
     expect(morning).toMatchObject([{ day: 2, comfort: 1, washedUp: 3 }]);
@@ -834,7 +834,7 @@ describe('stations', () => {
   it('repairs the gate from the stock, and the gate leads to the Wildlands and back', () => {
     const { home, game, give, run, count } = start((s) => {
       withTools(s);
-      s.player.quests = upTo('room');
+      s.player.quests = upTo('gate');
       s.player.stock.hasChest = true;
       s.home.helpers = [newHelper('fern')];
     });

@@ -69,8 +69,8 @@ export interface GameEvents {
   questDone: { quest: Quest; pinned: boolean };
   /** Another quest is pinned now. */
   questNext: undefined;
-  /** The first copper tool is made: from now on the player chooses. */
-  questsOpened: undefined;
+  /** A chapter is done, and this one begins. After the last one it is null: from now on the player chooses. */
+  chapterBegan: { chapter: number | null };
   /** The first steps ever: the coach mark can go. */
   walked: undefined;
 

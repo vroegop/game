@@ -1,3 +1,4 @@
+import { CHAPTERS } from './chapters';
 import { SMELT } from './crafting';
 import type { CropId } from './farming';
 import type { FolkId } from './folk';
@@ -1108,28 +1109,14 @@ export type QuestIcon = (typeof QUESTS)[QuestId]['icon'];
 export const QUEST_IDS = Object.keys(QUESTS) as QuestId[];
 
 /**
- * What the game suggests after the first day: the first open quest of this path. These open new materials,
+ * What the game suggests after the first day: the first open quest of this path. It starts with the chapters. These open new materials,
  * tools and places, or bring something on the island back to life. The steps of the Great Fire come in between, so
  * there is always one large goal to go on with. The Wildlands are a side road, so they never
  * stand between the player and the next place. Quests that are not here, such as fishing, are only suggested when
  * nothing on the path is open.
  */
 export const QUEST_PATH: readonly QuestId[] = [
-  'smelt',
-  'forge',
-  'hoe',
-  'field',
-  'wild',
-  'embers',
-  'hearth',
-  'meetPoppy',
-  'homePoppy',
-  'favor',
-  'carrots',
-  'soup',
-  'meet',
-  'helper',
-  'mendLighthouse',
+  ...CHAPTERS.slice(1).flatMap(({ quests }) => quests),
   'bowl',
   'oak',
   'nails',

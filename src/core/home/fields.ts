@@ -8,6 +8,7 @@ import {
   HOE_BEDS,
   seedOf,
   type CropId,
+  type QuestId,
   type GoodId,
 } from '../data';
 import { distance, type Vec2 } from '../math';
@@ -82,6 +83,8 @@ export class Fields {
   private chosenFor = 0;
   private readonly unreachable = new Set<Bed>();
   private list: Bed[] = [];
+  /** What shows instead of the harvest while it grows. */
+  private meanwhile: QuestId | null = null;
   /** The version of the pieces when the beds were listed. */
   private listed = -1;
   private readonly home: HomeSim;
@@ -151,6 +154,23 @@ export class Fields {
       events.emit('cropRipe', { bed, crop, last });
     }
     return ripe;
+  }
+  /** While everything grows there is nothing to do, so the next quest shows until the harvest. */
+  giveWay(): void {
+    const { player } = this.home;
+    const { quests } = player;
+    if (this.meanwhile === null && quests.pinned !== 'carrots') return;
+    const grows = this.goal('carrot')?.do === 'ripen';
+    if (grows && this.meanwhile === null) {
+      quests.wait('carrots');
+      this.meanwhile = quests.pinned;
+      this.home.events.emit('questNext', undefined);
+    } else if (!grows && this.meanwhile !== null) {
+      quests.goOn('carrots');
+      // Whoever chose something else by now is not called back.
+      if (quests.pinned === this.meanwhile) player.pin('carrots');
+      this.meanwhile = null;
+    }
   }
   /** Rain falls on everything that lies under the sky. Returns whether it helped. */
   rain(): boolean {

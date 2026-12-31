@@ -23,7 +23,7 @@ export const GREAT_FIRE = {
   ],
   steps: [
     { text: 'Clear the old stones', label: 'Clear the old stones', move: 'mine', blows: 10 },
-    { text: 'Rebuild the hearth', bring: { stone: 40, wood: 20 } },
+    { text: 'Rebuild the hearth', bring: { stone: 20, wood: 10 } },
     { text: 'Forge a new bowl', bring: { stone: 20, bar: 6 }, folk: 1 },
     { text: 'Raise the pillars', bring: { stone: 60, bronzebar: 6 }, folk: 2 },
     { text: 'Stack the wood', bring: { wood: 40, oak: 30, willow: 10, ironbar: 4 }, folk: 3 },

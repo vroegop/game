@@ -5,6 +5,8 @@
 export const ENERGY = {
   /** How long the player works at full speed in a house without comfort. */
   awake: 180,
+  /** The first days are longer, so nobody has to sleep in the middle of learning something. */
+  newcomer: [120, 120, 120, 80, 40] as readonly number[],
   /** Every level of comfort in the house where the player slept adds this. */
   perComfort: 20,
   /** After that dusk falls and work slows down in steps, for this long, until it goes at `tiredPace`. */

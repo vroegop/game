@@ -9,11 +9,12 @@ export interface EnergyState {
   /** Eaten since the last night. */
   meals: MealId[];
 }
-/** How long the player works at full speed with this much comfort. */
-export const awakeWith = (comfort: number) => ENERGY.awake + comfort * ENERGY.perComfort;
+/** How long the player works at full speed with this much comfort, after this many nights. */
+export const awakeWith = (comfort: number, nights = Infinity) =>
+  ENERGY.awake + comfort * ENERGY.perComfort + (ENERGY.newcomer[nights] ?? 0);
 /** The whole day, with the dusk in which work slows down. */
-export const dayWith = (comfort: number) => awakeWith(comfort) + ENERGY.tired;
-export const newEnergy = (): EnergyState => ({ left: dayWith(0), nights: 0, meals: [] });
+export const dayWith = (comfort: number, nights?: number) => awakeWith(comfort, nights) + ENERGY.tired;
+export const newEnergy = (): EnergyState => ({ left: dayWith(0, 0), nights: 0, meals: [] });
 
 /** How much faster work goes with meals that add up to this, and how much more wood and ore it gives. */
 export const mealGives = (boost: number) => ({
@@ -45,7 +46,7 @@ export class Energy {
     this.left = from.left;
     this.nights = from.nights;
     this.meals = [...from.meals];
-    this.full = Math.max(dayWith(0), from.left);
+    this.full = Math.max(dayWith(0, from.nights), from.left);
   }
   save(): EnergyState {
     return { left: this.left, nights: this.nights, meals: [...this.meals] };

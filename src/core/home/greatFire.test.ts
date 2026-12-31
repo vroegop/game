@@ -322,7 +322,7 @@ describe('Neighbours', () => {
     ownHouse();
     workUntil(2);
     settle('poppy');
-    player.energy.use(dayWith(0) * 0.8);
+    player.energy.use(dayWith(0, 0) * 0.8);
     home.hero.place({ x: 9, z: 16 });
     home.setAutoWork(false);
     run(45);

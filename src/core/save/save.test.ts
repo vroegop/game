@@ -341,6 +341,7 @@ describe('game save', () => {
     // Bronze came between copper and iron since.
     Object.assign(now.player.gear, { axe: 4, armor: 4 });
     now.home.knownPieces = null;
+    now.player.quests.free = now.player.quests.done.includes('forge');
     // Levels take more XP since, so the same level is a higher number.
     now.player.xp.mining = 1479;
     // And iron takes a level at every step since, which they have.
@@ -380,8 +381,24 @@ describe('game save', () => {
     old.player.quests = { counts: { 'forge:gold': 2 }, done: ['gilded'], pinned: 'frosted' };
     old.player.gear.axe = 5;
     const { quests, gear } = fromVersion(35, old).player;
-    expect(quests).toEqual({ counts: { 'forge:steel': 2 }, done: ['steel'], pinned: 'froststeel' });
+    expect(quests).toEqual({
+      counts: { 'forge:steel': 2 },
+      done: ['steel'],
+      pinned: 'froststeel',
+      free: false,
+    });
     expect(gear.axe).toBe(TIER.steel);
+  });
+  it('leaves the choice of quests to whoever had it in version 40, and halves what the hearth still takes', () => {
+    const load = (done: string[]) => {
+      const old = structuredClone(defaultSave());
+      Object.assign(old.player.quests, { done, pinned: 'smelt' });
+      old.home.greatFire = { x: 1, z: 2, step: 1, left: { stone: 25, wood: 20 }, blows: 0 };
+      return fromVersion(40, old);
+    };
+    expect(load(['sleep', 'forge']).player.quests.free).toBe(true);
+    expect(load(['sleep']).player.quests.free).toBe(false);
+    expect(load(['sleep']).home.greatFire!.left).toEqual({ stone: 13, wood: 10 });
   });
   it('starts a fresh, shorter day in saves of version 15', () => {
     const { player, home, settings } = defaultSave();
