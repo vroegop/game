@@ -47,7 +47,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 35;
+export const SAVE_VERSION = 36;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -205,6 +205,7 @@ const home = z.object({
   autoWork: z.boolean(),
   knownPieces: z.nullable(z.array(z.enum(PIECE_IDS))),
   needsCamps: z.optional(z.boolean()),
+  hearths: z.array(z.object({ x: place, z: place, wood: amount })),
   repairs: z.partialRecord(
     z.enum(LANDMARK_IDS as [LandmarkId, ...LandmarkId[]]),
     z.object({ step: count, left: goods, blows: count }),
@@ -391,14 +392,19 @@ export const migrations: Migrations = {
     Object.assign(save.home, { knownPieces: null });
     return save;
   }),
-  // Until version 34 every furnace had the price of the first. Whoever has more of them keeps their places.
+  // Until version 34 campfires burned by themselves. They start with wood for a few days.
   33: forGames((save) => {
-    keepFurnaces(save as unknown as SaveV33);
+    Object.assign(save.home, { hearths: [] });
     return save;
   }),
+  // Until version 35 every furnace had the price of the first. Whoever has more of them keeps their places.
   34: forGames((save) => {
-    levelsForMetals(save as unknown as SaveV34);
-    goldToSteel(save as unknown as SaveV34);
+    keepFurnaces(save as unknown as SaveV34);
+    return save;
+  }),
+  35: forGames((save) => {
+    levelsForMetals(save as unknown as SaveV35);
+    goldToSteel(save as unknown as SaveV35);
     return save;
   }),
 };
@@ -412,8 +418,8 @@ function forGames(change: (save: AnyGame) => unknown): (data: unknown) => unknow
   return (data) => (hasGame(data) ? change(data) : data);
 }
 
-/** Until version 35 smelting was a part of smithing, and no metal asked for a level or for strength. */
-interface SaveV34 {
+/** Until version 36 smelting was a part of smithing, and no metal asked for a level or for strength. */
+interface SaveV35 {
   player: {
     quests: { counts: Record<string, number>; done: string[]; pinned: string };
     xp: Record<string, number>;
@@ -424,7 +430,7 @@ interface SaveV34 {
   };
 }
 /** Everyone is at least as good as what they could make and hold already, so they go on where they were. */
-function levelsForMetals({ player: { xp, gear, stock, quests } }: SaveV34): void {
+function levelsForMetals({ player: { xp, gear, stock, quests } }: SaveV35): void {
   const xpFor = (level: number) => {
     let sum = 0;
     for (let steps = 0; steps < level - 1; steps++)
@@ -453,7 +459,7 @@ function levelsForMetals({ player: { xp, gear, stock, quests } }: SaveV34): void
 }
 
 /** Gold and crystal gear became steel and froststeel. It is as good as before, so only the quests change. */
-function goldToSteel({ player: { quests } }: SaveV34): void {
+function goldToSteel({ player: { quests } }: SaveV35): void {
   const { counts } = quests;
   for (const [old, now] of [
     ['forge:gold', 'forge:steel'],
@@ -467,11 +473,11 @@ function goldToSteel({ player: { quests } }: SaveV34): void {
   quests.pinned = names[quests.pinned] ?? quests.pinned;
 }
 
-interface SaveV33 {
+interface SaveV34 {
   player: { quests: { counts: Record<string, number> } };
   home: { pieces: { furnace?: object }[]; works?: object };
 }
-function keepFurnaces({ player, home }: SaveV33): void {
+function keepFurnaces({ player, home }: SaveV34): void {
   const furnaces = home.pieces.filter(({ furnace }) => furnace).length;
   if (furnaces > 1) player.quests.counts.secondfurnace = 1;
   home.works = {

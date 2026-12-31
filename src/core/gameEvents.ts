@@ -136,6 +136,14 @@ export interface GameEvents {
     watered: boolean;
   };
 
+  // Campfires
+  /** A piece of wood flies to a campfire, after `delay` seconds. */
+  woodAdded: { at: Vec2; good: GoodId; delay: number };
+  /** The player made a new fire where one went out. */
+  campfireLit: { at: Vec2 };
+  /** In the morning the fire beside the player's bed has wood for this many nights. With 0 it is out. */
+  campfireLow: { nights: number };
+
   // Surprises
   /** Clouds gather for a storm in the night. */
   stormGathers: undefined;

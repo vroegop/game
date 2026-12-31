@@ -321,7 +321,7 @@ describe('game save', () => {
     old.home.pieces = [{ id: 'wallIce', key: 'e1,0', x: 1, z: 0, turn: 0 }];
     expect(parseSave(old)).toEqual(old);
   });
-  it('gives saves of version 34 the levels for the metals that they use already', () => {
+  it('gives saves of version 35 the levels for the metals that they use already', () => {
     const { player, home, settings } = defaultSave();
     const xp: Partial<typeof player.xp> = { ...player.xp };
     delete xp.smelting;
@@ -330,7 +330,7 @@ describe('game save', () => {
       const save = structuredClone(old);
       Object.assign(save.player.gear, gear);
       Object.assign(save.player.stock.chest, chest);
-      const { xp: now } = fromVersion(34, save).player;
+      const { xp: now } = fromVersion(35, save).player;
       return (['smelting', 'smithing', 'carrying'] as const).map((skill) => levelOf(now[skill]).level);
     };
     expect(of({})).toEqual([1, 1, 1]);
@@ -343,13 +343,13 @@ describe('game save', () => {
     // Smelting was a part of smithing, so nobody loses what they learned.
     expect(of({}, {}, { smithing: 90000 }).slice(0, 2)).toEqual(Array(2).fill(levelOf(90000).level));
   });
-  it('turns the quests for gold and crystal gear of version 34 into steel and froststeel', () => {
+  it('turns the quests for gold and crystal gear of version 35 into steel and froststeel', () => {
     const old = structuredClone(defaultSave()) as unknown as {
       player: { quests: object; gear: Record<string, number> };
     };
     old.player.quests = { counts: { 'forge:gold': 2 }, done: ['gilded'], pinned: 'frosted' };
     old.player.gear.axe = 5;
-    const { quests, gear } = fromVersion(34, old).player;
+    const { quests, gear } = fromVersion(35, old).player;
     expect(quests).toEqual({ counts: { 'forge:steel': 2 }, done: ['steel'], pinned: 'froststeel' });
     expect(gear.axe).toBe(TIER.steel);
   });
@@ -403,7 +403,7 @@ describe('game save', () => {
     expect(now.home.pieces[0]!.furnace).toEqual({ queue: ['ore', 'tin'], left: 5, out: [] });
   });
 
-  it('lets whoever has two furnaces in version 33 keep them', () => {
+  it('lets whoever has two furnaces in version 34 keep them', () => {
     const { player, home, settings } = defaultSave();
     const furnace = { queue: [], left: 0, out: [] };
     const old = (n: number) => {
@@ -412,8 +412,8 @@ describe('game save', () => {
         .map((x) => ({ id: 'furnace', key: `c${x},1`, x, z: 1, turn: 0, furnace }));
       return { settings, player, home: { ...home, pieces, works: undefined } };
     };
-    expect(fromVersion(33, old(0)).home.works.furnaces).toBe(1);
-    const two = fromVersion(33, old(2));
+    expect(fromVersion(34, old(0)).home.works.furnaces).toBe(1);
+    const two = fromVersion(34, old(2));
     expect(two.home.works).toMatchObject({ furnaces: 2, levels: { furnace: 0, mill: 0 } });
     expect(two.player.quests.counts.secondfurnace).toBe(1);
     expect(new Game(two, new Rng(1)).home.pieces.furnaces).toHaveLength(2);

@@ -57,6 +57,7 @@ new things that repeat the flag that fits.
   `ROCKS` in `gathering.ts`. A tier opens every ten levels, and its handles take the wood of the same level.
 - **A wood:** `TIMBER` and `TREE_KINDS` in `core/data/gathering.ts`, a good with the same id, a style for houses, a tree for `Seeds`, the
   tree itself in `render/craft/trees.ts` or a KayKit tree in other colors, then the pictures. Trees in the layout may only change their kind.
+- **Something that burns:** `FUEL` in `core/data/campfire.ts`, with how much plain wood it counts for. The menu at the fire shows it by itself.
 - **A fish:** `core/data/fishing.ts`, its colors in `palette.fishes`, its shape in `render/craft/food.ts`, then the pictures.
   Rarity decides how hard it is, how much food it gives and where it is likely. `isle`, `when` and `bait` narrow it down.
 - **A bait:** `BAITS` in `core/data/fishing.ts` with the good that it uses up, and fish that like it.
@@ -84,6 +85,8 @@ new things that repeat the flag that fits.
   its look in `render/wild/foesView.ts`, and its trophy (`wonFrom`) in `building.ts` and `render/craft/rare.ts`.
 - **Something better than an older piece:** `betterThan` in `building.ts`. It is placed over the old one, and `worksAs`
   and `pieces.nearest` treat it as that piece.
+- **A quest:** `core/data/quests.ts` and its place in `QUEST_PATH`, where the arrow leads in `core/home/guide.ts`, and with more than
+  one thing to do, its checklist in `core/home/todo.ts`.
 - **A view:** a class with `update()` and maybe `dispose()`, added to its world in `render/worlds.ts`. Listen with
   `stage.on`, animate with `stage.tween`. The stage cleans both up.
 - **A screen or world:** `app/screens.ts` and `screens/ScreenLayer.tsx`. Screens that share a `world` glide between
@@ -122,6 +125,7 @@ overshoots a little and settles fast.
 | Energy is the time of day                                | The light shows how tired the player is without another bar, and only play at home uses it.                                                                                         |
 | Quests only read counted deeds                           | Whatever the player does counts from the start, so quests can open in any order and nothing is done twice.                                                                          |
 | The quest stays readable, with the next step under it    | Randy could not always see what to do without tapping. `Guide.next()` gives the step and the arrow together, so they never disagree.                                                |
+| A tap on a quest opens it, and a button follows it       | Randy had to walk to the mill to find out what it takes. The checklist and next step show for every open quest, before the player chooses one.                                      |
 | Quests lead to landmarks and Fern before the gate        | Randy felt that the game ended after the first tools, with only waves left. Repairs and Fern were suggested almost last.                                                            |
 | The arrow always shows until the first copper tool       | It hid after the first night, just when the player had to find out about furnaces. Later it shows for a moment with every step.                                                     |
 | Few messages until the first copper tool                 | Levels, new regions and tips covered the next step. What the skills opened is told in one message afterwards.                                                                       |
@@ -136,6 +140,9 @@ overshoots a little and settles fast.
 | Meals speed up work, and only comfort makes days longer  | If food gave time too, a few fish would beat a furnished house. A meal lasts until the player sleeps, so more comfort also makes every meal worth more.                             |
 | Mornings bring surprises, a lucky one each real day      | It gives a reason to come back. There are no streaks: who stays away for a week gets the same good morning.                                                                         |
 | Storms damage only the boat                              | Randy wants repairs. A damaged boat sails at half speed, and nothing on board is lost, so nobody is stranded. A better harbor makes it rare.                                        |
+| Campfires burn two wood a day and hold ten               | Randy's rule. A day is a night slept, not a real day. A cold fire stops sleeping, cooking and resting, and what was built stays.                                                    |
+| Only fires beside the player's bed need wood             | Fires in the wild burn by themselves, or every trip would end in the dark. A new home starts with wood for three nights, and older saves too.                                       |
+| The fire says how it is by its size                      | A sign comes with the last night, and in the evening the quest line leads to a cold fire before anything else.                                                                      |
 | A storm comes about once in ten nights                   | Randy felt that they came all the time. They count nights, the trader counts days, and storm fish bite more often on such an evening.                                               |
 | The trader asks for what the player has most of          | Every swap can be paid, and full storage gets a use. Gems only come in, because there is no shop yet.                                                                               |
 | Furniture of the trader gives one comfort at most        | It is there to look nice. Who misses the trader misses no strength.                                                                                                                 |

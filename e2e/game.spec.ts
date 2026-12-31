@@ -3,6 +3,7 @@ import type { DebugInfo } from '../src/app/debug';
 import { folkInfo, GATE, GREAT_FIRE, type FolkId } from '../src/core/data';
 import { newHelper } from '../src/core/home/helpers';
 import type { Game } from '../src/core/game';
+import { CAMP } from '../src/core/home/island';
 import { JETTY, mooringOf } from '../src/core/home/sea';
 import { snap } from '../src/core/rules/grid';
 import { defaultSave, SAVE_VERSION, type SaveData } from '../src/core/save/schema';
@@ -480,6 +481,29 @@ test('pinches to look from above, walks there, and comes closer again', async ({
   await expect(closer).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(closer).toHaveCount(0);
+});
+
+test('shows what is left of a quest, and follows it from there', async ({ page }) => {
+  await start(page, ({ player, home }) => {
+    player.gear = { axe: 1, pick: 1, hoe: 0, sword: 0, armor: 0 };
+    player.quests = { counts: {}, done: [...FIRST_DAY], pinned: 'smelt' };
+    player.stock = { ...player.stock, hasChest: true, chest: { wood: 5 } };
+    home.repairs = { mill: { step: 1, left: { wood: 12 }, blows: 0 } };
+  });
+  await page.getByRole('button', { name: /^Current quest: Smelt/ }).tap({ force: true, timeout: 20_000 });
+  const sheet = page.getByRole('dialog', { name: 'Quests' });
+  await expect(sheet.getByText('Build a furnace', { exact: true })).toBeVisible();
+  await sheet.getByRole('button', { name: /^Make the red mill turn/ }).tap();
+  await expect(sheet.locator('.todo li')).toHaveText([
+    /Cut up the old sails/,
+    /Bring.*12 wood/,
+    /Bring.*4 copper bar/,
+    /Release the brake/,
+  ]);
+  await expect(sheet.locator('.quest-card__next')).toContainText('7 wood');
+  await sheet.getByRole('button', { name: 'Follow this quest' }).tap();
+  await expect(page.getByRole('button', { name: /^Current quest: Make the red mill turn/ })).toBeVisible();
+  await expect(page.locator('.next-step')).toContainText('7 wood');
 });
 
 test('repairs a ruin with the button and what is in the chest', async ({ page }) => {
@@ -964,4 +988,29 @@ test('works a field with the thumb on the seeds, and harvests it after a while',
   await page.getByRole('button', { name: /^Backpack/ }).tap();
   await page.getByRole('tab', { name: 'Crops' }).tap();
   await expect(page.getByText(/grown, \d+ perfect/)).toBeVisible();
+});
+
+test('a campfire that went out has to be lit before the player can sleep', async ({ page }) => {
+  await start(page, (save) => {
+    settled(save, 'storm');
+    save.home.surprises.next = 'none';
+    save.home.hearths = [{ ...CAMP, wood: 0 }];
+  });
+  await ask(page, (g) => {
+    g.player.energy.left = 100;
+    g.home.hero.place(g.home.ownBed!);
+  });
+  await expect(page.getByRole('button', { name: 'Light your fire first' })).toBeDisabled();
+  const toFire = () =>
+    ask(page, (g) => g.home.hero.place({ x: g.home.hearths.own!.x + 1.7, z: g.home.hearths.own!.z }));
+  await toFire();
+  await page.getByRole('button', { name: /^Light the fire/ }).tap({ force: true });
+  const menu = page.getByRole('region', { name: 'Campfire' });
+  await expect(menu.getByText('One more night')).toBeVisible({ timeout: 20_000 });
+  await menu.getByRole('button', { name: /^Put wood on the fire/ }).tap();
+  await expect(menu.getByRole('img', { name: '3 of 10 wood on the fire' })).toBeVisible();
+  await menu.getByRole('button', { name: 'Fill' }).tap();
+  await expect(menu.getByText('Lasts 5 nights')).toBeVisible();
+  await ask(page, (g) => g.home.hero.place(g.home.ownBed!));
+  await expect(page.getByRole('button', { name: 'Sleep' })).toBeEnabled();
 });
