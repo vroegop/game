@@ -158,6 +158,10 @@
 .float--damage {
   font-size: 24px;
 }
+.float--weak {
+  font-size: 27px;
+  color: var(--cream);
+}
 .float--gold,
 .float--perfect {
   font-size: 27px;

@@ -37,6 +37,9 @@ export const MOVES = {
   leap: { clip: 'leap', from: 0, to: 1.33, impact: 0.78 },
   conjure: { clip: 'conjure', from: 0, to: 2.1, impact: 0.4 },
   call: { clip: 'summon', from: 2.2, to: 4.3, impact: 3.05 },
+  /** Of archers, and of who holds up a shield. */
+  shoot: { clip: 'shoot', from: 0, to: 1.07, impact: 0.12 },
+  block: { clip: 'blockHit', from: 0, to: 0.6, impact: 0.1 },
   golemRoar: { clip: 'golemRoar', from: 0, to: 2.2, impact: 1 },
   golemSlam: { clip: 'golemSlam', from: 0, to: 2.83, impact: 1 },
   golemHurt: { clip: 'golemHurt', from: 0, to: 0.7, impact: 0.13 },
@@ -52,6 +55,7 @@ export type Gait =
   | 'idle'
   | 'walk'
   | 'run'
+  | 'aim'
   | 'skeletonIdle'
   | 'skeletonWalk'
   | 'golemIdle'

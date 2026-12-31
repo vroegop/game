@@ -93,7 +93,10 @@ export function reachField(radius: number) {
   return onGround(new Mesh(new PlaneGeometry(radius * 2, radius * 2, radius, radius), material), 1);
 }
 
-/** Red ground that fills up while a blow is on its way. With an `inner` part it is a ring, safe in the middle. */
+/**
+ * Red ground that fills up while a blow is on its way. With an `inner` part it is a ring, safe in the middle. With
+ * `line` it is the way of an arrow, as long as the patch is high and as wide as it is wide.
+ */
 export function warningPatch() {
   const material = new ShaderMaterial({
     transparent: true,
@@ -103,13 +106,22 @@ export function warningPatch() {
       filled: { value: 0 },
       spread: { value: 1 },
       inner: { value: 0 },
+      line: { value: 0 },
     },
     vertexShader: FLAT,
     fragmentShader: `
       uniform vec3 color;
-      uniform float filled, spread, inner;
+      uniform float filled, spread, inner, line;
       varying vec2 vAt;
       void main() {
+        if (line > 0.) {
+          float side = abs(vAt.x), along = -vAt.y;
+          float on = step(0., along) * (1. - smoothstep(.85, 1., along));
+          float ink = .22 + .42 * step(along, filled) + .45 * smoothstep(.66, .8, side);
+          gl_FragColor = vec4(color, on * ink);
+          #include <colorspace_fragment>
+          return;
+        }
         float r = length(vAt), a = abs(atan(vAt.x, -vAt.y));
         float inside = (1. - smoothstep(.97, 1., r)) * (1. - smoothstep(spread - .04, spread, a));
         inside *= inner > 0. ? smoothstep(inner - .02, inner + .01, r) : 1.;

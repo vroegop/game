@@ -325,6 +325,11 @@ img {
   gap: 62px;
   transition: opacity 0.4s;
 }
+/* Below the hearts, because the red on the ground has to stay in view. */
+.coach--wild {
+  bottom: auto;
+  top: calc(var(--top) + 150px);
+}
 /* Above the boat, because the wheel and the map are below it. */
 .coach--sea {
   bottom: 66%;

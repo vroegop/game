@@ -1,15 +1,15 @@
-import { Object3D } from 'three';
+import { Matrix4, Object3D, Vector3 } from 'three';
 import type { CharacterId } from '../../assets/generated';
-import type { CaptainId, FoeKind } from '../../core/data';
-import type { Vec2 } from '../../core/math';
+import type { CaptainId, RankId } from '../../core/data';
+import { lerp, type Vec2 } from '../../core/math';
 import type { Foe, Warning } from '../../core/wild/foe';
 import { pops } from '../../app/pops';
 import { warningPatch } from '../craft/marks';
 import { tool, type ToolId } from '../craft/tools';
 import { Figure } from '../engine/figure';
-import type { Flock } from '../engine/flock';
+import type { Assortment, FreeCopies } from '../engine/assortment';
 import { frame, now, random } from '../engine/frame';
-import { bake } from '../engine/geometry';
+import { bake, type Part } from '../engine/geometry';
 import type { Stage, View } from '../engine/stage';
 import { palette } from '../palette';
 
@@ -17,23 +17,34 @@ interface Look {
   character: CharacterId;
   weapon: ToolId;
   other?: ToolId;
-  shield?: boolean;
   /** How tall the model is by itself, where a skeleton is 1. */
   scale?: number;
   /** Height of its chest and of its head, at the size it has in the first captain wave. */
   chest: number;
   head: number;
 }
-const LOOKS: Record<Exclude<FoeKind, 'boss'> | CaptainId, Look> = {
+const LOOKS: Record<RankId | CaptainId, Look> = {
   minion: { character: 'skeletonMinion', weapon: 'sabre', chest: 1.4, head: 2.2 },
-  warrior: { character: 'skeletonWarrior', weapon: 'sword', shield: true, chest: 1.4, head: 2.2 },
+  warrior: { character: 'skeletonWarrior', weapon: 'blade', other: 'boneShield', chest: 1.4, head: 2.2 },
+  archer: { character: 'skeletonRogue', weapon: 'crossbow', chest: 1.4, head: 2.2 },
+  mage: { character: 'skeletonMage', weapon: 'staff', chest: 1.4, head: 2.6 },
   grumm: { character: 'skeletonGolem', weapon: 'maul', scale: 0.62, chest: 2.6, head: 4.4 },
   skitter: { character: 'skeletonRogue', weapon: 'dagger', other: 'dagger', chest: 2, head: 3.6 },
   whisper: { character: 'skeletonMage', weapon: 'staff', chest: 2, head: 4 },
 };
-const lookOf = (foe: Foe): Look => LOOKS[foe.captain?.id ?? (foe.kind as 'minion' | 'warrior')];
+type Thing = ToolId | 'arrow';
+const HELD = [
+  ...new Set(Object.values(LOOKS).flatMap(({ weapon, other }) => (other ? [weapon, other] : [weapon]))),
+];
+const lookOf = (foe: Foe): Look => LOOKS[foe.captain?.id ?? (foe.kind as RankId)];
 /** Where a strike hits it, for the rings and the numbers. */
 export const chestOf = (foe: Foe): number => lookOf(foe).chest + foe.body.lift;
+
+const ARROW_HEIGHT = 1.25;
+const flight = new Matrix4();
+/** The model points down. */
+const lying = new Matrix4().makeRotationX(-Math.PI / 2);
+const UP = new Vector3(0, 1, 0);
 
 /** The fallen sink into the ground in their last moments. */
 const SINKING = { seconds: 0.4, speed: 1.6 };
@@ -44,7 +55,7 @@ const ROOM = 4.5;
 
 /** What a foe has in a hand. The hand carries an empty object, and a copy of the thing is drawn there. */
 interface Held {
-  flock: Flock;
+  copies: FreeCopies;
   slot: number;
   hand: Object3D;
 }
@@ -56,14 +67,27 @@ interface Shown {
 export class FoesView implements View {
   private readonly stage: Stage;
   private readonly shown = new Map<Foe, Shown>();
-  /** Weapons and shields by kind. Nine foes would take a draw call for each of them. */
-  private readonly things = new Map<ToolId | 'shield', Flock>();
+  /** All weapons, shields and arrows. They share one material, so together they take one draw call. */
+  private readonly things: Assortment<Thing>;
+  private readonly arrows: { copies: FreeCopies; slots: number[] };
   /** One for every blow that is on its way. They are used again. */
   private readonly patches: ReturnType<typeof warningPatch>[] = [];
 
   constructor(stage: Stage) {
     this.stage = stage;
-    const { sparks, chips } = stage;
+    const { sparks, chips, models } = stage;
+    // Their shadows would fall into the ones of the bodies.
+    this.things = stage.assortment(
+      new Map<Thing, readonly Part[]>([
+        ...HELD.map((id) => [id, bake(tool(models, id))] as const),
+        ['arrow', bake(models.make('boneArrow', 1.5))],
+      ]),
+      { cast: false },
+    );
+    this.arrows = { copies: this.things.of('arrow'), slots: [] };
+    stage.on('arrowStops', ({ at: { x, z } }) =>
+      chips.burst({ x, y: ARROW_HEIGHT, z }, palette.bones, 5, { speed: 3 }),
+    );
     stage.on('foeRises', ({ foe }) => {
       const { x, z } = foe.body.position;
       const large = foe.isBoss ? 2 : 1;
@@ -73,7 +97,7 @@ export class FoesView implements View {
       sparks.burst({ x, y: 0.4, z }, soul, 10 * large, { speed: 2 * large, up: 4 });
       if (foe.isBoss) stage.shake(0.3);
     });
-    stage.on('struck', ({ foe, damage, perfect }) => {
+    stage.on('struck', ({ foe, damage, perfect, weak, blocked }) => {
       const { x, z } = foe.body.position;
       const y = chestOf(foe);
       stage.shake(perfect ? 0.18 : 0.08);
@@ -82,7 +106,8 @@ export class FoesView implements View {
       sparks.burst({ x, y, z }, colors, perfect ? 12 : 5, { speed: 5 });
       const at = stage.toScreen(x + random(-0.3, 0.3), y + 0.9, z);
       const text = String(Math.round(damage * 10));
-      if (at) pops.emit('float', { ...at, text, tone: perfect ? 'perfect' : 'damage' });
+      if (at) pops.emit('float', { ...at, text, tone: perfect ? 'perfect' : weak ? 'weak' : 'damage' });
+      if (blocked) sparks.burst({ x, y, z }, palette.armor, 10, { speed: 5, up: 2 });
     });
     stage.on('foeFalls', ({ foe }) => {
       const { x, z } = foe.body.position;
@@ -109,7 +134,7 @@ export class FoesView implements View {
     for (const [foe, { figure, held }] of this.shown) {
       if (foes.includes(foe)) continue;
       stage.root.remove(figure.object);
-      for (const { flock, slot } of held) flock.remove(slot);
+      for (const { copies, slot } of held) copies.remove(slot);
       this.shown.delete(foe);
     }
     let used = 0;
@@ -124,13 +149,14 @@ export class FoesView implements View {
       const visible = stage.sees(figure.object.position, ROOM * foe.size);
       figure.object.visible = visible;
       if (visible) figure.object.updateWorldMatrix(false, true);
-      for (const { flock, slot, hand } of held)
-        if (visible) flock.setMatrix(slot, hand.matrixWorld);
-        else flock.hide(slot);
+      for (const { copies, slot, hand } of held)
+        if (visible) copies.pose(slot, 0, 0, 0, hand.matrixWorld);
+        else copies.hide(slot);
       for (const warning of foe.warnings) this.mark(used++, warning);
       if (foe.captain && !foe.dead) this.glow(foe, figure);
     }
     for (; used < this.patches.length; used++) this.patches[used]!.visible = false;
+    this.flyArrows();
   }
   dispose(): void {
     for (const { geometry, material } of this.patches) {
@@ -139,7 +165,24 @@ export class FoesView implements View {
     }
   }
 
-  private mark(i: number, { x, z, heading, radius, inner, filled, spread }: Warning): void {
+  private flyArrows(): void {
+    const { copies, slots } = this.arrows;
+    const arrows = this.stage.game.trip?.arrows ?? [];
+    arrows.forEach(({ x, z, previous, heading }, i) => {
+      slots[i] ??= copies.add(0, 0, 0);
+      flight.makeRotationAxis(UP, heading).multiply(lying);
+      copies.pose(
+        slots[i],
+        lerp(previous.x, x, frame.alpha),
+        ARROW_HEIGHT,
+        lerp(previous.z, z, frame.alpha),
+        flight,
+      );
+    });
+    for (let i = arrows.length; i < slots.length; i++) copies.hide(slots[i]!);
+  }
+
+  private mark(i: number, { x, z, heading, radius, inner, half, filled, spread }: Warning): void {
     let patch = this.patches[i];
     if (!patch) {
       patch = warningPatch();
@@ -149,10 +192,11 @@ export class FoesView implements View {
     patch.visible = true;
     patch.position.set(x, 0.06, z);
     patch.rotation.z = heading;
-    patch.scale.setScalar(radius);
+    patch.scale.set(half || radius, radius, 1);
     const { uniforms } = patch.material;
     uniforms.filled!.value = Math.min(1, filled);
     uniforms.inner!.value = inner / radius;
+    uniforms.line!.value = half ? 1 : 0;
     // Past half a turn the shape is a full circle.
     uniforms.spread!.value = spread >= Math.PI ? 9 : spread;
   }
@@ -178,11 +222,11 @@ export class FoesView implements View {
 
   private strikes(foe: Foe, { x, z, inner, radius }: Warning): void {
     const id = foe.captain?.id;
-    if (!id) return;
+    if (!id && foe.kind !== 'mage') return;
     const { stage } = this;
     const at = { x, y: 0.2, z };
-    if (id === 'whisper') {
-      stage.shake(0.12);
+    if (!id || id === 'whisper') {
+      if (id) stage.shake(0.12);
       stage.sparks.burst(at, [palette.captains.whisper.glow, palette.parts.glassTip], 22, {
         speed: 3,
         up: 8,
@@ -212,29 +256,20 @@ export class FoesView implements View {
 
   private show(foe: Foe): Shown {
     const { models, root } = this.stage;
-    const { character, weapon, other, shield, scale = 1 } = lookOf(foe);
+    const { character, weapon, other, scale = 1 } = lookOf(foe);
     const figure = new Figure(models, foe.body, character);
     figure.object.scale.setScalar(foe.size * scale);
     const held = [this.give(figure, 'right', weapon)];
-    const left = other ?? (shield ? 'shield' : null);
-    if (left) held.push(this.give(figure, 'left', left));
+    if (other) held.push(this.give(figure, 'left', other));
     root.add(figure.object);
     const shown = { figure, held };
     this.shown.set(foe, shown);
     return shown;
   }
-  private give(figure: Figure, side: 'right' | 'left', thing: ToolId | 'shield'): Held {
-    let flock = this.things.get(thing);
-    if (!flock) {
-      const { stage } = this;
-      const { models } = stage;
-      const model = thing === 'shield' ? models.make('shieldRound', 0.8, false) : tool(models, thing, 3);
-      // Their shadows would fall into the one of the body.
-      flock = stage.flock(bake(model), { cast: false });
-      this.things.set(thing, flock);
-    }
+  private give(figure: Figure, side: 'right' | 'left', thing: ToolId): Held {
+    const copies = this.things.of(thing);
     const hand = new Object3D();
     figure.hold(side, hand);
-    return { flock, slot: flock.add(0, 0, 0), hand };
+    return { copies, slot: copies.add(0, 0, 0), hand };
   }
 }

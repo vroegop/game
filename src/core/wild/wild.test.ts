@@ -1,12 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { CAPTAIN_IDS, PARTS, pieceInfo, type CaptainId, type Rank, type Tier } from '../data';
+import {
+  CAPTAIN_IDS,
+  FOES,
+  PARTS,
+  pieceInfo,
+  SHIELDED,
+  WEAK_POWER,
+  WEAK_TO,
+  type CaptainId,
+  type Fighting,
+  type Rank,
+  type RankId,
+  type Tier,
+} from '../data';
 import { Emitter } from '../events';
 import { Game, newGame, type GameState } from '../game';
 import type { GameEvents } from '../gameEvents';
-import { distance, headingTo, type Vec2 } from '../math';
+import { distance, distanceToLine, headingTo, type Vec2 } from '../math';
 import { Rng } from '../rng';
-import { captainAt, rankAt } from '../rules/waves';
-import type { Foe, Warning } from './foe';
+import { captainAt, rankAt, togetherAt } from '../rules/waves';
+import { Foe, type Warning } from './foe';
 import type { WildSim } from './wild';
 import { wearing } from '../rules/items';
 
@@ -36,6 +49,9 @@ function trip(seed: number, { sword = 0, combat = 0, prey = 'grumm', change }: P
 }
 
 const covers = (blow: Warning, p: Vec2, slack: number) => {
+  const { x, z, heading, radius, half } = blow;
+  const end = { x: x + Math.sin(heading) * radius, z: z + Math.cos(heading) * radius };
+  if (half) return distanceToLine(p, blow, end) < half + slack;
   const d = distance(blow, p);
   return d < blow.radius + slack && d > blow.inner - slack;
 };
@@ -261,4 +277,112 @@ it('does not let a shockwave stop someone who climbs up', () => {
   }
   const stuck = wild.foes.filter((f) => !f.ready && !f.dead && !f.body.busy);
   expect(stuck).toEqual([]);
+});
+
+describe('skeletons', () => {
+  /** One skeleton that stands, a few paces from a hero in the open. */
+  function face(kind: RankId, away: number, plan: Plan = { sword: 3 }) {
+    const world = trip(1, plan);
+    const { trip: wild, game } = world;
+    wild.wave = 1;
+    wild.waveSize = wild.foesLeft = 9;
+    wild.hero.place({ x: 0, z: 6 }, 0);
+    const { size, speed, hp } = FOES[kind];
+    const foe = new Foe({ kind, gem: false, at: { x: 0, z: 6 + away }, size, speed, health: hp });
+    foe.ready = true;
+    foe.wait = 0;
+    wild.foes.push(foe);
+    let hurt = 0;
+    world.events.on('heroHurt', () => void (hurt += 1));
+    const run = (seconds: number, each?: () => boolean) => {
+      for (let t = 0; t < seconds; t += DT) {
+        if (each?.()) return true;
+        game.step(DT);
+      }
+      return false;
+    };
+    return { ...world, wild, foe, run, hurts: () => hurt };
+  }
+  const shoot = (kind: 'archer' | 'mage') => {
+    const world = face(kind, FOES[kind].from - 1);
+    expect(world.run(3, () => world.foe.striking)).toBe(true);
+    return world;
+  };
+
+  it('are weak to each other in a circle', () => {
+    const styles: Fighting[] = ['melee', 'ranged', 'magic'];
+    expect(new Set(styles.map((style) => WEAK_TO[style]))).toEqual(new Set(styles));
+    for (const style of styles) expect(WEAK_TO[style]).not.toBe(style);
+  });
+  it('take twice as much from what they are weak to, and half from quick blows on a shield', () => {
+    const blow = (kind: RankId, perfect: boolean) => {
+      const { wild, foe, events, run } = face(kind, 1.6);
+      let damage = 0;
+      foe.health = 1000;
+      foe.wait = 100;
+      events.on('struck', (hit) => void (damage ||= hit.damage));
+      run(3, () => {
+        if (wild.target && wild.perfect === perfect) wild.strike();
+        return damage > 0;
+      });
+      return damage;
+    };
+    const usual = blow('minion', false);
+    expect(blow('mage', false)).toBeCloseTo(usual);
+    expect(blow('archer', false)).toBeCloseTo(usual * WEAK_POWER);
+    expect(blow('warrior', false)).toBeCloseTo(usual * SHIELDED);
+    expect(blow('warrior', true)).toBeCloseTo(blow('minion', true));
+  });
+  it('hit whoever stands still with an arrow or a spell, and nobody who steps aside', () => {
+    for (const kind of ['archer', 'mage'] as const) {
+      const still = shoot(kind);
+      still.run(3, () => still.hurts() > 0);
+      expect(still.hurts()).toBe(1);
+      // Someone who needs half a second to see it.
+      const quick = shoot(kind);
+      quick.run(0.5);
+      quick.wild.input.heading = Math.PI / 2;
+      quick.wild.input.amount = 1;
+      quick.run(0.45);
+      quick.wild.input.amount = 0;
+      quick.run(1.5);
+      expect(quick.hurts()).toBe(0);
+    }
+  });
+  it('can be left while the arrow already flies', () => {
+    const { wild, run, hurts } = shoot('archer');
+    expect(run(3, () => wild.arrows.length > 0)).toBe(true);
+    wild.input.heading = Math.PI / 2;
+    wild.input.amount = 1;
+    run(1);
+    expect([hurts(), wild.arrows.length]).toEqual([0, 0]);
+  });
+  it('lose their spell when they are hit', () => {
+    const { wild, foe, run, hurts } = shoot('mage');
+    foe.health = 1000;
+    wild.hero.place({ x: foe.body.position.x, z: foe.body.position.z - 1.5 });
+    run(0.6, () => (wild.strike(), !foe.striking));
+    expect(foe.striking).toBe(false);
+    expect(hurts()).toBe(0);
+  });
+  it('never crowd the field with archers and mages', () => {
+    const { trip: wild, game } = trip(3);
+    let most = 0;
+    for (const wave of [6, 12, 15]) {
+      wild.wave = wave - 1;
+      wild.foes.length = 0;
+      wild.foesLeft = 0;
+      for (let t = 0; t < 25; t += DT) {
+        wild.safe = 1;
+        wild.choice = null;
+        game.step(DT);
+        for (const kind of ['archer', 'mage'] as const) {
+          const n = wild.foes.filter((f) => f.kind === kind).length;
+          most = Math.max(most, n);
+          expect(n).toBeLessThanOrEqual(togetherAt(kind, wild.wave));
+        }
+      }
+    }
+    expect(most).toBeGreaterThan(0);
+  });
 });

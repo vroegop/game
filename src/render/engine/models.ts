@@ -57,6 +57,7 @@ function toLambert(source: Material): MeshLambertMaterial {
     emissiveIntensity,
     transparent,
     opacity,
+    name: source.name,
   });
   lamberts.set(source, material);
   return material;
@@ -109,6 +110,52 @@ const AROUND_BODY = new Sphere(new Vector3(0, 1.2, 0), 3);
 /** Corners. */
 const SMALL_PART = 900;
 
+const glowing = new Map<Material, MeshLambertMaterial>();
+/** The same material, but corners with a `glow` have that color and shine by themselves. */
+function withGlow(source: MeshLambertMaterial): MeshLambertMaterial {
+  let material = glowing.get(source);
+  if (material) return material;
+  material = source.clone();
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      'attribute vec3 glow;\nvarying vec3 vGlow;\n' +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = glow;');
+    shader.fragmentShader =
+      'varying vec3 vGlow;\n' +
+      shader.fragmentShader.replace(
+        '#include <emissivemap_fragment>',
+        '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vGlow;',
+      );
+  };
+  material.customProgramCacheKey = () => 'glow';
+  glowing.set(source, material);
+  return material;
+}
+function noPicture(count: number, { array, normalized }: BufferAttribute): BufferAttribute {
+  const Kind = array.constructor as Float32ArrayConstructor;
+  return new BufferAttribute(new Kind(count * 2), 2, normalized);
+}
+/** Eyes have a material of their own, which is a draw call for every skeleton. This moves them into the body. */
+function shareGlow(byMaterial: Map<Material, SkinnedMesh[]>): void {
+  const eyes = [...byMaterial.keys()].find((m) => m.name === 'Glow') as MeshLambertMaterial | undefined;
+  const skin = [...byMaterial.keys()].find((m) => m !== eyes) as MeshLambertMaterial | undefined;
+  if (!eyes || !skin || byMaterial.size !== 2) return;
+  const parts = [...byMaterial.get(skin)!, ...byMaterial.get(eyes)!];
+  const material = withGlow(skin);
+  const like = byMaterial.get(skin)![0]!.geometry.getAttribute('uv') as BufferAttribute;
+  for (const part of parts) {
+    const { r, g, b } = part.material === eyes ? eyes.emissive : new Color(0);
+    const { count } = part.geometry.getAttribute('position');
+    const glow = new Float32Array(count * 3).map((_, i) => [r, g, b][i % 3]!);
+    // Eyes have no picture, and shapes can only be merged when each of them has the same things.
+    if (!part.geometry.hasAttribute('uv')) part.geometry.setAttribute('uv', noPicture(count, like));
+    part.geometry.setAttribute('glow', new BufferAttribute(glow, 3));
+    part.material = material;
+  }
+  byMaterial.clear();
+  byMaterial.set(material, parts);
+}
+
 /** A KayKit character is 6 to 13 skinned parts on one skeleton. Merged, it takes one draw call. */
 function mergeCharacter(scene: Group): Group {
   const byMaterial = new Map<Material, SkinnedMesh[]>();
@@ -122,6 +169,7 @@ function mergeCharacter(scene: Group): Group {
       byMaterial.set(material, [...(byMaterial.get(material) ?? []), node as SkinnedMesh]);
     }
   });
+  shareGlow(byMaterial);
   for (const [material, parts] of byMaterial) {
     // Glowing eyes and other small parts: their shadow falls inside the one of the body.
     const small = parts.reduce((n, p) => n + (p.geometry.index?.count ?? 0), 0) < SMALL_PART;

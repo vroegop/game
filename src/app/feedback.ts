@@ -985,14 +985,16 @@ function connectWild(events: Emitter<GameEvents>): void {
     audio.play('perfect');
     haptic('medium');
   });
-  events.on('struck', () => {
-    audio.play('hit');
-    audio.play('bones');
+  events.on('struck', ({ blocked }) => {
+    audio.play(blocked ? 'forge' : 'hit');
+    if (!blocked) audio.play('bones');
     haptic('light');
   });
-  events.on('foeStrikes', ({ foe }) =>
-    audio.play(!foe.captain ? 'swing' : foe.captain.id === 'whisper' ? 'magic' : 'crash'),
-  );
+  events.on('foeStrikes', ({ foe, blow }) => {
+    if (blow.half) return audio.play('snap');
+    const casts = foe.kind === 'mage' || foe.captain?.id === 'whisper';
+    audio.play(casts ? 'magic' : foe.captain ? 'crash' : 'swing');
+  });
   events.on('foeFalls', ({ foe }) => {
     if (!foe.isBoss) return;
     audio.play('crash');

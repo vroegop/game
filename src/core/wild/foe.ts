@@ -1,4 +1,4 @@
-import type { FoeKind } from '../data';
+import { FOES, type Fighting, type FoeKind } from '../data';
 import type { Vec2 } from '../math';
 import { Body, type Gait, type MoveId } from '../sim/body';
 import type { Captain } from './captain';
@@ -12,6 +12,8 @@ export interface Warning extends Vec2 {
   inner: number;
   /** Half the angle it covers, in radians. */
   spread: number;
+  /** For an arrow: half the width of the line that it flies along, which is `radius` long. 0 for everything else. */
+  half: number;
   /** Seconds it takes to fill. */
   time: number;
   filled: number;
@@ -67,6 +69,8 @@ export class Foe {
   cold = false;
   /** Seconds before it does something again. */
   wait = 0.2;
+  /** Seconds that it still walks away before it strikes, for who fights from afar. */
+  retreat = 0;
   /** Speed from being hit. */
   readonly push: Vec2 = { x: 0, z: 0 };
 
@@ -94,6 +98,15 @@ export class Foe {
   get isBoss(): boolean {
     return this.captain !== null;
   }
+  /** How it fights. Captains are not weak to anything yet. */
+  get style(): Fighting | null {
+    return this.kind === 'boss' ? null : FOES[this.kind].style;
+  }
+  /** Whether it holds a shield up now. In the middle of a blow, or when it staggers, it cannot. */
+  get guarded(): boolean {
+    const { action } = this.body;
+    return this.kind === 'warrior' && this.ready && !this.striking && (!action || action.move === 'block');
+  }
   /** Whether a blow of it is on its way. */
   get striking(): boolean {
     return this.warnings.length > 0;
@@ -102,8 +115,8 @@ export class Foe {
   get inReach(): boolean {
     return this.ready && !this.dead && this.body.lift < 0.9;
   }
-  warn(warning: Omit<Warning, 'filled' | 'inner' | 'swing'> & Partial<Warning>): void {
-    this.warnings.push({ filled: 0, inner: 0, swing: null, ...warning });
+  warn(warning: Omit<Warning, 'filled' | 'inner' | 'half' | 'swing'> & Partial<Warning>): void {
+    this.warnings.push({ filled: 0, inner: 0, half: 0, swing: null, ...warning });
   }
   /** Breaks off what it was doing. */
   interrupt(): void {
