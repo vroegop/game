@@ -152,7 +152,7 @@ function treasureMap(models: Models): Group {
 }
 
 function subject(models: Models, id: PictureId): readonly [Object3D, Direction] {
-  const handTool = /^(axe|pick|hoe|sword)([1-6])$/.exec(id);
+  const handTool = /^(axe|pick|hoe|sword)([1-8])$/.exec(id);
   if (handTool) {
     const made = tool(models, handTool[1] as 'axe' | 'pick' | 'hoe' | 'sword', Number(handTool[2]) as Tier);
     return [tilted(made), [0.2, 0.25, 1.5]];
@@ -162,10 +162,15 @@ function subject(models: Models, id: PictureId): readonly [Object3D, Direction] 
   switch (id) {
     case 'armor4':
     case 'armor5':
-    case 'armor6': {
+    case 'armor6':
+    case 'armor7':
+    case 'armor8': {
       const [character, color] = outfit(Number(id.slice(-1)) as Tier);
       const person = models.character(character);
-      return [color ? tint(person, color) : person, [0.45, 0.12, 1.5]];
+      return [
+        color ? tint(person, color, character === 'paladin' ? 'plate' : 'metal') : person,
+        [0.45, 0.12, 1.5],
+      ];
     }
     case 'fern':
       return [models.character('farmerA'), [0.35, 0.15, 1.5]];
@@ -232,6 +237,12 @@ function subject(models: Models, id: PictureId): readonly [Object3D, Direction] 
     case 'treeWillow':
     case 'seedWillow':
       return [build(treeParts(models, 'willow')), USUAL];
+    case 'treeFrostpine':
+    case 'seedFrostpine':
+      return [build(treeParts(models, 'snowPine')), USUAL];
+    case 'treeStarwood':
+    case 'seedStarwood':
+      return [build(treeParts(models, 'starPine')), USUAL];
     case 'treeAmberwood':
     case 'seedAmberwood':
       return [build(treeParts(models, 'autumnRound')), USUAL];
@@ -261,7 +272,7 @@ function subject(models: Models, id: PictureId): readonly [Object3D, Direction] 
     case 'shieldLong':
       return [models.make('shieldLong'), USUAL];
     case 'gem':
-      return [tint(models.make('gem'), palette.gem, true), USUAL];
+      return [tint(models.make('gem'), palette.gem, 'solid'), USUAL];
     case 'seed':
       return [build(timber('seed')), [0.25, 0.35, 1.5]];
     case 'wall':

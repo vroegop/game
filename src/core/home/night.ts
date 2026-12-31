@@ -200,6 +200,7 @@ export class Night {
     player.reach('sleep');
     const tide = home.highTide();
     const ore = home.repairs.morningOre();
+    const star = home.starFalls();
     const day = energy.nights + 1;
     const surprise = home.surprises.dawn();
     const watered = surprise?.id === 'storm' && home.fields.rain();
@@ -212,6 +213,7 @@ export class Night {
       comfort: this.comfort,
       tide,
       ore,
+      star,
       surprise,
       gifts,
       watered,

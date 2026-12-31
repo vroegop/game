@@ -1,8 +1,8 @@
 import type { Tier } from './crafting';
 
-export const HEARTS = { base: 5, everyLevels: 3, most: 9, armor: [0, 0, 0, 0, 2, 3, 4] } as const;
+export const HEARTS = { base: 5, everyLevels: 3, most: 9, armor: [0, 0, 0, 0, 2, 3, 4, 5, 6] } as const;
 /** By sword tier. Without a sword the axe is used. */
-export const SWORD_POWER = [1, 1, 2, 2.7, 3.4, 4.8, 6.6] as const satisfies Record<Tier, number>;
+export const SWORD_POWER = [1, 1, 2, 2.7, 3.4, 4.8, 6.6, 8.8, 11.5] as const satisfies Record<Tier, number>;
 export const STRIKE_REACH = 2.9;
 /** The closing ring takes `time` seconds. Between `from` and `to` a strike is perfect. */
 export const RING = { time: 1.05, from: 0.66, to: 0.93 };

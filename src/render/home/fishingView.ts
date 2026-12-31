@@ -193,7 +193,7 @@ export class FishingView implements View {
     let object = this.catches.get(what);
     if (!object) {
       const { models, root } = this.stage;
-      object = what === 'gem' ? tint(models.make('gem'), palette.gem, true) : fishOf(what);
+      object = what === 'gem' ? tint(models.make('gem'), palette.gem, 'solid') : fishOf(what);
       this.catches.set(what, object);
       root.add(object);
     }

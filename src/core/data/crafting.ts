@@ -2,15 +2,34 @@ import type { Goods, GoodId } from './goods';
 import type { SkillId } from './skills';
 
 /** Tool tiers, from none to the best. Flint is what everyone starts with, and copper is the first metal. */
-export const TIERS = ['', 'Flint', 'Copper', 'Bronze', 'Iron', 'Steel', 'Froststeel'] as const;
-export type Tier = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+export const TIERS = [
+  '',
+  'Flint',
+  'Copper',
+  'Bronze',
+  'Iron',
+  'Steel',
+  'Froststeel',
+  'Embersteel',
+  'Starmetal',
+] as const;
+export type Tier = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 /** The tiers by name, for rules that ask for one. */
-export const TIER = { flint: 1, copper: 2, bronze: 3, iron: 4, steel: 5, froststeel: 6 } as const;
+export const TIER = {
+  flint: 1,
+  copper: 2,
+  bronze: 3,
+  iron: 4,
+  steel: 5,
+  froststeel: 6,
+  embersteel: 7,
+  starmetal: 8,
+} as const;
 export const BEST_TIER = (TIERS.length - 1) as Tier;
 /** What one blow of an axe or pickaxe does. Up to bronze all are equally fast. */
-export const TOOL_POWER = [0, 2, 2, 2, 3, 4, 6] as const satisfies Record<Tier, number>;
+export const TOOL_POWER = [0, 2, 2, 2, 3, 4, 6, 8, 11] as const satisfies Record<Tier, number>;
 /** How much more comes out of a tree or rock. Copper and bronze give more, and better tools are faster. */
-export const TOOL_YIELD = [1, 1, 1.2, 1.4, 1.4, 1.4, 1.4] as const satisfies Record<Tier, number>;
+export const TOOL_YIELD = [1, 1, 1.2, 1.4, 1.4, 1.4, 1.4, 1.6, 1.8] as const satisfies Record<Tier, number>;
 /** The first axe is a flint that gets its handle from the first tree. The pickaxe is made from these. */
 export const FLINT_PICK_COST: Goods = { flint: 1, wood: 2 };
 
@@ -21,6 +40,8 @@ interface Smelting {
   time: number;
   /** Smelting level that it takes. */
   level: number;
+  /** It takes embers of a Great Fire that burns. */
+  embers?: boolean;
 }
 export const SMELT = {
   ore: { gives: 'bar', needs: { ore: 2, wood: 1 }, time: 8, level: 1 },
@@ -30,14 +51,32 @@ export const SMELT = {
   steel: { gives: 'steelbar', needs: { iron: 2, oak: 2 }, time: 22, level: 30 },
   /** For furniture, houses and ships, never for tools. */
   gold: { gives: 'goldbar', needs: { gold: 2, wood: 1 }, time: 30, level: 30 },
-  froststeel: { gives: 'froststeelbar', needs: { steelbar: 1, crystal: 3, wood: 1 }, time: 35, level: 40 },
+  froststeel: { gives: 'froststeelbar', needs: { steelbar: 1, crystal: 2, wood: 1 }, time: 35, level: 40 },
+  /** Embers of a Great Fire go into the furnace with it, so that has to burn first. */
+  embersteel: {
+    gives: 'embersteelbar',
+    needs: { froststeelbar: 1, frostpine: 3 },
+    time: 50,
+    level: 50,
+    embers: true,
+  },
+  starmetal: { gives: 'starbar', needs: { star: 3, starwood: 1 }, time: 70, level: 60 },
 } satisfies Record<string, Smelting>;
 export type OreId = keyof typeof SMELT;
 export const ORE_IDS = Object.keys(SMELT) as OreId[];
 export type BarId = (typeof SMELT)[OreId]['gives'];
 export const BAR_IDS = ORE_IDS.map((ore) => SMELT[ore].gives);
 /** Best metal first. */
-export const SMELT_ORDER: readonly OreId[] = ['froststeel', 'steel', 'gold', 'iron', 'tin', 'ore'];
+export const SMELT_ORDER: readonly OreId[] = [
+  'starmetal',
+  'embersteel',
+  'froststeel',
+  'steel',
+  'gold',
+  'iron',
+  'tin',
+  'ore',
+];
 
 /** Nails hold houses, furniture and ships of better wood together. They are how a smith learns the trade. */
 export const NAILS = {
@@ -45,6 +84,8 @@ export const NAILS = {
   bronzebar: { gives: 6, xp: 130, level: 10 },
   ironbar: { gives: 8, xp: 260, level: 20 },
   steelbar: { gives: 10, xp: 450, level: 30 },
+  froststeelbar: { gives: 12, xp: 1100, level: 40 },
+  embersteelbar: { gives: 14, xp: 2400, level: 50 },
 } satisfies Partial<Record<BarId, { gives: number; xp: number; level: number }>>;
 export type NailBarId = keyof typeof NAILS;
 export const NAIL_BAR_IDS = Object.keys(NAILS) as NailBarId[];
@@ -54,7 +95,7 @@ export const NAIL_BLOWS = 2;
  * The strength that it takes to hold something of a tier. Half of what the other skills ask, because every level
  * also makes the backpack larger.
  */
-export const HOLD = [1, 1, 1, 5, 10, 15, 20] as const satisfies Record<Tier, number>;
+export const HOLD = [1, 1, 1, 5, 10, 15, 20, 25, 30] as const satisfies Record<Tier, number>;
 
 interface Forging {
   cost: Goods;
@@ -83,6 +124,8 @@ export const FORGE = {
       4: { cost: { ironbar: 3, willow: 3 }, level: 21 },
       5: { cost: { steelbar: 3, amberwood: 4 }, level: 31 },
       6: { cost: { froststeelbar: 3, blossom: 4 }, level: 41 },
+      7: { cost: { embersteelbar: 3, frostpine: 5 }, level: 51 },
+      8: { cost: { starbar: 3, starwood: 5 }, level: 61 },
     },
   },
   pick: {
@@ -94,6 +137,8 @@ export const FORGE = {
       4: { cost: { ironbar: 3, willow: 3 }, level: 20 },
       5: { cost: { steelbar: 3, amberwood: 4 }, level: 30 },
       6: { cost: { froststeelbar: 3, blossom: 4 }, level: 40 },
+      7: { cost: { embersteelbar: 3, frostpine: 5 }, level: 50 },
+      8: { cost: { starbar: 3, starwood: 5 }, level: 60 },
     },
   },
   hoe: {
@@ -106,6 +151,8 @@ export const FORGE = {
       4: { cost: { ironbar: 2, willow: 3 }, level: 22, gives: 'Three beds with every stroke' },
       5: { cost: { steelbar: 2, amberwood: 4 }, level: 32, gives: 'Four beds with every stroke' },
       6: { cost: { froststeelbar: 2, blossom: 4 }, level: 42, gives: 'Six beds with every stroke' },
+      7: { cost: { embersteelbar: 2, frostpine: 5 }, level: 52, gives: 'Eight beds with every stroke' },
+      8: { cost: { starbar: 2, starwood: 5 }, level: 62, gives: 'Ten beds with every stroke' },
     },
   },
   sword: {
@@ -117,6 +164,8 @@ export const FORGE = {
       4: { cost: { ironbar: 4, willow: 1 }, level: 23 },
       5: { cost: { steelbar: 4, amberwood: 2 }, level: 33 },
       6: { cost: { froststeelbar: 4, blossom: 2 }, level: 43 },
+      7: { cost: { embersteelbar: 4, frostpine: 2 }, level: 53 },
+      8: { cost: { starbar: 4, starwood: 2 }, level: 63 },
     },
   },
   armor: {
@@ -126,6 +175,8 @@ export const FORGE = {
       4: { cost: { ironbar: 5 }, level: 25 },
       5: { cost: { steelbar: 7 }, level: 35 },
       6: { cost: { froststeelbar: 7 }, level: 45 },
+      7: { cost: { embersteelbar: 7 }, level: 55 },
+      8: { cost: { starbar: 7 }, level: 65 },
     },
   },
 } satisfies Record<string, GearInfo>;

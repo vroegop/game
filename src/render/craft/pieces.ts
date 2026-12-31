@@ -63,6 +63,8 @@ const LOOKS: Record<Exclude<PieceId, InStyle | WallTrophy | WallCatch>, Look> = 
   seedOak: { timber: 'seed' },
   seedWillow: { timber: 'seed' },
   seedAmberwood: { timber: 'seed' },
+  seedFrostpine: { timber: 'seed' },
+  seedStarwood: { timber: 'seed' },
   fence: { timber: 'fence' },
   light: { model: 'lantern', size: 0.8 },
   table: { model: 'table', size: 0.8 },

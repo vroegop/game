@@ -260,6 +260,7 @@ const TREES: readonly (readonly [string, string, readonly TreeKind[]])[] = [
   [...palette.chart.willowTree, ['willow']],
   [...palette.chart.autumnTree, ['autumnRound', 'autumnBlock']],
   [...palette.chart.snowTree, ['snowPine', 'snowCone']],
+  [...palette.chart.starTree, ['starPine']],
   [...palette.chart.blossomTree, ['blossomRound', 'blossomBlock']],
 ];
 

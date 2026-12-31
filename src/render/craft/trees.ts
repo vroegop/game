@@ -20,6 +20,7 @@ const LOOKS: Record<Exclude<TreeKind, Made>, readonly [ModelId, leaves?: string]
   autumnBlock: ['treeBlockAutumn'],
   snowPine: ['treePine', foliage.snow],
   snowCone: ['treeCone', foliage.snow],
+  starPine: ['treePineTall', foliage.star],
   blossomRound: ['treeRound', foliage.blossomRound],
   blossomBlock: ['treeBlock', foliage.blossomBlock],
 };

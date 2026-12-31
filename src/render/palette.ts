@@ -80,6 +80,21 @@ export const palette = {
       roof: ['#a9dcf5', '#93cdee'],
       edge: '#5f9ecb',
     },
+    frostpine: {
+      log: ['#7f93ad', '#6f829d', '#8ea2ba'],
+      end: '#dfeefc',
+      trim: '#50617c',
+      snow: '#f7fbff',
+      roof: ['#f4f9ff', '#e2edf9'],
+      edge: '#8fa9c6',
+    },
+    starwood: {
+      board: ['#5b4a96', '#4e3f86', '#6856a6'],
+      trim: '#33285c',
+      star: '#ffe39a',
+      roof: ['#40346f', '#372c62'],
+      edge: '#e8c46a',
+    },
   },
   earth: ['#4d3b2c', '#6d543a'],
   bones: ['#f3ead8', '#cfc4b0'],
@@ -90,6 +105,7 @@ export const palette = {
     iron: ['#8790ad', '#dfe8ff', '#a9b0d0'],
     gold: ['#ffcf4a', '#8d8f98', '#fff0ae'],
     crystal: ['#8fdcff', '#e6fbff', '#6fb6ee'],
+    star: ['#b79cff', '#fff3c4', '#5c4a8c'],
   },
   oreSpark: {
     stone: '#ffffff',
@@ -98,6 +114,7 @@ export const palette = {
     iron: '#bcd2ff',
     gold: '#ffe27a',
     crystal: '#c9f4ff',
+    star: '#ffe9a8',
   },
 
   stick: '#8a5a33',
@@ -107,6 +124,8 @@ export const palette = {
   ironBarTint: '#9298a3',
   steelBarTint: '#c3d2ea',
   froststeelBarTint: '#8ccdf0',
+  embersteelBarTint: '#a83a2c',
+  starBarTint: '#a98bff',
   flintGoodTint: '#9aa4bd',
   copperTint: [2.9, 1.08, 0.42],
   bronzeToolTint: [1.9, 0.8, 0.26],
@@ -119,11 +138,19 @@ export const palette = {
   goldNuggetTint: [1.35, 1.35, 1.1],
   goldRockTint: [1.35, 1.2, 0.95],
   steelToolTint: [1.75, 1.95, 2.3],
-  steelArmorTint: [1.1, 1.5, 3],
+  steelArmorTint: [1.5, 1.6, 1.8],
   crystal: ['#8fdcff', '#6fc4f4', '#a9e8ff'],
   crystalTip: '#e6fbff',
   crystalRockTint: [1.35, 1.6, 1.95],
+  /** Star shards, their shining tips, and the burnt rock that they lie in. */
+  star: ['#a98bff', '#8a6cf0', '#c9b5ff'],
+  starTip: '#fff0b0',
+  starRockTint: [0.62, 0.5, 0.85],
   froststeelToolTint: [0.95, 2.1, 2.9],
+  embersteelToolTint: [2.7, 0.5, 0.3],
+  embersteelArmorTint: [1.9, 0.45, 0.3],
+  starToolTint: [1.75, 1.3, 3.1],
+  starArmorTint: [1.5, 1.05, 2.6],
   froststeelArmorTint: [0.8, 1.25, 1.7],
   blossomLogTint: [1.7, 1.35, 1.9],
   /** Logs of the better woods, with a leaf of their tree. */
@@ -131,6 +158,8 @@ export const palette = {
     oak: { bark: '#553d30', end: '#c98f52', leaf: '#5f9640' },
     willow: { bark: '#a3a274', end: '#f3e8b6', leaf: '#c9e283' },
     amberwood: { bark: '#e6d2bb', end: '#f08a3c', leaf: '#ffab2e' },
+    frostpine: { bark: '#5a6b86', end: '#dfeefc', leaf: '#ffffff' },
+    starwood: { bark: '#3d3266', end: '#ffe39a', leaf: '#8a6cf0' },
   },
   /** Points up, and the shine on a head. */
   nail: ['#8d97b4', '#aeb8d0'],
@@ -140,6 +169,8 @@ export const palette = {
     iron: ['#aab0bb', '#7f8693'],
     steel: ['#d6e3f7', '#93a9cc'],
     gold: ['#ffd862', '#e0a02c'],
+    embersteel: ['#ff7a3c', '#7d2620'],
+    starmetal: ['#cbb8ff', '#7a5ce0'],
   },
   /** What captains leave behind. */
   parts: {
@@ -287,6 +318,7 @@ export const palette = {
     oakTree: ['#3f7a34', '#2c5a28'],
     willowTree: ['#bcd873', '#8fae4a'],
     snowTree: ['#a9c6dc', '#7fa3c0'],
+    starTree: ['#8a6cf0', '#5d45b0'],
     blossomTree: ['#ff9ec4', '#d9729c'],
     sapling: '#d3ec8a',
     rocks: {
@@ -296,6 +328,7 @@ export const palette = {
       iron: '#7f93c4',
       gold: '#f2b92c',
       crystal: '#7fd3f7',
+      star: '#a98bff',
     },
     wall: '#7a4d30',
     fog: ['#f7f6f4', '#e3e8ee', '#c3cedb'],
@@ -346,7 +379,7 @@ export const palette = {
   /** Beaches that differ from the ones at home. */
   sands: { golden: '#f9e2a2', frost: '#c9d3dd', blossom: '#f8e3cf' },
   /** Leaves that take the place of green. */
-  foliage: { snow: '#e9f2fb', blossomRound: '#ffa9cb', blossomBlock: '#ff97bd' },
+  foliage: { snow: '#e9f2fb', blossomRound: '#ffa9cb', blossomBlock: '#ff97bd', star: '#7f63e6' },
   oak: { trunk: ['#7a5535', '#69472b'], leaves: ['#4f8436', '#5f9640', '#73a84a'] },
   willow: { trunk: ['#94805f', '#83704f'], leaves: ['#93b551', '#a4c65f', '#b4d36d'] },
   palm: { trunk: ['#a8794a', '#8f6238'], leaf: ['#7fb53f', '#5f9a34'], nut: '#6b3f2a' },

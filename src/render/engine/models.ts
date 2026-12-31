@@ -199,15 +199,23 @@ export function loadModels(): Promise<Models> {
 
 const tinted = new Map<string, MeshLambertMaterial>();
 export type Tint = string | readonly [number, number, number];
-/** Multiplies the colors of a model. `solid` drops the texture, so the model gets exactly this color. */
-export function tint<T extends Object3D>(object: T, color: Tint, solid = false): T {
+/**
+ * Multiplies the colors of a model. `solid` drops the texture, so the model gets exactly this color.
+ * `metal` leaves everything with a color of its own as it is, such as a face, a handle or a ribbon.
+ * `plate` is for armour that is brown in the model: the brown turns grey first, and gold trim stays.
+ */
+export function tint<T extends Object3D>(object: T, color: Tint, how?: 'solid' | 'metal' | 'plate'): T {
   object.traverse((node) => {
     if (!isSolidMesh(node)) return;
-    const key = `${node.material.uuid}${String(color)}${solid}`;
+    const key = `${node.material.uuid}${String(color)}${how}`;
     let material = tinted.get(key);
     if (!material) {
       material = (node.material as MeshLambertMaterial).clone();
-      if (solid) material.map = null;
+      if (how === 'solid') material.map = null;
+      if (how === 'metal') material.onBeforeCompile = tintWhere(GREY);
+      if (how === 'plate') material.onBeforeCompile = tintWhere(BROWN);
+      // The function is the same for both, so its text tells three.js nothing.
+      if (how) material.customProgramCacheKey = () => how;
       material.color = typeof color === 'string' ? new Color(color) : new Color(...color);
       tinted.set(key, material);
     }
@@ -215,6 +223,27 @@ export function tint<T extends Object3D>(object: T, color: Tint, solid = false):
   });
   return object;
 }
+const GREY = 'is = 1.0 - smoothstep(0.45, 0.62, strength);';
+const BROWN = `is = 1.0 - smoothstep(0.76, 0.86, strength);
+    is *= step(least, diffuseColor.b) * step(diffuseColor.b, diffuseColor.g + 0.01);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(diffuseColor.g), is);`;
+/** Gives the color only to one part of the picture on a model. */
+const tintWhere =
+  (part: string): MeshLambertMaterial['onBeforeCompile'] =>
+  (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <map_fragment>',
+      `vec3 metal = diffuseColor.rgb;
+    diffuseColor.rgb = vec3(1.0);
+    #include <map_fragment>
+    float most = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
+    float least = min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
+    float strength = 1.0 - least / max(most, 0.001);
+    float is;
+    ${part}
+    diffuseColor.rgb *= mix(vec3(1.0), metal, is);`,
+    );
+  };
 
 /** The same model, but the hero behind it can be seen. */
 export const seeThrough = (parts: readonly Part[]): Part[] =>

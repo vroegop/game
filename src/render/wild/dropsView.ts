@@ -23,7 +23,7 @@ export class DropsView implements View {
 
   constructor(stage: Stage) {
     this.stage = stage;
-    const gem = stage.flock(bake(tint(stage.models.make('gem'), palette.gem, true)));
+    const gem = stage.flock(bake(tint(stage.models.make('gem'), palette.gem, 'solid')));
     this.flocks = new Map<What, { flock: Flock; slots: number }>([
       ['gem', { flock: gem, slots: 0 }],
       ...PART_IDS.map((id) => [id, { flock: stage.flock(bake(goods(stage.models, id))), slots: 0 }] as const),

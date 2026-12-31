@@ -115,6 +115,11 @@ export const WORTH: Partial<Record<GoodId, number>> = {
   goldbar: 16,
   steelbar: 18,
   froststeelbar: 30,
+  frostpine: 6,
+  starwood: 9,
+  star: 14,
+  embersteelbar: 50,
+  starbar: 80,
   pumpkin: 18,
 };
 

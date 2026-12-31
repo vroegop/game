@@ -284,7 +284,7 @@ describe('the materials of the far islands', () => {
 describe('steel and froststeel gear', () => {
   const smith = (level: number, tier: Tier) =>
     start((s) => {
-      skilled(s, { smithing: level, carrying: 20 });
+      skilled(s, { smithing: level, carrying: 30 });
       s.player.gear = { axe: tier, pick: tier, hoe: tier, sword: tier, armor: tier };
       s.player.stock.chest = Object.fromEntries(GOOD_IDS.map((id) => [id, 20]));
       s.home.pieces.push({ id: 'anvil', ...snap('thing', 3, -3, 0) });
@@ -299,12 +299,14 @@ describe('steel and froststeel gear', () => {
     expect(home.forge('pick')).toBe(false);
     expect(smith(30, TIER.iron).home.nextTier('pick')).toMatchObject({ isOpen: true });
   });
-  it('is forged, counts for its quest, and there is nothing after froststeel', () => {
+  it('is forged, counts for its quest, and there is nothing after starmetal', () => {
     for (const [tier, deed] of [
       [TIER.iron, 'forge:steel'],
       [TIER.steel, 'forge:froststeel'],
+      [TIER.froststeel, 'forge:embersteel'],
+      [TIER.embersteel, 'forge:starmetal'],
     ] as const) {
-      const { home, player, run } = smith(45, tier);
+      const { home, player, run } = smith(65, tier);
       const { hearts, power } = player;
       const next = tier + 1;
       for (const gear of GEAR_IDS) {
@@ -317,7 +319,7 @@ describe('steel and froststeel gear', () => {
       expect(player.hearts).toBeGreaterThan(hearts);
       expect(player.power).toBeGreaterThan(power);
       expect(player.quests.did(deed)).toBe(true);
-      if (tier === TIER.steel) expect(home.nextTier('axe')).toBeNull();
+      if (tier === TIER.embersteel) expect(home.nextTier('axe')).toBeNull();
     }
   });
 });

@@ -38,7 +38,7 @@ export class Figure {
       this.object.remove(this.skin);
     }
     this.skin = this.models.character(character);
-    if (color) tint(this.skin, color);
+    if (color) tint(this.skin, color, character === 'paladin' ? 'plate' : 'metal');
     this.object.add(this.skin);
     this.mixer = new AnimationMixer(this.skin);
     this.playing = null;

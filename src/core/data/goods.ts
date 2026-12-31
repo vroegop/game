@@ -5,6 +5,8 @@ export const GOODS = {
   willow: { name: 'Willow' },
   amberwood: { name: 'Amberwood' },
   blossom: { name: 'Blossom wood' },
+  frostpine: { name: 'Frostpine' },
+  starwood: { name: 'Starwood' },
   stone: { name: 'Stone' },
   ore: { name: 'Copper ore' },
   bar: { name: 'Copper bar' },
@@ -17,6 +19,9 @@ export const GOODS = {
   steelbar: { name: 'Steel bar' },
   froststeelbar: { name: 'Froststeel bar' },
   crystal: { name: 'Ice crystal' },
+  embersteelbar: { name: 'Embersteel bar' },
+  star: { name: 'Star shard' },
+  starbar: { name: 'Starmetal bar' },
   nails: { name: 'Nails' },
   flint: { name: 'Flint' },
   ember: { name: 'Ember stone' },
@@ -60,6 +65,8 @@ export const WOOD_IDS = [
   'willow',
   'amberwood',
   'blossom',
+  'frostpine',
+  'starwood',
 ] as const satisfies readonly GoodId[];
 export type WoodId = (typeof WOOD_IDS)[number];
 export const isWood = (good: GoodId): good is WoodId => (WOOD_IDS as readonly GoodId[]).includes(good);

@@ -1,4 +1,5 @@
 import {
+  CRATERS,
   GATE,
   HEART_TURNS,
   HOME_REGIONS,
@@ -238,6 +239,24 @@ class Gardener implements Layout {
       if (at) this.stand({ id, ...at, turn, size });
     }
   }
+  /** Where stars fell: a few close together, and a ring of starwood with ways in between. */
+  craters(region: RegionId, parts: readonly RegionPart[]): void {
+    const { rng } = this;
+    for (let i = 0; i < CRATERS.count; i++) {
+      const at = this.somewhere(region, parts, (x, z) => this.free(x, z, CRATERS.room));
+      if (!at) continue;
+      const turn = rng.next() * TURN;
+      for (let s = 0; s < CRATERS.stars; s++) {
+        const angle = turn + (s / CRATERS.stars) * TURN;
+        this.rock(at.x + Math.cos(angle) * 1.7, at.z + Math.sin(angle) * 1.7, 'star');
+      }
+      for (let t = 0; t < CRATERS.trees; t++) {
+        const angle = turn + ((t + 0.5) / CRATERS.trees) * TURN;
+        const d = CRATERS.room - rng.range(0.3, 1);
+        this.tree(at.x + Math.cos(angle) * d, at.z + Math.sin(angle) * d, 'starPine', rng.range(0.85, 1.1));
+      }
+    }
+  }
   /** Trees and rocks take turns, so that both get good places. */
   grow(region: RegionId, growth: Growth & { parts: readonly RegionPart[] }): void {
     const { rng } = this;
@@ -282,7 +301,7 @@ function betterWood({ trees, groves }: Pick<Gardener, 'trees' | 'groves'>): Tree
   return trees.map((tree, i) => {
     const { x, z } = tree;
     const region = regionAt(x, z);
-    if (region === 'vale') return tree;
+    if (region === 'vale' || tree.kind === 'starPine') return tree;
     const water = Math.min(HOME_RIVER.edge(x, z), HOME_ISLAND.inland(x, z));
     const inGrove = region === 'meadows' && groves[i]! >= 0 ? WOODS.groves[groves[i]! % wild] : null;
     const kind = water < WOODS.byWater ? 'willow' : inGrove;
@@ -314,6 +333,8 @@ export function homeLayout(): Layout {
       const growth = regionInfo(id).wide;
       if (growth) wide[step](id, growth);
     }
+  // After everything else, so that nothing gets another number.
+  wide.craters('highlands', regionInfo('highlands').wide!.parts);
   return {
     trees: [...betterWood(heart), ...betterWood(wide)],
     rocks: [...heart.rocks, ...wide.rocks],

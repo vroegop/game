@@ -10,6 +10,8 @@ export interface Job {
   time: number;
   /** Smelting level that it takes. */
   level: number;
+  /** It takes embers of a Great Fire that burns. */
+  embers?: boolean;
 }
 /** Everything that can wait in a queue. */
 export const JOBS = { ...SMELT, flour: { ...MILLING, level: 1 } } satisfies Record<string, Job>;
