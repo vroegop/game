@@ -1,5 +1,5 @@
 import type { Tier } from './crafting';
-import type { CropSeedId, Goods } from './goods';
+import type { CropSeedId, GoodId, Goods } from './goods';
 import type { IsletId, IsleId } from './sailing';
 
 interface Crop {
@@ -93,9 +93,10 @@ export const HOE_BEDS = [0, 0, 1, 2, 3, 4, 6] as const satisfies Record<Tier, nu
 /** Beds that a full watering can is enough for. It is made together with the hoe. */
 export const CAN_HOLDS = [0, 0, 12, 18, 24, 32, 40] as const satisfies Record<Tier, number>;
 
-/** What the repaired mill makes of wheat with every turn. */
-export const MILLING = { takes: { wheat: 2 }, gives: { flour: 1 }, xp: 6 } as const satisfies {
-  takes: Goods;
-  gives: Goods;
+/** What the repaired mill makes of wheat, in so many seconds. */
+export const MILLING = { gives: 'flour', needs: { wheat: 2 }, time: 15, xp: 6 } as const satisfies {
+  gives: GoodId;
+  needs: Goods;
+  time: number;
   xp: number;
 };

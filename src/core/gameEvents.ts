@@ -12,11 +12,11 @@ import type {
   GoodId,
   Goods,
   IsletId,
+  JobId,
   LandmarkId,
   LooseId,
   MealId,
   Needs,
-  OreId,
   OuterId,
   PartId,
   Rank,
@@ -34,6 +34,7 @@ import type { Helper, WhyNot } from './home/helpers';
 import type { Piece } from './home/pieces';
 import type { Rock, Tree } from './home/plants';
 import type { Stranger } from './home/strangers';
+import type { Station } from './home/works';
 import type { Vec2 } from './math';
 import type { Room } from './rules/grid';
 import type { RoomState } from './rules/houses';
@@ -102,11 +103,14 @@ export interface GameEvents {
   nailsMade: { at: Vec2; n: number; left: number };
   anvilOpened: undefined;
   autoWorkSet: { on: boolean };
-  furnaceFed: { furnace: Piece; ore: OreId };
-  /** The player took a bar out of the queue again. */
-  oreTakenBack: { furnace: Piece; ore: OreId };
-  barsDone: { furnace: Piece };
-  barStored: { furnace: Piece; bar: GoodId };
+  /** One more in the queue of a furnace or the mill, and the last one out of it again. */
+  jobAdded: { station: Station; job: JobId };
+  jobTaken: { station: Station; job: JobId };
+  /** A bar or a sack is finished, and one that went to a chest. */
+  jobsDone: { station: Station };
+  jobStored: { station: Station; good: GoodId };
+  /** The queue of a kind of station became longer. `isLargest` after the last upgrade. */
+  stationGrown: { station: Station; places: number; isLargest: boolean };
   gemsSpent: { at: Vec2; n: number };
 
   // Energy
@@ -167,8 +171,6 @@ export interface GameEvents {
   cropChosen: { crop: CropId };
   /** `wasLow` when there was little left in it. */
   canFilled: { wasLow: boolean };
-  /** The mill turned some wheat into flour. */
-  ground: { at: Vec2 };
 
   // River and kitchen
   rodMade: undefined;

@@ -486,7 +486,7 @@ describe('helpers', () => {
         { id: 'chest', ...snap('thing', -1, 1, 0) },
       ];
     });
-    expect(game.away(36 * 4)).toEqual({ brought: { wood: 4 }, bars: 1, trees: 1, crops: 0 });
+    expect(game.away(36 * 4)).toEqual({ brought: { wood: 4 }, bars: 1, flour: 0, trees: 1, crops: 0 });
     game.away(1e6);
     expect(game.player.stock.count('wood')).toBe(16);
   });
@@ -561,7 +561,7 @@ describe('quests', () => {
     give({ ore: 6, wood: 3 });
     home.hero.place({ x: 1, z: 2.5 });
     run(0.5);
-    for (let i = 0; i < 3; i++) home.smelt('ore');
+    for (let i = 0; i < 3; i++) home.works.add('ore');
     run(30);
     expect(done).toMatchObject([{ pinned: false, quest: { id: 'smelt' } }]);
     expect(game.player.stock.gems).toBe(3);
@@ -736,9 +736,9 @@ describe('stations', () => {
     run(3);
     // Nothing goes in by itself.
     expect(game.player.stock.count('ore')).toBe(6);
-    for (let i = 0; i < 3; i++) home.smelt('ore');
-    expect(home.rushPrice).toBe(3);
-    home.rushFurnace();
+    for (let i = 0; i < 3; i++) home.works.add('ore');
+    expect(home.works.rushPrice).toBe(3);
+    home.works.rush();
     expect(game.player.stock.count('bar')).toBe(3);
     expect(game.player.stock.gems).toBe(2);
 

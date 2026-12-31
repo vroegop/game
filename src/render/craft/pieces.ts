@@ -18,7 +18,7 @@ import { farmPiece } from './farm';
 import { fishPot, wallCatch } from './food';
 import { rock } from './goods';
 import { hearth } from './nature';
-import { clockworkChest, spiritLantern, twinFurnace, wallTrophy } from './rare';
+import { clockworkChest, spiritLantern, twinFurnace, wallTrophy, largerFurnace } from './rare';
 import { styled, type MadeStyle } from './styles';
 import { timber, type TimberId } from './timber';
 
@@ -35,7 +35,10 @@ type Trophy = Extract<PieceId, `trophy${string}`>;
 type WallTrophy = Exclude<Trophy, 'trophy'>;
 type WallCatch = Extract<PieceId, `catch${string}`>;
 /** A trophy looks better with every rank, so it has a look for each. */
-export type LookId = PieceId | `${WallTrophy}${2 | 3}`;
+export type LookId = PieceId | `${WallTrophy}${2 | 3}` | `furnace${1 | 2 | 3 | 4}`;
+/** A furnace after so many upgrades of its queue. */
+export const furnaceLook = (level: number): LookId =>
+  level ? `furnace${Math.min(level, 4) as 1 | 2 | 3 | 4}` : 'furnace';
 export const lookOf = (id: PieceId, rank: Rank | 0): LookId =>
   isTrophy(id) && rank > 1 ? `${id}${rank as 2 | 3}` : id;
 const isTrophy = (id: PieceId): id is WallTrophy => TROPHIES.includes(id);
@@ -123,6 +126,8 @@ const made = new Map<LookId, readonly Part[]>();
 /** What is put together from several models. */
 function make(models: Models, id: LookId): readonly Part[] | null {
   if (id === 'greatfurnace') return twinFurnace(models);
+  const [, level] = /^furnace(\d)$/.exec(id) ?? [];
+  if (level) return largerFurnace(models, Number(level));
   if (id === 'greatchest') return clockworkChest(models);
   if (id === 'spiritlamp') return spiritLantern(models);
   if (id === 'field' || id === 'well' || id === 'scarecrow') return farmPiece(id);

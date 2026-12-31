@@ -6,7 +6,6 @@ import {
   FIELD,
   FORAGE,
   HOE_BEDS,
-  MILLING,
   seedOf,
   type CropId,
   type GoodId,
@@ -408,53 +407,6 @@ export class Fields {
     if (empty && !grows) return { do: 'seeds', bed: empty };
     const bed = closest(() => true);
     return bed && { do: grows ? 'ripen' : 'farm', bed };
-  }
-}
-
-/** The repaired mill grinds wheat, for as long as the player stands beside it. */
-export class Mill {
-  private working = false;
-  private readonly home: HomeSim;
-
-  constructor(home: HomeSim) {
-    this.home = home;
-  }
-  private get canGrind(): boolean {
-    const { stock } = this.home.player;
-    return stock.has(MILLING.takes) && stock.room('flour') > 0;
-  }
-  get offer(): Offer | null {
-    const { repairs } = this.home;
-    if (this.working || !this.canGrind || !repairs.isDone('mill') || !repairs.isBeside('mill')) return null;
-    return { id: 'grind', label: 'Grind wheat', ready: true, run: () => this.grind() };
-  }
-  stop(): void {
-    this.working = false;
-  }
-  private grind(): void {
-    const { hero, player, events, repairs } = this.home;
-    if (!this.canGrind) return this.stop();
-    const at = repairs.edgeOf('mill');
-    this.working = true;
-    this.home.holding = null;
-    hero.look(at);
-    hero.perform('use', {
-      speed: 2,
-      onImpact: () => {
-        if (!this.working || !this.canGrind) return;
-        player.stock.pay(MILLING.takes);
-        this.home.toss('wheat', at, 1, 1);
-        this.home.after(0.4, () => events.emit('ground', { at }));
-        // Like a meal it goes where there is room, because the backpack is often full of wheat here.
-        const { flour } = MILLING.gives;
-        for (let i = 0; i < flour; i++) player.stock.receive('flour');
-        events.emit('gained', { what: 'flour', n: flour });
-        player.gain('cooking', MILLING.xp);
-      },
-      onDone: () => {
-        if (this.working) this.grind();
-      },
-    });
   }
 }
 

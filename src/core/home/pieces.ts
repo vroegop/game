@@ -1,7 +1,7 @@
 import { pieceInfo, worksAs, type PieceId } from '../data';
 import { distance, type Vec2 } from '../math';
 import type { Soil } from '../rules/fields';
-import type { Furnace } from '../rules/furnace';
+import type { WorkQueue } from '../rules/workQueue';
 import { stateOf } from '../rules/houses';
 import { findRooms, inRoom, type Placed, type Room, type Spot } from '../rules/grid';
 
@@ -10,7 +10,7 @@ export const PLAYER = 0;
 
 /** Something the player built. */
 export interface Piece extends Placed {
-  furnace?: Furnace;
+  furnace?: WorkQueue;
   /** Of a field bed. */
   soil?: Soil;
   /** A fish pot: how many are in it, and the seconds until the next. */
@@ -43,8 +43,8 @@ export class Pieces {
     });
   }
 
-  get furnaces(): (Piece & { furnace: Furnace })[] {
-    return this.list.filter((p): p is Piece & { furnace: Furnace } => p.furnace !== undefined);
+  get furnaces(): (Piece & { furnace: WorkQueue })[] {
+    return this.list.filter((p): p is Piece & { furnace: WorkQueue } => p.furnace !== undefined);
   }
   get pots(): (Piece & { pot: NonNullable<Piece['pot']> })[] {
     return this.list.filter((p): p is Piece & { pot: NonNullable<Piece['pot']> } => p.pot !== undefined);

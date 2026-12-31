@@ -110,6 +110,7 @@ export class Builder {
     if (this.isForLater(id)) return false;
     const { hunts, stock } = this.home.player;
     const { wonFrom, caught, cost, giftOf, outdoors } = pieceInfo(id);
+    if (id === 'furnace' && !this.home.works.canHaveMore) return false;
     if (caught) return !!this.home.player.fish[caught] && !this.home.pieces.has(id);
     if (outdoors && !this.home.player.gear.hoe) return false;
     if (wonFrom) return !!hunts.rankOf(wonFrom) && !this.home.pieces.has(id);
@@ -389,7 +390,7 @@ export class Builder {
       (!this.moving && this.home.lockOn(this.id)) || this.home.problemWith(this.id, this.spot, this.moving);
     this.shortage = '';
     if (!this.moving) {
-      const [short] = entries(stock.missing(pieceInfo(this.id).cost));
+      const [short] = entries(stock.missing(this.home.saleOf(this.id).cost));
       // Wood for a house comes later, a load at a time.
       if (short && this.id !== 'house')
         this.shortage = `Needs ${short[1]} more ${GOODS[short[0]].name.toLowerCase()}`;

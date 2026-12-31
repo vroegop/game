@@ -40,6 +40,8 @@ export const XP = {
   build: 10,
   room: 40,
   storage: 20,
+  /** A longer queue. */
+  station: 40,
   /** For every piece that the player brings to a chest or on board. */
   stow: 1,
   ship: 60,

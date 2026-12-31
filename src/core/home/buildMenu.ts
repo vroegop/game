@@ -132,7 +132,7 @@ export class BuildMenu {
   /** How many of a piece the player can pay for. */
   enoughFor(id: PieceId): number {
     const { stock } = this.home.player;
-    const cost = entries(pieceInfo(id).cost);
+    const cost = entries(this.home.saleOf(id).cost);
     const most = pieceInfo(id).kind === 'seed' ? stock.seeds : Infinity;
     return Math.min(most, ...cost.map(([good, n]) => Math.floor(stock.count(good) / n)));
   }

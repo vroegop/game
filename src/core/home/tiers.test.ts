@@ -27,6 +27,7 @@ import { Game, newGame, type GameState } from '../game';
 import type { GameEvents } from '../gameEvents';
 import { Rng } from '../rng';
 import { snap } from '../rules/grid';
+import { newQueue } from '../rules/workQueue';
 import { levelOf, xpAfter } from '../rules/skills';
 import { homeLayout, isleLayout, regionAt } from './layout';
 import type { Target } from './plants';
@@ -75,7 +76,7 @@ const smithy = (tier: Tier, stock: GameState['player']['stock']['chest'], levels
     skilled(s, levels);
     s.player.stock.chest = stock;
     s.home.pieces = [
-      { id: 'furnace', ...snap('thing', 1, 1, 0), furnace: { queue: [], left: 0, out: [] } },
+      { id: 'furnace', ...snap('thing', 1, 1, 0), furnace: newQueue() },
       { id: 'anvil', ...snap('thing', -3, 1, 0) },
     ];
   });
@@ -187,7 +188,7 @@ describe('metals', () => {
         );
         home.hero.place({ x: 1, z: 2.8 });
         run(1);
-        expect(home.smelt(ore), ore).toBe(isAble);
+        expect(home.works.add(ore), ore).toBe(isAble);
         const before = player.xp.smelting;
         run(120, () => player.stock.count(gives) > 0);
         expect(player.stock.count(gives)).toBe(isAble ? 1 : 0);

@@ -68,9 +68,8 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   refused: ['no', 'medium'],
   forgeBlow: ['forge', 'medium'],
   nailsMade: ['snap', 'light'],
-  furnaceFed: ['fire', 'light'],
-  oreTakenBack: ['back', 'light'],
-  barsDone: ['fire'],
+  jobTaken: ['back', 'light'],
+  stationGrown: ['level', 'success'],
   gemsSpent: ['gem', 'light'],
   ghostMoved: ['snap', 'light'],
   pieceMoved: ['build', 'light'],
@@ -106,7 +105,6 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   watered: ['sprinkle', 'light'],
   harvested: ['pluck', 'light'],
   wildPicked: ['pluck', 'light'],
-  ground: ['crumble', 'light'],
   cooked: ['perfect', 'light'],
   ate: ['eat', 'light'],
   fellAsleep: ['lullaby'],
@@ -396,6 +394,32 @@ function connectHome(events: Emitter<GameEvents>): void {
     else if (others.length)
       proud('chest', 'A chest on a new island', 'What is in it stays here, until you ship it');
     else proud('chest', 'Your own chest', 'Walk past it to empty your backpack');
+  });
+  events.on('jobAdded', ({ station }) => {
+    audio.play(station.id === 'mill' ? 'crumble' : 'fire');
+    haptic('light');
+  });
+  events.on('jobsDone', ({ station }) => {
+    // The mill is far from most camps, and nobody hears it there.
+    if (station.id === 'furnace') return audio.play('fire');
+    if (useGame.getState().game.home.works.open?.id === 'mill') audio.play('crumble');
+    else if (!station.work.queue.length) note('flour', 'The mill has ground all your wheat');
+  });
+  events.on('stationGrown', ({ station: { id }, places, isLargest }) => {
+    const { works } = useGame.getState().game.home;
+    if (id === 'furnace' && isLargest && works.isNextSecond && works.canHaveMore)
+      return proud(
+        'furnace',
+        `Room for ${places} bars`,
+        'It cannot grow more. Now you can build a second furnace',
+      );
+    say(
+      `Room for ${places}`,
+      id === 'mill' ? 'Fill the mill and come back later' : 'Fill it up and do something else',
+      {
+        picture: id,
+      },
+    );
   });
   events.on('trophyFell', ({ piece }) =>
     say('The trophy came down', 'Hang it again from the build menu', { picture: piece.id }),

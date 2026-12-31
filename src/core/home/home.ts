@@ -49,8 +49,7 @@ import {
   TAP_REACH,
   TAP_ROCK,
   TAP_SLACK,
-  SMELT,
-  ORE_IDS,
+  SECOND_FURNACE,
   RARE_PIECES,
   roleOf,
   worksAs,
@@ -61,7 +60,6 @@ import {
   XP,
   type GearId,
   type GoodId,
-  type OreId,
   type HelperId,
   type IsleId,
   type Goods,
@@ -69,6 +67,7 @@ import {
   type OuterId,
   type LooseId,
   type PieceId,
+  type StationId,
   type PieceKind,
   type RepairMove,
   type Tier,
@@ -81,15 +80,7 @@ import type { GameEvents, HintId } from '../gameEvents';
 import { distance, distanceToLine, headingTo, lerp, type Vec2 } from '../math';
 import type { Player } from '../player';
 import type { Rng } from '../rng';
-import {
-  feedFurnace,
-  furnaceTime,
-  gemsFor,
-  makeTwin,
-  newFurnace,
-  runFurnace,
-  takeBack,
-} from '../rules/furnace';
+import { gemsFor, makeTwin, newQueue } from '../rules/workQueue';
 import type { FishChance } from '../rules/fishing';
 import { blockWalls, inRoom, snap, type Room, type Spot } from '../rules/grid';
 import { Near } from '../rules/near';
@@ -102,7 +93,7 @@ import { Body, pushOut } from '../sim/body';
 import type { Timers } from '../sim/timers';
 import { Builder } from './builder';
 import { Camps } from './camps';
-import { Fields, Mill, newFields, type FieldsState } from './fields';
+import { Fields, newFields, type FieldsState } from './fields';
 import { newWild, Wild, type WildState } from './wild';
 import { Fishing, newFish } from './fishing';
 import { Folk, newFolk, type FolkState } from './folk';
@@ -133,6 +124,7 @@ import { atDockEnd, DOCK, dockHeight, inlandAt, isletAt, isOnDock, landAt, onDoc
 import { Repairs, type RepairsState } from './repairs';
 import { settle, settleCamps } from './settle';
 import { Wind } from './wind';
+import { newWorks, Works, type Station, type WorksState } from './works';
 import { Strangers } from './strangers';
 import { newSurprises, Surprises, type SurprisesState } from './surprises';
 import {
@@ -168,6 +160,7 @@ export interface HomeState extends PlantsState {
   /** Where the player was. Null is at the camp. */
   hero: (Vec2 & { aboard: boolean }) | null;
   fields: FieldsState;
+  works: WorksState;
   wild: WildState;
   /** Fish left at each fishing spot. */
   fish: number[];
@@ -204,6 +197,7 @@ export const newHome = (): HomeState => ({
   harbor: 0,
   hero: null,
   fields: newFields(),
+  works: newWorks(),
   wild: newWild(),
   fish: newFish(),
   map: newExploration(),
@@ -224,8 +218,11 @@ export interface Site extends Vec2 {
 
 /** The menu of something that the hero stands at. The player can walk on without closing it first. */
 export interface QuickMenu {
-  id: 'furnace' | 'chest' | 'field';
-  piece: Piece;
+  id: StationId | 'chest' | 'field';
+  /** Null at the mill, which nobody built here. */
+  piece: Piece | null;
+  /** What works here, when it has a queue. */
+  station?: Station;
 }
 
 /** What the button beside the thumb does right now. */
@@ -261,8 +258,7 @@ export interface Offer {
     | 'trade'
     | 'salvage'
     | 'dig'
-    | 'field'
-    | 'grind';
+    | 'field';
   label: string;
   cost?: Goods;
   gems?: number;
@@ -291,7 +287,6 @@ const WAITS_AT: readonly Offer['id'][] = [
   'trade',
   'salvage',
   'dig',
-  'grind',
 ];
 
 /** What the anvil can make of a tool. */
@@ -309,6 +304,7 @@ export interface AwayReport {
   /** From the helpers. */
   brought: Goods;
   bars: number;
+  flour: number;
   trees: number;
   /** Field beds that are ripe since then. */
   crops: number;
@@ -369,8 +365,8 @@ export class HomeSim {
   readonly night: Night;
   readonly fishing: Fishing;
   readonly fields: Fields;
+  readonly works: Works;
   readonly wild: Wild;
-  readonly mill: Mill;
   readonly kitchen: Kitchen;
   readonly explorer: Explorer;
   readonly repairs: Repairs;
@@ -472,8 +468,8 @@ export class HomeSim {
     this.night = new Night(this);
     this.fishing = new Fishing(this, state.fish);
     this.fields = new Fields(this, state.fields);
+    this.works = new Works(this, state.works);
     this.wild = new Wild(this, state.wild);
-    this.mill = new Mill(this);
     settle(this);
     this.layString();
     this.hero.place(this.freeSpot(START));
@@ -510,6 +506,7 @@ export class HomeSim {
       harbor: this.harbor.level,
       hero: this.left ?? this.boat.heroAt,
       fields: this.fields.save(),
+      works: this.works.save(),
       wild: this.wild.save(),
       fish: this.fishing.save(),
       map: this.explorer.save(),
@@ -665,12 +662,7 @@ export class HomeSim {
 
   /** What goes on by itself, also while the player is in the Wildlands. */
   pass(dt: number): void {
-    for (const p of this.pieces.furnaces) {
-      const bars = runFurnace(p.furnace, dt);
-      if (bars.length) this.events.emit('barsDone', { furnace: p });
-      this.player.barsMade(bars);
-      this.emptyFurnace(p);
-    }
+    this.works.pass(dt);
     for (const sapling of this.plants.saplings) {
       sapling.left -= dt * this.repairs.growth;
       this.growUp(sapling);
@@ -687,11 +679,9 @@ export class HomeSim {
     const { stock } = this.player;
     const countBars = () => BAR_IDS.reduce((sum, bar) => sum + stock.everywhere(bar), 0);
     const barsBefore = countBars();
+    const flourBefore = stock.everywhere('flour');
     let trees = 0;
-    for (const p of this.pieces.furnaces) {
-      this.player.barsMade(runFurnace(p.furnace, seconds));
-      this.emptyFurnace(p);
-    }
+    this.works.pass(seconds, true);
     for (const sapling of this.plants.saplings) {
       sapling.left -= seconds * this.repairs.growth;
       if (this.growUp(sapling)) trees += 1;
@@ -701,7 +691,8 @@ export class HomeSim {
     const brought: Goods = {};
     for (const helper of this.helpers)
       for (const [good, n] of entries(helper.away(seconds))) brought[good] = (brought[good] ?? 0) + n;
-    return { brought, bars: countBars() - barsBefore, trees, crops };
+    const flour = stock.everywhere('flour') - flourBefore;
+    return { brought, bars: countBars() - barsBefore, flour, trees, crops };
   }
 
   private fillPots(seconds: number): void {
@@ -833,7 +824,6 @@ export class HomeSim {
     this.greatFire.stop();
     this.surprises.stop();
     this.fields.stop();
-    this.mill.stop();
     this.still = 0;
     this.menuShut = false;
     if (this.hero.busy) this.hero.stop();
@@ -1374,6 +1364,7 @@ export class HomeSim {
   }
   /** What a piece still waits for, or an empty string. */
   lockOn(id: PieceId): string {
+    if (id === 'furnace' && this.works.lock) return this.works.lock;
     const { needs, plan, caught, giftOf } = pieceInfo(id);
     if (caught && !this.player.fish[caught]) return `Catch ${fishInfo(caught).name} first`;
     if (id === 'field' && !this.player.gear.hoe) return 'Forge a hoe at the anvil first';
@@ -1382,6 +1373,10 @@ export class HomeSim {
       return `${folkInfo(giftOf).name} shows you at ${FAVORS.gift} hearts`;
     if (!needs || this.player.meets(needs)) return '';
     return `Opens at ${SKILLS[needs.skill].name.toLowerCase()} level ${needs.level}`;
+  }
+  /** What the build menu says about a piece. Another furnace has a name and a price of its own. */
+  saleOf(id: PieceId): { name: string; cost: Goods; note: string } {
+    return id === 'furnace' && this.works.isNextSecond ? SECOND_FURNACE : pieceInfo(id);
   }
   /** The wall, doorway or floor that a piece would take the place of. */
   replaces(id: PieceId, at: Spot): Piece | null {
@@ -1399,6 +1394,7 @@ export class HomeSim {
     if (id === 'field' && !moving && this.fields.beds.length >= this.fields.mostBeds)
       return `${this.fields.mostBeds} beds is your limit. Farming opens more`;
     if (id === 'greatchest' && !moving && this.player.stock.great) return 'You have one already';
+    if (id === 'greatfurnace' && !moving && this.works.isNextSecond) return 'Place it over your old furnace';
     return (
       this.camps.problemWith(id, at, moving) ||
       this.plan.keepsFree(id, at) ||
@@ -1481,11 +1477,11 @@ export class HomeSim {
       player.reach('plant');
       return true;
     }
-    if (!stock.pay(cost)) return false;
+    if (!stock.pay(this.saleOf(id).cost)) return false;
     const old = this.replaces(id, at);
     if (old) return this.restyle(old, id);
     const piece: Piece = { id, key: at.key, x: at.x, z: at.z, turn: at.turn };
-    if (worksAs(id, 'furnace')) piece.furnace = newFurnace();
+    if (worksAs(id, 'furnace')) piece.furnace = newQueue();
     if (piece.furnace && id === 'greatfurnace') makeTwin(piece.furnace);
     if (id === 'field') piece.soil = newSoil();
     if (id === 'fishpot') piece.pot = { fish: 0, left: FISH_POT.every };
@@ -1494,6 +1490,7 @@ export class HomeSim {
     if (id === 'bed' && !camp?.bed) piece.owner = PLAYER;
     const closed = this.pieces.add(piece);
     this.checkChest();
+    if (piece.furnace) this.works.furnaceBuilt();
     events.emit('built', { piece });
     const { wonFrom, caught } = pieceInfo(id);
     if (wonFrom) player.reach('hang');
@@ -1728,66 +1725,6 @@ export class HomeSim {
     return true;
   }
 
-  // ---------- Furnaces ----------
-
-  /** Metals that the player has seen. The furnace offers these. */
-  get knownOres(): OreId[] {
-    const { stock, quests } = this.player;
-    return ORE_IDS.filter(
-      (ore) => ore === 'ore' || quests.did(ore) || stock.count(ore) || stock.count(SMELT[ore].gives),
-    );
-  }
-  /** The furnace whose menu is open. */
-  get openFurnace(): Piece | null {
-    return this.menu?.id === 'furnace' ? this.menu.piece : null;
-  }
-  /** Whether the player is good enough at smelting for a metal. */
-  canSmelt(ore: OreId): boolean {
-    return this.player.meets({ skill: 'smelting', level: SMELT[ore].level });
-  }
-  /** One more bar in the queue of the open furnace. Returns false when that is not possible. */
-  smelt(ore: OreId): boolean {
-    const p = this.openFurnace;
-    if (!this.canSmelt(ore)) return false;
-    if (!p?.furnace || !feedFurnace(p.furnace, ore, this.player.stock)) return false;
-    this.events.emit('furnaceFed', { furnace: p, ore });
-    entries(SMELT[ore].needs)
-      .flatMap(([good, n]) => Array.from({ length: n }, () => good))
-      .forEach((good, i) => this.toss(good, p, 0.9, 1, i * 0.09));
-    return true;
-  }
-  /** Takes the last bar out of the queue. What has no room in the stock lies beside the furnace. */
-  unsmelt(): void {
-    const p = this.openFurnace;
-    const ore = p?.furnace && takeBack(p.furnace);
-    if (!ore) return;
-    for (const [good, n] of entries(SMELT[ore].needs))
-      for (let i = 0; i < n; i++) if (!this.player.stock.receive(good)) this.lay(good, p, 0.8);
-    this.events.emit('oreTakenBack', { furnace: p, ore });
-  }
-  /** Gems that finish everything in the open furnace, or 0 when there is nothing to finish. */
-  get rushPrice(): number {
-    const furnace = this.openFurnace?.furnace;
-    return furnace ? gemsFor(furnaceTime(furnace)) : 0;
-  }
-  rushFurnace(): void {
-    const p = this.openFurnace;
-    const gems = this.rushPrice;
-    if (!p?.furnace || !gems || !this.player.stock.payGems(gems)) return;
-    this.events.emit('gemsSpent', { at: p, n: gems });
-    this.player.barsMade(runFurnace(p.furnace, Infinity));
-    this.emptyFurnace(p);
-  }
-  private emptyFurnace(p: Piece): void {
-    const out = p.furnace?.out ?? [];
-    if (!out.length) return;
-    const land = landAt(p);
-    while (out.length && this.player.stock.receive(out[0]!, land)) {
-      const bar = out.shift()!;
-      this.events.emit('barStored', { furnace: p, bar });
-    }
-  }
-
   // ---------- The action button and menus ----------
 
   /** The small menu that is open. */
@@ -1845,6 +1782,7 @@ export class HomeSim {
       before?.gems === this.offer?.gems &&
       before?.ready === this.offer?.ready &&
       sameFishes(before?.fishes, this.offer?.fishes) &&
+      before?.menu?.id === this.offer?.menu?.id &&
       before?.menu?.piece === this.offer?.menu?.piece;
     if (!same) this.events.emit('changed', undefined);
   }
@@ -1907,7 +1845,9 @@ export class HomeSim {
     if (cast) return cast;
     const rod = this.offerRod();
     if (rod?.ready) return rod;
-    const repair = this.mill.offer ?? this.repairs.offer ?? this.greatFire.offer;
+    const mill = !this.asked && !this.menuShut && this.still >= MENU_AFTER && this.works.millOffer;
+    if (mill) return mill;
+    const repair = this.repairs.offer ?? this.greatFire.offer;
     if (repair) return repair;
     const { greatFire } = this;
     if (greatFire.hasBoard && distance(greatFire.board, hero.position) < BOARD_REACH) {
@@ -2087,10 +2027,9 @@ export class HomeSim {
       return { id: 'empty', label: 'Empty the fish pot', ready: true, run: () => this.emptyPot(piece) };
     }
     if (this.menuShut || this.asked || this.still < MENU_AFTER) return null;
-    const menu: QuickMenu = { id: piece.furnace ? 'furnace' : 'chest', piece };
-    // The price is here because it changes while the player looks.
-    const gems = piece.furnace ? gemsFor(furnaceTime(piece.furnace)) : 0;
-    return { id: 'menu', label: pieceInfo(piece.id).name, gems, ready: true, menu, run: () => undefined };
+    if (piece.furnace) return this.works.menuOf(this.works.stationOf(piece));
+    const menu: QuickMenu = { id: 'chest', piece };
+    return { id: 'menu', label: pieceInfo(piece.id).name, ready: true, menu, run: () => undefined };
   }
   /** Gives up a full stock of something, and gems, for more room. */
   expand(good: GoodId): boolean {
