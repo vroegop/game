@@ -1,11 +1,22 @@
+import { pops } from '../../app/pops';
 import type { Mesh, MeshLambertMaterial } from 'three';
-import { PIECE_IDS, pieceInfo, STATIONS, TROPHIES, type PieceId, type StyleId } from '../../core/data';
+import {
+  ANVIL,
+  METALS,
+  PIECE_IDS,
+  pieceInfo,
+  STATIONS,
+  TROPHIES,
+  type PieceId,
+  type StyleId,
+} from '../../core/data';
 import type { Piece } from '../../core/home/pieces';
 import { clamp, distance, type Vec2 } from '../../core/math';
 import { inRoom, type Room } from '../../core/rules/grid';
+import { metalOf } from '../../core/rules/items';
 import { styleOf } from '../../core/rules/houses';
 import { farmLooks, type FarmLook } from '../craft/farm';
-import { furnaceLook, lookOf, pieceLook, type LookId } from '../craft/pieces';
+import { gradeLook, lookOf, pieceLook, standLook, type LookId } from '../craft/pieces';
 import { SPIRIT_LIGHT } from '../craft/rare';
 import { roof } from '../craft/roof';
 import { frame, now, random, smooth } from '../engine/frame';
@@ -48,9 +59,18 @@ const LAMP_REACH = 9;
 const SPIRIT_REACH = 15;
 const RANKS = [1, 2, 3] as const;
 /** As it is built, and after every upgrade. */
-const FURNACES = [0, ...STATIONS.furnace.upgrades.map((_, i) => i + 1)].map(furnaceLook);
+const FURNACES = [0, ...STATIONS.furnace.upgrades.map((_, i) => i + 1)].map((n) => gradeLook('furnace', n));
+const ANVILS = [0, ...ANVIL.upgrades.map((_, i) => i + 1)].map((n) => gradeLook('anvil', n));
+const STANDS = METALS.map(standLook);
 const LOW_WALL = 0.28;
 export const FLOOR_THICKNESS = 0.13;
+
+const looksOf = (id: PieceId): readonly LookId[] => {
+  if (id === 'furnace') return FURNACES;
+  if (id === 'anvil') return ANVILS;
+  if (id === 'armorstand') return STANDS;
+  return TROPHIES.includes(id) ? RANKS.map((rank) => lookOf(id, rank)) : [id];
+};
 
 /** What the player built, with a roof on every closed room. */
 export class PiecesView implements View {
@@ -67,9 +87,9 @@ export class PiecesView implements View {
     this.stage = stage;
     this.things = stage.assortment(
       new Map<LookId | FarmLook, readonly Part[]>([
-        ...PIECE_IDS.flatMap((id) =>
-          TROPHIES.includes(id) ? RANKS.map((rank) => lookOf(id, rank)) : id === 'furnace' ? FURNACES : [id],
-        ).map((look) => [look, pieceLook(stage.models, look).parts] as const),
+        ...PIECE_IDS.flatMap((id) => looksOf(id)).map(
+          (look) => [look, pieceLook(stage.models, look).parts] as const,
+        ),
         // What grows in the fields costs no draw call this way.
         ...farmLooks(stage.models),
       ]),
@@ -89,10 +109,17 @@ export class PiecesView implements View {
       const [x, z] = room.squares[0]!;
       stage.sparks.burst({ x, y: 3, z }, [palette.gold, palette.goldLight], 26, { speed: 6, up: 5 });
     });
-    stage.on('stationGrown', ({ station: { piece } }) => {
-      // Every furnace grows with it.
-      this.sync();
-      if (piece) this.wobble(piece, 0.5, (k) => 1 + 0.22 * Math.sin(k * Math.PI));
+    stage.on('stationGrown', ({ station: { piece } }) => this.grow(piece));
+    stage.on('anvilGrown', ({ piece }) => {
+      this.grow(piece);
+      const { x, z } = piece;
+      stage.sparks.burst({ x, y: 1.2, z }, [palette.gold, palette.goldLight], 26, { speed: 4, up: 5 });
+      stage.dust({ x, y: 0.2, z }, 10, 0.22);
+    });
+    stage.on('barsSaved', ({ at: { x, z }, good }) => {
+      stage.sparks.burst({ x, y: 1.1, z }, [palette.gold, palette.goldLight], 16, { speed: 4, up: 4 });
+      const at = stage.toScreen(x, 1.4, z);
+      if (at) pops.emit('fly', { ...at, picture: good });
     });
     stage.on('gemsSpent', ({ at }) =>
       stage.sparks.burst({ x: at.x, y: 1.4, z: at.z }, [palette.gem, palette.gemLight], 20),
@@ -146,8 +173,9 @@ export class PiecesView implements View {
   // ---------- Keeping up with the simulation ----------
 
   /** How a piece looks now. */
-  private lookOf({ id }: Piece): LookId {
-    if (id === 'furnace') return furnaceLook(this.stage.game.home.works.levels.furnace);
+  private lookOf({ id, suit }: Piece): LookId {
+    if (suit) return standLook(metalOf(suit));
+    if (id === 'furnace' || id === 'anvil') return gradeLook(id, this.stage.game.home.works.levels[id]);
     const { wonFrom } = pieceInfo(id);
     return lookOf(id, wonFrom ? this.stage.game.player.hunts.rankOf(wonFrom) : 0);
   }
@@ -214,6 +242,11 @@ export class PiecesView implements View {
 
   // ---------- Movement ----------
 
+  /** Every one of its kind grows with it. */
+  private grow(piece: Piece | null): void {
+    this.sync();
+    if (piece) this.wobble(piece, 0.5, (k) => 1 + 0.22 * Math.sin(k * Math.PI));
+  }
   /** Falls into place and bounces a little. */
   private drop(piece: Piece): void {
     this.sync();

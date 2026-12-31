@@ -1,4 +1,4 @@
-import { outfit, shield } from '../craft/outfit';
+import { dressed, shield } from '../craft/outfit';
 import { tool } from '../craft/tools';
 import { Figure } from '../engine/figure';
 import { frame, now } from '../engine/frame';
@@ -17,13 +17,13 @@ export class FighterView implements View {
     this.stage = stage;
     this.trip = trip;
     const { models, game } = stage;
-    const { gear } = game.player;
-    this.figure = new Figure(models, trip.hero, ...outfit(gear.armor));
+    const { gear, items } = game.player;
+    this.figure = new Figure(models, trip.hero, dressed(models, items));
     this.figure.hold(
       'right',
       gear.sword > 1 ? tool(models, 'sword', gear.sword) : tool(models, 'axe', gear.axe),
     );
-    this.figure.hold('left', shield(models, gear.armor));
+    this.figure.hold('left', shield(models, items.tierOf('plate')));
     stage.root.add(this.figure.object);
 
     const gold = [palette.gold, palette.goldLight];

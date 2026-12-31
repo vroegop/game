@@ -21,6 +21,9 @@ export const controls = {
    * point where the finger came down.
    */
   walkWith: null as ((e: PointerEvent, from: { x: number; y: number }) => void) | null,
+  /** Which way the hero on the page with the gear looks, and whether a finger turns them. Null until they show. */
+  turntable: null as number | null,
+  turning: false,
   /** Set by the home world, for build mode. */
   ground: null as GroundPointer | null,
 };

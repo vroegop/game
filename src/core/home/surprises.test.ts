@@ -29,13 +29,14 @@ import { PLAYER } from './pieces';
 import { inlandAt, outerAt } from './sea';
 import { CHEST, CRATES, place } from './surprises';
 import { STALL } from './trader';
+import { wearing } from '../rules/items';
 
 const DT = 1 / 60;
 /** Someone with a house, a bed and a copper tool. */
 function start(change: (state: GameState) => void = () => undefined, seed = 1, today = 100) {
   const state = newGame();
   const { player } = state;
-  Object.assign(player.gear, { axe: 2, pick: 2 });
+  Object.assign(player.items.worn, wearing({ axe: 2, pick: 2 }).worn);
   player.quests.done = QUEST_IDS.slice(0, QUEST_IDS.indexOf('sleep') + 1);
   player.quests.done.push('smelt', 'forge');
   player.quests.counts = { forge: 1, sleep: 1, bed: 1, bar: 3 };
@@ -336,7 +337,7 @@ describe('the trader', () => {
     expect(trader.takeGift()).toBe(false);
     expect(home.surprises.treasure.at).not.toBeNull();
     // One treasure at a time, so a second map would be lost.
-    expect(trader.problemWith({ give: {}, get: { map: true }, left: 1 })).not.toBe('');
+    expect(trader.problemWith({ get: { map: true }, left: 1 })).not.toBe('');
   });
 
   it('never asks more than fits in the storage, and only for things with a worth', () => {
@@ -431,7 +432,8 @@ describe('a save', () => {
   it('of version 21 starts without surprises', () => {
     const { home } = newGame();
     Reflect.deleteProperty(home, 'surprises');
-    let data: unknown = { ...defaultSave(), home };
+    const { player } = defaultSave();
+    let data: unknown = { ...defaultSave(), home, player: { ...player, gear: {} } };
     for (let version = 21; version < SAVE_VERSION; version++) data = migrations[version]!(data);
     expect(parseSave(data).home.surprises).toEqual(newGame().home.surprises);
   });

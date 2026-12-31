@@ -1,10 +1,11 @@
 import { PIECE_IDS, pieceInfo, STYLED, type PieceId } from './building';
-import { HOLD, ORE_IDS, SMELT, wareInfo, WARE_IDS, type OreId, type Tier, type WareId } from './crafting';
+import { HOLD, ORE_IDS, SMELT, type OreId, type Tier } from './crafting';
 import { ROCK_KINDS, ROCKS, TIMBER, type RockKind } from './gathering';
 import { WOOD_IDS, type WoodId } from './goods';
 import { FISHING, FISHING_LEVELS, SEA_LEVEL } from './fishing';
 import { CROP_IDS, CROPS, type CropId } from './farming';
 import { MEAL_IDS, MEALS, type MealId } from './food';
+import { ITEM_IDS, itemInfo, type ItemId } from './items';
 import type { Needs, SkillId } from './skills';
 import { BOOST_IDS, boostInfo, type BoostId } from './wildlands';
 
@@ -17,7 +18,7 @@ export type Unlock = Needs &
     | { type: 'bar'; id: OreId }
     /** Strong enough to hold every tool of a tier. */
     | { type: 'hold'; tier: Tier }
-    | { type: 'gear'; id: WareId; tier: Tier }
+    | { type: 'item'; id: ItemId }
     | { type: 'meal'; id: MealId }
     | { type: 'crop'; id: CropId }
     | { type: 'boost'; id: BoostId }
@@ -49,10 +50,9 @@ function collect(): Unlock[] {
     const spokenFor = role && role !== 'wall' && STYLED.some((o) => isWallWith(o, id));
     if (needs && !spokenFor) all.push({ type: 'piece', id, ...needs });
   }
-  for (const id of WARE_IDS) {
-    const { tiers, skill = 'smithing' } = wareInfo(id);
-    for (const [tier, { level }] of Object.entries(tiers))
-      if (level) all.push({ type: 'gear', id, tier: Number(tier) as Tier, skill, level });
+  for (const id of ITEM_IDS) {
+    const [craft] = itemInfo(id).forge?.needs ?? [];
+    if (craft && craft.level > 1) all.push({ type: 'item', id, ...craft });
   }
   for (const id of MEAL_IDS)
     if (MEALS[id].level > 1) all.push({ type: 'meal', id, skill: 'cooking', level: MEALS[id].level });

@@ -5,8 +5,8 @@ import {
   type CropId,
   type BarId,
   type FishId,
-  type Gear,
   type Needs,
+  type PerkId,
   type DeedId,
   type GoodId,
   type QuestId,
@@ -19,6 +19,7 @@ import { Energy, newEnergy, type EnergyState } from './rules/energy';
 import type { CropBook } from './home/fields';
 import type { FishBook } from './rules/fishing';
 import { Hunts, newHunts, type HuntState } from './rules/hunts';
+import { Items, newItems, type Gear, type ItemsState } from './rules/items';
 import { newQuests, Quests, type Quest, type QuestState } from './rules/quests';
 import {
   carryWith,
@@ -37,9 +38,8 @@ import type { Timers } from './sim/timers';
 
 export interface PlayerState {
   stock: StockState;
-  gear: Gear;
-  /** The fishing rod: 0 is none, 1 the first one, and the anvil makes it better. */
-  rod: Tier;
+  /** Tools, armour and jewelry: what is worn, and all the rest. */
+  items: ItemsState;
   /** What the player caught, for the fish book. */
   fish: FishBook;
   /** What the player grew. */
@@ -50,9 +50,18 @@ export interface PlayerState {
   hunts: HuntState;
 }
 export const newPlayer = (): PlayerState => ({
-  stock: { pack: {}, chest: {}, isles: {}, hold: {}, hasChest: false, upgrades: {}, seeds: 0, gems: 0 },
-  gear: { axe: 0, pick: 0, hoe: 0, sword: 0, armor: 0 },
-  rod: 0,
+  stock: {
+    pack: {},
+    chest: {},
+    isles: {},
+    hold: {},
+    hasChest: false,
+    upgrades: {},
+    seeds: 0,
+    gems: 0,
+    coins: 0,
+  },
+  items: newItems(),
   fish: {},
   crops: {},
   xp: noXp(),
@@ -64,8 +73,7 @@ export const newPlayer = (): PlayerState => ({
 /** What the player has and knows. The same at home and in the Wildlands. */
 export class Player {
   readonly stock: Stock;
-  readonly gear: Gear;
-  rod: Tier;
+  readonly items: Items;
   readonly fish: FishBook;
   readonly crops: CropBook;
   readonly xp: Xp;
@@ -80,16 +88,19 @@ export class Player {
     this.events = events;
     this.timers = timers;
     this.stock = new Stock(state.stock);
-    this.gear = { ...state.gear };
-    this.rod = state.rod;
+    this.items = new Items(state.items);
     this.fish = { ...state.fish };
     this.crops = { ...state.crops };
     this.xp = { ...state.xp };
     this.quests = new Quests(state.quests);
     this.energy = new Energy(state.energy);
     this.hunts = new Hunts(state.hunts);
-    this.stock.carry = carryWith(this.xp.carrying);
+    this.fitBackpack();
     this.stock.onChange = () => events.emit('changed', undefined);
+    this.items.onChange = () => {
+      this.fitBackpack();
+      events.emit('changed', undefined);
+    };
     this.stock.onCarried = (good, n) => this.carried(good, n);
     // A quest that was finished in the last moment before closing the game.
     this.checkQuests();
@@ -98,8 +109,7 @@ export class Player {
   save(): PlayerState {
     return {
       stock: this.stock.save(),
-      gear: { ...this.gear },
-      rod: this.rod,
+      items: this.items.save(),
       fish: { ...this.fish },
       crops: { ...this.crops },
       xp: { ...this.xp },
@@ -109,15 +119,32 @@ export class Player {
     };
   }
 
+  /** The tiers of the tools in use. */
+  get gear(): Gear {
+    return this.items.gear;
+  }
+  /** The fishing rod: 0 is none, 1 the first one, and the anvil makes better ones. */
+  get rod(): Tier {
+    return this.items.tierOf('rod');
+  }
   /** Flint tools the hero still has to make, with one flint each. */
   get toolsToMake(): number {
     return (this.gear.axe ? 0 : 1) + (this.gear.pick ? 0 : 1);
   }
   get hearts(): number {
-    return maxHearts(this.xp.combat, this.gear.armor) + (this.energy.has('heart') ? PERKS.heart.power : 0);
+    return maxHearts(this.xp.combat, this.items.hearts) + (this.energy.has('heart') ? PERKS.heart.power : 0);
   }
   get power(): number {
-    return strikePower(this.xp.combat, this.gear.sword);
+    return strikePower(this.xp.combat, this.gear.sword) * this.items.power;
+  }
+  /** What to multiply walking with, wherever the hero walks. */
+  get pace(): number {
+    return this.items.pace * this.perk('feet');
+  }
+  /** What meals and jewelry multiply something with: 1 without them. */
+  perk(perk: Exclude<PerkId, 'heart'>): number {
+    const jewels = perk === 'rocks' || perk === 'trees' || perk === 'helpers' ? this.items.bonus(perk) : 0;
+    return this.energy.perk(perk) * (1 + jewels);
   }
   get levels(): number {
     return levelsGained(this.xp);
@@ -132,7 +159,7 @@ export class Player {
 
   /** What to multiply the wood from a tree or the ore from a rock with. */
   yield(skill: 'woodcutting' | 'mining'): number {
-    const perk = this.energy.perk(skill === 'woodcutting' ? 'trees' : 'rocks');
+    const perk = this.perk(skill === 'woodcutting' ? 'trees' : 'rocks');
     return workYield(this.xp[skill]) * this.energy.extra * perk;
   }
 
@@ -145,10 +172,13 @@ export class Player {
   carried(good: GoodId, n = 1): void {
     if (!isLight(good)) this.gain('carrying', n * (XP.stow[good] ?? 1));
   }
+  private fitBackpack(): void {
+    this.stock.carry = carryWith(this.xp.carrying) + this.items.bonus('pack');
+  }
   gain(skill: SkillId, amount: number): void {
     const before = levelOf(this.xp[skill]).level;
     this.xp[skill] += amount;
-    if (skill === 'carrying') this.stock.carry = carryWith(this.xp.carrying);
+    if (skill === 'carrying') this.fitBackpack();
     const level = levelOf(this.xp[skill]).level;
     if (level > before) this.events.emit('levelUp', { skill, level, before });
     this.events.emit('changed', undefined);

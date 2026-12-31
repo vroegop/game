@@ -8,11 +8,12 @@ import { Rng } from '../rng';
 import { Helper, newHelper } from './helpers';
 import { CAMP } from './island';
 import { footprint, LANDMARK_SPOTS } from './layout';
+import { wearing } from '../rules/items';
 
 /** After the first day, with one helper and everything in the chest. */
 function start(change: (state: GameState) => void = () => undefined, saved?: GameState) {
   const state = newGame();
-  state.player.gear = { axe: 1, pick: 1, hoe: 0, sword: 0, armor: 0 };
+  state.player.items = wearing({ axe: 1, pick: 1 });
   state.player.quests = {
     counts: {},
     done: ['flint', 'tree', 'pick', 'stone', 'chest', 'room', 'bed', 'sleep'],

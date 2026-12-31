@@ -11,7 +11,6 @@ import {
   restyles,
   SKILLS,
   timberOf,
-  HOLD,
   NAILS,
   NAIL_BLOWS,
   type NailBarId,
@@ -19,11 +18,17 @@ import {
   TIER,
   FLINT_PICK_COST,
   FLINT_POWER,
-  BEST_TIER,
-  wareInfo,
   fishInfo,
   FISH_POT,
   type WareId,
+  type ItemId,
+  type ItemInfo,
+  type SlotId,
+  forgedFor,
+  isArmourSlot,
+  isJewelSlot,
+  isToolSlot,
+  itemInfo,
   FIRE,
   FORGE_BLOWS,
   GOODS,
@@ -71,7 +76,6 @@ import {
   type StationId,
   type PieceKind,
   type RepairMove,
-  type Tier,
   TRADER,
   VILLAGE,
   type CaptainId,
@@ -268,6 +272,7 @@ export interface Offer {
     | 'rest'
     | 'enter'
     | 'forge'
+    | 'gear'
     | 'menu'
     | 'grow'
     | 'fell'
@@ -299,6 +304,7 @@ const WAITS_AT: readonly Offer['id'][] = [
   'rest',
   'enter',
   'forge',
+  'gear',
   'menu',
   'grow',
   'boat',
@@ -309,9 +315,9 @@ const WAITS_AT: readonly Offer['id'][] = [
   'dig',
 ];
 
-/** What the anvil can make of a tool. */
-export interface NextTier {
-  tier: Tier;
+/** What it takes to make something at the anvil. */
+export interface Craft {
+  id: ItemId;
   cost: Goods;
   /** What the player has to be good enough at: to make it, and to hold it. */
   needs: readonly Needs[];
@@ -873,7 +879,7 @@ export class HomeSim {
 
   private walk(amount: number, dt: number): void {
     this.hero.heading = this.input.heading;
-    this.advance(WALK_SPEED * (this.onPath ? PATH_SPEED : 1) * this.player.energy.perk('feet') * amount * dt);
+    this.advance(WALK_SPEED * (this.onPath ? PATH_SPEED : 1) * this.player.pace * amount * dt);
     if (this.hasWalked) return;
     this.hasWalked = true;
     this.events.emit('walked', undefined);
@@ -1494,6 +1500,8 @@ export class HomeSim {
       return 'Not under a roof';
     if (id === 'field' && !moving && this.fields.beds.length >= this.fields.mostBeds)
       return `${this.fields.mostBeds} patches is your limit. Farming opens more`;
+    if (id === 'armorstand' && !moving && !this.builder.suit)
+      return 'It takes a whole suit in your gear chest';
     if (id === 'greatchest' && !moving && this.player.stock.great) return 'You have one already';
     if (id === 'greatfurnace' && !moving && this.works.isNextSecond) return 'Place it over your old furnace';
     return (
@@ -1587,6 +1595,7 @@ export class HomeSim {
     if (piece.furnace && id === 'greatfurnace') makeTwin(piece.furnace);
     if (id === 'field') piece.soil = newSoil();
     if (id === 'fishpot') piece.pot = { fish: 0, left: FISH_POT.every };
+    if (id === 'armorstand') piece.suit = player.items.takeSuit(this.builder.suit) ?? [];
     const camp = this.camps.at(at);
     // The first bed at a campfire is always the player's.
     if (id === 'bed' && !camp?.bed) piece.owner = PLAYER;
@@ -1599,6 +1608,7 @@ export class HomeSim {
     else if (!caught) player.gain('building', XP.build);
     if (RARE_PIECES.includes(id)) player.reach('rare');
     if (id === 'field') player.reach('field');
+    if (piece.suit) player.reach('stand');
     if (worksAs(id, 'chest')) player.reach('chest');
     if (id === 'bed' && piece.owner !== PLAYER) this.adviseChest(piece);
     this.roomsClosed(closed);
@@ -1684,11 +1694,18 @@ export class HomeSim {
     if (piece.id === 'campfire' && this.camps.isUsed(piece)) return 'Things were built around this fire';
     if (piece.furnace?.queue.length || piece.furnace?.out.length) return 'The furnace is still working';
     if (piece.soil?.crop && piece.soil.left <= 0) return 'Harvest it first';
+    if (piece.id === 'gearchest') {
+      const { list } = this.pieces;
+      const last = !list.some((p) => p !== piece && p.id === 'gearchest');
+      if (last && this.player.items.chest.length) return 'Your gear has to stay somewhere';
+      if (last && list.some((p) => p.suit)) return 'The suits on your stands belong in it';
+    }
     if (piece.pot?.fish) return 'There are fish in it';
     const tooMuch = stock.tooMuch(cost);
     if (tooMuch) return `No room for the ${GOODS[tooMuch].name.toLowerCase()}`;
     const hung = roleOf(piece.id) && this.pieces.hungOn(piece);
     this.pieces.remove(piece);
+    if (piece.suit) this.player.items.returnSuit(piece.suit);
     if (hung) this.takeDown(hung);
     this.checkChest();
     this.feelComfort();
@@ -1883,7 +1900,7 @@ export class HomeSim {
   /** Stations and planted trees within reach, the closest first. */
   private get placesHere(): (Piece | Plant)[] {
     const near = (p: Vec2) => distance(p, this.hero.position);
-    const places: (Piece | Plant)[] = (['furnace', 'anvil', 'chest', 'fishpot'] as const)
+    const places: (Piece | Plant)[] = (['furnace', 'anvil', 'chest', 'gearchest', 'fishpot'] as const)
       .map((id) => this.pieces.nearest(id, this.hero.position))
       .filter((p): p is Piece => p !== null && near(p) < STATION_REACH);
     const own = this.plants.near.around(this.hero.position, 2.4).find((p) => isOwn(p) && near(p) < 2.4);
@@ -2123,7 +2140,7 @@ export class HomeSim {
   private makeRod(): void {
     const { player, hero, events } = this;
     if (!player.stock.pay(ROD_COST)) return;
-    player.rod = 1;
+    player.items.receive({ id: 'rod1' });
     this.holding = 'rod';
     hero.perform('cheer', { speed: 1.4 });
     events.emit('rodMade', undefined);
@@ -2184,6 +2201,10 @@ export class HomeSim {
       const run = () => this.events.emit('anvilOpened', undefined);
       return { id: 'forge', label: 'Forge', ready: true, run };
     }
+    if (piece.id === 'gearchest') {
+      const run = () => this.events.emit('gearChestOpened', undefined);
+      return { id: 'gear', label: 'Open the gear chest', ready: true, run };
+    }
     if (piece.pot) {
       const { fish } = piece.pot;
       if (!fish || this.player.stock.isFull('fish')) return null;
@@ -2229,7 +2250,7 @@ export class HomeSim {
   }
   private toolMade(gear: 'axe' | 'pick'): void {
     const { player, hero } = this;
-    player.gear[gear] = 1;
+    player.items.receive({ id: `${gear}1` });
     this.takeTool(gear);
     hero.perform('cheer', { speed: 1.4 });
     this.still = -1.2;
@@ -2237,30 +2258,28 @@ export class HomeSim {
     if (gear === 'pick') player.reach('pick');
   }
 
-  tierOf(gear: WareId): Tier {
-    const { player } = this;
-    return gear === 'rod' ? player.rod : player.gear[gear];
+  /** What it takes to forge something, or null when nobody can. */
+  craftOf(id: ItemId): Craft | null {
+    const { forge } = itemInfo(id);
+    if (!forge) return null;
+    const { cost, needs } = forge;
+    const locks = needs.filter((need) => !this.player.meets(need));
+    return { id, cost, needs, locks, isOpen: !locks.length };
   }
-  /** The next tier for a tool at the anvil, with its price. Null when it is the best there is. */
-  nextTier(gear: WareId): NextTier | null {
-    const { tiers, skill = 'smithing' } = wareInfo(gear);
-    for (let tier = this.tierOf(gear) + 1; tier <= BEST_TIER; tier++) {
-      const info = tiers[tier as Tier];
-      if (!info) continue;
-      const { cost, level = 1 } = info;
-      const needs: Needs[] = [{ skill, level }];
-      // A rod weighs next to nothing.
-      if (gear !== 'rod') needs.push({ skill: 'carrying', level: HOLD[tier as Tier] });
-      const locks = needs.filter((need) => !this.player.meets(need));
-      return { tier: tier as Tier, cost, needs, locks, isOpen: !locks.length };
-    }
-    return null;
+  /** The next metal after what the player wears or works with. Null when it is the best there is. */
+  nextFor(slot: SlotId): Craft | null {
+    const next = forgedFor(slot).find((item) => this.player.items.tierOf(slot) < item.tier);
+    return next ? this.craftOf(next.id) : null;
   }
-  forge(gear: WareId): boolean {
+  /** Why something cannot be forged, apart from its price and levels, or an empty string. */
+  forgeProblem(id: ItemId): string {
+    return this.player.items.hasRoomFor(id) ? '' : 'Your gear bag is full';
+  }
+  forge(id: ItemId): boolean {
     const { hero, player, events } = this;
-    const next = this.nextTier(gear);
+    const craft = this.craftOf(id);
     const anvil = this.pieces.nearest('anvil', hero.position);
-    if (!next?.isOpen || !anvil || !player.stock.pay(next.cost)) return false;
+    if (!craft?.isOpen || !anvil || this.forgeProblem(id) || !player.stock.pay(craft.cost)) return false;
     hero.look(anvil);
     this.holding = 'hammer';
     // Below -2 the stick is off, so the work at the anvil is always finished.
@@ -2269,7 +2288,7 @@ export class HomeSim {
       hero.perform('hammer', {
         speed: 1.5,
         onImpact: () => events.emit('forgeBlow', { at: anvil }),
-        onDone: () => (n < FORGE_BLOWS ? blow(n + 1) : this.finishForging(gear, next.tier)),
+        onDone: () => (n < FORGE_BLOWS ? blow(n + 1) : this.finishForging(itemInfo(id), anvil)),
       });
     };
     blow(1);
@@ -2294,6 +2313,7 @@ export class HomeSim {
           if (n < NAIL_BLOWS) return blow(n + 1);
           if (!player.stock.use(bar)) return this.takeTool('axe');
           for (let i = 0; i < gives; i++) player.stock.receive('nails');
+          this.works.saveBars({ [bar]: 1 }, anvil);
           events.emit('nailsMade', { at: anvil, n: gives, left: player.stock.count(bar) });
           player.gain('smithing', xp);
           player.reach('nails', gives);
@@ -2305,16 +2325,18 @@ export class HomeSim {
     blow(1);
     return true;
   }
-  private finishForging(gear: WareId, tier: Tier): void {
+  private finishForging({ id, slot, tier, forge }: ItemInfo, anvil: Vec2): void {
     const { player, hero } = this;
-    if (gear === 'rod') player.rod = tier;
-    else player.gear[gear] = tier;
+    // A second helmet makes no suit.
+    const isNew = isArmourSlot(slot) && tier >= TIER.iron && !player.items.hasFrom(slot, TIER.iron);
+    const worn = player.items.receive({ id }) === 'worn';
     this.still = 0;
-    this.takeTool(gear === 'armor' ? 'axe' : gear);
-    this.events.emit('forged', { gear, tier });
-    player.gain('smithing', XP.forge[tier]!);
+    this.takeTool(isToolSlot(slot) ? slot : 'axe');
+    this.events.emit('forged', { item: id, worn });
+    if (forge) this.works.saveBars(forge.cost, anvil);
+    player.gain('smithing', forge?.xp ?? 0);
     player.reach('forge');
-    if (gear === 'hoe') {
+    if (slot === 'hoe') {
       player.reach('hoe');
       this.fields.can = this.fields.canHolds;
     }
@@ -2323,8 +2345,25 @@ export class HomeSim {
     if (tier === TIER.froststeel) player.reach('forge:froststeel');
     if (tier === TIER.embersteel) player.reach('forge:embersteel');
     if (tier === TIER.starmetal) player.reach('forge:starmetal');
-    if (gear === 'armor') player.reach('armor');
+    if (isNew) player.reach('armor');
+    if (isJewelSlot(slot)) player.reach('jewel');
     hero.perform('cheer', { speed: 1.2 });
+  }
+
+  // ---------- Gear ----------
+
+  /** Puts on something from the gear bag, or takes it in use. */
+  wear(index: number): void {
+    const { items } = this.player;
+    const copy = items.bag[index];
+    if (!copy || !items.wear(index)) return;
+    this.events.emit('itemWorn', { item: copy.id });
+    this.updateOffer();
+  }
+  takeOff(slot: SlotId): void {
+    const { items } = this.player;
+    const copy = items.worn[slot];
+    if (copy && items.takeOff(slot)) this.events.emit('itemTakenOff', { item: copy.id });
   }
 }
 

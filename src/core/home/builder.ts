@@ -13,9 +13,11 @@ import {
   CATCH_TROPHIES,
   TROPHIES,
   type PieceId,
+  type Tier,
 } from '../data';
 import { clamp, distance, type Vec2 } from '../math';
 import { follow, hungOn, inRoom, snap, swing, type Spot } from '../rules/grid';
+import { metalOf } from '../rules/items';
 import { stateOf } from '../rules/houses';
 import { BuildMenu, STATIONS } from './buildMenu';
 import type { Camp } from './camps';
@@ -60,6 +62,8 @@ export class Builder {
   private turn = 0;
   private last: Spot | null = null;
   private before: PieceId = 'wall';
+  /** The metal that the player chose for the next armour stand. */
+  private metal: Tier = 0;
   /** What there is to choose from, and in what order. */
   readonly menu: BuildMenu;
   private readonly home: HomeSim;
@@ -92,6 +96,19 @@ export class Builder {
       : camps.at(this.spot)?.bed && strangers.promised[0];
     return who ? { name: who.name, trees: this.home.treesNear(this.spot).length } : null;
   }
+  /** The metal of the suit on the stand in hand: the one that was chosen, or the best in the gear chest. 0 is none. */
+  get suit(): Tier {
+    if (this.moving?.suit) return metalOf(this.moving.suit);
+    const { suits } = this.home.player.items;
+    return suits.includes(this.metal) ? this.metal : (suits[0] ?? 0);
+  }
+  /** Opens build mode with a stand for a suit in the gear chest. */
+  showSuit(metal: Tier): void {
+    this.metal = metal;
+    this.open('armorstand');
+    this.choose('armorstand');
+    this.startInHouse();
+  }
   /** The camp whose ground is closest to the hero. */
   get camp(): Camp {
     return this.home.camps.nearest(this.home.hero.position);
@@ -105,21 +122,24 @@ export class Builder {
     if (this.home.ownBed) return !!pieceInfo(id).comfort || STYLED.includes(id);
     return !FIRST_PIECES.includes(id);
   }
-  /** One chest is enough for a camp, and what comes from the Wildlands shows once the player has been there. */
+  /** One chest, furnace and anvil are enough for a camp, and what comes from the Wildlands shows once the player has been there. */
   offers(id: PieceId): boolean {
     if (this.isForLater(id)) return false;
     const { hunts, stock } = this.home.player;
     const { wonFrom, caught, cost, giftOf, outdoors } = pieceInfo(id);
-    if (id === 'furnace' && !this.home.works.canHaveMore) return false;
     if (caught) return !!this.home.player.fish[caught] && !this.home.pieces.has(id);
     if (outdoors && !this.home.player.gear.hoe) return false;
     if (wonFrom) return !!hunts.rankOf(wonFrom) && !this.home.pieces.has(id);
     // Neighbours who live here show what they could teach.
     if (giftOf && !this.home.folk.neighbor(giftOf)) return false;
     if (id === 'greatchest' && stock.great) return false;
+    // Its armour comes out of the gear chest.
+    if (id === 'armorstand') return this.suit > 0;
+    if (id === 'gearchest') return this.home.player.quests.did('forge');
     if (RARE_PIECES.includes(id))
       return hunts.known.length > 0 || PART_IDS.some((part) => cost[part] && stock.count(part));
-    return id !== 'chest' || !this.camp.chest || !this.home.camps.at(this.home.hero.position);
+    const { camps, hero } = this.home;
+    return !camps.isFull(this.camp, id) || !camps.at(hero.position);
   }
   /**
    * Whether the piece in hand could stand at a point of the grid. Squares lie at odd numbers, and

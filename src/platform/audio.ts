@@ -169,6 +169,11 @@ const CUES = {
     s.tone(1175, 0.12, { gain: 0.18 });
     s.tone(1760, 0.25, { gain: 0.16, delay: 0.06 });
   },
+  coin: (s) => {
+    s.tone(1568, 0.07, { type: 'triangle', gain: 0.2 });
+    s.tone(2093, 0.28, { type: 'triangle', gain: 0.16, delay: 0.06 });
+    s.tone(1760, 0.2, { type: 'triangle', gain: 0.1, delay: 0.13 });
+  },
   level: (s) =>
     [523, 659, 784, 1047].forEach((f, i) =>
       s.tone(f, 0.32, { type: 'triangle', gain: 0.22, delay: i * 0.08 }),

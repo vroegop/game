@@ -1,0 +1,261 @@
+import {
+  ARMOUR_PER_HEART,
+  ARMOUR_SLOTS,
+  GEAR_BAG,
+  GEAR_CHEST,
+  isToolSlot,
+  itemInfo,
+  METALS,
+  SET_POWER,
+  SLOT_IDS,
+  suitOf,
+  TIER,
+  type ItemId,
+  type JewelPerk,
+  type SlotId,
+  type Stats,
+  type Tier,
+  type WareId,
+} from '../data';
+
+/** One thing that the player has. Two of a kind are the same for now, but each could get something of its own here. */
+export interface Copy {
+  readonly id: ItemId;
+}
+export type Worn = Partial<Record<SlotId, Copy>>;
+export interface ItemsState {
+  worn: Worn;
+  /** The gear bag, which goes wherever the hero goes. */
+  bag: Copy[];
+  /** In the gear chests, which all open the same storage. */
+  chest: Copy[];
+  /** A helmet protects as well when it does not show. */
+  hideHelmet: boolean;
+}
+export const newItems = (): ItemsState => ({ worn: {}, bag: [], chest: [], hideHelmet: false });
+
+/** The tools of the player by tier. 0 is none. */
+export type Gear = Readonly<Record<Exclude<WareId, 'rod'>, Tier>>;
+export type GearPlace = 'bag' | 'chest';
+
+/** Reads what is worn, so it never has to be kept up to date. */
+class ToolTiers implements Gear {
+  private readonly items: Items;
+
+  constructor(items: Items) {
+    this.items = items;
+  }
+  get axe(): Tier {
+    return this.items.tierOf('axe');
+  }
+  get pick(): Tier {
+    return this.items.tierOf('pick');
+  }
+  get hoe(): Tier {
+    return this.items.tierOf('hoe');
+  }
+  get sword(): Tier {
+    return this.items.tierOf('sword');
+  }
+}
+
+/** What the player wears and works with, and every other item they have. */
+export class Items {
+  readonly worn: Worn;
+  readonly bag: Copy[];
+  readonly chest: Copy[];
+  hideHelmet: boolean;
+  readonly gear: Gear = new ToolTiers(this);
+  /** Goes up with every change of what is worn, so the hero is dressed again. */
+  version = 0;
+  onChange: () => void = () => undefined;
+
+  constructor(from: ItemsState) {
+    this.worn = copyWorn(from.worn);
+    this.bag = from.bag.map(copyOf);
+    this.chest = from.chest.map(copyOf);
+    this.hideHelmet = from.hideHelmet;
+  }
+  save(): ItemsState {
+    const { worn, bag, chest, hideHelmet } = this;
+    return { worn: copyWorn(worn), bag: bag.map(copyOf), chest: chest.map(copyOf), hideHelmet };
+  }
+
+  // ---------- What it does ----------
+
+  tierOf(slot: SlotId): Tier {
+    const copy = this.worn[slot];
+    return copy ? itemInfo(copy.id).tier : 0;
+  }
+  /** All that is worn adds up. */
+  sum(stat: keyof Stats): number {
+    return this.wornIds.reduce((sum, id) => sum + (itemInfo(id).stats[stat] ?? 0), 0);
+  }
+  /** What the jewelry that is worn does: 0 without it. */
+  bonus(perk: JewelPerk): number {
+    return this.wornIds.reduce((sum, id) => {
+      const own = itemInfo(id).perk;
+      return own?.id === perk ? sum + own.power : sum;
+    }, 0);
+  }
+  get hearts(): number {
+    return heartsOf(this.sum('armour'));
+  }
+  /** The metal of all five pieces of armour, or null when they do not match. */
+  get suit(): Tier | null {
+    const [first, ...rest] = ARMOUR_SLOTS.map((slot) => this.tierOf(slot));
+    return first && rest.every((tier) => tier === first) ? first : null;
+  }
+  /** What to multiply every blow in a fight with. */
+  get power(): number {
+    return 1 + this.sum('power') + (this.suit ? SET_POWER : 0);
+  }
+  get pace(): number {
+    return 1 + this.sum('pace');
+  }
+  private get wornIds(): ItemId[] {
+    return SLOT_IDS.flatMap((slot) => this.worn[slot]?.id ?? []);
+  }
+
+  // ---------- Where it is ----------
+
+  roomIn(place: GearPlace): number {
+    return Math.max(0, (place === 'bag' ? GEAR_BAG : GEAR_CHEST) - this[place].length);
+  }
+  /** How many of a kind there are, worn or not. */
+  count(id: ItemId): number {
+    const { slot } = itemInfo(id);
+    return [this.worn[slot], ...this.bag, ...this.chest].filter((copy) => copy?.id === id).length;
+  }
+  /** Whether something in this slot is of this metal or better, worn or not. */
+  hasFrom(slot: SlotId, tier: Tier): boolean {
+    return [this.worn[slot], ...this.bag, ...this.chest].some((copy) => {
+      const item = copy && itemInfo(copy.id);
+      return item?.slot === slot && item.tier >= tier;
+    });
+  }
+  /** Whether a new one would be put on at once: the slot is empty, or it is of a better metal. */
+  isBetter(id: ItemId): boolean {
+    const { slot, tier } = itemInfo(id);
+    return !this.worn[slot] || tier > this.tierOf(slot);
+  }
+  /** Whether there is a place for one more of this. */
+  hasRoomFor(id: ItemId): boolean {
+    const old = this.worn[itemInfo(id).slot];
+    return !old || isFlint(old) || this.roomIn('bag') > 0;
+  }
+  /** Something new. It is worn when it is better than what the player has on, and one of the two goes in the bag. */
+  receive(copy: Copy): 'worn' | 'bag' {
+    const { slot } = itemInfo(copy.id);
+    const old = this.worn[slot];
+    if (!this.isBetter(copy.id)) {
+      this.bag.push(copy);
+      this.onChange();
+      return 'bag';
+    }
+    this.worn[slot] = copy;
+    // Nobody needs to look after a sharp stone with a handle.
+    if (old && !isFlint(old)) this.bag.push(old);
+    this.changed();
+    return 'worn';
+  }
+  /** Puts on something from the bag. What was there takes its place in the bag. */
+  wear(index: number): boolean {
+    const copy = this.bag[index];
+    if (!copy) return false;
+    const { slot } = itemInfo(copy.id);
+    const old = this.worn[slot];
+    if (old) this.bag[index] = old;
+    else this.bag.splice(index, 1);
+    this.worn[slot] = copy;
+    this.changed();
+    return true;
+  }
+  canTakeOff(slot: SlotId): boolean {
+    return !!this.worn[slot] && !isToolSlot(slot) && this.roomIn('bag') > 0;
+  }
+  takeOff(slot: SlotId): boolean {
+    if (!this.canTakeOff(slot)) return false;
+    this.bag.push(this.worn[slot]!);
+    delete this.worn[slot];
+    this.changed();
+    return true;
+  }
+  showHelmet(shows: boolean): void {
+    this.hideHelmet = !shows;
+    this.changed();
+  }
+  /** Brings one item to the other side. */
+  move(from: GearPlace, index: number): boolean {
+    const to = from === 'bag' ? 'chest' : 'bag';
+    if (!this[from][index] || !this.roomIn(to)) return false;
+    this[to].push(...this[from].splice(index, 1));
+    this.onChange();
+    return true;
+  }
+  /** Everything from the bag that fits. Returns how much that was. */
+  stowAll(): number {
+    const put = this.bag.splice(0, this.roomIn('chest'));
+    this.chest.push(...put);
+    if (put.length) this.onChange();
+    return put.length;
+  }
+  /** Straight into the bag, without putting it on. */
+  keep(copy: Copy): void {
+    this.bag.push(copy);
+    this.onChange();
+  }
+  /** Takes something out of the bag for good, such as what is sold. */
+  give(index: number): Copy | null {
+    const [copy] = this.bag.splice(index, 1);
+    if (copy) this.onChange();
+    return copy ?? null;
+  }
+
+  // ---------- Armour stands ----------
+
+  /** Metals of which all five pieces lie in the chest, the best first. */
+  get suits(): Tier[] {
+    return METALS.filter((tier) => suitOf(tier).every((id) => this.chest.some((c) => c.id === id))).reverse();
+  }
+  /** Takes a whole suit out of the chest, for a stand. */
+  takeSuit(tier: Tier): Copy[] | null {
+    if (!this.suits.includes(tier)) return null;
+    const suit = suitOf(tier).map(
+      (id) =>
+        this.chest.splice(
+          this.chest.findIndex((copy) => copy.id === id),
+          1,
+        )[0]!,
+    );
+    this.onChange();
+    return suit;
+  }
+  /** Back from a stand that was taken apart. It always fits, or the player could lose it. */
+  returnSuit(suit: readonly Copy[]): void {
+    this.chest.push(...suit);
+    this.onChange();
+  }
+
+  private changed(): void {
+    this.version += 1;
+    this.onChange();
+  }
+}
+
+export const heartsOf = (armour: number) => Math.round(armour / ARMOUR_PER_HEART);
+/** The metal of the suit on a stand. */
+export const metalOf = (suit: readonly Copy[]): Tier => (suit[0] ? itemInfo(suit[0].id).tier : 0);
+const isFlint = ({ id }: Copy) => itemInfo(id).tier === TIER.flint;
+const copyOf = (copy: Copy): Copy => ({ ...copy });
+const copyWorn = (worn: Worn): Worn =>
+  Object.fromEntries(Object.entries(worn).flatMap(([slot, copy]) => (copy ? [[slot, copyOf(copy)]] : [])));
+
+/** Everything worn of these tiers. A `suit` is all five pieces of armour. For tests, pictures and the store. */
+export function wearing({ suit, ...tiers }: Partial<Record<SlotId | 'suit', Tier>>): ItemsState {
+  const worn: Worn = {};
+  if (suit) for (const slot of ARMOUR_SLOTS) worn[slot] = { id: `${slot}${suit}` as ItemId };
+  for (const [slot, tier] of Object.entries(tiers))
+    if (tier) worn[slot as SlotId] = { id: `${slot}${tier}` as ItemId };
+  return { ...newItems(), worn };
+}

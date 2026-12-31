@@ -1,52 +1,19 @@
 import {
   FISH_IDS,
+  ITEM_IDS,
   GOOD_IDS,
   PIECE_IDS,
   type FishId,
   type QuestIcon,
   type GoodId,
   type PieceId,
+  type ItemId,
 } from '../core/data';
 
 /** Things without an own place in the data: tools per tier, and signs for quests and boosts. */
 const EXTRA = [
-  'axe1',
-  'axe2',
-  'axe3',
-  'axe4',
-  'axe5',
-  'axe6',
-  'axe7',
-  'axe8',
-  'pick1',
-  'pick2',
-  'pick3',
-  'pick4',
-  'pick5',
-  'pick6',
-  'pick7',
-  'pick8',
-  'hoe2',
-  'hoe3',
-  'hoe4',
-  'hoe5',
-  'hoe6',
-  'hoe7',
-  'hoe8',
   'can',
   'sword1',
-  'sword2',
-  'sword3',
-  'sword4',
-  'sword5',
-  'sword6',
-  'sword7',
-  'sword8',
-  'armor4',
-  'armor5',
-  'armor6',
-  'armor7',
-  'armor8',
   'gate',
   'house',
   'tree',
@@ -59,10 +26,8 @@ const EXTRA = [
   'sabre',
   'shieldLong',
   'gem',
+  'coin',
   'rod',
-  'rod2',
-  'rod3',
-  'rod4',
   'map',
   'lighthouse',
   'mill',
@@ -101,9 +66,18 @@ const EXTRA = [
   'shovel',
 ] as const;
 
-export type PictureId = GoodId | FishId | PieceId | QuestIcon | (typeof EXTRA)[number];
+export type PictureId =
+  Exclude<ItemId, 'rod1'> | GoodId | FishId | PieceId | QuestIcon | (typeof EXTRA)[number];
 /** Drawn from the game's own models by `npm run assets:pictures`. */
-export const PICTURE_IDS = [...new Set<PictureId>([...GOOD_IDS, ...FISH_IDS, ...PIECE_IDS, ...EXTRA])];
+export const PICTURE_IDS = [
+  ...new Set<PictureId>([
+    ...ITEM_IDS.filter((id) => id !== 'rod1'),
+    ...GOOD_IDS,
+    ...FISH_IDS,
+    ...PIECE_IDS,
+    ...EXTRA,
+  ]),
+];
 
 const files = import.meta.glob<string>('./pictures/*.webp', {
   eager: true,

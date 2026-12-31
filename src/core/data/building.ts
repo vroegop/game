@@ -471,6 +471,19 @@ export const PIECES = {
     giftOf: 'torben',
     note: 'Everything has its place, says Torben',
   },
+  gearchest: {
+    name: 'Gear chest',
+    kind: 'thing',
+    cost: { wood: 10, nails: 8 },
+    note: 'For tools, armour and jewelry. All open the same storage',
+  },
+  armorstand: {
+    name: 'Armour stand',
+    kind: 'thing',
+    cost: { wood: 4 },
+    comfort: 2,
+    note: 'Shows a suit from your gear chest. Take it down to wear the suit again',
+  },
   wheelbarrow: {
     name: 'Wheelbarrow',
     kind: 'thing',
@@ -760,6 +773,7 @@ const SLIM: readonly PieceId[] = [
   'parasol',
   'spiritlamp',
   'scarecrow',
+  'armorstand',
 ];
 /** Slim things leave more room to walk past, and nobody walks around a rug or a field. */
 export const pieceRadius = (id: PieceId) =>

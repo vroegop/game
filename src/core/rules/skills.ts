@@ -58,9 +58,10 @@ export const carryWith = (xp: number) => CARRY.first + (levelOf(xp).level - 1) *
 /** Levels gained in all skills together. */
 export const levelsGained = (xp: Xp) => SKILL_IDS.reduce((sum, id) => sum + levelOf(xp[id]).level - 1, 0);
 
-export function maxHearts(combatXp: number, armor: Tier): number {
+/** `armour` is the hearts that it gives. */
+export function maxHearts(combatXp: number, armour = 0): number {
   const grown = HEARTS.base + Math.floor((levelOf(combatXp).level - 1) / HEARTS.everyLevels);
-  return Math.min(HEARTS.most, grown) + HEARTS.armor[armor];
+  return Math.min(HEARTS.most, grown) + armour;
 }
 
 export const strikePower = (combatXp: number, sword: Tier) =>

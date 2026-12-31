@@ -1,8 +1,9 @@
 import {
+  ANVIL,
+  BAR_IDS,
   entries,
   JOBS,
   MILLING,
-  MOST_FURNACES,
   ORE_IDS,
   pieceInfo,
   SECOND_FURNACE,
@@ -15,6 +16,7 @@ import {
   type JobId,
   type OreId,
   type StationId,
+  type UpgradedId,
 } from '../data';
 import type { Vec2 } from '../math';
 import {
@@ -43,14 +45,14 @@ export interface Station extends Vec2 {
   piece: Piece | null;
 }
 export interface WorksState {
-  /** Upgrades of the queue. */
-  levels: Record<StationId, number>;
+  /** Upgrades of the queues, and of the anvil. */
+  levels: Record<UpgradedId, number>;
   /** Furnaces that the player may have for the price of the first one. */
   furnaces: number;
   mill: WorkQueue;
 }
 export const newWorks = (): WorksState => ({
-  levels: { furnace: 0, mill: 0 },
+  levels: { furnace: 0, mill: 0, anvil: 0 },
   furnaces: 1,
   mill: newQueue(),
 });
@@ -76,7 +78,7 @@ const isOre = (job: JobId): job is OreId => (ORE_IDS as readonly JobId[]).includ
  * a place in `list`, and a menu.
  */
 export class Works {
-  readonly levels: Record<StationId, number>;
+  readonly levels: Record<UpgradedId, number>;
   furnaces: number;
   private readonly home: HomeSim;
   private readonly mill: Station;
@@ -248,7 +250,43 @@ export class Works {
     return true;
   }
 
-  // ---------- A second furnace ----------
+  // ---------- A better anvil ----------
+
+  /** The chance that a bar is not used up at an anvil. */
+  get saves(): number {
+    return ANVIL.upgrades[this.levels.anvil - 1]?.saves ?? 0;
+  }
+  /** The next upgrade of the anvils. Null after the last one. */
+  get nextAnvil(): { saves: number; cost: Goods } | null {
+    return ANVIL.upgrades[this.levels.anvil] ?? null;
+  }
+  improveAnvil(): boolean {
+    const { pieces, hero, player, events } = this.home;
+    const anvil = pieces.nearest('anvil', hero.position);
+    const next = this.nextAnvil;
+    if (!anvil || !next || !player.stock.pay(next.cost)) return false;
+    this.levels.anvil += 1;
+    this.tossTo(anvil, next.cost);
+    events.emit('anvilGrown', { piece: anvil, saves: next.saves, isBest: !this.nextAnvil });
+    player.gain('building', XP.station);
+    player.reach('betteranvil');
+    return true;
+  }
+  /** Something was made from these goods. The anvil may give some of the bars back. */
+  saveBars(used: Goods, anvil: Vec2): void {
+    const { home, saves } = this;
+    if (!saves) return;
+    for (const [good, n] of entries(used)) {
+      if (!BARS.includes(good)) continue;
+      let saved = 0;
+      for (let i = 0; i < n; i++) if (home.rng.chance(saves)) saved += 1;
+      if (!saved) continue;
+      for (let i = 0; i < saved; i++) if (!home.player.stock.receive(good)) home.lay(good, anvil, 0.8);
+      home.events.emit('barsSaved', { at: { x: anvil.x, z: anvil.z }, good, n: saved });
+    }
+  }
+
+  // ---------- Another furnace ----------
 
   /** Whether the next furnace is the expensive one. */
   get isNextSecond(): boolean {
@@ -257,11 +295,7 @@ export class Works {
   /** Why the player cannot have another furnace, or an empty string. */
   get lock(): string {
     if (!this.isNextSecond) return '';
-    if (this.furnaces >= MOST_FURNACES) return 'You have enough furnaces';
     return this.isLargest('furnace') ? '' : 'Make your first furnace as large as it can be';
-  }
-  get canHaveMore(): boolean {
-    return !this.isNextSecond || this.furnaces < MOST_FURNACES;
   }
   get furnaceCost(): Goods | null {
     return this.isNextSecond ? SECOND_FURNACE.cost : null;
@@ -279,11 +313,14 @@ export class Works {
     return piece ?? this.home.repairs.edgeOf('mill');
   }
   private tossAll(goods: Goods, station: Station): void {
-    const at = this.edgeOf(station);
+    this.tossTo(this.edgeOf(station), goods);
+  }
+  private tossTo(at: Vec2, goods: Goods): void {
     entries(goods)
       .flatMap(([good, n]) => Array.from({ length: Math.min(n, 5) }, () => good))
       .forEach((good, i) => this.home.toss(good, at, 0.9, 1, i * 0.09));
   }
 }
 
+const BARS: readonly GoodId[] = BAR_IDS;
 const copyOf = (work: WorkQueue): WorkQueue => ({ ...work, queue: [...work.queue], out: [...work.out] });

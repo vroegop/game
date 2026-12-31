@@ -68,6 +68,11 @@ new things that repeat the flag that fits. An `assortment` with `farCells` shows
 - **A tier of metal:** `TIERS`, `SMELT`, `HOLD`, `NAILS` and `FORGE` in `core/data/crafting.ts`, XP for its bar in `skills.ts`, its bar in
   `goods.ts`, a quest with the deed `forge:<metal>`, tints in `palette.ts`, tools in `render/craft/tools.ts`, then the pictures. Its ore is in
   `ROCKS` in `gathering.ts`. A tier opens every ten levels, and its handles take the wood of the same level.
+- **Something to wear or to work with:** `core/data/items.ts`. Armour is a line in `ARMOUR` per slot, jewelry one in `JEWELS`, with a `perk` that
+  is read with `player.perk()` where the work happens. Leave out `forge` for what is found or won, and give it with `items.receive`. A new stat, such
+  as for bows or magic, is one line in `Stats`. How it looks is `render/craft/outfit.ts` on the hero and `craft/gear.ts` on its picture.
+- **Clothes from another character:** `wardrobes` in `tools/assets/manifest.ts`. `wardrobe.ts` there cuts any medium KayKit character into the five parts.
+- **Something for coins:** `COIN_WARES` in `core/data/surprises.ts` and `coinWares` in `core/rules/loot.ts`.
 - **A wood:** `TIMBER` and `TREE_KINDS` in `core/data/gathering.ts`, a good with the same id, a style for houses, a tree for `Seeds`, the
   tree itself in `render/craft/trees.ts` or a KayKit tree in other colors, then the pictures. Trees in the layout may only change their kind.
 - **Something that burns:** `FUEL` in `core/data/campfire.ts`, with how much plain wood it counts for. The menu at the fire shows it by itself.
@@ -138,6 +143,7 @@ new things that repeat the flag that fits. An `assortment` with `farCells` shows
 - **Something with a queue** (a furnace, the mill, later perhaps a kitchen or a loom): its jobs and `STATIONS` entry in
   `core/data/works.ts`, where it stands in `Works.list`, and its `id` in `menus` in `StationMenu.tsx`. Waiting, gems, taking
   back, upgrades, saving and time away come with it.
+- **An upgrade of the anvil:** `ANVIL` in `core/data/works.ts`, and its look per level in `betterAnvil` in `render/craft/rare.ts`.
 - **A sign on the map:** in `MapSheet.tsx`, with `style={at(place)}`, or `towards(place)` when it may lie beyond the map. The class
   `map__at--edge` keeps it on the edge while the map is dragged, for the few that show the way.
 - **A sheet:** `screens/sheets/SheetLayer.tsx`. The Android back button closes it without extra work.
@@ -302,11 +308,13 @@ overshoots a little and settles fast.
 | Furnaces and chests open a small menu, not a sheet       | Randy wants no menu in the way of walking. It opens when the hero stands still, closes with the first step, and time of day waits meanwhile.                                        |
 | Every tap on a metal is one bar in the queue             | Randy wants to mix metals in one go. Nothing goes in by itself, also with one metal, so the furnace works the same from the first bar on.                                           |
 | A tap on the queue takes the last bar back               | A wrong tap next to a moving thumb is easily made, so it costs nothing, not even for a bar that melts already.                                                                      |
-| A second furnace is late and expensive                   | Randy's rule. It halves every wait, and then gems are worth little. First every upgrade of the first, then steel and ice crystal. Two is the most.                                  |
+| One furnace and one anvil for each campfire              | Randy's rule, as with chests. More of them takes another camp, so upgrades matter. `ONE_FOR_EACH` in `camps.ts` has the list.                                                       |
+| A better anvil saves a bar now and then                  | Randy's rule. A fifth of the bars at most, so what is sold can never bring in more than its bars are worth. `works.saveBars` rolls for every bar.                                   |
+| Another furnace is late and expensive                    | Randy's rule. It shortens every wait, and then gems are worth little. First every upgrade of the first, then steel and ice crystal.                                                 |
 | A copper bar takes a minute, and every metal two more    | Randy's times. Meanwhile the quest line leads to the anvil and to what lies around, and every card shows how long its bar takes.                                                    |
 | A longer queue comes before a second one                 | Randy's rule. A long queue is more to come back to, and does not make waiting shorter.                                                                                              |
-| Upgrades count for every furnace                         | Nobody pays twice for the same thing, and moving or taking down a furnace loses nothing.                                                                                            |
-| Paying for a second furnace opens a place for good       | Old saves with two or more keep them, and may build them again for the first price.                                                                                                 |
+| Upgrades count for every furnace and anvil               | Nobody pays twice for the same thing, a new camp starts with good tools, and moving or taking one down loses nothing.                                                               |
+| Paying for another furnace opens a place for good        | Older homes with two or more keep them where they are, and may build them again for the first price.                                                                                |
 | The mill works through a queue too                       | Grinding was instant. Wheat now goes in with a tap and flour comes to the chest, with the same rules as bars.                                                                       |
 | Levels and meals speed work up by half at most           | At level 26 the hero worked twice as fast, before meals, and it looked wrong. Levels give a quarter and meals a fifth. What comes after that is more wood and ore.                  |
 | Automatic work can be switched off                       | Randy wants to stand still without hitting a tree. It is on by default. A tap or the button then works on one tree or rock, and nothing more, so the hero never starts alone.       |
@@ -353,6 +361,17 @@ overshoots a little and settles fast.
 | Crops are part of the assortment of pieces               | They share its painted material, so a field of six crops costs no draw call.                                                                                                        |
 | Models made in code are smooth with worn edges           | Randy saw at once which flowers and mushrooms were not KayKit. Flat triangles stay only on cut stone, crystal and shingles, as KayKit does.                                         |
 | Every fish has its own shape                             | One shape in 26 colors made the fish book a color chart. Length, fins, tail and marks follow the real fish, or its story.                                                           |
+| Tools, armour and jewelry are items with copies          | Randy's rule: several of one kind, which can be kept and sold. A copy is only `{ id }` for now, so magic or a trim can be one more field later.                                     |
+| Five pieces of armour instead of one                     | Randy's rule. Head, chest and legs protect, hands hit harder and feet walk faster. A full suit of one metal hits 10% harder, so mixing is a choice.                                 |
+| Armour that was one thing became five pieces             | Nobody loses what they had: the save gets the whole suit of that metal, worn.                                                                                                       |
+| Jewelry helps outside fights only                        | Randy's rule. It gives gold a use, and one ring and one necklace make it a choice for the day.                                                                                      |
+| The hero is dressed in parts of KayKit characters        | `wardrobe-hero.glb` has them with colors in their corners, so any mix is one mesh with the shared material and one draw call.                                                       |
+| Better gear is put on at once, the rest goes in a bag    | The bag has 20 places and weighs nothing. Forging stops before it is paid when there is no room.                                                                                    |
+| A suit in the gear chest can go on an armour stand       | Randy's rule: the stand has to be taken down to wear it again. The last gear chest stays while suits belong in it.                                                                  |
+| Coins come from selling gear, and buy small things       | Randy's rule. They are apart from gold bars in name and picture. Juno pays 75% of the material and sells no metal, so forging is no way to get rich.                                |
+| What was sold can be taken back for a while              | A tap sells at once, and a wrong one costs nothing.                                                                                                                                 |
+| The anvil shows one metal at a time                      | Seven metals of ten things would be a list without end. It opens where something new can be made.                                                                                   |
+| The hero on the gear page is drawn by the world          | `WardrobeView` uses the same canvas just before the picture of the world, and copies it. A second canvas costs too much memory on phones.                                           |
 | Lambert instead of PBR materials                         | KayKit surfaces are matte, so it looks the same and costs less.                                                                                                                     |
 | Resolution adapts to frame time                          | Holds the frame rate on slow phones without a device list.                                                                                                                          |
 | Feedback goes through the share menu of the phone        | There is no server, and no address in a public repository. Testers read everything that goes along, and Google's form can keep saying that nothing is collected.                    |

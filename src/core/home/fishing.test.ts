@@ -31,6 +31,7 @@ import {
 import { levelOf } from '../rules/skills';
 import { HOME_RIVER } from './island';
 import { LANDMARK_SPOTS } from './layout';
+import { wearing } from '../rules/items';
 
 const DT = 1 / 60;
 const RIVER: Waters = {
@@ -49,7 +50,7 @@ const chance = (waters: Waters, id: FishId) => chancesOf(waters).find((f) => f.i
 
 function start(change: (state: GameState) => void = () => undefined, seed = 1) {
   const state = newGame();
-  Object.assign(state.player.gear, { axe: 1, pick: 1 });
+  Object.assign(state.player.items.worn, wearing({ axe: 1, pick: 1 }).worn);
   state.player.quests.done = QUEST_IDS.slice(0, QUEST_IDS.indexOf('sleep') + 1);
   state.player.stock.hasChest = true;
   change(state);
@@ -76,7 +77,7 @@ function start(change: (state: GameState) => void = () => undefined, seed = 1) {
   return { game, home, player, events, run, toWater, fish, strings };
 }
 const withRod = (s: GameState) => {
-  s.player.rod = 1;
+  Object.assign(s.player.items.worn, wearing({ rod: 1 }).worn);
   s.player.quests.done.push('string');
 };
 
@@ -401,7 +402,7 @@ describe('a big fish', () => {
   const hook = (rod: 1 | 3 = 1) => {
     const world = start((s) => {
       withRod(s);
-      s.player.rod = rod;
+      Object.assign(s.player.items.worn, wearing({ rod: rod }).worn);
     });
     const { home, run, toWater } = world;
     toWater();

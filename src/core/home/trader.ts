@@ -1,6 +1,7 @@
-import { entries, GOODS, TRADER, type Loot } from '../data';
+import { entries, GOODS, itemInfo, TRADER, type Loot } from '../data';
 import { distance, type Vec2 } from '../math';
-import { traderDeals, traderOrder, type Deal, type Order } from '../rules/loot';
+import type { Copy } from '../rules/items';
+import { coinWares, traderDeals, traderOrder, type Deal, type Order, type Ware } from '../rules/loot';
 import type { Circle } from '../rules/path';
 import { Body } from '../sim/body';
 import type { Offer } from './home';
@@ -21,6 +22,8 @@ const TALKS = 3.4;
 
 export interface TraderState {
   deals: Deal[];
+  /** For coins. Null in a save from before there were any. */
+  wares: Ware[] | null;
   /** Null when it is done, or when there was none. */
   order: Order | null;
   /** On a new real day there is something for nothing. It waits until the player comes for it. */
@@ -32,6 +35,8 @@ export class Trader {
   readonly body = new Body(STAND, STALL.turn);
   /** The player was there since there is something new. */
   met = false;
+  /** What the player sold on this visit, the last one first. Until they walk away it can come back for the same price. */
+  sold: Copy[] = [];
   private stay: TraderState | null;
   private readonly surprises: Surprises;
 
@@ -71,7 +76,8 @@ export class Trader {
     const forSale = deals.some(({ get }) => get.map);
     const old = this.stay?.gift ?? null;
     const gift: Loot | null = !lucky ? old : taste.hasMap || forSale ? { seeds: 3 } : { map: true };
-    this.stay = { deals, order: traderOrder(taste, rng, village.pays), gift };
+    const wares = coinWares(taste, rng, deals);
+    this.stay = { deals, wares, order: traderOrder(taste, rng, village.pays), gift };
     this.met = false;
     player.reach('trader');
   }
@@ -87,7 +93,12 @@ export class Trader {
         this.met = true;
         body.perform('wave');
       }
-    } else body.heading = STALL.turn;
+    } else {
+      body.heading = STALL.turn;
+      if (this.sold.length) this.sold = [];
+    }
+    const { stay } = this;
+    if (stay && !stay.wares) stay.wares = coinWares(surprises.taste, surprises.rng, stay.deals);
     body.step(dt);
   }
 
@@ -103,7 +114,7 @@ export class Trader {
   }
 
   /** Why a swap cannot be made now, or an empty string. Goods that are short show in the price. */
-  problemWith({ get, left }: Deal): string {
+  problemWith({ get, left }: Pick<Deal, 'get' | 'left'>): string {
     if (!left) return 'Sold';
     if (get.map && this.surprises.treasure.at) return 'Dig up your treasure first';
     const full = this.surprises.home.player.stock.tooMuch(get.goods ?? {});
@@ -115,6 +126,39 @@ export class Trader {
     if (!deal || this.problemWith(deal) || !home.player.stock.pay(deal.give)) return false;
     deal.left -= 1;
     this.done(deal.get);
+    return true;
+  }
+  buy(index: number): boolean {
+    const ware = this.stay?.wares?.[index];
+    const { home } = this.surprises;
+    if (!ware || this.problemWith(ware) || !home.player.stock.payCoins(ware.coins)) return false;
+    ware.left -= 1;
+    home.events.emit('coinsSpent', { n: ware.coins });
+    this.done(ware.get);
+    return true;
+  }
+  /** Sells something from the gear bag. */
+  sell(index: number): boolean {
+    const { player, events } = this.surprises.home;
+    const copy = player.items.give(index);
+    if (!copy) return false;
+    const { worth: coins } = itemInfo(copy.id);
+    this.sold.unshift(copy);
+    player.stock.addCoins(coins);
+    events.emit('itemSold', { item: copy.id, coins });
+    player.reach('sell');
+    return true;
+  }
+  /** Something that was sold by mistake comes back. */
+  buyBack(index: number): boolean {
+    const copy = this.sold[index];
+    const { player, events } = this.surprises.home;
+    if (!copy || !player.items.roomIn('bag')) return false;
+    const { worth: coins } = itemInfo(copy.id);
+    if (!player.stock.payCoins(coins)) return false;
+    this.sold.splice(index, 1);
+    player.items.keep(copy);
+    events.emit('coinsSpent', { n: coins });
     return true;
   }
   fillOrder(): boolean {
@@ -144,8 +188,9 @@ export class Trader {
   }
 }
 
-const structuredCopy = ({ deals, order, gift }: TraderState): TraderState => ({
+const structuredCopy = ({ deals, wares, order, gift }: TraderState): TraderState => ({
   deals: deals.map(({ give, get, left }) => ({ give: { ...give }, get: copyLoot(get), left })),
+  wares: wares && wares.map((ware) => ({ ...ware, get: copyLoot(ware.get) })),
   order: order && { ...order, give: { ...order.give } },
   gift: gift && copyLoot(gift),
 });

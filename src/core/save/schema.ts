@@ -1,7 +1,6 @@
 import * as z from 'zod/mini';
 import {
   BEST_RANK,
-  BEST_TIER,
   CAPTAIN_IDS,
   CROP_IDS,
   DUTY_IDS,
@@ -20,7 +19,11 @@ import {
   REGION_IDS,
   WAYSTONE_IDS,
   SKILL_IDS,
-  STATION_IDS,
+  ITEM_IDS,
+  SLOT_IDS,
+  type ItemId,
+  type SlotId,
+  UPGRADED_IDS,
   TREE_KINDS,
   type CaptainId,
   type CropId,
@@ -38,7 +41,6 @@ import {
   type RegionId,
   type WaystoneId,
   type Rank,
-  type Tier,
 } from '../data';
 import { newGame, type GameState } from '../game';
 import { CRATES } from '../home/surprises';
@@ -49,12 +51,11 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 43;
+export const SAVE_VERSION = 45;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
 const place = z.number().check(z.gte(-1100), z.lte(1100));
-const tier = z.int().check(z.gte(0), z.lte(BEST_TIER)) as unknown as z.ZodMiniType<Tier>;
 const good = z.enum(GOOD_IDS as [GoodId, ...GoodId[]]);
 const goods = z.partialRecord(good, count) as z.ZodMiniType<Goods>;
 const helper = z.enum(HELPER_IDS as [HelperId, ...HelperId[]]);
@@ -66,6 +67,8 @@ const treeKind = z.enum(TREE_KINDS);
 
 const captain = z.enum(CAPTAIN_IDS as [CaptainId, ...CaptainId[]]);
 const rank = z.int().check(z.gte(1), z.lte(BEST_RANK)) as unknown as z.ZodMiniType<Rank>;
+
+const item = z.object({ id: z.enum(ITEM_IDS as [ItemId, ...ItemId[]]) });
 
 const settings = z.object({
   music: z.boolean(),
@@ -86,9 +89,14 @@ const player = z.object({
     upgrades: goods,
     seeds: count,
     gems: count,
+    coins: count,
   }),
-  gear: z.object({ axe: tier, pick: tier, hoe: tier, sword: tier, armor: tier }),
-  rod: tier,
+  items: z.object({
+    worn: z.partialRecord(z.enum(SLOT_IDS as [SlotId, ...SlotId[]]), item),
+    bag: z.array(item),
+    chest: z.array(item),
+    hideHelmet: z.boolean(),
+  }),
   fish: z.partialRecord(z.enum(FISH_IDS as [FishId, ...FishId[]]), z.object({ n: count, best: count })),
   crops: z.partialRecord(crop, z.object({ n: count, perfect: count })),
   xp: z.record(z.enum(SKILL_IDS), amount),
@@ -171,6 +179,7 @@ const home = z.object({
     trader: z.nullable(
       z.object({
         deals: z.array(z.object({ give: goods, get: loot, left: count })),
+        wares: z.nullable(z.array(z.object({ get: loot, coins: count, left: count }))),
         order: z.nullable(z.object({ give: goods, gems: count, index: count })),
         gift: z.nullable(loot),
       }),
@@ -199,6 +208,7 @@ const home = z.object({
       ),
       pot: z.optional(z.object({ fish: count, left: amount })),
       furnace: z.optional(workQueue),
+      suit: z.optional(z.array(item)),
     }),
   ),
   plan: z.nullable(z.object({ x: place, z: place, turn: count })),
@@ -206,7 +216,7 @@ const home = z.object({
   helpers: z.array(z.object({ id: helper, duties: z.array(duty), ready: z.partialRecord(duty, amount) })),
   promised: z.array(helper),
   brought: goods,
-  works: z.object({ levels: z.record(z.enum(STATION_IDS), count), furnaces: count, mill: workQueue }),
+  works: z.object({ levels: z.record(z.enum(UPGRADED_IDS), count), furnaces: count, mill: workQueue }),
   fields: z.object({ crop, can: count, forSeeds: z.boolean() }),
   wild: z.object({ plants: z.array(z.object({ crop, x: place, z: place })), first: z.array(crop) }),
   fish: z.array(count),
@@ -472,14 +482,23 @@ export const migrations: Migrations = {
       if (furnace?.queue.length) furnace.overdue = true;
     return save;
   }),
-  // Until version 43 a mining site had a few veins of ten loads. Now it has one large one of thirty.
+  // Until version 43 there was only one kind of anvil.
   42: forGames((save) => {
-    largeVeins(save as unknown as SaveV42);
+    (save as unknown as SaveV42).home.works.levels.anvil = 0;
+    return save;
+  }),
+  43: forGames((save) => {
+    toolsToItems(save as unknown as SaveV43);
+    return save;
+  }),
+  // Until version 45 a mining site had a few veins of ten loads. Now it has one large one of thirty.
+  44: forGames((save) => {
+    largeVeins(save as unknown as SaveV44);
     return save;
   }),
 };
 
-interface SaveV42 {
+interface SaveV44 {
   home: Mined & { outer: Record<string, Mined> };
 }
 interface Mined {
@@ -487,7 +506,7 @@ interface Mined {
   veins: Record<string, number>;
 }
 /** Rocks have other numbers now, so what was mined means nothing. Only the stars and the islets are as they were. */
-function largeVeins({ home }: SaveV42): void {
+function largeVeins({ home }: SaveV44): void {
   const stars = 18;
   home.mined = home.mined.filter((i) => i < stars);
   home.veins = Object.fromEntries(Object.entries(home.veins).filter(([i]) => Number(i) < stars));
@@ -496,7 +515,36 @@ function largeVeins({ home }: SaveV42): void {
     if (land) Object.assign(land, { mined: [], veins: {} });
   }
 }
-
+interface SaveV42 {
+  home: { works: { levels: Record<string, number> } };
+}
+interface SaveV43 {
+  player: {
+    stock: { coins?: number };
+    gear?: Record<string, number>;
+    rod?: number;
+    items?: object;
+    quests: { counts: Record<string, number> };
+  };
+  home: { surprises: { trader: { wares?: null } | null } };
+}
+/** Until version 44 the player had one tier of every tool, and armour was one thing. It became five pieces. */
+function toolsToItems({ player, home }: SaveV43): void {
+  const { stock, gear = {}, rod = 0, quests } = player;
+  const { armor = 0, ...tools } = gear;
+  const worn: Record<string, { id: string }> = {};
+  for (const [slot, tier] of Object.entries({ ...tools, rod }))
+    if (tier) worn[slot] = { id: `${slot}${tier}` };
+  if (armor) {
+    for (const slot of ['helmet', 'plate', 'gloves', 'legs', 'boots']) worn[slot] = { id: `${slot}${armor}` };
+    quests.counts.armor = 5;
+  }
+  player.items = { worn, bag: [], chest: [], hideHelmet: false };
+  delete player.gear;
+  delete player.rod;
+  stock.coins = 0;
+  if (home.surprises.trader) home.surprises.trader.wares = null;
+}
 interface SaveV41 {
   home: { pieces: { furnace?: { queue: string[]; overdue?: boolean } }[] };
 }

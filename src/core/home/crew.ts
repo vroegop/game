@@ -81,7 +81,7 @@ export class Crew {
     return 1 - left / time;
   }
   private get pace(): number {
-    return this.home.player.energy.perk('helpers');
+    return this.home.player.perk('helpers');
   }
 
   // ---------- Building ----------

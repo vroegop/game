@@ -36,6 +36,8 @@ export interface StockState {
   upgrades: Goods;
   seeds: number;
   gems: number;
+  /** Gold coins, for things that were sold. They have nothing to do with gold bars. */
+  coins: number;
 }
 
 /** What it takes to make room for more of one kind of goods. */
@@ -51,7 +53,7 @@ export interface Upgrade {
  * What the player owns. The backpack has room for so many pieces, whatever they are. The chests of one island
  * open the same storage, with a limit for every kind of goods, and a boat carries things between islands.
  * The player can use what is in the backpack, in the chests of the island they are on, and on a boat close by.
- * Seeds and gems have no limit, and small things such as the parts of captains weigh nothing.
+ * Seeds, gems and coins have no limit, and small things such as the parts of captains weigh nothing.
  */
 export class Stock {
   readonly pack: Goods;
@@ -59,6 +61,7 @@ export class Stock {
   readonly upgrades: Goods;
   seeds: number;
   gems: number;
+  coins: number;
   /** The island that the player is on, or null at sea and on islets. */
   land: LandId | null = 'home';
   /** Whether the player is on board, or on the shore where the boat lies. */
@@ -86,10 +89,11 @@ export class Stock {
     if (from.hasChest) this.chestsOn.add('home');
     this.seeds = from.seeds ?? 0;
     this.gems = from.gems ?? 0;
+    this.coins = from.coins ?? 0;
   }
 
   save(): StockState {
-    const { pack, hold, upgrades, seeds, gems } = this;
+    const { pack, hold, upgrades, seeds, gems, coins } = this;
     const { home, ...isles } = this.chests;
     return {
       pack: { ...pack },
@@ -100,6 +104,7 @@ export class Stock {
       hasChest: this.chestsOn.has('home'),
       seeds,
       gems,
+      coins,
     };
   }
 
@@ -285,6 +290,16 @@ export class Stock {
   }
   addGems(n: number): void {
     this.gems += n;
+    this.onChange();
+  }
+  payCoins(n: number): boolean {
+    if (this.coins < n) return false;
+    this.coins -= n;
+    this.onChange();
+    return true;
+  }
+  addCoins(n: number): void {
+    this.coins += n;
     this.onChange();
   }
   refund(cost: Goods): void {

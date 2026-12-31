@@ -12,7 +12,7 @@ import { HELPER, pieceInfo, type PieceId } from '../../core/data';
 import { angleDelta } from '../../core/math';
 import { buildingGrid, disc, FOOTING_INK, FOOTING_SIZE, reachField } from '../craft/marks';
 import { patchBeside, type Patch } from '../craft/field';
-import { lookOf, pieceLook } from '../craft/pieces';
+import { lookOf, pieceLook, standLook } from '../craft/pieces';
 import { frame, smooth } from '../engine/frame';
 import { build, isSolidMesh } from '../engine/geometry';
 import { copyMaterial } from '../engine/models';
@@ -196,7 +196,8 @@ export class GhostView implements View {
     this.fits = fits;
     const { wonFrom } = pieceInfo(id);
     const rank = wonFrom ? this.stage.game.player.hunts.rankOf(wonFrom) : 0;
-    const { parts, size } = pieceLook(this.stage.models, lookOf(id, rank));
+    const look = id === 'armorstand' ? standLook(this.stage.game.home.builder.suit) : lookOf(id, rank);
+    const { parts, size } = pieceLook(this.stage.models, look);
     const model = build(parts);
     model.scale.setScalar(size);
     model.traverse((node) => {

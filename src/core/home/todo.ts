@@ -1,4 +1,5 @@
 import {
+  ARMOUR_SLOTS,
   CAPTAIN_IDS,
   captainInfo,
   BEST_RANK,
@@ -10,6 +11,9 @@ import {
   GREAT_FIRE,
   HOLD,
   ISLE_IDS,
+  itemInfo,
+  METALS,
+  suitOf,
   ISLET_IDS,
   LANDMARK_IDS,
   LANDMARKS,
@@ -135,10 +139,12 @@ export function todoOf(home: HomeSim, id: QuestId): Todo[] {
     case 'secondfurnace':
       return [
         counted('Make your furnace larger', works.levels.furnace, stationInfo('furnace').upgrades.length),
-        line('Build another one beside it', false),
+        line('Build one at another campfire', false),
       ];
     case 'forge':
       return [line('Build an anvil', pieces.has('anvil')), line('Forge something from copper', false)];
+    case 'betteranvil':
+      return [line('Build an anvil', pieces.has('anvil')), line('Make it better', false)];
     case 'oak':
       return [
         level('woodcutting', TIMBER.oak.needs!.level),
@@ -241,6 +247,27 @@ export function todoOf(home: HomeSim, id: QuestId): Todo[] {
         line('Bake it at your fire', false),
       ];
     }
+    case 'armor':
+      return suitOf(TIER.iron)
+        .map(itemInfo)
+        .map(({ name, slot }) => line(name, player.items.hasFrom(slot, TIER.iron)));
+    case 'jewel':
+      return smithed('gold', itemInfo('minerring').forge!.needs[0]!.level);
+    case 'stand': {
+      const { chest, suit, suits } = player.items;
+      const inChest = Math.max(
+        ...METALS.map((tier) => suitOf(tier).filter((item) => chest.some((copy) => copy.id === item)).length),
+      );
+      return [
+        line('Forge five pieces of one metal', !!suit || suits.length > 0),
+        line(
+          'Build a gear chest',
+          pieces.list.some((piece) => piece.id === 'gearchest'),
+        ),
+        counted('Put the suit in the chest', inChest, ARMOUR_SLOTS.length),
+        line('Choose its stand at the chest', false),
+      ];
+    }
     default:
       return [];
   }
@@ -250,12 +277,14 @@ export function todoOf(home: HomeSim, id: QuestId): Todo[] {
   }
   /** What a metal takes from the ore to the hand. */
   function forged(ore: OreId, ware: 'pick', tier: Tier): Todo[] {
+    return [...smithed(ore, wareInfo(ware).tiers[tier]!.level ?? 1), level('carrying', HOLD[tier])];
+  }
+  function smithed(ore: OreId, smithing: number): Todo[] {
     const { gives, level: melting } = SMELT[ore];
     return [
       level('smelting', melting),
       line(`Smelt a ${GOODS[gives].name.toLowerCase()}`, stock.count(gives) > 0),
-      level('smithing', wareInfo(ware).tiers[tier]!.level ?? 1),
-      level('carrying', HOLD[tier]),
+      level('smithing', smithing),
     ];
   }
 

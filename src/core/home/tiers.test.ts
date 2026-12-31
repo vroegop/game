@@ -36,6 +36,7 @@ import { levelOf, xpAfter } from '../rules/skills';
 import { CAMP } from './island';
 import { homeLayout, isleLayout, regionAt } from './layout';
 import type { Target } from './plants';
+import { wearing } from '../rules/items';
 
 const DT = 1 / 60;
 const xpFor = (level: number) =>
@@ -84,7 +85,7 @@ const smithy = (
   start((s) => {
     if (isLit) s.home.greatFire = { x: 30, z: 30, step: GREAT_FIRE.steps.length, left: {}, blows: 0 };
     if (pinned) Object.assign(s.player.quests, { done: QUEST_IDS.filter((id) => id !== pinned), pinned });
-    Object.assign(s.player.gear, { axe: tier, pick: tier });
+    Object.assign(s.player.items.worn, wearing({ axe: tier, pick: tier }).worn);
     skilled(s, levels);
     s.player.stock.chest = stock;
     s.home.pieces = [
@@ -161,10 +162,10 @@ describe('woods', () => {
     '%s takes its level and then its axe',
     (id) => {
       const { tier, needs } = TIMBER[id];
-      const beside = (level: number, axe: number) => {
+      const beside = (level: number, axe: Tier) => {
         const world = start((s) => {
           skilled(s, { woodcutting: level });
-          Object.assign(s.player.gear, { axe, pick: TIER.flint });
+          Object.assign(s.player.items.worn, wearing({ axe, pick: TIER.flint }).worn);
         });
         const hints = world.seen('hint');
         const tree = world.besides((p) => p.type === 'tree' && timberOf(p.kind).gives === id);
@@ -175,7 +176,7 @@ describe('woods', () => {
       const novice = beside(needs!.level - 1, TIER.starmetal);
       expect(novice.felled).toBe(false);
       expect(novice.hints).toEqual([{ id: 'needs-level', needs, good: id }]);
-      const poor = beside(needs!.level, tier - 1);
+      const poor = beside(needs!.level, (tier - 1) as Tier);
       expect(poor.felled).toBe(false);
       expect(poor.hints).toEqual([{ id: 'needs-better-axe', tier }]);
       const able = beside(needs!.level, tier);
@@ -290,7 +291,7 @@ describe('metals', () => {
 
   it('are forged with skill, and held with strength', () => {
     const stock = { bronzebar: 9, oak: 9 };
-    const locks = (levels: Levels) => smithy(TIER.copper, stock, levels).home.nextTier('pick')!;
+    const locks = (levels: Levels) => smithy(TIER.copper, stock, levels).home.nextFor('pick')!;
     expect(locks({}).locks.map(({ skill }) => skill)).toEqual(['smithing', 'carrying']);
     expect(locks({ smithing: 10 })).toMatchObject({
       locks: [{ skill: 'carrying', level: 5 }],
@@ -303,7 +304,7 @@ describe('metals', () => {
     expect(locks({ carrying: 5, smithing: 10 })).toMatchObject({ locks: [], isOpen: true });
     const { home } = smithy(TIER.copper, stock, { smithing: 10 });
     home.hero.place({ x: -3, z: 2.6 });
-    expect(home.forge('pick')).toBe(false);
+    expect(home.forge('pick3')).toBe(false);
   });
 
   it('can be made into nails, bar after bar, until the player walks on', () => {
@@ -341,7 +342,7 @@ describe('metals', () => {
   it('stay open for who used them before levels asked for anything', () => {
     const veteran = start((s) => {
       s.player.quests.counts = { iron: 3 };
-      Object.assign(s.player.gear, { axe: TIER.bronze, pick: TIER.bronze });
+      Object.assign(s.player.items.worn, wearing({ axe: TIER.bronze, pick: TIER.bronze }).worn);
     });
     expect(veteran.home.masters(veteran.besides((p) => p.type === 'rock' && p.kind === 'iron'))).toBe(true);
     expect(veteran.home.masters(veteran.besides((p) => p.type === 'rock' && p.kind === 'gold'))).toBe(false);

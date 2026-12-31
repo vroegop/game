@@ -28,6 +28,7 @@ import { newSoil, type Soil } from '../rules/fields';
 import { snap } from '../rules/grid';
 import { levelOf } from '../rules/skills';
 import { helperRate } from '../rules/helpers';
+import { wearing } from '../rules/items';
 
 const DT = 1 / 60;
 const AWAY = { x: -14, z: 1 };
@@ -44,7 +45,7 @@ const HOUSE: readonly [PieceId, number, number, number][] = [
 /** Three beds in a row beside the first fire, and a copper hoe. */
 function start(change: (state: GameState) => void = () => undefined, soils: Partial<Soil>[] = [{}, {}, {}]) {
   const state = newGame();
-  Object.assign(state.player.gear, { axe: 2, pick: 2, hoe: 2 });
+  Object.assign(state.player.items.worn, wearing({ axe: 2, pick: 2, hoe: 2 }).worn);
   state.player.stock.hasChest = true;
   state.player.quests.done = QUEST_IDS.slice(0, QUEST_IDS.indexOf('sleep') + 1);
   state.player.quests.pinned = 'carrots';
@@ -96,14 +97,16 @@ describe('working the land', () => {
   });
 
   it('does nothing without a hoe', () => {
-    const { run, soilOf, home } = start((s) => void (s.player.gear.hoe = 0));
+    const { run, soilOf, home } = start((s) => void delete s.player.items.worn.hoe);
     run(8);
     expect(soilOf(0).tilled).toBe(false);
     expect(home.offer?.id).not.toBe('field');
   });
 
   it('stops when the player walks on, and a good hoe does more at a time', () => {
-    const { home, run, soilOf } = start((s) => void (s.player.gear.hoe = 4));
+    const { home, run, soilOf } = start(
+      (s) => void Object.assign(s.player.items.worn, wearing({ hoe: 4 }).worn),
+    );
     run(5, () => soilOf(0).tilled);
     expect([0, 1, 2].filter((i) => soilOf(i).tilled).length).toBeGreaterThan(1);
     home.hero.place(AWAY);
@@ -328,9 +331,9 @@ describe('field beds', () => {
     expect(home.fields.mostBeds).toBe(6);
     expect(home.problemWith('field', at)).toBe('');
     expect(home.problemWith('field', snap('thing', -1, -1, 0))).toMatch(/roof/);
-    player.gear.hoe = 0;
+    delete player.items.worn.hoe;
     expect(home.lockOn('field')).toMatch(/hoe/);
-    player.gear.hoe = 2;
+    player.items.receive({ id: 'hoe2' });
     for (let i = 0; i < 3; i++)
       home.pieces.add({ id: 'field', ...snap('thing', 2 * i - 3, 1, 0), soil: newSoil() });
     expect(home.problemWith('field', at)).toMatch(/limit/);
@@ -385,7 +388,7 @@ describe('the mill', () => {
     home.works.rush();
     expect([player.stock.count('flour'), player.stock.gems]).toEqual([1, 3]);
     expect(home.works.enlarge()).toBe(true);
-    expect(game.save().home.works.levels).toEqual({ furnace: 0, mill: 1 });
+    expect(game.save().home.works.levels).toEqual({ furnace: 0, mill: 1, anvil: 0 });
   });
   it('leaves people without wheat alone', () => {
     const { home, run } = beside((s) => (s.player.stock.chest = {}));
@@ -430,7 +433,7 @@ describe('the data', () => {
 describe('the way to a harvest', () => {
   it('leads from the hoe to the soup', () => {
     const { home, player } = start((s) => {
-      s.player.gear.hoe = 0;
+      delete s.player.items.worn.hoe;
       s.home.pieces = [];
       s.player.stock.chest = {};
       s.player.quests.pinned = 'hoe';

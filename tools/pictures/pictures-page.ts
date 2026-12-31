@@ -14,6 +14,9 @@ import { PICTURE_IDS, type PictureId } from '../../src/assets/pictures';
 import {
   FISH_IDS,
   GOOD_IDS,
+  isToolSlot,
+  ITEM_IDS,
+  itemInfo,
   PIECE_IDS,
   pieceInfo,
   STYLED,
@@ -37,7 +40,7 @@ import { GreatFlame } from '../../src/render/craft/nature';
 import { LOOKS_OF } from '../../src/render/home/helpersView';
 import { crossMark, trunk } from '../../src/render/craft/shore';
 import { ship } from '../../src/render/craft/ships';
-import { outfit } from '../../src/render/craft/outfit';
+import { itemModel } from '../../src/render/craft/gear';
 import { roof } from '../../src/render/craft/roof';
 import { timber } from '../../src/render/craft/timber';
 import { treeParts } from '../../src/render/craft/trees';
@@ -174,21 +177,11 @@ function subject(models: Models, id: PictureId): readonly [Object3D, Direction] 
     const made = tool(models, handTool[1] as 'axe' | 'pick' | 'hoe' | 'sword', Number(handTool[2]) as Tier);
     return [tilted(made), [0.2, 0.25, 1.5]];
   }
+  const worn = ITEM_IDS.find((item) => item === id && !isToolSlot(itemInfo(item).slot));
+  if (worn) return [itemModel(models, worn), [0.45, 0.16, 1.5]];
   const rod = /^rod([2-4])$/.exec(id);
   if (rod) return [tilted(tool(models, 'rod', Number(rod[1]) as Tier)), [1.5, 0.3, 0.2]];
   switch (id) {
-    case 'armor4':
-    case 'armor5':
-    case 'armor6':
-    case 'armor7':
-    case 'armor8': {
-      const [character, color] = outfit(Number(id.slice(-1)) as Tier);
-      const person = models.character(character);
-      return [
-        color ? tint(person, color, character === 'paladin' ? 'plate' : 'metal') : person,
-        [0.45, 0.12, 1.5],
-      ];
-    }
     case 'fern':
       return [models.character('farmerA'), [0.35, 0.15, 1.5]];
     case 'bram':
@@ -294,6 +287,8 @@ function subject(models: Models, id: PictureId): readonly [Object3D, Direction] 
       return [models.make('shieldLong'), USUAL];
     case 'gem':
       return [tint(models.make('gem'), palette.gem, 'solid'), USUAL];
+    case 'coin':
+      return [models.make('coins'), [0.8, 0.9, 1.5]];
     case 'seed':
       return [build(timber('seed')), [0.25, 0.35, 1.5]];
     case 'wall':

@@ -3,7 +3,9 @@ import {
   BOOST_IDS,
   type BoostId,
   entries,
+  ARMOUR_SLOTS,
   GEAR_IDS,
+  itemOf,
   gearInfo,
   GOOD_IDS,
   ISLE_IDS,
@@ -37,6 +39,7 @@ import { homeLayout, isleFire, isleLayout } from './layout';
 import { PLAYER, type Piece } from './pieces';
 import { yieldOf, type Rock, type Tree } from './plants';
 import { outerAt } from './sea';
+import { wearing } from '../rules/items';
 
 const DT = 1 / 60;
 type Plan = readonly [PieceId, number, number, number];
@@ -73,7 +76,7 @@ function start(change: (state: GameState) => void = () => undefined) {
   const { trees, rocks } = homeLayout();
   state.home.felled = trees.map((_, i) => i);
   state.home.mined = rocks.map((_, i) => i);
-  state.player.gear = { axe: 4, pick: 4, hoe: 0, sword: 4, armor: 4 };
+  state.player.items = wearing({ axe: 4, pick: 4, sword: 4, suit: 4 });
   state.player.quests.done = QUEST_IDS.filter((id) => id !== 'gold');
   state.player.quests.pinned = 'gold';
   state.player.stock.hasChest = true;
@@ -223,7 +226,7 @@ describe('the materials of the far islands', () => {
       const level = { gold: 30, crystal: 40, blossom: 40 }[kind];
       const novice = beside(kind, (s) => {
         skilled(s, { [skill]: level - 1 });
-        Object.assign(s.player.gear, after);
+        Object.assign(s.player.items.worn, wearing(after).worn);
       });
       const told = novice.count('hint');
       novice.run(4);
@@ -232,7 +235,7 @@ describe('the materials of the far islands', () => {
 
       const poor = beside(kind, (s) => {
         skilled(s, { [skill]: level });
-        Object.assign(s.player.gear, before);
+        Object.assign(s.player.items.worn, wearing(before).worn);
       });
       const hints = poor.count('hint');
       poor.run(4);
@@ -241,7 +244,7 @@ describe('the materials of the far islands', () => {
 
       const rich = beside(kind, (s) => {
         skilled(s, { [skill]: level });
-        Object.assign(s.player.gear, after);
+        Object.assign(s.player.items.worn, wearing(after).worn);
       });
       rich.run(40, () => rich.player.stock.count(kind) > 0);
       expect(rich.player.stock.count(kind), kind).toBeGreaterThan(0);
@@ -288,19 +291,19 @@ describe('steel and froststeel gear', () => {
   const smith = (level: number, tier: Tier) =>
     start((s) => {
       skilled(s, { smithing: level, carrying: 30 });
-      s.player.gear = { axe: tier, pick: tier, hoe: tier, sword: tier, armor: tier };
+      s.player.items = wearing({ axe: tier, pick: tier, hoe: tier, sword: tier, suit: tier });
       s.player.stock.chest = Object.fromEntries(GOOD_IDS.map((id) => [id, 20]));
       s.home.pieces.push({ id: 'anvil', ...snap('thing', 3, -3, 0) });
     });
   it('opens with smithing, and shows its price before', () => {
     const { home } = smith(29, TIER.iron);
-    expect(home.nextTier('pick')).toMatchObject({
-      tier: TIER.steel,
+    expect(home.nextFor('pick')).toMatchObject({
+      id: 'pick5',
       locks: [{ skill: 'smithing', level: 30 }],
       isOpen: false,
     });
-    expect(home.forge('pick')).toBe(false);
-    expect(smith(30, TIER.iron).home.nextTier('pick')).toMatchObject({ isOpen: true });
+    expect(home.forge('pick5')).toBe(false);
+    expect(smith(30, TIER.iron).home.nextFor('pick')).toMatchObject({ isOpen: true });
   });
   it('is forged, counts for its quest, and there is nothing after starmetal', () => {
     for (const [tier, deed] of [
@@ -311,18 +314,20 @@ describe('steel and froststeel gear', () => {
     ] as const) {
       const { home, player, run } = smith(65, tier);
       const { hearts, power } = player;
-      const next = tier + 1;
-      for (const gear of GEAR_IDS) {
+      const next = (tier + 1) as Tier;
+      for (const slot of [...GEAR_IDS, ...ARMOUR_SLOTS]) {
         for (const id of GOOD_IDS) player.stock.chest[id] = 20;
-        expect(home.forge(gear), gear).toBe(true);
-        run(12, () => player.gear[gear] === tier + 1);
+        expect(home.forge(itemOf(slot, next)!.id), slot).toBe(true);
+        run(12, () => player.items.tierOf(slot) === next);
         run(3);
       }
-      expect(player.gear).toEqual({ axe: next, pick: next, hoe: next, sword: next, armor: next });
+      expect(player.items.suit).toBe(next);
+      // What was worn before is still there.
+      expect(player.items.bag).toHaveLength(9);
       expect(player.hearts).toBeGreaterThan(hearts);
       expect(player.power).toBeGreaterThan(power);
       expect(player.quests.did(deed)).toBe(true);
-      if (tier === TIER.embersteel) expect(home.nextTier('axe')).toBeNull();
+      if (tier === TIER.embersteel) expect(home.nextFor('axe')).toBeNull();
     }
   });
 });

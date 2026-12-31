@@ -3,11 +3,12 @@ import { QUEST_IDS } from '../data';
 import { Game, newGame, type GameState } from '../game';
 import { Rng } from '../rng';
 import { todoOf } from './todo';
+import { wearing } from '../rules/items';
 
 /** After the first night, with a chest and another quest that is followed. */
 function start(change: (state: GameState) => void = () => undefined) {
   const state = newGame();
-  state.player.gear = { axe: 1, pick: 1, hoe: 0, sword: 0, armor: 0 };
+  state.player.items = wearing({ axe: 1, pick: 1 });
   state.player.quests = {
     counts: {},
     done: ['flint', 'tree', 'pick', 'stone', 'room', 'bed', 'chest', 'sleep'],
@@ -48,7 +49,7 @@ describe('the checklist of a quest', () => {
     const home = start((s) => (s.home.works.levels.furnace = 3));
     expect(todoOf(home, 'secondfurnace')).toEqual([
       { text: 'Make your furnace larger', done: false, count: 3, of: 4 },
-      { text: 'Build another one beside it', done: false },
+      { text: 'Build one at another campfire', done: false },
     ]);
   });
   it('shows every skill that a metal waits for', () => {

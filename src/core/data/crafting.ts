@@ -172,17 +172,6 @@ export const FORGE = {
       8: { cost: { starbar: 14, starwood: 2 }, level: 63 },
     },
   },
-  armor: {
-    name: 'armour',
-    gives: 'More hearts in the Wildlands',
-    tiers: {
-      4: { cost: { ironbar: 15 }, level: 25 },
-      5: { cost: { steelbar: 18 }, level: 35 },
-      6: { cost: { froststeelbar: 18 }, level: 45 },
-      7: { cost: { embersteelbar: 18 }, level: 55 },
-      8: { cost: { starbar: 20 }, level: 65 },
-    },
-  },
 } satisfies Record<string, GearInfo>;
 export type GearId = keyof typeof FORGE;
 export const GEAR_IDS = Object.keys(FORGE) as GearId[];
@@ -202,7 +191,7 @@ const ROD: GearInfo = {
     4: { cost: { ironbar: 8, amberwood: 4 }, level: 35, gives: 'Big fish give up a pull sooner' },
   },
 };
-/** Everything that the anvil makes better. */
+/** Every tool that the anvil makes. Armour and jewelry are in `items.ts`, and so are the tools as items. */
 export type WareId = GearId | 'rod';
 export const WARE_IDS: readonly WareId[] = [...GEAR_IDS, 'rod'];
 export const wareInfo = (id: WareId): GearInfo => (id === 'rod' ? ROD : gearInfo(id));
@@ -210,5 +199,5 @@ export const wareInfo = (id: WareId): GearInfo => (id === 'rod' ? ROD : gearInfo
 export const RODS = { window: { from: 2, adds: 0.08 }, slack: { from: 3 }, strong: { from: 4 } } as const;
 /** Hammer blows it takes to forge something. */
 export const FORGE_BLOWS = 3;
-export const gearGives = (id: WareId, tier: Tier): string =>
+export const toolGives = (id: WareId, tier: Tier): string =>
   wareInfo(id).tiers[tier]?.gives ?? wareInfo(id).gives;

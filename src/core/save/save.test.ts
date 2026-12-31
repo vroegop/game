@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { GREAT_FIRE, TIER, WORLD, type QuestId } from '../data';
+import { GREAT_FIRE, itemInfo, TIER, WORLD, type QuestId } from '../data';
 import { Game } from '../game';
 import { CHART_CELLS } from '../home/explore';
 import { CAMP } from '../home/island';
+import type { PlayerState } from '../player';
 import { Rng } from '../rng';
+import { wearing } from '../rules/items';
 import { Quests } from '../rules/quests';
 import { levelOf } from '../rules/skills';
 import { Stock } from '../rules/stock';
@@ -19,11 +21,26 @@ function memory(initial: Record<string, string> = {}) {
   return { map, storage };
 }
 
+const NO_GEAR = { axe: 0, pick: 0, hoe: 0, sword: 0, armor: 0 };
 /** Runs all migrations from a version on. */
-const fromVersion = (version: number, data: unknown) => {
+const fromVersion = (version: number, old: unknown) => {
+  // Every save from before version 44 had these, whatever else a test puts in it.
+  const { player } = old as { player: object };
+  let data: unknown = { ...(old as object), player: { gear: { ...NO_GEAR }, ...player } };
   for (; version < SAVE_VERSION; version++) data = migrations[version]!(data);
   return parseSave(data);
 };
+
+/** A new save as it was before version 44, when the player had tiers instead of items. */
+function beforeItems() {
+  const { player, home, settings } = defaultSave();
+  const gear: Record<string, number> = { ...NO_GEAR };
+  const old = { ...player, items: undefined, gear, rod: 0 };
+  delete old.items;
+  return { settings, home, player: old };
+}
+const wornBy = ({ items }: PlayerState) =>
+  Object.fromEntries(Object.entries(items.worn).map(([slot, { id }]) => [slot, itemInfo(id).tier]));
 
 interface V3 {
   gold: number;
@@ -148,14 +165,14 @@ describe('game save', () => {
         stock: { chestLevel: 2, pack: { wood: 5 }, chest: { wood: 45, stone: 10 }, seeds: 0, gems: 7 },
       },
     };
-    const loaded = parseSave(migrations[26]!(migrations[2]!(old)));
+    const loaded = parseSave(migrations[43]!(migrations[26]!(migrations[2]!(old))));
     expect(loaded.player.stock).toMatchObject({ hasChest: true, gems: 7, chest: { wood: 50, stone: 10 } });
     const now = new Stock(loaded.player.stock);
     expect([now.limit('wood'), now.limit('stone'), now.count('wood')]).toEqual([80, 40, 50]);
   });
 
   it('takes the sticks out of version 3, and keeps what the player reached', () => {
-    const { player, home, settings } = defaultSave();
+    const { player, home, settings } = beforeItems();
     const old = (index: number, gear: object, more: object = {}) => ({
       settings,
       home: {
@@ -314,7 +331,7 @@ describe('game save', () => {
   });
 
   it('keeps the tools of version 18, where iron came right after copper', () => {
-    const { player, home, settings } = defaultSave();
+    const { player, home, settings } = beforeItems();
     const old = (gear: object, pinned = 'iron') => {
       const done = ['flint', 'tree', 'pick', 'stone', 'room', 'bed', 'chest', 'sleep', 'smelt', 'forge'];
       // Who knows farming gets no new quest from version 29.
@@ -323,23 +340,24 @@ describe('game save', () => {
       return fromVersion(18, { settings, home, player: { ...player, stock, gear, quests } }).player;
     };
     const smith = old({ axe: 2, pick: 3, hoe: 0, sword: 4, armor: 5 });
-    expect(smith.gear).toEqual({ axe: 2, pick: 4, hoe: 0, sword: 5, armor: 6 });
+    expect(smith.items).toEqual(wearing({ axe: 2, pick: 4, sword: 5, suit: 6 }));
     expect(smith.stock.chest).toEqual({ iron: 7, ironbar: 4 });
     expect(smith.quests).toMatchObject({ pinned: 'iron', counts: { 'forge:bronze': 1 } });
     expect(new Quests(smith.quests).pinned).toBe('iron');
     // With a copper pickaxe bronze comes first now.
     const beginner = old({ axe: 2, pick: 2, hoe: 0, sword: 0, armor: 0 });
-    expect(beginner.gear).toEqual({ axe: 2, pick: 2, hoe: 0, sword: 0, armor: 0 });
+    expect(wornBy(beginner)).toEqual({ axe: 2, pick: 2 });
     expect(new Quests(beginner.quests).pinned).toBe('bronze');
   });
 
   it('keeps everything of version 16, and has room for the best tools and new walls', () => {
-    const old = defaultSave();
+    const old = beforeItems();
     Object.assign(old.player.gear, { axe: 3, armor: 3 });
     old.player.xp.mining = 900;
-    const now = structuredClone(old);
+    const now = defaultSave();
     // Bronze came between copper and iron since.
-    Object.assign(now.player.gear, { axe: 4, armor: 4 });
+    now.player.items = wearing({ axe: 4, suit: 4 });
+    now.player.quests.counts = { armor: 5 };
     now.home.knownPieces = null;
     now.player.quests.free = now.player.quests.done.includes('forge');
     // Levels take more XP since, so the same level is a higher number.
@@ -347,13 +365,13 @@ describe('game save', () => {
     // And iron takes a level at every step since, which they have.
     Object.assign(now.player.xp, { smelting: 4808, smithing: 8552, carrying: 1039 });
     expect(fromVersion(16, structuredClone(old))).toEqual(now);
-    Object.assign(old.player.gear, { axe: 6, armor: 5 });
-    old.player.stock.chest = { gold: 3, crystal: 2 };
-    old.home.pieces = [{ id: 'wallIce', key: 'e1,0', x: 1, z: 0, turn: 0 }];
-    expect(parseSave(old)).toEqual(old);
+    now.player.items = wearing({ axe: 6, suit: 5 });
+    now.player.stock.chest = { gold: 3, crystal: 2 };
+    now.home.pieces = [{ id: 'wallIce', key: 'e1,0', x: 1, z: 0, turn: 0 }];
+    expect(parseSave(now)).toEqual(now);
   });
   it('gives saves of version 35 the levels for the metals that they use already', () => {
-    const { player, home, settings } = defaultSave();
+    const { player, home, settings } = beforeItems();
     const xp: Partial<typeof player.xp> = { ...player.xp };
     delete xp.smelting;
     const of = (gear: object, chest: object = {}, more: object = {}) => {
@@ -375,21 +393,21 @@ describe('game save', () => {
     expect(of({}, {}, { smithing: 90000 }).slice(0, 2)).toEqual(Array(2).fill(levelOf(90000).level));
   });
   it('turns the quests for gold and crystal gear of version 35 into steel and froststeel', () => {
-    const old = structuredClone(defaultSave()) as unknown as {
+    const old = beforeItems() as unknown as {
       player: { quests: object; gear: Record<string, number> };
     };
     old.player.quests = { counts: { 'forge:gold': 2 }, done: ['gilded'], pinned: 'frosted' };
     old.player.gear.axe = 5;
-    const { quests, gear } = fromVersion(35, old).player;
+    const { quests, items } = fromVersion(35, old).player;
     expect(quests).toEqual({
       counts: { 'forge:steel': 2 },
       done: ['steel'],
       pinned: 'froststeel',
       free: false,
     });
-    expect(gear.axe).toBe(TIER.steel);
+    expect(items).toEqual(wearing({ axe: TIER.steel }));
   });
-  it('lays out the mining sites of version 42 again, and keeps stars and islets', () => {
+  it('lays out the mining sites of version 44 again, and keeps stars and islets', () => {
     const { player, home, settings } = defaultSave();
     const land = () => ({ round: 0, felled: [5], mined: [30], veins: { 7: 2 }, known: true });
     const old = {
@@ -399,7 +417,7 @@ describe('game save', () => {
       veins: { 5: 4, 90: 1 },
       outer: { frost: land(), copper: { ...land(), round: 2 } },
     };
-    const now = fromVersion(42, { player, settings, home: old });
+    const now = fromVersion(44, { player, settings, home: old });
     expect(now.home).toMatchObject({ felled: [2], mined: [3], veins: { 5: 4 } });
     expect(now.home.outer.frost).toEqual({ ...land(), mined: [], veins: {} });
     expect(now.home.outer.copper).toEqual({ ...land(), round: 2 });
@@ -416,6 +434,20 @@ describe('game save', () => {
     expect(load(['sleep']).player.quests.free).toBe(false);
     expect(load(['sleep']).home.greatFire!.left).toEqual({ stone: 13, wood: 10 });
   });
+  it('makes items of the tools of version 43, and five pieces of one armour', () => {
+    const { player, home, settings } = beforeItems();
+    const old = {
+      settings,
+      home,
+      player: { ...player, gear: { axe: 5, pick: 4, hoe: 0, sword: 4, armor: 4 }, rod: 2 },
+    };
+    const now = fromVersion(43, old).player;
+    expect(now.items).toEqual(wearing({ axe: 5, pick: 4, sword: 4, suit: 4, rod: 2 }));
+    expect(now.items.worn.helmet).toEqual({ id: 'helmet4' });
+    expect(now.stock.coins).toBe(0);
+    expect(now.quests.counts.armor).toBe(5);
+    expect(new Game(fromVersion(43, old), new Rng(1)).player.hearts).toBe(8);
+  });
   it('starts a fresh, shorter day in saves of version 15', () => {
     const { player, home, settings } = defaultSave();
     const old = { settings, home, player: { ...player, energy: { left: 700, nights: 4, meals: 2 } } };
@@ -429,10 +461,10 @@ describe('game save', () => {
       return { settings, home, player: { ...player, rod, fish: undefined, quests } };
     };
     const angler = fromVersion(19, old(true)).player;
-    expect([angler.rod, angler.fish]).toEqual([1, {}]);
+    expect([wornBy(angler), angler.fish]).toEqual([{ rod: 1 }, {}]);
     expect(new Quests(angler.quests).pinned).toBe('fish');
     const other = fromVersion(19, old(false)).player;
-    expect(other.rod).toBe(0);
+    expect(wornBy(other)).toEqual({});
     expect(new Quests(other.quests).pinned).toBe('string');
   });
 
@@ -441,8 +473,8 @@ describe('game save', () => {
       const { player, home, settings } = defaultSave();
       return { settings, home, player: { ...player, rod } };
     };
-    expect(fromVersion(25, old(true)).player.rod).toBe(1);
-    expect(fromVersion(25, old(false)).player.rod).toBe(0);
+    expect(wornBy(fromVersion(25, old(true)).player)).toEqual({ rod: 1 });
+    expect(wornBy(fromVersion(25, old(false)).player)).toEqual({});
   });
 
   it('gives whoever beat captains in version 21 the trophy of Grumm', () => {
@@ -494,6 +526,13 @@ describe('game save', () => {
     expect(game.player.quests.quest('smelt').count).toBe(1);
   });
 
+  it('gives a home of version 42 the anvil as it was', () => {
+    const { player, home, settings } = defaultSave();
+    const works = { ...home.works, levels: { furnace: 2, mill: 1 } };
+    const now = fromVersion(42, { settings, player, home: { ...home, works } });
+    expect(now.home.works.levels).toEqual({ furnace: 2, mill: 1, anvil: 0 });
+  });
+
   it('brings the Great Fire to a home of version 24, away from what stands there', () => {
     const { player, home, settings } = defaultSave();
     const first = GREAT_FIRE.spots[0]!;
@@ -506,7 +545,7 @@ describe('game save', () => {
     expect(greatFire.step).toBe(0);
   });
   it('gives a farmer of version 27 empty hands, and keeps a field', () => {
-    const { player, home, settings } = defaultSave();
+    const { player, home, settings } = beforeItems();
     const gear = { ...player.gear, hoe: undefined };
     const xp = { ...player.xp, farming: undefined };
     const old = {
@@ -515,7 +554,7 @@ describe('game save', () => {
       home: { ...home, fields: undefined },
     };
     const now = fromVersion(27, old);
-    expect([now.player.gear.hoe, now.player.xp.farming, now.player.crops]).toEqual([0, 0, {}]);
+    expect([wornBy(now.player), now.player.xp.farming, now.player.crops]).toEqual([{}, 0, {}]);
     expect(now.home.fields).toEqual({ crop: 'carrot', can: 0, forSeeds: false });
 
     const soil = {
