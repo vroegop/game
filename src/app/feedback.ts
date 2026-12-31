@@ -177,7 +177,7 @@ export function skillPicture(skill: SkillId): PictureId {
   }
 }
 export const percent = (part: number) => `${Math.round(part * 100)}%`;
-export const looseName = (what: LooseId) => (what === 'seed' ? 'Seed' : GOODS[what].name);
+export const looseName = (what: LooseId) => (what === 'seed' ? 'Tree seed' : GOODS[what].name);
 
 /** The new tool, the choice of quests and the level of the smith go first. */
 const SKILLS_AFTER_MS = 7500;
@@ -585,12 +585,12 @@ const FOLK_PLACES: Record<FolkId, string> = {
   torben: 'from the highlands',
   wren: 'from the woods in the east',
 };
-/** For example "Poppy brought 1 grilled fish. Wren brought 2 seeds." */
+/** For example "Poppy brought 1 grilled fish. Wren brought 2 tree seeds." */
 const aboutGifts = (gifts: GameEvents['morning']['gifts']) =>
   gifts
     .map(({ id, loot }) => {
       const what = loot.seeds
-        ? `${loot.seeds} ${loot.seeds === 1 ? 'seed' : 'seeds'}`
+        ? `${loot.seeds} ${loot.seeds === 1 ? 'tree seed' : 'tree seeds'}`
         : listOf(loot.goods ?? {});
       return `${folkInfo(id).name} brought ${what}.`;
     })

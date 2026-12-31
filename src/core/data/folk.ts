@@ -124,8 +124,8 @@ const FOLK: Record<FolkId, FolkInfo> = {
     hello:
       'The birds told me: someone brings the Great Fire back! I am Wren. Things grow where I live, if I can hear the water. Do you know a place?',
     waits: 'I listen for a stream at night. Beside the water, that is where I want to wake up.',
-    home: 'Look how green it is! Take some seeds along.',
-    gives: 'Every morning they have seeds for you',
+    home: 'Look how green it is! Take some tree seeds along.',
+    gives: 'Every morning they have tree seeds for you',
     wishes: [
       { near: 'water', text: 'Close to the river or the sea' },
       { has: 'plant', text: 'A cactus to talk to' },
