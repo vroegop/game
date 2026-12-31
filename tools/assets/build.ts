@@ -6,7 +6,7 @@ import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { Animation, Document, Mesh, Node, Primitive, Transform } from '@gltf-transform/core';
 import { NodeIO } from '@gltf-transform/core';
-import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions';
 import {
   dedup,
   flatten,
@@ -15,6 +15,8 @@ import {
   meshopt,
   mergeDocuments,
   prune,
+  quantize,
+  reorder,
   resample,
   simplify,
   textureCompress,
@@ -23,8 +25,9 @@ import {
 } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
-import { characterDetail, characters, kits, painted, rigs, simplified } from './manifest.ts';
+import { characterDetail, characters, kits, painted, rigs, simplified, wardrobes } from './manifest.ts';
 import { requireSource, ROOT, SOURCE_DIR } from './source.ts';
+import { wardrobe } from './wardrobe.ts';
 
 const OUT = path.join(ROOT, 'src/assets/models');
 /** KayKit atlases are flat color ramps. 512 px is indistinguishable from the 1024 px source on a phone. */
@@ -72,7 +75,26 @@ function removeAnimation(animation: Animation): void {
   animation.dispose();
 }
 
-async function write(doc: Document, name: string, extra: Transform[] = []): Promise<string> {
+/** Makes the file small. */
+const packed = (): Transform[] => [meshopt({ encoder: MeshoptEncoder, level: 'medium' })];
+/** The same, but every corner stays exactly where it is, so that parts of different meshes still meet. */
+const packedInPlace = (): Transform[] => [
+  reorder({ encoder: MeshoptEncoder, target: 'size' }),
+  quantize({ pattern: /^(NORMAL|TEXCOORD_0|JOINTS_0|WEIGHTS_0)$/ }),
+  (doc) => {
+    doc
+      .createExtension(EXTMeshoptCompression)
+      .setRequired(true)
+      .setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
+  },
+];
+
+async function write(
+  doc: Document,
+  name: string,
+  extra: Transform[] = [],
+  { size = TEXTURE_SIZE, pack = packed() } = {},
+): Promise<string> {
   await doc.transform(
     ...extra,
     dedup(),
@@ -80,10 +102,10 @@ async function write(doc: Document, name: string, extra: Transform[] = []): Prom
     textureCompress({
       encoder: sharp,
       targetFormat: 'webp',
-      resize: [TEXTURE_SIZE, TEXTURE_SIZE],
+      resize: [size, size],
       quality: 92,
     }),
-    meshopt({ encoder: MeshoptEncoder, level: 'medium' }),
+    ...pack,
     unpartition(),
   );
   const file = `${name}.glb`;
@@ -104,6 +126,26 @@ async function buildCharacter(name: string, src: string): Promise<string> {
     weld(),
     simplify({ simplifier: MeshoptSimplifier, ...detail }),
   ]);
+}
+
+async function buildWardrobe(
+  name: string,
+  looks: Record<string, { file: string; parts: readonly string[] }>,
+): Promise<string> {
+  const open = async ({ file, parts }: { file: string; parts: readonly string[] }) => {
+    const doc = await read(file);
+    doc.getRoot().listAnimations().forEach(removeAnimation);
+    return { doc, parts };
+  };
+  const all = await Promise.all(
+    Object.entries(looks).map(async ([look, from]) => [look, await open(from)] as const),
+  );
+  const doc = await wardrobe(Object.fromEntries(all), {
+    simplifier: MeshoptSimplifier,
+    ratio: characterDetail.usual,
+    error: 0.004,
+  });
+  return write(doc, `wardrobe-${name}`, [], { size: 2 * TEXTURE_SIZE, pack: packedInPlace() });
 }
 
 /** Collects clips from several files onto one mesh-less skeleton. */
@@ -220,12 +262,15 @@ await mkdir(OUT, { recursive: true });
 for (const file of await readdir(OUT)) if (file.endsWith('.glb')) await rm(path.join(OUT, file));
 
 const files = {
+  wardrobes: {} as Record<string, string>,
   characters: {} as Record<string, string>,
   rigs: {} as Record<string, string>,
   kits: {} as Record<string, string>,
 };
 for (const [name, src] of Object.entries(characters))
   files.characters[name] = await buildCharacter(name, src);
+for (const [name, looks] of Object.entries(wardrobes))
+  files.wardrobes[name] = await buildWardrobe(name, looks);
 for (const [name, rig] of Object.entries(rigs)) files.rigs[name] = await buildRig(name, rig);
 for (const [name, items] of Object.entries(kits)) files.kits[name] = await buildKit(name, items);
 
@@ -250,11 +295,15 @@ const names = (group: Record<string, object>) =>
 
 const body = `export const characterUrls = {\n${section(files.characters)}\n} as const;
 
+/** The parts of characters that the hero can wear, in any mix. */
+export const wardrobeUrls = {\n${section(files.wardrobes)}\n} as const;
+
 export const rigUrls = {\n${section(files.rigs)}\n} as const;
 
 export const kitUrls = {\n${section(files.kits)}\n} as const;
 
 export type CharacterId = keyof typeof characterUrls;
+export type WardrobeId = keyof typeof wardrobeUrls;
 export type RigId = keyof typeof rigUrls;
 export type KitId = keyof typeof kitUrls;
 

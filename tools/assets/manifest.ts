@@ -46,6 +46,16 @@ export const characters = {
   skeletonMage: 'KayKit Skeletons 1.1/characters/gltf/Skeleton_Mage.glb',
 } satisfies Record<string, string>;
 
+const ARMOR = ['helmet', 'chest', 'gloves', 'legs', 'boots'] as const;
+/** Characters that are cut into parts (wardrobe.ts), so the hero can wear a part of each. */
+export const wardrobes = {
+  hero: {
+    barbarian: { file: `${ADVENTURERS}/Barbarian.glb`, parts: ['face', ...ARMOR] },
+    knight: { file: `${ADVENTURERS}/Knight.glb`, parts: ARMOR },
+    paladin: { file: `${PALADIN}/Paladin_with_Helmet.glb`, parts: ARMOR },
+  },
+} satisfies Record<string, Record<string, { file: string; parts: readonly string[] }>>;
+
 /**
  * Animation clips, shared by all characters on the same rig (medium or large).
  * clip name in the game -> [source file, clip name in that file]

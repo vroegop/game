@@ -17,6 +17,7 @@ import characterSkeletonWarrior from './models/character-skeletonWarrior.glb?url
 import characterSkeletonGolem from './models/character-skeletonGolem.glb?url';
 import characterSkeletonRogue from './models/character-skeletonRogue.glb?url';
 import characterSkeletonMage from './models/character-skeletonMage.glb?url';
+import wardrobeHero from './models/wardrobe-hero.glb?url';
 import rigMedium from './models/rig-medium.glb?url';
 import rigLarge from './models/rig-large.glb?url';
 import kitWorld from './models/kit-world.glb?url';
@@ -42,6 +43,11 @@ export const characterUrls = {
   skeletonMage: characterSkeletonMage,
 } as const;
 
+/** The parts of characters that the hero can wear, in any mix. */
+export const wardrobeUrls = {
+  hero: wardrobeHero,
+} as const;
+
 export const rigUrls = {
   medium: rigMedium,
   large: rigLarge,
@@ -52,6 +58,7 @@ export const kitUrls = {
 } as const;
 
 export type CharacterId = keyof typeof characterUrls;
+export type WardrobeId = keyof typeof wardrobeUrls;
 export type RigId = keyof typeof rigUrls;
 export type KitId = keyof typeof kitUrls;
 
