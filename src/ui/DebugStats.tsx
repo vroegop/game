@@ -9,7 +9,7 @@ export function DebugStats() {
   }, []);
   return (
     <pre className="debug">
-      {`${info.fps} fps  worst ${info.worstMs} ms\n${info.drawCalls} draws  ${Math.round(info.triangles / 1000)}k tris  @${info.pixelRatio}x`}
+      {`${info.fps} fps  worst ${info.worstMs} ms\n${info.drawCalls} draws  ${Math.round(info.triangles / 1000)}k tris  @${info.pixelRatio}x${info.light ? '  light' : ''}`}
     </pre>
   );
 }

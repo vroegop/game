@@ -81,12 +81,12 @@ export const SMELT_ORDER: readonly OreId[] = [
 
 /** Nails hold houses, furniture and ships of better wood together. They are how a smith learns the trade. */
 export const NAILS = {
-  bar: { gives: 4, xp: 40, level: 1 },
-  bronzebar: { gives: 6, xp: 130, level: 10 },
-  ironbar: { gives: 8, xp: 260, level: 20 },
-  steelbar: { gives: 10, xp: 450, level: 30 },
-  froststeelbar: { gives: 12, xp: 1100, level: 40 },
-  embersteelbar: { gives: 14, xp: 2400, level: 50 },
+  bar: { gives: 4, xp: 80, level: 1 },
+  bronzebar: { gives: 6, xp: 260, level: 10 },
+  ironbar: { gives: 8, xp: 520, level: 20 },
+  steelbar: { gives: 10, xp: 900, level: 30 },
+  froststeelbar: { gives: 12, xp: 2200, level: 40 },
+  embersteelbar: { gives: 14, xp: 4800, level: 50 },
 } satisfies Partial<Record<BarId, { gives: number; xp: number; level: number }>>;
 export type NailBarId = keyof typeof NAILS;
 export const NAIL_BAR_IDS = Object.keys(NAILS) as NailBarId[];

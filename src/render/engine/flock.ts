@@ -12,6 +12,7 @@ import {
 } from 'three';
 import type { Area, Relief } from '../../core/home/relief';
 import { coarse, type Part } from './geometry';
+import { sight } from './sight';
 
 const matrix = new Matrix4();
 const position = new Vector3();
@@ -34,6 +35,8 @@ const FAR = 0.6;
 /** Things that reach no further than this are low on the ground. */
 const SHORT = 1.7;
 const GOLDEN = 0.618034;
+/** The share of small things on a phone that is too slow for all of them. */
+const THIN = 0.5;
 
 export interface FlockOptions {
   /** Copies there is room for at first. It grows by itself. */
@@ -191,8 +194,8 @@ export class Flock implements Copies {
     const far = out > FAR;
     this.meshes.forEach((mesh, i) => (mesh.geometry = this.shapes[i]![far ? 1 : 0]));
     // From high up nobody misses the shadow of a barrel, and it takes a draw call.
-    for (const mesh of this.casting) mesh.castShadow = !far || this.largest > SHORT;
-    const share = this.small ? 1 - out / FAR : 1;
+    for (const mesh of this.casting) mesh.castShadow = !(far || sight.light) || this.largest > SHORT;
+    const share = this.small ? (1 - out / FAR) * (sight.light ? THIN : 1) : 1;
     const { all, shown } = this;
     let n = 0;
     for (const square of share > 0 ? squares : NONE) {

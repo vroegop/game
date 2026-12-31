@@ -344,7 +344,10 @@ h3.load {
 .row:first-child {
   border: 0;
 }
-.row + .note {
+.row + .note:not(:last-child) {
+  margin: -8px 0 14px;
+}
+.row + .note:last-child {
   margin-top: 12px;
 }
 .switch {

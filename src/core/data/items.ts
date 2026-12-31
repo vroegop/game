@@ -268,7 +268,7 @@ function collect(): Partial<Record<ItemId, ItemInfo>> {
       gives: text,
       stats: {},
       perk: { id: perk, power },
-      forge: { cost, needs: [{ skill: 'smithing', level }], xp: level * 80 },
+      forge: { cost, needs: [{ skill: 'smithing', level }], xp: level * 160 },
       worth: worthOf(cost),
     });
   }

@@ -5,7 +5,6 @@ import {
   Frustum,
   Group,
   HemisphereLight,
-  Matrix4,
   type Mesh,
   type Object3D,
   type PerspectiveCamera,
@@ -26,6 +25,7 @@ import type { Part } from './geometry';
 import type { Land } from './land';
 import type { Models } from './models';
 import { Chips, Sparks, type Halo, type Point } from './particles';
+import { frustumOf, sight, updateSight } from './sight';
 
 /** Something that draws a part of the simulation. It reads the simulation and never changes it. */
 export interface View {
@@ -56,7 +56,8 @@ const mixed = new Color();
 const angleA = new Vector3();
 const projected = new Vector3();
 const inView = new Frustum();
-const lens = new Matrix4();
+/** Things in here may throw a shadow that shows. */
+const throwing = new Frustum();
 const seen = new Sphere();
 const CORNERS = [
   [-1, -1],
@@ -132,6 +133,7 @@ export class Stage {
     sun.shadow.bias = -0.0006;
     sun.shadow.normalBias = 0.05;
     sun.shadow.radius = 3;
+    sun.shadow.getFrustum = () => throwing;
     Object.assign(sun.shadow.camera, {
       left: -shadow,
       right: shadow,
@@ -387,8 +389,9 @@ export class Stage {
   }
   private cull(): void {
     const { camera, fog } = this;
-    lens.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-    inView.setFromProjectionMatrix(lens);
+    updateSight(camera, this.sunAngle);
+    frustumOf(sight.lens ?? camera, inView);
+    frustumOf(sight.shadows!, throwing);
     // Nothing can be seen behind the fog.
     if (fog) inView.planes[4]!.constant -= camera.far - fog.far;
     const squares = this.squaresInView();
@@ -424,6 +427,7 @@ export class Stage {
   }
   dispose(): void {
     for (const off of this.offs) off();
+    Object.assign(sight, { spot: null, underRoof: null, lens: null, shadows: null });
     for (const things of [...this.flocks, ...this.assortments]) things.dispose();
     this.scene.remove(this.root);
     this.scene.background = null;

@@ -69,6 +69,7 @@ import {
   type IsleId,
   type Goods,
   type IsletId,
+  type MadeId,
   type OuterId,
   type LooseId,
   type PieceId,
@@ -98,7 +99,7 @@ import { helpersWant } from '../rules/helpers';
 import { newSoil, type Chore } from '../rules/fields';
 import { spoilsHouse, stateOf } from '../rules/houses';
 import { Ground, type Circle } from '../rules/path';
-import { Body, pushOut } from '../sim/body';
+import { type Action, Body, pushOut } from '../sim/body';
 import type { Timers } from '../sim/timers';
 import { Builder } from './builder';
 import { Camps } from './camps';
@@ -438,6 +439,8 @@ export class HomeSim {
   private left: HomeState['hero'];
   /** Whether the player had a house a moment ago. */
   private housed = false;
+  /** What the hero makes at the anvil now, and the blow that belongs to it. */
+  private forging: { item: ItemInfo; anvil: Vec2; blow: Action | null } | null = null;
   /** Campfires where the player has a house. */
   private openCamps = 0;
   /** Seconds since the thumb left the screen. Negative while the hero needs a moment for something else. */
@@ -622,6 +625,8 @@ export class HomeSim {
     const { hero } = this;
     this.time += dt;
     hero.begin();
+    // The player opened build mode, moved away or did something else before the last blow.
+    if (this.forging && hero.action !== this.forging.blow) this.endForging();
     this.look();
     this.hearths.update();
     this.pass(dt);
@@ -745,9 +750,13 @@ export class HomeSim {
   /** One big step for the time the game was closed. */
   away(seconds: number): AwayReport {
     const { stock } = this.player;
-    const countBars = () => BAR_IDS.reduce((sum, bar) => sum + stock.everywhere(bar), 0);
+    // What waits in a full furnace or mill is done too.
+    const made = (good: MadeId) =>
+      stock.everywhere(good) +
+      this.works.list.reduce((sum, { work }) => sum + work.out.filter((o) => o === good).length, 0);
+    const countBars = () => BAR_IDS.reduce((sum, bar) => sum + made(bar), 0);
     const barsBefore = countBars();
-    const flourBefore = stock.everywhere('flour');
+    const flourBefore = made('flour');
     let trees = 0;
     this.works.pass(seconds, true);
     this.quickMoves.pass(seconds);
@@ -762,7 +771,7 @@ export class HomeSim {
     for (const helper of this.helpers)
       for (const [good, n] of entries(helper.away(seconds - (busy.get(helper) ?? 0))))
         brought[good] = (brought[good] ?? 0) + n;
-    const flour = stock.everywhere('flour') - flourBefore;
+    const flour = made('flour') - flourBefore;
     return { brought, bars: countBars() - barsBefore, flour, trees, crops, built };
   }
 
@@ -2280,11 +2289,13 @@ export class HomeSim {
   forgeProblem(id: ItemId): string {
     return this.player.items.hasRoomFor(id) ? '' : 'Your gear bag is full';
   }
+  /** Something is paid for once it is done, so nothing is lost when the game closes halfway. */
   forge(id: ItemId): boolean {
+    this.endForging();
     const { hero, player, events } = this;
     const craft = this.craftOf(id);
     const anvil = this.pieces.nearest('anvil', hero.position);
-    if (!craft?.isOpen || !anvil || this.forgeProblem(id) || !player.stock.pay(craft.cost)) return false;
+    if (!craft?.isOpen || !anvil || this.forgeProblem(id) || !player.stock.has(craft.cost)) return false;
     hero.look(anvil);
     this.holding = 'hammer';
     // Below -2 the stick is off, so the work at the anvil is always finished.
@@ -2293,8 +2304,9 @@ export class HomeSim {
       hero.perform('hammer', {
         speed: 1.5,
         onImpact: () => events.emit('forgeBlow', { at: anvil }),
-        onDone: () => (n < FORGE_BLOWS ? blow(n + 1) : this.finishForging(itemInfo(id), anvil)),
+        onDone: () => (n < FORGE_BLOWS ? blow(n + 1) : this.endForging(true)),
       });
+      this.forging = { item: itemInfo(id), anvil, blow: hero.action };
     };
     blow(1);
     return true;
@@ -2304,6 +2316,7 @@ export class HomeSim {
    * used when its nails are done.
    */
   forgeNails(bar: NailBarId): boolean {
+    this.endForging();
     const { hero, player, events } = this;
     const { gives, xp, level } = NAILS[bar];
     const anvil = this.pieces.nearest('anvil', hero.position);
@@ -2330,16 +2343,22 @@ export class HomeSim {
     blow(1);
     return true;
   }
-  private finishForging({ id, slot, tier, forge }: ItemInfo, anvil: Vec2): void {
+  /** The item is done, also when the player went on with something else before the last blow. */
+  private endForging(watched = false): void {
+    if (!this.forging) return;
+    const { item, anvil } = this.forging;
+    this.forging = null;
+    const { id, slot, tier, forge } = item;
     const { player, hero } = this;
+    if (!forge || this.forgeProblem(id) || !player.stock.pay(forge.cost)) return;
     // A second helmet makes no suit.
     const isNew = isArmourSlot(slot) && tier >= TIER.iron && !player.items.hasFrom(slot, TIER.iron);
     const worn = player.items.receive({ id }) === 'worn';
     this.still = 0;
     this.takeTool(isToolSlot(slot) ? slot : 'axe');
     this.events.emit('forged', { item: id, worn });
-    if (forge) this.works.saveBars(forge.cost, anvil);
-    player.gain('smithing', forge?.xp ?? 0);
+    this.works.saveBars(forge.cost, anvil);
+    player.gain('smithing', forge.xp);
     player.reach('forge');
     if (slot === 'hoe') {
       player.reach('hoe');
@@ -2352,7 +2371,7 @@ export class HomeSim {
     if (tier === TIER.starmetal) player.reach('forge:starmetal');
     if (isNew) player.reach('armor');
     if (isJewelSlot(slot)) player.reach('jewel');
-    hero.perform('cheer', { speed: 1.2 });
+    if (watched) hero.perform('cheer', { speed: 1.2 });
   }
 
   // ---------- Gear ----------

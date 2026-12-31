@@ -4,9 +4,10 @@ import { NeutralToneMapping, PCFShadowMap } from 'three';
 import { debugEnabled, debugInfo } from '../app/debug';
 import { screenDefs } from '../app/screens';
 import { useGame } from '../app/store';
-import { AdaptiveResolution } from '../core/quality';
+import { AdaptiveQuality } from '../core/quality';
 import type { Quality } from '../core/save/schema';
 import { WorldRunner } from './WorldRunner';
+import { sight } from './engine/sight';
 
 /** Above 2, phones spend a lot of fill rate on a difference nobody sees. */
 const MAX_PIXEL_RATIO = 2;
@@ -49,14 +50,16 @@ function ReadySignal() {
 
 function Resolution({ quality, onChange }: { quality: Quality; onChange: (ratio: number) => void }) {
   const max = Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO);
-  const adaptive = useMemo(() => new AdaptiveResolution({ min: Math.min(1, max), max }), [max]);
+  const adaptive = useMemo(() => new AdaptiveQuality({ min: Math.min(1, max), max }), [max]);
   useEffect(() => {
     onChange(quality === 'auto' ? adaptive.value : quality === 'high' ? max : adaptive.min);
+    sight.light = quality === 'auto' ? adaptive.light : quality === 'low';
   }, [quality, adaptive, max, onChange]);
   useFrame((_, delta) => {
     if (quality !== 'auto') return;
-    const next = adaptive.sample(delta);
-    if (next !== undefined) onChange(next);
+    if (!adaptive.sample(delta)) return;
+    onChange(adaptive.value);
+    sight.light = adaptive.light;
   });
   return null;
 }
@@ -79,6 +82,7 @@ function Probe() {
     debugInfo.drawCalls = gl.info.render.calls;
     debugInfo.triangles = gl.info.render.triangles;
     debugInfo.pixelRatio = gl.getPixelRatio();
+    debugInfo.light = sight.light;
     window_.current = { frames: 0, time: 0, worst: 0 };
   });
   return null;

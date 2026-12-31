@@ -12,6 +12,8 @@ export interface DebugInfo {
   drawCalls: number;
   triangles: number;
   pixelRatio: number;
+  /** Whether things are left out of the picture. */
+  light: boolean;
 }
 
 export const debugInfo: DebugInfo = {
@@ -20,6 +22,7 @@ export const debugInfo: DebugInfo = {
   drawCalls: 0,
   triangles: 0,
   pixelRatio: 1,
+  light: false,
 };
 
 if (debugEnabled) Object.assign(window, { __debug: debugInfo });

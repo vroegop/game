@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Emitter } from './events';
 import { FixedStep } from './loop';
 import { angleDelta, damp } from './math';
-import { AdaptiveResolution } from './quality';
+import { AdaptiveQuality } from './quality';
 import { Rng } from './rng';
 import { initialScreen, screenReducer, type ScreenState } from './screens';
 
@@ -67,19 +67,19 @@ describe('Emitter', () => {
   });
 });
 
-describe('AdaptiveResolution', () => {
-  const run = (q: AdaptiveResolution, fps: number, seconds: number) => {
+describe('AdaptiveQuality', () => {
+  const run = (q: AdaptiveQuality, fps: number, seconds: number) => {
     for (let i = 0; i < fps * seconds; i++) q.sample(1 / fps);
   };
 
   it('lowers resolution when frames are late, but never under the minimum', () => {
-    const q = new AdaptiveResolution({ min: 1, max: 2 });
+    const q = new AdaptiveQuality({ min: 1, max: 2 });
     run(q, 30, 20);
     expect(q.value).toBe(1);
   });
 
   it('does not climb back to a level that failed', () => {
-    const q = new AdaptiveResolution({ min: 1, max: 2 });
+    const q = new AdaptiveQuality({ min: 1, max: 2 });
     for (let i = 0; q.value === 2 && i < 200; i++) q.sample(1 / 40);
     const settled = q.value;
     expect(settled).toBeLessThan(2);
@@ -88,7 +88,7 @@ describe('AdaptiveResolution', () => {
   });
 
   it('ignores loading hitches', () => {
-    const q = new AdaptiveResolution({ min: 1, max: 2 });
+    const q = new AdaptiveQuality({ min: 1, max: 2 });
     for (let i = 0; i < 10; i++) {
       q.sample(0.8);
       q.sample(0.8);
@@ -98,9 +98,37 @@ describe('AdaptiveResolution', () => {
   });
 
   it('goes to the minimum at once when every frame takes far too long', () => {
-    const q = new AdaptiveResolution({ min: 1, max: 2 });
+    const q = new AdaptiveQuality({ min: 1, max: 2 });
     run(q, 3, 2);
-    expect(q.value).toBe(1);
+    expect([q.value, q.light]).toEqual([1, true]);
+  });
+
+  it('gives up a little sharpness first, then draws less, and only then takes the rest', () => {
+    const q = new AdaptiveQuality({ min: 1, max: 2 });
+    const steps: [number, boolean][] = [];
+    for (let i = 0; i < 30 * 8; i++) if (q.sample(1 / 30)) steps.push([q.value, q.light]);
+    expect(steps).toEqual([
+      [1.75, false],
+      [1.75, true],
+      [1.5, true],
+      [1.25, true],
+      [1, true],
+    ]);
+  });
+
+  it('tries again after a calm time, and waits longer when that fails', () => {
+    const q = new AdaptiveQuality({ min: 1, max: 2 });
+    run(q, 40, 2.2);
+    expect([q.value, q.light]).toEqual([1.75, true]);
+    run(q, 60, 130);
+    expect([q.value, q.light]).toEqual([2, true]);
+    run(q, 40, 1.2);
+    expect(q.value).toBe(1.75);
+    run(q, 60, 200);
+    expect(q.value).toBe(1.75);
+    // One bad moment is forgotten in the end.
+    run(q, 60, 1000);
+    expect([q.value, q.light]).toEqual([2, false]);
   });
 });
 

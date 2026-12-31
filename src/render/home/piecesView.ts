@@ -1,10 +1,12 @@
 import { pops } from '../../app/pops';
-import type { Mesh, MeshLambertMaterial } from 'three';
+import { type Mesh, type MeshLambertMaterial, Vector3 } from 'three';
 import {
   ANVIL,
+  CELL,
   METALS,
   PIECE_IDS,
   pieceInfo,
+  roleOf,
   STATIONS,
   TROPHIES,
   type PieceId,
@@ -24,6 +26,7 @@ import type { Assortment } from '../engine/assortment';
 import type { Copies } from '../engine/flock';
 import type { Part } from '../engine/geometry';
 import type { Stage, View } from '../engine/stage';
+import { sight } from '../engine/sight';
 import { palette } from '../palette';
 
 interface Copy {
@@ -36,6 +39,8 @@ interface Copy {
   height: number;
   drop: number;
   squash: number;
+  /** It stands under a closed roof, where nobody sees it. */
+  covered: boolean;
   /** Takes away the light that belongs to it. */
   dark: (() => void) | null;
 }
@@ -46,6 +51,8 @@ interface Roof {
   material: MeshLambertMaterial;
   /** 1 is solid, 0 is gone. */
   seen: number;
+  /** Squares of the room where nobody can look in, while the roof is closed. */
+  dark: ReadonlySet<number>;
 }
 /** What shines by itself, how high, and how far to the side. */
 const LIGHTS: Partial<Record<PieceId, { y: number; side: number; size: number; color?: string }>> = {
@@ -62,7 +69,10 @@ const RANKS = [1, 2, 3] as const;
 const FURNACES = [0, ...STATIONS.furnace.upgrades.map((_, i) => i + 1)].map((n) => gradeLook('furnace', n));
 const ANVILS = [0, ...ANVIL.upgrades.map((_, i) => i + 1)].map((n) => gradeLook('anvil', n));
 const STANDS = METALS.map(standLook);
+const looking = new Vector3();
 const LOW_WALL = 0.28;
+/** A roof is as good as solid from here on. */
+const CLOSED = 0.985;
 export const FLOOR_THICKNESS = 0.13;
 
 const looksOf = (id: PieceId): readonly LookId[] => {
@@ -81,6 +91,8 @@ export class PiecesView implements View {
   readonly things: Assortment<LookId | FarmLook>;
   private readonly roofs = new Map<string, Roof>();
   private readonly lowWalls = new Set<string>();
+  /** Squares under a closed roof, away from the doorways. */
+  private readonly covered = new Set<number>();
   private version = -1;
 
   constructor(stage: Stage) {
@@ -95,6 +107,7 @@ export class PiecesView implements View {
       ]),
     );
     this.sync();
+    sight.underRoof = ({ x, z }) => this.covered.size > 0 && this.covered.has(squareOf(x, z));
     stage.on('built', ({ piece }) => this.drop(piece));
     stage.on('pieceMoved', ({ piece }) => this.drop(piece));
     stage.on('pieceTaken', ({ piece: { x, z } }) => stage.dust({ x, y: 0.3, z }, 10));
@@ -145,6 +158,7 @@ export class PiecesView implements View {
       }
       if (piece.furnace) this.runFurnace(piece, copy);
       this.lowerWall(piece, copy);
+      this.cover(piece, copy);
       if (piece.id === 'spiritlamp') this.shine(piece);
       if (copy.key !== piece.key) this.place(piece, copy);
     }
@@ -204,7 +218,16 @@ export class PiecesView implements View {
       if (this.copies.has(piece)) continue;
       const look = this.lookOf(piece);
       const slot = this.flock(look).add(0, 0, 0);
-      this.copies.set(piece, { slot, look, key: '', height: 1, drop: 0, squash: 1, dark: null });
+      this.copies.set(piece, {
+        slot,
+        look,
+        key: '',
+        height: 1,
+        drop: 0,
+        squash: 1,
+        covered: false,
+        dark: null,
+      });
     }
     const rooms = new Map(pieces.rooms.map((r) => [r.key, styleOf(r, pieces.list)]));
     const seen = new Map<string, number>();
@@ -220,6 +243,8 @@ export class PiecesView implements View {
     for (const room of pieces.rooms)
       if (!this.roofs.has(room.key))
         this.addRoof(room, rooms.get(room.key)!, opening ? 1 : (seen.get(room.key) ?? null));
+    // A wall may have become a doorway.
+    for (const r of this.roofs.values()) r.dark = this.darkIn(r.room);
   }
   private place(piece: Piece, copy: Copy): void {
     const { stage } = this;
@@ -230,7 +255,7 @@ export class PiecesView implements View {
     const turn = (piece.turn * Math.PI) / 2;
     const height = size * copy.height * copy.squash;
     // Fields are drawn as a whole, see `FieldsView`.
-    if (piece.id === 'field') this.flock(copy.look).hide(copy.slot);
+    if (piece.id === 'field' || copy.covered) this.flock(copy.look).hide(copy.slot);
     else this.flock(copy.look).set(copy.slot, piece.x, y, piece.z, turn, size, height);
     if (copy.key === piece.key) return;
     copy.key = piece.key;
@@ -272,6 +297,14 @@ export class PiecesView implements View {
       copy.squash = squash(k, copy);
       this.place(piece, copy);
     });
+  }
+  /** Furniture under a closed roof is not drawn. The floor stays, because it shows in the doorway. */
+  private cover(piece: Piece, copy: Copy): void {
+    if (pieceInfo(piece.id).kind !== 'thing') return;
+    const covered = this.covered.size > 0 && this.covered.has(squareOf(piece.x, piece.z));
+    if (covered === copy.covered) return;
+    copy.covered = covered;
+    this.place(piece, copy);
   }
   private lowerWall(piece: Piece, copy: Copy): void {
     const { kind } = pieceInfo(piece.id);
@@ -330,15 +363,45 @@ export class PiecesView implements View {
   /** `seen` is how solid it is. A new one is null, and comes down from above. */
   private addRoof(room: Room, style: StyleId, seen: number | null): void {
     const mesh = roof(room.squares, style);
-    this.roofs.set(room.key, { room, style, mesh, material: mesh.material, seen: seen ?? 0 });
+    this.roofs.set(room.key, {
+      room,
+      style,
+      mesh,
+      material: mesh.material,
+      seen: seen ?? 0,
+      dark: new Set(),
+    });
     const [x, z] = room.squares[0]!;
     this.stage.standAt({ x, z }, mesh);
     if (seen !== null) return;
     this.stage.tween(0.7, (k) => (mesh.position.y = 5 * (1 - k) ** 3));
   }
+  /**
+   * The camera looks into a house only through the doorways on its two near sides. It looks down steeply and from the
+   * corner, so it sees the floor behind the doorway and a bit of the square next to it. The rest of the room is dark.
+   */
+  private darkIn({ squares }: Room): ReadonlySet<number> {
+    const { pieces } = this.stage.game.home;
+    const dark = new Set(squares.map(([x, z]) => squareOf(x, z)));
+    for (const [x, z] of squares)
+      for (const [dx, dz] of [
+        [1, 0],
+        [0, 1],
+      ] as const) {
+        const edge = pieces.at(`e${x + dx},${z + dz}`);
+        if (edge && roleOf(edge.id) !== 'door') continue;
+        dark.delete(squareOf(x, z));
+        dark.delete(squareOf(x - CELL * dz, z - CELL * dx));
+      }
+    return dark;
+  }
   /** Roofs lift and the near walls sink when the hero is inside, and roofs vanish while building. */
   private updateRoofs(hero: Vec2, building: boolean): void {
     this.lowWalls.clear();
+    this.covered.clear();
+    // The title screen and scenes look at a house from other sides.
+    const { x: toX, z: toZ } = this.stage.camera.getWorldDirection(looking);
+    const fromCorner = toX < 0 && Math.abs(toX - toZ) < 0.02;
     for (const r of this.roofs.values()) {
       const inside = inRoom(r.room, hero);
       const goal = building || inside ? 0 : hidesBehind(r.room, hero) ? 0.3 : 1;
@@ -347,6 +410,7 @@ export class PiecesView implements View {
       r.material.depthWrite = r.seen > 0.9;
       r.mesh.visible = r.seen > 0.02;
       r.mesh.castShadow = r.seen > 0.5;
+      if (fromCorner && r.seen > CLOSED) for (const at of r.dark) this.covered.add(at);
       if (!inside) continue;
       for (const [x, z] of r.room.squares) {
         this.lowWalls.add(`e${x + 1},${z}`);
@@ -356,6 +420,8 @@ export class PiecesView implements View {
   }
 }
 
+/** The number of the square of the building grid around a place. */
+const squareOf = (x: number, z: number) => (Math.floor(x / CELL) + 4096) * 8192 + Math.floor(z / CELL) + 4096;
 const reachOf = ({ id }: Piece) => (id === 'spiritlamp' ? SPIRIT_REACH : LAMP_REACH);
 /** A lantern hangs beside its post. */
 function lightOf({ id, x, z, turn }: Piece): Vec2 {

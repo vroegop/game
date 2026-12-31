@@ -18,6 +18,12 @@ const QUALITIES: { value: Quality; label: string }[] = [
   { value: 'low', label: 'Low' },
 ];
 
+const ABOUT_QUALITY: Record<Quality, string> = {
+  auto: 'Draws less by itself when your phone gets slow.',
+  high: 'Draws everything, also when your phone gets slow.',
+  low: 'Fewer flowers and shadows, and indoors only the room you are in.',
+};
+
 export function Settings() {
   const settings = useGame((s) => s.settings);
   const change = useGame((s) => s.changeSettings);
@@ -56,6 +62,7 @@ export function Settings() {
           ))}
         </div>
       </div>
+      <p className="note">{ABOUT_QUALITY[settings.quality]}</p>
       <div className="row">
         <span>Something wrong, or an idea?</span>
         <Button look="gold" onClick={() => openSheet('feedback')}>

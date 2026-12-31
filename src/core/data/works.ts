@@ -85,5 +85,12 @@ export const ANVIL = {
 export const UPGRADED_IDS = [...STATION_IDS, 'anvil'] as const;
 export type UpgradedId = (typeof UPGRADED_IDS)[number];
 
-/** One gem takes this many seconds off anything that takes time. */
-export const GEM_SECONDS = 10;
+/**
+ * What one gem takes off a wait, in seconds: `up to` so long, every gem skips `each`. The longer something takes,
+ * the more a gem skips, or nobody would ever pay for steel.
+ */
+export const GEM_SKIPS = [
+  { upTo: 60, each: 10 },
+  { upTo: 600, each: 60 },
+  { upTo: Infinity, each: 120 },
+] as const;
