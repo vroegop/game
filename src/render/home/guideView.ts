@@ -28,6 +28,8 @@ function spotOf(landmark: Landmark): { x: number; z: number; height: number; sma
       return { x: landmark.piece.x, z: landmark.piece.z, height: 3.4, small: false };
     case 'plan':
       return { ...landmark.at, height: 4.6, small: false };
+    case 'wild':
+      return { ...landmark.at, height: 1.7, small: true };
     case 'water':
       return { ...landmark.at, height: 1.1, small: true };
     case 'fire':
@@ -71,6 +73,8 @@ function pictureOf(landmark: Landmark, isKnown: (id: LandmarkId) => boolean): Pi
       return landmark.piece.id;
     case 'plan':
       return 'house';
+    case 'wild':
+      return landmark.crop;
     case 'water':
       return 'fish';
     case 'fire':

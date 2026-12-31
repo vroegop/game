@@ -1,4 +1,4 @@
-import { cropInfo, FIELD, type CropId } from '../data';
+import { cropInfo, FIELD, HARVEST, seedOf, type CropId, type GoodId } from '../data';
 import type { Rng } from '../rng';
 
 /** The earth of one field bed. */
@@ -9,10 +9,19 @@ export interface Soil {
   left: number;
   /** Rain and the watering can do this once for every crop. */
   wet: boolean;
+  /** A crop was planted here, and it goes to seed. */
+  seeds: boolean;
   /** Known when it is ripe. */
   perfect: boolean;
 }
-export const newSoil = (): Soil => ({ tilled: false, crop: null, left: 0, wet: false, perfect: false });
+export const newSoil = (): Soil => ({
+  tilled: false,
+  crop: null,
+  left: 0,
+  wet: false,
+  seeds: false,
+  perfect: false,
+});
 /** Soil that is known to have a crop on it. */
 export type Grown = Soil & { crop: CropId };
 
@@ -27,8 +36,14 @@ export function choreOf(soil: Soil): Chore | null {
   return soil.wet ? null : 'water';
 }
 
-export function sow(soil: Soil, crop: CropId): void {
+/** What goes in the earth for a harvest of crops, or for one of seeds. */
+export const sownFor = (crop: CropId, seeds: boolean): GoodId => (seeds ? crop : seedOf(crop));
+/** What comes out of it. */
+export const givenBy = ({ crop, seeds }: Grown): GoodId => (seeds ? seedOf(crop) : crop);
+
+export function sow(soil: Soil, crop: CropId, seeds = false): void {
   soil.crop = crop;
+  soil.seeds = seeds;
   // Earth that is wet from the rain helps from the start.
   soil.left = cropInfo(crop).seconds * (soil.wet ? FIELD.water : 1);
   soil.perfect = false;
@@ -59,7 +74,7 @@ export function grownPart({ crop, left, wet }: Soil): number {
 }
 /** Takes the crop out. The earth has to be tilled again. Returns how many there are. */
 export function harvest(soil: Grown): number {
-  const n = cropInfo(soil.crop).gives * (soil.perfect ? 2 : 1);
+  const n = (soil.seeds ? HARVEST.seeds : HARVEST.crops) * (soil.perfect ? 2 : 1);
   Object.assign(soil, newSoil());
   return n;
 }

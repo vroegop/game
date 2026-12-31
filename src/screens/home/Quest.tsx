@@ -95,6 +95,10 @@ function Words({ step }: { step: Step }) {
       return 'The furnace is working';
     case 'sow':
       return `Choose ${GOODS[step.crop].name.toLowerCase()} at your field`;
+    case 'replant':
+      return `Plant ${GOODS[step.crop].name.toLowerCase()} for more seeds`;
+    case 'wild':
+      return `Look for wild ${GOODS[step.crop].name.toLowerCase()}`;
     case 'farm':
       return 'Stand beside your field';
     case 'fill':
