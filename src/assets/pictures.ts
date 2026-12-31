@@ -90,6 +90,7 @@ const EXTRA = [
   'greatfire',
   'waystone',
   'board',
+  'village',
   'heart',
   'poppy',
   'torben',

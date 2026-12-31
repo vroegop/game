@@ -2,7 +2,16 @@ import { useState } from 'react';
 import { useLive } from '../../app/live';
 import { lootLines } from '../../app/names';
 import { useGame } from '../../app/store';
-import { entries, GOODS, ORDERS, pieceInfo, TRADER, type Loot } from '../../core/data';
+import {
+  entries,
+  GOODS,
+  ORDERS,
+  pieceInfo,
+  TRADER,
+  VILLAGE,
+  VILLAGE_STEPS,
+  type Loot,
+} from '../../core/data';
 import type { Deal } from '../../core/rules/loot';
 import { Button } from '../../ui/Button';
 import { Cost } from '../../ui/Cost';
@@ -11,7 +20,7 @@ import { Picture } from '../../ui/Picture';
 import { Sheet } from '../../ui/Sheet';
 import type { SheetProps } from './SheetLayer';
 
-/** The stall of the trader: a gift now and then, three swaps, and something that someone else asked for. */
+/** The stall of the trader: a gift now and then, swaps, something that someone else asked for, and how the village grows. */
 export function TradeSheet({ leaving, onClose }: SheetProps) {
   const { trader } = useGame((s) => s.game.home.surprises);
   // All of this stays on the sheet, also when it is taken.
@@ -41,8 +50,35 @@ export function TradeSheet({ leaving, onClose }: SheetProps) {
           </>
         )}
       </div>
+      <Growth />
       <p className="note trade__bye">{TRADER.bye}</p>
     </Sheet>
+  );
+}
+
+/** Every trade helps the village, so the player sees what comes next and what it gives. */
+function Growth() {
+  const { village } = useGame((s) => s.game.home);
+  const trades = useLive(() => village.trades);
+  const level = useLive(() => village.level);
+  const next = VILLAGE_STEPS[level];
+  const from = VILLAGE_STEPS[level - 1]?.trades ?? 0;
+  const part = next ? (trades - from) / (next.trades - from) : 1;
+  return (
+    <div className="growth">
+      <Picture id="village" />
+      <b>
+        {next ? `Next in ${VILLAGE.name}: ${next.name.toLowerCase()}` : `${VILLAGE.name} is in full bloom`}
+      </b>
+      <span className="bar">
+        <i style={{ width: `${part * 100}%` }} />
+      </span>
+      <small>
+        {next
+          ? `${trades} of ${next.trades} trades. ${next.gives}`
+          : 'You built this village with your trades. Thank you!'}
+      </small>
+    </div>
   );
 }
 

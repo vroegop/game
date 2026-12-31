@@ -191,6 +191,8 @@ function subject(models: Models, id: PictureId): readonly [Object3D, Direction] 
     }
     case 'waystone':
       return [build(waystone(true)), [0.9, 0.35, 1.2]];
+    case 'village':
+      return [models.make('townhall'), [0.55, 0.45, 1.5]];
     case 'board':
       return [build(bake(board(3))), [0.5, 0.25, 1.5]];
     case 'heart':

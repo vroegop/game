@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { DebugInfo } from '../src/app/debug';
-import { folkInfo, GATE, GREAT_FIRE, type FolkId } from '../src/core/data';
+import { folkInfo, GATE, GREAT_FIRE, VILLAGE, VILLAGE_STEPS, type FolkId } from '../src/core/data';
 import { newHelper } from '../src/core/home/helpers';
 import type { Game } from '../src/core/game';
 import { CAMP } from '../src/core/home/island';
@@ -749,24 +749,38 @@ test('a storm leaves a wreck on the beach', async ({ page }) => {
     .toBeGreaterThan(0);
 });
 
-test('the trader gives a map, swaps, and the map shows the treasure', async ({ page }) => {
-  await start(page, (save) => settled(save, 'trader'));
-  await sleep(page);
-  await expect(page.getByText(/Juno the trader is at your dock/)).toBeVisible();
+test('the village welcomes the player, who trades there and comes back with a quick move', async ({
+  page,
+}) => {
+  await start(page, (save) => {
+    settled(save, 'trader');
+    save.player.stock.gems = 50;
+    save.player.quests.counts.trade = VILLAGE_STEPS[0]!.trades - 1;
+  });
   await ask(page, (g) => {
     const { position } = g.home.surprises.trader.body;
     g.home.hero.place({ x: position.x + 1.6, z: position.z + 1 });
-    // On some days the present is seeds, because there is a map for sale.
-    Object.assign(g.home.surprises.trader.today!, { gift: { map: true } });
   });
+  await expect(page.getByText(`You can trade here. +${VILLAGE.gems} gems as a welcome`)).toBeVisible();
+  // On some days the present is seeds, because there is a map for sale.
+  await ask(page, (g) => void Object.assign(g.home.surprises.trader.today!, { gift: { map: true } }));
   await page.getByRole('button', { name: 'Trade with Juno' }).tap({ force: true });
   await page.getByRole('button', { name: 'Thanks!' }).tap();
+  await expect(page.getByText(/^4 of 5 trades/)).toBeVisible();
   await page.getByRole('button', { name: /^Swap/ }).first().tap();
-  await expect.poll(() => ask(page, (g) => g.player.quests.times('trade'))).toBe(1);
+  await expect.poll(() => ask(page, (g) => g.home.village.level)).toBe(1);
   await page.getByRole('button', { name: 'Close' }).tap();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByText(/^Lantern Cove has a flower market now/)).toBeVisible();
+
+  await ask(page, (g) => g.home.hero.place(g.home.freeSpot({ x: 0, z: 3 })));
   await page.getByRole('button', { name: 'Map', exact: true }).tap({ force: true });
   await expect(page.getByRole('img', { name: 'Buried treasure' })).toBeVisible();
+  await page
+    .getByRole('button', { name: new RegExp(VILLAGE.name) })
+    .first()
+    .tap();
+  await expect(page.getByRole('dialog')).toBeVisible();
 });
 
 test('hunts a captain and goes home with its parts and a trophy', async ({ page }) => {

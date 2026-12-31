@@ -42,6 +42,7 @@ import { GreatFireView } from './home/greatFireView';
 import { NeighborsView } from './home/neighborsView';
 import { StrangersView } from './home/strangersView';
 import { TraderView } from './home/traderView';
+import { VillageView } from './home/villageView';
 import { TreasureView } from './home/treasureView';
 import { WeatherView } from './home/weatherView';
 import { BuildsView } from './home/buildsView';
@@ -108,6 +109,7 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
         new GreatFireView(stage),
         new NeighborsView(stage),
         new ShoreView(stage),
+        new VillageView(stage),
         new TraderView(stage),
         new TreasureView(stage),
         new GateView(stage),

@@ -399,6 +399,23 @@ export const palette = {
     counter: '#c98b4c',
     cloth: '#d8553f',
   },
+  /** The trading village: paving, lamps, cloth and flowers. */
+  village: {
+    paving: ['#cfc3b4', '#bfb1a3', '#dcd1c2', '#b0a297'],
+    kerb: '#9a8d86',
+    iron: '#4a4458',
+    /** Glass that lights up in the evening. No other part has exactly this color. */
+    glass: '#ffe9b3',
+    bunting: ['#e2503c', '#ffd34d', '#5fa8d8', '#8fcf4a', '#ff9ec7'],
+    laundry: ['#fff6e6', '#7fb9e0', '#ffb3a0'],
+    awning: ['#fff1d6', '#e06a8c'],
+    basin: ['#c9c6cf', '#b3b0bd', '#dbd8df'],
+    hive: ['#f0c65a', '#d9a53c'],
+    hen: ['#fff4e2', '#d98a4a', '#8a5a3c'],
+    beak: '#ff9a2e',
+    comb: '#e2402f',
+    statue: ['#ffcf4a', '#e0a02c'],
+  },
   /** A buried treasure: paint on the ground, and the hole. */
   cross: '#e2402f',
   hole: ['#4a3322', '#8a6540', '#a57c50'],

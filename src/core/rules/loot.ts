@@ -95,8 +95,8 @@ export function priceFor(
   return price;
 }
 
-/** What the trader brought: something useful, something from far away, and something special. */
-export function traderDeals(taste: Taste, rng: Rng): Deal[] {
+/** What lies on the stall: something useful, something from far away, and something special. More swaps bring more of the first two. */
+export function traderDeals(taste: Taste, rng: Rng, swaps = 3): Deal[] {
   const { stock, quests } = taste;
   const deals: Deal[] = [];
   const spoken: Goods = {};
@@ -123,6 +123,12 @@ export function traderDeals(taste: Taste, rng: Rng): Deal[] {
   const [first, second] = [kinds[0]!, kinds.length > 2 && rng.chance(0.4) ? kinds[2]! : kinds[1]];
   offer(...first, 2);
   if (second) offer(...second, 2);
+  const sold = deals.flatMap(({ get }) => entries(get.goods ?? {}).map(([good]) => good));
+  const others = [...byRoom.slice(1, 3), ...afar].filter(({ good }) => !sold.includes(good));
+  for (let i = 3; i < swaps && others.length; i++) {
+    const [other] = others.splice(others.indexOf(rng.pick(others)), 1);
+    offer(...inGoods(other!), 2);
+  }
 
   if (taste.plans.length) offer(TRADER.plan, { plan: taste.plans[0]! }, 1);
   else if (!taste.hasMap) offer(TRADER.map, { map: true }, 1);
@@ -135,12 +141,12 @@ const inGoods = ({ good, n }: { good: GoodId; n: number }): [value: number, get:
 ];
 
 /** Something that someone across the sea asked for. Gems for whoever has it. */
-export function traderOrder({ quests, stock }: Taste, rng: Rng): Order | null {
+export function traderOrder({ quests, stock }: Taste, rng: Rng, pays = 1): Order | null {
   const open = ORDERS.filter(({ after }) => knows(quests, after));
   if (!open.length) return null;
   const order = rng.pick(open);
   const { good, worth = WORTH[good] ?? 1 } = order;
   const n = Math.min(order.n, stock.limit(good));
-  const gems = Math.max(TRADER.leastGems, Math.round(n * worth * TRADER.pays));
+  const gems = Math.max(TRADER.leastGems, Math.round(n * worth * TRADER.pays * pays));
   return { give: { [good]: n }, gems, index: ORDERS.indexOf(order) };
 }

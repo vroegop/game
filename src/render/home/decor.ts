@@ -2,6 +2,7 @@ import { GATE, regionInfo, WAYSTONE, WAYSTONE_IDS, waystoneAt, type RegionId } f
 import { HOME_ISLAND, HOME_RIVER, OLD_HOMESTEAD, onLand, SEAT } from '../../core/home/island';
 import { FIRES, footprint, regionAt } from '../../core/home/layout';
 import { FORD_LENGTH } from '../../core/home/river';
+import { villageGround } from '../../core/home/villageLayout';
 import { Rng } from '../../core/rng';
 import { inRoom, snap } from '../../core/rules/grid';
 import { Near, type Round } from '../../core/rules/near';
@@ -48,6 +49,7 @@ export function decor(stage: Stage): View {
   const rocky = new Near<Round>([
     ...plants.scenery.flatMap(footprint),
     ...WAYSTONE_IDS.map((id) => ({ ...waystoneAt(id), r: WAYSTONE.radius })),
+    ...villageGround(),
   ]);
   const isOpen = (x: number, z: number) =>
     onLand(x, z, HOME_ISLAND.beach + 0.1, 0.4) &&

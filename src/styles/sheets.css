@@ -1513,6 +1513,30 @@ h3.load {
   color: var(--mint-dark);
   animation: action-in 0.4s var(--bounce);
 }
+.growth {
+  display: grid;
+  grid-template-columns: 72px 1fr;
+  align-items: center;
+  gap: 5px 14px;
+  margin-top: 16px;
+  padding: 12px 14px;
+  border-radius: 20px;
+  background: var(--card);
+  box-shadow: inset 0 0 0 2px var(--card-edge);
+}
+.growth img {
+  grid-row: span 3;
+  width: 72px;
+  height: 72px;
+}
+.growth b {
+  font: 400 17px/1.15 var(--font-display);
+}
+.growth small {
+  font-size: 14px;
+  line-height: 1.25;
+  color: var(--muted);
+}
 .trade__bye {
   margin-top: 6px;
   text-align: center;
