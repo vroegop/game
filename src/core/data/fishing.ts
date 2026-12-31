@@ -87,8 +87,8 @@ export const BAIT_PULL = 4;
 /** Where bait comes from: a tree that falls, earth that is tilled, and the forest after dark. */
 export const FORAGE = { worm: 0.35, tilled: 0.12, glowcaps: 3, near: 7, far: 30 } as const;
 
-/** Fish that only come at night or before a storm are this many times as likely then. */
-export const HOUR_PULL = 3;
+/** Fish that only come at night or before a storm are this many times as likely then. Storms are rare. */
+export const HOUR_PULL = { night: 3, storm: 9 } as const;
 /** The part of the day after which it is dark enough for night fish. */
 export const NIGHT_FROM = 0.5;
 /** Fishing levels that open the rest of the water. The sea is `SEA_LEVEL`. */
