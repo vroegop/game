@@ -1,4 +1,4 @@
-import { duration, percent } from '../../app/feedback';
+import { duration, workText } from '../../app/feedback';
 import { useLive } from '../../app/live';
 import { useGame } from '../../app/store';
 import {
@@ -13,6 +13,7 @@ import {
   type CaptainId,
   type PieceId,
 } from '../../core/data';
+import { mealGives } from '../../core/rules/energy';
 import { trophyPicture } from '../../app/names';
 import { Icon } from '../../ui/Icon';
 import { Lock, PlanLock } from '../../ui/Lock';
@@ -29,6 +30,7 @@ export function RestSheet({ leaving, onClose }: SheetProps) {
   const furniture = useLive(() => home.night.furniture);
   const trophies = useLive(() => home.night.trophies);
   const boost = useLive(() => energy.boost);
+  const { faster, more } = mealGives(boost);
   const stormy = useLive(() => home.surprises.isStormy);
   return (
     <Sheet title="Rest and comfort" leaving={leaving} onClose={onClose}>
@@ -49,9 +51,7 @@ export function RestSheet({ leaving, onClose }: SheetProps) {
       {home.repairs.isDone('lighthouse') && (
         <p className="note rest__note">The lighthouse makes every day {GIFTS.longerDay} seconds longer.</p>
       )}
-      {boost > 0 && (
-        <p className="note rest__note">Your meal makes you work {percent(boost)} faster today.</p>
-      )}
+      {boost > 0 && <p className="note rest__note">What you ate today gives {workText(faster, more)}.</p>}
       {player.hunts.known.length > 0 && (
         <>
           <h3 className="rest__title">Trophies on your walls</h3>

@@ -1,6 +1,6 @@
 export const SKILLS = {
-  woodcutting: { name: 'Woodcutting', gives: 'Chop faster' },
-  mining: { name: 'Mining', gives: 'Mine faster' },
+  woodcutting: { name: 'Woodcutting', gives: 'Chop faster, later more wood' },
+  mining: { name: 'Mining', gives: 'Mine faster, later more ore' },
   smithing: { name: 'Smithing', gives: 'Helpers work faster' },
   building: { name: 'Building', gives: 'Helpers work faster' },
   farming: { name: 'Farming', gives: 'Work the land faster, with more beds' },
@@ -17,9 +17,13 @@ export interface Needs {
 }
 export const SKILL_IDS = Object.keys(SKILLS) as SkillId[];
 
-/** XP for the next level = base * growth^(level - 1). */
-export const LEVEL_XP = { base: 50, growth: 1.1 };
-export const SPEED_PER_LEVEL = 0.04;
+/**
+ * XP for the next level: `base` for the first one, and `growth` times as much for every one after it.
+ * The first `early` steps grow faster, so a new player is quick to see something and later levels take their time.
+ */
+export const LEVEL_XP = { base: 50, early: 8, earlyGrowth: 1.2, growth: 1.1 };
+/** Levels make work faster up to `most`. Every level after that gives more wood and ore instead, on average. */
+export const WORK = { perLevel: 0.025, most: 0.25, extraPerLevel: 0.02 };
 export const COMBAT_PER_LEVEL = 0.1;
 
 /** What trees, rocks and fish give stands with them, in gathering.ts and fishing.ts. */

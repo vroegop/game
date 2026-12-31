@@ -1,8 +1,8 @@
 import { useLive } from '../../app/live';
-import { skillPicture } from '../../app/feedback';
+import { percent, skillPicture } from '../../app/feedback';
 import { unlockName, unlockPicture } from '../../app/unlocks';
 import { CARRY, SKILL_IDS, SKILLS, unlocksOf, type SkillId } from '../../core/data';
-import { carryWith, levelOf } from '../../core/rules/skills';
+import { carryWith, levelOf, workSpeed, workYield } from '../../core/rules/skills';
 import { Icon } from '../../ui/Icon';
 import { Picture } from '../../ui/Picture';
 
@@ -18,6 +18,14 @@ export function Skills() {
   );
 }
 
+/** Chopping and mining say how much faster the levels make them so far, and how much more wood or ore comes out. */
+function givesNow(id: SkillId, xp: number): string {
+  if (id !== 'woodcutting' && id !== 'mining') return SKILLS[id].gives;
+  const [faster, more] = [workSpeed(xp) - 1, workYield(xp) - 1];
+  if (!faster) return SKILLS[id].gives;
+  return `${percent(faster)} faster${more ? `, ${percent(more)} more` : ''}`;
+}
+
 /** One skill, with everything that it opens. What is still closed shows its level. */
 function Skill({ id }: { id: SkillId }) {
   const xp = useLive((g) => g.player.xp[id]);
@@ -30,7 +38,7 @@ function Skill({ id }: { id: SkillId }) {
       <b>
         {SKILLS[id].name} {level}
       </b>
-      <span>{SKILLS[id].gives}</span>
+      <span>{givesNow(id, xp)}</span>
       <div className="bar">
         <i style={{ width: `${progress * 100}%` }} />
       </div>
