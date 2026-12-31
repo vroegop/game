@@ -221,7 +221,7 @@ export class SceneryView implements View {
       stage.halo({ x, y: LIGHT_HEIGHT, z }, palette.lamp, 9, false);
       this.beam = beam();
       this.beam.position.set(x, LIGHT_HEIGHT, z);
-      stage.root.add(this.beam);
+      stage.stand(this.beam);
     }
     if (id === 'mine') {
       const [, y, off] = MINE_LAMP;
@@ -236,7 +236,7 @@ export class SceneryView implements View {
       const mill = new Group().add(hub);
       mill.position.set(x, 0, z);
       mill.rotation.y = turn;
-      stage.root.add(mill);
+      stage.stand(mill);
       return mill;
     });
     this.sails = { solid: solid!, glass: glass!, speed: speed * SAIL_SPEED, turned: 0.35 };

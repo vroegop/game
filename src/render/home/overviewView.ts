@@ -77,7 +77,7 @@ export class OverviewView implements View {
     while (edges.length < this.camps.length) {
       const edge = campEdge();
       edges.push(edge);
-      stage.root.add(edge);
+      stage.stand(edge);
     }
     edges.forEach((edge, i) => {
       const camp = this.camps[i];

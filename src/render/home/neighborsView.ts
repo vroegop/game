@@ -55,7 +55,7 @@ export class NeighborsView implements View {
         const { solid } = shown;
         shown.figure.object.traverse((node) => isSolidMesh(node) && solid.push(node));
         this.shown.set(neighbor, shown);
-        stage.root.add(shown.figure.object);
+        stage.stand(shown.figure.object);
       }
       const { figure } = shown;
       const away = distance(body.position, hero.position);

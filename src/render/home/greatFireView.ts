@@ -34,7 +34,7 @@ export class GreatFireView implements View {
     const { greatFire: fire } = stage.game.home;
     this.root.position.set(fire.x, 0, fire.z);
     this.root.add(this.fire, this.flame.object, this.smoke.object);
-    stage.root.add(this.root);
+    stage.stand(this.root);
     this.notes = this.asked;
     this.show(fire.step);
     this.kindle(fire.step);

@@ -17,6 +17,7 @@ import {
   Vector4,
 } from 'three';
 import type { Coast } from '../../core/home/coast';
+import type { Area, Relief } from '../../core/home/relief';
 import type { River } from '../../core/home/river';
 import { carve, type Corner } from './carve';
 import { palette } from '../palette';
@@ -93,6 +94,7 @@ function* tile(
   top: number,
   meadow: Meadow,
   river?: River,
+  relief?: Relief,
 ): Generator<void, BufferGeometry | null> {
   if (island.atMost(left + TILE / 2, top + TILE / 2) + CORNER < UNDER) return null;
   const positions: number[] = [];
@@ -117,7 +119,7 @@ function* tile(
       if (worn > 0.35) color.lerp(other.set(dry), Math.min(1, (worn - 0.35) * 2) * 0.6);
     }
     const n = positions.length / 3;
-    positions.push(x, landHeight(island, x, z), z);
+    positions.push(x, landHeight(island, x, z) + (relief?.height(x, z) ?? 0), z);
     colors.push(color.r, color.g, color.b);
     known.set(key, n);
     return n;
@@ -161,24 +163,25 @@ function* tile(
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
   geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
-  geometry.setAttribute('normal', new Float32BufferAttribute(slopes(island, positions), 3));
+  geometry.setAttribute('normal', new Float32BufferAttribute(slopes(island, positions, relief), 3));
   geometry.setIndex(index);
   return geometry;
 }
+/** Seen from above, the light on a hill tells its shape. This makes it as clear as on a steeper one. */
+const SHADED = 1.5;
 /** Measured on the land itself, so that light runs on from one tile to the next. */
-function slopes(island: Coast, positions: readonly number[]): number[] {
+function slopes(island: Coast, positions: ArrayLike<number>, relief?: Relief): number[] {
   const normals: number[] = [];
   const e = 0.3;
   for (let i = 0; i < positions.length; i += 3) {
     const [x, z] = [positions[i]!, positions[i + 2]!];
-    if (island.inland(x, z) > island.beach + e) {
-      normals.push(0, 1, 0);
-      continue;
-    }
-    const dx = landHeight(island, x - e, z) - landHeight(island, x + e, z);
-    const dz = landHeight(island, x, z - e) - landHeight(island, x, z + e);
-    const length = Math.hypot(dx, dz, 2 * e);
-    normals.push(dx / length, (2 * e) / length, dz / length);
+    let [dx, dz] = [0, 0];
+    if (island.inland(x, z) <= island.beach + e) {
+      dx = (landHeight(island, x + e, z) - landHeight(island, x - e, z)) / (2 * e);
+      dz = (landHeight(island, x, z + e) - landHeight(island, x, z - e)) / (2 * e);
+    } else if (relief) [dx, dz] = relief.slope(x, z).map((v) => v * SHADED) as [number, number];
+    const length = Math.hypot(dx, dz, 1);
+    normals.push(-dx / length, 1 / length, -dz / length);
   }
   return normals;
 }
@@ -350,13 +353,13 @@ function soil(
       uEarth: { value: new Color(palette.bareEarth) },
     });
     shader.vertexShader =
-      'varying vec2 vLand;\n' +
+      'varying vec2 vLand; varying float vHigh; varying vec2 vLeans;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\n vLand = position.xz;',
+        '#include <begin_vertex>\n vLand = position.xz; vHigh = position.y; vLeans = normal.xz;',
       );
     shader.fragmentShader =
-      `uniform float uTime, uStorm; uniform vec3 uSand, uEarth; uniform sampler2D uWear; uniform vec4 uWorn; varying vec2 vLand; ${NOISE} ${INLAND}\n` +
+      `uniform float uTime, uStorm; uniform vec3 uSand, uEarth; uniform sampler2D uWear; uniform vec4 uWorn; varying vec2 vLand; varying float vHigh; varying vec2 vLeans; ${NOISE} ${INLAND}\n` +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
         `#include <color_fragment>
@@ -364,6 +367,11 @@ function soil(
         float shore = inland(vLand) + (noise(vLand * .5) - .5) * .7 + (grain - .5) * .25;
         float wide = noise(vLand * .23);
         diffuseColor.rgb *= mix(vec3(.88, .98, .9), vec3(1.08, 1.03, .92), wide);
+        // Hollows are cool and deep green, tops are dry and light.
+        diffuseColor.rgb *= mix(vec3(1.), vec3(1.13, 1.08, .92), smoothstep(.2, 4., vHigh));
+        // The side towards the camera is always the darker one, so a hill shows its shape at every hour.
+        float lit = dot(vLeans, vec2(-.7071)) * step(0., vHigh);
+        diffuseColor.rgb *= mix(vec3(1.), lit > 0. ? vec3(1.3, 1.2, .95) : vec3(.56, .7, .76), min(1., abs(lit) * 1.5));
         // Little leaves, lighter than the grass around them.
         vec2 leaf = floor(vLand * 1.7);
         float seed = hash(leaf);
@@ -441,6 +449,8 @@ function water(colors: SeaColors, uniforms: ShaderMaterial['uniforms']): ShaderM
   });
 }
 
+type Tile = Mesh<BufferGeometry, MeshLambertMaterial>;
+
 /** Islands with beaches, and the sea around them. */
 export class Land {
   readonly object = new Group();
@@ -456,16 +466,18 @@ export class Land {
   private readonly materials: readonly MeshLambertMaterial[];
   private readonly meadow: Meadow;
   private readonly river: River | undefined;
+  private readonly relief: Relief | undefined;
   private readonly sea: Mesh<CircleGeometry, ShaderMaterial>;
   /** The squares that are there, by their place. */
-  private readonly tiles = new Map<number, Mesh[]>();
+  private readonly tiles = new Map<number, Tile[]>();
   /** The square that is being made, for when the camera gets there. */
-  private next: { key: number; made: Generator<void, Mesh[]> } | null = null;
+  private next: { key: number; made: Generator<void, Tile[]> } | null = null;
 
-  constructor(islands: readonly Coast[], meadow: Meadow, sea: SeaColors, river?: River) {
+  constructor(islands: readonly Coast[], meadow: Meadow, sea: SeaColors, river?: River, relief?: Relief) {
     this.islands = islands;
     this.meadow = meadow;
     this.river = river;
+    this.relief = relief;
     this.coast = coastPicture(islands, river);
     this.wear = new Wear();
     const coast = { uCoast: { value: this.coast.picture }, uArea: { value: this.coast.area } };
@@ -528,22 +540,45 @@ export class Land {
       return this.put(next.key, step.value);
     } while (performance.now() < end);
   }
-  private *make(i: number, j: number): Generator<void, Mesh[]> {
-    const meshes: Mesh[] = [];
+  /** Raises or lowers the squares in a part of the world after the ground changed there. */
+  settle({ left, right, top, bottom }: Area): void {
+    const { relief } = this;
+    if (!relief) return;
+    // The square that is being made knows the old ground.
+    this.next = null;
+    for (const [key, meshes] of this.tiles) {
+      const [x, z] = [(Math.floor(key / 1024) - 512) * TILE, ((key % 1024) - 512) * TILE];
+      if (x > right || x + TILE < left || z > bottom || z + TILE < top) continue;
+      for (const { geometry, material } of meshes) {
+        const island = this.islands[this.materials.indexOf(material)]!;
+        const position = geometry.getAttribute('position');
+        const normal = geometry.getAttribute('normal');
+        for (let i = 0; i < position.count; i++) {
+          const [px, pz] = [position.getX(i), position.getZ(i)];
+          position.setY(i, landHeight(island, px, pz) + relief.height(px, pz));
+        }
+        normal.array.set(slopes(island, position.array, relief));
+        position.needsUpdate = normal.needsUpdate = true;
+        geometry.computeBoundingSphere();
+      }
+    }
+  }
+  private *make(i: number, j: number): Generator<void, Tile[]> {
+    const meshes: Tile[] = [];
     for (const [n, island] of this.islands.entries()) {
-      const geometry = yield* tile(island, i * TILE, j * TILE, this.meadow, this.river);
+      const geometry = yield* tile(island, i * TILE, j * TILE, this.meadow, this.river, this.relief);
       if (!geometry) continue;
-      const mesh = new Mesh(geometry, this.materials[n]);
+      const mesh = new Mesh(geometry, this.materials[n]!);
       mesh.receiveShadow = true;
       meshes.push(mesh);
     }
     return meshes;
   }
-  private put(key: number, meshes: Mesh[]): void {
+  private put(key: number, meshes: Tile[]): void {
     this.tiles.set(key, meshes);
     if (meshes.length) this.object.add(...meshes);
   }
-  private drop(meshes: readonly Mesh[]): void {
+  private drop(meshes: readonly Tile[]): void {
     for (const mesh of meshes) {
       this.object.remove(mesh);
       mesh.geometry.dispose();

@@ -270,7 +270,7 @@ export class VillageView implements View {
       const { look, size = 1 } = PEOPLE_LOOKS[id];
       const figure = new Figure(models, body, look);
       figure.object.scale.setScalar(size);
-      stage.root.add(figure.object);
+      stage.stand(figure.object);
       const solid: SolidMesh[] = [];
       figure.object.traverse((node) => isSolidMesh(node) && solid.push(node));
       return { figure, solid, holds: null };

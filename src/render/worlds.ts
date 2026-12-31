@@ -3,6 +3,7 @@ import type { WorldId } from '../app/screens';
 import { controls } from '../app/controls';
 import type { Game } from '../core/game';
 import { HOME_ISLAND, HOME_RIVER } from '../core/home/island';
+import { Relief } from '../core/home/relief';
 import { LANDS } from '../core/home/sea';
 import { ARENA } from '../core/wild/arena';
 import { Land } from './engine/land';
@@ -16,6 +17,7 @@ import { FiresView } from './home/firesView';
 import { FishingView } from './home/fishingView';
 import { GateView } from './home/gateView';
 import { GhostView } from './home/ghostView';
+import { HillsView } from './home/hillsView';
 import { HousePlanView } from './home/housePlanView';
 import { GroundView } from './home/groundView';
 import { WindView } from './home/windView';
@@ -74,8 +76,11 @@ interface Setting {
 export const worlds: Record<WorldId, (setting: Setting) => World> = {
   home(setting) {
     const { home } = setting.game;
-    const stage = new Stage({ ...setting, fov: HOME_FOV, shadow: HOME_SHADOW });
-    stage.land = new Land(LANDS, meadow, palette.homeSea, HOME_RIVER);
+    const relief = new Relief();
+    const stage = new Stage({ ...setting, fov: HOME_FOV, shadow: HOME_SHADOW, relief });
+    stage.land = new Land(LANDS, meadow, palette.homeSea, HOME_RIVER, relief);
+    // Before the others, so that they find the ground as it is.
+    const hills = new HillsView(stage, relief);
     stage.root.add(stage.land.object);
     const ground = new GroundView(stage, stage.land.wear);
     const pieces = new PiecesView(stage);
@@ -86,6 +91,7 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
     return {
       stage,
       views: [
+        hills,
         new WeatherView(stage),
         decor(stage),
         new FiresView(stage),

@@ -106,7 +106,7 @@ export function reachField(radius: number) {
         #include <colorspace_fragment>
       }`,
   });
-  return onGround(new Mesh(new PlaneGeometry(radius * 2, radius * 2), material), 1);
+  return onGround(new Mesh(new PlaneGeometry(radius * 2, radius * 2, radius, radius), material), 1);
 }
 
 /** Red ground that fills up while a blow is on its way. With an `inner` part it is a ring, safe in the middle. */
@@ -216,7 +216,10 @@ export function buildingGrid() {
         #include <colorspace_fragment>
       }`,
   });
-  const mesh = onGround(new Mesh(new PlaneGeometry(FOOTING_SIZE, FOOTING_SIZE), material), 1);
+  const mesh = onGround(
+    new Mesh(new PlaneGeometry(FOOTING_SIZE, FOOTING_SIZE, FOOTING_SIZE / 2, FOOTING_SIZE / 2), material),
+    1,
+  );
   return Object.assign(mesh, { footing });
 }
 

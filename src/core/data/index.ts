@@ -13,6 +13,7 @@ export * from './gathering';
 export * from './quests';
 export * from './quickMoves';
 export * from './regions';
+export * from './relief';
 export * from './repairs';
 export * from './builds';
 export * from './goods';

@@ -30,7 +30,7 @@ export class GateView implements View {
     this.gate.position.set(GATE.x, 0, GATE.z);
     this.gate.rotation.y = Math.PI / 4;
     this.gate.add(object, this.portal);
-    stage.root.add(this.gate);
+    stage.stand(this.gate);
     const { gate } = stage.game.home;
     this.placed = this.stonesNow;
     for (const stone of loose.slice(0, this.placed)) this.lift(stone, 1);

@@ -1,4 +1,5 @@
 import { BatchedMesh, Euler, Group, type Material, Matrix4, Quaternion, Vector3 } from 'three';
+import type { Area, Relief } from '../../core/home/relief';
 import type { Copies } from './flock';
 import { coarse, type Part } from './geometry';
 
@@ -33,9 +34,18 @@ export class Assortment<Id extends string> {
   /** Every copy of every part, to change its shape. */
   private readonly copies: { part: PlacedPart; instance: number }[] = [];
   private isFar = false;
+  private readonly relief: Relief | null;
+  /** The copies of every model that is in use. */
+  private readonly used = new Map<Id, Copies>();
+  private readonly settlers: ((area: Area) => void)[] = [];
 
   /** `farCells` also makes a coarse shape of every model with that much detail left, see `lookFrom`. */
-  constructor(models: ReadonlyMap<Id, readonly Part[]>, { room = 32, cast = true, farCells = 0 } = {}) {
+  constructor(
+    models: ReadonlyMap<Id, readonly Part[]>,
+    { room = 32, cast = true, farCells = 0 } = {},
+    relief: Relief | null = null,
+  ) {
+    this.relief = relief;
     const farOf = (geometry: Part[0]) => (farCells ? coarse(geometry, farCells) : null);
     const sizes = new Map<Material, { corners: number; indices: number }>();
     for (const [geometry, material] of [...models.values()].flat()) {
@@ -70,6 +80,14 @@ export class Assortment<Id extends string> {
 
   /** Copies of one model, to use in the same way as a flock. */
   of(id: Id): Copies {
+    let copies = this.used.get(id);
+    if (!copies) this.used.set(id, (copies = this.copiesOf(id)));
+    return copies;
+  }
+  private copiesOf(id: Id): Copies {
+    const { relief } = this;
+    /** Where every copy is, and how high above the ground. */
+    const spots: { x: number; y: number; z: number }[] = [];
     const parts = this.models.get(id)!;
     const slots: number[][] = [];
     const free: number[] = [];
@@ -77,13 +95,27 @@ export class Assortment<Id extends string> {
       parts.forEach(({ batch }, i) => batch.mesh.setVisibleAt(slots[slot]![i]!, visible));
     const set: Copies['set'] = (slot, x, y, z, turn = 0, size = 1, height = size) => {
       matrix.compose(
-        position.set(x, y, z),
+        position.set(x, y + (relief?.height(x, z) ?? 0), z),
         quaternion.setFromEuler(euler.set(0, turn, 0)),
         scale.set(size, height, size),
       );
       parts.forEach(({ batch }, i) => batch.mesh.setMatrixAt(slots[slot]![i]!, matrix));
       show(slot, true);
+      const spot = (spots[slot] ??= { x, y, z });
+      spot.x = x;
+      spot.y = y;
+      spot.z = z;
     };
+    this.settlers.push(({ left, right, top, bottom }) =>
+      spots.forEach(({ x, y, z }, slot) => {
+        if (!relief || x < left || x > right || z < top || z > bottom) return;
+        parts.forEach(({ batch }, i) => {
+          batch.mesh.getMatrixAt(slots[slot]![i]!, matrix);
+          matrix.elements[13] = y + relief.height(x, z);
+          batch.mesh.setMatrixAt(slots[slot]![i]!, matrix);
+        });
+      }),
+    );
     return {
       set,
       add: (x, y, z, turn, size) => {
@@ -98,6 +130,10 @@ export class Assortment<Id extends string> {
         free.push(slot);
       },
     };
+  }
+  /** Puts what stands in a part of the world on the ground again, after that changed. */
+  settle(area: Area): void {
+    for (const settle of this.settlers) settle(area);
   }
   /** High up nobody sees the difference, and the whole of it is in view at once. */
   lookFrom(isFar: boolean): void {

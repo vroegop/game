@@ -73,7 +73,9 @@ export class GhostView implements View {
   constructor(stage: Stage) {
     this.stage = stage;
     this.grid.visible = this.object.visible = this.spot.visible = false;
-    stage.root.add(this.object, this.grid, this.spot, this.reach);
+    stage.stand(this.object);
+    stage.lay(this.spot);
+    stage.root.add(this.grid, this.reach);
   }
 
   update(): void {
@@ -102,6 +104,7 @@ export class GhostView implements View {
     this.at.z = position.z;
     (middle!.value as Vector2).set(position.x, position.z);
     this.grid.position.set(Math.round(position.x / 2) * 2, 0.035, Math.round(position.z / 2) * 2);
+    this.stage.drape(this.grid);
     this.spot.position.set(position.x, 0.04, position.z);
     this.survey();
   }
@@ -166,7 +169,8 @@ export class GhostView implements View {
     this.reach.visible = show!.value > 0.02;
     if (!bed) return;
     (color!.value as Color).set(bed.trees ? palette.fits : palette.blocked);
-    this.reach.position.set(builder.spot.x, 0.03, builder.spot.z);
+    this.reach.position.set(builder.spot.x, 0.05, builder.spot.z);
+    this.stage.drape(this.reach);
   }
   /** A patch of earth opens up to the patches beside it. */
   private join(): void {

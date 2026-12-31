@@ -130,7 +130,7 @@ export class FiresView implements View {
     const flame = new GreatFlame(true);
     flame.object.position.set(x, 0.25, z);
     flame.object.scale.setScalar(FULL);
-    this.stage.root.add(flame.object);
+    this.stage.stand(flame.object);
     return { x, z, flame, size: FULL, goal: FULL, dark: this.glow({ x, z }, FULL) };
   }
 }

@@ -25,7 +25,8 @@ export class TreasureView implements View {
     this.chest = trunk(stage.models, TRUNK_SIZE);
     this.cross.scale.setScalar(1.3);
     this.hole.visible = this.chest.body.visible = false;
-    stage.root.add(this.cross, this.hole, this.chest.body);
+    stage.stand(this.chest.body);
+    stage.lay(this.cross, this.hole);
     stage.on('dug', ({ at }) => {
       const { chips } = stage;
       chips.burst({ ...at, y: 0.3 }, palette.hole, 16, { speed: 3, up: 6, size: 0.16 });

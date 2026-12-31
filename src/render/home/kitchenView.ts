@@ -16,7 +16,7 @@ export class KitchenView implements View {
     this.pot = stage.models.make('cauldron', 0.8);
     this.raw.scale.setScalar(1.25);
     this.pot.visible = this.raw.visible = false;
-    stage.root.add(this.pot, this.raw);
+    stage.stand(this.pot, this.raw);
     stage.on('cookingStarted', ({ meal }) => {
       const next = meal === 'grilled' ? this.raw : this.pot;
       if (next !== this.shown) stage.pop(next, next === this.raw ? 1.25 : 0.8);

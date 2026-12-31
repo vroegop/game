@@ -28,10 +28,13 @@ export class HeroView implements View {
 
   constructor(stage: Stage) {
     this.stage = stage;
-    const { game, models, root } = stage;
+    const { game, models } = stage;
     const { hero } = game.home;
     this.figure = new Figure(models, hero, ...outfit(game.player.gear.armor));
-    root.add(this.figure.object, this.pack, this.ring);
+    stage.stand(this.figure.object);
+    // Carried, so it is as high as the hero is.
+    stage.standAt(this.figure.object.position, this.pack);
+    stage.lay(this.ring);
     const celebrate = () =>
       stage.sparks.burst(this.chest(), [palette.gold, palette.goldLight], 24, { up: 5 });
     stage.on('levelUp', () =>

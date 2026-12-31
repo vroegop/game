@@ -10,6 +10,7 @@ import {
   Quaternion,
   Vector3,
 } from 'three';
+import type { Area, Relief } from '../../core/home/relief';
 import { coarse, type Part } from './geometry';
 
 const matrix = new Matrix4();
@@ -46,7 +47,7 @@ export interface FlockOptions {
   many?: boolean;
 }
 
-/** Copies of one model that stand, move, hide and go. */
+/** Copies of one model that stand, move, hide and go. `y` is how high above the ground. */
 export interface Copies {
   add(x: number, y: number, z: number, turn?: number, size?: number): number;
   set(slot: number, x: number, y: number, z: number, turn?: number, size?: number, height?: number): void;
@@ -72,6 +73,11 @@ export class Flock implements Copies {
   /** The copies in view. All parts of the model share it. */
   private drawn: InstancedBufferAttribute;
   private shown: Int32Array;
+  /** How high every copy stands above the ground. */
+  private above: Float32Array;
+  /** Copies that know how high the ground is under them. The rest find out when they come into view. */
+  private settled: Uint8Array;
+  private readonly relief: Relief | null;
   private changed = true;
   private readonly free: number[] = [];
   /** From the foot of the model to its furthest point. */
@@ -87,12 +93,16 @@ export class Flock implements Copies {
   constructor(
     parts: readonly Part[],
     { room = 16, cast = true, receive = true, small = false, many = false }: FlockOptions = {},
+    relief: Relief | null = null,
   ) {
+    this.relief = relief;
     this.small = small;
     this.shapes = parts.map(([geometry]) => [geometry, many ? coarse(geometry) : geometry]);
     this.room = room;
     this.all = new Float32Array(room * SIZE);
     this.shown = new Int32Array(room);
+    this.above = new Float32Array(room);
+    this.settled = new Uint8Array(room);
     this.squareOf = new Int32Array(room).fill(NOWHERE);
     this.drawn = this.buffer();
     this.margin = cast ? SHADOW_REACH : 1;
@@ -127,13 +137,31 @@ export class Flock implements Copies {
     );
     this.setMatrix(slot, matrix);
   }
-  /** For copies that lean over. */
+  /** For copies that lean over. As everywhere, the height is above the ground. */
   setMatrix(slot: number, value: Matrix4): void {
     const { elements } = value;
     value.toArray(this.all, slot * SIZE);
+    this.above[slot] = elements[13];
+    this.settled[slot] = 0;
     this.changed = true;
     this.largest = Math.max(this.largest, this.radius * Math.hypot(elements[4], elements[5], elements[6]));
     this.moveTo(slot, elements[15] && elements[5] ? squareAt(elements[12], elements[14]) : NOWHERE);
+  }
+  /** Puts what stands in a part of the world on the ground again, after that changed. */
+  settle({ left, right, top, bottom }: Area): void {
+    for (let slot = 0; slot < this.count; slot++) {
+      if (this.squareOf[slot] === NOWHERE) continue;
+      const [x, z] = [this.all[slot * SIZE + 12]!, this.all[slot * SIZE + 14]!];
+      if (x < left || x > right || z < top || z > bottom) continue;
+      this.settled[slot] = 0;
+    }
+  }
+  private lift(slot: number): void {
+    const { all, relief } = this;
+    const at = slot * SIZE;
+    this.settled[slot] = 1;
+    this.changed = true;
+    if (relief) all[at + 13] = this.above[slot]! + relief.height(all[at + 12]!, all[at + 14]!);
   }
   hide(slot: number): void {
     this.setMatrix(slot, HIDDEN);
@@ -173,6 +201,7 @@ export class Flock implements Copies {
       for (const slot of there) {
         // Spread evenly, so grass gets thinner everywhere at once.
         if (share < 1 && (slot * GOLDEN) % 1 > share) continue;
+        if (!this.settled[slot]) this.lift(slot);
         if (!this.inView(view, slot * SIZE)) continue;
         if (shown[n] !== slot) {
           shown[n] = slot;
@@ -219,7 +248,11 @@ export class Flock implements Copies {
   }
   private grow(): void {
     this.room *= 2;
-    const { all, shown } = this;
+    const { all, shown, above, settled } = this;
+    this.settled = new Uint8Array(this.room);
+    this.settled.set(settled);
+    this.above = new Float32Array(this.room);
+    this.above.set(above);
     this.all = new Float32Array(this.room * SIZE);
     this.all.set(all);
     this.shown = new Int32Array(this.room);

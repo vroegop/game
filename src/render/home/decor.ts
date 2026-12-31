@@ -310,7 +310,8 @@ export function decor(stage: Stage): View {
     OLD_HOMESTEAD.z + Math.sin(mooring) * off,
   );
   boat.rotation.y = 0.6;
-  root.add(seat, boat);
+  stage.stand(seat);
+  root.add(boat);
 
   return {
     update() {

@@ -126,7 +126,7 @@ export class GuideView implements View {
   constructor(stage: Stage) {
     this.stage = stage;
     this.arrow.visible = false;
-    stage.root.add(this.arrow);
+    stage.stand(this.arrow);
   }
 
   update(): void {

@@ -35,7 +35,7 @@ export class TraderView implements View {
     this.rig = new Rig(sails);
     this.boat = new Group().add(build(bake(hull)), this.rig.object);
     this.figure = new Figure(stage.models, trader.body, 'hoarder');
-    stage.root.add(this.boat, this.figure.object);
+    stage.stand(this.boat, this.figure.object);
     const [side, y, out] = STALL_LAMP;
     const [sin, cos] = [Math.sin(STALL.turn), Math.cos(STALL.turn)];
     stage.halo(

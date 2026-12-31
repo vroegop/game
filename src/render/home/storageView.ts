@@ -19,14 +19,14 @@ export class StorageView implements View {
     });
   }
   update(): void {
-    const { game, models, root } = this.stage;
+    const { game, models } = this.stage;
     const { upgrades } = game.player.stock;
     const key = JSON.stringify(entries(upgrades));
     if (key !== this.shown) {
       this.shown = key;
       this.clear();
       this.pile = build(stockpile(models, upgrades));
-      root.add(this.pile);
+      this.stage.stand(this.pile);
     }
     if (!this.pile) return;
     const { pieces, builder } = game.home;

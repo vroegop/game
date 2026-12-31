@@ -21,6 +21,8 @@ const TITLE_AT = { x: CAMP.x + 1, z: CAMP.z };
 const FAR_FROM_HOME = 40;
 /** Zoomed out: higher, steeper and with a wider lens, so the ground around the hero reads like a plan. */
 const OVERVIEW = { fov: 42, tilt: 1.12, far: 100 };
+/** Paces above the ground that the camera looks at. */
+const LOOKS_AT = 0.6;
 /** Half the width of the area with shadows, from close by and from above. */
 export const HOME_SHADOW = 23;
 const OVERVIEW_SHADOW = 58;
@@ -69,7 +71,9 @@ export class HomeCamera implements View, GroundPointer {
     this.wasTitle = !stage.game.home.playing;
     this.evening = this.wasTitle ? 1 : 0;
     // A quick move has a wipe over it, so nobody sees the camera jump.
-    stage.on('movedQuickly', ({ to }) => Object.assign(this.view, { x: to.x, z: to.z }));
+    stage.on('movedQuickly', ({ to }) =>
+      Object.assign(this.view, { x: to.x, z: to.z, up: LOOKS_AT + stage.heightAt(to.x, to.z) }),
+    );
     this.title = titleView(TITLE_AT, this.standing());
     this.aim();
     Object.assign(this.view, this.goal);
@@ -96,11 +100,19 @@ export class HomeCamera implements View, GroundPointer {
     return { x: (right + down) * Math.SQRT1_2, z: (down - right) * Math.SQRT1_2 };
   }
   under(x: number, y: number, height = 0): Vec2 {
-    const { camera } = this.stage;
+    const { stage } = this;
+    const { camera } = stage;
     const ray = new Vector3((x / window.innerWidth) * 2 - 1, 1 - (y / window.innerHeight) * 2, 0.5);
     ray.unproject(camera).sub(camera.position);
-    const k = (height - camera.position.y) / ray.y;
-    return { x: camera.position.x + ray.x * k, z: camera.position.z + ray.z * k };
+    const { x: eyeX, y: eyeY, z: eyeZ } = camera.position;
+    const at = { x: this.view.x, z: this.view.z };
+    // Hills are less steep than the look of the camera, so this comes closer with every step.
+    for (let i = 0; i < 8; i++) {
+      const k = (stage.heightAt(at.x, at.z) + height - eyeY) / ray.y;
+      at.x = eyeX + ray.x * k;
+      at.z = eyeZ + ray.z * k;
+    }
+    return at;
   }
 
   update(): void {
@@ -112,7 +124,8 @@ export class HomeCamera implements View, GroundPointer {
     this.swoop -= frame.delta;
     this.aim();
     // Who left the game far from home goes on there, without a flight over the sea.
-    if (starts && distance(view, goal) > FAR_FROM_HOME) Object.assign(view, { x: goal.x, z: goal.z });
+    if (starts && distance(view, goal) > FAR_FROM_HOME)
+      Object.assign(view, { x: goal.x, z: goal.z, up: goal.up });
     const k = smooth(this.swoop > 0 ? 2.6 : 6);
     for (const key of Object.keys(view) as (keyof typeof view)[]) view[key] += (goal[key] - view[key]) * k;
     const { camera } = stage;
@@ -166,9 +179,10 @@ export class HomeCamera implements View, GroundPointer {
       goal.fov = lerp(HOME_FOV, OVERVIEW.fov, out);
       goal.tilt = lerp(0.82, OVERVIEW.tilt, out);
       goal.far = lerp(now === 'bed' ? 34 : now ? 42 : far, OVERVIEW.far, out) * wide;
-      goal.up = 0.6;
+      goal.up = LOOKS_AT;
       goal.ahead = 0;
     }
+    goal.up += stage.heightAt(goal.x, goal.z);
   }
 
   private light(): void {
@@ -191,7 +205,7 @@ export class HomeCamera implements View, GroundPointer {
     const isGreat = at !== null && (at === game.home.greatFire || at === SQUARE);
     const height = isGreat ? 4.4 : near?.spirit ? 3.2 : at === fire ? 1.2 : 1.9;
     if (at && lamp.intensity < 0.3) {
-      lamp.position.set(at.x, height, at.z);
+      lamp.position.set(at.x, height + stage.heightAt(at.x, at.z), at.z);
       lamp.distance = isGreat ? 26 : near?.spirit ? 19 : 11;
       lamp.color.set(near?.spirit ? palette.captains.whisper.glow : palette.pointLight);
     }

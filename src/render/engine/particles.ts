@@ -18,15 +18,20 @@ import { frame, pickOne, random } from './frame';
 
 export interface Point {
   x: number;
+  /** Above the ground. */
   y: number;
   z: number;
 }
+/** How high the ground is at a place. */
+type HeightAt = (x: number, z: number) => number;
 type Colors = string | readonly string[];
 
 interface Particle {
   x: number;
+  /** Above the ground where it began. */
   y: number;
   z: number;
+  ground: number;
   vx: number;
   vy: number;
   vz: number;
@@ -45,7 +50,7 @@ class Pool {
   count = 0;
   constructor(room: number) {
     this.list = Array.from({ length: room }, () => ({
-      ...{ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 },
+      ...{ x: 0, y: 0, z: 0, ground: 0, vx: 0, vy: 0, vz: 0 },
       ...{ size: 1, age: 0, life: 1, gravity: 0, wander: 0, phase: 0 },
       color: new Color(),
     }));
@@ -88,8 +93,10 @@ const dummy = new Object3D();
 export class Chips {
   readonly object: InstancedMesh;
   private readonly pool = new Pool(220);
+  private readonly heightAt: HeightAt;
 
-  constructor() {
+  constructor(heightAt: HeightAt) {
+    this.heightAt = heightAt;
     const { length } = this.pool.list;
     const material = new MeshLambertMaterial({ flatShading: true });
     this.object = new InstancedMesh(new IcosahedronGeometry(1, 0), material, length);
@@ -101,12 +108,14 @@ export class Chips {
 
   burst(at: Point, colors: Colors, n: number, options: Burst = {}): void {
     const { speed = 4, up = 4, size = 0.12, life = 0.8, gravity = 14, spread = 0.3 } = options;
+    const ground = this.heightAt(at.x, at.z);
     for (let i = 0; i < n; i++) {
       const p = this.pool.take(colors);
       if (!p) return;
       const angle = random(0, Math.PI * 2);
       const v = random(0.3, 1) * speed;
       p.x = at.x + random(-spread, spread);
+      p.ground = ground;
       p.y = Math.max(0.05, at.y + random(-spread, spread));
       p.z = at.z + random(-spread, spread);
       p.vx = Math.cos(angle) * v;
@@ -134,7 +143,7 @@ export class Chips {
         p.vy *= -0.4;
         p.vz *= 0.4;
       }
-      dummy.position.set(p.x, p.y, p.z);
+      dummy.position.set(p.x, p.ground + p.y, p.z);
       dummy.scale.setScalar(p.size * (1 - (p.age / p.life) ** 2));
       dummy.rotation.set(p.age * 5, p.age * 3, 0);
       dummy.updateMatrix();
@@ -171,8 +180,10 @@ export class Sparks {
   /** Whether halos cover what is behind them. Where the camera is close to them, that would hide a fight. */
   covering = true;
   private readonly pool = new Pool(220);
+  private readonly heightAt: HeightAt;
 
-  constructor() {
+  constructor(heightAt: HeightAt) {
+    this.heightAt = heightAt;
     const room = this.pool.list.length + MAX_HALOS;
     const geometry = new BufferGeometry();
     for (const [name, size] of [
@@ -247,6 +258,7 @@ export class Sparks {
     const { velocity = [0, 0, 0], size = 0.3, life = 1, wander = 0 } = options;
     p.x = at.x;
     p.y = at.y;
+    p.ground = this.heightAt(at.x, at.z);
     p.z = at.z;
     [p.vx, p.vy, p.vz] = velocity;
     p.size = size;
@@ -256,6 +268,7 @@ export class Sparks {
   }
   burst(at: Point, colors: Colors, n: number, options: Omit<Burst, 'spread'> = {}): void {
     const { speed = 4, up = 3, size = 0.35, life = 0.7, gravity = 6 } = options;
+    const ground = this.heightAt(at.x, at.z);
     for (let i = 0; i < n; i++) {
       const p = this.pool.take(colors);
       if (!p) return;
@@ -263,6 +276,7 @@ export class Sparks {
       const v = random(0.3, 1) * speed;
       p.x = at.x;
       p.y = at.y;
+      p.ground = ground;
       p.z = at.z;
       p.vx = Math.cos(angle) * v;
       p.vy = random(-0.2, 1) * up;
@@ -288,7 +302,7 @@ export class Sparks {
       if (n >= MAX_HALOS) break;
       const flicker = 0.86 + 0.14 * Math.sin(time * 9 + h.phase) * Math.sin(time * 5.3 + h.phase * 2);
       const k = (h.always ? 0.35 + 0.65 * dark : dark) * flicker * 0.5;
-      positions.setXYZ(n, h.x, h.y, h.z);
+      positions.setXYZ(n, h.x, this.heightAt(h.x, h.z) + h.y, h.z);
       tints.setXYZ(n, h.color.r * k, h.color.g * k, h.color.b * k);
       covers.setX(n, this.covering ? k * 0.65 : 0);
       sizes.setX(n++, h.size);
@@ -308,7 +322,7 @@ export class Sparks {
         p.z += Math.cos(p.age * 1.1 + p.phase * 2) * p.wander * delta;
         k = Math.sin(Math.PI * part) * (0.6 + 0.4 * Math.sin(p.age * 6 + p.phase));
       }
-      positions.setXYZ(n, p.x, p.y, p.z);
+      positions.setXYZ(n, p.x, p.ground + p.y, p.z);
       tints.setXYZ(n, p.color.r * k, p.color.g * k, p.color.b * k);
       covers.setX(n, 0);
       sizes.setX(n++, p.size);
