@@ -94,6 +94,7 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   fireFed: ['thud', 'light'],
   favorDone: ['perfect', 'success'],
   boarded: ['splash', 'light'],
+  sailSet: ['snap', 'light'],
   landed: ['thud', 'light'],
   tilled: ['dig', 'light'],
   sown: ['snap', 'light'],
@@ -432,12 +433,18 @@ function connectHome(events: Emitter<GameEvents>): void {
   events.on('windAgainst', () =>
     say(
       'Straight into the wind',
-      'No boat can do that. Sail at an angle, first to one side, then to the other',
+      'No boat can do that. Steer to one side of the red, and later to the other',
       {
         picture: useGame.getState().game.home.boat.id!,
       },
     ),
   );
+  events.on('goesRound', () =>
+    say('Round and round', 'Drag straight up, or tap the wheel, to put the rudder in the middle', {
+      picture: useGame.getState().game.home.boat.id!,
+    }),
+  );
+  events.on('holdOpened', () => useGame.getState().openSheet('ship'));
   events.on('harborGrown', ({ level }) =>
     onceClosed(() =>
       proud('harbor', HARBOR[level]!.name, 'Storms damage a boat at your dock less often now'),
@@ -583,7 +590,7 @@ function connectHome(events: Emitter<GameEvents>): void {
   events.on('gateEntered', () => useGame.getState().dispatchScreen({ type: 'go', to: 'wild' }));
 }
 const BOAT_NEWS: Record<BoatId, string> = {
-  raft: 'Go on board, and steer with your thumb. What you carry goes in the hold',
+  raft: 'Go on board. Drag up for sail, and sideways for the rudder',
   sailboat: 'Now you can cross the open sea',
   brig: 'No storm and no island is too far for this one',
 };

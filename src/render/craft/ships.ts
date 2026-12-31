@@ -5,7 +5,8 @@ import type { Models } from '../engine/models';
 import { palette } from '../palette';
 import { block, shapes } from './block';
 import { raft, RAFT_TOP } from './raft';
-import { sailboat, SAILBOAT_DECK, sheet, type Point } from './sailboat';
+import { sailboat, SAILBOAT_DECK } from './sailboat';
+import { loose, Rig, type Sail } from './sails';
 
 /** The brig is a larger sailboat with a second mast. */
 const BRIG = 1.25;
@@ -42,17 +43,26 @@ const CARGO: Record<
   ],
 };
 
-/** A boat as it looks after so many upgrades. The front points to +z. */
-export function ship(models: Models, id: BoatId, level: number): Part[] {
+/** A boat as it looks after so many upgrades, without its sails. The front points to +z. */
+export function hullOf(models: Models, id: BoatId, level: number): Part[] {
   const g = new Group();
-  if (id === 'raft') g.add(build(raft()));
+  if (id === 'raft') g.add(raft().hull);
   else if (id === 'sailboat')
-    g.add(build(sailboat(sailsOf(id, level), level > 1 ? blade.copper[0] : undefined)));
+    g.add(sailboat(sailsOf(id, level), level > 1 ? blade.copper[0] : undefined).hull);
   else {
-    const hull = build(sailboat(sailsOf(id, level), brig.hull));
+    const { hull } = sailboat(sailsOf(id, level), brig.hull);
     hull.scale.setScalar(BRIG);
     g.add(hull);
-    secondMast(g, sailsOf(id, level));
+    block(g, shapes.cylinder, {
+      color: post,
+      at: [0, (SECOND.top + 1) / 2, SECOND.z],
+      size: [0.13, SECOND.top - 1, 0.13],
+    });
+    block(g, shapes.box, {
+      color: sailsOf(id, level).stripe,
+      at: [0, SECOND.top + 0.1, SECOND.z - 0.4],
+      size: [0.03, 0.3, 0.8],
+    });
   }
   for (const [what, x, z, size] of CARGO[id].slice(0, level + 1)) {
     const thing = models.make(what, size);
@@ -60,64 +70,58 @@ export function ship(models: Models, id: BoatId, level: number): Part[] {
     thing.rotation.y = x * 0.4;
     g.add(thing);
   }
-  if (id === 'raft') dressRaft(g, level);
+  if (id === 'raft' && level > 1) layDeck(g);
   if (id === 'brig') dressBrig(g, level);
   return bake(g);
+}
+/** The sails of that boat, which turn with the wind. */
+export function rigOf(id: BoatId, level: number): Rig {
+  if (id === 'raft') return new Rig(level > 0 ? [...raft().sails, RAFT_JIB] : raft().sails);
+  const cloth = sailsOf(id, level);
+  const { sails } = sailboat(cloth);
+  if (id === 'sailboat') return new Rig(sails);
+  // The second mast stands behind the captain.
+  const { z, top } = SECOND;
+  const at = (y: number, back: number) => [0, y / BRIG, (z - back) / BRIG] as const;
+  const mizzen = loose(cloth, {
+    low: at(3.1, 0),
+    high: at(top - 0.3, 0),
+    corner: at(3.3, 2.2),
+    rows: 4,
+    most: 1.3,
+  });
+  return new Rig([...sails, mizzen], BRIG);
+}
+/** The boat with its sails up and the wind from the side, for pictures and for boats that only pass by. */
+export function ship(models: Models, id: BoatId, level: number): Group {
+  const rig = rigOf(id, level);
+  rig.update(1.9, 1, 1);
+  return new Group().add(build(hullOf(models, id, level)), rig.object);
 }
 function sailsOf(id: 'sailboat' | 'brig', level: number): { cloth: string; stripe: string } {
   if (id === 'sailboat') return level > 2 ? { cloth: sail.cloth, stripe: styles.blossom.petals[1] } : sail;
   return { cloth: sail.cloth, stripe: level > 1 ? palette.gold : brig.stripe };
 }
 
-function dressRaft(g: Group, level: number): void {
-  // A second sail in front of the mast.
-  if (level > 0) {
-    const [high, low, back]: Point[] = [
-      [0, 3.5, -0.75],
-      [0, 0.75, 2],
-      [0, 1.05, -0.4],
-    ];
-    const mix = (a: Point, b: Point, k: number, out = 0): Point => [
-      a[0] + (b[0] - a[0]) * k - out,
-      a[1] + (b[1] - a[1]) * k,
-      a[2] + (b[2] - a[2]) * k,
-    ];
-    const rows = [0.03, 0.4, 0.7, 1].map((down) =>
-      [0, 0.5, 1].map((k) => mix(mix(high!, low!, down), mix(high!, back!, down), k, k === 0.5 ? 0.3 : 0)),
-    );
-    for (let i = 1; i < rows.length; i++)
-      block(g, sheet([rows[i - 1]!, rows[i]!], true), {
-        color: i % 2 ? sail.cloth : sail.stripe,
-        at: [0, 0, 0],
-        size: [1, 1, 1],
-      });
-  }
-  if (level > 1)
-    for (let i = 0; i < 7; i++)
-      block(g, shapes.box, {
-        color: wood[i % 3]!,
-        at: [0, RAFT_TOP + 0.02, -1.95 + i * 0.65],
-        size: [2.9, 0.08, 0.6],
-      });
-}
+/** A second sail on the raft, on a line from the mast to the bow. */
+const RAFT_JIB: Sail = loose(sail, {
+  low: [0, 0.75, 2],
+  high: [0, 3.5, -0.75],
+  corner: [0, 1.05, -0.4],
+  rows: 3,
+  most: 0.6,
+  swell: 0.3,
+});
+/** The second mast of the brig. */
+const SECOND = { z: -2.2, top: 6.2 } as const;
 
-/** It stands behind the captain, with a sail along the ship. */
-function secondMast(g: Group, { cloth, stripe }: { cloth: string; stripe: string }): void {
-  const [z, top] = [-2.2, 6.2];
-  block(g, shapes.cylinder, { color: post, at: [0, (top + 1) / 2, z], size: [0.13, top - 1, 0.13] });
-  const at = (up: number, k: number): Point => [
-    -Math.sin(k * Math.PI) * 0.4 * Math.sin(up * Math.PI),
-    3.1 + up * 2.7,
-    z - 0.15 - k * (2.1 - up * 1.5),
-  ];
-  const rows = [0, 0.25, 0.5, 0.75, 1].map((up) => [1, 0.66, 0.33, 0].map((k) => at(up, k)));
-  for (let i = 1; i < rows.length; i++)
-    block(g, sheet([rows[i]!, rows[i - 1]!], true), {
-      color: i % 2 ? cloth : stripe,
-      at: [0, 0, 0],
-      size: [1, 1, 1],
+function layDeck(g: Group): void {
+  for (let i = 0; i < 7; i++)
+    block(g, shapes.box, {
+      color: wood[i % 3]!,
+      at: [0, RAFT_TOP + 0.02, -1.95 + i * 0.65],
+      size: [2.9, 0.08, 0.6],
     });
-  block(g, shapes.box, { color: stripe, at: [0, top + 0.1, z - 0.4], size: [0.03, 0.3, 0.8] });
 }
 function dressBrig(g: Group, level: number): void {
   // Iron ribs up the sides.
