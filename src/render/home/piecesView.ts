@@ -3,7 +3,7 @@ import { type Mesh, type MeshLambertMaterial, Vector3 } from 'three';
 import {
   ANVIL,
   CELL,
-  METALS,
+  SUIT_IDS,
   PIECE_IDS,
   pieceInfo,
   roleOf,
@@ -15,7 +15,7 @@ import {
 import type { Piece } from '../../core/home/pieces';
 import { clamp, distance, type Vec2 } from '../../core/math';
 import { inRoom, type Room } from '../../core/rules/grid';
-import { metalOf } from '../../core/rules/items';
+import { suitOf } from '../../core/rules/items';
 import { styleOf } from '../../core/rules/houses';
 import { farmLooks, type FarmLook } from '../craft/farm';
 import { gradeLook, lookOf, pieceLook, standLook, type LookId } from '../craft/pieces';
@@ -68,7 +68,7 @@ const RANKS = [1, 2, 3] as const;
 /** As it is built, and after every upgrade. */
 const FURNACES = [0, ...STATIONS.furnace.upgrades.map((_, i) => i + 1)].map((n) => gradeLook('furnace', n));
 const ANVILS = [0, ...ANVIL.upgrades.map((_, i) => i + 1)].map((n) => gradeLook('anvil', n));
-const STANDS = METALS.map(standLook);
+const STANDS = SUIT_IDS.map(standLook);
 const looking = new Vector3();
 const LOW_WALL = 0.28;
 /** A roof is as good as solid from here on. */
@@ -188,7 +188,7 @@ export class PiecesView implements View {
 
   /** How a piece looks now. */
   private lookOf({ id, suit }: Piece): LookId {
-    if (suit) return standLook(metalOf(suit));
+    if (suit) return standLook(suitOf(suit));
     if (id === 'furnace' || id === 'anvil') return gradeLook(id, this.stage.game.home.works.levels[id]);
     const { wonFrom } = pieceInfo(id);
     return lookOf(id, wonFrom ? this.stage.game.player.hunts.rankOf(wonFrom) : 0);

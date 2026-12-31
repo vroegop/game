@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { entries, ITEM_IDS, itemInfo, PIECES, suitOf, TIER, WORTH, type ItemId } from '../data';
+import { ARROWS, entries, ITEM_IDS, itemInfo, PIECES, suitInfo, WORTH, type ItemId } from '../data';
 import { Emitter } from '../events';
 import { Game, newGame, type GameState } from '../game';
 import type { GameEvents } from '../gameEvents';
 import { Rng } from '../rng';
 import { snap } from '../rules/grid';
+import { levelOf } from '../rules/skills';
 import { wearing } from '../rules/items';
 import { homeLayout } from './layout';
 import { todoOf } from './todo';
@@ -32,7 +33,7 @@ function start(change: (state: GameState) => void = () => undefined) {
   const state = newGame();
   const { player, home } = state;
   player.items = wearing({ axe: 4, pick: 4 });
-  for (const skill of ['smithing', 'carrying'] as const) player.xp[skill] = 1e7;
+  for (const skill of ['smithing', 'carrying', 'crafting'] as const) player.xp[skill] = 1e7;
   player.quests.done = ['flint', 'tree', 'pick', 'stone', 'room', 'bed', 'chest', 'sleep', 'smelt', 'forge'];
   player.quests.counts = { forge: 1 };
   Object.assign(player.stock, { hasChest: true, chest: { wood: 20, ironbar: 60, goldbar: 20 } });
@@ -102,8 +103,8 @@ describe('forging', () => {
     forge('helmet4');
     expect(player.quests.quest('armor').count).toBe(1);
     expect(todoOf(home, 'armor').filter(({ done }) => done)).toHaveLength(1);
-    for (const id of suitOf(TIER.iron)) forge(id);
-    expect(player.items.suit).toBe(TIER.iron);
+    for (const id of suitInfo('metal4').items) forge(id);
+    expect(player.items.suit?.id).toBe('metal4');
     expect(player.quests.quest('armor').count).toBe(5);
   });
 
@@ -120,31 +121,31 @@ describe('forging', () => {
 
 describe('an armour stand', () => {
   const withSuit = (state: GameState) => {
-    state.player.items.chest = copies([...suitOf(TIER.iron), ...suitOf(TIER.copper), 'boots4']);
+    state.player.items.chest = copies([...suitInfo('metal4').items, ...suitInfo('metal2').items, 'boots4']);
   };
   it('takes the suit out of the gear chest, and gives it back when it is taken down', () => {
     const { home, player } = start(withSuit);
-    expect(player.items.suits).toEqual([TIER.iron, TIER.copper]);
-    home.builder.showSuit(TIER.copper);
-    expect(home.builder.suit).toBe(TIER.copper);
+    expect(player.items.suits).toEqual(['metal4', 'metal2']);
+    home.builder.showSuit('metal2');
+    expect(home.builder.suit).toBe('metal2');
     home.builder.drag(3 - home.builder.spot.x, -3 - home.builder.spot.z);
     home.builder.confirm();
     const stand = home.pieces.list.find(({ id }) => id === 'armorstand')!;
-    expect(stand.suit).toEqual(copies(suitOf(TIER.copper)));
+    expect(stand.suit).toEqual(copies(suitInfo('metal2').items));
     expect(player.items.chest).toHaveLength(6);
     expect(player.quests.did('stand')).toBe(true);
     // The chest cannot go while suits belong in it.
     expect(home.takePiece(home.pieces.list.find(({ id }) => id === 'gearchest')!)).not.toBe('');
     expect(home.takePiece(stand)).toBe('');
-    expect(player.items.suits).toEqual([TIER.iron, TIER.copper]);
+    expect(player.items.suits).toEqual(['metal4', 'metal2']);
   });
   it('is saved with its suit', () => {
     const { game, home } = start(withSuit);
-    home.builder.showSuit(TIER.iron);
+    home.builder.showSuit('metal4');
     home.builder.drag(3 - home.builder.spot.x, -3 - home.builder.spot.z);
     home.builder.confirm();
     const again = new Game(structuredClone(game.save()), new Rng(1));
-    expect(again.home.pieces.list.find(({ suit }) => suit)?.suit).toEqual(copies(suitOf(TIER.iron)));
+    expect(again.home.pieces.list.find(({ suit }) => suit)?.suit).toEqual(copies(suitInfo('metal4').items));
   });
 });
 
@@ -190,9 +191,53 @@ describe('coins', () => {
     // The best anvil saves one bar in five.
     for (const { worth, forge } of ITEM_IDS.map(itemInfo)) {
       if (!forge) continue;
-      const material = entries(forge.cost).reduce((sum, [good, n]) => sum + WORTH[good]! * n, 0);
+      const material = entries(forge.cost).reduce((sum, [good, n]) => sum + (WORTH[good] ?? 1) * n, 0);
       expect(worth).toBeLessThanOrEqual(Math.ceil(material * 0.8));
     }
+  });
+});
+
+describe('what archers use', () => {
+  it('makes arrows until the wood or the bars run out, always into the backpack', () => {
+    const { home, player, run } = start();
+    player.stock.chest.wood = 5;
+    expect(home.makeArrows('ironbar')).toBe(true);
+    run(12);
+    const { gives } = ARROWS.ironbar;
+    expect(player.stock.pack.arrow).toBe(gives * 2);
+    expect(player.stock.count('wood')).toBe(1);
+    expect(player.quests.quest('arrows').count).toBe(30);
+  });
+  it('puts studs on leather only with a needle, and takes hides for every piece', () => {
+    const { home, player, forge, run } = start();
+    expect(home.forgeProblem('leatherplate4')).not.toBe('');
+    expect(home.makeNeedle()).toBe(true);
+    run(4);
+    expect(home.hasNeedle).toBe(true);
+    expect(home.makeNeedle()).toBe(false);
+    expect(forge('leatherhelmet2')).toBe(false);
+    player.stock.chest.hide = 20;
+    for (const id of suitInfo('leather4').items) expect(forge(id), id).toBe(true);
+    expect(player.stock.count('hide')).toBe(13);
+    expect(player.items.suit?.id).toBe('leather4');
+    expect(player.quests.quest('leather').count).toBe(5);
+    expect(player.quests.quest('armor').count).toBe(0);
+  });
+  it('can be learned at a dummy up to level five, the weaker weapon first', () => {
+    const { home, player, run } = start((s) => {
+      s.player.items = wearing({ axe: 4, pick: 4, sword: 4, bow: 4 });
+      s.player.xp.swords = 60;
+      s.home.pieces.push({ id: 'dummy', ...snap('thing', -7, -5, 0) });
+    });
+    home.hero.place({ x: -7, z: -3.8 });
+    run(1);
+    expect(home.offer).toMatchObject({ id: 'practise', label: 'Practise with your bow' });
+    home.offer!.run();
+    run(200);
+    expect(levelOf(player.xp.archery).level).toBe(5);
+    expect(levelOf(player.xp.swords).level).toBe(5);
+    expect(player.xp.combat).toBe(0);
+    expect(home.offer).toBeNull();
   });
 });
 

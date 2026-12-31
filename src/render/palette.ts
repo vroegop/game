@@ -178,6 +178,26 @@ export const palette = {
     starwood: { bark: '#3d3266', end: '#ffe39a', leaf: '#8a6cf0' },
   },
   nail: ['#aeb8d0'],
+  /** Wood and grip, by tier. */
+  bows: {
+    2: ['#9a5f38', '#5b7fc0'],
+    3: ['#c98f52', '#4f7a38'],
+    4: ['#d9cf96', '#7f9a45'],
+    5: ['#f08a3c', '#7a4a2c'],
+    6: ['#ffb3cb', '#a8606f'],
+    7: ['#b9d4ee', '#4a5f86'],
+    8: ['#8a6cf0', '#ffe39a'],
+  },
+  bowString: '#f3ead6',
+  /** Leather by the metal of its studs: plain, iron, and so on. */
+  leather: {
+    2: '#a8703f',
+    4: '#7d4e2e',
+    5: '#565b70',
+    6: '#3f7f9a',
+    7: '#8c2f28',
+    8: '#5d489c',
+  },
   blade: {
     copper: ['#f59a5c', '#c9683a'],
     bronze: ['#b06e2a', '#744517'],

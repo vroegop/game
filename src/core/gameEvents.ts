@@ -21,6 +21,7 @@ import type {
   OuterId,
   PartId,
   Rank,
+  WeaponId,
   RegionId,
   SiteId,
   RepairMove,
@@ -111,6 +112,10 @@ export interface GameEvents {
   gearChestOpened: undefined;
   itemSold: { item: ItemId; coins: number };
   coinsSpent: { n: number };
+  /** From one bar and some wood. `left` is for how many more there is enough. */
+  arrowsMade: { at: Vec2; n: number; left: number };
+  needleMade: undefined;
+  practised: { at: Vec2; weapon: WeaponId };
   /** From one bar. `left` is how many more there are. */
   nailsMade: { at: Vec2; n: number; left: number };
   anvilOpened: undefined;
@@ -349,6 +354,15 @@ export interface GameEvents {
   boostsOffered: { wave: number };
   boostTaken: undefined;
   swung: { perfect: boolean };
+  bowDrawn: { perfect: boolean };
+  /** An arrow of the hero left. */
+  shot: { perfect: boolean };
+  /** The hero has another weapon in hand. */
+  weaponDrawn: { weapon: WeaponId };
+  /** No arrows, so the bow is of no use. */
+  quiverEmpty: undefined;
+  /** After a wave: arrows that are still good. */
+  arrowsFound: { n: number };
   /** `weak` when it was hit by what it is weak to, and `blocked` when its shield took a part of it. */
   struck: { foe: Foe; damage: number; perfect: boolean; weak: boolean; blocked: boolean };
   perfectStrike: { combo: number };

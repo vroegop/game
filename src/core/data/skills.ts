@@ -12,7 +12,12 @@ export const SKILLS = {
   cooking: { name: 'Cooking', gives: 'Better meals, and more a day' },
   /** What the player can carry, and which tools they can hold. */
   carrying: { name: 'Strength', gives: 'Hold better tools, carry more' },
-  combat: { name: 'Combat', gives: 'Hit harder, more hearts' },
+  /** Making things of leather, and bows with their arrows. */
+  crafting: { name: 'Crafting', gives: 'Make better bows and leather' },
+  /** Every foe that falls trains this, whatever weapon hit it. */
+  combat: { name: 'Combat', gives: 'More hearts, better boosts' },
+  swords: { name: 'Swords', gives: 'Hit harder with a sword' },
+  archery: { name: 'Archery', gives: 'Hit harder with a bow' },
 } as const;
 export type SkillId = keyof typeof SKILLS;
 /** What a skill has to be before something opens. */
@@ -31,7 +36,8 @@ export const SKILL_IDS = Object.keys(SKILLS) as SkillId[];
 export const LEVEL_XP = { base: 50, early: 8, earlyGrowth: 1.2, growth: 1.1 };
 /** Levels make work faster up to `most`. Every level after that gives more wood and ore instead, on average. */
 export const WORK = { perLevel: 0.025, most: 0.25, extraPerLevel: 0.02 };
-export const COMBAT_PER_LEVEL = 0.1;
+/** How much harder every level of a weapon hits. */
+export const WEAPON_PER_LEVEL = 0.1;
 
 /** What trees, rocks and fish give stands with them, in gathering.ts and fishing.ts. */
 export const XP = {

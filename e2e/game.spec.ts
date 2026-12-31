@@ -283,6 +283,22 @@ test('goes to the Wildlands, strikes, and comes home through the gate', async ({
   expect(await ask(page, (g) => g.player.stock.gems)).toBe(4);
 });
 
+test('takes the bow in a fight, and shoots an arrow', async ({ page }) => {
+  await start(page, ({ player }) => {
+    player.items.worn = { axe: { id: 'axe4' }, sword: { id: 'sword4' }, bow: { id: 'bow2' } };
+    player.stock.pack = { arrow: 12 };
+  });
+  await ask(page, (g) => g.home.enterGate());
+  await expect(page.getByRole('button', { name: 'Strike' })).toBeVisible({ timeout: 20_000 });
+  await loaded(page);
+  await page.getByRole('button', { name: 'Take your bow' }).tap();
+  await expect.poll(() => ask(page, (g) => g.trip!.weapon)).toBe('bow');
+  // Without anybody in sight no arrow is wasted.
+  await expect.poll(() => ask(page, (g) => g.trip!.target !== null), { timeout: 20_000 }).toBe(true);
+  await page.getByRole('button', { name: 'Strike' }).tap();
+  await expect.poll(() => ask(page, (g) => g.trip!.quiver)).toBe(11);
+});
+
 test('tells what helpers did in the meantime, and settings stick', async ({ page }) => {
   const report = page.getByRole('dialog', { name: 'Welcome back' });
   await start(

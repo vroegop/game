@@ -29,16 +29,20 @@ interface Plan {
   skill?: Skill;
   sword?: Tier;
   combat?: number;
+  /** Without one the player only has a sword. `both` takes what hits the target hardest. */
+  bow?: Tier;
+  uses?: 'sword' | 'bow' | 'both';
   prey?: CaptainId;
   /** Goes home at the crossroads after this wave. */
   until?: number;
   change?: (state: GameState) => void;
 }
 
-function trip(seed: number, { sword = 0, combat = 0, prey = 'grumm', change }: Plan = {}) {
+function trip(seed: number, { sword = 0, combat = 0, prey = 'grumm', bow = 0, change }: Plan = {}) {
   const state = newGame();
-  state.player.items = wearing({ axe: 1, pick: 1, sword });
-  state.player.xp.combat = combat;
+  state.player.items = wearing({ axe: 1, pick: 1, sword, bow });
+  state.player.stock.pack.arrow = bow ? 500 : 0;
+  Object.assign(state.player.xp, { combat, swords: combat, archery: combat });
   state.player.hunts.prey = prey;
   change?.(state);
   const events = new Emitter<GameEvents>();
@@ -87,6 +91,11 @@ function play(seed: number, plan: Plan = {}) {
     const blows = wild.foes.flatMap((f) => f.warnings).filter((w) => w.filled > 0.25);
     const danger = blows.some((blow) => covers(blow, hero.position, 0.3));
     const foe = nearest(wild);
+    if (plan.uses === 'bow') wild.swap('bow');
+    if (plan.uses === 'both' && foe && !hero.busy) {
+      const away = distance(hero.position, foe.body.position);
+      wild.swap(away < 3.2 && foe.style !== 'magic' ? 'sword' : 'bow');
+    }
     input.amount = 0;
     if (skilled && danger) {
       input.heading = wayOut(blows, hero.position);
@@ -384,5 +393,92 @@ describe('skeletons', () => {
       }
     }
     expect(most).toBeGreaterThan(0);
+  });
+});
+
+describe('the bow', () => {
+  /** One foe on the field, this many paces ahead. */
+  const facing = (kind: RankId, away: number, more: number[] = []) => {
+    const world = trip(1, { sword: 4, bow: 4 });
+    const { trip: wild, game } = world;
+    wild.wave = 1;
+    const foes = [away, ...more].map((d) => {
+      const at = { x: wild.hero.position.x, z: wild.hero.position.z + d };
+      const foe = new Foe({ kind, gem: false, at, size: 1, speed: 0, health: 99 });
+      foe.ready = true;
+      foe.wait = 99;
+      wild.foes.push(foe);
+      return foe;
+    });
+    wild.foesLeft = 99;
+    wild.hero.heading = 0;
+    const run = (seconds: number) => {
+      for (let t = 0; t < seconds; t += DT) game.step(DT);
+    };
+    const shoot = (perfect: boolean) => {
+      for (let t = 0; t < 3 && wild.perfect !== perfect; t += DT) game.step(DT);
+      wild.strike();
+      run(1.2);
+    };
+    wild.swap('bow');
+    run(DT);
+    return { ...world, wild, foes, run, shoot, first: foes[0]! };
+  };
+  it('hits from far away, uses an arrow, and trains archery', () => {
+    const { wild, first, shoot, game } = facing('minion', 9);
+    first.health = 1;
+    expect(wild.target).toBe(first);
+    shoot(false);
+    expect(first.dead).toBe(true);
+    expect(wild.quiver).toBe(499);
+    expect([game.player.xp.archery, game.player.xp.swords, game.player.xp.combat]).toEqual([10, 0, 10]);
+  });
+  it('hits mages twice as hard, and archers as usual', () => {
+    const lost = (kind: RankId) => {
+      const { first, shoot } = facing(kind, 6);
+      shoot(false);
+      return 99 - first.health;
+    };
+    expect(lost('mage')).toBeCloseTo(lost('archer') * 2);
+  });
+  it('stops at the first one, unless the shot is perfect', () => {
+    const hits = (perfect: boolean) => {
+      const { foes, shoot } = facing('minion', 4, [6, 8]);
+      shoot(perfect);
+      return foes.filter(({ health }) => health < 99).length;
+    };
+    expect([hits(false), hits(true)]).toEqual([1, 3]);
+  });
+  it('goes back to the sword without arrows', () => {
+    const { wild, shoot, game } = facing('minion', 5);
+    game.player.stock.pack.arrow = 1;
+    shoot(false);
+    expect(wild.weapon).toBe('sword');
+    expect(wild.swap('bow')).toBe(false);
+  });
+  it('gives half of the arrows back after a wave', () => {
+    const { wild, first, shoot, run } = facing('minion', 5);
+    for (let i = 0; i < 4; i++) shoot(false);
+    expect(wild.quiver).toBe(496);
+    wild.foesLeft = 1;
+    first.health = 0.1;
+    shoot(false);
+    run(1);
+    expect(wild.quiver).toBe(497);
+  });
+  it('is slower in metal', () => {
+    const seconds = (suit: Tier) => {
+      const world = trip(1, { bow: 2, change: (s) => (s.player.items = wearing({ bow: 2, suit })) });
+      return world.game.player.items.draw;
+    };
+    expect(seconds(4)).toBeLessThan(seconds(0));
+  });
+  it('is as good a way to fight as the sword, and both together are better', () => {
+    const reached = (uses: Plan['uses']) =>
+      [1, 2, 3].map((seed) =>
+        play(seed, { sword: 4, bow: 4, combat: 1500, skill: 'steps aside', uses, until: 10 }),
+      );
+    for (const uses of ['bow', 'both'] as const)
+      for (const { trip: wild } of reached(uses)) expect(wild.wave).toBeGreaterThanOrEqual(8);
   });
 });

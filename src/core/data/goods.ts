@@ -23,6 +23,7 @@ export const GOODS = {
   star: { name: 'Star shard' },
   starbar: { name: 'Starmetal bar' },
   nails: { name: 'Nails' },
+  arrow: { name: 'Arrows' },
   flint: { name: 'Flint' },
   ember: { name: 'Ember stone' },
   cog: { name: 'Old gear' },
@@ -87,11 +88,11 @@ export type Goods = Partial<Record<GoodId, number>>;
 /** What can lie on the ground. Seeds are not goods: they take no space. */
 export type LooseId = GoodId | 'seed';
 
-/** Bait stays with the player, who may want to fish on any shore. */
+/** Bait and arrows stay with the player, who may want to fish or shoot anywhere. */
 const BAIT: readonly GoodId[] = ['worm', 'glowcap'];
-export const isBait = (good: GoodId) => BAIT.includes(good);
+export const staysInPack = (good: GoodId) => BAIT.includes(good) || good === 'arrow';
 /** These weigh nothing in the backpack. */
-const LIGHT: readonly GoodId[] = [...PART_IDS, ...BAIT, 'flint', 'string', 'nails'];
+const LIGHT: readonly GoodId[] = [...PART_IDS, ...BAIT, 'flint', 'string', 'nails', 'arrow'];
 export const isLight = (good: GoodId) => LIGHT.includes(good);
 
 /** What grows out of a seed. The chest has room for twice as many seeds as crops. */

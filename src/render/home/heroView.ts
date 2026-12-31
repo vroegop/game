@@ -99,12 +99,18 @@ export class HeroView implements View {
   private takeInHand(): void {
     const { home, player } = this.stage.game;
     const holding = home.night.now ? null : home.holding;
-    const tier = holding === 'rod' ? player.rod : holding && isGear(holding) ? player.gear[holding] : 1;
+    const tier =
+      holding === 'rod'
+        ? player.rod
+        : holding && (isGear(holding) || holding === 'bow')
+          ? player.gear[holding]
+          : 1;
     const key = holding ? `${holding}${tier}` : '';
     if (key === this.held) return;
     this.held = key;
     const item = holding ? tool(this.stage.models, holding, tier) : null;
-    this.figure.hold('right', item);
+    this.figure.hold('right', holding === 'bow' ? null : item);
+    this.figure.hold('left', holding === 'bow' ? item : null);
     this.item = item;
   }
   /** Where the line leaves the rod. */

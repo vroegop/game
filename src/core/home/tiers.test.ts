@@ -282,7 +282,8 @@ describe('metals', () => {
         run(1);
         expect(home.works.add(ore), ore).toBe(isAble);
         const before = player.xp.smelting;
-        run(SMELT[ore].time + 1, () => player.stock.count(gives) > 0);
+        // Nothing lies in the furnace of who may not, so a minute shows enough. The whole time took CI too long.
+        run(isAble ? SMELT[ore].time + 1 : 60, () => player.stock.count(gives) > 0);
         expect(player.stock.count(gives)).toBe(isAble ? 1 : 0);
         expect(player.xp.smelting > before).toBe(isAble);
       }

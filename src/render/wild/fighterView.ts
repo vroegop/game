@@ -1,5 +1,7 @@
+import type { Object3D } from 'three';
+import type { WeaponId } from '../../core/data';
 import { dressed, shield } from '../craft/outfit';
-import { tool } from '../craft/tools';
+import { arrowInHand, tool } from '../craft/tools';
 import { Figure } from '../engine/figure';
 import { frame, now } from '../engine/frame';
 import type { Stage, View } from '../engine/stage';
@@ -12,6 +14,9 @@ export class FighterView implements View {
   readonly figure: Figure;
   private readonly stage: Stage;
   private readonly trip: WildSim;
+  /** What is in each hand with every weapon. */
+  private readonly arms: Record<WeaponId, { right: Object3D; left: Object3D }>;
+  private armed: WeaponId | null = null;
 
   constructor(stage: Stage, trip: WildSim) {
     this.stage = stage;
@@ -19,11 +24,13 @@ export class FighterView implements View {
     const { models, game } = stage;
     const { gear, items } = game.player;
     this.figure = new Figure(models, trip.hero, dressed(models, items));
-    this.figure.hold(
-      'right',
-      gear.sword > 1 ? tool(models, 'sword', gear.sword) : tool(models, 'axe', gear.axe),
-    );
-    this.figure.hold('left', shield(models, items.tierOf('plate')));
+    this.arms = {
+      sword: {
+        right: gear.sword > 1 ? tool(models, 'sword', gear.sword) : tool(models, 'axe', gear.axe),
+        left: shield(models, items),
+      },
+      bow: { right: arrowInHand(models), left: tool(models, 'bow', gear.bow) },
+    };
     stage.root.add(this.figure.object);
 
     const gold = [palette.gold, palette.goldLight];
@@ -50,6 +57,13 @@ export class FighterView implements View {
   }
   update(): void {
     const { figure, trip } = this;
+    if (trip.weapon !== this.armed) {
+      this.armed = trip.weapon;
+      figure.hold('right', this.arms[trip.weapon].right);
+      figure.hold('left', this.arms[trip.weapon].left);
+    }
+    // The arrow is in the hand only while the string is drawn.
+    this.arms.bow.right.visible = trip.hero.action?.move === 'draw';
     figure.update();
     // Blinks for as long as nothing can hurt them.
     figure.object.visible = !(trip.safe > 0 && !trip.result && Math.floor(frame.time * 12) % 2);

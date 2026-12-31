@@ -33,7 +33,7 @@ import { dock } from '../../src/render/craft/dock';
 import { pictureOfField } from '../../src/render/craft/farm';
 import { fishOf } from '../../src/render/craft/fish';
 import { lantern } from '../../src/render/craft/lantern';
-import { goods } from '../../src/render/craft/goods';
+import { goods, needle } from '../../src/render/craft/goods';
 import { HerdMesh } from '../../src/render/engine/animals';
 import { pieceLook, type LookId } from '../../src/render/craft/pieces';
 import { board, flameOf, greatFire, heart } from '../../src/render/craft/greatFire';
@@ -180,6 +180,12 @@ function subject(models: Models, id: PictureId): readonly [Object3D, Direction] 
   }
   const worn = ITEM_IDS.find((item) => item === id && !isToolSlot(itemInfo(item).slot));
   if (worn) return [itemModel(models, worn), [0.45, 0.16, 1.5]];
+  const bow = /^bow([2-8])$/.exec(id);
+  if (bow) {
+    const made = tool(models, 'bow', Number(bow[1]) as Tier);
+    made.rotation.x = Math.PI / 2;
+    return [tilted(new Group().add(made)), [0.2, 0.25, 1.5]];
+  }
   const rod = /^rod([2-4])$/.exec(id);
   if (rod) return [tilted(tool(models, 'rod', Number(rod[1]) as Tier)), [1.5, 0.3, 0.2]];
   switch (id) {
@@ -226,6 +232,8 @@ function subject(models: Models, id: PictureId): readonly [Object3D, Direction] 
       gems.position.y = 0.32;
       return [body.add(gems), [0.8, 0.9, 1.5]];
     }
+    case 'needle':
+      return [needle(models), [0.3, 0.3, 1.5]];
     case 'shovel':
       return [tilted(models.make('shovel')), [1.2, 0.3, 1.2]];
     case 'grumm':

@@ -5,15 +5,23 @@ import {
   GEAR_CHEST,
   isToolSlot,
   itemInfo,
-  METALS,
   SET_POWER,
   SLOT_IDS,
-  suitOf,
+  SUIT_IDS,
+  suitInfo,
+  suitWith,
+  METAL_SLOWS,
+  POWER_OF,
+  MAKES,
   TIER,
   type ItemId,
   type JewelPerk,
   type SlotId,
   type Stats,
+  type SuitId,
+  type SuitInfo,
+  type WeaponId,
+  WEAPONS,
   type Tier,
   type WareId,
 } from '../data';
@@ -56,6 +64,9 @@ class ToolTiers implements Gear {
   }
   get sword(): Tier {
     return this.items.tierOf('sword');
+  }
+  get bow(): Tier {
+    return this.items.tierOf('bow');
   }
 }
 
@@ -101,14 +112,21 @@ export class Items {
   get hearts(): number {
     return heartsOf(this.sum('armour'));
   }
-  /** The metal of all five pieces of armour, or null when they do not match. */
-  get suit(): Tier | null {
-    const [first, ...rest] = ARMOUR_SLOTS.map((slot) => this.tierOf(slot));
-    return first && rest.every((tier) => tier === first) ? first : null;
+  /** What all five pieces of armour are, or null when they do not match. */
+  get suit(): SuitInfo | null {
+    const { helmet } = this.worn;
+    const suit = helmet ? suitWith(helmet.id) : null;
+    return suit?.items.every((id) => this.worn[itemInfo(id).slot]?.id === id) ? suit : null;
   }
-  /** What to multiply every blow in a fight with. */
-  get power(): number {
-    return 1 + this.sum('power') + (this.suit ? SET_POWER : 0);
+  /** What to multiply every hit with a weapon with. */
+  powerOf(weapon: WeaponId): number {
+    const { by } = WEAPONS[weapon];
+    const { suit } = this;
+    return 1 + this.sum(POWER_OF[by]) + (suit && MAKES[suit.make].by === by ? SET_POWER : 0);
+  }
+  /** What to multiply the speed of shooting with. Metal is stiff. */
+  get draw(): number {
+    return 1 - METAL_SLOWS * this.wornIds.filter((id) => itemInfo(id).make === 'metal').length;
   }
   get pace(): number {
     return 1 + this.sum('pace');
@@ -127,17 +145,19 @@ export class Items {
     const { slot } = itemInfo(id);
     return [this.worn[slot], ...this.bag, ...this.chest].filter((copy) => copy?.id === id).length;
   }
-  /** Whether something in this slot is of this metal or better, worn or not. */
-  hasFrom(slot: SlotId, tier: Tier): boolean {
+  /** Whether there is one like this or a better one, worn or not. Leather and metal are not alike. */
+  hasLike(id: ItemId): boolean {
+    const { slot, make, tier } = itemInfo(id);
     return [this.worn[slot], ...this.bag, ...this.chest].some((copy) => {
       const item = copy && itemInfo(copy.id);
-      return item?.slot === slot && item.tier >= tier;
+      return item?.slot === slot && item.make === make && item.tier >= tier;
     });
   }
-  /** Whether a new one would be put on at once: the slot is empty, or it is of a better metal. */
+  /** Whether a new one would be put on at once: the slot is empty, or it is a better one of the same kind. */
   isBetter(id: ItemId): boolean {
-    const { slot, tier } = itemInfo(id);
-    return !this.worn[slot] || tier > this.tierOf(slot);
+    const { slot, tier, make } = itemInfo(id);
+    const now = this.worn[slot];
+    return !now || (itemInfo(now.id).make === make && tier > this.tierOf(slot));
   }
   /** Whether there is a place for one more of this. */
   hasRoomFor(id: ItemId): boolean {
@@ -214,14 +234,16 @@ export class Items {
 
   // ---------- Armour stands ----------
 
-  /** Metals of which all five pieces lie in the chest, the best first. */
-  get suits(): Tier[] {
-    return METALS.filter((tier) => suitOf(tier).every((id) => this.chest.some((c) => c.id === id))).reverse();
+  /** Suits of which all five pieces lie in the chest, the best first. */
+  get suits(): SuitId[] {
+    return SUIT_IDS.filter((suit) =>
+      suitInfo(suit).items.every((id) => this.chest.some((copy) => copy.id === id)),
+    ).sort((a, b) => suitInfo(b).tier - suitInfo(a).tier);
   }
   /** Takes a whole suit out of the chest, for a stand. */
-  takeSuit(tier: Tier): Copy[] | null {
-    if (!this.suits.includes(tier)) return null;
-    const suit = suitOf(tier).map(
+  takeSuit(id: SuitId): Copy[] | null {
+    if (!this.suits.includes(id)) return null;
+    const suit = suitInfo(id).items.map(
       (id) =>
         this.chest.splice(
           this.chest.findIndex((copy) => copy.id === id),
@@ -244,14 +266,15 @@ export class Items {
 }
 
 export const heartsOf = (armour: number) => Math.round(armour / ARMOUR_PER_HEART);
-/** The metal of the suit on a stand. */
-export const metalOf = (suit: readonly Copy[]): Tier => (suit[0] ? itemInfo(suit[0].id).tier : 0);
+/** Which suit is on a stand. */
+export const suitOf = (suit: readonly Copy[]): SuitId | null =>
+  suit[0] ? (suitWith(suit[0].id)?.id ?? null) : null;
 const isFlint = ({ id }: Copy) => itemInfo(id).tier === TIER.flint;
 const copyOf = (copy: Copy): Copy => ({ ...copy });
 const copyWorn = (worn: Worn): Worn =>
   Object.fromEntries(Object.entries(worn).flatMap(([slot, copy]) => (copy ? [[slot, copyOf(copy)]] : [])));
 
-/** Everything worn of these tiers. A `suit` is all five pieces of armour. For tests, pictures and the store. */
+/** Everything worn of these tiers. A `suit` is all five pieces of metal. For tests, pictures and the store. */
 export function wearing({ suit, ...tiers }: Partial<Record<SlotId | 'suit', Tier>>): ItemsState {
   const worn: Worn = {};
   if (suit) for (const slot of ARMOUR_SLOTS) worn[slot] = { id: `${slot}${suit}` as ItemId };

@@ -5,7 +5,8 @@ import { isTyping } from '../../app/scale';
 import { overlay, THREATS } from '../../app/overlay';
 import { useGame } from '../../app/store';
 import { toolPicture } from '../../app/names';
-import { FOE_TIPS, TIPS_UNTIL } from '../../core/data';
+import { FOE_TIPS, TIPS_UNTIL, type WeaponId } from '../../core/data';
+import type { Gear } from '../../core/rules/items';
 import type { WildSim } from '../../core/wild/wild';
 import { useGestures } from '../../platform/useGestures';
 import { Button } from '../../ui/Button';
@@ -49,6 +50,7 @@ function Trip({ trip }: { trip: WildSim }) {
         Going home
         <div className="bar" />
       </div>
+      {fighting && <Arms trip={trip} />}
       <Strike trip={trip} />
       <Hurt />
       {fighting && <Coach trip={trip} />}
@@ -73,9 +75,13 @@ function LookZone({ trip }: { trip: WildSim }) {
 
 function Strike({ trip }: { trip: WildSim }) {
   const { gear } = useGame((s) => s.game.player);
+  const weapon = useLive(() => trip.weapon);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.code !== 'Space' || e.repeat || isTyping()) return;
+      if (e.repeat || isTyping()) return;
+      const { weapon, weapons } = trip;
+      if (e.code === 'KeyQ') trip.swap(weapons[(weapons.indexOf(weapon) + 1) % weapons.length]!);
+      if (e.code !== 'Space') return;
       e.preventDefault();
       trip.strike();
     };
@@ -87,10 +93,46 @@ function Strike({ trip }: { trip: WildSim }) {
   return (
     <span ref={overlay.ref('strike')} className="strike">
       <Button cue={null} tabIndex={-1} aria-label="Strike" onPointerDown={() => trip.strike()}>
-        <Picture id={gear.sword > 1 ? toolPicture('sword', gear.sword) : toolPicture('axe', gear.axe)} />
+        <Picture id={weaponPicture(weapon, gear)} />
+        {weapon === 'bow' && <Quiver trip={trip} />}
       </Button>
     </span>
   );
+}
+const weaponPicture = (weapon: WeaponId, { sword, axe, bow }: Gear) =>
+  weapon === 'bow'
+    ? toolPicture('bow', bow)
+    : sword > 1
+      ? toolPicture('sword', sword)
+      : toolPicture('axe', axe);
+const WEAPON_NAMES: Record<WeaponId, string> = { sword: 'sword', bow: 'bow' };
+
+/** Every other weapon, above the thumb that strikes. */
+function Arms({ trip }: { trip: WildSim }) {
+  const { gear } = useGame((s) => s.game.player);
+  const others = useLive(() => trip.weapons.filter((id) => id !== trip.weapon));
+  return (
+    <div className="arms">
+      {others.map((id) => (
+        <Button
+          key={id}
+          look="sand"
+          cue={null}
+          tabIndex={-1}
+          aria-label={`Take your ${WEAPON_NAMES[id]}`}
+          onPointerDown={() => trip.swap(id)}
+        >
+          <Picture id={weaponPicture(id, gear)} />
+          {id === 'bow' && <Quiver trip={trip} />}
+        </Button>
+      ))}
+    </div>
+  );
+}
+/** Arrows that are left. */
+function Quiver({ trip }: { trip: WildSim }) {
+  const n = useLive(() => trip.quiver);
+  return <span className={n ? 'quiver' : 'quiver quiver--empty'}>{n}</span>;
 }
 
 /** A red edge for a moment. */

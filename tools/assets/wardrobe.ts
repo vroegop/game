@@ -9,7 +9,7 @@ import type { MeshoptSimplifier } from 'meshoptimizer';
 /** What each part is made of: meshes by the end of their name, and which side of a cut they are on. */
 const PARTS = {
   face: [{ of: /_Head$/ }],
-  helmet: [{ of: /_(BearHat|Helmet|HelmetVisor)$/ }],
+  helmet: [{ of: /_(BearHat|Helmet|HelmetVisor)$|^RogueHooded_Head$/ }],
   chest: [
     { of: /_Body$/, cut: 'waist', side: 1 },
     { of: /_Arm(Left|Right)$/, cut: 'elbow', side: -1, closed: true },

@@ -20,6 +20,7 @@ import {
   timberOf,
   UNLOCKS,
   unlocksOf,
+  WEAPONS,
   type PieceId,
   type SkillId,
   type Tier,
@@ -102,6 +103,8 @@ describe('what skills open', () => {
   // A new material opens every ten levels. Smaller things may come in between.
   it('never lets a skill go ten levels without something', () => {
     for (const skill of SKILL_IDS) {
+      // Every level of a weapon hits harder, which is enough.
+      if (Object.values(WEAPONS).some((weapon) => weapon.skill === skill)) continue;
       const levels = unlocksOf(skill).map(({ level }) => level);
       expect(levels.length, skill).toBeGreaterThanOrEqual(3);
       expect(levels).toEqual([...levels].sort((a, b) => a - b));
@@ -313,7 +316,8 @@ describe('steel and froststeel gear', () => {
       [TIER.embersteel, 'forge:starmetal'],
     ] as const) {
       const { home, player, run } = smith(65, tier);
-      const { hearts, power } = player;
+      const { hearts } = player;
+      const power = player.powerOf('sword');
       const next = (tier + 1) as Tier;
       for (const slot of [...GEAR_IDS, ...ARMOUR_SLOTS]) {
         for (const id of GOOD_IDS) player.stock.chest[id] = 20;
@@ -321,11 +325,11 @@ describe('steel and froststeel gear', () => {
         run(12, () => player.items.tierOf(slot) === next);
         run(3);
       }
-      expect(player.items.suit).toBe(next);
+      expect(player.items.suit?.id).toBe(`metal${next}`);
       // What was worn before is still there.
       expect(player.items.bag).toHaveLength(9);
       expect(player.hearts).toBeGreaterThan(hearts);
-      expect(player.power).toBeGreaterThan(power);
+      expect(player.powerOf('sword')).toBeGreaterThan(power);
       expect(player.quests.did(deed)).toBe(true);
       if (tier === TIER.embersteel) expect(home.nextFor('axe')).toBeNull();
     }
@@ -399,7 +403,11 @@ describe('house styles', () => {
 });
 
 describe('what better fighters choose', () => {
-  type Inside = { hurt(): void; kill(foe: Foe): void; land(foe: Foe, perfect: boolean): void };
+  type Inside = {
+    hurt(): void;
+    kill(foe: Foe, weapon: 'sword' | 'bow'): void;
+    land(foe: Foe, perfect: boolean): void;
+  };
   const trip = (...boosts: BoostId[]) => {
     const { game, player } = start();
     const events = new Emitter<GameEvents>();
@@ -438,7 +446,7 @@ describe('what better fighters choose', () => {
     expect(foe.cold).toBe(true);
     wild.hearts = 2;
     wild.kills = 9;
-    inside.kill(foe);
+    inside.kill(foe, 'sword');
     expect(wild.hearts).toBe(3);
   });
 });

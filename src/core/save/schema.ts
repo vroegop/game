@@ -51,7 +51,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 46;
+export const SAVE_VERSION = 47;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -502,7 +502,17 @@ export const migrations: Migrations = {
     (save.home as { herds?: object }).herds = { gone: [], milked: [] };
     return save;
   }),
+  // Until version 47 there was one skill for every fight. Whoever was good in one is as good with a sword.
+  46: forGames((save) => {
+    const { xp } = (save as unknown as SaveV46).player;
+    Object.assign(xp, { swords: xp.combat, archery: 0, crafting: 0 });
+    return save;
+  }),
 };
+
+interface SaveV46 {
+  player: { xp: Record<string, number> };
+}
 
 interface SaveV44 {
   home: Mined & { outer: Record<string, Mined> };

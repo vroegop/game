@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { useLive } from '../../app/live';
 import { percent, skillPicture } from '../../app/feedback';
 import { unlockName, unlockPicture } from '../../app/unlocks';
-import { CARRY, SKILL_IDS, SKILLS, unlocksOf, type SkillId } from '../../core/data';
-import { carryWith, levelOf, workSpeed, workYield } from '../../core/rules/skills';
+import { CARRY, SKILL_IDS, SKILLS, unlocksOf, WEAPON_PER_LEVEL, type SkillId } from '../../core/data';
+import { carryWith, levelOf, weaponSkill, workSpeed, workYield } from '../../core/rules/skills';
 import { Button } from '../../ui/Button';
 import { Icon } from '../../ui/Icon';
 import { Picture } from '../../ui/Picture';
@@ -31,6 +31,10 @@ export function Skills() {
 
 /** Chopping and mining say how much faster the levels make them so far, and how much more wood or ore comes out. */
 function givesNow(id: SkillId, xp: number): string {
+  if (id === 'swords' || id === 'archery') {
+    const what = id === 'swords' ? 'Your sword hits' : 'Your arrows hit';
+    return `${what} ${percent(weaponSkill(xp) - 1)} harder`;
+  }
   if (id !== 'woodcutting' && id !== 'mining') return SKILLS[id].gives;
   const [faster, more] = [workSpeed(xp) - 1, workYield(xp) - 1];
   if (!faster) return SKILLS[id].gives;
@@ -60,7 +64,9 @@ function Skill({ id }: { id: SkillId }) {
           ? `Your backpack holds ${carryWith(xp)}, and ${CARRY.perLevel} more with the next level${next ? `. Level ${next.level}: ${unlockName(next).toLowerCase()}` : ''}`
           : next
             ? `Level ${next.level} opens: ${unlockName(next)}`
-            : 'You have opened everything here'}
+            : unlocks.length
+              ? 'You have opened everything here'
+              : `The next level adds ${percent(WEAPON_PER_LEVEL)}`}
       </p>
       <ul className="unlocks">
         {shown.map((unlock) => {

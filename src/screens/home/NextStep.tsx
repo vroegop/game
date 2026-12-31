@@ -34,6 +34,7 @@ const TRAINING: Partial<Record<SkillId, string>> = {
   mining: 'Break rocks',
   smelting: 'Melt bars',
   smithing: 'Forge nails',
+  crafting: 'Make arrows',
   carrying: 'Fell, mine and haul',
 };
 function Words({ step }: { step: Step }) {
@@ -104,6 +105,8 @@ function Words({ step }: { step: Step }) {
       return `${TRAINING[step.skill] ?? 'Practise'} until ${SKILLS[step.skill].name.toLowerCase()} ${step.level}`;
     case 'nails':
       return 'Forge nails at the anvil';
+    case 'arrows':
+      return 'Make arrows at the anvil';
     case 'open':
       return `${pieceInfo(step.piece).name}: ${step.lock.toLowerCase()}`;
     case 'nearWater':

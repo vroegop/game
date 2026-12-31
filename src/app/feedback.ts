@@ -82,6 +82,13 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   itemSold: ['coin', 'light'],
   coinsSpent: ['coin', 'light'],
   nailsMade: ['snap', 'light'],
+  arrowsMade: ['snap', 'light'],
+  needleMade: ['level', 'success'],
+  practised: ['chop', 'light'],
+  weaponDrawn: ['snap', 'light'],
+  shot: ['snap', 'light'],
+  quiverEmpty: ['no'],
+  arrowsFound: ['part', 'light'],
   jobTaken: ['back', 'light'],
   stationGrown: ['level', 'success'],
   anvilGrown: ['level', 'success'],
@@ -226,7 +233,13 @@ export function skillPicture(skill: SkillId): PictureId {
     case 'carrying':
       return 'pack';
     case 'combat':
+      return 'shieldLong';
+    case 'swords':
       return toolPicture('sword', Math.max(2, gear.sword) as Tier);
+    case 'archery':
+      return toolPicture('bow', gear.bow);
+    case 'crafting':
+      return 'needle';
   }
 }
 export const percent = (part: number) => `${Math.round(part * 100)}%`;
@@ -312,6 +325,14 @@ function connectHome(events: Emitter<GameEvents>): void {
   });
   events.on('hint', (about) => say(...HINTS[about.id](about)));
   events.on('nailsMade', ({ n }) => got('nails', 'Nails', n));
+  events.on('arrowsMade', ({ n }) => got('arrow', 'Arrows', n));
+  events.on('arrowsFound', ({ n }) => note('arrow', `${n} ${n > 1 ? 'arrows' : 'arrow'} found back`));
+  events.on('quiverEmpty', () =>
+    say('No arrows left', 'Make more at the anvil, from wood and a bar', { bad: true, picture: 'arrow' }),
+  );
+  events.on('needleMade', () =>
+    say('You have a needle', 'Now you can put metal studs on leather', { picture: 'needle' }),
+  );
   events.on('levelUp', ({ skill, level, before }) => {
     const { trip } = useGame.getState().game;
     // Smithing opens what the next quest is about, and the rest is told after the first copper tool.
@@ -319,6 +340,8 @@ function connectHome(events: Emitter<GameEvents>): void {
     const title = `${SKILLS[skill].name} level ${level}`;
     const opens = unlocksOf(skill).filter((unlock) => unlock.level > before && unlock.level <= level);
     const [first] = opens;
+    // It goes up together with the skill of a weapon, which has more to say. New hearts show by themselves.
+    if (skill === 'combat' && !first) return;
     if (skill === 'carrying')
       return say(
         title,
@@ -331,7 +354,10 @@ function connectHome(events: Emitter<GameEvents>): void {
     if (first) {
       const names = opens.map(unlockName).join(' and ');
       say(title, trip ? `Next time: ${names}` : `Opens: ${names}`, { picture: unlockPicture(first) });
-    } else if (trip) say(title, 'You hit 10% harder', { picture: skillPicture(skill) });
+    } else if (trip)
+      say(title, skill === 'archery' ? 'Your arrows hit 10% harder' : 'You hit 10% harder', {
+        picture: skillPicture(skill),
+      });
     else note(skillPicture(skill), title);
   });
 

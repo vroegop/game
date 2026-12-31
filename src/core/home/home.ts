@@ -25,7 +25,6 @@ import {
   type ItemInfo,
   type SlotId,
   forgedFor,
-  isArmourSlot,
   isJewelSlot,
   isToolSlot,
   itemInfo,
@@ -84,6 +83,15 @@ import {
   WAYSTONE,
   WAYSTONE_IDS,
   waystoneAt,
+  ARROWS,
+  arrowCost,
+  ARROW_WOOD,
+  NEEDLE,
+  type WeaponId,
+  WEAPON_IDS,
+  WEAPONS,
+  PRACTICE,
+  type ArmourSlot,
 } from '../data';
 import type { Emitter } from '../events';
 import type { GameEvents, HintId } from '../gameEvents';
@@ -91,6 +99,7 @@ import { distance, distanceToLine, headingTo, lerp, type Vec2 } from '../math';
 import type { Player } from '../player';
 import type { Rng } from '../rng';
 import { gemsFor, makeTwin, newQueue } from '../rules/workQueue';
+import { levelOf } from '../rules/skills';
 import type { FishChance } from '../rules/fishing';
 import { blockWalls, inRoom, snap, type Room, type Spot } from '../rules/grid';
 import { Near } from '../rules/near';
@@ -264,6 +273,7 @@ export interface Offer {
     | 'pull'
     | 'cast'
     | 'empty'
+    | 'practise'
     | 'boat'
     | 'fetch'
     | 'unload'
@@ -436,7 +446,7 @@ export class HomeSim {
   /** 0 to 1. For dust, the bouncing backpack, and picking up. */
   walking = 0;
   /** In the hero's right hand. */
-  holding: GearId | 'hammer' | 'flint' | 'rod' | 'shovel' | 'can' | null = null;
+  holding: GearId | 'bow' | 'hammer' | 'flint' | 'rod' | 'shovel' | 'can' | null = null;
   /** Since the game was opened. A new player gets a hint until then. */
   hasWalked = false;
 
@@ -1631,7 +1641,8 @@ export class HomeSim {
     if (piece.furnace && id === 'greatfurnace') makeTwin(piece.furnace);
     if (id === 'field') piece.soil = newSoil();
     if (id === 'fishpot') piece.pot = { fish: 0, left: FISH_POT.every };
-    if (id === 'armorstand') piece.suit = player.items.takeSuit(this.builder.suit) ?? [];
+    if (id === 'armorstand')
+      piece.suit = (this.builder.suit && player.items.takeSuit(this.builder.suit)) ?? [];
     const camp = this.camps.at(at);
     // The first bed at a campfire is always the player's.
     if (id === 'bed' && !camp?.bed) piece.owner = PLAYER;
@@ -1937,7 +1948,9 @@ export class HomeSim {
   /** Stations and planted trees within reach, the closest first. */
   private get placesHere(): (Piece | Plant)[] {
     const near = (p: Vec2) => distance(p, this.hero.position);
-    const places: (Piece | Plant)[] = (['furnace', 'anvil', 'chest', 'gearchest', 'fishpot'] as const)
+    const places: (Piece | Plant)[] = (
+      ['furnace', 'anvil', 'chest', 'gearchest', 'fishpot', 'dummy'] as const
+    )
       .map((id) => this.pieces.nearest(id, this.hero.position))
       .filter((p): p is Piece => p !== null && near(p) < STATION_REACH);
     const own = this.plants.near.around(this.hero.position, 2.4).find((p) => isOwn(p) && near(p) < 2.4);
@@ -2248,6 +2261,12 @@ export class HomeSim {
       const run = () => this.events.emit('gearChestOpened', undefined);
       return { id: 'gear', label: 'Open the gear chest', ready: true, run };
     }
+    if (piece.id === 'dummy') {
+      const weapon = this.practiceWeapon;
+      if (!weapon || this.hero.busy) return null;
+      const label = `Practise with your ${weapon}`;
+      return { id: 'practise', label, ready: true, run: () => this.practise(piece) };
+    }
     if (piece.pot) {
       const { fish } = piece.pot;
       if (!fish || this.player.stock.isFull('fish')) return null;
@@ -2316,7 +2335,10 @@ export class HomeSim {
   }
   /** Why something cannot be forged, apart from its price and levels, or an empty string. */
   forgeProblem(id: ItemId): string {
-    return this.player.items.hasRoomFor(id) ? '' : 'Your gear bag is full';
+    const { items } = this.player;
+    const { forge } = itemInfo(id);
+    if (forge?.needle && !this.hasNeedle) return 'Make a needle first';
+    return items.hasRoomFor(id) ? '' : 'Your gear bag is full';
   }
   /** Something is paid for once it is done, so nothing is lost when the game closes halfway. */
   forge(id: ItemId): boolean {
@@ -2345,11 +2367,51 @@ export class HomeSim {
    * used when its nails are done.
    */
   forgeNails(bar: NailBarId): boolean {
+    const { player, events } = this;
+    const { gives, xp, level } = NAILS[bar];
+    if (!player.meets({ skill: 'smithing', level })) return false;
+    return this.hammerOut({ [bar]: 1 }, true, (anvil) => {
+      for (let i = 0; i < gives; i++) player.stock.receive('nails');
+      events.emit('nailsMade', { at: anvil, n: gives, left: player.stock.count(bar) });
+      player.gain('smithing', xp);
+      player.reach('nails', gives);
+    });
+  }
+  /** The same for arrows, which take wood too. They go in the backpack, wherever the anvil stands. */
+  makeArrows(bar: NailBarId): boolean {
+    const { player, events } = this;
+    const { gives, xp, level } = ARROWS[bar];
+    if (!player.meets({ skill: 'crafting', level })) return false;
+    const cost = arrowCost(bar);
+    return this.hammerOut(cost, true, (anvil) => {
+      for (let i = 0; i < gives; i++) player.stock.pick('arrow');
+      const { stock } = player;
+      const left = Math.min(stock.count(bar), Math.floor(stock.count('wood') / ARROW_WOOD));
+      events.emit('arrowsMade', { at: anvil, n: gives, left });
+      player.gain('crafting', xp);
+      player.reach('arrows', gives);
+    });
+  }
+  get hasNeedle(): boolean {
+    return this.player.quests.did('needle');
+  }
+  makeNeedle(): boolean {
+    const { player, events } = this;
+    const { cost, level, xp } = NEEDLE;
+    if (this.hasNeedle || !player.meets({ skill: 'smithing', level })) return false;
+    return this.hammerOut(cost, false, () => {
+      events.emit('needleMade', undefined);
+      player.gain('crafting', xp);
+      player.reach('needle');
+      this.hero.perform('cheer', { speed: 1.2 });
+    });
+  }
+  /** Small work at the anvil. The material is used when the work is done, and with `on` it starts again. */
+  private hammerOut(cost: Goods, on: boolean, make: (anvil: Piece) => void): boolean {
     this.endForging();
     const { hero, player, events } = this;
-    const { gives, xp, level } = NAILS[bar];
     const anvil = this.pieces.nearest('anvil', hero.position);
-    if (!anvil || !player.stock.count(bar) || !player.meets({ skill: 'smithing', level })) return false;
+    if (!anvil || !player.stock.has(cost)) return false;
     hero.look(anvil);
     this.holding = 'hammer';
     const blow = (n: number): void => {
@@ -2358,13 +2420,10 @@ export class HomeSim {
         onImpact: () => events.emit('forgeBlow', { at: anvil }),
         onDone: () => {
           if (n < NAIL_BLOWS) return blow(n + 1);
-          if (!player.stock.use(bar)) return this.takeTool('axe');
-          for (let i = 0; i < gives; i++) player.stock.receive('nails');
-          this.works.saveBars({ [bar]: 1 }, anvil);
-          events.emit('nailsMade', { at: anvil, n: gives, left: player.stock.count(bar) });
-          player.gain('smithing', xp);
-          player.reach('nails', gives);
-          if (player.stock.count(bar)) blow(1);
+          if (!player.stock.pay(cost)) return this.takeTool('axe');
+          make(anvil);
+          this.works.saveBars(cost, anvil);
+          if (on && player.stock.has(cost)) blow(1);
           else this.takeTool('axe');
         },
       });
@@ -2372,23 +2431,63 @@ export class HomeSim {
     blow(1);
     return true;
   }
+
+  // ---------- The practice dummy ----------
+
+  /** What the hero can still learn from it: the weapon that they know least. */
+  private get practiceWeapon(): WeaponId | null {
+    const { gear, xp } = this.player;
+    const left = WEAPON_IDS.filter(
+      (id) => gear[id] > 0 && levelOf(xp[WEAPONS[id].skill]).level < PRACTICE.upTo,
+    );
+    return left.sort((a, b) => xp[WEAPONS[a].skill] - xp[WEAPONS[b].skill])[0] ?? null;
+  }
+  /** One blow after the other, until there is nothing left to learn or the player walks on. */
+  private practise(dummy: Piece, last?: WeaponId): void {
+    const { hero, player } = this;
+    // The same weapon until it is learned: changing it with every blow would only look nervous.
+    const knows = !last || levelOf(player.xp[WEAPONS[last].skill]).level >= PRACTICE.upTo;
+    const weapon = knows ? this.practiceWeapon : last;
+    if (!weapon) return this.takeTool('axe');
+    hero.look(dummy);
+    this.holding = weapon;
+    const hit = () => {
+      this.events.emit('practised', { at: dummy, weapon });
+      player.gain(WEAPONS[weapon].skill, PRACTICE.xp);
+    };
+    const again = () => this.practise(dummy, weapon);
+    if (weapon === 'sword') hero.perform('slash', { speed: 1.5, onImpact: hit, onDone: again });
+    else
+      hero.perform('draw', {
+        speed: 1.5,
+        onDone: () => {
+          hit();
+          hero.perform('loose', { onDone: again });
+        },
+      });
+  }
   /** The item is done, also when the player went on with something else before the last blow. */
   private endForging(watched = false): void {
     if (!this.forging) return;
     const { item, anvil } = this.forging;
     this.forging = null;
-    const { id, slot, tier, forge } = item;
+    const { id, slot, tier, make, forge } = item;
     const { player, hero } = this;
     if (!forge || this.forgeProblem(id) || !player.stock.pay(forge.cost)) return;
     // A second helmet makes no suit.
-    const isNew = isArmourSlot(slot) && tier >= TIER.iron && !player.items.hasFrom(slot, TIER.iron);
+    const isMetal = make === 'metal';
+    const isNew = isMetal && tier >= TIER.iron && !player.items.hasLike(`${slot as ArmourSlot}4`);
+    const isNewLeather = make === 'leather' && !player.items.hasLike(`leather${slot as ArmourSlot}2`);
     const worn = player.items.receive({ id }) === 'worn';
     this.still = 0;
     this.takeTool(isToolSlot(slot) ? slot : 'axe');
     this.events.emit('forged', { item: id, worn });
     this.works.saveBars(forge.cost, anvil);
-    player.gain('smithing', forge.xp);
-    player.reach('forge');
+    player.gain(forge.trains, forge.xp);
+    // Leather is no work for a smith.
+    if (make !== 'leather') player.reach('forge');
+    if (isNewLeather) player.reach('leather');
+    if (slot === 'bow') player.reach('bow');
     if (slot === 'hoe') {
       player.reach('hoe');
       this.fields.can = this.fields.canHolds;

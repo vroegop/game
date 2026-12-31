@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOOST_IDS, CARRY, entries, FOES, JOBS, STATIONS, TWIN_PLACES, WORTH, type Tier } from '../data';
+import { BOOST_IDS, CARRY, entries, FOES, JOBS, STATIONS, TWIN_PLACES, WORTH } from '../data';
 import { Rng } from '../rng';
 import {
   addJob,
@@ -13,7 +13,7 @@ import {
   runsOf,
 } from './workQueue';
 import { dutiesWith, helpersWant } from './helpers';
-import { levelOf, maxHearts, strikePower, workSpeed, workYield, xpAfter } from './skills';
+import { levelOf, maxHearts, weaponSkill, workSpeed, workYield, xpAfter } from './skills';
 import { Stock } from './stock';
 import { windupAt, kept, isBossWave, newWave, offerBoosts } from './waves';
 
@@ -129,8 +129,8 @@ describe('skills', () => {
     expect(maxHearts(0, 0)).toBe(5);
     expect(maxHearts(0, 2)).toBe(7);
     expect(maxHearts(1e6, 2)).toBe(11);
-    for (const tier of [2, 3, 4, 5, 6] as const)
-      expect(strikePower(0, tier)).toBeGreaterThan(strikePower(0, (tier - 1) as Tier));
+    expect(weaponSkill(0)).toBe(1);
+    expect(weaponSkill(xpOf(6))).toBeCloseTo(1.5);
   });
 });
 

@@ -92,7 +92,8 @@ export class WildCamera implements View {
     for (const foe of trip.result ? [] : foes) {
       const { position } = foe.body;
       const away = distance(hero.position, position);
-      const reach = foe.style === 'ranged' || foe.style === 'magic' ? FAR_FIGHT : FIGHT;
+      const reach =
+        trip.weapon === 'bow' || foe.style === 'ranged' || foe.style === 'magic' ? FAR_FIGHT : FIGHT;
       if (foe.dead || !foe.ready || away > reach) continue;
       const seen = (fight[n++] ??= { x: 0, z: 0, heading: 0, away: 0, weight: 0 });
       const matters =

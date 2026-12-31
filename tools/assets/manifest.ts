@@ -22,6 +22,7 @@ const HOARDER = 'KayKit Mystery Monthly Series 6 (1.1)/8 - February 2026 - Hoard
 const CAVEMAN = 'KayKit Mystery Monthly Series 5 (1.1)/8 - February 2025 - Caveman/assets/gltf';
 const LOREKEEPER = 'KayKit Mystery Monthly Series 6 (1.1)/1 - July 2025 - Lorekeeper/characters';
 const WEREWOLF = 'KayKit Mystery Monthly Series 4 (1.1)/4 - October 2023 - Werewolf/characters/gltf';
+const AVIAN = 'KayKit Mystery Monthly Series 6 (1.1)/9 - March 2026 - Avian Swordsman/assets/gltf';
 const FARMERS = 'KayKit Mystery Monthly Series 6 (1.1)/12 - June 2026 - Farmers/characters';
 
 /** Skinned characters. One file each, merged to one draw call per material. */
@@ -52,6 +53,8 @@ export const wardrobes = {
     barbarian: { file: `${ADVENTURERS}/Barbarian.glb`, parts: ['face', ...ARMOR] },
     knight: { file: `${ADVENTURERS}/Knight.glb`, parts: ARMOR },
     paladin: { file: `${PALADIN}/Paladin_with_Helmet.glb`, parts: ARMOR },
+    /** Leather. The hood comes with a face of its own. */
+    rogue: { file: `${ADVENTURERS}/Rogue_Hooded.glb`, parts: ARMOR },
   },
 } satisfies Record<string, Record<string, { file: string; parts: readonly string[] }>>;
 
@@ -101,6 +104,8 @@ export const rigs = {
       summon: ['Rig_Medium_CombatRanged.glb', 'Ranged_Magic_Summon'],
       aim: ['Rig_Medium_CombatRanged.glb', 'Ranged_2H_Aiming'],
       shoot: ['Rig_Medium_CombatRanged.glb', 'Ranged_2H_Shoot'],
+      bowDraw: ['Rig_Medium_CombatRanged.glb', 'Ranged_Bow_Draw'],
+      bowRelease: ['Rig_Medium_CombatRanged.glb', 'Ranged_Bow_Release'],
       blockHit: ['Rig_Medium_CombatMelee.glb', 'Melee_Block_Hit'],
     },
   },
@@ -247,6 +252,11 @@ export const kits = {
     boneShield: `${SKELETONS}/Skeleton_Shield_Large_A.gltf`,
     boneArrow: `${SKELETONS}/Skeleton_Arrow.gltf`,
 
+    bow: 'KayKit Adventurers 2.0/Assets/gltf/bow_withString.gltf',
+    longbow: `${WEAPONS}/bow_C_withString.gltf`,
+    arrow: 'KayKit Adventurers 2.0/Assets/gltf/arrow_bow.gltf',
+    dummy: `${AVIAN}/Trainingdummy_Base.gltf`,
+
     broadsword: `${WEAPONS}/sword_B.gltf`,
     longsword: `${WEAPONS}/sword_E.gltf`,
     flameSword: `${WEAPONS}/sword_F.gltf`,
@@ -302,6 +312,11 @@ export const painted: ReadonlySet<string> = new Set([
   'crossbow',
   'boneShield',
   'boneArrow',
+  // What the hero shoots with, in the colors of every wood.
+  'bow',
+  'longbow',
+  'arrow',
+  'dummy',
   'mushroom',
   'campfireRing',
   'campfireLogs',
@@ -365,6 +380,9 @@ export const simplified: Record<string, number> = {
   treasureMap: 0.5,
   mill: 0.6,
   ship: 0.6,
+  bow: 0.6,
+  longbow: 0.4,
+  dummy: 0.6,
   broadsword: 0.7,
   longsword: 0.6,
   flameSword: 0.6,

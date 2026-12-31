@@ -6,11 +6,10 @@ import {
   GEAR_BAG,
   GEAR_CHEST,
   itemInfo,
-  METALS,
+  SUIT_IDS,
   pieceInfo,
-  suitOf,
-  TIERS,
-  type Tier,
+  suitInfo,
+  type SuitId,
 } from '../../core/data';
 import type { GearPlace, Items } from '../../core/rules/items';
 import { Button } from '../../ui/Button';
@@ -73,37 +72,35 @@ function Side({ items, from, to }: { items: Items; from: GearPlace; to: string }
 function Stands({ items }: { items: Items }) {
   const { home } = useGame((s) => s.game);
   const { suits, chest } = items;
-  const partOf = (tier: Tier) => suitOf(tier).filter((id) => chest.some((copy) => copy.id === id)).length;
+  const partOf = (suit: SuitId) =>
+    suitInfo(suit).items.filter((id) => chest.some((copy) => copy.id === id)).length;
   // The suit that is almost there tells what the chest is waiting for.
-  const [next] = METALS.filter((tier) => !suits.includes(tier) && partOf(tier)).sort(
+  const [next] = SUIT_IDS.filter((suit) => !suits.includes(suit) && partOf(suit)).sort(
     (a, b) => partOf(b) - partOf(a),
   );
-  const show = (tier: Tier) => {
+  const show = (suit: SuitId) => {
     useGame.getState().openSheet(null);
-    home.builder.showSuit(tier);
+    home.builder.showSuit(suit);
   };
   return (
     <div className="trade">
       <h3>Armour stands</h3>
-      {suits.map((tier) => (
-        <div key={tier} className="deal">
-          <Picture id={itemPicture(`plate${tier as (typeof METALS)[number]}`)} />
-          <b>{TIERS[tier]} suit</b>
+      {suits.map(suitInfo).map(({ id, name, items }) => (
+        <div key={id} className="deal">
+          <Picture id={itemPicture(items[1]!)} />
+          <b>{name} suit</b>
           <small>All five pieces go on the stand</small>
-          <Button
-            aria-label={`Put the ${TIERS[tier].toLowerCase()} suit on a stand`}
-            onClick={() => show(tier)}
-          >
+          <Button aria-label={`Put the ${name.toLowerCase()} suit on a stand`} onClick={() => show(id)}>
             <Cost goods={pieceInfo('armorstand').cost} />
           </Button>
         </div>
       ))}
       <p className="note">
         {next
-          ? `${TIERS[next]} suit: ${partOf(next)} of ${ARMOUR_SLOTS.length} pieces are in the chest. `
+          ? `${suitInfo(next).name} suit: ${partOf(next)} of ${ARMOUR_SLOTS.length} pieces are in the chest. `
           : suits.length
             ? ''
-            : 'Put all five pieces of one metal in the chest to show them on a stand. '}
+            : 'Put all five pieces of one kind in the chest to show them on a stand. '}
         To wear a suit again, take its stand down in build mode.
       </p>
     </div>

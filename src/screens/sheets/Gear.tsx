@@ -14,7 +14,6 @@ import {
   JEWEL_SLOTS,
   SET_POWER,
   SLOTS,
-  TIERS,
   WARE_IDS,
   type ItemId,
   type SlotId,
@@ -107,7 +106,7 @@ export function Gear() {
             onClick={() => choose({ index })}
           >
             <Picture id={itemPicture(id)} />
-            {gainOf(items, id) > 0 && <Icon name="up" className="slot__better" />}
+            {gains(items, id) && <Icon name="up" className="slot__better" />}
           </Button>
         ))}
         {Array.from({ length: Math.max(0, FEWEST - bag.length) }, (_, i) => (
@@ -118,8 +117,8 @@ export function Gear() {
   );
 }
 
-/** How much better something is than what is worn in its place. */
-const gainOf = (items: Items, id: ItemId) => itemInfo(id).tier - items.tierOf(itemInfo(id).slot);
+/** Whether something is better than what is worn in its place. Leather and metal are each for something else. */
+const gains = (items: Items, id: ItemId) => itemInfo(id).tier > 0 && items.isBetter(id);
 
 /** The hero as they look now. `WardrobeView` draws it, and a finger turns it. */
 function Mirror() {
@@ -167,7 +166,7 @@ function Slot(props: { slot: SlotId; item: ItemId | undefined; picked: boolean; 
   );
 }
 
-const more = (part: number) => `+${Math.round(part * 100)}%`;
+const more = (part: number) => `${part < -0.004 ? '−' : '+'}${Math.abs(Math.round(part * 100))}%`;
 /** What everything together does. */
 function Stats({ items }: { items: Items }) {
   const armour = items.sum('armour');
@@ -184,8 +183,12 @@ function Stats({ items }: { items: Items }) {
         <small>armour</small>
       </p>
       <p>
-        <b>{more(items.power - 1)}</b>
-        <small>harder hits</small>
+        <b>{more(items.powerOf('sword') - 1)}</b>
+        <small>sword</small>
+      </p>
+      <p>
+        <b>{more(items.powerOf('bow') * items.draw - 1)}</b>
+        <small>bow</small>
       </p>
       <p>
         <b>{more(items.pace - 1)}</b>
@@ -193,8 +196,8 @@ function Stats({ items }: { items: Items }) {
       </p>
       <span className={suit ? 'gear__suit' : 'gear__suit gear__suit--off'}>
         {suit
-          ? `Full ${TIERS[suit].toLowerCase()} suit: ${more(SET_POWER)} harder hits`
-          : `${ARMOUR_PER_HEART} armour is a heart. A full suit hits ${Math.round(SET_POWER * 100)}% harder`}
+          ? `Full ${suit.name.toLowerCase()} suit: ${more(SET_POWER)} for your ${suit.make === 'metal' ? 'sword' : 'bow'}`
+          : `${ARMOUR_PER_HEART} armour is a heart. Five of one kind hit ${Math.round(SET_POWER * 100)}% harder`}
       </span>
     </div>
   );

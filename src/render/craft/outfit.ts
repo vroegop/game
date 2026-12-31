@@ -1,6 +1,14 @@
 import { Color, Group, type Object3D, SkinnedMesh } from 'three';
 import type { WardrobePart } from '../../assets/generated';
-import { ARMOUR_SLOTS, TIER, type ArmourSlot, type JewelId, type Tier } from '../../core/data';
+import {
+  ARMOUR_SLOTS,
+  itemInfo,
+  TIER,
+  type ArmourSlot,
+  type ItemId,
+  type JewelId,
+  type Tier,
+} from '../../core/data';
 import type { Items } from '../../core/rules/items';
 import { bake } from '../engine/geometry';
 import { tint, type Garment, type ModelId, type Models, type Tint, type Trinket } from '../engine/models';
@@ -25,8 +33,16 @@ const PART = {
   boots: 'boots',
 } as const satisfies Record<ArmourSlot, string>;
 
-/** A piece of armour of some metal, or what the hero wears without any. */
-export function garment(slot: ArmourSlot, tier: Tier): Garment {
+/** How a piece of armour looks when it is worn, or what the hero wears without any. */
+export function garment(slot: ArmourSlot, id?: ItemId): Garment {
+  const { tier, make } = id ? itemInfo(id) : { tier: 0 as Tier, make: undefined };
+  if (make === 'leather')
+    return {
+      id: `rogue_${PART[slot]}`,
+      hide: palette.leather[tier as keyof typeof palette.leather],
+      whole: slot === 'boots',
+      tint: tier > TIER.copper ? COLORS[tier] : undefined,
+    };
   const winged = WINGED.includes(tier);
   const who = tier < TIER.copper ? 'barbarian' : winged ? 'paladin' : 'knight';
   return {
@@ -68,14 +84,36 @@ function ring(): Trinket {
   return { bone: 'handl', parts: bake(g) };
 }
 
+/** Rows of metal on leather, on the parts that show from behind too. */
+export function studs(slot: ArmourSlot, id?: ItemId): Trinket[] {
+  if (!id || slot !== 'plate') return [];
+  const { make, tier } = itemInfo(id);
+  if (make !== 'leather' || tier <= TIER.copper) return [];
+  const g = new Group();
+  const color = metalColor(tier);
+  for (const y of [0.66, 0.83])
+    for (let i = 0; i < 12; i++) {
+      const turn = ((i + (y > 0.7 ? 0.5 : 0)) / 12) * Math.PI * 2;
+      block(g, shapes.ball, {
+        color,
+        at: [Math.sin(turn) * 0.4, y, Math.cos(turn) * 0.33],
+        size: [0.035, 0.035, 0.035],
+      });
+    }
+  return [{ bone: 'chest', parts: bake(g) }];
+}
+
 /** The hero in everything that they wear now. */
 export function dressed(models: Models, items: Items) {
-  const shown = (slot: ArmourSlot) => (slot === 'helmet' && items.hideHelmet ? 0 : items.tierOf(slot));
+  const shown = (slot: ArmourSlot) =>
+    slot === 'helmet' && items.hideHelmet ? undefined : items.worn[slot]?.id;
   const garments = ARMOUR_SLOTS.map((slot) => garment(slot, shown(slot)));
-  // Skin would show through a helmet that is closed.
-  if (!WINGED.includes(shown('helmet'))) garments.push({ id: 'barbarian_face' });
+  const helmet = shown('helmet');
+  const { tier, make } = helmet ? itemInfo(helmet) : { tier: 0 as Tier, make: null };
+  // Skin would show through a helmet that is closed, and a hood has a face of its own.
+  if (make !== 'leather' && !WINGED.includes(tier)) garments.push({ id: 'barbarian_face' });
   const { necklace: chain, ring: band } = items.worn;
-  const trinkets: Trinket[] = [];
+  const trinkets: Trinket[] = ARMOUR_SLOTS.flatMap((slot) => studs(slot, items.worn[slot]?.id));
   if (chain) trinkets.push(necklace(palette.jewels[chain.id as JewelId]));
   if (band) trinkets.push(ring());
   return models.dressed(garments, trinkets);
@@ -90,7 +128,9 @@ export function undress(skin: Object3D): void {
   });
 }
 /** What they carry on the arm in the Wildlands. It goes with the chestplate. */
-export function shield(models: Models, plate: Tier) {
+export function shield(models: Models, { worn }: Items) {
+  const info = worn.plate && itemInfo(worn.plate.id);
+  const plate = info?.make === 'metal' ? info.tier : 0;
   const id: ModelId = plate < TIER.iron ? 'shieldRound' : 'shieldLong';
   const made = models.make(id, 0.8);
   const color = plate < TIER.iron ? undefined : COLORS[plate];

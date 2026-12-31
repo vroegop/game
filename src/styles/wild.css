@@ -103,6 +103,41 @@
   --face: var(--card-chosen);
 }
 
+/* The other weapons, one tap away. */
+.arms {
+  position: absolute;
+  right: calc(var(--side) + 23px);
+  bottom: calc(var(--bottom) + 138px);
+  display: grid;
+  gap: 12px;
+}
+.arms .btn {
+  position: relative;
+  width: 62px;
+  height: 62px;
+  padding: 0;
+  border-radius: 50%;
+}
+.arms img {
+  width: 50px;
+  height: 50px;
+}
+.quiver {
+  position: absolute;
+  right: -5px;
+  bottom: -3px;
+  min-width: 27px;
+  padding: 4px 6px;
+  border-radius: 13px;
+  background: var(--glass);
+  color: var(--cream);
+  font: 400 15px/1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+.quiver--empty {
+  color: var(--rose);
+}
+
 /* Strike when the outer ring meets the inner one. */
 .aim i {
   position: absolute;
