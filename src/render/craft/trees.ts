@@ -1,6 +1,6 @@
 import { CylinderGeometry, Group, IcosahedronGeometry, LatheGeometry, Vector2 } from 'three';
 import type { TreeKind } from '../../core/data';
-import { bake, type Part } from '../engine/geometry';
+import { bake, setCoarse, type Part } from '../engine/geometry';
 import { type ModelId, type Models, regrass } from '../engine/models';
 import { palette } from '../palette';
 import { block, smooth } from './block';
@@ -89,6 +89,13 @@ function oak(): readonly Part[] {
 
 /** A round top, and around it a curtain of thin branches that hang almost to the ground. */
 function willow(): readonly Part[] {
+  const parts = willowShape(false);
+  // Folds that lose half their corners turn into spikes, so it has a coarse shape of its own.
+  const far = willowShape(true);
+  parts.forEach(([geometry], i) => setCoarse(geometry, far[i]![0]));
+  return parts;
+}
+function willowShape(isFar: boolean): readonly Part[] {
   const g = new Group();
   const { trunk, leaves } = palette.willow;
   block(g, flared, { color: trunk[0], at: [0, 0, 0], size: [0.25, 1.5, 0.25], turn: [0, 0.5, 0.07] });
@@ -99,25 +106,32 @@ function willow(): readonly Part[] {
     [1.12, 3.32, 2.35, 8, leaves[1], leaves[2], 0],
     [0.86, 2.75, 2.1, 6, leaves[0], leaves[1], 0.4],
   ] as const) {
-    const around = folds * 2;
-    const rows = (out > 1 ? [0, 0.12, 0.4, 0.75, 1] : [0, 0.3, 0.72, 1]).map((down) =>
+    if (isFar && out < 1) continue;
+    const around = isFar ? 12 : folds * 2;
+    const deep = 0.94;
+    const rows = (isFar ? [0, 0.3, 0.9] : out > 1 ? [0, 0.12, 0.4, 0.75, 1] : [0, 0.3, 0.72, 1]).map((down) =>
       Array.from({ length: around + 1 }, (_, i): Point => {
         const a = shift - (i / around) * Math.PI * 2;
         const isFold = i % 2 === 0;
         // Every fold is as long as chance has it, and ends in a point.
-        const length = long * (0.82 + 0.18 * Math.sin((i % around) * 2.3)) * (isFold ? 1 : 0.74);
+        const length =
+          long * (0.82 + 0.18 * Math.sin((i % around) * 2.3)) * (isFold ? 1 : isFar ? deep : 0.74);
         const wide = out * (0.45 + 0.85 * Math.sin(Math.min(1, 0.12 + down * 2) * 1.57));
-        const r = wide * (isFold ? 1.05 : 0.86);
+        const r = wide * (isFold ? 1.05 : isFar ? deep : 0.86);
         // Seen from outside, and the inner one from both sides.
         return [Math.cos(a) * r, top - down * length, (out > 1 ? -1 : 1) * Math.sin(a) * r];
       }),
     );
-    block(g, sheet(rows, { twoSided: out < 1, colors: rows.slice(1).map((_, i) => (i ? color : light)) }), {
-      color,
-      at: [0, 0, 0],
-      size: [1, 1, 1],
-      fade: 0.16,
-    });
+    block(
+      g,
+      sheet(rows, { twoSided: isFar || out < 1, colors: rows.slice(1).map((_, i) => (i ? color : light)) }),
+      {
+        color,
+        at: [0, 0, 0],
+        size: [1, 1, 1],
+        fade: 0.16,
+      },
+    );
   }
   return bake(g);
 }

@@ -122,6 +122,11 @@ export function build(parts: readonly Part[], shadow = true): Group {
   return group;
 }
 
+/** Coarse shapes that somebody made by hand, for models that `coarse` would spoil. */
+const ownCoarse = new WeakMap<BufferGeometry, BufferGeometry>();
+export function setCoarse(source: BufferGeometry, shape: BufferGeometry): void {
+  ownCoarse.set(source, shape);
+}
 const coarseOnes = new WeakMap<BufferGeometry, Map<number, BufferGeometry>>();
 /** Cells along the longest side of a model, for its coarse version. */
 const COARSE_CELLS = 5.5;
@@ -130,6 +135,8 @@ const COARSE_CELLS = 5.5;
  * other move together, and keep their own color and light, so nothing tears. More `cells` keep more of it.
  */
 export function coarse(source: BufferGeometry, cells = COARSE_CELLS): BufferGeometry {
+  const own = ownCoarse.get(source);
+  if (own) return own;
   const made = coarseOnes.get(source) ?? new Map<number, BufferGeometry>();
   coarseOnes.set(source, made);
   const known = made.get(cells);
