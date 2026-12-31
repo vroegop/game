@@ -19,6 +19,7 @@ import {
   TROPHIES,
   pieceInfo,
   regionInfo,
+  repairInfo,
   roleOf,
   total,
   timberOf,
@@ -44,6 +45,7 @@ import {
   type PartId,
   type PieceId,
   type PieceRole,
+  type QuestId,
   type RockKind,
   type Tier,
 } from '../data';
@@ -89,7 +91,9 @@ export type Step =
   | { do: 'build'; piece: PieceId }
   /** The player has what it takes, but nothing can be built where they are. */
   | { do: 'goHome' }
-  | { do: 'bring'; to: 'furnace' | 'house' | 'gate' | 'dock' | 'greatfire' }
+  | { do: 'bring'; to: 'furnace' | 'house' | 'gate' | 'dock' | 'greatfire' | LandmarkId }
+  /** Something to do with the button at a ruin. */
+  | { do: 'work'; at: 'greatfire' | LandmarkId; label: string }
   /** In the menu of the furnace, which is open. */
   | { do: 'smelt'; bar: BarId }
   | { do: 'wait' }
@@ -177,10 +181,10 @@ export class Guide {
     this.home = home;
   }
 
-  /** Where to go, and what to do. */
-  next(): { landmark: Landmark | null; step: Step | null } {
+  /** Where to go, and what to do. Also for a quest that the player only looks at in the list. */
+  next(id: QuestId = this.home.player.quests.pinned): { landmark: Landmark | null; step: Step | null } {
     this.step = null;
-    const landmark = this.find();
+    const landmark = this.find(id);
     return this.toEmptyPack() ?? { landmark, step: this.step };
   }
   /** With a full backpack, the way to where it can be emptied goes first. */
@@ -355,10 +359,10 @@ export class Guide {
     return { type: 'camp', at: camp };
   }
 
-  private find(): Landmark | null {
+  private find(id: QuestId): Landmark | null {
     const { player, gate, kitchen } = this.home;
     const { stock, gear } = player;
-    switch (player.quests.pinned) {
+    switch (id) {
       case 'flint':
         return this.lying('flint');
       case 'pick':
@@ -370,7 +374,7 @@ export class Guide {
       case 'stone':
         return this.rock('stone');
       case 'gate':
-        return this.sourceOf(gate.left) ?? this.bring('gate', { type: 'gate', gate });
+        return this.toSite(gate.left, 'gate', { type: 'gate', gate });
       case 'wave2':
       case 'wave5':
       case 'wave10':
@@ -379,7 +383,7 @@ export class Guide {
       case 'beyond':
         return { type: 'gate', gate };
       case 'smelt': {
-        const { count, of } = player.quests.current;
+        const { count, of } = player.quests.quest(id);
         return this.smelting('bar', of - count);
       }
       case 'forge':
@@ -415,8 +419,8 @@ export class Guide {
       case 'chef':
         return kitchen.hasFood ? { type: 'fire', at: kitchen.fire } : this.fish();
       case 'landmarks': {
-        const id = this.home.explorer.missing[0];
-        return id ? { type: 'place', id, at: LANDMARK_SPOTS[id] } : null;
+        const place = this.home.explorer.missing[0];
+        return place ? { type: 'place', id: place, at: LANDMARK_SPOTS[place] } : null;
       }
       case 'embers':
       case 'hearth':
@@ -453,11 +457,11 @@ export class Guide {
       case 'mendWreck':
         return this.ruin('wreck');
       case 'restored': {
-        const id = LANDMARK_IDS.find((l) => !this.home.repairs.isDone(l));
-        return id ? this.ruin(id) : null;
+        const place = LANDMARK_IDS.find((l) => !this.home.repairs.isDone(l));
+        return place ? this.ruin(place) : null;
       }
       case 'dock':
-        return this.sourceOf(this.home.dock.left) ?? this.bring('dock', { type: 'dock', at: this.home.dock });
+        return this.toSite(this.home.dock.left, 'dock', { type: 'dock', at: this.home.dock });
       case 'sail':
       case 'islets':
         return this.atSea() ?? { type: 'islet', at: this.home.boat.destination(isIslet) };
@@ -533,7 +537,18 @@ export class Guide {
     }
   }
 
-  private bring(to: 'gate' | 'dock', landmark: Landmark): Landmark {
+  /** What a site still needs, and then the site. It takes goods bit by bit, so a full load is enough to go. */
+  private toSite(
+    left: Goods,
+    to: 'gate' | 'dock' | 'greatfire' | LandmarkId,
+    landmark: Landmark,
+    isNear = false,
+  ): Landmark {
+    const { stock } = this.home.player;
+    const load = Object.fromEntries(entries(left).map(([good, n]) => [good, Math.min(n, stock.limit(good))]));
+    const canGive = entries(left).some(([good, n]) => n > 0 && stock.count(good));
+    const source = isNear && canGive ? null : this.sourceOf(load);
+    if (source) return source;
     this.step = { do: 'bring', to };
     return landmark;
   }
@@ -550,20 +565,12 @@ export class Guide {
     const { greatFire } = this.home;
     const landmark: Landmark = { type: 'greatfire', at: greatFire };
     if (!total(greatFire.left)) {
-      const folk = greatFire.folkNeeded;
+      const { folkNeeded: folk, now } = greatFire;
       if (folk) this.step = { do: 'welcome', folk };
+      else if (now && 'label' in now) this.step = { do: 'work', at: 'greatfire', label: now.label };
       return landmark;
     }
-    const { stock } = this.home.player;
-    // It takes more than anyone can carry, so a full load is enough to go.
-    const load = Object.fromEntries(
-      entries(greatFire.left).map(([good, n]) => [good, Math.min(n, stock.limit(good))]),
-    );
-    const canGive = entries(greatFire.left).some(([good, n]) => n > 0 && stock.count(good));
-    const source = greatFire.isNear && canGive ? null : this.sourceOf(load);
-    if (source) return source;
-    this.step = { do: 'bring', to: 'greatfire' };
-    return landmark;
+    return this.toSite(greatFire.left, 'greatfire', landmark, greatFire.isNear);
   }
   private camp(id: FolkId): Landmark | null {
     const camper = this.home.folk.camper(id);
@@ -626,8 +633,12 @@ export class Guide {
 
   /** What a ruin still needs, or the ruin itself when the player has all of it. */
   private ruin(id: LandmarkId): Landmark {
-    const needed = this.sourceOf(this.home.repairs.needs(id));
-    return needed ?? { type: 'place', id, at: LANDMARK_SPOTS[id] };
+    const { repairs } = this.home;
+    const landmark: Landmark = { type: 'place', id, at: LANDMARK_SPOTS[id] };
+    const step = repairInfo(id).steps[repairs.stepOf(id)];
+    if (step && 'bring' in step) return this.toSite(repairs.needs(id), id, landmark, repairs.near === id);
+    if (step) this.step = { do: 'work', at: id, label: step.label };
+    return landmark;
   }
 
   /** Where to find the first thing that is missing, or null when the player has it all. */

@@ -1,0 +1,133 @@
+import { useLive } from '../../app/live';
+import {
+  CROPS,
+  entries,
+  GOODS,
+  LANDMARKS,
+  pieceInfo,
+  SKILLS,
+  type LandmarkId,
+  type QuestId,
+} from '../../core/data';
+import type { Landmark, Step } from '../../core/home/guide';
+import { Cost } from '../../ui/Cost';
+
+/** What to do next for a quest, in a few words, or null when only its hint can tell. */
+export function useNextStep(id: QuestId) {
+  const { step, landmark } = useLive((g) => g.home.guide.next(id));
+  const found = useLive((g) => g.home.explorer.found);
+  if (step) return <Words step={step} />;
+  return landmark && wayTo(landmark, found);
+}
+
+const placeName = (id: LandmarkId | 'greatfire') =>
+  id === 'greatfire' ? 'the Great Fire' : LANDMARKS[id].name.replace('The', 'the');
+const isPlace = (to: string): to is LandmarkId | 'greatfire' => to === 'greatfire' || to in LANDMARKS;
+
+function Words({ step }: { step: Step }) {
+  switch (step.do) {
+    case 'get':
+      return (
+        <>
+          Get <Cost goods={step.goods} later named={entries(step.goods).length < 3} />
+        </>
+      );
+    case 'build':
+      return `Tap Build: ${pieceInfo(step.piece).name.toLowerCase()}`;
+    case 'stow':
+      return step.in === 'chest'
+        ? 'Your backpack is full. Walk past a chest'
+        : 'Your backpack is full. Go on board';
+    case 'grow':
+      return `Make more room for ${GOODS[step.good].name.toLowerCase()} at the chest`;
+    case 'goHome':
+      return 'Go back to your camp to build';
+    case 'bring':
+      return `Bring it to ${isPlace(step.to) ? placeName(step.to) : `the ${step.to}`}`;
+    case 'work':
+      return `${step.label} at ${placeName(step.at)}`;
+    case 'smelt':
+      return `Tap the ${GOODS[step.bar].name.toLowerCase()}`;
+    case 'wait':
+      return 'The furnace is working';
+    case 'sow':
+      return `Choose ${GOODS[step.crop].name.toLowerCase()} at your field`;
+    case 'replant':
+      return `Plant ${GOODS[step.crop].name.toLowerCase()} for more seeds`;
+    case 'wild':
+      return `Look for wild ${GOODS[step.crop].name.toLowerCase()}`;
+    case 'farm':
+      return 'Stand beside your field';
+    case 'fill':
+      return 'Fill your watering can at the water';
+    case 'ripen':
+      return 'It grows now. Come back later';
+    case 'learn':
+      return `Opens at ${SKILLS.farming.name.toLowerCase()} level ${CROPS[step.crop].level}`;
+    case 'grind':
+      return 'Grind wheat at the red mill';
+    case 'cook':
+      return `Cook ${GOODS[step.meal].name.toLowerCase()} at a campfire`;
+    case 'eat':
+      return 'Eat it with the button below';
+    case 'forge':
+      return 'Go to the anvil';
+    case 'open':
+      return `${pieceInfo(step.piece).name}: ${step.lock.toLowerCase()}`;
+    case 'nearWater':
+      return 'Tap Build, and place a house by the water';
+    case 'welcome':
+      return `It waits for ${step.folk} more ${step.folk === 1 ? 'neighbour' : 'neighbours'}`;
+  }
+}
+
+/** Where the arrow leads, when that says enough. */
+function wayTo(landmark: Landmark, found: readonly LandmarkId[]): string | null {
+  switch (landmark.type) {
+    case 'plant': {
+      const { plant } = landmark;
+      return plant.type === 'tree'
+        ? 'Fell a tree'
+        : `Break a rock with ${GOODS[plant.kind].name.toLowerCase()}`;
+    }
+    case 'loose':
+      return 'Pick up what the arrow points at';
+    case 'piece':
+      return `Go to your ${pieceInfo(landmark.piece.id).name.toLowerCase()}`;
+    case 'gate':
+      return 'Go through the gate to the Wildlands';
+    case 'dock':
+      return 'Go to the dock';
+    case 'boat':
+      return 'Go on board your boat';
+    case 'islet':
+      return 'Sail where the arrow points';
+    case 'water':
+      return 'Go where the water ripples';
+    case 'fire':
+      return 'Go to a campfire and cook';
+    case 'person':
+      return 'Follow the smoke to a camp';
+    case 'place':
+      return found.includes(landmark.id)
+        ? `Go to ${placeName(landmark.id)}`
+        : 'Follow the arrow to something old';
+    case 'wild':
+      return `Look for wild ${GOODS[landmark.crop].name.toLowerCase()}`;
+    case 'wreck':
+      return 'Break open the crates on the beach';
+    case 'trader':
+      return 'Go to the trader at the dock';
+    case 'treasure':
+      return 'Go to the cross on your map';
+    case 'greatfire':
+      return 'Go to the Great Fire';
+    case 'board':
+      return 'Go to the board by the Great Fire';
+    case 'plan':
+    case 'home':
+      return 'Go to the house';
+    case 'camp':
+      return 'Go back to your camp';
+  }
+}
