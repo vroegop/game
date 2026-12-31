@@ -1,12 +1,13 @@
 import type { PictureId } from '../../assets/pictures';
-import { entries, LANDMARKS, REPAIRS, SMELT, TRADER } from '../../core/data';
+import { entries, FIRE, LANDMARKS, REPAIRS, SMELT, TRADER } from '../../core/data';
 import type { Neighbor } from '../../core/home/folk';
+import type { HearthState } from '../../core/home/hearths';
 import type { Helper } from '../../core/home/helpers';
 import type { Piece } from '../../core/home/pieces';
 import { distance } from '../../core/math';
 import { useLive } from '../../app/live';
 import { useMessages } from '../../app/messages';
-import { campSign, overlay } from '../../app/overlay';
+import { campSign, fireSign, overlay } from '../../app/overlay';
 import { useGame } from '../../app/store';
 import { Cost } from '../../ui/Cost';
 import { Icon } from '../../ui/Icon';
@@ -16,6 +17,7 @@ import { Ring } from '../../ui/Ring';
 /** Signs that hang in the world. The views in render/home move them along with it. */
 export function Signs({ hidden }: { hidden: boolean }) {
   const furnaces = useLive((g) => g.home.pieces.furnaces);
+  const hearths = useLive((g) => g.home.hearths.list);
   const helpers = useLive((g) => g.home.helpers);
   const overview = useGame((s) => s.overview);
   const strangers = useLive((g) => g.home.strangers.list);
@@ -48,6 +50,9 @@ export function Signs({ hidden }: { hidden: boolean }) {
       </div>
       {furnaces.map((piece) => (
         <FurnaceSign key={piece.key} piece={piece} />
+      ))}
+      {hearths.map((hearth) => (
+        <HearthSign key={fireSign(hearth)} hearth={hearth} />
       ))}
       {overview && <FarSigns />}
       <div ref={overlay.ref('cast-ring')} className="cast-ring">
@@ -221,6 +226,24 @@ function FurnaceSign({ piece }: { piece: Piece }) {
     <div ref={overlay.ref(`furnace-${piece.key}`)} className="furnace-sign" hidden={!bar}>
       <Ring>{bar && <Picture id={bar} />}</Ring>
       <small>{queue.length || '!'}</small>
+    </div>
+  );
+}
+
+/** Above a campfire that is out, or will be soon. */
+function HearthSign({ hearth }: { hearth: HearthState }) {
+  const shown = useLive(({ home }) => home.hearths.isLow(hearth) && home.menu?.id !== 'campfire');
+  const part = useLive(() => hearth.wood / FIRE.holds);
+  return (
+    <div
+      ref={overlay.ref(fireSign(hearth))}
+      className={`furnace-sign hearth-sign ${hearth.wood ? '' : 'hearth-sign--cold'}`}
+      hidden={!shown}
+    >
+      <Ring part={part}>
+        <Picture id="wood" />
+      </Ring>
+      <small>!</small>
     </div>
   );
 }

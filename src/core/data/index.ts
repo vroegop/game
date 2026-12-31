@@ -1,5 +1,6 @@
 /** Every number and name the game is tuned with. Balance changes happen here and nowhere else. */
 export * from './building';
+export * from './campfire';
 export * from './captains';
 export * from './crafting';
 export * from './energy';

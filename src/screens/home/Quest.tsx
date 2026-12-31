@@ -91,6 +91,8 @@ function Words({ step }: { step: Step }) {
       return `Bring it to the ${step.to === 'greatfire' ? 'Great Fire' : step.to}`;
     case 'smelt':
       return `Tap the ${GOODS[step.bar].name.toLowerCase()}`;
+    case 'light':
+      return 'Light your campfire, and then sleep';
     case 'wait':
       return 'The furnace is working';
     case 'sow':

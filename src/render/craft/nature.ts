@@ -118,11 +118,14 @@ const tongue = new Object3D();
 /** A fire as tall as 1, of many tongues. One draw call. */
 export class GreatFlame {
   readonly object: InstancedMesh;
-  constructor() {
+  /** `inGlow` draws it in front of its own light. A small orange flame is lost in there. */
+  constructor(inGlow = false) {
     const line = [0.62, 1, 0.92, 0.6, 0.24, 0].map((x, i) => new Vector2(x, i / 5));
     const material = new MeshBasicMaterial();
     this.object = new InstancedMesh(new LatheGeometry(line, 7), material, TONGUES.length + LICKS);
-    this.object.frustumCulled = false;
+    this.object.frustumCulled = inGlow;
+    material.transparent = inGlow;
+    if (inGlow) this.object.renderOrder = 6;
     const color = new Color();
     const { flames } = palette.greatFire;
     for (let i = 0; i < this.object.count; i++)

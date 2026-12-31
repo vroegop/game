@@ -31,6 +31,8 @@ export function RestSheet({ leaving, onClose }: SheetProps) {
   const trophies = useLive(() => home.night.trophies);
   const boost = useLive(() => energy.boost);
   const { faster, more } = mealGives(boost);
+  const own = useLive(() => home.hearths.own);
+  const nights = useLive(() => own && home.hearths.nights(own));
   const stormy = useLive(() => home.surprises.isStormy);
   return (
     <Sheet title="Rest and comfort" leaving={leaving} onClose={onClose}>
@@ -42,6 +44,13 @@ export function RestSheet({ leaving, onClose }: SheetProps) {
         </span>
       </div>
       <p className="note rest__note">{adviceFor(energy.slows, energy.untilTired)}</p>
+      {own && (
+        <p className="note rest__note">
+          {own.wood
+            ? `Your campfire has ${nights === 1 ? 'wood for one more night' : `wood for ${nights} nights`}.`
+            : 'Your campfire is out. Light it before you sleep.'}
+        </p>
+      )}
       {stormy && (
         <p className="rest__storm">
           <Icon name="storm" />A storm comes tonight. Your home is safe, and the sea leaves something on the

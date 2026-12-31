@@ -345,6 +345,28 @@ button.quick-card:active {
   }
 }
 
+/* The wood on a campfire. */
+.logs {
+  display: flex;
+  gap: 3px;
+  margin-left: auto;
+}
+.logs i {
+  width: 8px;
+  height: 30px;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 0.18);
+  box-shadow: inset 0 0 0 2px var(--light);
+}
+.logs .logs__on {
+  background: linear-gradient(var(--gold), var(--gold-dark));
+  box-shadow: none;
+  animation: queue-in 0.26s var(--bounce);
+}
+.quick__top .quick__fill {
+  min-width: 60px;
+}
+
 /* The button to cast, with the bait below it. */
 .quick__top .action--cast {
   flex: 1;
