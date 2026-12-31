@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type {
-  GEAR_IDS} from '../data';
+import type { GEAR_IDS } from '../data';
 import {
   FIRST_SITES,
   gearInfo,
@@ -67,6 +66,18 @@ describe('mining sites', () => {
       const loose = rocks.filter(({ loads }) => loads === 1).length;
       expect(loose).toBeLessThan(veins.length * VEIN.loads * 0.12);
     }
+  });
+
+  it('stay as they are, because saves count rocks by number', () => {
+    // A changed number here means that empty veins come back and whole ones disappear in the saves of players.
+    const sum = (list: readonly Vec2[]) =>
+      list.reduce((n, { x, z }) => (n * 31 + Math.round(x * 100) * 7 + Math.round(z * 100)) % 1e9, 0);
+    expect(all.map(({ rocks }) => [rocks.length, sum(rocks)])).toEqual([
+      [2034, 741809373],
+      [568, -693273142],
+      [671, -253373793],
+      [471, 287691820],
+    ]);
   });
 
   it('leave room between veins, trees and what miners left', () => {

@@ -54,6 +54,7 @@ export function dial() {
     uniforms: {
       color: { value: new Color(palette.ring) },
       rich: { value: new Color(palette.gold) },
+      edge: { value: new Color(palette.dark) },
       part: { value: 1 },
       show: { value: 0 },
       loads: { value: 0 },
@@ -61,7 +62,7 @@ export function dial() {
     },
     vertexShader: FLAT,
     fragmentShader: `
-      uniform vec3 color, rich;
+      uniform vec3 color, rich, edge;
       uniform float part, show, loads, whole;
       varying vec2 vAt;
       void main() {
@@ -69,14 +70,16 @@ export function dial() {
         float line = smoothstep(.84 - w, .84 + w, r) * (1. - smoothstep(1. - w, 1. + w, r));
         float inside = 1. - smoothstep(.8, .84, r);
         float ink = line * (a < part ? .95 : .28) + inside * .1;
-        float mark = 0., full = 0.;
+        float mark = 0., rim = 0., full = 0.;
         if (whole > 1.) {
           float n = a * whole, off = (fract(n) - .5) * 6.28318 / whole * r;
           float d = length(vec2(off, r - 1.17));
-          mark = 1. - smoothstep(.078 - w, .078 + w, d);
-          full = floor(n) < loads ? 1. : 0.;
+          mark = 1. - smoothstep(.085 - w, .085 + w, d);
+          rim = 1. - smoothstep(.12 - w, .12 + w, d);
+          full = step(floor(n) + .5, loads);
         }
-        gl_FragColor = vec4(mix(color, rich, mark * full), max(ink, mark * (full > 0. ? 1. : .3)) * show);
+        vec3 spot = mix(edge, rich, mark * full);
+        gl_FragColor = vec4(mix(color, spot, rim), max(ink, rim * mix(.35, .95, full)) * show);
         #include <colorspace_fragment>
       }`,
   });
