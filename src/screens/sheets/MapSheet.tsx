@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLive } from '../../app/live';
 import { landmarkPicture } from '../../app/names';
 import { useGame } from '../../app/store';
@@ -25,13 +25,13 @@ import { SQUARE } from '../../core/home/villageLayout';
 import { distance, type Vec2 } from '../../core/math';
 import {
   type ChartView,
-  closeView,
   drawChart,
   drawFog,
   fogOver,
   headingOnChart,
-  onChart,
   regionLabels,
+  fromFrame,
+  toFrame,
   wholeView,
 } from '../../render/chart';
 import { calm } from '../../render/engine/frame';
@@ -41,23 +41,22 @@ import { Picture } from '../../ui/Picture';
 import { useClock } from '../../ui/hooks';
 import { shortTime } from '../../ui/time';
 import { Sheet } from '../../ui/Sheet';
+import { MapMover } from './mapMover';
 import { MapPlace, QuickMovesPanel } from './QuickMoves';
 import type { SheetProps } from './SheetLayer';
 
 /** Sharp enough on a phone, and quick to draw. */
-const PIXELS = 1080;
+const PIXELS = 1320;
 /** Fog is soft, so it needs fewer. */
-const FOG_PIXELS = 540;
+const FOG_PIXELS = 800;
 /** The fog waits until the map is up, and then clears. */
 const FOG_WAIT = 320;
 const FOG_CLEARS = 1100;
 /** How clear every square of a map was when the player last looked at it. */
 const looked = new WeakMap<Explorer, Float32Array>();
 
-/** From this size on, the names and signs get smaller. */
-const WIDE = 130;
-/** Signs of places beyond the map stay on its edge. */
-const EDGE = 0.045;
+/** Signs of places beyond the map stay on its edge, in halves of the map from its middle. As in CSS. */
+const EDGE = 0.91;
 
 /** The name of a region moves down when the sign of the village would cover it. */
 const besideVillage = (at: Vec2): Vec2 =>
@@ -66,11 +65,12 @@ const besideVillage = (at: Vec2): Vec2 =>
 /** The world as far as the player has seen it: one map, that grows with what they explore. */
 export function MapSheet({ leaving, onClose }: SheetProps) {
   const { home, player } = useGame((s) => s.game);
+  const map = useRef<HTMLDivElement>(null);
+  const paper = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const { explorer } = home;
   const { found } = explorer;
   const version = useLive((g) => g.home.explorer.version);
-  const [close, setClose] = useState(false);
   /** Where the player may want to go quickly. */
   const [chosen, setChosen] = useState<string | null>(null);
   const places = useLive((g) => g.home.quickMoves.list);
@@ -81,24 +81,36 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
   };
   const whole = useMemo(() => ({ version, view: wholeView(explorer) }), [explorer, version]).view;
   const labels = useMemo(() => ({ version, list: regionLabels(explorer) }), [explorer, version]).list;
-  // Someone who looks closer sees the ground around the place where they opened the map.
-  const around = useMemo(() => closeView(home.hero.position), [home]);
-  const view = close ? around : whole;
+  // It starts with the whole map, and looks closer around the place where the player opened it.
+  const [mover] = useState(() => new MapMover(whole, { ...home.hero.position }));
+  const [look, setLook] = useState(mover.look);
+  const view = useMemo(() => fromFrame(look.drawn), [look.drawn]);
+  useLayoutEffect(() => mover.start(map.current!, paper.current!, setLook), [mover]);
+  useEffect(() => mover.grow(whole), [mover, whole]);
   const world = useLive((g) => `${g.home.plants.version} ${g.home.pieces.version} ${g.home.dock.open}`);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (canvas.current) drawChart(canvas.current, home, view);
   }, [home, world, view]);
   const fog = useFog(explorer, view);
-
-  const at = (p: Vec2): CSSProperties => {
-    const { left, top } = onChart(p, view);
-    return { left: `${left * 100}%`, top: `${top * 100}%` };
+  useLayoutEffect(() => mover.drew(look.drawn), [mover, look.drawn]);
+  const choose = (key: string) => {
+    setChosen(key);
+    const place = places.find((one) => one.key === key);
+    if (place) mover.show(place);
   };
-  /** Shows the way to a place that lies beyond the map. */
+
+  /** Where a sign belongs. CSS puts it there on whatever part of the map shows. */
+  const at = (p: Vec2): CSSProperties => {
+    const { x, y } = toFrame({ ...p, half: 0 });
+    return { '--x': x.toFixed(2), '--y': y.toFixed(2) } as CSSProperties;
+  };
+  /** Shows the way to a place that lies beyond the whole map. */
   const towards = (p: Vec2): CSSProperties => {
-    const { left, top } = onChart(p, view);
-    const k = Math.max(1, Math.abs(left - 0.5) / (0.5 - EDGE), Math.abs(top - 0.5) / (0.5 - EDGE));
-    return { left: `${50 + ((left - 0.5) / k) * 100}%`, top: `${50 + ((top - 0.5) / k) * 100}%` };
+    const [{ x, y }, middle] = [toFrame({ ...p, half: 0 }), toFrame(whole)];
+    const [dx, dy] = [x - middle.x, y - middle.y];
+    const k = Math.max(1, Math.max(Math.abs(dx), Math.abs(dy)) / (middle.half * EDGE));
+    const [u, v] = [middle.x + dx / k, middle.y + dy / k];
+    return { '--x': u.toFixed(2), '--y': v.toFixed(2) } as CSSProperties;
   };
   const { repairs } = home;
   const { hero, helpers, guide, pieces, boat, plants, strangers } = home;
@@ -111,9 +123,19 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
   const goal = target && target.type !== 'place' && target.type !== 'trader' ? placeOf(target) : null;
   return (
     <Sheet title="Your world" leaving={leaving} onClose={onClose}>
-      <div className={`map ${view.half > WIDE ? 'map--wide' : ''}`}>
-        <canvas ref={canvas} width={PIXELS} height={PIXELS} aria-label="Map of the world" role="img" />
-        <canvas ref={fog} className="map__fog" width={FOG_PIXELS} height={FOG_PIXELS} aria-hidden />
+      <div
+        ref={map}
+        className={`map ${look.isWide ? 'map--wide' : ''} ${look.isCloser ? 'map--closer' : ''}`}
+        onPointerDown={(e) => mover.down(e.nativeEvent)}
+        onPointerMove={(e) => mover.move(e.nativeEvent)}
+        onPointerUp={(e) => mover.up(e.nativeEvent)}
+        onPointerCancel={(e) => mover.up(e.nativeEvent)}
+        onClickCapture={(e) => mover.click(e.nativeEvent)}
+      >
+        <div ref={paper} className="map__paper">
+          <canvas ref={canvas} width={PIXELS} height={PIXELS} aria-label="Map of the world" role="img" />
+          <canvas ref={fog} className="map__fog" width={FOG_PIXELS} height={FOG_PIXELS} aria-hidden />
+        </div>
         {labels.map(([id, middle]) => (
           <span key={id} className="map__region" style={at(village.known ? besideVillage(middle) : middle)}>
             {REGIONS[id].name}
@@ -151,7 +173,7 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
             <MapPlace
               key={id}
               move={placeAt(id)}
-              className={`${isFound ? '' : 'map__sign--unknown'} ${isFound && !repairs.isDone(id) ? 'map__sign--ruin' : ''} ${next ? 'map__sign--goal' : ''}`}
+              className={`${isFound ? '' : 'map__sign--unknown'} ${isFound && !repairs.isDone(id) ? 'map__sign--ruin' : ''} ${next ? 'map__sign--goal map__at--edge' : ''}`}
               style={towards(LANDMARK_SPOTS[id])}
             >
               {isFound ? <Picture id={landmarkPicture(id)} label={LANDMARKS[id].name} /> : <b>?</b>}
@@ -212,7 +234,7 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
         {village.known && (
           <MapPlace
             move={placeAt('village')}
-            className={target?.type === 'trader' ? 'map__sign--goal' : ''}
+            className={target?.type === 'trader' ? 'map__sign--goal map__at--edge' : ''}
             style={towards(SQUARE)}
           >
             <Picture id="village" label={VILLAGE.name} />
@@ -220,7 +242,7 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
         )}
         {treasure && (
           <span
-            className={`map__cross ${target?.type === 'treasure' ? 'map__cross--goal' : ''}`}
+            className={`map__cross ${target?.type === 'treasure' ? 'map__cross--goal map__at--edge' : ''}`}
             style={towards(treasure)}
             role="img"
             aria-label="Buried treasure"
@@ -229,12 +251,16 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
           </span>
         )}
         {goal && target?.type !== 'treasure' && (
-          <span className="map__sign map__sign--goal" style={towards(goal)}>
+          <span className="map__sign map__sign--goal map__at--edge" style={towards(goal)}>
             <Picture id={questInfo(pinned).icon} label="Your quest" />
           </span>
         )}
         {boat.id && (
-          <MapPlace move={placeAt('boat')} className="map__sign--boat" style={towards(boat.body.position)}>
+          <MapPlace
+            move={placeAt('boat')}
+            className="map__sign--boat map__at--edge"
+            style={towards(boat.body.position)}
+          >
             <Picture id={boat.id} label="Your boat" />
           </MapPlace>
         )}
@@ -244,12 +270,26 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
         >
           <Icon name="here" />
         </span>
-        <Button look="plum" className="map__look" onClick={() => setClose(!close)}>
-          <Icon name={close ? 'further' : 'closer'} />
-          {close ? 'Whole map' : 'Look closer'}
+        {look.isAway && (
+          <Button
+            look="plum"
+            className="map__tool map__back"
+            aria-label="Back to where you are"
+            onClick={() => mover.toPlayer()}
+          >
+            <Icon name="here" />
+          </Button>
+        )}
+        <Button
+          look="plum"
+          className="map__tool map__look"
+          onClick={() => (look.isCloser ? mover.toWhole() : mover.toPlayer())}
+        >
+          <Icon name={look.isCloser ? 'further' : 'closer'} />
+          {look.isCloser ? 'Whole map' : 'Look closer'}
         </Button>
       </div>
-      <QuickMovesPanel chosen={chosen} onChoose={setChosen} />
+      <QuickMovesPanel chosen={chosen} onChoose={choose} />
       <p className="note map__note">
         {treasure
           ? 'The red cross marks a buried treasure. Go there and dig.'
@@ -311,19 +351,20 @@ function useFog(explorer: Explorer, view: ChartView) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const version = useLive((g) => g.home.explorer.version);
   const from = useMemo(() => fogOver(view), [view]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const element = canvas.current;
     if (!element) return;
     const before = looked.get(explorer) ?? new Float32Array(explorer.seen.length);
     const now = before.slice();
     looked.set(explorer, now);
+    const isNews = before.some((clear, i) => clear !== explorer.seen[i]);
     const start = performance.now() + FOG_WAIT;
     let frame = 0;
     const draw = (time: number) => {
       const k = calm ? 1 : Math.max(0, Math.min(1, (time - start) / FOG_CLEARS));
       for (let i = 0; i < now.length; i++) now[i] = before[i]! + (explorer.seen[i]! - before[i]!) * k;
       drawFog(element, now, view, from);
-      if (k < 1) frame = requestAnimationFrame(draw);
+      if (k < 1 && isNews) frame = requestAnimationFrame(draw);
     };
     draw(performance.now());
     return () => cancelAnimationFrame(frame);

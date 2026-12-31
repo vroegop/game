@@ -384,6 +384,66 @@ test('goes on at sea where the player left, and finds the whole world on one map
   await expect(page.getByRole('button', { name: 'Whole map' })).toBeVisible();
 });
 
+test('drags and zooms the map, and finds the way back to the player', async ({ page }) => {
+  await start(page, ({ player, home }) => {
+    player.quests.done = [...FIRST_DAY];
+    home.map.found = ['oak', 'mill'];
+  });
+  await ask(page, (g) => g.home.explorer.reveal({ x: 60, z: 0 }, 200));
+  await page.getByRole('button', { name: 'Map', exact: true }).tap();
+  const map = page.locator('.map');
+  await expect(map).toBeVisible();
+  await page.getByRole('button', { name: 'Look closer' }).tap();
+  await expect(page.getByRole('button', { name: 'Whole map' })).toBeVisible();
+  const back = page.getByRole('button', { name: 'Back to where you are' });
+  await expect(back).toHaveCount(0);
+
+  const cdp = await page.context().newCDPSession(page);
+  const half = () => map.evaluate((e) => 1 / Number(e.style.getPropertyValue('--map-by')));
+  // It has settled when it no longer zooms.
+  await expect(async () => {
+    const before = await half();
+    await page.waitForTimeout(150);
+    expect(await half()).toBe(before);
+  }).toPass();
+  const drag = async (from: [number, number][], to: [number, number][]) => {
+    const box = (await map.boundingBox())!;
+    const at = (k: number) =>
+      from.map(([x, y], id) => ({
+        x: box.x + (x + (to[id]![0] - x) * k) * box.width,
+        y: box.y + (y + (to[id]![1] - y) * k) * box.height,
+        id,
+      }));
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) });
+    for (let i = 1; i <= 5; i++)
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(i / 5) });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  // Starting on the sign of the mill, which chooses nothing.
+  const mill = map.getByRole('button', { name: 'The Red Mill' });
+  const [sign, box] = [(await mill.boundingBox())!, (await map.boundingBox())!];
+  const x = (sign.x + sign.width / 2 - box.x) / box.width;
+  const y = (sign.y + sign.height / 2 - box.y) / box.height;
+  await drag([[x, y]], [[x - 0.5, y - 0.1]]);
+  await expect(back).toBeVisible();
+  await expect(mill).toHaveAttribute('aria-pressed', 'false');
+
+  const before = await half();
+  await drag(
+    [
+      [0.45, 0.5],
+      [0.55, 0.5],
+    ],
+    [
+      [0.35, 0.5],
+      [0.65, 0.5],
+    ],
+  );
+  expect(await half()).toBeLessThan(before * 0.8);
+  await back.tap();
+  await expect(back).toHaveCount(0);
+});
+
 test('moves quickly to a landmark from the map, for gems', async ({ page }) => {
   await start(page, ({ player, home }) => {
     player.quests.done = [...FIRST_DAY];

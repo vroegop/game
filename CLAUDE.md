@@ -114,6 +114,8 @@ new things that repeat the flag that fits.
 - **Something with a queue** (a furnace, the mill, later perhaps a kitchen or a loom): its jobs and `STATIONS` entry in
   `core/data/works.ts`, where it stands in `Works.list`, and its `id` in `menus` in `StationMenu.tsx`. Waiting, gems, taking
   back, upgrades, saving and time away come with it.
+- **A sign on the map:** in `MapSheet.tsx`, with `style={at(place)}`, or `towards(place)` when it may lie beyond the map. The class
+  `map__at--edge` keeps it on the edge while the map is dragged, for the few that show the way.
 - **A sheet:** `screens/sheets/SheetLayer.tsx`. The Android back button closes it without extra work.
 
 ## Art direction
@@ -226,6 +228,10 @@ overshoots a little and settles fast.
 | One map that starts small and grows                      | Randy wants one world, not a map per island. Only the Wildlands are not on it: they are reached through the gate.                                                                   |
 | The game goes on where the player left it                | A voyage takes minutes, and closing the game should not undo it.                                                                                                                    |
 | Palms and the sailboat are made in code                  | KayKit has no palms, and the sails of its ship hide the captain. Snowy and pink trees are KayKit trees in other colors.                                                             |
+| A finger drags the map only once it is closer            | On the whole map there is nothing to drag to, and a finger there scrolls the sheet. Two fingers zoom on both.                                                                       |
+| The map moves its last drawing while fingers do          | Drawing it takes too long for every frame. Signs read `--map-x`, `--map-y` and `--map-by` from CSS, and `MapMover` asks for a new drawing when it lies still.                       |
+| Clouds hang still over the world                         | They would jump with every new drawing of the map. Land that is not drawn yet is a cloud too, so dragging never shows what was not explored.                                        |
+| The small map at sea cannot be dragged                   | It lies where the thumb steers, and always shows the boat. The map button next to the day opens the large one.                                                                      |
 | The map is turned like the camera                        | Up on the map is up on the thumb stick.                                                                                                                                             |
 | The map is drawn from the living world                   | What was felled, planted, mined and built shows at once, and nothing about the map is saved but the fog.                                                                            |
 | Two heights for the camera, with nothing in between      | A pinch follows the fingers and settles close by or high up. Both can be tuned and kept within the budget, and a button does the same for one hand.                                 |
