@@ -3,6 +3,8 @@ import {
   captainInfo,
   entries,
   GOODS,
+  HARVEST,
+  seedOf,
   pieceInfo,
   worksAs,
   ISLETS,
@@ -42,6 +44,7 @@ import {
 import type { Emitter } from '../core/events';
 import type { GameEvents, HintId } from '../core/gameEvents';
 import type { WhyNot } from '../core/home/helpers';
+import { regionAt } from '../core/home/layout';
 import { landAt, outerAt } from '../core/home/sea';
 import { distance } from '../core/math';
 import { mealGives } from '../core/rules/energy';
@@ -100,6 +103,7 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   sown: ['snap', 'light'],
   watered: ['sprinkle', 'light'],
   harvested: ['pluck', 'light'],
+  wildPicked: ['pluck', 'light'],
   ground: ['crumble', 'light'],
   cooked: ['perfect', 'light'],
   ate: ['eat', 'light'],
@@ -131,6 +135,13 @@ const HINTS: Record<HintId, (tier: Tier) => [string, string]> = {
   'needs-pickaxe': () => ['You need a pickaxe', 'Flint from the river and two wood make one'],
   'needs-better-pickaxe': (tier) => [`You need ${aTool('pick', tier)}`, 'Forge one at the anvil'],
   'empty-can': () => ['The watering can is empty', 'Walk to the river, the sea or a well to fill it'],
+  'no-seeds': () => {
+    const { crop, forSeeds } = useGame.getState().game.home.fields;
+    const name = GOODS[crop].name.toLowerCase();
+    return forSeeds
+      ? [`No ${name} to plant`, 'Sow seeds, or choose another crop']
+      : [`No ${name} seeds left`, `Plant ${name} for more seeds, or look for wild ones`];
+  },
   'needs-better-axe': (tier) => [`You need ${aTool('axe', tier)}`, 'Forge one at the anvil'],
 };
 
@@ -313,11 +324,22 @@ function connectHome(events: Emitter<GameEvents>): void {
     if (distance(bed, useGame.getState().game.home.hero.position) < 5) return audio.play('perfect');
     note(crop, `Your ${GOODS[crop].name.toLowerCase()} ${crop === 'wheat' ? 'is' : 'are'} ripe`);
   });
-  events.on('harvested', ({ crop, n, perfect }) => {
+  events.on('harvested', ({ what, n, perfect }) => {
     if (!perfect) return;
     audio.play('perfect');
     haptic('success');
-    note(crop, `Perfect! ${n} instead of ${n / 2}`);
+    note(what, `Perfect! ${n} instead of ${n / 2}`);
+  });
+  events.on('wildCame', ({ crop, at }) => {
+    const { name } = GOODS[crop];
+    const where = REGIONS[regionAt(at.x, at.z)].name;
+    say(`Wild ${name.toLowerCase()} in the ${where.replace(/^The /, '')}`, 'Pick them for your first seeds', {
+      picture: seedOf(crop),
+    });
+  });
+  events.on('wildPicked', ({ crop, first }) => {
+    if (first)
+      say('Seeds!', `One seed grows into ${HARVEST.crops} crops in your field`, { picture: seedOf(crop) });
   });
   events.on('cropChosen', () => {
     audio.play('tap');
