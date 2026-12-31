@@ -439,6 +439,28 @@ describe('the way to a harvest', () => {
     expect(now.home.guide.next()).toMatchObject({ step: { do: 'eat' }, landmark: null });
     expect(player.gear.hoe).toBe(0);
   });
+  it('offers the soup of the quest before better meals, also beside the fire', () => {
+    const { home, player, run } = start((s) => void (s.player.quests.pinned = 'soup'));
+    Object.assign(player.stock.chest, { carrotsoup: 1, grilled: 1, fish: 2 });
+    expect(home.kitchen.best).toBe('grilled');
+    const { fire } = home.kitchen;
+    for (const at of [
+      home.freeSpot({ x: fire.x, z: fire.z + 2 }),
+      home.freeSpot({ x: fire.x + 9, z: fire.z }),
+    ]) {
+      home.hero.place(at);
+      run(1.5);
+      expect((home.beside ?? home.offer)?.label).toBe('Eat carrot soup');
+    }
+    (home.beside ?? home.offer)!.run();
+    expect(player.quests.did('soup')).toBe(true);
+  });
+  it('sends someone who already ate to bed first', () => {
+    const { home, player } = start((s) => void (s.player.quests.pinned = 'soup'));
+    Object.assign(player.stock.chest, { carrotsoup: 1 });
+    while (home.kitchen.mealsLeft) player.energy.eat('grilled');
+    expect(home.guide.next().step).toEqual({ do: 'full' });
+  });
   it('goes past the chest first with a full backpack', () => {
     const { home, player } = start((s) => {
       s.player.quests.pinned = 'soup';

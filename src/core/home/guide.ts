@@ -146,6 +146,8 @@ export type Step =
   | { do: 'grind'; isOpen: boolean }
   | { do: 'cook'; meal: MealId }
   | { do: 'eat' }
+  /** No more meals fit in this day. */
+  | { do: 'full' }
   /** A skill has to be better first. */
   | { do: 'train'; skill: SkillId; level: number }
   | { do: 'nails' };
@@ -535,10 +537,8 @@ export class Guide {
         return this.toHouse();
       case 'bed':
         return this.toBuild('bed');
-      case 'sleep': {
-        const bed = this.home.ownBed;
-        return bed ? { type: 'piece', piece: bed } : null;
-      }
+      case 'sleep':
+        return this.toBed();
       case 'meet': {
         const stranger = this.home.strangers.list[0];
         return stranger ? { type: 'person', id: stranger.id, at: stranger.body.position } : null;
@@ -799,12 +799,16 @@ export class Guide {
     else this.step = { do: 'grind', isOpen: menu?.id === 'mill' };
     return mill;
   }
+  private toBed(): Landmark | null {
+    const bed = this.home.ownBed;
+    return bed ? { type: 'piece', piece: bed } : null;
+  }
   /** Eat it, cook it, or find what goes in. */
   private toMeal(meal: MealId): Landmark | null {
     const { kitchen, player } = this.home;
     if (player.stock.count(meal)) {
-      this.step = { do: 'eat' };
-      return null;
+      this.step = { do: kitchen.mealsLeft ? 'eat' : 'full' };
+      return kitchen.mealsLeft ? null : this.toBed();
     }
     const source = this.sourceOf(mealInfo(meal).cost);
     if (source) return source;

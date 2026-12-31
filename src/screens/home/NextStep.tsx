@@ -90,6 +90,8 @@ function Words({ step }: { step: Step }) {
       return `Cook ${GOODS[step.meal].name.toLowerCase()} at a campfire`;
     case 'eat':
       return 'Eat it with the button below';
+    case 'full':
+      return 'You are full for today. Eat it after you sleep';
     case 'forge':
       return 'Go to the anvil';
     case 'train':

@@ -82,6 +82,10 @@ export class Kitchen {
   get best(): MealId | null {
     return strongest(MEAL_IDS.filter((meal) => this.canEat(meal))) ?? null;
   }
+  /** What the followed quest asks the player to eat, once it is ready. */
+  get wanted(): MealId | null {
+    return this.home.player.quests.pinned === 'soup' && this.canEat('carrotsoup') ? 'carrotsoup' : null;
+  }
   /** Whether there is anything to cook with. */
   get hasFood(): boolean {
     const { stock } = this.home.player;
