@@ -127,6 +127,10 @@ export class Fields {
   private get canSow(): boolean {
     return this.sows !== null && this.home.player.stock.count(this.sows) > 0;
   }
+  /** Something would grow faster with water. */
+  get isThirsty(): boolean {
+    return this.beds.some(({ soil }) => choreOf(soil) === 'water');
+  }
   /** Beds wait for the player to pick something. */
   get asksForCrop(): boolean {
     return !this.crop && this.beds.some(({ soil }) => !soil.crop);
@@ -342,7 +346,8 @@ export class Fields {
       case 'water':
         water(soil);
         this.can -= 1;
-        home.events.emit('watered', { bed });
+        home.events.emit('watered', { bed, first: !player.quests.did('watered') });
+        player.reach('watered');
         return this.gain(FIELD.xp.water);
       case 'harvest':
         return this.pick(bed);
