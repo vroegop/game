@@ -38,18 +38,19 @@ import {
   onDock,
   outerAt,
 } from './sea';
+import { wearing } from '../rules/items';
 
 const DT = 1 / 60;
 const MOORING = mooringOf('raft');
 function start(change: (state: GameState) => void = () => undefined) {
   const state = newGame();
-  Object.assign(state.player.gear, { axe: 2, pick: 2 });
+  Object.assign(state.player.items.worn, wearing({ axe: 2, pick: 2 }).worn);
   state.player.quests.done = QUEST_IDS.filter(
     (id) => !['dock', 'sail', 'islets', 'seafish', 'sailboat', 'isles'].includes(id),
   );
   state.player.quests.pinned = 'dock';
   Object.assign(state.player.stock, { hasChest: true, upgrades: { wood: 2 } });
-  state.player.rod = 1;
+  Object.assign(state.player.items.worn, wearing({ rod: 1 }).worn);
   change(state);
   const events = new Emitter<GameEvents>();
   const game = new Game(state, new Rng(1), events);

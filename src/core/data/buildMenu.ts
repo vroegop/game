@@ -15,11 +15,11 @@ export const PAGES = {
   house: { name: 'House', ids: ['house', 'bed', 'wall', 'door', 'floor', 'fence'] },
   camp: {
     name: 'Camp',
-    ids: ['chest', 'furnace', 'anvil', 'campfire', 'greatchest', 'greatfurnace', 'spiritlamp', 'fishpot'],
+    ids: ['chest', 'furnace', 'anvil', 'campfire', 'greatchest', 'greatfurnace', 'spiritlamp', 'gearchest'],
   },
   garden: {
     name: 'Garden',
-    ids: ['seed', 'field', 'well', 'scarecrow', 'parasol', 'sandcastle'],
+    ids: ['seed', 'field', 'well', 'scarecrow', 'parasol', 'sandcastle', 'fishpot'],
   },
   living: {
     name: 'Living',
@@ -27,7 +27,7 @@ export const PAGES = {
   },
   kitchen: { name: 'Kitchen', ids: ['barrel', 'dinner', 'keg', 'fishbarrel', 'logs', 'cauldron'] },
   lights: { name: 'Lights', ids: ['light', 'candles', 'lamp', 'lavalamp', 'beacon'] },
-  work: { name: 'Work', ids: ['crates', 'grindstone', 'workbench', 'wheelbarrow'] },
+  work: { name: 'Work', ids: ['crates', 'grindstone', 'workbench', 'wheelbarrow', 'armorstand'] },
   decor: {
     name: 'Decor',
     ids: ['plant', 'banner', 'trophy', 'idol', 'cluster', 'bonsai', 'treasure', 'plush'],

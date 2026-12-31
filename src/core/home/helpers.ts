@@ -183,8 +183,8 @@ export class Helper {
     if (duty) this.ready[duty] += dt * this.rate(duty);
   }
   private rate(duty: DutyId): number {
-    const { levels, energy } = this.home.player;
-    return helperRate(duty, levels) * energy.perk('helpers');
+    const { player } = this.home;
+    return helperRate(duty, player.levels) * player.perk('helpers');
   }
   /** One big step for the time the game was closed. Goes down the list as things fill up. */
   away(seconds: number): Goods {

@@ -7,7 +7,7 @@ import type { Wear } from '../engine/land';
 import type { Stage, View } from '../engine/stage';
 
 /** Where people walk to from the fire, so a path wears in. */
-const VISITED = ['chest', 'greatchest', 'furnace', 'greatfurnace', 'anvil'];
+const VISITED = ['chest', 'greatchest', 'gearchest', 'furnace', 'greatfurnace', 'anvil'];
 
 /** Snow and sand cover most of the bare earth. */
 const PALE: readonly RegionId[] = ['frost', 'glacier', 'golden', 'dunes'];

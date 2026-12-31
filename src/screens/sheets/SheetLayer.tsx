@@ -6,6 +6,7 @@ import { AwaySheet } from './AwaySheet';
 import { BoardSheet } from './BoardSheet';
 import { FeedbackSheet } from './FeedbackSheet';
 import { FolkSheet } from './FolkSheet';
+import { GearChestSheet } from './GearChestSheet';
 import { HelpersSheet } from './HelpersSheet';
 import { HuntSheet } from './HuntSheet';
 import { KitchenSheet } from './KitchenSheet';
@@ -26,6 +27,7 @@ const sheets: Record<SheetId, ComponentType<SheetProps>> = {
   quests: QuestSheet,
   map: MapSheet,
   anvil: AnvilSheet,
+  gearchest: GearChestSheet,
   kitchen: KitchenSheet,
   helpers: HelpersSheet,
   rest: RestSheet,

@@ -2,16 +2,16 @@ import type { PictureId } from '../assets/pictures';
 import {
   captainInfo,
   entries,
-  wareInfo,
+  forgedFor,
+  itemOf,
   GOODS,
   MEDALS,
   pieceInfo,
-  TIER,
-  TIERS,
   timberOf,
   trophyOf,
   type CaptainId,
   type LandmarkId,
+  type ItemId,
   type WareId,
   type Loot,
   type Rank,
@@ -19,12 +19,11 @@ import {
   type TreeKind,
 } from '../core/data';
 
-export const gearName = (gear: WareId, tier: Tier) =>
-  gear === 'rod' && tier < 2 ? 'Fishing rod' : `${TIERS[tier]} ${wareInfo(gear).name}`;
-export const gearPicture = (gear: WareId, tier: Tier): PictureId =>
-  gear === 'rod' && tier < 2
-    ? 'rod'
-    : (`${gear}${gear === 'armor' ? Math.max(TIER.iron, tier) : tier || 1}` as PictureId);
+/** Every item has a picture with its own name, except the first rod. */
+export const itemPicture = (id: ItemId): PictureId => (id === 'rod1' ? 'rod' : id);
+/** The tool that the player has now, or the first one there is. */
+export const toolPicture = (tool: WareId, tier: Tier): PictureId =>
+  itemPicture((itemOf(tool, tier) ?? forgedFor(tool)[0]!).id);
 
 /** An oak is also a kind of wood, so the Great Oak has a picture with another name. */
 export const landmarkPicture = (id: LandmarkId): PictureId => (id === 'oak' ? 'greatoak' : id);

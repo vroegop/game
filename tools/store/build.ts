@@ -33,11 +33,20 @@ interface Shot {
 /** Everything after the first evening, so that the game asks nothing of the player. */
 const village = (save: SaveData) => {
   const { player } = save;
-  player.gear = { axe: 3, pick: 3, hoe: 0, sword: 3, armor: 3 };
+  player.items.worn = {
+    axe: { id: 'axe3' },
+    pick: { id: 'pick3' },
+    sword: { id: 'sword3' },
+    helmet: { id: 'helmet3' },
+    plate: { id: 'plate3' },
+    gloves: { id: 'gloves3' },
+    legs: { id: 'legs3' },
+    boots: { id: 'boots3' },
+  };
   player.stock.hasChest = true;
   player.stock.chest = { wood: 60, stone: 60, bar: 20 };
   player.stock.gems = 14;
-  player.rod = 1;
+  player.items.worn.rod = { id: 'rod1' };
   for (const skill of Object.keys(player.xp) as (keyof typeof player.xp)[]) player.xp[skill] = 900;
   player.quests.done = [
     ...(['flint', 'tree', 'pick', 'stone', 'room', 'bed', 'chest', 'sleep', 'meet', 'helper'] as const),

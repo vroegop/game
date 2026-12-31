@@ -10,16 +10,7 @@ import { hoe, wateringCan } from './farm';
 export const ROD_TIP = [0, 2.35, 0.98] as const;
 
 export type ToolId =
-  | Exclude<GearId, 'armor'>
-  | 'hammer'
-  | 'sabre'
-  | 'maul'
-  | 'dagger'
-  | 'staff'
-  | 'flint'
-  | 'rod'
-  | 'shovel'
-  | 'can';
+  GearId | 'hammer' | 'sabre' | 'maul' | 'dagger' | 'staff' | 'flint' | 'rod' | 'shovel' | 'can';
 
 const inGroup = (child: Group, turn: number) => {
   child.rotation.y = turn;

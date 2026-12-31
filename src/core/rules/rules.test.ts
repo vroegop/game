@@ -127,8 +127,8 @@ describe('skills', () => {
   });
   it('gives hearts for combat and for armour', () => {
     expect(maxHearts(0, 0)).toBe(5);
-    expect(maxHearts(0, 4)).toBe(7);
-    expect(maxHearts(1e6, 4)).toBe(11);
+    expect(maxHearts(0, 2)).toBe(7);
+    expect(maxHearts(1e6, 2)).toBe(11);
     for (const tier of [2, 3, 4, 5, 6] as const)
       expect(strikePower(0, tier)).toBeGreaterThan(strikePower(0, (tier - 1) as Tier));
   });

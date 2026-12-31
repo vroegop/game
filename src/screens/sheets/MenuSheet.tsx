@@ -6,12 +6,14 @@ import { Sheet } from '../../ui/Sheet';
 import { Backpack } from './Backpack';
 import { CropBook } from './CropBook';
 import { FishBook } from './FishBook';
+import { Gear } from './Gear';
 import { Settings } from './Settings';
 import type { SheetProps } from './SheetLayer';
 import { Skills } from './Skills';
 
 const tabs = {
   bag: { name: 'Backpack', Page: Backpack },
+  gear: { name: 'Gear', Page: Gear },
   skills: { name: 'Skills', Page: Skills },
   fish: { name: 'Fish book', Page: FishBook },
   crops: { name: 'Crop book', Page: CropBook },
@@ -23,6 +25,7 @@ const SHORT: Partial<Record<TabId, string>> = { fish: 'Fish', crops: 'Crops' };
 
 /** A book opens once the player has begun with what it is about. */
 const BEGUN: Partial<Record<TabId, (player: Player) => boolean>> = {
+  gear: ({ quests }) => quests.did('forge'),
   fish: ({ rod, fish }) => rod > 0 || Object.keys(fish).length > 0,
   crops: ({ gear, crops }) => gear.hoe > 0 || Object.keys(crops).length > 0,
 };

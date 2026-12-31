@@ -26,8 +26,6 @@ const FARMERS = 'KayKit Mystery Monthly Series 6 (1.1)/12 - June 2026 - Farmers/
 /** Skinned characters. One file each, merged to one draw call per material. */
 export const characters = {
   barbarian: 'KayKit Adventurers 2.0/Characters/gltf/Barbarian.glb',
-  knight: 'KayKit Adventurers 2.0/Characters/gltf/Knight.glb',
-  paladin: `${PALADIN}/Paladin_with_Helmet.glb`,
   farmerA: `${FARMERS}/Farmer_A.glb`,
   farmerB: `${FARMERS}/Farmer_B.glb`,
   witch: `${WITCHES}/Witch.glb`,
@@ -45,6 +43,16 @@ export const characters = {
   skeletonRogue: 'KayKit Skeletons 1.1/characters/gltf/Skeleton_Rogue.glb',
   skeletonMage: 'KayKit Skeletons 1.1/characters/gltf/Skeleton_Mage.glb',
 } satisfies Record<string, string>;
+
+const ARMOR = ['helmet', 'chest', 'gloves', 'legs', 'boots'] as const;
+/** Characters that are cut into parts (wardrobe.ts), so the hero can wear a part of each. */
+export const wardrobes = {
+  hero: {
+    barbarian: { file: `${ADVENTURERS}/Barbarian.glb`, parts: ['face', ...ARMOR] },
+    knight: { file: `${ADVENTURERS}/Knight.glb`, parts: ARMOR },
+    paladin: { file: `${PALADIN}/Paladin_with_Helmet.glb`, parts: ARMOR },
+  },
+} satisfies Record<string, Record<string, { file: string; parts: readonly string[] }>>;
 
 /**
  * Animation clips, shared by all characters on the same rig (medium or large).
@@ -268,6 +276,9 @@ export const kits = {
 
     cog: `${RESOURCES}/Parts_Cog.gltf`,
     chestLarge: `${DUNGEON}/chest_large.gltf`,
+    /** Gold coins, for on the counter of the trader. */
+    coins: `${DUNGEON}/coin_stack_medium.gltf`,
+    chestGear: `${DUNGEON}/chest_large.gltf`,
     skull: `${HALLOWEEN}/skull.gltf`,
 
     crypt: `${HALLOWEEN}/crypt.gltf`,
@@ -308,6 +319,8 @@ export const painted: ReadonlySet<string> = new Set([
   'support',
   'minersKeg',
   'barrow',
+  'coins',
+  'chestGear',
 ]);
 
 /** Small things with more triangles than anyone can see. The number is the part that is kept. */

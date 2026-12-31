@@ -1,13 +1,18 @@
 import {
+  AnimationMixer,
   AnimationUtils,
   type AnimationClip,
+  BufferAttribute,
+  type BufferGeometry,
   Color,
+  MathUtils,
   type Group,
   type Material,
   MeshLambertMaterial,
   type MeshStandardMaterial,
   type Object3D,
   SkinnedMesh,
+  Vector3,
 } from 'three';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { type GLTF, GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -15,14 +20,16 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import {
   characterUrls,
+  wardrobeUrls,
   kitUrls,
   rigUrls,
   type CharacterId,
   type KitItems,
   type RigClips,
+  type WardrobePart,
 } from '../../assets/generated';
 import { MOVES, type MoveId } from '../../core/sim/body';
-import { bake, build, isSolidMesh, type Part } from './geometry';
+import { bake, build, isSolidMesh, plain, type Part } from './geometry';
 import { paint } from './paint';
 import { calm, shaderStorm, shaderTime } from './frame';
 
@@ -129,14 +136,130 @@ function mergeCharacter(scene: Group): Group {
   return scene;
 }
 
+/** A part of a body, such as the boots of the knight. */
+export interface Garment {
+  id: WardrobePart;
+  /** Metal gets this color. `plate` is for the paladin, whose metal is brown. */
+  tint?: Tint;
+  /** `metal` colors what is grey, and `plate` also what is brown. Gold trim, belts and ribbons stay as they are. */
+  how?: 'metal' | 'plate';
+}
+/** Something made in code that moves along with one bone. It stands where it is on a body with its arms wide. */
+export interface Trinket {
+  bone: string;
+  parts: readonly Part[];
+}
+
+/** Cut up characters, and one body without anything on it. */
+class Wardrobe {
+  private readonly parts = new Map<string, BufferGeometry>();
+  private readonly body: Group;
+
+  constructor(scene: Group) {
+    this.body = scene;
+    const meshes: SkinnedMesh[] = [];
+    scene.traverse((node) => {
+      if (node instanceof SkinnedMesh) meshes.push(node as SkinnedMesh);
+    });
+    const [first, ...others] = meshes;
+    for (const { name, geometry } of meshes) {
+      const { index, attributes: from } = geometry;
+      const part = geometry.clone();
+      for (const attribute of Object.keys(from)) part.deleteAttribute(attribute);
+      part.setAttribute('position', plain(from.position!, 3));
+      part.setAttribute('normal', plain(from.normal!, 3));
+      part.setAttribute('color', plain(from.color!, 3));
+      part.setAttribute('skinIndex', plain(from.skinIndex!, 4));
+      part.setAttribute('skinWeight', plain(from.skinWeight!, 4));
+      part.setIndex(Array.from(index!.array));
+      this.parts.set(name, part);
+    }
+    for (const mesh of others) mesh.removeFromParent();
+    first!.material = paint;
+    first!.castShadow = true;
+    first!.frustumCulled = false;
+  }
+
+  /** One mesh of everything that is worn, so a whole outfit is one draw call. */
+  dress(garments: readonly Garment[], trinkets: readonly Trinket[] = []): Group {
+    const group = cloneSkinned(this.body) as Group;
+    let mesh: SkinnedMesh | undefined;
+    group.traverse((node) => {
+      if (node instanceof SkinnedMesh) mesh = node as SkinnedMesh;
+    });
+    const bones = mesh!.skeleton.bones.map(({ name }) => name);
+    mesh!.geometry = mergeGeometries([
+      ...garments.map(({ id, tint: color, how = 'metal' }) => {
+        const part = this.parts.get(id)!;
+        return color ? inMetal(part, color, how) : part;
+      }),
+      ...trinkets.flatMap(({ bone, parts }) => parts.map(([part]) => onBone(part, bones.indexOf(bone)))),
+    ]);
+    return group;
+  }
+}
+/** The same metals that `tint` gives to a model with a picture, for one with its colors in its corners. */
+function inMetal(source: BufferGeometry, color: Tint, how: 'metal' | 'plate'): BufferGeometry {
+  const metal = typeof color === 'string' ? new Color(color).toArray() : color;
+  const colors = source.getAttribute('color').clone();
+  for (let i = 0; i < colors.count; i++) {
+    const rgb = [colors.getX(i), colors.getY(i), colors.getZ(i)] as const;
+    const least = Math.min(...rgb);
+    const strength = 1 - least / Math.max(...rgb, 0.001);
+    const [, g, b] = rgb;
+    let is = 1 - MathUtils.smoothstep(strength, 0.45, 0.62);
+    if (how === 'plate')
+      is = least <= b && b <= g + 0.01 ? 1 - MathUtils.smoothstep(strength, 0.76, 0.86) : 0;
+    const out = rgb.map((v, k) => (how === 'plate' ? v + (g - v) * is : v) * (1 + (metal[k]! - 1) * is));
+    colors.setXYZ(i, out[0]!, out[1]!, out[2]!);
+  }
+  const copy = source.clone();
+  copy.setAttribute('color', colors);
+  return copy;
+}
+/** The shape of a body in the pose that it has now. */
+function frozen(mesh: SkinnedMesh): BufferGeometry {
+  const shape = mesh.geometry;
+  const [position, normal] = [shape.getAttribute('position'), shape.getAttribute('normal')];
+  const [from, to] = [new Vector3(), new Vector3()];
+  for (let i = 0; i < position.count; i++) {
+    from.fromBufferAttribute(position, i);
+    to.fromBufferAttribute(normal, i).add(from);
+    mesh.applyBoneTransform(i, from);
+    mesh.applyBoneTransform(i, to);
+    to.sub(from).normalize();
+    position.setXYZ(i, from.x, from.y, from.z);
+    normal.setXYZ(i, to.x, to.y, to.z);
+  }
+  shape.deleteAttribute('skinIndex');
+  shape.deleteAttribute('skinWeight');
+  shape.setAttribute('uv', new BufferAttribute(new Float32Array(position.count * 2), 2));
+  return shape;
+}
+function onBone(source: BufferGeometry, bone: number): BufferGeometry {
+  const { count } = source.getAttribute('position');
+  const part = source.clone();
+  part.deleteAttribute('uv');
+  const four = (first: number) =>
+    new BufferAttribute(
+      new Float32Array(count * 4).map((_, i) => (i % 4 ? 0 : first)),
+      4,
+    );
+  part.setAttribute('skinIndex', four(bone));
+  part.setAttribute('skinWeight', four(1));
+  return part;
+}
+
 /** All models and animations, ready to use. */
 export class Models {
   private readonly kit: Record<string, Part[]> = {};
   private readonly characters: Record<CharacterId, Group>;
   private readonly clips: Record<string, AnimationClip> = {};
   private readonly moves = new Map<MoveId, AnimationClip>();
+  private readonly wardrobe: Wardrobe;
 
-  constructor(kit: GLTF, rigs: readonly GLTF[], characters: Record<CharacterId, Group>) {
+  constructor(kit: GLTF, rigs: readonly GLTF[], characters: Record<CharacterId, Group>, wardrobe: Group) {
+    this.wardrobe = new Wardrobe(wardrobe);
     const windy = new Map<string, MeshLambertMaterial>();
     for (const item of [...kit.scene.children]) {
       const wind = calm ? 0 : windOn(item.name);
@@ -165,6 +288,23 @@ export class Models {
   character(id: CharacterId): Object3D {
     return cloneSkinned(this.characters[id]);
   }
+  /** A body in any mix of clothes and armour. The mesh is its own, so throw it away after use. */
+  dressed(garments: readonly Garment[], trinkets?: readonly Trinket[]): Group {
+    return this.wardrobe.dress(garments, trinkets);
+  }
+  /** Clothes and armour as somebody stands still in them, as one shape that does not move. */
+  standing(garments: readonly Garment[]): Part {
+    const body = this.dressed(garments);
+    const mixer = new AnimationMixer(body);
+    mixer.clipAction(this.clip('idle')).play();
+    mixer.setTime(0);
+    body.updateMatrixWorld(true);
+    let shape: BufferGeometry | undefined;
+    body.traverse((node) => {
+      if (node instanceof SkinnedMesh) shape = frozen(node as SkinnedMesh);
+    });
+    return [shape!, paint];
+  }
   clip(id: ClipId): AnimationClip {
     return this.clips[id]!;
   }
@@ -188,13 +328,17 @@ export function loadModels(): Promise<Models> {
   loading ??= (async () => {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     const ids = Object.keys(characterUrls) as CharacterId[];
-    const [kit, medium, large, ...people] = await Promise.all(
-      [kitUrls.world, rigUrls.medium, rigUrls.large, ...ids.map((id) => characterUrls[id])].map((url) =>
-        loader.loadAsync(url),
-      ),
+    const [kit, medium, large, clothes, ...people] = await Promise.all(
+      [
+        kitUrls.world,
+        rigUrls.medium,
+        rigUrls.large,
+        wardrobeUrls.hero,
+        ...ids.map((id) => characterUrls[id]),
+      ].map((url) => loader.loadAsync(url)),
     );
     const characters = Object.fromEntries(ids.map((id, i) => [id, mergeCharacter(people[i]!.scene)]));
-    return new Models(kit!, [medium!, large!], characters as Record<CharacterId, Group>);
+    return new Models(kit!, [medium!, large!], characters as Record<CharacterId, Group>, clothes!.scene);
   })();
   return loading;
 }
@@ -204,9 +348,8 @@ export type Tint = string | readonly [number, number, number];
 /**
  * Multiplies the colors of a model. `solid` drops the texture, so the model gets exactly this color.
  * `metal` leaves everything with a color of its own as it is, such as a face, a handle or a ribbon.
- * `plate` is for armour that is brown in the model: the brown turns grey first, and gold trim stays.
  */
-export function tint<T extends Object3D>(object: T, color: Tint, how?: 'solid' | 'metal' | 'plate'): T {
+export function tint<T extends Object3D>(object: T, color: Tint, how?: 'solid' | 'metal'): T {
   object.traverse((node) => {
     if (!isSolidMesh(node)) return;
     const key = `${node.material.uuid}${String(color)}${how}`;
@@ -214,8 +357,7 @@ export function tint<T extends Object3D>(object: T, color: Tint, how?: 'solid' |
     if (!material) {
       material = (node.material as MeshLambertMaterial).clone();
       if (how === 'solid') material.map = null;
-      if (how === 'metal') material.onBeforeCompile = tintWhere(GREY);
-      if (how === 'plate') material.onBeforeCompile = tintWhere(BROWN);
+      if (how === 'metal') material.onBeforeCompile = tintGrey;
       // The function is the same for both, so its text tells three.js nothing.
       if (how) material.customProgramCacheKey = () => how;
       material.color = typeof color === 'string' ? new Color(color) : new Color(...color);
@@ -225,27 +367,20 @@ export function tint<T extends Object3D>(object: T, color: Tint, how?: 'solid' |
   });
   return object;
 }
-const GREY = 'is = 1.0 - smoothstep(0.45, 0.62, strength);';
-const BROWN = `is = 1.0 - smoothstep(0.76, 0.86, strength);
-    is *= step(least, diffuseColor.b) * step(diffuseColor.b, diffuseColor.g + 0.01);
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(diffuseColor.g), is);`;
-/** Gives the color only to one part of the picture on a model. */
-const tintWhere =
-  (part: string): MeshLambertMaterial['onBeforeCompile'] =>
-  (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <map_fragment>',
-      `vec3 metal = diffuseColor.rgb;
+/** Gives the color only to what is grey in the picture on a model. */
+const tintGrey: MeshLambertMaterial['onBeforeCompile'] = (shader) => {
+  shader.fragmentShader = shader.fragmentShader.replace(
+    '#include <map_fragment>',
+    `vec3 metal = diffuseColor.rgb;
     diffuseColor.rgb = vec3(1.0);
     #include <map_fragment>
     float most = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
     float least = min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
     float strength = 1.0 - least / max(most, 0.001);
-    float is;
-    ${part}
+    float is = 1.0 - smoothstep(0.45, 0.62, strength);
     diffuseColor.rgb *= mix(vec3(1.0), metal, is);`,
-    );
-  };
+  );
+};
 
 /** The same model, but the hero behind it can be seen. */
 export const seeThrough = (parts: readonly Part[]): Part[] =>

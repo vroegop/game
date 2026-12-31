@@ -9,6 +9,7 @@ import { defaultSave, migrations, parseSave, SAVE_VERSION } from '../save/schema
 import { CAMP } from './island';
 import { FIRES, homeLayout } from './layout';
 import { PLAYER } from './pieces';
+import { wearing } from '../rules/items';
 
 const DT = 1 / 60;
 type Plan = readonly [PieceId, number, number, number];
@@ -27,7 +28,7 @@ const HOUSE: readonly Plan[] = [
 function start(change: (state: GameState) => void = () => undefined) {
   const state = newGame();
   const { player, home: at } = state;
-  Object.assign(player.gear, { axe: 2, pick: 2 });
+  Object.assign(player.items.worn, wearing({ axe: 2, pick: 2 }).worn);
   player.quests.done = QUEST_IDS.slice(0, QUEST_IDS.indexOf('sleep') + 1);
   player.quests.done.push('smelt', 'forge');
   player.quests.counts = { forge: 1, sleep: 1, bed: 1, bar: 3 };
@@ -205,7 +206,7 @@ describe('a campfire', () => {
     expect(new Game(saved, new Rng(1)).home.hearths.save()).toEqual(home.hearths.save());
     expect(saved.home.hearths[0]!.wood).toBe(4);
     Reflect.deleteProperty(saved.home, 'hearths');
-    let data: unknown = saved;
+    let data: unknown = { ...saved, player: { ...saved.player, gear: {} } };
     for (let version = 33; version < SAVE_VERSION; version++) data = migrations[version]!(data);
     expect(new Game(parseSave(data), new Rng(1)).home.hearths.own!.wood).toBe(FIRE.first);
   });

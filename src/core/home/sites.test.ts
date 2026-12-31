@@ -23,6 +23,7 @@ import { findPath } from '../rules/path';
 import { CAMP, HOME_ISLAND, HOME_RIVER, START } from './island';
 import { footprint, homeLayout, isleLayout } from './layout';
 import type { Rock } from './plants';
+import { wearing } from '../rules/items';
 
 function start(change: (s: GameState) => void = () => undefined, state = newGame()) {
   change(state);
@@ -115,7 +116,7 @@ describe('mining sites', () => {
 
 describe('a vein', () => {
   it('gives ten times what a small rock gives, as fast, and is rubble then', () => {
-    const world = start((s) => (s.player.gear.pick = TIER.flint));
+    const world = start((s) => Object.assign(s.player.items.worn, wearing({ pick: TIER.flint }).worn));
     const { home, events, player } = world;
     let loads = 0;
     let breaks = 0;
@@ -172,7 +173,7 @@ describe('a vein', () => {
   it('gives one load to who taps it with a full backpack', () => {
     const world = start((s) => {
       s.home.autoWork = false;
-      s.player.gear.pick = TIER.flint;
+      Object.assign(s.player.items.worn, wearing({ pick: TIER.flint }).worn);
       s.player.stock.pack = { stone: 99 };
     });
     const { home, run } = world;
@@ -252,6 +253,5 @@ describe('prices at the anvil', () => {
     };
     expect(veins('pick', 2)).toBeLessThan(1);
     expect(veins('pick', 4)).toBeGreaterThan(1);
-    expect(veins('armor', 4)).toBeLessThan(5);
   });
 });

@@ -35,7 +35,8 @@ import {
   FAVORS,
   HARBOR,
   folkInfo,
-  gearGives,
+  itemInfo,
+  itemOf,
   TRADER,
   type BoatId,
   type FolkId,
@@ -60,7 +61,7 @@ import { levelOf } from '../core/rules/skills';
 import { captainAt, givesBoost, isBossWave, rankAt, stageOf } from '../core/rules/waves';
 import { audio, type SoundCue } from '../platform/audio';
 import { haptic, type HapticCue } from '../platform/haptics';
-import { captainName, gearName, gearPicture, landmarkPicture, lootWords, trophyPicture } from './names';
+import { captainName, itemPicture, landmarkPicture, lootWords, toolPicture, trophyPicture } from './names';
 import { cheer, got, note, say } from './messages';
 import { useGame } from './store';
 import { unlockName, unlockPicture } from './unlocks';
@@ -76,6 +77,10 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   hint: ['no'],
   refused: ['no', 'medium'],
   forgeBlow: ['forge', 'medium'],
+  itemWorn: ['snap', 'medium'],
+  itemTakenOff: ['back', 'light'],
+  itemSold: ['coin', 'light'],
+  coinsSpent: ['coin', 'light'],
   nailsMade: ['snap', 'light'],
   jobTaken: ['back', 'light'],
   stationGrown: ['level', 'success'],
@@ -143,7 +148,7 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   giftTaken: ['chest', 'success'],
 };
 const aTool = (gear: WareId, tier: Tier) =>
-  `${/^[EI]/.test(TIERS[tier]) ? 'an' : 'a'} ${gearName(gear, tier).toLowerCase()}`;
+  `${/^[EI]/.test(TIERS[tier]) ? 'an' : 'a'} ${itemOf(gear, tier)!.name.toLowerCase()}`;
 const TRAINING: Partial<Record<SkillId, string>> = {
   woodcutting: 'Other trees teach you',
   mining: 'Other rocks teach you',
@@ -198,9 +203,9 @@ export function skillPicture(skill: SkillId): PictureId {
   const { gear } = useGame.getState().game.player;
   switch (skill) {
     case 'woodcutting':
-      return gearPicture('axe', gear.axe);
+      return toolPicture('axe', gear.axe);
     case 'mining':
-      return gearPicture('pick', gear.pick);
+      return toolPicture('pick', gear.pick);
     case 'smelting':
       return 'furnace';
     case 'smithing':
@@ -208,15 +213,15 @@ export function skillPicture(skill: SkillId): PictureId {
     case 'building':
       return 'hammer';
     case 'farming':
-      return gearPicture('hoe', Math.max(2, gear.hoe) as Tier);
+      return toolPicture('hoe', Math.max(2, gear.hoe) as Tier);
     case 'fishing':
-      return gearPicture('rod', useGame.getState().game.player.rod);
+      return toolPicture('rod', useGame.getState().game.player.rod);
     case 'cooking':
       return 'grilled';
     case 'carrying':
       return 'pack';
     case 'combat':
-      return gearPicture('sword', Math.max(2, gear.sword) as Tier);
+      return toolPicture('sword', Math.max(2, gear.sword) as Tier);
   }
 }
 export const percent = (part: number) => `${Math.round(part * 100)}%`;
@@ -327,14 +332,16 @@ function connectHome(events: Emitter<GameEvents>): void {
 
   events.on('toolMade', ({ gear, tier }) =>
     proud(
-      gearPicture(gear, tier),
-      gearName(gear, tier),
+      toolPicture(gear, tier),
+      itemOf(gear, tier)!.name,
       gear === 'axe' ? 'Your flint has a handle now' : 'Walk up to a rock and let go',
     ),
   );
-  events.on('forged', ({ gear, tier }) =>
-    proud(gearPicture(gear, tier), gearName(gear, tier), gearGives(gear, tier)),
-  );
+  events.on('forged', ({ item, worn }) => {
+    const { name, gives } = itemInfo(item);
+    proud(itemPicture(item), name, worn ? gives : 'It is in your gear bag. Wear it, store it or sell it');
+  });
+  events.on('gearChestOpened', () => useGame.getState().openSheet('gearchest'));
   events.on('rodMade', () =>
     proud('rod', 'Fishing rod', 'Cast where the river ripples, and pull when the ring closes'),
   );
@@ -377,8 +384,9 @@ function connectHome(events: Emitter<GameEvents>): void {
     if (distance(bed, useGame.getState().game.home.hero.position) < 5) return audio.play('perfect');
     note(crop, `Your ${GOODS[crop].name.toLowerCase()} ${crop === 'wheat' ? 'is' : 'are'} ripe`);
   });
-  events.on('harvested', ({ what, n, perfect }) => {
-    if (!perfect) return;
+  events.on('harvested', ({ what, n, perfect, doubled }) => {
+    if (doubled) note('harvestring', `${n} instead of ${n / 2}`);
+    if (!perfect || doubled) return;
     audio.play('perfect');
     haptic('success');
     note(what, `Perfect! ${n} instead of ${n / 2}`);

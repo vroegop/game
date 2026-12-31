@@ -5,6 +5,7 @@ import { Game, newGame, type GameState } from '../game';
 import type { GameEvents } from '../gameEvents';
 import { Rng } from '../rng';
 import { snap } from '../rules/grid';
+import { wearing } from '../rules/items';
 import { homeLayout } from './layout';
 
 const empty = () => ({ queue: [], left: 0, out: [] });
@@ -33,7 +34,7 @@ const HOUSE = [
 function start(chest: Goods = RICH, furnaces = 1, change: (s: GameState) => void = () => undefined) {
   const state = newGame();
   state.player.quests = { counts: {}, done: ['flint', 'tree', 'pick', 'stone', 'sleep'], pinned: 'smelt' };
-  state.player.gear = { axe: 1, pick: 1, hoe: 0, sword: 0, armor: 0 };
+  state.player.items = wearing({ axe: 1, pick: 1 });
   Object.assign(state.player.stock, { hasChest: true, chest });
   state.home.pieces = [
     ...HOUSE.map(([id, x, z, turn]) => ({ id, ...snap('edge', x, z, turn) })),
@@ -213,7 +214,7 @@ describe('an anvil', () => {
     });
     // Sure to save, to see where it happens.
     home.rng.chance = () => true;
-    expect(home.forge('axe')).toBe(true);
+    expect(home.forge('axe2')).toBe(true);
     run(6);
     expect(player.gear.axe).toBe(2);
     expect(player.stock.count('bar')).toBe(100);

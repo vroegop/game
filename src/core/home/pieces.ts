@@ -1,6 +1,7 @@
 import { pieceInfo, worksAs, type PieceId } from '../data';
 import { distance, type Vec2 } from '../math';
 import type { Soil } from '../rules/fields';
+import type { Copy } from '../rules/items';
 import type { WorkQueue } from '../rules/workQueue';
 import { stateOf } from '../rules/houses';
 import { findRooms, inRoom, type Placed, type Room, type Spot } from '../rules/grid';
@@ -15,6 +16,8 @@ export interface Piece extends Placed {
   soil?: Soil;
   /** A fish pot: how many are in it, and the seconds until the next. */
   pot?: { fish: number; left: number };
+  /** The suit on an armour stand. */
+  suit?: Copy[];
   /** Whose bed it is: 0 is the player, 1 the first helper. */
   owner?: number;
 }
@@ -39,6 +42,7 @@ export class Pieces {
       if (p.furnace) copy.furnace = { ...p.furnace, queue: [...p.furnace.queue], out: [...p.furnace.out] };
       if (p.pot) copy.pot = { ...p.pot };
       if (p.soil) copy.soil = { ...p.soil };
+      if (p.suit) copy.suit = p.suit.map((item) => ({ ...item }));
       return copy;
     });
   }

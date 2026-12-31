@@ -7,6 +7,7 @@ import { Rng } from '../rng';
 import { snap } from '../rules/grid';
 import { xpAfter } from '../rules/skills';
 import { yieldOf, type Target } from './plants';
+import { wearing } from '../rules/items';
 
 const DT = 1 / 60;
 function start(change: (state: GameState) => void = () => undefined, seed = 1) {
@@ -29,7 +30,7 @@ const xpFor = (level: number) =>
 /** Works on one tree or rock with a tool. Returns the blows it took and what came out. */
 function work(kind: RockKind | 'tree', tier: Tier, seed = 1) {
   const world = start((s) => {
-    Object.assign(s.player.gear, { axe: tier, pick: tier });
+    Object.assign(s.player.items.worn, wearing({ axe: tier, pick: tier }).worn);
     // They know every rock, but their arm is not faster for it.
     s.player.quests.counts = { tin: 1, iron: 1, gold: 1, crystal: 1 };
     if (!tier) s.player.stock.pack = { flint: 1 };
@@ -101,7 +102,7 @@ describe('gathering', () => {
 describe('bronze', () => {
   const smithy = (stock: GameState['player']['stock']['chest'], pick: Tier = TIER.copper) =>
     start((s) => {
-      s.player.gear = { axe: TIER.copper, pick, hoe: 0, sword: 0, armor: 0 };
+      s.player.items = wearing({ axe: TIER.copper, pick });
       Object.assign(s.player.xp, {
         mining: xpFor(10),
         woodcutting: xpFor(10),
@@ -126,18 +127,18 @@ describe('bronze', () => {
     run(721, () => player.stock.count('bronzebar') === 6);
     expect(player.stock.count('bronzebar')).toBe(6);
     expect([player.stock.count('ore'), player.stock.count('tin')]).toEqual([0, 0]);
-    expect(home.nextTier('pick')).toMatchObject({
-      tier: TIER.bronze,
+    expect(home.nextFor('pick')).toMatchObject({
+      id: 'pick3',
       cost: { bronzebar: 6, oak: 2 },
       isOpen: true,
     });
     home.hero.place({ x: -3, z: 2.6 });
-    expect(home.forge('pick')).toBe(true);
+    expect(home.forge('pick3')).toBe(true);
     run(6);
     expect(player.gear.pick).toBe(TIER.bronze);
     expect(player.quests.did('forge:bronze')).toBe(true);
-    expect(home.nextTier('pick')).toMatchObject({
-      tier: TIER.iron,
+    expect(home.nextFor('pick')).toMatchObject({
+      id: 'pick4',
       cost: { ironbar: 8, willow: 3 },
       isOpen: false,
     });
@@ -186,7 +187,7 @@ describe('bronze', () => {
     player.quests.finish('smelt');
     player.quests.finish('forge');
     player.quests.pin('bronze');
-    Object.assign(player.gear, { axe: TIER.copper, pick: TIER.copper });
+    Object.assign(player.items.worn, wearing({ axe: TIER.copper, pick: TIER.copper }).worn);
     home.pieces.furnaces[0]!.furnace.out = ['bar'];
     run(0.1);
     expect(home.guide.next()).toMatchObject({
@@ -221,10 +222,10 @@ describe('bronze', () => {
 
 describe('the switch for automatic work', () => {
   /** Beside a lone tree, just after the thumb let go. */
-  function byTree(on: boolean, gear = 1) {
+  function byTree(on: boolean, gear: Tier = 1) {
     const world = start((s) => {
       s.home.autoWork = on;
-      Object.assign(s.player.gear, { axe: gear, pick: gear });
+      Object.assign(s.player.items.worn, wearing({ axe: gear, pick: gear }).worn);
     });
     const { home } = world;
     const tree = home.plants.list.find((p): p is Target => p.type === 'tree' && !p.outer)!;

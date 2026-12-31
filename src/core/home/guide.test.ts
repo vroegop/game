@@ -5,6 +5,7 @@ import type { Vec2 } from '../math';
 import { Rng } from '../rng';
 import { inRoom, snap } from '../rules/grid';
 import { PLAYER } from './pieces';
+import { wearing } from '../rules/items';
 
 const WALLS: readonly [PieceId, number, number, number][] = [
   ['wall', -3, -4, 0],
@@ -22,7 +23,7 @@ const FAR: Vec2 = { x: 40, z: 0 };
 /** The morning after the first night, with a house, a bed and a chest. */
 function start(chest: Goods, more: PieceId[] = [], change: (state: GameState) => void = () => undefined) {
   const state = newGame();
-  state.player.gear = { axe: 1, pick: 1, hoe: 0, sword: 0, armor: 0 };
+  state.player.items = wearing({ axe: 1, pick: 1 });
   state.player.quests = { counts: {}, done: [...FIRST_DAY], pinned: 'smelt' };
   state.player.stock = { ...state.player.stock, hasChest: true, chest };
   state.home.pieces = [

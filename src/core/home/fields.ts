@@ -360,10 +360,12 @@ export class Fields {
     if (!isRipe(soil)) return;
     const { crop, perfect, seeds } = soil;
     const what = givenBy(soil);
-    const n = harvest(soil);
+    const luck = player.items.bonus('harvest');
+    const doubled = luck > 0 && home.rng.chance(luck);
+    const n = harvest(soil) * (doubled ? 2 : 1);
     this.version += 1;
     player.noteCrop(crop, seeds ? 0 : n, perfect);
-    events.emit('harvested', { bed, crop, what, n, perfect });
+    events.emit('harvested', { bed, crop, what, n, perfect, doubled });
     home.scatter(what, n, bed);
     this.gain(cropInfo(crop).xp * (perfect ? 2 : 1));
     player.reach('harvest');

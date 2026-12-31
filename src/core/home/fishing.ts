@@ -231,6 +231,7 @@ export class Fishing {
     return {
       kind: spot ? 'river' : isDeep ? 'deep' : 'sea',
       rich: richness(distance(at, CAMP)),
+      charm: player.items.bonus('fish'),
       isle: spot ? 'home' : isleNear(at),
       night: this.isNight,
       storm: surprises.storm > 0,

@@ -21,6 +21,7 @@ import { dayWith } from '../rules/energy';
 import { snap } from '../rules/grid';
 import { HOME_RIVER } from './island';
 import { PLAYER } from './pieces';
+import { wearing } from '../rules/items';
 
 type Plan = readonly [PieceId, number, number, number];
 const walls = (wall: PieceId, door: PieceId): Plan[] => [
@@ -52,7 +53,7 @@ const HOMES: Record<FolkId, { at: Vec2; plan: Plan[] }> = {
 /** After the first copper tool, with everything the fire can ask for. */
 function start(state?: GameState) {
   const fresh = newGame();
-  fresh.player.gear = { axe: 2, pick: 2, hoe: 0, sword: 0, armor: 0 };
+  fresh.player.items = wearing({ axe: 2, pick: 2 });
   fresh.player.quests = {
     counts: { forge: 1 },
     done: ['flint', 'tree', 'pick', 'stone', 'chest', 'room', 'bed', 'sleep', 'smelt', 'forge'],

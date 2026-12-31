@@ -20,6 +20,7 @@ export * from './builds';
 export * from './goods';
 export * from './greatFire';
 export * from './helpers';
+export * from './items';
 export * from './sailing';
 export * from './skills';
 export * from './surprises';

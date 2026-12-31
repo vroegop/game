@@ -26,6 +26,8 @@ export const STATIONS: readonly PieceId[] = [
   'greatfurnace',
   'spiritlamp',
   'anvil',
+  'gearchest',
+  'armorstand',
   'bed',
 ];
 

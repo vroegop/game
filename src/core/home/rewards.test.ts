@@ -6,6 +6,7 @@ import type { GameEvents } from '../gameEvents';
 import { snap } from '../rules/grid';
 import { Rng } from '../rng';
 import { parseSave } from '../save/schema';
+import { wearing } from '../rules/items';
 
 const HOUSE: [PieceId, number, number, number][] = [
   ['wall', -3, -4, 0],
@@ -22,7 +23,7 @@ const HOUSE: [PieceId, number, number, number][] = [
 /** A player with a house, everything to build with, and a trophy of Grumm. */
 function start(rank: Rank = 1, goods: Goods = {}, change: (state: GameState) => void = () => undefined) {
   const state = newGame();
-  state.player.gear = { axe: 4, pick: 4, hoe: 0, sword: 4, armor: 0 };
+  state.player.items = wearing({ axe: 4, pick: 4, sword: 4 });
   state.player.stock.chest = { wood: 200, stone: 200, bar: 50, ...goods };
   state.player.stock.upgrades = { wood: 4, stone: 4, bar: 3 };
   state.player.stock.hasChest = true;

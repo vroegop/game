@@ -68,6 +68,11 @@ new things that repeat the flag that fits. An `assortment` with `farCells` shows
 - **A tier of metal:** `TIERS`, `SMELT`, `HOLD`, `NAILS` and `FORGE` in `core/data/crafting.ts`, XP for its bar in `skills.ts`, its bar in
   `goods.ts`, a quest with the deed `forge:<metal>`, tints in `palette.ts`, tools in `render/craft/tools.ts`, then the pictures. Its ore is in
   `ROCKS` in `gathering.ts`. A tier opens every ten levels, and its handles take the wood of the same level.
+- **Something to wear or to work with:** `core/data/items.ts`. Armour is a line in `ARMOUR` per slot, jewelry one in `JEWELS`, with a `perk` that
+  is read with `player.perk()` where the work happens. Leave out `forge` for what is found or won, and give it with `items.receive`. A new stat, such
+  as for bows or magic, is one line in `Stats`. How it looks is `render/craft/outfit.ts` on the hero and `craft/gear.ts` on its picture.
+- **Clothes from another character:** `wardrobes` in `tools/assets/manifest.ts`. `wardrobe.ts` there cuts any medium KayKit character into the five parts.
+- **Something for coins:** `COIN_WARES` in `core/data/surprises.ts` and `coinWares` in `core/rules/loot.ts`.
 - **A wood:** `TIMBER` and `TREE_KINDS` in `core/data/gathering.ts`, a good with the same id, a style for houses, a tree for `Seeds`, the
   tree itself in `render/craft/trees.ts` or a KayKit tree in other colors, then the pictures. Trees in the layout may only change their kind.
 - **Something that burns:** `FUEL` in `core/data/campfire.ts`, with how much plain wood it counts for. The menu at the fire shows it by itself.
@@ -351,6 +356,17 @@ overshoots a little and settles fast.
 | Crops are part of the assortment of pieces               | They share its painted material, so a field of six crops costs no draw call.                                                                                                        |
 | Models made in code are smooth with worn edges           | Randy saw at once which flowers and mushrooms were not KayKit. Flat triangles stay only on cut stone, crystal and shingles, as KayKit does.                                         |
 | Every fish has its own shape                             | One shape in 26 colors made the fish book a color chart. Length, fins, tail and marks follow the real fish, or its story.                                                           |
+| Tools, armour and jewelry are items with copies          | Randy's rule: several of one kind, which can be kept and sold. A copy is only `{ id }` for now, so magic or a trim can be one more field later.                                     |
+| Five pieces of armour instead of one                     | Randy's rule. Head, chest and legs protect, hands hit harder and feet walk faster. A full suit of one metal hits 10% harder, so mixing is a choice.                                 |
+| Armour that was one thing became five pieces             | Nobody loses what they had: the save gets the whole suit of that metal, worn.                                                                                                       |
+| Jewelry helps outside fights only                        | Randy's rule. It gives gold a use, and one ring and one necklace make it a choice for the day.                                                                                      |
+| The hero is dressed in parts of KayKit characters        | `wardrobe-hero.glb` has them with colors in their corners, so any mix is one mesh with the shared material and one draw call.                                                       |
+| Better gear is put on at once, the rest goes in a bag    | The bag has 20 places and weighs nothing. Forging stops before it is paid when there is no room.                                                                                    |
+| A suit in the gear chest can go on an armour stand       | Randy's rule: the stand has to be taken down to wear it again. The last gear chest stays while suits belong in it.                                                                  |
+| Coins come from selling gear, and buy small things       | Randy's rule. They are apart from gold bars in name and picture. Juno pays 75% of the material and sells no metal, so forging is no way to get rich.                                |
+| What was sold can be taken back for a while              | A tap sells at once, and a wrong one costs nothing.                                                                                                                                 |
+| The anvil shows one metal at a time                      | Seven metals of ten things would be a list without end. It opens where something new can be made.                                                                                   |
+| The hero on the gear page is drawn by the world          | `WardrobeView` uses the same canvas just before the picture of the world, and copies it. A second canvas costs too much memory on phones.                                           |
 | Lambert instead of PBR materials                         | KayKit surfaces are matte, so it looks the same and costs less.                                                                                                                     |
 | Resolution adapts to frame time                          | Holds the frame rate on slow phones without a device list.                                                                                                                          |
 | Feedback goes through the share menu of the phone        | There is no server, and no address in a public repository. Testers read everything that goes along, and Google's form can keep saying that nothing is collected.                    |

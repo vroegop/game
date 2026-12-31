@@ -32,6 +32,8 @@ import {
   type SiteId,
   type SkillId,
   type WareId,
+  itemInfo,
+  suitOf,
   type WoodId,
   ROCKS,
   ROD_COST,
@@ -62,7 +64,7 @@ import {
 import { FIELD } from './builder';
 import type { Camp } from './camps';
 import { HOME_QUESTS } from './folk';
-import type { HomeSim, Site } from './home';
+import type { Craft, HomeSim, Site } from './home';
 import { distance, type Vec2 } from '../math';
 import { stateOf } from '../rules/houses';
 import { inRoom, type Room } from '../rules/grid';
@@ -571,7 +573,14 @@ export class Guide {
       case 'iron':
         return this.mine('iron');
       case 'armor':
-        return this.toWare('armor');
+        return this.toSuit();
+      case 'jewel':
+        return this.toCraft(this.home.craftOf('minerring'));
+      case 'sell':
+        return { type: 'trader', at: this.home.surprises.trader.body.position };
+      case 'stand':
+        if (!this.piece('gearchest')) return this.toBuild('gearchest');
+        return player.items.suits.length || player.items.suit ? this.piece('gearchest') : this.toSuit();
       case 'blossom':
         return this.timber('blossom');
       case 'oak':
@@ -633,10 +642,22 @@ export class Guide {
   }
   /** On to the next tier of something at the anvil: the levels first, then what it is made of. */
   private toWare(ware: WareId): Landmark | null {
-    const next = this.home.nextTier(ware);
-    if (!next) return null;
-    const [lock] = next.locks;
-    return lock ? this.train(lock) : this.toForge(next.cost);
+    return this.toCraft(this.home.nextFor(ware));
+  }
+  private toCraft(craft: Craft | null): Landmark | null {
+    if (!craft) return null;
+    const [lock] = craft.locks;
+    return lock ? this.train(lock) : this.toForge(craft.cost);
+  }
+  /** The part of an iron suit that is still missing, the one that opens first. */
+  private toSuit(): Landmark | null {
+    const { items } = this.home.player;
+    const missing = suitOf(TIER.iron)
+      .map(itemInfo)
+      .filter(({ slot }) => !items.hasFrom(slot, TIER.iron))
+      .map(({ id }) => this.home.craftOf(id)!)
+      .sort((a, b) => a.needs[0]!.level - b.needs[0]!.level);
+    return this.toCraft(missing[0] ?? null);
   }
   /** Where a skill gets better with what the player has. */
   private train({ skill, level }: Needs): Landmark | null {

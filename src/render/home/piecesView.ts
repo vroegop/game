@@ -1,12 +1,22 @@
 import { pops } from '../../app/pops';
 import type { Mesh, MeshLambertMaterial } from 'three';
-import { ANVIL, PIECE_IDS, pieceInfo, STATIONS, TROPHIES, type PieceId, type StyleId } from '../../core/data';
+import {
+  ANVIL,
+  METALS,
+  PIECE_IDS,
+  pieceInfo,
+  STATIONS,
+  TROPHIES,
+  type PieceId,
+  type StyleId,
+} from '../../core/data';
 import type { Piece } from '../../core/home/pieces';
 import { clamp, distance, type Vec2 } from '../../core/math';
 import { inRoom, type Room } from '../../core/rules/grid';
+import { metalOf } from '../../core/rules/items';
 import { styleOf } from '../../core/rules/houses';
 import { farmLooks, type FarmLook } from '../craft/farm';
-import { gradeLook, lookOf, pieceLook, type LookId } from '../craft/pieces';
+import { gradeLook, lookOf, pieceLook, standLook, type LookId } from '../craft/pieces';
 import { SPIRIT_LIGHT } from '../craft/rare';
 import { roof } from '../craft/roof';
 import { frame, now, random, smooth } from '../engine/frame';
@@ -51,12 +61,14 @@ const RANKS = [1, 2, 3] as const;
 /** As it is built, and after every upgrade. */
 const FURNACES = [0, ...STATIONS.furnace.upgrades.map((_, i) => i + 1)].map((n) => gradeLook('furnace', n));
 const ANVILS = [0, ...ANVIL.upgrades.map((_, i) => i + 1)].map((n) => gradeLook('anvil', n));
+const STANDS = METALS.map(standLook);
 const LOW_WALL = 0.28;
 export const FLOOR_THICKNESS = 0.13;
 
 const looksOf = (id: PieceId): readonly LookId[] => {
   if (id === 'furnace') return FURNACES;
   if (id === 'anvil') return ANVILS;
+  if (id === 'armorstand') return STANDS;
   return TROPHIES.includes(id) ? RANKS.map((rank) => lookOf(id, rank)) : [id];
 };
 
@@ -161,7 +173,8 @@ export class PiecesView implements View {
   // ---------- Keeping up with the simulation ----------
 
   /** How a piece looks now. */
-  private lookOf({ id }: Piece): LookId {
+  private lookOf({ id, suit }: Piece): LookId {
+    if (suit) return standLook(metalOf(suit));
     if (id === 'furnace' || id === 'anvil') return gradeLook(id, this.stage.game.home.works.levels[id]);
     const { wonFrom } = pieceInfo(id);
     return lookOf(id, wonFrom ? this.stage.game.player.hunts.rankOf(wonFrom) : 0);

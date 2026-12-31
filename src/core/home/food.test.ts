@@ -5,11 +5,12 @@ import { Game, newGame, type GameState } from '../game';
 import type { GameEvents } from '../gameEvents';
 import { Rng } from '../rng';
 import { CAMP } from './island';
+import { wearing } from '../rules/items';
 
 const DT = 1 / 60;
 function start(change: (state: GameState) => void = () => undefined) {
   const state = newGame();
-  Object.assign(state.player.gear, { axe: 1, pick: 1 });
+  Object.assign(state.player.items.worn, wearing({ axe: 1, pick: 1 }).worn);
   state.player.quests.done = QUEST_IDS.slice(0, QUEST_IDS.indexOf('sleep') + 1);
   state.player.quests.pinned = 'fish';
   state.home.loose = [];
