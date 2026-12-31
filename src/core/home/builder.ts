@@ -1,4 +1,5 @@
 import {
+  cardOf,
   entries,
   FIRST_PIECES,
   GOODS,
@@ -16,6 +17,7 @@ import {
 import { clamp, distance, type Vec2 } from '../math';
 import { follow, hungOn, inRoom, snap, swing, type Spot } from '../rules/grid';
 import { stateOf } from '../rules/houses';
+import { BuildMenu, STATIONS } from './buildMenu';
 import type { Camp } from './camps';
 import type { HomeSim } from './home';
 import type { Piece } from './pieces';
@@ -33,16 +35,6 @@ const REPAINT_REACH = 7;
 /** How far a piece looks for open ground when build mode opens, in steps of a square. */
 const AROUND = [-10, -8, -6, -4, -2, 0, 2, 4, 6, 8, 10];
 
-/** Building one of these ends build mode, because there is something to do with it now. */
-const STATIONS: readonly PieceId[] = [
-  'chest',
-  'greatchest',
-  'furnace',
-  'greatfurnace',
-  'spiritlamp',
-  'anvil',
-  'bed',
-];
 /** How far behind a wall the ground lies that a trophy covers on the screen. */
 const BEHIND = 0.6;
 /** From this close a trophy jumps to a wall. */
@@ -68,10 +60,13 @@ export class Builder {
   private turn = 0;
   private last: Spot | null = null;
   private before: PieceId = 'wall';
+  /** What there is to choose from, and in what order. */
+  readonly menu: BuildMenu;
   private readonly home: HomeSim;
 
-  constructor(home: HomeSim) {
+  constructor(home: HomeSim, known: readonly PieceId[] | null) {
     this.home = home;
+    this.menu = new BuildMenu(home, this, known);
   }
 
   get kind() {
@@ -154,7 +149,9 @@ export class Builder {
     this.loose.z = position.z + Math.cos(heading) * 2.4;
     this.last = null;
     this.turn = 0;
-    this.choose(this.firstChoice(wanted));
+    this.menu.arrange(wanted);
+    const first = this.firstChoice(wanted);
+    this.inStyle(first === wanted ? first : this.menu.pieceOf(cardOf(first)));
     this.startWhereItFits();
   }
   /** A bed starts in the house that needs one, and the rest on the nearest open ground. */
@@ -216,10 +213,57 @@ export class Builder {
     this.cancel();
     if (this.kind !== pieceInfo(id).kind) this.last = null;
     this.id = id;
+    this.menu.chosen(id);
     if (id === 'house') this.startPlan();
     this.reset();
     if (this.kind === 'hung') this.startOnWall();
     this.startOnOld();
+  }
+  /** Takes the piece of a card in the menu. A part of a house comes in the style that is in use. */
+  pick(card: PieceId): void {
+    this.inStyle(this.menu.pieceOf(card));
+    this.startInHouse();
+  }
+  /** Chooses what the menu suggests. Only the player changes the style. */
+  private inStyle(id: PieceId): void {
+    const { style } = this.menu;
+    this.choose(id);
+    this.menu.style = style;
+  }
+  /** Furniture goes to where it gives comfort, until the house has one of its kind. */
+  private startInHouse(): void {
+    const { home, id, kind, loose } = this;
+    const { room, furniture } = home.night;
+    if (kind !== 'thing' || !pieceInfo(id).comfort || !room || furniture.includes(id)) return;
+    if (inRoom(room, this.spot) && !this.problem) return;
+    const [at] = room.squares
+      .map(([x, z]) => ({ x, z }))
+      .filter(
+        (p) =>
+          distance(p, home.hero.position) < FIELD && !home.problemWith(id, snap(kind, p.x, p.z, this.turn)),
+      )
+      .sort((a, b) => distance(a, loose) - distance(b, loose));
+    if (!at) return;
+    loose.x = at.x;
+    loose.z = at.z;
+    this.reset();
+  }
+  /** Whether another one like the piece that was picked up can be built. */
+  get canCopy(): boolean {
+    const { moving, home, kind } = this;
+    return !!moving && kind !== 'hung' && this.offers(moving.id) && !home.lockOn(moving.id);
+  }
+  /** Puts the piece that was picked up back, and starts another one like it on the next free place. */
+  copy(): void {
+    const { moving } = this;
+    if (!moving || !this.canCopy) return;
+    const { id, x, z, turn, key } = moving;
+    this.choose(id);
+    const next = follow(this.kind, { x, z, turn, key }, null, this.home.pieces.keys);
+    this.turn = next.turn;
+    this.loose.x = next.x;
+    this.loose.z = next.z;
+    this.reset();
   }
   /** Something better starts over the old piece that it can take the place of. */
   private startOnOld(): void {

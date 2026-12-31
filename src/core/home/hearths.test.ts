@@ -168,7 +168,7 @@ describe('a campfire', () => {
     expect(saved.home.hearths[0]!.wood).toBe(4);
     Reflect.deleteProperty(saved.home, 'hearths');
     let data: unknown = saved;
-    for (let version = 32; version < SAVE_VERSION; version++) data = migrations[version]!(data);
+    for (let version = 33; version < SAVE_VERSION; version++) data = migrations[version]!(data);
     expect(new Game(parseSave(data), new Rng(1)).home.hearths.own!.wood).toBe(FIRE.first);
   });
 });

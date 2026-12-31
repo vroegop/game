@@ -56,7 +56,7 @@ export class Night {
   }
 
   /** The room with the player's bed. */
-  private get room(): Room | null | undefined {
+  get room(): Room | null | undefined {
     const { pieces, ownBed: bed } = this.home;
     return bed && pieces.rooms.find((r) => inRoom(r, bed));
   }
