@@ -2,7 +2,7 @@
 .builder {
   position: absolute;
   inset: auto 0 0;
-  max-width: 560px;
+  max-width: 520px;
   margin: 0 auto;
   translate: 0 110%;
   visibility: hidden;
@@ -43,59 +43,322 @@
   font: 800 16px/1.15 var(--font-body);
 }
 
+/* Shows once, above the buttons. */
+.builder__tip {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  width: max-content;
+  padding: 9px 16px;
+  border-radius: 18px;
+  background: var(--glass);
+  font-size: 15px;
+  opacity: 0;
+  translate: -50%;
+  animation: tip 4.5s 0.5s;
+}
+@keyframes tip {
+  0% {
+    opacity: 0;
+    translate: -50% 10px;
+  }
+  8%,
+  88% {
+    opacity: 1;
+    translate: -50% 0;
+  }
+  100% {
+    opacity: 0;
+    translate: -50% 0;
+  }
+}
+
 .palette {
-  padding: 12px 0 calc(var(--bottom) + 34px);
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px calc(var(--bottom) + 32px);
   margin-bottom: -30px;
   border-radius: 26px 26px 0 0;
   background: var(--cream);
   color: var(--ink);
   pointer-events: auto;
 }
-.palette .palette__tabs {
-  margin: 0 14px 9px;
-}
-.palette__row {
-  position: relative;
+
+/* The piece in hand */
+.in-hand {
   display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  padding: 2px 14px 4px;
-  scrollbar-width: none;
-  touch-action: pan-x;
+  align-items: center;
+  gap: 12px;
+  min-height: 80px;
 }
-.palette__row::-webkit-scrollbar {
-  display: none;
+.in-hand__plate {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 80px;
+  height: 80px;
+  border-radius: 22px;
+  background: var(--card);
+  box-shadow: inset 0 0 0 3px var(--card-edge);
 }
-.palette__about {
-  min-height: 19px;
-  margin: 9px 18px 0;
-  text-align: center;
-  font-size: 14px;
+.in-hand__plate img {
+  width: 66px;
+  height: 66px;
+  animation: picked-up 0.3s var(--bounce);
+}
+@keyframes picked-up {
+  from {
+    scale: 0.7;
+    translate: 0 6px;
+  }
+}
+.in-hand__about {
+  flex: 1;
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.in-hand__name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 24px;
+}
+.in-hand__name b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 400 21px/1.15 var(--font-display);
+}
+.in-hand__name .cost,
+.in-hand__name .lock {
+  flex: none;
+}
+.in-hand__name small {
+  margin-left: auto;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--muted);
+}
+.in-hand__note {
+  font-size: 15px;
+  line-height: 1.2;
   color: var(--muted);
 }
 
-.piece {
-  position: relative;
+.styles {
+  display: flex;
+  gap: 7px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.style {
   flex: none;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 15px;
+  background: var(--card);
+  transition: scale 0.2s var(--bounce);
+}
+.style:active {
+  scale: 0.92;
+}
+.style img {
+  width: 38px;
+  height: 38px;
+}
+.style[aria-checked='true'] {
+  background: var(--card-chosen);
+  box-shadow: inset 0 0 0 3px var(--gold-dark);
+}
+.style--locked img {
+  opacity: 0.35;
+  filter: grayscale(0.7);
+}
+.style .icon {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+}
+
+/* What is built most, and the way to everything */
+.quick-pieces {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.quick-piece {
+  position: relative;
   display: grid;
   justify-items: center;
-  align-content: start;
-  width: 84px;
-  padding: 6px 4px 9px;
-  border-radius: 18px;
+  align-content: center;
+  gap: 1px;
+  height: 78px;
+  border-radius: 19px;
   background: var(--card);
-  touch-action: pan-x;
   transition:
     background 0.15s,
     scale 0.22s var(--bounce);
 }
+.quick-piece:active {
+  scale: 0.94;
+}
+.quick-piece > img {
+  width: 48px;
+  height: 48px;
+}
+.quick-piece b {
+  overflow: hidden;
+  max-width: 100%;
+  padding: 0 3px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  line-height: 1.2;
+}
+.quick-piece[aria-pressed='true'] {
+  background: var(--gold);
+  box-shadow: inset 0 3px 0 rgb(255 255 255 / 0.42);
+}
+.quick-piece--poor > img {
+  opacity: 0.45;
+}
+.quick-piece--all {
+  background: var(--ink);
+  color: var(--cream);
+}
+.quick-piece--all .icon {
+  width: 34px;
+  height: 34px;
+  margin: 6px 0 7px;
+  color: var(--gold);
+}
+
+.changes {
+  display: flex;
+  gap: 10px;
+  min-height: 78px;
+  align-items: center;
+}
+.changes .btn {
+  flex: 1;
+  min-height: 58px;
+  padding: 0 8px;
+}
+
+/* Everything that can be built */
+.catalog {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  /* Room for two rows of cards, so that nothing jumps from page to page. */
+  min-height: 412px;
+}
+.only-now {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: 0 12px 0 auto;
+  padding: 0 4px;
+  font-size: 15px;
+}
+.only-now i {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 9px;
+  background: var(--sand);
+}
+.only-now[aria-checked='true'] i {
+  background: var(--mint-dark);
+  color: var(--cream);
+}
+.only-now .icon {
+  width: 18px;
+  height: 18px;
+}
+.shelves {
+  display: flex;
+  gap: 6px;
+}
+.shelf {
+  position: relative;
+  flex: 1;
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  max-width: 100px;
+  padding: 5px 0 7px;
+  border-radius: 18px;
+  background: var(--sand);
+  font-size: 13px;
+  line-height: 1.2;
+  transition: background 0.15s;
+}
+.shelf img {
+  width: 42px;
+  height: 42px;
+}
+.shelf[aria-selected='true'] {
+  background: var(--ink);
+  color: var(--cream);
+}
+.catalog__parts .btn-plain {
+  position: relative;
+}
+.catalog__parts .dot {
+  top: 2px;
+  right: 2px;
+}
+.catalog__none {
+  margin: auto;
+  color: var(--muted);
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  animation: cards-in 0.22s ease-out;
+}
+@keyframes cards-in {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+.piece {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  min-width: 0;
+  min-height: 116px;
+  padding: 8px 3px 9px;
+  border-radius: 18px;
+  background: var(--card);
+  transition:
+    background 0.15s,
+    scale 0.22s var(--bounce);
+}
+.piece:active {
+  scale: 0.95;
+}
 .piece > img {
-  width: 54px;
-  height: 54px;
+  width: 58px;
+  height: 58px;
 }
 .piece b {
+  margin-bottom: 3px;
   font-size: 14px;
-  line-height: 1.15;
+  line-height: 1.1;
   text-align: center;
 }
 .piece .cost {
@@ -109,32 +372,48 @@
   width: 18px;
   height: 18px;
 }
+.piece .lock {
+  font-size: 12px;
+}
 .piece[aria-pressed='true'] {
   background: var(--gold);
   box-shadow: inset 0 3px 0 rgb(255 255 255 / 0.42);
-  scale: 1.03;
 }
 .piece--poor > img {
   opacity: 0.45;
 }
-.piece--wanted::after {
-  content: '';
-  position: absolute;
-  top: 5px;
-  right: 5px;
-  width: 13px;
-  height: 13px;
-  border-radius: 50%;
-  background: var(--coral);
-  box-shadow: 0 0 0 3px var(--cream);
+.piece--locked {
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--card-edge);
 }
-
-@media (max-height: 640px) {
-  .piece > img {
-    width: 44px;
-    height: 44px;
-  }
-  .palette__about {
-    display: none;
-  }
+.piece--locked > img {
+  opacity: 0.35;
+  filter: grayscale(0.7);
+}
+.piece--locked b {
+  color: var(--muted);
+}
+.piece__comfort,
+.piece__new {
+  position: absolute;
+  top: 6px;
+  font: 800 13px/18px var(--font-body);
+}
+.piece__comfort {
+  left: 8px;
+  color: var(--muted);
+}
+.piece__comfort .icon {
+  width: 18px;
+  height: 18px;
+  color: var(--mint-dark);
+}
+.piece__new {
+  top: -5px;
+  right: -3px;
+  padding: 0 7px;
+  border-radius: 9px;
+  background: var(--coral);
+  color: var(--white);
+  font-size: 12px;
 }

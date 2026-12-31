@@ -1,215 +1,256 @@
-import { useEffect, useRef } from 'react';
+import { useState } from 'react';
 import { useLive } from '../../app/live';
 import { say } from '../../app/messages';
+import { captainName } from '../../app/names';
 import { useGame } from '../../app/store';
 import {
-  captainInfo,
-  FURNITURE,
+  cardOf,
+  pageOf,
   PART_IDS,
   PARTS,
-  PIECE_IDS,
   pieceInfo,
-  STYLED,
+  roleOf,
+  STYLES,
   TROPHIES,
   type PieceId,
 } from '../../core/data';
-import { captainName, trophyPicture } from '../../app/names';
 import { audio } from '../../platform/audio';
 import { Button } from '../../ui/Button';
 import { Cost } from '../../ui/Cost';
+import { useLinger } from '../../ui/hooks';
 import { Icon } from '../../ui/Icon';
-import { Lock, PlanLock } from '../../ui/Lock';
-import { Medals } from '../../ui/Medals';
 import { Picture } from '../../ui/Picture';
+import { Catalog } from './Catalog';
+import { cardName, PiecePicture, Price } from './PieceCard';
 
-/** Choose a piece, turn it, and confirm. Dragging happens on the rest of the screen. */
+/** As long as the way out of a sheet in CSS. */
+const LEAVE_MS = 260;
+
+/**
+ * Build mode. The piece in hand with a few others in reach of the thumb, so that the world stays in view.
+ * Everything else is one tap away in the catalog. Dragging happens on the rest of the screen.
+ */
 export function BuilderPanel() {
   const builder = useLive((g) => g.home.builder);
-  const { active, moving, id, canTakeBack } = builder;
-  const pieces = useLive((g) => g.home.pieces.list.length);
-  const helperBed = useLive((g) => g.home.builder.helperBed);
-  const comfort = useLive((g) => (isCosy(id) ? g.home.night.comfortAt(id, g.home.builder.spot) : null));
-  const note = helperBed
-    ? gatheringNote(helperBed)
-    : comfort !== null && !moving
-      ? comfortNote(comfort)
-      : (lackingNote(id) ?? pieceInfo(id).note);
-  const about = moving
-    ? 'Drag it somewhere else, turn it, or take it back'
-    : pieces > 2 && !STYLED.includes(id)
-      ? `${note}. Tap a piece to change it`
-      : note;
-  const takeBack = () => {
-    const problem = builder.takeBack();
-    if (!problem) return;
-    audio.play('no');
-    say(problem, '', { bad: true });
-  };
+  const { active, moving } = builder;
+  const catalog = useGame((s) => s.catalog);
+  const { shown, leaving } = useLinger(active ? catalog : null, LEAVE_MS);
   return (
-    <div className={`builder ${active ? 'builder--open' : ''}`} inert={!active}>
-      <div className="builder__controls">
-        <Button
-          look="cream"
-          cue="back"
-          aria-label={moving ? 'Put it back' : 'Stop building'}
-          onClick={() => (moving ? builder.cancel() : builder.close())}
-        >
-          <Icon name="close" />
-        </Button>
-        {canTakeBack && (
-          <Button look="cream" aria-label="Take back" onClick={takeBack}>
-            <Icon name="trash" />
-          </Button>
-        )}
-        {builder.canTurn && (
-          <Button look="cream" aria-label="Turn" onClick={() => builder.rotate()}>
-            <Icon name="turn" />
-          </Button>
-        )}
-        <Confirm />
+    <>
+      <div className={`builder ${active ? 'builder--open' : ''}`} inert={!active || catalog !== null}>
+        {active && !moving && <Tip />}
+        <Controls />
+        <div className="palette">
+          <InHand />
+          {moving ? <Changes /> : <Quick />}
+        </div>
       </div>
-      <div className="palette">
-        <Shelves />
-        <Pieces />
-        <p className="palette__about">{about}</p>
-      </div>
-    </div>
+      {shown && <Catalog page={shown} leaving={leaving} />}
+    </>
   );
 }
 
-const gatheringNote = ({ name, trees }: { name: string; trees: number }) =>
-  trees
-    ? `${name} would gather beneath ${trees} ${trees === 1 ? 'tree' : 'trees'} here`
-    : `No trees here for ${name} to gather beneath`;
-
-/** Furniture and trophies. */
-const isCosy = (id: PieceId) => !!pieceInfo(id).comfort || TROPHIES.includes(id);
-/** Who has the rare parts that the player is short of. */
-function lackingNote(id: PieceId): string | null {
-  const part = PART_IDS.find((p) => PARTS[p].builds === id);
-  const { stock } = useGame.getState().game.player;
-  if (!part || stock.count(part) >= pieceInfo(id).cost[part]!) return null;
-  return `${captainName(PARTS[part].from)} drops ${PARTS[part].many}, in the Wildlands`;
-}
-
-const comfortNote = (comfort: number | 'double' | 'outside') =>
-  comfort === 'outside'
-    ? 'Gives comfort inside your own house'
-    : comfort === 'double'
-      ? 'Your house has one. Another kind gives more comfort'
-      : `Makes your house more cosy: +${comfort} comfort`;
-
-/** What is useful, what is only comfortable, and other materials for a house. */
-const SHELVES = {
-  build: { name: 'Build', ids: PIECE_IDS.filter((id) => !isCosy(id) && !STYLED.includes(id)) },
-  furniture: { name: 'Furniture', ids: [...TROPHIES, ...FURNITURE] },
-  styles: { name: 'Styles', ids: STYLED },
-};
-type ShelfId = keyof typeof SHELVES;
-const shelfOf = (id: PieceId): ShelfId =>
-  STYLED.includes(id) ? 'styles' : isCosy(id) ? 'furniture' : 'build';
-
-/** The shelf follows the chosen piece, so there is nothing to keep in step. */
-function Shelves() {
-  const { builder, guide } = useLive((g) => g.home);
-  const open = shelfOf(builder.id);
-  const shelves = (Object.keys(SHELVES) as ShelfId[]).filter(
-    (shelf) => shelf === open || SHELVES[shelf].ids.some((id) => builder.offers(id)),
-  );
-  if (shelves.length < 2) return null;
-  const show = (shelf: ShelfId) => {
-    if (shelf === open) return;
-    const wanted = guide.wantedPiece();
-    const { ids } = SHELVES[shelf];
-    builder.choose(wanted && ids.includes(wanted) ? wanted : ids.find((id) => builder.offers(id))!);
-  };
+/** Once per visit is enough. */
+let tipShown = false;
+/** Nothing else tells that a finger can pick up what stands there. */
+function Tip() {
+  const built = useLive((g) => g.home.pieces.list.length > 2);
+  const [show] = useState(() => !tipShown && built);
+  if (!show) return null;
   return (
-    <div className="tabs tabs--small palette__tabs" role="tablist">
-      {shelves.map((shelf) => (
-        <Button
-          key={shelf}
-          look="plain"
-          role="tab"
-          aria-selected={shelf === open}
-          onClick={() => show(shelf)}
-        >
-          {SHELVES[shelf].name}
-        </Button>
-      ))}
-    </div>
+    <p className="builder__tip" onAnimationEnd={() => (tipShown = true)}>
+      Tap something you built to change it
+    </p>
   );
 }
 
-function Confirm() {
+function Controls() {
   const builder = useLive((g) => g.home.builder);
-  const { problem, shortage, moving, id, canPlace } = builder;
+  const { moving, id, canTakeBack, canTurn, canPlace, problem, shortage } = builder;
   const label =
     problem ||
     shortage ||
     (moving ? 'Done' : id === 'seed' ? 'Plant' : id === 'house' ? 'Build here' : 'Place');
   return (
-    <Button cue="snap" className="builder__confirm" disabled={!canPlace} onClick={() => builder.confirm()}>
-      {canPlace && <Icon name="check" />}
-      {label}
-    </Button>
-  );
-}
-
-function Pieces() {
-  const { builder, guide } = useLive((g) => g.home);
-  const { id, active } = builder;
-  const wanted = guide.wantedPiece();
-  const row = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const card = row.current?.querySelector<HTMLElement>(`[data-piece="${id}"]`);
-    if (!active || !card || !row.current) return;
-    const left = card.offsetLeft - row.current.clientWidth / 2 + card.clientWidth / 2;
-    row.current.scrollTo({ left, behavior: 'smooth' });
-  }, [id, active]);
-  return (
-    <div ref={row} className="palette__row">
-      {SHELVES[shelfOf(id)].ids
-        .filter((piece) => builder.offers(piece))
-        .map((piece) => (
-          <PieceCard key={piece} id={piece} chosen={piece === id} wanted={piece === wanted} />
-        ))}
+    <div className="builder__controls">
+      <Button
+        look="cream"
+        cue="back"
+        aria-label={moving ? 'Put it back' : 'Stop building'}
+        onClick={() => (moving ? builder.cancel() : builder.close())}
+      >
+        <Icon name="close" />
+      </Button>
+      {canTakeBack && !moving && (
+        <Button look="cream" aria-label="Take back" onClick={takeBack}>
+          <Icon name="trash" />
+        </Button>
+      )}
+      {canTurn && (
+        <Button look="cream" aria-label="Turn" onClick={() => builder.rotate()}>
+          <Icon name="turn" />
+        </Button>
+      )}
+      <Button cue="snap" className="builder__confirm" disabled={!canPlace} onClick={() => builder.confirm()}>
+        {canPlace && <Icon name="check" />}
+        {label}
+      </Button>
     </div>
   );
 }
 
-function PieceCard({ id, chosen, wanted }: { id: PieceId; chosen: boolean; wanted: boolean }) {
-  const { home, player } = useGame((s) => s.game);
-  const { name, cost, needs, wonFrom, giftOf } = pieceInfo(id);
-  const rank = wonFrom ? player.hunts.rankOf(wonFrom) : 0;
-  const locked = useLive(() => home.lockOn(id) !== '');
-  const { seeds } = useLive(() => player.stock);
-  const later = id === 'house';
-  const affordable = id === 'seed' ? seeds > 0 : later || player.stock.has(cost);
+function takeBack(): void {
+  const problem = useGame.getState().game.home.builder.takeBack();
+  if (!problem) return;
+  audio.play('no');
+  say(problem, '', { bad: true });
+}
+
+/** The piece in hand: what it is, what it takes, and what it does or in which styles it comes. */
+function InHand() {
+  const builder = useLive((g) => g.home.builder);
+  const { id, moving, menu } = builder;
+  const styles = useLive(() => (moving ? [] : menu.stylesOf(id)));
+  const note = useNote();
+  const { kind, cost } = pieceInfo(id);
+  const inRows = kind === 'edge' || kind === 'floor' || id === 'field';
+  const enough = inRows && !moving ? menu.enoughFor(id) : 0;
+  return (
+    <div className="in-hand">
+      <span className="in-hand__plate" key={id}>
+        <PiecePicture id={id} />
+      </span>
+      <div className="in-hand__about">
+        <p className="in-hand__name">
+          <b>{cardName(id)}</b>
+          {!moving && <Price id={id} />}
+          {enough > 0 && <small>Enough for {enough}</small>}
+          {moving && Object.keys(cost).length > 0 && <Cost goods={cost} later />}
+        </p>
+        {styles.length ? <Styles ids={styles} chosen={id} /> : <p className="in-hand__note">{note}</p>}
+      </div>
+    </div>
+  );
+}
+
+function Styles({ ids, chosen }: { ids: readonly PieceId[]; chosen: PieceId }) {
+  const { builder, lockOn } = useLive(({ home }) => ({
+    builder: home.builder,
+    lockOn: (id: PieceId) => home.lockOn(id),
+  }));
+  return (
+    <div className="styles" role="radiogroup" aria-label="Made of">
+      {ids.map((id) => {
+        const lock = lockOn(id);
+        const { name, style } = pieceInfo(id);
+        return (
+          <Button
+            key={id}
+            look="plain"
+            role="radio"
+            className={`style ${lock ? 'style--locked' : ''}`}
+            aria-checked={id === chosen}
+            aria-label={`${name}, ${STYLES[style!].toLowerCase()}${lock && `. ${lock}`}`}
+            onClick={() => builder.choose(id)}
+          >
+            <Picture id={id} />
+            {lock && <Icon name="lock" />}
+          </Button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** What to know about the piece in hand, where it is now. */
+function useNote(): string {
+  return useLive(({ home, player }) => {
+    const { id, moving, helperBed, spot } = home.builder;
+    if (helperBed) {
+      const { name, trees } = helperBed;
+      if (!trees) return `No trees here for ${name} to gather beneath`;
+      return `${name} would gather beneath ${trees} ${trees === 1 ? 'tree' : 'trees'} here`;
+    }
+    if (moving) return 'Drag it somewhere else, or turn it';
+    const { comfort, cost, note } = pieceInfo(id);
+    if (comfort || TROPHIES.includes(id)) {
+      const more = home.night.comfortAt(id, spot);
+      if (more === 'outside') return 'Gives comfort inside your own house';
+      if (more === 'double') return 'Your house has one. Another kind gives more comfort';
+      return `Makes your house more cosy: +${more} comfort`;
+    }
+    // Who has the rare parts that the player is short of.
+    const part = PART_IDS.find((p) => PARTS[p].builds === id);
+    if (part && player.stock.count(part) < cost[part]!)
+      return `${captainName(PARTS[part].from)} drops ${PARTS[part].many}, in the Wildlands`;
+    return note;
+  });
+}
+
+/** What the player builds most, and the way to everything else. */
+function Quick() {
+  const { builder, guide } = useLive((g) => g.home);
+  const { menu, id } = builder;
+  const wanted = guide.wantedPiece();
+  const wantedCard = wanted && cardOf(wanted);
+  const hasNews = useLive(() => menu.pages.some((page) => menu.hasNews(page)));
+  const isElsewhere = wantedCard !== null && !menu.quick.includes(wantedCard);
+  const showCatalog = useGame((s) => s.showCatalog);
+  return (
+    <div className="quick-pieces">
+      {menu.quick.map((card) => (
+        <QuickPiece key={card} card={card} chosen={cardOf(id) === card} wanted={card === wantedCard} />
+      ))}
+      {menu.hasMore && (
+        <Button
+          look="plain"
+          className="quick-piece quick-piece--all"
+          aria-label="Everything to build"
+          onClick={() => showCatalog(pageOf(isElsewhere ? wanted! : id))}
+        >
+          <Icon name="grid" />
+          <b>All</b>
+          {(hasNews || isElsewhere) && <i className="dot" />}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function QuickPiece({ card, chosen, wanted }: { card: PieceId; chosen: boolean; wanted: boolean }) {
+  const { builder } = useLive((g) => g.home);
+  const id = chosen ? builder.id : builder.menu.pieceOf(card);
+  const poor = card !== 'house' && builder.menu.enoughFor(id) < 1;
   return (
     <Button
       look="plain"
-      className={`piece ${affordable && !locked ? '' : 'piece--poor'} ${wanted ? 'piece--wanted' : ''}`}
-      data-piece={id}
+      className={`quick-piece ${poor ? 'quick-piece--poor' : ''}`}
+      data-piece={card}
       aria-pressed={chosen}
-      onClick={() => home.builder.choose(id)}
+      onClick={() => !chosen && builder.pick(card)}
     >
-      <Picture id={wonFrom ? trophyPicture(wonFrom, rank) : id} />
-      <b>{wonFrom ? captainInfo(wonFrom).name : name}</b>
-      {locked ? (
-        needs ? (
-          <Lock {...needs} />
-        ) : (
-          <PlanLock from={giftOf} />
-        )
-      ) : rank ? (
-        <Medals rank={rank} />
-      ) : id === 'seed' ? (
-        <span className="cost">
-          <i className={seeds ? '' : 'short'}>{seeds} left</i>
-        </span>
-      ) : (
-        <Cost goods={cost} later={later} />
-      )}
+      <PiecePicture id={id} />
+      <b>{roleOf(card) ? pieceInfo(card).name : cardName(card)}</b>
+      {wanted && !chosen && <i className="dot" />}
     </Button>
+  );
+}
+
+/** What can be done with a piece that stands already. */
+function Changes() {
+  const { builder } = useLive((g) => g.home);
+  return (
+    <div className="changes">
+      <Button look="sand" onClick={takeBack}>
+        <Icon name="trash" />
+        Take back
+      </Button>
+      {builder.canCopy && (
+        <Button look="sand" onClick={() => builder.copy()}>
+          <Icon name="copy" />
+          Build another
+        </Button>
+      )}
+    </div>
   );
 }

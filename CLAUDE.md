@@ -43,8 +43,8 @@ new things that repeat the flag that fits.
 
 ## Add something
 
-- **A thing to build:** `core/data/building.ts`, then its model in `render/craft/pieces.ts`, then the pictures.
-  With a `comfort` number it is furniture.
+- **A thing to build:** `core/data/building.ts`, its card on a page in `core/data/buildMenu.ts`, then its model in `render/craft/pieces.ts`, then the pictures.
+  With a `comfort` number it is furniture. A page holds eight cards at most, so a full one is split.
 - **Where something may be built:** `core/home/camps.ts` for campfires, `problemOnSite` in `core/home/home.ts` for the ground.
   Build mode colors the ground with the same rules (`Builder.footing`).
 - **Something that a skill opens:** put the level on the thing itself (`needs` on a piece, `level` on a tier, meal or boost).
@@ -121,6 +121,12 @@ overshoots a little and settles fast.
 | The arrow always shows until the first copper tool       | It hid after the first night, just when the player had to find out about furnaces. Later it shows for a moment with every step.                                                     |
 | Few messages until the first copper tool                 | Levels, new regions and tips covered the next step. What the skills opened is told in one message afterwards.                                                                       |
 | A new player is sent back to the fire to build           | Far from every fire build mode starts with a campfire, and that is no first house.                                                                                                  |
+| Everything to build is on pages without scrolling        | Randy found one long row overwhelming. Eight cards fit above the thumb, a test guards it, and a full page is split.                                                                 |
+| Build mode shows one piece and four quick places         | The world stays in view while building. The menu with everything opens over it and closes with the choice, as in The Sims, Satisfactory and Valheim.                                |
+| Styles are swatches on one card, and one style stays on  | Fifteen cards for walls, doorways and floors became three. The style follows from what was built last, so nothing about it is saved.                                                |
+| A page shows four closed things at most                  | They give something to work for, and more would hide what can be built now. The list of skills has all of them.                                                                     |
+| New things are marked until their page was seen          | Only what was earned counts as news. Homes from before start without any mark.                                                                                                      |
+| Furniture starts in the house until it has that kind     | That is where it gives comfort, and dragging it there every time was work without a choice.                                                                                         |
 | Build mode starts with four pieces                       | Only a house can be built at first, so only a house shows. The first bed brings useful things, the first night furniture and styles.                                                |
 | Meals speed up work, and only comfort makes days longer  | If food gave time too, a few fish would beat a furnished house. A meal lasts until the player sleeps, so more comfort also makes every meal worth more.                             |
 | Mornings bring surprises, a lucky one each real day      | It gives a reason to come back. There are no streaks: who stays away for a week gets the same good morning.                                                                         |
