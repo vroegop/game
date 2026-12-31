@@ -1916,8 +1916,9 @@ export class HomeSim {
   }
   private findBeside(menu: QuickMenu): Offer | null {
     const offer = this.findOffer(false);
-    // Eating is in the backpack as well, and would show at every chest.
-    if (!offer?.ready || offer.fishes || offer.id === 'eat') return null;
+    if (!offer?.ready || offer.fishes) return null;
+    // Eating is in the backpack as well, and would show at every chest. A quest that asks for it needs the button.
+    if (offer.id === 'eat' && !this.kitchen.wanted) return null;
     return menu.id === 'field' && BETWEEN_STROKES.includes(offer.id) ? null : offer;
   }
   /** Without `menus` it is what the button does when no menu is open. */
@@ -1999,6 +2000,7 @@ export class HomeSim {
       const run = () => this.events.emit('boardOpened', undefined);
       return { id: 'requests', label: 'Read the board', ready: true, run };
     }
+    if (kitchen.wanted && !hero.busy && !this.spared) return this.offerMeal();
     const fire = opens && this.offerFireMenu();
     if (fire) return fire;
     if (kitchen.atFire && kitchen.hasFood) {
@@ -2103,7 +2105,7 @@ export class HomeSim {
   }
   private offerMeal(): Offer | null {
     const { kitchen } = this;
-    const meal = kitchen.best;
+    const meal = kitchen.wanted ?? kitchen.best;
     if (!meal) return null;
     const label = `Eat ${GOODS[meal].name.toLowerCase()}`;
     return { id: 'eat', label, ready: true, run: () => kitchen.eat(meal) };
