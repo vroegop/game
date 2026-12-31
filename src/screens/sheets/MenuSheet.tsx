@@ -25,6 +25,7 @@ const SHORT: Partial<Record<TabId, string>> = { fish: 'Fish', crops: 'Crops' };
 
 /** A book opens once the player has begun with what it is about. */
 const BEGUN: Partial<Record<TabId, (player: Player) => boolean>> = {
+  gear: ({ quests }) => quests.did('forge'),
   fish: ({ rod, fish }) => rod > 0 || Object.keys(fish).length > 0,
   crops: ({ gear, crops }) => gear.hoe > 0 || Object.keys(crops).length > 0,
 };

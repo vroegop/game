@@ -950,6 +950,7 @@ test('wears a helmet from the gear bag, hides it, and puts a suit on a stand', a
   await start(page, ({ player }) => {
     player.items.worn = { axe: { id: 'axe4' }, pick: { id: 'pick4' } };
     player.items.bag = [{ id: 'helmet4' }, { id: 'minerring' }];
+    player.quests.counts = { forge: 1 };
     player.items.chest = (['helmet2', 'plate2', 'gloves2', 'legs2', 'boots2'] as const).map((id) => ({ id }));
   });
   await page.locator('.bag').tap();
