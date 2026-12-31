@@ -72,13 +72,13 @@ export const BOATS = {
   },
   brig: {
     name: 'Brig',
-    cost: { maple: 60, ironbar: 30, goldbar: 12, nails: 60 },
+    cost: { amberwood: 60, ironbar: 30, steelbar: 12, nails: 60 },
     speed: 5.5,
     hold: 84,
     upgrades: [
       { name: 'Iron ribs', cost: { oak: 80, ironbar: 30, nails: 40 }, speed: 0.3, hold: 14 },
       { name: 'Sails from the south', cost: { blossom: 60, goldbar: 16 }, speed: 0.3, hold: 14 },
-      { name: 'An ice breaker', cost: { ironbar: 40, crystal: 30 }, speed: 0.3, hold: 14 },
+      { name: 'An ice breaker', cost: { steelbar: 30, crystal: 30 }, speed: 0.3, hold: 14 },
       { name: 'A golden figurehead', cost: { goldbar: 40, crystal: 40 }, speed: 0.3, hold: 14 },
     ],
     mend: { wood: 40, ironbar: 6 },

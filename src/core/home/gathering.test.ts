@@ -102,11 +102,11 @@ describe('bronze', () => {
     start((s) => {
       s.player.gear = { axe: TIER.copper, pick, hoe: 0, sword: 0, armor: 0 };
       Object.assign(s.player.xp, {
-        mining: xpFor(5),
-        woodcutting: xpFor(5),
-        smelting: xpFor(7),
-        smithing: xpFor(3),
-        carrying: xpFor(3),
+        mining: xpFor(10),
+        woodcutting: xpFor(10),
+        smelting: xpFor(20),
+        smithing: xpFor(10),
+        carrying: xpFor(5),
       });
       s.player.stock.chest = stock;
       s.home.pieces = [
@@ -140,6 +140,22 @@ describe('bronze', () => {
       cost: { ironbar: 3, willow: 3 },
       isOpen: false,
     });
+  });
+
+  it('goes on with steel from iron and oak, and froststeel from steel and ice crystal', () => {
+    const { home, player, run } = smithy({ iron: 4, oak: 4, crystal: 3, wood: 1 });
+    home.hero.place({ x: 1, z: 2.8 });
+    run(0.5);
+    expect(home.works.add('steel')).toBe(false);
+    player.xp.smelting = xpFor(40);
+    expect(home.works.jobsAt('furnace')).toEqual(expect.arrayContaining(['steel']));
+    for (let i = 0; i < 2; i++) expect(home.works.add('steel')).toBe(true);
+    run(60, () => player.stock.count('steelbar') === 2);
+    expect([player.stock.count('iron'), player.stock.count('oak')]).toEqual([0, 0]);
+    expect(home.works.add('froststeel')).toBe(true);
+    run(60, () => player.stock.count('froststeelbar') === 1);
+    expect(player.stock.count('froststeelbar')).toBe(1);
+    expect([player.stock.count('steelbar'), player.stock.count('crystal')]).toEqual([1, 0]);
   });
 
   it('mixes metals in one queue, a bar for every tap, and takes the last one back', () => {

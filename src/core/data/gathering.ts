@@ -55,24 +55,24 @@ const woodcutting = (level: number): Needs => ({ skill: 'woodcutting', level });
 /** The better the wood, the harder the tree. */
 export const TIMBER: Record<WoodId, Timber> = {
   wood: { gives: 'wood', yields: 2, hits: 8, tier: 0, xp: 40 },
-  oak: { gives: 'oak', yields: 2, hits: 10, tier: TIER.copper, needs: woodcutting(5), xp: 50 },
-  willow: { gives: 'willow', yields: 2, hits: 12, tier: TIER.bronze, needs: woodcutting(10), xp: 60 },
-  maple: { gives: 'maple', yields: 2, hits: 14, tier: TIER.iron, needs: woodcutting(15), xp: 75 },
+  oak: { gives: 'oak', yields: 2, hits: 10, tier: TIER.copper, needs: woodcutting(10), xp: 70 },
+  willow: { gives: 'willow', yields: 2, hits: 12, tier: TIER.bronze, needs: woodcutting(20), xp: 120 },
+  amberwood: { gives: 'amberwood', yields: 2, hits: 14, tier: TIER.iron, needs: woodcutting(30), xp: 200 },
   blossom: {
     gives: 'blossom',
     yields: 2,
     hits: 16,
     tier: TIER.iron,
-    needs: { ...woodcutting(20), unless: 'blossom' },
-    xp: 90,
+    needs: { ...woodcutting(40), unless: 'blossom' },
+    xp: 300,
   },
 };
 /** Trees of better wood. All others give plain wood. */
 const BETTER: Partial<Record<TreeKind, WoodId>> = {
   oak: 'oak',
   willow: 'willow',
-  autumnRound: 'maple',
-  autumnBlock: 'maple',
+  autumnRound: 'amberwood',
+  autumnBlock: 'amberwood',
   blossomRound: 'blossom',
   blossomBlock: 'blossom',
 };
@@ -105,10 +105,10 @@ const mining = (level: number, unless: 'tin' | 'iron' | 'gold' | 'crystal'): Nee
 export const ROCKS: Record<'stone' | 'ore' | 'tin' | 'iron' | 'gold' | 'crystal', RockInfo> = {
   stone: { hits: 10, yields: 2, tier: TIER.flint, xp: 40 },
   ore: { hits: 10, yields: 2.5, tier: TIER.flint, xp: 40 },
-  tin: { hits: 12, yields: 1.25, tier: TIER.copper, needs: mining(5, 'tin'), xp: 45 },
-  iron: { hits: 14, yields: 1.5, tier: TIER.bronze, needs: mining(10, 'iron'), xp: 55 },
-  gold: { hits: 24, yields: 2.5, tier: TIER.iron, needs: mining(15, 'gold'), xp: 70 },
-  crystal: { hits: 36, yields: 2, tier: TIER.gold, needs: mining(20, 'crystal'), xp: 100 },
+  tin: { hits: 12, yields: 1.25, tier: TIER.copper, needs: mining(10, 'tin'), xp: 90 },
+  iron: { hits: 14, yields: 1.5, tier: TIER.bronze, needs: mining(20, 'iron'), xp: 170 },
+  gold: { hits: 24, yields: 2.5, tier: TIER.iron, needs: mining(30, 'gold'), xp: 300 },
+  crystal: { hits: 36, yields: 2, tier: TIER.steel, needs: mining(40, 'crystal'), xp: 450 },
 };
 export type RockKind = keyof typeof ROCKS;
 export const ROCK_KINDS = Object.keys(ROCKS) as RockKind[];

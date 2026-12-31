@@ -67,7 +67,7 @@ describe('the pages of the build menu', () => {
     const cards: PieceId[] = PAGE_IDS.flatMap((page) => [...PAGES[page].ids]);
     expect(new Set(cards).size).toBe(cards.length);
     expect([...cards].sort()).toEqual(PIECE_IDS.filter((id) => cardOf(id) === id).sort());
-    expect(['seedOak', 'seedWillow', 'seedMaple'].map((id) => cardOf(id as PieceId))).toEqual(
+    expect(['seedOak', 'seedWillow', 'seedAmberwood'].map((id) => cardOf(id as PieceId))).toEqual(
       Array(3).fill('seed'),
     );
     expect(STYLED.map(cardOf).every((card) => pageOf(card) === 'house')).toBe(true);
@@ -135,7 +135,7 @@ describe('the style of a house', () => {
     builder.pick('wall');
     expect(builder.id).toBe('wall');
     builder.choose('wallIce');
-    expect(builder.problem).toBe('Opens at mining level 20');
+    expect(builder.problem).toBe('Opens at mining level 40');
     builder.pick('floor');
     expect(builder.id).toBe('floorStone');
   });

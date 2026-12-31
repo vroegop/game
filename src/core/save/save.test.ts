@@ -314,7 +314,7 @@ describe('game save', () => {
     // Levels take more XP since, so the same level is a higher number.
     now.player.xp.mining = 1479;
     // And iron takes a level at every step since, which they have.
-    Object.assign(now.player.xp, { smelting: 496, smithing: 496, carrying: 268 });
+    Object.assign(now.player.xp, { smelting: 4808, smithing: 8552, carrying: 1039 });
     expect(fromVersion(16, structuredClone(old))).toEqual(now);
     Object.assign(old.player.gear, { axe: 6, armor: 5 });
     old.player.stock.chest = { gold: 3, crystal: 2 };
@@ -323,7 +323,8 @@ describe('game save', () => {
   });
   it('gives saves of version 34 the levels for the metals that they use already', () => {
     const { player, home, settings } = defaultSave();
-    const { smelting: _, ...xp } = player.xp;
+    const xp: Partial<typeof player.xp> = { ...player.xp };
+    delete xp.smelting;
     const of = (gear: object, chest: object = {}, more: object = {}) => {
       const old = { settings, home, player: { ...player, xp: { ...xp, ...more } } };
       const save = structuredClone(old);
@@ -333,12 +334,24 @@ describe('game save', () => {
       return (['smelting', 'smithing', 'carrying'] as const).map((skill) => levelOf(now[skill]).level);
     };
     expect(of({})).toEqual([1, 1, 1]);
-    expect(of({ axe: TIER.bronze })).toEqual([4, 3, 3]);
-    expect(of({ sword: TIER.gold })).toEqual([10, 10, 8]);
-    // Someone who only melted the bars.
-    expect(of({ axe: TIER.copper }, { ironbar: 2 })).toEqual([7, 1, 1]);
+    expect(of({ axe: TIER.bronze })).toEqual([10, 13, 5]);
+    expect(of({ sword: TIER.steel })).toEqual([30, 35, 15]);
+    // Iron took no level, so who has a bar could forge everything of it.
+    expect(of({ axe: TIER.copper }, { ironbar: 2 })).toEqual([20, 25, 10]);
+    // Gold did, so a bar alone says that they can melt it.
+    expect(of({ axe: TIER.iron }, { goldbar: 2 })).toEqual([30, 25, 10]);
     // Smelting was a part of smithing, so nobody loses what they learned.
-    expect(of({}, {}, { smithing: 5000 }).slice(0, 2)).toEqual(Array(2).fill(levelOf(5000).level));
+    expect(of({}, {}, { smithing: 90000 }).slice(0, 2)).toEqual(Array(2).fill(levelOf(90000).level));
+  });
+  it('turns the quests for gold and crystal gear of version 34 into steel and froststeel', () => {
+    const old = structuredClone(defaultSave()) as unknown as {
+      player: { quests: object; gear: Record<string, number> };
+    };
+    old.player.quests = { counts: { 'forge:gold': 2 }, done: ['gilded'], pinned: 'frosted' };
+    old.player.gear.axe = 5;
+    const { quests, gear } = fromVersion(34, old).player;
+    expect(quests).toEqual({ counts: { 'forge:steel': 2 }, done: ['steel'], pinned: 'froststeel' });
+    expect(gear.axe).toBe(TIER.steel);
   });
   it('starts a fresh, shorter day in saves of version 15', () => {
     const { player, home, settings } = defaultSave();

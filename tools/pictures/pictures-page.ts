@@ -232,8 +232,8 @@ function subject(models: Models, id: PictureId): readonly [Object3D, Direction] 
     case 'treeWillow':
     case 'seedWillow':
       return [build(treeParts(models, 'willow')), USUAL];
-    case 'treeMaple':
-    case 'seedMaple':
+    case 'treeAmberwood':
+    case 'seedAmberwood':
       return [build(treeParts(models, 'autumnRound')), USUAL];
     case 'wreck':
       return [build(LOOKS[id].parts(models)), [1.5, 0.7, 0.5]];

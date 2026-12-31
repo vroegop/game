@@ -2,10 +2,10 @@ import type { Goods, GoodId } from './goods';
 import type { SkillId } from './skills';
 
 /** Tool tiers, from none to the best. Flint is what everyone starts with, and copper is the first metal. */
-export const TIERS = ['', 'Flint', 'Copper', 'Bronze', 'Iron', 'Gold', 'Crystal'] as const;
+export const TIERS = ['', 'Flint', 'Copper', 'Bronze', 'Iron', 'Steel', 'Froststeel'] as const;
 export type Tier = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 /** The tiers by name, for rules that ask for one. */
-export const TIER = { flint: 1, copper: 2, bronze: 3, iron: 4, gold: 5, crystal: 6 } as const;
+export const TIER = { flint: 1, copper: 2, bronze: 3, iron: 4, steel: 5, froststeel: 6 } as const;
 export const BEST_TIER = (TIERS.length - 1) as Tier;
 /** What one blow of an axe or pickaxe does. Up to bronze all are equally fast. */
 export const TOOL_POWER = [0, 2, 2, 2, 3, 4, 6] as const satisfies Record<Tier, number>;
@@ -24,29 +24,37 @@ interface Smelting {
 }
 export const SMELT = {
   ore: { gives: 'bar', needs: { ore: 2, wood: 1 }, time: 8, level: 1 },
-  tin: { gives: 'bronzebar', needs: { ore: 2, tin: 1, wood: 1 }, time: 11, level: 4 },
-  iron: { gives: 'ironbar', needs: { iron: 2, wood: 1 }, time: 14, level: 7 },
-  gold: { gives: 'goldbar', needs: { gold: 2, wood: 1 }, time: 30, level: 10 },
+  tin: { gives: 'bronzebar', needs: { ore: 2, tin: 1, wood: 1 }, time: 11, level: 10 },
+  iron: { gives: 'ironbar', needs: { iron: 2, wood: 1 }, time: 14, level: 20 },
+  /** Hard wood burns hot enough to make steel. */
+  steel: { gives: 'steelbar', needs: { iron: 2, oak: 2 }, time: 22, level: 30 },
+  /** For furniture, houses and ships, never for tools. */
+  gold: { gives: 'goldbar', needs: { gold: 2, wood: 1 }, time: 30, level: 30 },
+  froststeel: { gives: 'froststeelbar', needs: { steelbar: 1, crystal: 3, wood: 1 }, time: 35, level: 40 },
 } satisfies Record<string, Smelting>;
 export type OreId = keyof typeof SMELT;
 export const ORE_IDS = Object.keys(SMELT) as OreId[];
 export type BarId = (typeof SMELT)[OreId]['gives'];
 export const BAR_IDS = ORE_IDS.map((ore) => SMELT[ore].gives);
 /** Best metal first. */
-export const SMELT_ORDER: readonly OreId[] = ['gold', 'iron', 'tin', 'ore'];
+export const SMELT_ORDER: readonly OreId[] = ['froststeel', 'steel', 'gold', 'iron', 'tin', 'ore'];
 
 /** Nails hold houses, furniture and ships of better wood together. They are how a smith learns the trade. */
 export const NAILS = {
-  bar: { gives: 4, xp: 10, level: 1 },
-  bronzebar: { gives: 6, xp: 16, level: 3 },
-  ironbar: { gives: 8, xp: 24, level: 7 },
+  bar: { gives: 4, xp: 40, level: 1 },
+  bronzebar: { gives: 6, xp: 100, level: 10 },
+  ironbar: { gives: 8, xp: 180, level: 20 },
+  steelbar: { gives: 10, xp: 320, level: 30 },
 } satisfies Partial<Record<BarId, { gives: number; xp: number; level: number }>>;
 export type NailBarId = keyof typeof NAILS;
 export const NAIL_BAR_IDS = Object.keys(NAILS) as NailBarId[];
 /** Hammer blows for the nails of one bar. */
 export const NAIL_BLOWS = 2;
-/** The strength that it takes to hold something of a tier. */
-export const HOLD = [1, 1, 1, 3, 5, 8, 12] as const satisfies Record<Tier, number>;
+/**
+ * The strength that it takes to hold something of a tier. Half of what the other skills ask, because every level
+ * also makes the backpack larger.
+ */
+export const HOLD = [1, 1, 1, 5, 10, 15, 20] as const satisfies Record<Tier, number>;
 
 interface Forging {
   cost: Goods;
@@ -64,17 +72,17 @@ interface GearInfo {
   starts?: SkillId;
   tiers: Partial<Record<Tier, Forging>>;
 }
-/** Every tier takes the wood of its time for the handle. Crystal needs gold too: every far island has a part in the best. */
+/** Every tier takes the wood of its level for the handle. */
 export const FORGE = {
   axe: {
     name: 'axe',
     gives: 'Fells trees faster',
     tiers: {
       2: { cost: { bar: 3 }, gives: 'More wood from trees' },
-      3: { cost: { bronzebar: 3, oak: 2 }, level: 3, gives: 'Even more wood from trees' },
-      4: { cost: { ironbar: 3, willow: 3 }, level: 7 },
-      5: { cost: { goldbar: 3, maple: 4 }, level: 10 },
-      6: { cost: { crystal: 6, goldbar: 2, blossom: 4 }, level: 15 },
+      3: { cost: { bronzebar: 3, oak: 2 }, level: 11, gives: 'Even more wood from trees' },
+      4: { cost: { ironbar: 3, willow: 3 }, level: 21 },
+      5: { cost: { steelbar: 3, amberwood: 4 }, level: 31 },
+      6: { cost: { froststeelbar: 3, blossom: 4 }, level: 41 },
     },
   },
   pick: {
@@ -82,10 +90,10 @@ export const FORGE = {
     gives: 'Breaks rocks faster',
     tiers: {
       2: { cost: { bar: 3 }, gives: 'Breaks tin, more from rocks' },
-      3: { cost: { bronzebar: 3, oak: 2 }, level: 3, gives: 'Breaks iron, more from rocks' },
-      4: { cost: { ironbar: 3, willow: 3 }, level: 7 },
-      5: { cost: { goldbar: 3, maple: 4 }, level: 10 },
-      6: { cost: { crystal: 6, goldbar: 2, blossom: 4 }, level: 14 },
+      3: { cost: { bronzebar: 3, oak: 2 }, level: 10, gives: 'Breaks iron, more from rocks' },
+      4: { cost: { ironbar: 3, willow: 3 }, level: 20 },
+      5: { cost: { steelbar: 3, amberwood: 4 }, level: 30 },
+      6: { cost: { froststeelbar: 3, blossom: 4 }, level: 40 },
     },
   },
   hoe: {
@@ -94,10 +102,10 @@ export const FORGE = {
     gives: 'Works the land, with a larger watering can',
     tiers: {
       2: { cost: { bar: 2, wood: 2 }, gives: 'Works the land. A watering can comes with it' },
-      3: { cost: { bronzebar: 2, oak: 3 }, level: 3, gives: 'Two beds with every stroke' },
-      4: { cost: { ironbar: 2, willow: 3 }, level: 7, gives: 'Three beds with every stroke' },
-      5: { cost: { goldbar: 2, maple: 4 }, level: 10, gives: 'Four beds with every stroke' },
-      6: { cost: { crystal: 5, goldbar: 2, blossom: 4 }, level: 15, gives: 'Six beds with every stroke' },
+      3: { cost: { bronzebar: 2, oak: 3 }, level: 12, gives: 'Two beds with every stroke' },
+      4: { cost: { ironbar: 2, willow: 3 }, level: 22, gives: 'Three beds with every stroke' },
+      5: { cost: { steelbar: 2, amberwood: 4 }, level: 32, gives: 'Four beds with every stroke' },
+      6: { cost: { froststeelbar: 2, blossom: 4 }, level: 42, gives: 'Six beds with every stroke' },
     },
   },
   sword: {
@@ -105,19 +113,19 @@ export const FORGE = {
     gives: 'Hits harder in the Wildlands',
     tiers: {
       2: { cost: { bar: 4 } },
-      3: { cost: { bronzebar: 4, oak: 1 }, level: 3 },
-      4: { cost: { ironbar: 4, willow: 1 }, level: 7 },
-      5: { cost: { goldbar: 4, maple: 2 }, level: 11 },
-      6: { cost: { crystal: 8, goldbar: 2, blossom: 2 }, level: 16 },
+      3: { cost: { bronzebar: 4, oak: 1 }, level: 13 },
+      4: { cost: { ironbar: 4, willow: 1 }, level: 23 },
+      5: { cost: { steelbar: 4, amberwood: 2 }, level: 33 },
+      6: { cost: { froststeelbar: 4, blossom: 2 }, level: 43 },
     },
   },
   armor: {
     name: 'armour',
     gives: 'More hearts in the Wildlands',
     tiers: {
-      4: { cost: { ironbar: 5 }, level: 7 },
-      5: { cost: { goldbar: 7 }, level: 12 },
-      6: { cost: { crystal: 12, goldbar: 4 }, level: 18 },
+      4: { cost: { ironbar: 5 }, level: 25 },
+      5: { cost: { steelbar: 7 }, level: 35 },
+      6: { cost: { froststeelbar: 7 }, level: 45 },
     },
   },
 } satisfies Record<string, GearInfo>;
@@ -136,7 +144,7 @@ const ROD: GearInfo = {
   tiers: {
     2: { cost: { bar: 3, wood: 3 }, level: 5, gives: 'More time for a perfect pull' },
     3: { cost: { bronzebar: 4, willow: 3 }, level: 15, gives: 'Big fish may slip once more' },
-    4: { cost: { ironbar: 6, maple: 4 }, level: 35, gives: 'Big fish give up a pull sooner' },
+    4: { cost: { ironbar: 6, amberwood: 4 }, level: 35, gives: 'Big fish give up a pull sooner' },
   },
 };
 /** Everything that the anvil makes better. */

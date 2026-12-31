@@ -1,3 +1,4 @@
+import type { GoodId } from './goods';
 import type { DeedId } from './quests';
 
 export const SKILLS = {
@@ -34,16 +35,18 @@ export const COMBAT_PER_LEVEL = 0.1;
 
 /** What trees, rocks and fish give stands with them, in gathering.ts and fishing.ts. */
 export const XP = {
-  smelt: { bar: 10, bronzebar: 16, ironbar: 20, goldbar: 40 },
+  smelt: { bar: 40, bronzebar: 75, ironbar: 130, steelbar: 300, goldbar: 240, froststeelbar: 500 },
   /** By tier. */
-  forge: [0, 0, 40, 50, 60, 110, 160],
+  forge: [0, 0, 100, 250, 600, 2500, 4000],
   build: 10,
   room: 40,
   storage: 20,
   /** A longer queue. */
   station: 40,
-  /** For every piece that the player brings to a chest or on board. */
-  stow: 1,
+  /** For every piece that the player brings to a chest or on board. Better materials are heavier. */
+  stow: { oak: 2, tin: 2, willow: 3, iron: 3, amberwood: 4, gold: 4, blossom: 5, crystal: 5 } as Partial<
+    Record<GoodId, number>
+  >,
   ship: 60,
   harbor: 100,
   plant: 10,

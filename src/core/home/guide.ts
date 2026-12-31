@@ -522,17 +522,17 @@ export class Guide {
         return this.timber('blossom');
       case 'oak':
       case 'willow':
-      case 'maple':
+      case 'amberwood':
         return this.timber(player.quests.pinned);
       case 'nails':
         return this.toNails();
       case 'gold':
         return this.mine('gold');
-      case 'gilded':
+      case 'steel':
         return this.toWare('pick');
       case 'crystal':
         return this.mine('crystal');
-      case 'frosted':
+      case 'froststeel':
         return this.toWare('pick');
       case 'beach': {
         const { surprises } = this.home;

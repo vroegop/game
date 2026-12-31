@@ -12,7 +12,7 @@ const RICH: Goods = {
   bar: 100,
   bronzebar: 100,
   ironbar: 100,
-  goldbar: 100,
+  steelbar: 100,
   crystal: 100,
   ember: 8,
 };
@@ -106,9 +106,9 @@ describe('a second furnace', () => {
     while (home.works.enlarge());
     expect(home.lockOn('furnace')).toBe('');
     expect(home.saleOf('furnace')).toBe(SECOND_FURNACE);
-    const { goldbar, crystal } = player.stock.chest;
+    const { steelbar, crystal } = player.stock.chest;
     expect(build('furnace', 5)).toBe(true);
-    expect(player.stock.count('goldbar')).toBe(goldbar! - SECOND_FURNACE.cost.goldbar);
+    expect(player.stock.count('steelbar')).toBe(steelbar! - SECOND_FURNACE.cost.steelbar);
     expect(player.stock.count('crystal')).toBe(crystal! - SECOND_FURNACE.cost.crystal);
     // That is as many as there can be.
     expect(home.pieces.furnaces).toHaveLength(MOST_FURNACES);

@@ -1139,7 +1139,7 @@ export class HomeSim {
     this.cooldown.stow = 0.06;
     if (chest) this.toss(good, chest, 0.7, 1.2);
     else this.toss(good, boat.astern, boat.info.deck + 0.6, 0.8);
-    if (!isLight(good)) player.gain('carrying', XP.stow);
+    if (!isLight(good)) player.gain('carrying', XP.stow[good] ?? 1);
   }
   /** For the eye only: goods fly from the hero to a place. */
   toss(good: GoodId, to: Vec2, y: number, height: number, delay = 0): void {
@@ -2156,8 +2156,8 @@ export class HomeSim {
       this.fields.can = this.fields.canHolds;
     }
     if (tier === TIER.bronze) player.reach('forge:bronze');
-    if (tier === TIER.gold) player.reach('forge:gold');
-    if (tier === TIER.crystal) player.reach('forge:crystal');
+    if (tier === TIER.steel) player.reach('forge:steel');
+    if (tier === TIER.froststeel) player.reach('forge:froststeel');
     if (gear === 'armor') player.reach('armor');
     hero.perform('cheer', { speed: 1.2 });
   }

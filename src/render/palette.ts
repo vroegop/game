@@ -47,7 +47,7 @@ export const palette = {
       roof: ['#d8c184', '#c7ae6f'],
       edge: '#8f7a48',
     },
-    maple: {
+    amberwood: {
       board: ['#c4553c', '#b34a34', '#cf6246'],
       trim: '#fbeed6',
       roof: ['#74525c', '#66464f'],
@@ -104,7 +104,9 @@ export const palette = {
   binding: '#e3c58c',
   flintTint: '#b9c2d6',
   ironTint: '#e8f0ff',
-  ironBarTint: '#c9d6ea',
+  ironBarTint: '#9298a3',
+  steelBarTint: '#c3d2ea',
+  froststeelBarTint: '#8ccdf0',
   flintGoodTint: '#9aa4bd',
   copperTint: [2.9, 1.08, 0.42],
   bronzeToolTint: [1.9, 0.8, 0.26],
@@ -116,26 +118,27 @@ export const palette = {
   ironNuggetTint: [2.1, 2.2, 2.4],
   goldNuggetTint: [1.35, 1.35, 1.1],
   goldRockTint: [1.35, 1.2, 0.95],
-  goldToolTint: [4.8, 2.05, 0.25],
-  goldShieldTint: [1.9, 1.5, 0.55],
+  steelToolTint: [1.75, 1.95, 2.3],
+  steelArmorTint: [1.1, 1.5, 3],
   crystal: ['#8fdcff', '#6fc4f4', '#a9e8ff'],
   crystalTip: '#e6fbff',
   crystalRockTint: [1.35, 1.6, 1.95],
-  crystalToolTint: [0.95, 2.1, 2.9],
-  crystalArmorTint: [0.8, 1.25, 1.7],
+  froststeelToolTint: [0.95, 2.1, 2.9],
+  froststeelArmorTint: [0.8, 1.25, 1.7],
   blossomLogTint: [1.7, 1.35, 1.9],
   /** Logs of the better woods, with a leaf of their tree. */
   logs: {
     oak: { bark: '#553d30', end: '#c98f52', leaf: '#5f9640' },
     willow: { bark: '#a3a274', end: '#f3e8b6', leaf: '#c9e283' },
-    maple: { bark: '#e6d2bb', end: '#f08a3c', leaf: '#ffab2e' },
+    amberwood: { bark: '#e6d2bb', end: '#f08a3c', leaf: '#ffab2e' },
   },
   /** Points up, and the shine on a head. */
   nail: ['#8d97b4', '#aeb8d0'],
   blade: {
     copper: ['#f59a5c', '#c9683a'],
     bronze: ['#b06e2a', '#744517'],
-    iron: ['#e4eefb', '#a9bbd6'],
+    iron: ['#aab0bb', '#7f8693'],
+    steel: ['#d6e3f7', '#93a9cc'],
     gold: ['#ffd862', '#e0a02c'],
   },
   /** What captains leave behind. */

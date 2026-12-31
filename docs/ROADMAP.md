@@ -11,7 +11,7 @@ Valheim. The game design lives in its own document; this file is about building 
    opening with the river (done), storage per material (done), a house of your own before one for a helper (done), energy and sleep (done), comfort from furniture (done), a
    much larger island with a map (done), fishing in the river and cooking (done), and a dock
    with a raft, sea fishing and four islets (done). One large world: a sailboat to the Golden Coast,
-   Frostfell and Blossom Isle, and one map that grows (done). Gold, ice crystal and blossom wood with tools, armour and house styles, and skills that open things (done). Next: foes of their own
+   Frostfell and Blossom Isle, and one map that grows (done). Seven metals and woods, one for every ten levels: up to froststeel and blossom wood (done), then embersteel, starmetal, frostpine and starwood. Next: foes of their own
    on the far islands, and a larger ship.
    - The five landmarks are ruins that the player repairs in four steps, and each gives something back (done).
    - Fishing is a test of timing with ten kinds of fish, a rod that takes string, and a fish book (done). It grows up to level 50

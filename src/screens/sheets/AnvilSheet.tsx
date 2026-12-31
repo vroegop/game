@@ -54,7 +54,7 @@ function Nails() {
   const { player } = useGame((s) => s.game);
   const count = useLive(() => player.stock.count('nails'));
   const bars = useLive(() =>
-    NAIL_BAR_IDS.filter((bar) => player.meets({ skill: 'smithing', level: NAILS[bar].level })),
+    NAIL_BAR_IDS.filter((bar) => player.meets({ skill: 'smithing', level: NAILS[bar].level })).slice(-3),
   );
   return (
     <div className="nails">

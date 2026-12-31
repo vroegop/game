@@ -36,8 +36,8 @@ export function treePicture(kind: TreeKind): PictureId {
       return 'treeOak';
     case 'willow':
       return 'treeWillow';
-    case 'maple':
-      return 'treeMaple';
+    case 'amberwood':
+      return 'treeAmberwood';
     case 'blossom':
       return 'blossom';
     default:

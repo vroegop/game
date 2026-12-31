@@ -42,7 +42,7 @@ const EXTRA = [
   'tree',
   'treeOak',
   'treeWillow',
-  'treeMaple',
+  'treeAmberwood',
   'hammer',
   'sabre',
   'shieldLong',

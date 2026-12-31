@@ -47,7 +47,7 @@ export function goods(models: Models, what: LooseId): Group {
       return tint(models.make('bar'), palette.ironBarTint, true);
     case 'oak':
     case 'willow':
-    case 'maple':
+    case 'amberwood':
       return log(what);
     case 'nails':
       return nails();
@@ -55,6 +55,10 @@ export function goods(models: Models, what: LooseId): Group {
       return tint(models.make('woodLog', 0.62), palette.blossomLogTint);
     case 'gold':
       return models.make('goldNugget', 1.1);
+    case 'steelbar':
+      return tint(models.make('bar'), palette.steelBarTint, true);
+    case 'froststeelbar':
+      return tint(models.make('bar'), palette.froststeelBarTint, true);
     case 'goldbar':
       return models.make('goldBar');
     case 'crystal':

@@ -91,7 +91,9 @@ describe('tiers', () => {
     expect(rises(woods.map(({ hits }) => hits))).toBe(true);
     const metals = ['ore', 'tin', 'iron', 'gold', 'crystal'] as const;
     expect(rises(metals.map((id) => ROCKS[id].needs?.level ?? 1))).toBe(true);
-    expect(rises(['ore', 'tin', 'iron', 'gold'].map((id) => SMELT[id as 'ore'].level))).toBe(true);
+    expect(rises((['ore', 'tin', 'iron', 'steel', 'froststeel'] as const).map((id) => SMELT[id].level))).toBe(
+      true,
+    );
     expect(rises(HOLD.slice(2))).toBe(true);
     for (const id of GEAR_IDS) {
       const tiers = Object.values(gearInfo(id).tiers);
@@ -101,12 +103,12 @@ describe('tiers', () => {
 
   it('never ask for a tool that cannot be made before', () => {
     // Whoever may forge a tool could get what it is made of with the tool before it.
-    const woodOf: Partial<Record<Tier, WoodId>> = { 3: 'oak', 4: 'willow', 5: 'maple', 6: 'blossom' };
+    const woodOf: Partial<Record<Tier, WoodId>> = { 3: 'oak', 4: 'willow', 5: 'amberwood', 6: 'blossom' };
     for (const [tier, wood] of Object.entries(woodOf)) {
       expect(TIMBER[wood].tier, wood).toBeLessThan(Number(tier));
       expect(gearInfo('axe').tiers[Number(tier) as Tier]!.cost).toHaveProperty(wood);
     }
-    for (const kind of ROCK_KINDS) expect(ROCKS[kind].tier).toBeLessThan(TIER.crystal);
+    for (const kind of ROCK_KINDS) expect(ROCKS[kind].tier).toBeLessThan(TIER.froststeel);
   });
 
   it('build the first camp from plain wood, and use every wood for something', () => {
@@ -120,7 +122,7 @@ describe('woods', () => {
   const giving = (id: WoodId) => trees.filter((tree) => timberOf(tree.kind).gives === id);
 
   it('grow in places that a player can learn, and never in the vale', () => {
-    for (const id of ['oak', 'willow', 'maple'] as const)
+    for (const id of ['oak', 'willow', 'amberwood'] as const)
       expect(giving(id).length, id).toBeGreaterThanOrEqual(60);
     for (const { x, z, kind } of trees)
       if (regionAt(x, z) === 'vale') expect(timberOf(kind).gives, `${x},${z}`).toBe('wood');
@@ -132,7 +134,7 @@ describe('woods', () => {
     expect(isleLayout('blossom').trees.some(({ kind }) => timberOf(kind).gives === 'blossom')).toBe(true);
   });
 
-  it.each(['oak', 'willow', 'maple'] as const)('%s takes its level and then its axe', (id) => {
+  it.each(['oak', 'willow', 'amberwood'] as const)('%s takes its level and then its axe', (id) => {
     const { tier, needs } = TIMBER[id];
     const beside = (level: number, axe: number) => {
       const world = start((s) => {
@@ -145,7 +147,7 @@ describe('woods', () => {
       world.run(25, () => !stands());
       return { ...world, hints, felled: !stands() };
     };
-    const novice = beside(needs!.level - 1, TIER.crystal);
+    const novice = beside(needs!.level - 1, TIER.froststeel);
     expect(novice.felled).toBe(false);
     expect(novice.hints).toEqual([{ id: 'needs-level', needs, good: id }]);
     const poor = beside(needs!.level, tier - 1);
@@ -160,19 +162,36 @@ describe('woods', () => {
 
   it('grow from a tree seed with a piece of their wood', () => {
     const { home, player } = start((s) => {
-      skilled(s, { woodcutting: 5 });
+      skilled(s, { woodcutting: 10 });
       s.player.stock.seeds = 2;
       s.player.stock.chest = { oak: 1 };
     });
     const spot = snap('seed', 3, 3, 0);
     for (const p of home.plants.near.around(spot, 6)) home.plants.remove(p);
-    expect(home.build('seedMaple', spot)).toBe(false);
+    expect(home.build('seedAmberwood', spot)).toBe(false);
     expect(home.build('seedOak', spot)).toBe(true);
     expect(home.plants.saplings).toMatchObject([{ kind: 'oak' }]);
     expect([player.stock.seeds, player.stock.count('oak')]).toEqual([1, 0]);
     // The second seed has nothing to grow from.
     expect(home.build('seedOak', snap('seed', 8, 3, 0))).toBe(false);
     expect(player.stock.seeds).toBe(1);
+  });
+});
+
+describe('levels', () => {
+  /** What one of everything on these islands teaches. Large rocks count for as much as they give. */
+  it('can be learned from what there is before the next tier', () => {
+    const rocks = [homeLayout(), ...(['golden', 'blossom'] as const).map(isleLayout)].flatMap((l) => l.rocks);
+    const learned = (kinds: readonly string[]) =>
+      rocks.reduce(
+        (sum, r) => sum + (kinds.includes(r.kind) ? ROCKS[r.kind].xp * (r.size > 1.5 ? 4 : 1) : 0),
+        0,
+      );
+    const known = ['stone', 'ore'];
+    for (const next of ['tin', 'iron', 'gold', 'crystal'] as const) {
+      expect(learned(known), next).toBeGreaterThan(xpFor(ROCKS[next].needs!.level));
+      known.push(next);
+    }
   });
 });
 
@@ -199,14 +218,20 @@ describe('metals', () => {
 
   it('are forged with skill, and held with strength', () => {
     const stock = { bronzebar: 9, oak: 9 };
-    const locks = (levels: Levels) => smithy(TIER.copper, stock, levels).home.nextTier('axe')!;
+    const locks = (levels: Levels) => smithy(TIER.copper, stock, levels).home.nextTier('pick')!;
     expect(locks({}).locks.map(({ skill }) => skill)).toEqual(['smithing', 'carrying']);
-    expect(locks({ smithing: 3 })).toMatchObject({ locks: [{ skill: 'carrying', level: 3 }], isOpen: false });
-    expect(locks({ carrying: 3 })).toMatchObject({ locks: [{ skill: 'smithing', level: 3 }], isOpen: false });
-    expect(locks({ carrying: 3, smithing: 3 })).toMatchObject({ locks: [], isOpen: true });
-    const { home } = smithy(TIER.copper, stock, { smithing: 3 });
+    expect(locks({ smithing: 10 })).toMatchObject({
+      locks: [{ skill: 'carrying', level: 5 }],
+      isOpen: false,
+    });
+    expect(locks({ carrying: 5 })).toMatchObject({
+      locks: [{ skill: 'smithing', level: 10 }],
+      isOpen: false,
+    });
+    expect(locks({ carrying: 5, smithing: 10 })).toMatchObject({ locks: [], isOpen: true });
+    const { home } = smithy(TIER.copper, stock, { smithing: 10 });
     home.hero.place({ x: -3, z: 2.6 });
-    expect(home.forge('axe')).toBe(false);
+    expect(home.forge('pick')).toBe(false);
   });
 
   it('can be made into nails, bar after bar, until the player walks on', () => {
@@ -244,13 +269,13 @@ describe('the guide', () => {
   };
   it('says which skill is missing, and shows where to learn it', () => {
     const oak = step({}, {}, 'oak');
-    expect(oak.step).toEqual({ do: 'train', skill: 'woodcutting', level: 5 });
+    expect(oak.step).toEqual({ do: 'train', skill: 'woodcutting', level: 10 });
     expect(oak.landmark).toMatchObject({ type: 'plant', plant: { type: 'tree' } });
-    const oaks = step({ woodcutting: 5 }, {}, 'oak').landmark!;
+    const oaks = step({ woodcutting: 10 }, {}, 'oak').landmark!;
     expect(oaks.type === 'plant' && oaks.plant.type === 'tree' && oaks.plant.kind).toBe('oak');
-    expect(step({}, { bar: 2 }, 'bronze').step).toEqual({ do: 'train', skill: 'smithing', level: 3 });
-    expect(step({ smithing: 3 }, {}, 'bronze')).toMatchObject({
-      step: { do: 'train', skill: 'carrying', level: 3 },
+    expect(step({}, { bar: 2 }, 'bronze').step).toEqual({ do: 'train', skill: 'smithing', level: 10 });
+    expect(step({ smithing: 10 }, {}, 'bronze')).toMatchObject({
+      step: { do: 'train', skill: 'carrying', level: 5 },
     });
   });
 });

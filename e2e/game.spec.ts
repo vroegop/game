@@ -192,7 +192,7 @@ test('an old save has the styles that its skills earned, and a wall changes with
   });
   await page.getByRole('button', { name: 'Build', exact: true }).tap({ force: true });
   // What is open, and what opens next.
-  await expect(page.getByRole('radio', { name: /^Blossom wall.*woodcutting level 10/ })).toBeVisible();
+  await expect(page.getByRole('radio', { name: /^Oak wall.*woodcutting level 10/ })).toBeVisible();
   await expect(page.getByRole('radio', { name: /^Golden wall/ })).toHaveCount(0);
   await page.getByRole('radio', { name: /^Stone wall/ }).tap();
   await expect(page.getByText('Enough for 3')).toBeVisible();
@@ -204,7 +204,7 @@ test('an old save has the styles that its skills earned, and a wall changes with
 
   await page.getByRole('button', { name: /^Backpack/ }).tap();
   await page.getByRole('tab', { name: 'Skills' }).tap();
-  await expect(page.getByText('Level 14 opens: Golden house')).toBeVisible();
+  await expect(page.getByText('Level 20 opens: Iron ore')).toBeVisible();
   await expect(page.getByLabel('Stone house, open')).toBeVisible();
 });
 
@@ -430,7 +430,7 @@ test('repairs, loads and upgrades a boat at the dock', async ({ page }) => {
   await start(page, ({ player, home }) => {
     player.quests.done = [...FIRST_DAY, 'dock', 'sail'];
     player.quests.pinned = 'outfit';
-    Object.assign(player.stock, { hasChest: true, pack: {}, chest: { wood: 42, bar: 8 } });
+    Object.assign(player.stock, { hasChest: true, pack: {}, chest: { wood: 42, oak: 20, bar: 8 } });
     home.dock = {};
     home.boat = { id: 'raft', ...mooringOf('raft'), level: 0, damaged: true };
     home.hero = { ...JETTY, aboard: false };
@@ -843,6 +843,8 @@ test('fills the furnace with taps, scrolls the metals, and walks on with a drag 
       hasChest: true,
       chest: { ore: 20, tin: 8, iron: 9, gold: 4, wood: 20 },
     };
+    // Smelting level 20.
+    player.xp.smelting = 4900;
     const furnace = { queue: [], left: 0, out: [] };
     home.pieces = [{ id: 'furnace', ...snap('thing', 1, 1, 0), furnace }];
   });

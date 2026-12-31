@@ -115,7 +115,7 @@ const FOLK: Record<FolkId, FolkInfo> = {
       { good: 'gold', n: 2, after: 'gold', text: 'A ring. No questions, please.' },
       { good: 'onion', n: 5, after: 'grew:onion', text: 'Onions. No, I am not crying. It is the smoke.' },
       { good: 'oak', n: 8, after: 'oak', text: 'Oak for hammers. Pine splits.' },
-      { good: 'maple', n: 5, after: 'maple', text: 'Maple. For a good axe, not for the fire.' },
+      { good: 'amberwood', n: 5, after: 'amberwood', text: 'Amberwood. For a good axe, not for the fire.' },
     ],
     thanks: ['Solid.', 'You know good material.', 'Hm! My father would have liked you.'],
   },

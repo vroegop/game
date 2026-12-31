@@ -8,6 +8,7 @@ import {
   SECOND_FURNACE,
   stationInfo,
   XP,
+  type DeedId,
   type GoodId,
   type Goods,
   type JobId,
@@ -53,6 +54,15 @@ export const newWorks = (): WorksState => ({
   mill: newQueue(),
 });
 
+/** How the player got to know a good. */
+const DEED_OF: Partial<Record<GoodId, DeedId>> = {
+  tin: 'tin',
+  iron: 'iron',
+  gold: 'gold',
+  crystal: 'crystal',
+  oak: 'oak',
+  steelbar: 'forge:steel',
+};
 const isOre = (job: JobId): job is OreId => (ORE_IDS as readonly JobId[]).includes(job);
 
 /**
@@ -92,8 +102,12 @@ export class Works {
   jobsAt(id: StationId): JobId[] {
     const { stock, quests } = this.home.player;
     return stationInfo(id).jobs.filter((job) => {
-      if (job === 'ore' || job === 'flour') return true;
-      return quests.did(job) || stock.count(job) || stock.count(JOBS[job].gives);
+      if (job === 'ore' || job === 'flour' || stock.count(JOBS[job].gives)) return true;
+      // Whoever knows everything that goes in also sees what comes out, and what it takes.
+      return entries(JOBS[job].needs).every(
+        ([good]) =>
+          good === 'ore' || good === 'wood' || stock.count(good) || quests.did(DEED_OF[good] ?? 'flint'),
+      );
     });
   }
   /** Whether the player is good enough at smelting for a metal. Everybody can grind. */

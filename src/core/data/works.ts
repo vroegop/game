@@ -35,7 +35,7 @@ export const STATIONS = {
       { places: 9, cost: { stone: 15, bar: 5 } },
       { places: 12, cost: { stone: 25, bronzebar: 8 } },
       { places: 16, cost: { stone: 40, ironbar: 10 } },
-      { places: 20, cost: { stone: 60, goldbar: 8 } },
+      { places: 20, cost: { stone: 60, steelbar: 8 } },
     ],
     larger: 'Larger furnace',
   },
@@ -61,7 +61,7 @@ export const TWIN_PLACES = 6;
  */
 export const SECOND_FURNACE = {
   name: 'Second furnace',
-  cost: { stone: 40, goldbar: 10, crystal: 12 } satisfies Goods,
+  cost: { stone: 40, steelbar: 10, crystal: 12 } satisfies Goods,
   note: 'Works beside the first, with a queue of its own',
 };
 export const MOST_FURNACES = 2;

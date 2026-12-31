@@ -24,7 +24,7 @@ export const STYLES = {
   timber: 'Wooden house',
   oak: 'Oak house',
   willow: 'Willow house',
-  maple: 'Maple house',
+  amberwood: 'Amberwood house',
   stone: 'Stone house',
   blossom: 'Blossom house',
   golden: 'Golden house',
@@ -61,8 +61,9 @@ interface Piece {
 
 /** Where each one stands in the build menu is in `buildMenu.ts`. */
 /** With the first tree or rock of an island comes its house. */
-const BLOSSOM: Needs = { skill: 'woodcutting', level: 20, unless: 'blossom' };
-const GOLD: Needs = { skill: 'mining', level: 15, unless: 'gold' };
+const BLOSSOM: Needs = { skill: 'woodcutting', level: 40, unless: 'blossom' };
+const GOLD: Needs = { skill: 'mining', level: 30, unless: 'gold' };
+const CRYSTAL: Needs = { skill: 'mining', level: 40, unless: 'crystal' };
 
 export const PIECES = {
   house: {
@@ -204,7 +205,7 @@ export const PIECES = {
     kind: 'seed',
     grows: 'oak',
     cost: { oak: 1 },
-    needs: { skill: 'woodcutting', level: 5 },
+    needs: { skill: 'woodcutting', level: 10 },
     note: 'A tree seed and a cutting grow into an oak',
   },
   seedWillow: {
@@ -212,16 +213,16 @@ export const PIECES = {
     kind: 'seed',
     grows: 'willow',
     cost: { willow: 1 },
-    needs: { skill: 'woodcutting', level: 10 },
+    needs: { skill: 'woodcutting', level: 20 },
     note: 'A tree seed and a cutting grow into a willow',
   },
-  seedMaple: {
-    name: 'Maple seedling',
+  seedAmberwood: {
+    name: 'Amberwood seedling',
     kind: 'seed',
     grows: 'autumnRound',
-    cost: { maple: 1 },
-    needs: { skill: 'woodcutting', level: 15 },
-    note: 'A tree seed and a cutting grow into a maple',
+    cost: { amberwood: 1 },
+    needs: { skill: 'woodcutting', level: 30 },
+    note: 'A tree seed and a cutting grow into an amber tree',
   },
   fence: { name: 'Fence', kind: 'edge', cost: { wood: 1 }, note: 'Keeps things tidy' },
   field: {
@@ -370,7 +371,7 @@ export const PIECES = {
     kind: 'thing',
     cost: { goldbar: 4, stone: 6 },
     comfort: 3,
-    needs: { skill: 'smithing', level: 14 },
+    needs: { skill: 'smithing', level: 30 },
     note: 'Nobody knows who it is',
   },
   cluster: {
@@ -378,7 +379,7 @@ export const PIECES = {
     kind: 'thing',
     cost: { crystal: 8 },
     comfort: 3,
-    needs: { skill: 'mining', level: 22 },
+    needs: CRYSTAL,
     note: 'They shine like the north',
   },
   bonsai: {
@@ -386,13 +387,13 @@ export const PIECES = {
     kind: 'thing',
     cost: { blossom: 6, stone: 4 },
     comfort: 3,
-    needs: { skill: 'woodcutting', level: 22 },
+    needs: BLOSSOM,
     note: 'A small tree with great patience',
   },
   treasure: {
     name: 'Treasure',
     kind: 'thing',
-    cost: { maple: 6, goldbar: 3 },
+    cost: { amberwood: 6, goldbar: 3 },
     comfort: 3,
     needs: { skill: 'building', level: 18 },
     note: 'More than a few coins',
@@ -465,7 +466,7 @@ export const PIECES = {
     role: 'wall',
     style: 'oak',
     cost: { oak: 2, nails: 1 },
-    needs: { skill: 'woodcutting', level: 5 },
+    needs: { skill: 'woodcutting', level: 10 },
     note: 'Place it over an old wall to change it',
   },
   doorOak: {
@@ -474,7 +475,7 @@ export const PIECES = {
     role: 'door',
     style: 'oak',
     cost: { oak: 2, nails: 1 },
-    needs: { skill: 'woodcutting', level: 5 },
+    needs: { skill: 'woodcutting', level: 10 },
     note: 'Place it over an old doorway to change it',
   },
   floorOak: {
@@ -483,7 +484,7 @@ export const PIECES = {
     role: 'floor',
     style: 'oak',
     cost: { oak: 1 },
-    needs: { skill: 'woodcutting', level: 5 },
+    needs: { skill: 'woodcutting', level: 10 },
     note: 'Place it over an old floor to change it',
   },
   wallWillow: {
@@ -492,7 +493,7 @@ export const PIECES = {
     role: 'wall',
     style: 'willow',
     cost: { willow: 2, nails: 1 },
-    needs: { skill: 'woodcutting', level: 10 },
+    needs: { skill: 'woodcutting', level: 20 },
     note: 'Place it over an old wall to change it',
   },
   doorWillow: {
@@ -501,7 +502,7 @@ export const PIECES = {
     role: 'door',
     style: 'willow',
     cost: { willow: 2, nails: 1 },
-    needs: { skill: 'woodcutting', level: 10 },
+    needs: { skill: 'woodcutting', level: 20 },
     note: 'Place it over an old doorway to change it',
   },
   floorWillow: {
@@ -510,34 +511,34 @@ export const PIECES = {
     role: 'floor',
     style: 'willow',
     cost: { willow: 1 },
-    needs: { skill: 'woodcutting', level: 10 },
+    needs: { skill: 'woodcutting', level: 20 },
     note: 'Place it over an old floor to change it',
   },
-  wallMaple: {
-    name: 'Maple wall',
+  wallAmberwood: {
+    name: 'Amberwood wall',
     kind: 'edge',
     role: 'wall',
-    style: 'maple',
-    cost: { maple: 2, nails: 1 },
-    needs: { skill: 'woodcutting', level: 15 },
+    style: 'amberwood',
+    cost: { amberwood: 2, nails: 1 },
+    needs: { skill: 'woodcutting', level: 30 },
     note: 'Place it over an old wall to change it',
   },
-  doorMaple: {
-    name: 'Maple doorway',
+  doorAmberwood: {
+    name: 'Amberwood doorway',
     kind: 'edge',
     role: 'door',
-    style: 'maple',
-    cost: { maple: 2, nails: 1 },
-    needs: { skill: 'woodcutting', level: 15 },
+    style: 'amberwood',
+    cost: { amberwood: 2, nails: 1 },
+    needs: { skill: 'woodcutting', level: 30 },
     note: 'Place it over an old doorway to change it',
   },
-  floorMaple: {
-    name: 'Maple floor',
+  floorAmberwood: {
+    name: 'Amberwood floor',
     kind: 'floor',
     role: 'floor',
-    style: 'maple',
-    cost: { maple: 1 },
-    needs: { skill: 'woodcutting', level: 15 },
+    style: 'amberwood',
+    cost: { amberwood: 1 },
+    needs: { skill: 'woodcutting', level: 30 },
     note: 'Place it over an old floor to change it',
   },
   floorStone: {
@@ -627,7 +628,7 @@ export const PIECES = {
     role: 'wall',
     style: 'ice',
     cost: { stone: 2, crystal: 1 },
-    needs: { skill: 'mining', level: 20 },
+    needs: CRYSTAL,
     note: 'Place it over an old wall to change it',
   },
   doorIce: {
@@ -636,7 +637,7 @@ export const PIECES = {
     role: 'door',
     style: 'ice',
     cost: { stone: 2, crystal: 1 },
-    needs: { skill: 'mining', level: 20 },
+    needs: CRYSTAL,
     note: 'Place it over an old doorway to change it',
   },
   floorIce: {
@@ -645,7 +646,7 @@ export const PIECES = {
     role: 'floor',
     style: 'ice',
     cost: { stone: 1, crystal: 1 },
-    needs: { skill: 'mining', level: 20 },
+    needs: CRYSTAL,
     note: 'Place it over an old floor to change it',
   },
 } satisfies Record<string, Piece>;

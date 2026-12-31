@@ -57,7 +57,7 @@ function slabs(g: Group, base: string, colors: readonly string[], columns: numbe
   }
 }
 
-const { oak, willow, maple, stone, blossom, golden, ice } = palette.styles;
+const { oak, willow, amberwood, stone, blossom, golden, ice } = palette.styles;
 const LOOKS: Record<MadeStyle, Record<PieceRole, (g: Group) => void>> = {
   // Dark beams with light plaster between them.
   oak: {
@@ -112,20 +112,20 @@ const LOOKS: Record<MadeStyle, Record<PieceRole, (g: Group) => void>> = {
     floor: (g) => slabs(g, willow.post, willow.weave, 4, 4),
   },
   // Red boards that overlap, with white trim.
-  maple: {
+  amberwood: {
     wall(g) {
       boards(g, -1, 1);
-      lintel(g, maple.trim, 2, WALL_HEIGHT - 0.07, 0.14, 0.3);
-      lintel(g, maple.trim, 2, 0.07, 0.14, 0.34);
-      pillars(g, maple.trim, 0.26, WALL_HEIGHT + 0.08);
+      lintel(g, amberwood.trim, 2, WALL_HEIGHT - 0.07, 0.14, 0.3);
+      lintel(g, amberwood.trim, 2, 0.07, 0.14, 0.34);
+      pillars(g, amberwood.trim, 0.26, WALL_HEIGHT + 0.08);
     },
     door(g) {
       for (const side of [-1, 1]) boards(g, side < 0 ? -1 : HALF_DOOR, side < 0 ? -HALF_DOOR : 1);
-      pillars(g, maple.trim, 0.26, WALL_HEIGHT + 0.08);
-      pillars(g, maple.trim, 0.16, WALL_HEIGHT, HALF_DOOR);
-      lintel(g, maple.trim, 1.9, WALL_HEIGHT - 0.1, 0.24, 0.34);
+      pillars(g, amberwood.trim, 0.26, WALL_HEIGHT + 0.08);
+      pillars(g, amberwood.trim, 0.16, WALL_HEIGHT, HALF_DOOR);
+      lintel(g, amberwood.trim, 1.9, WALL_HEIGHT - 0.1, 0.24, 0.34);
     },
-    floor: (g) => slabs(g, maple.roof[1], [maple.board[0], maple.board[2]], 1, 5),
+    floor: (g) => slabs(g, amberwood.roof[1], [amberwood.board[0], amberwood.board[2]], 1, 5),
   },
   stone: {
     wall(g) {
@@ -256,7 +256,7 @@ function boards(g: Group, from: number, to: number): void {
   const height = WALL_HEIGHT / lines;
   for (let i = 0; i < lines; i++)
     block(g, shapes.box, {
-      color: maple.board[i % 3]!,
+      color: amberwood.board[i % 3]!,
       at: [(from + to) / 2, height * (i + 0.5), 0],
       size: [to - from, height - 0.02, 0.24 - (i % 2) * 0.05],
     });
