@@ -90,6 +90,9 @@ export interface PlantsState {
   planted: { x: number; z: number; kind: TreeKind; size: number; turn: number; left: number }[];
 }
 
+/** Paces around someone that are searched before the rest of the world. */
+const CLOSE = 72;
+
 /** Trees, rocks and saplings in the whole world. Only what changed is saved. */
 export class Plants {
   readonly list: Plant[] = [];
@@ -228,6 +231,9 @@ export class Plants {
   }
 
   nearest(from: Vec2, wanted: (plant: Plant) => boolean): Plant | null {
+    // Most of what someone looks for is close by, and looking through a whole world takes long.
+    const close = this.near.closest(from, wanted, CLOSE);
+    if (close) return close;
     let best: Plant | null = null;
     let shortest = Infinity;
     for (const p of this.list) {

@@ -165,7 +165,13 @@ describe('the materials of the far islands', () => {
     const sum = (list: readonly { x: number; z: number }[]) =>
       list.reduce((all, { x, z }) => (all * 31 + Math.round(x * 100) * 7 + Math.round(z * 100)) % 1e9, 0);
     // A changed number here means that trees and rocks come back or disappear in the saves of players.
-    expect(ISLE_IDS.map((id) => [id, sum(isleLayout(id).trees), sum(isleLayout(id).rocks)])).toEqual([
+    // The islands grew later, and what came with that is at the end of each list.
+    const old = { golden: [154, 48], frost: [308, 53], blossom: [277, 44] } as const;
+    const first = (id: (typeof ISLE_IDS)[number]) => {
+      const { trees, rocks } = isleLayout(id);
+      return [id, sum(trees.slice(0, old[id][0])), sum(rocks.slice(0, old[id][1]))];
+    };
+    expect(ISLE_IDS.map(first)).toEqual([
       ['golden', -171036877, -976118559],
       ['frost', -943096458, -792257809],
       ['blossom', 275560463, 117727535],

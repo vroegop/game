@@ -13,6 +13,8 @@ import {
   REGIONS,
   REPAIRS,
   TRADER,
+  waystoneAt,
+  WAYSTONES,
   type LandmarkId,
 } from '../../core/data';
 import type { Explorer } from '../../core/home/explore';
@@ -38,6 +40,7 @@ import { Picture } from '../../ui/Picture';
 import { useClock } from '../../ui/hooks';
 import { shortTime } from '../../ui/time';
 import { Sheet } from '../../ui/Sheet';
+import { MapPlace, QuickMovesPanel } from './QuickMoves';
 import type { SheetProps } from './SheetLayer';
 
 /** Sharp enough on a phone, and quick to draw. */
@@ -63,6 +66,14 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
   const { found } = explorer;
   const version = useLive((g) => g.home.explorer.version);
   const [close, setClose] = useState(false);
+  /** Where the player may want to go quickly. */
+  const [chosen, setChosen] = useState<string | null>(null);
+  const places = useLive((g) => g.home.quickMoves.list);
+  /** A sign on the map is a button when the player can move there. */
+  const placeAt = (key: string) => {
+    const place = places.find((one) => one.key === key);
+    return place && { chosen: chosen === key, onChoose: () => setChosen(key) };
+  };
   const whole = useMemo(() => ({ version, view: wholeView(explorer) }), [explorer, version]).view;
   const labels = useMemo(() => ({ version, list: regionLabels(explorer) }), [explorer, version]).list;
   // Someone who looks closer sees the ground around the place where they opened the map.
@@ -128,18 +139,14 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
             </span>
           );
         })}
-        {boat.id && !boat.aboard && (
-          <span className="map__sign" style={towards(boat.body.position)}>
-            <Picture id={boat.id} label="Your boat" />
-          </span>
-        )}
         {LANDMARK_IDS.map((id) => {
           const isFound = found.includes(id);
           const next = target?.type === 'place' && target.id === id;
           return (
-            <span
+            <MapPlace
               key={id}
-              className={`map__sign ${isFound ? '' : 'map__sign--unknown'} ${isFound && !repairs.isDone(id) ? 'map__sign--ruin' : ''} ${next ? 'map__sign--goal' : ''}`}
+              move={placeAt(id)}
+              className={`${isFound ? '' : 'map__sign--unknown'} ${isFound && !repairs.isDone(id) ? 'map__sign--ruin' : ''} ${next ? 'map__sign--goal' : ''}`}
               style={towards(LANDMARK_SPOTS[id])}
             >
               {isFound ? <Picture id={landmarkPicture(id)} label={LANDMARKS[id].name} /> : <b>?</b>}
@@ -148,13 +155,23 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
                   <Picture id="hammer" label="To be repaired" />
                 </i>
               )}
-            </span>
+            </MapPlace>
           );
         })}
-        {(beds.length ? beds : [CAMP]).map((place) => (
-          <span key={`${place.x},${place.z}`} className="map__sign" style={towards(place)}>
-            <Picture id={beds.length ? 'house' : 'bed'} label={beds.length ? 'Your house' : 'Your camp'} />
-          </span>
+        {beds.map((bed) => (
+          <MapPlace key={bed.key} move={placeAt(`home:${bed.key}`)} style={towards(bed)}>
+            <Picture id="house" label="Your house" />
+          </MapPlace>
+        ))}
+        {!beds.length && (
+          <MapPlace move={placeAt('home')} style={towards(CAMP)}>
+            <Picture id="bed" label="Your camp" />
+          </MapPlace>
+        )}
+        {explorer.stones.map((id) => (
+          <MapPlace key={id} move={placeAt(id)} className="map__sign--stone" style={at(waystoneAt(id))}>
+            <Picture id="waystone" label={WAYSTONES[id].name} />
+          </MapPlace>
         ))}
         {helpers.map((helper) => (
           <i key={helper.name} className="map__helper" style={at(helper.body.position)} title={helper.name} />
@@ -207,16 +224,23 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
             <Picture id={questInfo(pinned).icon} label="Your quest" />
           </span>
         )}
+        {boat.id && (
+          <MapPlace move={placeAt('boat')} className="map__sign--boat" style={towards(boat.body.position)}>
+            <Picture id={boat.id} label="Your boat" />
+          </MapPlace>
+        )}
         <span
           className="map__hero"
           style={{ ...at(hero.position), rotate: `${headingOnChart(hero.heading)}rad` }}
         >
           <Icon name="here" />
         </span>
+        <Button look="plum" className="map__look" onClick={() => setClose(!close)}>
+          <Icon name={close ? 'further' : 'closer'} />
+          {close ? 'Whole map' : 'Look closer'}
+        </Button>
       </div>
-      <Button look="plum" className="map__look" onClick={() => setClose(!close)}>
-        {close ? 'See the whole map' : 'Look closer'}
-      </Button>
+      <QuickMovesPanel chosen={chosen} onChoose={setChosen} />
       <p className="note map__note">
         {treasure
           ? 'The red cross marks a buried treasure. Go there and dig.'

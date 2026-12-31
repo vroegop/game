@@ -461,6 +461,10 @@ export class Boat {
     return best && { at: best, atDock: false };
   }
 
+  /** Where someone on land stands beside it, or null when it lies too far out. */
+  get beside(): Vec2 | null {
+    return this.built ? (this.landingAt(this.body.position)?.at ?? null) : null;
+  }
   /** Where the supplies lie on deck. */
   get astern(): Vec2 {
     const { position, heading } = this.body;

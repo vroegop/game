@@ -16,7 +16,7 @@ import {
   Vector2,
   Vector4,
 } from 'three';
-import type { Island } from '../../core/home/coast';
+import type { Coast } from '../../core/home/coast';
 import type { River } from '../../core/home/river';
 import { carve, type Corner } from './carve';
 import { palette } from '../palette';
@@ -56,7 +56,7 @@ const SLOPE: readonly (readonly [inland: number, height: number])[] = [
   [0.93, 0],
 ];
 /** Height of the land. */
-export function landHeight(island: Island, x: number, z: number): number {
+export function landHeight(island: Coast, x: number, z: number): number {
   const inland = island.inland(x, z);
   const at = inland > 0 ? inland / island.beach : inland;
   const i = SLOPE.findIndex(([d]) => d >= at);
@@ -65,8 +65,15 @@ export function landHeight(island: Island, x: number, z: number): number {
   return low + ((high - low) * (at - a)) / (b - a);
 }
 
-/** The land is drawn in squares of this size, so only those in view cost anything. */
+/** The land is made in squares of this size, and only around what is in view. */
 const TILE = 48;
+/** The furthest that something in a square lies from its middle. */
+const CORNER = TILE * Math.SQRT1_2;
+/** This many squares beyond the picture are made ahead of time, and further away than this they go. */
+const AHEAD = 1;
+const KEPT = 4;
+/** Milliseconds of a frame that go to squares that nobody sees yet. */
+const SPARE = 1.5;
 const CELL = 2;
 /** Cells on the beach are split into this many, each way. */
 const FINER = 3;
@@ -79,13 +86,15 @@ const UNDER = -4.6;
 /** The colors of the grass at a place. */
 export type Meadow = (x: number, z: number) => LandColors;
 
-function tile(
-  island: Island,
+/** Works in small steps, so that it fits between two frames. */
+function* tile(
+  island: Coast,
   left: number,
   top: number,
   meadow: Meadow,
   river?: River,
-): BufferGeometry | null {
+): Generator<void, BufferGeometry | null> {
+  if (island.atMost(left + TILE / 2, top + TILE / 2) + CORNER < UNDER) return null;
   const positions: number[] = [];
   const colors: number[] = [];
   const index: number[] = [];
@@ -114,7 +123,8 @@ function tile(
     return n;
   };
   const cells = TILE / CELL;
-  for (let i = 0; i < cells; i++)
+  for (let i = 0; i < cells; i++) {
+    yield;
     for (let j = 0; j < cells; j++) {
       const corners = [0, 1, 2, 3].map((k) =>
         island.inland(left + (i + (k & 1)) * CELL, top + (j + (k >> 1)) * CELL),
@@ -128,7 +138,9 @@ function tile(
           index.push(a, c, b, b, c, d);
         }
     }
+  }
   if (!index.length) return null;
+  yield;
   if (river && river.edge(left + TILE / 2, top + TILE / 2) < TILE) {
     const corner = (i: number): Corner => ({
       at: [positions[i * 3]!, positions[i * 3 + 1]!, positions[i * 3 + 2]!],
@@ -145,6 +157,7 @@ function tile(
     }
   }
   if (!index.length) return null;
+  yield;
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
   geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
@@ -153,7 +166,7 @@ function tile(
   return geometry;
 }
 /** Measured on the land itself, so that light runs on from one tile to the next. */
-function slopes(island: Island, positions: readonly number[]): number[] {
+function slopes(island: Coast, positions: readonly number[]): number[] {
   const normals: number[] = [];
   const e = 0.3;
   for (let i = 0; i < positions.length; i += 3) {
@@ -170,20 +183,24 @@ function slopes(island: Island, positions: readonly number[]): number[] {
   return normals;
 }
 
-/** Paces per dot of the picture with the distance to the coast. */
+/** Paces per dot of the picture with the distance to the coast, and of the one that shows how worn the ground is. */
+const COAST_DOT = 1;
 const DOT = 0.5;
+/** Dots in a square that is looked at as a whole first. */
+const BLOCK = 8;
 const DEEPEST = -17;
+const INNERMOST = 9;
 /** Paces of sea around an island that the picture shows. */
 const AROUND = 20;
 /** How far from the end of the river its water can be sea. */
 const MOUTH = 34;
-interface Coast {
+interface CoastPicture {
   picture: DataTexture;
   /** Corner and size of the part of the world that it shows. */
   area: Vector4;
 }
 /** The distance to the closest coast as a picture, so the water and the beach know where they are. */
-function coastPicture(islands: readonly Island[], river?: River): Coast {
+function coastPicture(islands: readonly Coast[], river?: River): CoastPicture {
   const mouth = river?.points.at(-1);
   const left = Math.min(...islands.map(({ box }) => box.left)) - AROUND;
   const top = Math.min(...islands.map(({ box }) => box.top)) - AROUND;
@@ -191,47 +208,79 @@ function coastPicture(islands: readonly Island[], river?: River): Coast {
     ...islands.map(({ box }) => box.right + AROUND - left),
     ...islands.map(({ box }) => box.bottom + AROUND - top),
   );
-  const dots = Math.ceil(size / DOT);
-  const data = new Uint16Array(dots * dots).fill(DataUtils.toHalfFloat(DEEPEST));
+  const blocks = Math.ceil(size / COAST_DOT / BLOCK);
+  const dots = blocks * BLOCK;
+  const values = new Float32Array(dots * dots).fill(DEEPEST);
+  const reach = (BLOCK * COAST_DOT) / 2;
+  // Room for the melted corners of a coast, which are steeper than one pace per pace.
+  const far = reach * Math.SQRT2 * 1.4;
   for (const island of islands) {
     const { box } = island;
-    const from = (at: number) => Math.max(0, Math.floor((at - AROUND) / DOT));
-    const to = (at: number) => Math.min(dots, Math.ceil((at + AROUND) / DOT));
-    for (let j = from(box.top - top); j < to(box.bottom - top); j++)
-      for (let i = from(box.left - left); i < to(box.right - left); i++) {
-        const [x, z] = [left + (i + 0.5) * DOT, top + (j + 0.5) * DOT];
-        let d = island.inland(x, z);
-        if (d <= DEEPEST) continue;
-        // Where the river comes out, the sea runs a little way into it.
-        if (river && mouth && d < 11 && Math.hypot(mouth.x - x, mouth.z - z) < MOUTH)
-          d = Math.min(d, river.edge(x, z) + Math.max(0, d - 6) * 2);
-        const at = j * dots + i;
-        const value = Math.min(9, d);
-        if (islands.length > 1 && DataUtils.fromHalfFloat(data[at]!) > value) continue;
-        data[at] = DataUtils.toHalfFloat(value);
+    const from = (at: number) => Math.max(0, Math.floor((at - AROUND) / COAST_DOT / BLOCK));
+    const to = (at: number) => Math.min(blocks, Math.ceil((at + AROUND) / COAST_DOT / BLOCK));
+    for (let v = from(box.top - top); v < to(box.bottom - top); v++)
+      for (let u = from(box.left - left); u < to(box.right - left); u++) {
+        const [cx, cz] = [left + (2 * u + 1) * reach, top + (2 * v + 1) * reach];
+        const middle = island.inland(cx, cz);
+        // Most of the world lies far from every coast.
+        if (middle < DEEPEST - far) continue;
+        const first = v * BLOCK * dots + u * BLOCK;
+        if (middle > INNERMOST + far) {
+          for (let j = 0; j < BLOCK; j++) values.fill(INNERMOST, first + j * dots, first + j * dots + BLOCK);
+          continue;
+        }
+        for (let j = 0; j < BLOCK; j++)
+          for (let i = 0; i < BLOCK; i++) {
+            const [x, z] = [cx - reach + (i + 0.5) * COAST_DOT, cz - reach + (j + 0.5) * COAST_DOT];
+            let d = island.inland(x, z);
+            // Where the river comes out, the sea runs a little way into it.
+            if (river && mouth && d < 11 && Math.hypot(mouth.x - x, mouth.z - z) < MOUTH)
+              d = Math.min(d, river.edge(x, z) + Math.max(0, d - 6) * 2);
+            const at = first + j * dots + i;
+            if (d > values[at]!) values[at] = Math.min(INNERMOST, d);
+          }
       }
   }
+  const data = Uint16Array.from(values, (value) => DataUtils.toHalfFloat(value));
   const picture = new DataTexture(data, dots, dots, RedFormat, HalfFloatType);
   picture.minFilter = picture.magFilter = LinearFilter;
   picture.needsUpdate = true;
-  return { picture, area: new Vector4(left, top, dots * DOT, dots * DOT) };
+  return { picture, area: new Vector4(left, top, dots * COAST_DOT, dots * COAST_DOT) };
 }
 
-/** How bare and how shaded the ground is, as a picture that can change while playing. */
+/** Dots along each side of the picture of the ground, and how far its middle may be off before it moves. */
+const WORN_DOTS = 512;
+const WORN_HALF = (WORN_DOTS * DOT) / 2;
+const MOVES = 40;
+
+/**
+ * How bare and how shaded the ground is, as a picture that can change while playing. It only shows the ground
+ * around the camera. Whoever paints it calls `follow`, and paints everything again when that says so.
+ */
 export class Wear {
   readonly picture: DataTexture;
   private readonly data: Uint8Array;
   private base: Uint8Array | null = null;
-  private readonly dots: number;
-  private readonly area: Vector4;
+  private readonly dots = WORN_DOTS;
+  /** Corner and size of the part of the world that it shows. */
+  readonly area = new Vector4(-WORN_HALF, -WORN_HALF, WORN_HALF * 2, WORN_HALF * 2);
 
-  constructor(area: Vector4) {
-    this.area = area;
-    this.dots = Math.ceil(area.z / DOT);
+  constructor() {
     this.data = new Uint8Array(this.dots ** 2 * 2);
     this.picture = new DataTexture(this.data, this.dots, this.dots, RGFormat);
     this.picture.minFilter = this.picture.magFilter = LinearFilter;
     this.picture.needsUpdate = true;
+  }
+  /** Moves along with the camera. Returns whether it did, and is empty now. */
+  follow(x: number, z: number): boolean {
+    const { area } = this;
+    if (this.base && Math.abs(area.x + WORN_HALF - x) < MOVES && Math.abs(area.y + WORN_HALF - z) < MOVES)
+      return false;
+    // In whole dots, so that nothing shifts.
+    area.x = Math.round((x - WORN_HALF) / DOT) * DOT;
+    area.y = Math.round((z - WORN_HALF) / DOT) * DOT;
+    this.data.fill(0);
+    return true;
   }
   /** What was painted so far stays with every reset. */
   keep(): void {
@@ -297,6 +346,7 @@ function soil(
       uStorm: shaderStorm,
       uSand: { value: new Color(sand) },
       uWear: { value: wear.picture },
+      uWorn: { value: wear.area },
       uEarth: { value: new Color(palette.bareEarth) },
     });
     shader.vertexShader =
@@ -306,7 +356,7 @@ function soil(
         '#include <begin_vertex>\n vLand = position.xz;',
       );
     shader.fragmentShader =
-      `uniform float uTime, uStorm; uniform vec3 uSand, uEarth; uniform sampler2D uWear; varying vec2 vLand; ${NOISE} ${INLAND}\n` +
+      `uniform float uTime, uStorm; uniform vec3 uSand, uEarth; uniform sampler2D uWear; uniform vec4 uWorn; varying vec2 vLand; ${NOISE} ${INLAND}\n` +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
         `#include <color_fragment>
@@ -320,7 +370,8 @@ function soil(
         vec2 off = fract(vLand * 1.7) - .5 - (vec2(hash(leaf + 7.), hash(leaf + 13.)) - .5) * .7;
         float dab = 1. - smoothstep(.07, .13, length(off * vec2(1., 1. + seed)));
         diffuseColor.rgb *= 1. + dab * (step(.55, seed) * .16 - step(seed, .2) * .1);
-        vec2 wear = texture2D(uWear, (vLand + (grain - .5) * .5 - uArea.xy) / uArea.zw).rg;
+        vec2 worn = (vLand + (grain - .5) * .5 - uWorn.xy) / uWorn.zw;
+        vec2 wear = texture2D(uWear, worn).rg * step(max(abs(worn.x - .5), abs(worn.y - .5)), .5);
         diffuseColor.rgb *= mix(vec3(1.), vec3(.6, .68, .7), wear.g);
         float bare = smoothstep(.3, .62, wear.r + (grain - .5) * .4);
         diffuseColor.rgb = mix(diffuseColor.rgb, uEarth * (.82 + .3 * grain) * (1. - .22 * wear.g), bare * .9);
@@ -400,43 +451,111 @@ export class Land {
   /** What all water shares: the light on it, and the horizon. */
   readonly uniforms: ShaderMaterial['uniforms'];
   readonly wear: Wear;
-  private readonly parts: Mesh[] = [];
-  private readonly coast: Coast;
+  private readonly coast: CoastPicture;
+  private readonly islands: readonly Coast[];
+  private readonly materials: readonly MeshLambertMaterial[];
+  private readonly meadow: Meadow;
+  private readonly river: River | undefined;
+  private readonly sea: Mesh<CircleGeometry, ShaderMaterial>;
+  /** The squares that are there, by their place. */
+  private readonly tiles = new Map<number, Mesh[]>();
+  /** The square that is being made, for when the camera gets there. */
+  private next: { key: number; made: Generator<void, Mesh[]> } | null = null;
 
-  constructor(islands: readonly Island[], meadow: Meadow, sea: SeaColors, river?: River) {
+  constructor(islands: readonly Coast[], meadow: Meadow, sea: SeaColors, river?: River) {
+    this.islands = islands;
+    this.meadow = meadow;
+    this.river = river;
     this.coast = coastPicture(islands, river);
-    this.wear = new Wear(this.coast.area);
+    this.wear = new Wear();
     const coast = { uCoast: { value: this.coast.picture }, uArea: { value: this.coast.area } };
     this.uniforms = {
       light: { value: this.light },
       fogColor: { value: this.fogColor },
       fogRange: { value: this.fogRange },
     };
-    for (const island of islands) {
-      const material = soil(coast, this.wear, meadow(island.x, island.z).sand, island.beach);
-      const { left, right, top, bottom } = island.box;
-      const start = (at: number) => Math.floor((at - AROUND) / TILE) * TILE;
-      for (let x = start(left); x < right + AROUND; x += TILE)
-        for (let z = start(top); z < bottom + AROUND; z += TILE) {
-          const geometry = tile(island, x, z, meadow, river);
-          if (!geometry) continue;
-          const mesh = new Mesh(geometry, material);
-          mesh.receiveShadow = true;
-          this.parts.push(mesh);
-        }
+    this.materials = islands.map((island) =>
+      soil(coast, this.wear, meadow(island.x, island.z).sand, island.beach),
+    );
+    this.sea = new Mesh(new CircleGeometry(900, 48), water(sea, { ...this.uniforms, ...coast }));
+    this.sea.rotation.x = -Math.PI / 2;
+    this.sea.position.y = -0.55;
+    this.object.add(this.sea);
+  }
+
+  /** Makes sure that there is land in this part of the world, and lets go of what is far from it. */
+  show({ left, right, top, bottom }: Record<'left' | 'right' | 'top' | 'bottom', number>): void {
+    this.sea.position.x = (left + right) / 2;
+    this.sea.position.z = (top + bottom) / 2;
+    const [west, east, north, south] = [left, right, top, bottom].map((v) => Math.floor(v / TILE)) as [
+      number,
+      number,
+      number,
+      number,
+    ];
+    for (let i = west; i <= east; i++)
+      for (let j = north; j <= south; j++) {
+        const key = tileKey(i, j);
+        if (this.tiles.has(key)) continue;
+        const made = this.next?.key === key ? this.next.made : this.make(i, j);
+        if (this.next?.key === key) this.next = null;
+        let step = made.next();
+        while (!step.done) step = made.next();
+        this.put(key, step.value);
+      }
+    this.prepare(west - AHEAD, east + AHEAD, north - AHEAD, south + AHEAD);
+    for (const [key, meshes] of this.tiles) {
+      const [i, j] = [Math.floor(key / 1024) - 512, (key % 1024) - 512];
+      if (i > west - KEPT && i < east + KEPT && j > north - KEPT && j < south + KEPT) continue;
+      this.tiles.delete(key);
+      this.drop(meshes);
     }
-    const seaMesh = new Mesh(new CircleGeometry(900, 48), water(sea, { ...this.uniforms, ...coast }));
-    seaMesh.rotation.x = -Math.PI / 2;
-    seaMesh.position.y = -0.55;
-    this.parts.push(seaMesh);
-    this.object.add(...this.parts);
+  }
+  /** Works a little on a square just outside the picture. */
+  private prepare(west: number, east: number, north: number, south: number): void {
+    for (let i = west; i <= east && !this.next; i++)
+      for (let j = north; j <= south && !this.next; j++) {
+        const key = tileKey(i, j);
+        if (!this.tiles.has(key)) this.next = { key, made: this.make(i, j) };
+      }
+    const { next } = this;
+    if (!next) return;
+    const end = performance.now() + SPARE;
+    do {
+      const step = next.made.next();
+      if (!step.done) continue;
+      this.next = null;
+      return this.put(next.key, step.value);
+    } while (performance.now() < end);
+  }
+  private *make(i: number, j: number): Generator<void, Mesh[]> {
+    const meshes: Mesh[] = [];
+    for (const [n, island] of this.islands.entries()) {
+      const geometry = yield* tile(island, i * TILE, j * TILE, this.meadow, this.river);
+      if (!geometry) continue;
+      const mesh = new Mesh(geometry, this.materials[n]);
+      mesh.receiveShadow = true;
+      meshes.push(mesh);
+    }
+    return meshes;
+  }
+  private put(key: number, meshes: Mesh[]): void {
+    this.tiles.set(key, meshes);
+    if (meshes.length) this.object.add(...meshes);
+  }
+  private drop(meshes: readonly Mesh[]): void {
+    for (const mesh of meshes) {
+      this.object.remove(mesh);
+      mesh.geometry.dispose();
+    }
   }
   dispose(): void {
     this.coast.picture.dispose();
     this.wear.picture.dispose();
-    for (const { geometry, material } of this.parts) {
-      geometry.dispose();
-      (material as ShaderMaterial).dispose();
-    }
+    for (const meshes of this.tiles.values()) this.drop(meshes);
+    for (const material of this.materials) material.dispose();
+    this.sea.geometry.dispose();
+    this.sea.material.dispose();
   }
 }
+const tileKey = (i: number, j: number) => (i + 512) * 1024 + j + 512;

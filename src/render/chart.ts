@@ -1,19 +1,9 @@
-import {
-  CELL,
-  pieceInfo,
-  roleOf,
-  REGION_IDS,
-  regionInfo,
-  ROCK_KINDS,
-  WORLD,
-  type RegionId,
-  type TreeKind,
-} from '../core/data';
+import { CELL, pieceInfo, roleOf, ROCK_KINDS, WORLD, type RegionId, type TreeKind } from '../core/data';
 import { CHART_CELLS, type Explorer } from '../core/home/explore';
 import type { HomeSim } from '../core/home/home';
-import { HOME_ISLAND, HOME_RIVER, settledInland } from '../core/home/island';
-import { isleAt, regionAt } from '../core/home/layout';
-import type { Island } from '../core/home/coast';
+import { HOME_ISLAND, HOME_RIVER, SETTLED, settledInland } from '../core/home/island';
+import { regionAt } from '../core/home/layout';
+import type { Coast, Island } from '../core/home/coast';
 import { DOCK, LANDS, onDock } from '../core/home/sea';
 import type { Plant } from '../core/home/plants';
 import { clamp, type Vec2 } from '../core/math';
@@ -89,7 +79,7 @@ export const headingOnChart = (heading: number) => Math.PI * 1.25 - heading;
 
 const INK = palette.chart.ink;
 /** Paces per dot of the picture with the regions. */
-const REGION_DOT = 3;
+const REGION_DOT = 5;
 const HALF = CELL / 2;
 
 /** Draws the world as it is now: what was felled is gone, and what was planted and built is there. */
@@ -104,7 +94,7 @@ export function drawChart(canvas: HTMLCanvasElement, home: HomeSim, view: ChartV
   const bold = Math.max(1, view.half / 150);
   drawIslands(ctx, bold);
   drawRiver(ctx, bold);
-  drawPlants(ctx, home, bold);
+  drawPlants(ctx, home, bold, view);
   drawBuildings(ctx, home);
 }
 /** From here on everything is drawn in paces. */
@@ -129,48 +119,60 @@ function drawIslands(ctx: CanvasRenderingContext2D, bold: number): void {
     ctx.globalAlpha = alpha;
     ctx.strokeStyle = chart.shallow;
     ctx.lineWidth = width * 2;
-    for (const land of LANDS) ctx.stroke(outline(land, 0));
+    for (const land of LANDS) ctx.stroke(outline(land.outlines, 0));
   }
   ctx.globalAlpha = 1;
   for (const land of LANDS) {
-    const coast = outline(land, 0);
+    const coast = outline(land.outlines, 0);
+    // The land covers the half of the line that lies on it, also where two outlines run into each other.
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2 * bold;
+    ctx.stroke(coast);
     ctx.fillStyle = chart.sand;
     ctx.fill(coast);
     ctx.save();
-    ctx.clip(outline(land, land.beach));
-    if (land === HOME_ISLAND) {
+    ctx.clip(outline(land.outlines, land.beach));
+    if (SETTLED.includes(land)) {
       const { left, right, top, bottom } = land.box;
-      ctx.drawImage(regions(), left, top, right - left, bottom - top);
+      ctx.drawImage(regions(land), left, top, right - left, bottom - top);
     } else {
-      const isle = isleAt(land.x, land.z);
-      const region = isle && REGION_IDS.find((id) => regionInfo(id).isle === isle);
-      ctx.fillStyle = region ? chart.regions[region] : chart.land;
+      ctx.fillStyle = chart.land;
       ctx.fill(coast);
     }
     ctx.restore();
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 1.1 * bold;
-    ctx.stroke(coast);
+    if (!land.lakes.length) continue;
+    const water = outline(land.lakes, 0);
+    ctx.fillStyle = chart.sand;
+    ctx.fill(outline(land.lakes, -land.beach));
+    ctx.fillStyle = chart.sea;
+    ctx.fill(water);
+    ctx.lineWidth = bold;
+    ctx.stroke(water);
   }
 }
 
 /** The coast, or a line some paces inland. */
-function outline(land: Island, inland: number): Path2D {
+function outline(lines: readonly Island[], inland: number): Path2D {
   const path = new Path2D();
-  for (let i = 0; i < 360; i++) {
-    const angle = (i / 180) * Math.PI;
-    const d = land.coast(angle) - inland;
-    path.lineTo(land.x + Math.cos(angle) * d, land.z + Math.sin(angle) * d);
+  for (const line of lines) {
+    for (let i = 0; i < 360; i++) {
+      const angle = (i / 180) * Math.PI;
+      const d = line.coast(angle) - inland;
+      const [x, z] = [line.x + Math.cos(angle) * d, line.z + Math.sin(angle) * d];
+      if (i) path.lineTo(x, z);
+      else path.moveTo(x, z);
+    }
+    path.closePath();
   }
-  path.closePath();
   return path;
 }
 
 /** The grass of every region on a small picture. Stretching it makes the borders soft. */
-let regionPicture: HTMLCanvasElement | null = null;
-function regions(): HTMLCanvasElement {
-  if (regionPicture) return regionPicture;
-  const { left, right, top, bottom } = HOME_ISLAND.box;
+const regionPictures = new Map<Coast, HTMLCanvasElement>();
+function regions(land: Coast): HTMLCanvasElement {
+  const known = regionPictures.get(land);
+  if (known) return known;
+  const { left, right, top, bottom } = land.box;
   const [across, down] = [(right - left) / REGION_DOT, (bottom - top) / REGION_DOT].map(Math.ceil) as [
     number,
     number,
@@ -186,7 +188,8 @@ function regions(): HTMLCanvasElement {
       ctx.fillStyle = palette.chart.regions[region];
       ctx.fillRect(i, j, 1, 1);
     }
-  return (regionPicture = picture);
+  regionPictures.set(land, picture);
+  return picture;
 }
 
 function drawRiver(ctx: CanvasRenderingContext2D, bold: number): void {
@@ -220,14 +223,20 @@ function drawRiver(ctx: CanvasRenderingContext2D, bold: number): void {
     }
 }
 
-function drawPlants(ctx: CanvasRenderingContext2D, home: HomeSim, bold: number): void {
+function drawPlants(ctx: CanvasRenderingContext2D, home: HomeSim, bold: number, view: ChartView): void {
   const { chart } = palette;
+  const reach = view.half * Math.SQRT2 + 10;
+  const shows = ({ x, z }: Vec2) => Math.abs(x - view.x) < reach && Math.abs(z - view.z) < reach;
   for (const thing of home.plants.scenery) {
-    if (!thing.id.startsWith('hill')) continue;
+    if (!thing.id.startsWith('hill') || !shows(thing)) continue;
     const reach = thing.id === 'hillSmall' ? 5 : 8;
     hill(ctx, thing.x, thing.z, reach * thing.size, bold);
   }
-  const { trees, saplings, list } = home.plants;
+  const { trees, saplings, list } = {
+    trees: home.plants.trees.filter(shows),
+    saplings: home.plants.saplings.filter(shows),
+    list: home.plants.list.filter(shows),
+  };
   const dots = (color: string, plants: readonly Plant[], dx: number, dz: number, share: number) => {
     ctx.fillStyle = color;
     ctx.beginPath();

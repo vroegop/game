@@ -8,12 +8,11 @@ import {
   type CropId,
   type OuterId,
   isIslet,
-  isleInfo,
-  isletInfo,
 } from '../data';
 import { distance, type Vec2 } from '../math';
 import type { HomeSim } from './home';
-import { outerAt } from './sea';
+import { ISLE_LANDS } from './island';
+import { ISLET_LANDS, outerAt } from './sea';
 
 export interface WildPlant extends Vec2 {
   crop: CropId;
@@ -103,15 +102,10 @@ export class Wild {
     const { crops, plants } = WILD[id];
     const { rng } = this.home;
     const standing = this.plants.filter((plant) => outerAt(plant) === id).length;
-    const {
-      at: [x, z],
-      radius,
-    } = isIslet(id) ? isletInfo(id) : isleInfo(id);
+    const { left, right, top, bottom } = (isIslet(id) ? ISLET_LANDS[id] : ISLE_LANDS[id]).box;
     for (let i = 0; i < Math.min(most, plants - standing); i++) {
       for (let tries = 0; tries < 30; tries++) {
-        const angle = rng.range(0, Math.PI * 2);
-        const away = Math.sqrt(rng.next()) * radius * 0.85;
-        const at = { x: x + Math.cos(angle) * away, z: z + Math.sin(angle) * away };
+        const at = { x: rng.range(left, right), z: rng.range(top, bottom) };
         if (outerAt(at) !== id || !this.isFree(at)) continue;
         this.add(rng.pick(crops), at);
         break;

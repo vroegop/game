@@ -6,7 +6,12 @@ import {
   ISLE_IDS,
   ISLES,
   regionInfo,
+  REGION_IDS,
   VEIN,
+  VILLAGE_GROUND,
+  WAYSTONE,
+  WAYSTONE_IDS,
+  waystoneAt,
   type Growth,
   type IsleId,
   type LandmarkId,
@@ -16,10 +21,11 @@ import {
   type TreeKind,
   WOODS,
 } from '../data';
-import type { Vec2 } from '../math';
+import { distance, type Vec2 } from '../math';
 import { Rng } from '../rng';
 import { Near, type Round } from '../rules/near';
-import { CAMP, HEARTLAND, HOME_ISLAND, HOME_RIVER, ISLE_LANDS } from './island';
+import type { Coast } from './coast';
+import { CAMP, HEARTLAND, HOME_ISLAND, HOME_RIVER, ISLE_LANDS, OLD_HOMESTEAD, OLD_ISLES } from './island';
 
 const TURN = Math.PI * 2;
 
@@ -122,10 +128,22 @@ export const FIRES: readonly Vec2[] = [
 
 type Parts = readonly (readonly [RegionId, readonly RegionPart[]])[];
 const HEART_PARTS: Parts = HOME_REGIONS.map((id) => [id, regionInfo(id).heart?.parts ?? []]);
-const HOME_PARTS: Parts = HOME_REGIONS.map((id) => {
+/** Before the world grew. */
+const OLD_HOME_PARTS: Parts = HOME_REGIONS.map((id) => {
   const { heart, wide } = regionInfo(id);
   return [id, [...(heart?.parts ?? []), ...(wide?.parts ?? [])]];
 });
+const partsOf = (ids: readonly RegionId[]): Parts =>
+  ids.map((id) => {
+    const { heart, wide, far } = regionInfo(id);
+    return [id, [...(heart?.parts ?? []), ...(wide?.parts ?? []), ...(far?.parts ?? [])]];
+  });
+const HOME_PARTS = partsOf(HOME_REGIONS);
+export const regionsOfIsle = (isle: IsleId) => REGION_IDS.filter((id) => regionInfo(id).isle === isle);
+const ISLE_PARTS = Object.fromEntries(ISLE_IDS.map((id) => [id, partsOf(regionsOfIsle(id))])) as Record<
+  IsleId,
+  Parts
+>;
 /** The part that pulls hardest. The borders wind a little. */
 function strongest(regions: Parts, x: number, z: number): RegionId {
   const u = x + 5 * Math.sin(z * 0.11) + 2 * Math.sin(z * 0.31);
@@ -143,14 +161,18 @@ function strongest(regions: Parts, x: number, z: number): RegionId {
 }
 /** The far island at a place, with the water around it. */
 export const isleAt = (x: number, z: number): IsleId | null =>
-  ISLE_IDS.find((id) => ISLE_LANDS[id].inland(x, z) > -12) ?? null;
+  ISLE_IDS.find((id) => ISLE_LANDS[id].atMost(x, z) > -12 && ISLE_LANDS[id].inland(x, z) > -12) ?? null;
 /** Which region a place belongs to. */
-export const regionAt = (x: number, z: number): RegionId => isleAt(x, z) ?? strongest(HOME_PARTS, x, z);
+export const regionAt = (x: number, z: number): RegionId => {
+  const isle = isleAt(x, z);
+  return strongest(isle ? ISLE_PARTS[isle] : HOME_PARTS, x, z);
+};
+const oldRegionAt = (x: number, z: number) => strongest(OLD_HOME_PARTS, x, z);
 
 export interface Layout {
-  trees: TreeSpot[];
-  rocks: RockSpot[];
-  scenery: Scenery[];
+  readonly trees: readonly TreeSpot[];
+  readonly rocks: readonly RockSpot[];
+  readonly scenery: readonly Scenery[];
 }
 interface Garden {
   rng: Rng;
@@ -296,31 +318,118 @@ class Gardener implements Layout {
  * Some trees are oaks and willows. Only their kind changes, never their place or number, so saves stay right.
  * The vale around the start has plain wood only.
  */
-function betterWood({ trees, groves }: Pick<Gardener, 'trees' | 'groves'>): TreeSpot[] {
+function betterWood(
+  { trees, groves }: Pick<Layout, 'trees'> & Pick<Gardener, 'groves'>,
+  where: (x: number, z: number) => RegionId,
+  land: Coast,
+): TreeSpot[] {
   const wild = WOODS.groves.length;
   return trees.map((tree, i) => {
     const { x, z } = tree;
-    const region = regionAt(x, z);
+    const region = where(x, z);
     if (region === 'vale' || tree.kind === 'starPine') return tree;
-    const water = Math.min(HOME_RIVER.edge(x, z), HOME_ISLAND.inland(x, z));
+    const water = Math.min(HOME_RIVER.edge(x, z, WOODS.byWater), land.inland(x, z));
     const inGrove = region === 'meadows' && groves[i]! >= 0 ? WOODS.groves[groves[i]! % wild] : null;
     const kind = water < WOODS.byWater ? 'willow' : inGrove;
     return kind ? { ...tree, kind } : tree;
   });
 }
 
+/** The land is the same every time, so it is laid out once. Nobody may change what they get. */
+const known = new Map<IsleId | 'home', Layout>();
+function once(id: IsleId | 'home', lay: () => Layout): Layout {
+  let layout = known.get(id);
+  if (!layout) known.set(id, (layout = lay()));
+  return layout;
+}
 /** Everything on Homestead Isle. It is the same every time, so a save only lists what changed. */
-export function homeLayout(): Layout {
+export const homeLayout = () => once('home', layHome);
+/** Everything on a far island. */
+export const isleLayout = (id: IsleId) => once(id, () => layIsle(id));
+
+export function layHome(): Layout {
+  const old = oldHomestead();
+  const far = newLand(old, {
+    seed: 31,
+    regions: HOME_REGIONS,
+    land: HOME_ISLAND,
+    before: OLD_HOMESTEAD,
+  });
+  return {
+    trees: [...old.trees, ...betterWood(far, regionAt, HOME_ISLAND)],
+    rocks: [...old.rocks, ...far.rocks],
+    scenery: [...old.scenery, ...far.scenery],
+  };
+}
+export function layIsle(id: IsleId): Layout {
+  const old = oldIsle(id);
+  const far = newLand(old, {
+    seed: 1300 + ISLE_IDS.indexOf(id) * 71,
+    regions: regionsOfIsle(id),
+    land: ISLE_LANDS[id],
+    before: OLD_ISLES[id],
+  });
+  const rocks = far.rocks.map((rock) => {
+    const { turns } = regionInfo(regionAt(rock.x, rock.z));
+    return { ...rock, kind: turns?.[rock.kind] ?? rock.kind };
+  });
+  return {
+    trees: [...old.trees, ...far.trees],
+    rocks: [...old.rocks, ...rocks],
+    scenery: [...old.scenery, ...far.scenery],
+  };
+}
+
+interface Expansion {
+  seed: number;
+  regions: readonly RegionId[];
+  land: Coast;
+  /** The land from before, which stays as it is. */
+  before: Coast;
+}
+/**
+ * What the world grew by. The old beaches get trees too. The player could not build there, so nothing of theirs
+ * is in the way.
+ */
+function newLand(old: Layout, { seed, regions, land, before }: Expansion): Gardener {
+  const isLand = (x: number, z: number, r: number) =>
+    (before.atMost(x, z) < OLD_BEACH - r || before.inland(x, z) < OLD_BEACH - r) &&
+    distance({ x, z }, VILLAGE_GROUND) > VILLAGE_GROUND.radius + r &&
+    land.inland(x, z) >= land.beach + 0.3;
+  const far = new Gardener({
+    rng: new Rng(seed),
+    isLand,
+    regionAt,
+    taken: [
+      ...FIRES.map((fire) => ({ ...fire, r: 3.4 })),
+      ...WAYSTONE_IDS.map((id) => ({ ...waystoneAt(id), r: WAYSTONE.clear })),
+      ...old.scenery.flatMap(footprint),
+      ...old.trees.map(({ x, z }) => ({ x, z, r: 0.8 })),
+      ...old.rocks.map(({ x, z, size }) => ({ x, z, r: 1.3 * size })),
+    ],
+  });
+  for (const step of ['hills', 'grow'] as const)
+    for (const id of regions) {
+      const growth = regionInfo(id).far;
+      if (growth) far[step](id, growth);
+    }
+  return far;
+}
+/** Paces of the old beaches where new things may stand. Buildings start further inland. */
+const OLD_BEACH = 3;
+
+/** Homestead Isle as it was before the world grew. */
+function oldHomestead(): Layout {
   const heart = heartLayout();
   const standing = landmarks(LANDMARK_SPOTS);
   const wide = new Gardener({
     rng: new Rng(23),
     // Open ground in the heartland stays open: the player may have cleared it.
     isLand: (x, z, r) =>
-      HOME_ISLAND.inland(x, z) >= HOME_ISLAND.beach + 0.3 &&
+      OLD_HOMESTEAD.inland(x, z) >= OLD_HOMESTEAD.beach + 0.3 &&
       HOME_RIVER.edge(x, z, r + 1) >= r &&
       HEARTLAND.inland(x, z) < HEARTLAND.beach + 0.3,
-    regionAt,
+    regionAt: oldRegionAt,
     taken: [
       ...FIRES.map((fire) => ({ ...fire, r: 2.4 })),
       ...[...standing, ...heart.scenery].flatMap(footprint),
@@ -336,15 +445,18 @@ export function homeLayout(): Layout {
   // After everything else, so that nothing gets another number.
   wide.craters('highlands', regionInfo('highlands').wide!.parts);
   return {
-    trees: [...betterWood(heart), ...betterWood(wide)],
+    trees: [
+      ...betterWood(heart, oldRegionAt, OLD_HOMESTEAD),
+      ...betterWood(wide, oldRegionAt, OLD_HOMESTEAD),
+    ],
     rocks: [...heart.rocks, ...wide.rocks],
     scenery: [...standing, ...heart.scenery, ...wide.scenery],
   };
 }
 
-/** Everything on a far island. */
-export function isleLayout(id: IsleId): Layout {
-  const land = ISLE_LANDS[id];
+/** A far island as it was before the world grew. */
+function oldIsle(id: IsleId): Layout {
+  const land = OLD_ISLES[id];
   const isle = new Gardener({
     rng: new Rng(900 + ISLE_IDS.indexOf(id) * 71),
     isLand: (x, z) => land.inland(x, z) >= land.beach + 0.3,
@@ -431,7 +543,10 @@ function heartLayout(): Layout & Pick<Gardener, 'groves'> {
     (id) => [id, regionInfo(id).heart!] as const,
   );
   for (const [id, growth] of growths) heart.hills(id, growth);
-  for (const id of HOME_REGIONS) heart.grow(id, regionInfo(id).heart!);
+  for (const id of HOME_REGIONS) {
+    const growth = regionInfo(id).heart;
+    if (growth) heart.grow(id, growth);
+  }
   // The landmarks themselves may stand elsewhere now.
   const { trees, groves, rocks, scenery } = heart;
   return { trees, groves, rocks: turned(rocks, HEART_TURNS), scenery: scenery.slice(LANDMARK_LIST.length) };

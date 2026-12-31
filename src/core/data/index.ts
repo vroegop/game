@@ -11,6 +11,7 @@ export * from './folk';
 export * from './food';
 export * from './gathering';
 export * from './quests';
+export * from './quickMoves';
 export * from './regions';
 export * from './repairs';
 export * from './builds';

@@ -2,7 +2,7 @@ import { GREAT_FIRE, total, XP, type FireStep, type GoodId, type Goods } from '.
 import { distance, type Vec2 } from '../math';
 import type { Round } from '../rules/near';
 import type { HomeSim, Offer } from './home';
-import { HOME_ISLAND } from './island';
+import { OLD_HOMESTEAD } from './island';
 
 export interface GreatFireState extends Vec2 {
   /** Steps that are done. */
@@ -203,7 +203,7 @@ export class GreatFire implements Vec2 {
     this.cooldown = ADMIRE;
     const { step, isLit } = this;
     if (isLit) {
-      home.explorer.revealWhere((x, z) => HOME_ISLAND.inland(x, z) > -OFFSHORE);
+      home.explorer.revealWhere((x, z) => OLD_HOMESTEAD.inland(x, z) > -OFFSHORE);
       home.player.energy.stretch(home.night.fullDay);
     }
     home.after(delay, () => {

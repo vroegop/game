@@ -8,7 +8,7 @@ import { DOOR_HALF, WALL_GAP, type Placed } from './grid';
  */
 const STEP = 0.5;
 const at = (v: number) => Math.round(v / STEP);
-const keyOf = (i: number, j: number) => (i + 2048) * 4096 + j + 2048;
+const keyOf = (i: number, j: number) => (i + 4096) * 8192 + j + 4096;
 /** The raster is worked out in squares of this many points. */
 const PATCH = 16;
 const DIAGONAL = Math.SQRT2;

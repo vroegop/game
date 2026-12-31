@@ -14,6 +14,7 @@ import type {
   IsletId,
   JobId,
   LandmarkId,
+  WaystoneId,
   LooseId,
   MealId,
   Needs,
@@ -221,6 +222,9 @@ export interface GameEvents {
   regionEntered: { region: RegionId; isNew: boolean };
   /** `found` is how many the player knows now. */
   landmarkFound: { id: LandmarkId; found: number };
+  /** An old stone lights up, and the player can move there from now on. */
+  waystoneFound: { id: WaystoneId; found: number };
+  movedQuickly: { from: Vec2; to: Vec2; price: number };
   repairFed: { id: LandmarkId; good: GoodId };
   repairBlow: { id: LandmarkId; at: Vec2; move: RepairMove };
   /** `step` steps are done now. */

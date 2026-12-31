@@ -1,13 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { HOME_REGIONS, LANDMARK_IDS, ROCKS, VEIN } from '../data';
+import {
+  HOME_REGIONS,
+  LANDMARK_IDS,
+  ROCKS,
+  VEIN,
+  VILLAGE_GROUND,
+  WAYSTONE,
+  WAYSTONE_IDS,
+  waystoneAt,
+} from '../data';
 import { Emitter } from '../events';
 import { Game, newGame, type GameState } from '../game';
 import type { GameEvents } from '../gameEvents';
 import { distance, type Vec2 } from '../math';
 import { Rng } from '../rng';
 import { findPath } from '../rules/path';
-import { HOME_ISLAND, HOME_RIVER, START } from './island';
-import { footprint, homeLayout, LANDMARK_SPOTS, regionAt } from './layout';
+import { HOME_ISLAND, HOME_RIVER, settledInland, START } from './island';
+import { footprint, homeLayout, layHome, LANDMARK_SPOTS, regionAt } from './layout';
 
 const layout = homeLayout();
 function start(state: GameState = newGame()) {
@@ -26,7 +35,7 @@ function start(state: GameState = newGame()) {
 
 describe('Homestead Isle', () => {
   it('is the same every time', () => {
-    expect(homeLayout()).toEqual(layout);
+    expect(layHome()).toEqual(layout);
   });
 
   it('has trees and rocks on dry land, and nothing inside a hill', () => {
@@ -45,6 +54,9 @@ describe('Homestead Isle', () => {
       list.reduce((all, { x, z }) => (all * 31 + Math.round(x * 100) * 7 + Math.round(z * 100)) % 1e9, 0);
     expect([sum(layout.trees.slice(0, 1033)), sum(layout.rocks.slice(0, 168))]).toEqual([
       84697977, -815979451,
+    ]);
+    expect([sum(layout.trees.slice(0, 2500)), sum(layout.rocks.slice(0, 377))]).toEqual([
+      768369256, -203199122,
     ]);
   });
 
@@ -103,6 +115,39 @@ describe('exploring', () => {
     expect(found).toEqual(LANDMARK_IDS);
     expect(home.explorer.missing).toEqual([]);
     expect(game.player.quests.quest('landmarks').count).toBe(5);
+  });
+
+  it('wakes an old stone once, which shows the land around it', () => {
+    const { game, home, events, go } = start();
+    const at = waystoneAt('fjord');
+    const beyond = { x: at.x + 60, z: at.z };
+    const found: string[] = [];
+    events.on('waystoneFound', ({ id }) => found.push(id));
+    expect(home.explorer.knows(beyond)).toBe(false);
+    for (const to of [at, START, at]) go({ x: to.x + 2, z: to.z + 2 });
+    expect(found).toEqual(['fjord']);
+    expect(home.explorer.knows(beyond)).toBe(true);
+    expect(home.explorer.asleep).not.toContain('fjord');
+    expect(game.player.stock.gems).toBe(WAYSTONE.gems);
+    expect(game.save().home.map.stones).toEqual(['fjord']);
+  });
+  it('keeps the ground of the village open and dry', () => {
+    const { x, z, radius } = VILLAGE_GROUND;
+    for (const thing of [...layout.trees, ...layout.rocks, ...layout.scenery.flatMap(footprint)])
+      expect(distance(thing, VILLAGE_GROUND)).toBeGreaterThan(radius);
+    for (let a = 0; a < Math.PI * 2; a += 0.1) {
+      const at = [x + Math.cos(a) * 40, z + Math.sin(a) * 40] as const;
+      expect(settledInland(...at)).toBeGreaterThan(1);
+      expect(HOME_RIVER.edge(...at)).toBeGreaterThan(5);
+    }
+  });
+  it('has old stones on open ground, far inland', () => {
+    const { ground } = start().home;
+    for (const id of WAYSTONE_IDS) {
+      const { x, z } = waystoneAt(id);
+      expect(settledInland(x, z), id).toBeGreaterThan(8);
+      expect(ground.freeSpot({ x: x + 1.7, z: z + 1.7 }, 3), id).not.toBeNull();
+    }
   });
 
   it('names a new region once, after a few steps in it', () => {

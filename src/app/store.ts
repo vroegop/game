@@ -43,6 +43,8 @@ interface GameStore {
   questNews: boolean;
   /** Room for more goods that the player could buy when they last opened the backpack. */
   seenUpgrades: readonly string[];
+  /** A quick move on its way: the wipe closes, the hero moves, and it opens again. */
+  move: { to: string; phase: 'covering' | 'revealing' } | null;
   /** Goes up with every trip to the Wildlands. */
   trips: number;
   /** What happened while the game was closed. */
@@ -54,6 +56,9 @@ interface GameStore {
   begin: (start: { game: Game; settings: Settings; away: AwayReport | null; returning: boolean }) => void;
   dispatchScreen: (action: ScreenAction<ScreenId>) => void;
   play: () => void;
+  /** Starts a quick move, and goes on with it when the wipe is closed or open. */
+  moveTo: (key: string) => void;
+  moveOn: () => void;
   openSheet: (sheet: SheetId | null) => void;
   /** Opens a page of the build menu, or closes it. What was on the last page is no news after that. */
   showCatalog: (page: PageId | null) => void;
@@ -73,6 +78,7 @@ export const useGame = create<GameStore>((set, get) => ({
   overview: false,
   questNews: false,
   seenUpgrades: [],
+  move: null,
   trips: 0,
   away: null,
   returning: false,
@@ -96,6 +102,16 @@ export const useGame = create<GameStore>((set, get) => ({
     get().game.home.play();
     get().dispatchScreen({ type: 'go', to: 'home' });
   },
+  moveTo: (to) => {
+    get().openSheet(null);
+    set({ move: { to, phase: 'covering' } });
+  },
+  moveOn: () => {
+    const { move, game } = get();
+    if (move?.phase !== 'covering') return set({ move: null });
+    game.home.quickMoves.go(move.to);
+    set({ move: { ...move, phase: 'revealing' }, overview: false });
+  },
   openSheet: (sheet) => {
     // An open sheet stops the hero, but a furnace burns on.
     get().game.home.sheetOpen = sheet !== null;
@@ -110,7 +126,8 @@ export const useGame = create<GameStore>((set, get) => ({
     set({ catalog: page });
   },
   back: () => {
-    const { sheet, openSheet, game } = get();
+    const { sheet, openSheet, game, move } = get();
+    if (move) return true;
     const { builder } = game.home;
     if (sheet) openSheet(null);
     else if (get().catalog) get().showCatalog(null);

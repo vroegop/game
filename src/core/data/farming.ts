@@ -41,9 +41,9 @@ export const WILD: Record<IsletId | IsleId, WildInfo> = {
   gull: { crops: ['potato', 'onion'], plants: 2, gives: [1, 2], back: 1 },
   pine: { crops: ['carrot', 'onion', 'tomato'], plants: 3, gives: [1, 2], back: 1 },
   iron: { crops: ['onion', 'tomato'], plants: 3, gives: [2, 2], back: 1 },
-  golden: { crops: ['tomato', 'wheat', 'carrot'], plants: 9, gives: [2, 4], back: 3 },
-  frost: { crops: ['potato', 'onion', 'wheat'], plants: 9, gives: [3, 4], back: 3 },
-  blossom: { crops: ['pumpkin', 'wheat', 'tomato'], plants: 9, gives: [3, 4], back: 3 },
+  golden: { crops: ['tomato', 'wheat', 'carrot'], plants: 24, gives: [2, 4], back: 6 },
+  frost: { crops: ['potato', 'onion', 'wheat'], plants: 24, gives: [3, 4], back: 6 },
+  blossom: { crops: ['pumpkin', 'wheat', 'tomato'], plants: 24, gives: [3, 4], back: 6 },
 };
 /**
  * The first seeds of every crop are free. They wait on Homestead Isle from the level that opens the crop, and

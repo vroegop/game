@@ -20,7 +20,8 @@ import { distance, headingTo, type Vec2 } from '../math';
 import { Rng } from '../rng';
 import { findPath } from '../rules/path';
 import { levelOf } from '../rules/skills';
-import { HOME_ISLAND, ISLE_LANDS, START } from './island';
+import type { Coast } from './coast';
+import { HOME_ISLAND, ISLE_LANDS, OLD_HOMESTEAD, OLD_ISLES, START } from './island';
 import { isleLayout, regionAt } from './layout';
 import { letGo, pilot, stopBoat } from './testPilot';
 import {
@@ -293,8 +294,8 @@ describe('the sailboat', () => {
   it('turns around at the edge of the map', () => {
     const { home, events, run } = start((s) => {
       withSailboat(s);
-      s.home.boat = { id: 'sailboat', x: -330, z: 0, heading: 0, level: 0, damaged: false };
-      s.home.hero = { x: -330, z: 0, aboard: true };
+      s.home.boat = { id: 'sailboat', x: WORLD.x + 32, z: 0, heading: 0, level: 0, damaged: false };
+      s.home.hero = { x: WORLD.x + 32, z: 0, aboard: true };
     });
     home.play();
     let warned = false;
@@ -306,6 +307,24 @@ describe('the sailboat', () => {
 });
 
 describe('the far islands', () => {
+  it('are, like home, about eight times as large as at first', () => {
+    const area = (land: Coast) => {
+      const { left, right, top, bottom } = land.box;
+      let n = 0;
+      for (let x = left; x < right; x += 6)
+        for (let z = top; z < bottom; z += 6) if (land.atMost(x, z) > 0 && land.inland(x, z) > 0) n += 1;
+      return n;
+    };
+    const pairs = [
+      [HOME_ISLAND, OLD_HOMESTEAD],
+      ...ISLE_IDS.map((id) => [ISLE_LANDS[id], OLD_ISLES[id]] as const),
+    ] as const;
+    for (const [now, before] of pairs) {
+      const times = area(now) / area(before);
+      expect(times).toBeGreaterThan(7.3);
+      expect(times).toBeLessThan(8.7);
+    }
+  });
   it.each(ISLE_IDS)('%s has trees and rocks of its own, on dry land', (id) => {
     const { trees, rocks } = isleLayout(id);
     expect(isleLayout(id).trees).toEqual(trees);

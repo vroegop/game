@@ -1,6 +1,6 @@
-import { ISLE_IDS, isleInfo, type IsleId } from '../data';
+import { HOME_LAKES, HOME_LOBES, ISLE_IDS, isleInfo, type IsleId, type Lobe } from '../data';
 import type { Vec2 } from '../math';
-import { Island, type IslandPlan } from './coast';
+import { type Coast, inlandOf, Island, type IslandPlan, Landmass } from './coast';
 import { River } from './river';
 
 /**
@@ -33,8 +33,12 @@ const HEART: IslandPlan = {
   ],
 };
 export const HEARTLAND = new Island(HEART);
-/** Homestead Isle: about 350 by 450 paces. The west coast is that of the heartland. */
-export const HOME_ISLAND = new Island({
+const outline = ({ at: [x, z], radius, seed }: Lobe) => new Island({ x, z, radius, seed, beach: 4.5 });
+/**
+ * Homestead Isle as it was before the world grew: about 350 by 450 paces, with the west coast of the heartland.
+ * Everything in it stands where it stood, because saves count that too.
+ */
+export const OLD_HOMESTEAD = new Island({
   ...HEART,
   capes: [
     // Whispering Pines, the Highlands, Amber Woods and Mill Meadows, with a fjord between each two.
@@ -44,21 +48,24 @@ export const HOME_ISLAND = new Island({
     { angle: 0.86, width: 0.6, length: 108 },
   ],
 });
-/** The far islands. */
+/** Homestead Isle: about 1050 by 850 paces. It grew to the north and east, so the harbor lies where it always was. */
+export const HOME_ISLAND: Coast = new Landmass(
+  [OLD_HOMESTEAD, ...HOME_LOBES.map(outline)],
+  HOME_LAKES.map(outline),
+);
+/** The far islands as they were before the world grew. */
+export const OLD_ISLES = Object.fromEntries(ISLE_IDS.map((id) => [id, outline(isleInfo(id))])) as Record<
+  IsleId,
+  Island
+>;
+/** The far islands. They grew away from Homestead Isle, so a voyage is as long as it was. */
 export const ISLE_LANDS = Object.fromEntries(
-  ISLE_IDS.map((id) => {
-    const { at, radius, seed } = isleInfo(id);
-    return [id, new Island({ x: at[0], z: at[1], radius, seed, beach: 4.5 })];
-  }),
-) as Record<IsleId, Island>;
+  ISLE_IDS.map((id) => [id, new Landmass([OLD_ISLES[id], ...isleInfo(id).lobes.map(outline)])]),
+) as Record<IsleId, Coast>;
 /** Land that stays as it is, where the player can build and live. */
-export const SETTLED: readonly Island[] = [HOME_ISLAND, ...Object.values(ISLE_LANDS)];
+export const SETTLED: readonly Coast[] = [HOME_ISLAND, ...Object.values(ISLE_LANDS)];
 /** Paces from the closest coast of an island to live on. */
-export const settledInland = (x: number, z: number) => {
-  let most = -Infinity;
-  for (const land of SETTLED) most = Math.max(most, land.inland(x, z));
-  return most;
-};
+export const settledInland = (x: number, z: number) => inlandOf(SETTLED, x, z);
 /** Paces from the water. */
 export const WALKABLE = 1.3;
 export const BUILDABLE = 5;

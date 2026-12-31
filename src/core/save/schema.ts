@@ -18,6 +18,7 @@ import {
   PIECE_IDS,
   QUEST_IDS,
   REGION_IDS,
+  WAYSTONE_IDS,
   SKILL_IDS,
   STATION_IDS,
   TREE_KINDS,
@@ -35,6 +36,7 @@ import {
   type OuterId,
   type QuestId,
   type RegionId,
+  type WaystoneId,
   type Rank,
   type Tier,
 } from '../data';
@@ -47,11 +49,11 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 37;
+export const SAVE_VERSION = 38;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
-const place = z.number().check(z.gte(-900), z.lte(900));
+const place = z.number().check(z.gte(-1100), z.lte(1100));
 const tier = z.int().check(z.gte(0), z.lte(BEST_TIER)) as unknown as z.ZodMiniType<Tier>;
 const good = z.enum(GOOD_IDS as [GoodId, ...GoodId[]]);
 const goods = z.partialRecord(good, count) as z.ZodMiniType<Goods>;
@@ -200,8 +202,10 @@ const home = z.object({
   map: z.object({
     seen: z.string().check(z.regex(/^[0-9a-f]*$/)),
     found: z.array(z.enum(LANDMARK_IDS as [LandmarkId, ...LandmarkId[]])),
+    stones: z.array(z.enum(WAYSTONE_IDS as [WaystoneId, ...WaystoneId[]])),
     regions: z.array(z.enum(REGION_IDS as [RegionId, ...RegionId[]])),
   }),
+  quickMoves: z.object({ moves: count, left: amount }),
   autoWork: z.boolean(),
   knownPieces: z.nullable(z.array(z.enum(PIECE_IDS))),
   needsCamps: z.optional(z.boolean()),
@@ -421,6 +425,14 @@ export const migrations: Migrations = {
     Object.assign(save.home, { builds: [] });
     return save;
   }),
+  // Until version 38 the islands were an eighth as large. Everything the player has stands where it stood.
+  37: forGames((save) => {
+    const { home } = save as unknown as SaveV37;
+    home.quickMoves = { moves: 0, left: 0 };
+    home.map.stones = [];
+    home.map.seen = onLargestMap(home.map.seen);
+    return save;
+  }),
 };
 
 type AnyGame = { player: object; home: object };
@@ -430,6 +442,22 @@ function hasGame(data: unknown): data is AnyGame {
 /** For changes to the game itself. Saves without one pass through. */
 function forGames(change: (save: AnyGame) => unknown): (data: unknown) => unknown {
   return (data) => (hasGame(data) ? change(data) : data);
+}
+
+interface SaveV37 {
+  home: { quickMoves?: object; map: { seen: string; stones?: string[] } };
+}
+/** From 110 by 110 squares to 220 by 220 of the same size, that start further out. */
+function onLargestMap(seen: string): string {
+  if (!seen) return '';
+  const [before, now, right, down] = [110, 220, 39, 45];
+  const digits = new Uint8Array(now ** 2 / 4);
+  for (let i = 0; i < before ** 2; i++) {
+    if (!((parseInt(seen[i >> 2] ?? '0', 16) >> (i & 3)) & 1)) continue;
+    const at = (Math.floor(i / before) + down) * now + (i % before) + right;
+    digits[at >> 2]! |= 1 << (at & 3);
+  }
+  return Array.from(digits, (digit) => digit.toString(16)).join('');
 }
 
 /** Until version 36 smelting was a part of smithing, and no metal asked for a level or for strength. */

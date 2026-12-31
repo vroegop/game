@@ -134,6 +134,8 @@ function wayTo(landmark: Landmark, found: readonly LandmarkId[]): string | null 
       return found.includes(landmark.id)
         ? `Go to ${placeName(landmark.id)}`
         : 'Follow the arrow to something old';
+    case 'waystone':
+      return 'Follow the arrow to an old stone';
     case 'wild':
       return `Look for wild ${GOODS[landmark.crop].name.toLowerCase()}`;
     case 'wreck':

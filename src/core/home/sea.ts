@@ -15,7 +15,7 @@ import type { Vec2 } from '../math';
 import { Rng } from '../rng';
 import { Near, type Round } from '../rules/near';
 import type { LandId } from '../rules/stock';
-import { Island } from './coast';
+import { type Coast, inlandOf, Island } from './coast';
 import { HOME_ISLAND, ISLE_LANDS, SETTLED } from './island';
 import type { RockSpot, TreeSpot } from './layout';
 
@@ -26,26 +26,23 @@ export const ISLET_LANDS: Record<IsletId, Island> = Object.fromEntries(
     return [id, new Island({ x: at[0], z: at[1], radius, seed, beach: 3 })];
   }),
 ) as Record<IsletId, Island>;
-export const LANDS: readonly Island[] = [...SETTLED, ...Object.values(ISLET_LANDS)];
+export const LANDS: readonly Coast[] = [...SETTLED, ...Object.values(ISLET_LANDS)];
 
 /** Paces from the closest coast. Below 0 is in the sea. */
-export const inlandAt = (x: number, z: number) => {
-  let most = -Infinity;
-  for (const land of LANDS) most = Math.max(most, land.inland(x, z));
-  return most;
-};
+export const inlandAt = (x: number, z: number) => inlandOf(LANDS, x, z);
 /** The islet that a place belongs to, or null everywhere else. */
 export const isletAt = ({ x, z }: Vec2): IsletId | null =>
-  ISLET_IDS.find((id) => ISLET_LANDS[id].inland(x, z) > 0) ?? null;
+  ISLET_IDS.find((id) => ISLET_LANDS[id].atMost(x, z) > 0 && ISLET_LANDS[id].inland(x, z) > 0) ?? null;
 /** The land across the water that a place belongs to, or null for Homestead Isle and open water. */
 export const outerAt = ({ x, z }: Vec2): OuterId | null =>
-  ISLE_IDS.find((id) => ISLE_LANDS[id].inland(x, z) > 0) ?? isletAt({ x, z });
+  ISLE_IDS.find((id) => ISLE_LANDS[id].atMost(x, z) > 0 && ISLE_LANDS[id].inland(x, z) > 0) ??
+  isletAt({ x, z });
 
 /** The land that is closest to a place at sea. */
 export function shoreAt({ x, z }: Vec2): OuterId | 'home' {
   let best: OuterId | 'home' = 'home';
   let most = HOME_ISLAND.inland(x, z);
-  for (const [id, land] of Object.entries({ ...ISLE_LANDS, ...ISLET_LANDS }) as [OuterId, Island][]) {
+  for (const [id, land] of Object.entries({ ...ISLE_LANDS, ...ISLET_LANDS }) as [OuterId, Coast][]) {
     const inland = land.inland(x, z);
     if (inland <= most) continue;
     most = inland;

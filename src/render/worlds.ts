@@ -48,6 +48,7 @@ import { BuildsView } from './home/buildsView';
 import { WorksView } from './home/worksView';
 import { palette } from './palette';
 import { ArenaView } from './wild/arenaView';
+import { WaystonesView } from './home/waystonesView';
 import { DropsView } from './wild/dropsView';
 import { FighterView } from './wild/fighterView';
 import { FoesView } from './wild/foesView';
@@ -110,6 +111,7 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
         new TraderView(stage),
         new TreasureView(stage),
         new GateView(stage),
+        new WaystonesView(stage),
         new HousePlanView(stage),
         ghost,
         camera,

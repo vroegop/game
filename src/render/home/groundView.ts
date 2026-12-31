@@ -1,4 +1,4 @@
-import { GATE, pieceInfo, roleOf } from '../../core/data';
+import { GATE, pieceInfo, roleOf, WAYSTONE_IDS, waystoneAt } from '../../core/data';
 import { CAMP, HOME_RIVER } from '../../core/home/island';
 import { FIRES, footprint } from '../../core/home/layout';
 import type { Vec2 } from '../../core/math';
@@ -20,12 +20,18 @@ export class GroundView implements View {
   constructor(stage: Stage, wear: Wear) {
     this.stage = stage;
     this.wear = wear;
+  }
+
+  /** What stays the same, whatever the player builds. */
+  private paint(): void {
+    const { stage, wear } = this;
     const { plants } = stage.game.home;
     for (const { x, z, size, type } of plants.list)
       wear.shade({ x, z }, type === 'rock' ? 1.7 * size : 2 * size, type === 'rock' ? 0.9 : 0.75);
     for (const thing of plants.scenery) for (const c of footprint(thing)) wear.shade(c, c.r + 1.3, 1);
     for (const fire of FIRES) wear.dig(fire, 2.7, 1);
     wear.dig(GATE, 2.6, 0.9);
+    for (const id of WAYSTONE_IDS) wear.dig(waystoneAt(id), 2.4, 0.9);
     // People danced around the Great Fire once.
     wear.dig(stage.game.home.greatFire, 6.2, 0.95);
     if (!HOME_RIVER.between(CAMP, GATE)) wear.path(CAMP, GATE, 0.75, 0.7);
@@ -34,7 +40,10 @@ export class GroundView implements View {
 
   update(): void {
     const { pieces, camps } = this.stage.game.home;
-    if (pieces.version === this.version) return;
+    const { left, right, top, bottom } = this.stage.ground;
+    const moved = this.wear.follow((left + right) / 2, (top + bottom) / 2);
+    if (moved) this.paint();
+    else if (pieces.version === this.version) return;
     this.version = pieces.version;
     const { wear } = this;
     wear.reset();

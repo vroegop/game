@@ -59,6 +59,8 @@ function spotOf(landmark: Landmark): { x: number; z: number; height: number; sma
       return { ...landmark.at, height: 4.6, small: false };
     case 'place':
       return { ...landmark.at, height: LOOKS[landmark.id].height + 1, small: false };
+    case 'waystone':
+      return { ...landmark.at, height: 4.4, small: false };
     case 'gate':
       return { x: landmark.gate.x, z: landmark.gate.z, height: 5.2, small: false };
   }
@@ -104,6 +106,8 @@ function pictureOf(landmark: Landmark, isKnown: (id: LandmarkId) => boolean): Pi
       return isKnown(landmark.id) ? landmarkPicture(landmark.id) : 'map';
     case 'camp':
       return 'campfire';
+    case 'waystone':
+      return 'waystone';
     case 'gate':
       return 'gate';
   }

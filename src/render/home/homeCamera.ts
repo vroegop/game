@@ -57,6 +57,8 @@ export class HomeCamera implements View, GroundPointer {
     this.pieces = pieces;
     this.wasTitle = !stage.game.home.playing;
     this.evening = this.wasTitle ? 1 : 0;
+    // A quick move has a wipe over it, so nobody sees the camera jump.
+    stage.on('movedQuickly', ({ to }) => Object.assign(this.view, { x: to.x, z: to.z }));
     this.title = titleView(TITLE_AT, this.standing());
     this.aim();
     Object.assign(this.view, this.goal);

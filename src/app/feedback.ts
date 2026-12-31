@@ -13,6 +13,7 @@ import {
   LANDMARKS,
   REPAIRS,
   REGIONS,
+  WAYSTONES,
   ENERGY,
   mealInfo,
   PERKS,
@@ -80,6 +81,8 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   housePlanned: ['snap', 'light'],
   gateFed: ['thud', 'light'],
   gateOpened: ['portal', 'success'],
+  waystoneFound: ['portal', 'success'],
+  movedQuickly: ['portal', 'medium'],
   gateEntered: ['portal', 'medium'],
   floatLands: ['plop'],
   fishBites: ['splash', 'heavy'],
@@ -466,6 +469,13 @@ function connectHome(events: Emitter<GameEvents>): void {
   });
   events.on('landmarkFound', ({ id }) =>
     proud(landmarkPicture(id), LANDMARKS[id].name, `Repair it for ${lowerFirst(REPAIRS[id].gives)}`),
+  );
+  events.on('waystoneFound', ({ id, found }) =>
+    proud(
+      'waystone',
+      WAYSTONES[id].name,
+      found > 1 ? 'It shows you the land around it' : 'Tap it on your map to move back here quickly',
+    ),
   );
   events.on('repairBlow', ({ move }) => {
     audio.play(move === 'mine' ? 'rock' : move === 'chop' ? 'chop' : 'fire');

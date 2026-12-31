@@ -59,6 +59,8 @@ export type DeedId =
   | 'eat'
   | 'cooking'
   | 'landmark'
+  /** Old stones that light up. */
+  | 'waystone'
   /** Found one landmark, and steps of its repair. */
   | `found:${LandmarkId}`
   | `mend:${LandmarkId}`
@@ -120,6 +122,7 @@ export const BEST_DEEDS: readonly DeedId[] = [
   'cooking',
   'farming',
   'landmark',
+  'waystone',
   'mend:lighthouse',
   'mend:mill',
   'mend:oak',
@@ -581,6 +584,16 @@ export const QUESTS = {
     deed: 'landmark',
     of: 5,
     gems: 10,
+  },
+  stones: {
+    group: 'explore',
+    after: 'sleep',
+    icon: 'waystone',
+    text: 'Wake three old stones',
+    hint: 'They stand far from home. Each one shows the land around it, and you can move there quickly from then on',
+    deed: 'waystone',
+    of: 3,
+    gems: 15,
   },
   mendLighthouse: {
     group: 'mend',
@@ -1100,6 +1113,7 @@ export const QUEST_PATH: readonly QuestId[] = [
   'largerfurnace',
   'bronze',
   'mendMill',
+  'stones',
   'iron',
   'willow',
   'furnish',
