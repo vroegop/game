@@ -1065,7 +1065,7 @@ export class HomeSim {
       this.scatter(target.kind, this.amountFrom(target), target);
       player.labour('mining', ROCKS[target.kind].xp);
       if (target.kind !== 'ore') player.reach(target.kind);
-      // Who tapped a vein with a full backpack gets one load, and not ten on the ground.
+      // Who tapped a vein with a full backpack gets one load, and not all of it on the ground.
       if (target === this.asked && player.stock.isFull(target.kind)) this.asked = null;
       return;
     }

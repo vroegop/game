@@ -6,6 +6,7 @@ import { angleDelta, lerp } from '../../core/math';
 import { Rng } from '../../core/rng';
 import { Near, type Round } from '../../core/rules/near';
 import { harbor, LAMP, plank, plankHeight, PLANK, PLANKS, posts } from '../craft/dock';
+import { seaStone } from '../craft/pebbles';
 import { flower } from '../craft/nature';
 import type { Rig } from '../craft/sails';
 import { DECKS, hullOf, rigOf } from '../craft/ships';
@@ -58,7 +59,7 @@ export class SeaView implements View {
     this.harbor.visible = dock.open;
     this.planks = stage.flock(plank(), { room: PLANKS });
     this.boats = { raft: new Group(), sailboat: new Group(), brig: new Group() };
-    this.stones = stage.flock(stage.models.parts('rockRound'), { room: BREAKWATER.length });
+    this.stones = stage.flock(seaStone(), { room: BREAKWATER.length });
     for (const [i, { x, z, r, step }] of BREAKWATER.entries())
       if (step <= home.harbor.level) this.pile(x, z, r, i, 1);
     this.water = new HullWater(stage);

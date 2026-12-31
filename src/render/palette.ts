@@ -107,16 +107,25 @@ export const palette = {
     crystal: ['#8fdcff', '#e6fbff', '#6fb6ee'],
     star: ['#b79cff', '#fff3c4', '#5c4a8c'],
   },
-  /** The brightest places of a vein: the rock around it and what sticks out. */
+  /**
+   * Formations to mine: the rock, what grows in it, some of it in another color, and with `inside` how it looks where
+   * a piece broke off.
+   */
   veins: {
-    stone: { rock: '#c2c6d2', metal: '#d6dae4' },
-    ore: { rock: '#a39289', metal: '#f08a45' },
-    tin: { rock: '#b5a58c', metal: '#fff0d2' },
-    iron: { rock: '#8d6f66', metal: '#dfe9ff' },
-    gold: { rock: '#ab9672', metal: '#ffce45' },
-    crystal: { rock: '#93a9cc', metal: '#a9e8ff' },
-    star: { rock: '#6a5a92', metal: '#c9b5ff' },
+    stone: { rock: '#bfc1cb', metal: '#dadce4' },
+    ore: { rock: '#94868a', metal: '#df7f50', rare: '#4fb79c' },
+    tin: { rock: '#8d9191', metal: '#f3e6c4', rare: '#d9c08e' },
+    iron: { rock: '#94675c', metal: '#8ea3c4', rare: '#d8703f' },
+    gold: { rock: '#82768c', metal: '#ffc933', rare: '#ffe68a' },
+    crystal: { rock: '#8295bd', metal: '#5fc4ff', rare: '#3f7fe8', tip: '#a8ecff' },
+    star: { rock: '#4f4374', metal: '#b79cff', rare: '#ffe9a0', inside: '#a582ff' },
   },
+  /** The dark, cool foot of a formation. */
+  veinShade: '#3d3358',
+  /** The way into a hill: the rock around it, and what one sees inside. */
+  adit: { rock: ['#77727a', '#656069'], inside: ['#3a3040', '#2a2233', '#1c1626'] },
+  /** Stones that water made round. */
+  pebbles: ['#b7b2b4', '#9da3b3', '#cdc3b6', '#8f8c99'],
   oreSpark: {
     stone: '#ffffff',
     ore: '#ffa860',

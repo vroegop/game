@@ -78,7 +78,7 @@ export function isletLayout(id: IsletId, round: number): { trees: TreeSpot[]; ro
       return put(x, z, rng.next() * Math.PI * 2);
     }
   };
-  place(2.2, (x, z, turn) => rocks.push({ x, z, turn, kind: vein, size: VEIN.size[1], loads: VEIN.loads }));
+  place(2.2, (x, z, turn) => rocks.push({ x, z, turn, kind: vein, ...VEIN.small }));
   for (const [kind, count] of Object.entries(rockCounts) as [RockKind, number][])
     for (let i = 0; i < count; i++)
       place(1.5, (x, z, turn) => rocks.push({ x, z, turn, kind, size: 1, loads: 1 }));

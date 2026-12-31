@@ -1,4 +1,4 @@
-import { BatchedMesh, Euler, Group, type Material, Matrix4, Quaternion, Vector3 } from 'three';
+import { BatchedMesh, type Color, Euler, Group, type Material, Matrix4, Quaternion, Vector3 } from 'three';
 import type { Area, Relief } from '../../core/home/relief';
 import type { Copies } from './flock';
 import { coarse, type Part } from './geometry';
@@ -8,6 +8,14 @@ const position = new Vector3();
 const euler = new Euler();
 const quaternion = new Quaternion();
 const scale = new Vector3();
+
+/** Copies that can also stand in any way, such as a stone that tumbles. */
+export interface FreeCopies extends Copies {
+  /** Puts a copy `y` above the ground, and turns, moves and sizes it there by `how`. */
+  pose(slot: number, x: number, y: number, z: number, how: Matrix4): void;
+  /** Multiplies the colors of one copy. It keeps them until it is tinted again. */
+  tint(slot: number, color: Color): void;
+}
 
 /** One material with every model that has it. */
 interface Batch {
@@ -36,7 +44,7 @@ export class Assortment<Id extends string> {
   private isFar = false;
   private readonly relief: Relief | null;
   /** The copies of every model that is in use. */
-  private readonly used = new Map<Id, Copies>();
+  private readonly used = new Map<Id, FreeCopies>();
   private readonly settlers: ((area: Area) => void)[] = [];
 
   /** `farCells` also makes a coarse shape of every model with that much detail left, see `lookFrom`. */
@@ -79,45 +87,57 @@ export class Assortment<Id extends string> {
   }
 
   /** Copies of one model, to use in the same way as a flock. */
-  of(id: Id): Copies {
+  of(id: Id): FreeCopies {
     let copies = this.used.get(id);
     if (!copies) this.used.set(id, (copies = this.copiesOf(id)));
     return copies;
   }
-  private copiesOf(id: Id): Copies {
+  private copiesOf(id: Id): FreeCopies {
     const { relief } = this;
-    /** Where every copy is, and how high above the ground. */
-    const spots: { x: number; y: number; z: number }[] = [];
+    /** Where every copy stands. */
+    const spots: { x: number; z: number }[] = [];
+    /** How high the middle of every copy is above that. */
+    const lifts: number[] = [];
     const parts = this.models.get(id)!;
     const slots: number[][] = [];
     const free: number[] = [];
     const show = (slot: number, visible: boolean) =>
       parts.forEach(({ batch }, i) => batch.mesh.setVisibleAt(slots[slot]![i]!, visible));
+    /** Puts a copy where `matrix` says. */
+    const put = (slot: number, x: number, z: number) => {
+      parts.forEach(({ batch }, i) => batch.mesh.setMatrixAt(slots[slot]![i]!, matrix));
+      lifts[slot] = matrix.elements[13] - (relief?.height(x, z) ?? 0);
+      show(slot, true);
+      const spot = (spots[slot] ??= { x, z });
+      spot.x = x;
+      spot.z = z;
+    };
     const set: Copies['set'] = (slot, x, y, z, turn = 0, size = 1, height = size) => {
       matrix.compose(
         position.set(x, y + (relief?.height(x, z) ?? 0), z),
         quaternion.setFromEuler(euler.set(0, turn, 0)),
         scale.set(size, height, size),
       );
-      parts.forEach(({ batch }, i) => batch.mesh.setMatrixAt(slots[slot]![i]!, matrix));
-      show(slot, true);
-      const spot = (spots[slot] ??= { x, y, z });
-      spot.x = x;
-      spot.y = y;
-      spot.z = z;
+      put(slot, x, z);
+    };
+    const pose: FreeCopies['pose'] = (slot, x, y, z, how) => {
+      matrix.makeTranslation(x, y + (relief?.height(x, z) ?? 0), z).multiply(how);
+      put(slot, x, z);
     };
     this.settlers.push(({ left, right, top, bottom }) =>
-      spots.forEach(({ x, y, z }, slot) => {
+      spots.forEach(({ x, z }, slot) => {
         if (!relief || x < left || x > right || z < top || z > bottom) return;
         parts.forEach(({ batch }, i) => {
           batch.mesh.getMatrixAt(slots[slot]![i]!, matrix);
-          matrix.elements[13] = y + relief.height(x, z);
+          matrix.elements[13] = lifts[slot]! + relief.height(x, z);
           batch.mesh.setMatrixAt(slots[slot]![i]!, matrix);
         });
       }),
     );
     return {
       set,
+      pose,
+      tint: (slot, color) => parts.forEach(({ batch }, i) => batch.mesh.setColorAt(slots[slot]![i]!, color)),
       add: (x, y, z, turn, size) => {
         let slot = free.pop();
         if (slot === undefined) slot = slots.push(parts.map((part) => this.instanceOf(part))) - 1;

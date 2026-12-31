@@ -85,9 +85,11 @@ new things that repeat the flag that fits. An `assortment` with `farCells` shows
   together. Trees of new land come at the end of the layout (`newLand`), because saves count them by number.
 - **A mining site:** which kinds a region holds and how far apart is `sites` in `core/data/regions.ts`, and how a site is laid out is
   `SITE` in `gathering.ts`. `Surveyor` in `core/home/sites.ts` lays them out after the trees, and clears those that stand in the way.
-  Saves count rocks by number, so any change to this needs a migration that forgets what was mined (`miningSites`).
-- **A look for rocks, or something that miners left:** `render/craft/mining.ts` with colors in `palette.veins`. All of it has one
-  material and is one draw call. A new prop goes in `PROP_IDS`, with its size in `SITE.propSize`.
+  Saves count rocks by number, so any change to this needs a migration that forgets what was mined (`largeVeins`).
+- **A look for rocks:** plans of boulders in `render/craft/formation.ts` with colors in `palette.veins`. `craft/solid.ts` cuts them into as
+  many pieces as `VEIN` has loads, which a test checks. `SitesView` draws a whole rock as one shell, and its pieces from the first blow on. Round
+  stones of water are in `craft/pebbles.ts`. What has worn edges needs a shape with sharp ones from above (`setCoarse`, `roundStone`).
+- **Something that miners left:** `render/craft/mining.ts`, in `PROP_IDS`, with its size in `SITE.propSize`.
 - **Which trees grow where:** `HABITATS` in `gathering.ts`. Only the kind of a tree may change, never its place or number.
 - **Hills:** `core/data/relief.ts`, with how high they get in each region (`HILLS`). Something that has to stand level where it always was
   goes in `PLACES` in `core/home/relief.ts`. What the player builds makes the ground level by itself.
@@ -274,13 +276,16 @@ overshoots a little and settles fast.
 | The interface shrinks with the page                      | Phones as wide as each other call that 360 or 430 px, and a browser takes height. Randy's OnePlus 12R has 360 by 696, and the build panel hid half the view.                        |
 | Clouds hide unseen land from above                       | The view from above would give away what the fog on the map still hides.                                                                                                            |
 | What skills open follows from the XP                     | Nothing is saved, so old saves have what they earned and levels can be tuned. What a save has used before is never closed.                                                          |
-| Ore and stone lie in mining sites                        | Randy's rule. Veins of one kind stand together at the foot of a hill or in bare earth, so a site can be seen from far, and one trip fills a backpack.                               |
-| A vein holds ten loads                                   | Randy's rule. Every load takes the work and gives the goods of one small rock, so the pace stays the same and only searching gets less. The marks around it count the loads.        |
-| An empty vein gets one load back every night             | A site near home stays worth a visit, but going further always gives more. Stars and islets come back in their own ways.                                                            |
-| What is left of a vein shows on the rock                 | Fewer nuggets and a lower rock say it without a number, also from a distance. An empty vein is flat rubble, so nobody walks around it.                                              |
-| Miners left lamps, barrows and ways into hills           | They tell a story and their light shows a site in the evening. They are KayKit models, and share the draw call of the veins.                                                        |
+| Ore and stone lie in mining sites                        | Randy's rule. One large rock at the foot of a hill or in bare earth, with small ones around it, so a site can be seen from far.                                                     |
+| A site has one large rock of thirty loads                | Randy's wish: one large thing to mine chunks off. Every load is a real piece of it, with the work and goods of one small rock, so the pace stays the same.                          |
+| The piece that breaks lies on top, near the hero         | It shakes loose with every blow, and what is under it never hangs in the air. A save only knows how many are left, so the rest goes from the top down.                              |
+| Rocks to mine are made in code                           | Randy saw that KayKit's rocks with colored bits did not fit. Large round-edged boulders, few colors and grass on top look like the hills beside them.                               |
+| What grows on a rock has the color of the land           | It is painted white and gets the grass, sand or snow of its region, so one shape fits every island.                                                                                 |
+| An empty vein gets a tenth back every night              | A site near home stays worth a visit, but going further always gives more. Stars and islets come back in their own ways.                                                            |
+| What is left of a vein shows on the rock                 | The pieces are the count, so nothing else counts them. An empty vein is flat rubble, so nobody walks around it.                                                                     |
+| Miners left lamps, barrows and ways into hills           | They tell a story and their light shows a site in the evening. They share the draw call of the rocks.                                                                               |
 | Trees show what kind of place it is                      | Randy's rule. Willows by the river, oaks behind the beach, amber trees at the lakes. Around the camp all wood is plain, so a new player can fell every tree.                        |
-| Tools cost five bars and more, and bars more ore         | Randy's rule. A vein gives ten times as much, so a tool is about one good trip. No price is above 20 bars, because that is what a first chest holds.                                |
+| Tools cost five bars and more, and bars more ore         | Randy's rule. A vein gives far more than a loose rock, so a tool is about one good trip. No price is above 20 bars, because that is what a first chest holds.                       |
 | Mining sites show only when the map is close             | On the map of the whole world they would cover everything else.                                                                                                                     |
 | Bronze between copper and iron                           | Randy wants copper, bronze, iron. Tin takes the place of iron in the old middle (`HEART_TURNS`), and iron is a reason to go to the outskirts.                                       |
 | A new wood and metal every ten levels                    | Randy's rule, as in RuneScape. Rocks and trees of a tier give more XP, so a tier takes a little longer than the last, not three times as long.                                      |

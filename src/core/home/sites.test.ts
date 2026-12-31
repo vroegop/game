@@ -53,18 +53,18 @@ function mine(world: World, rock: Rock, loads: number) {
 describe('mining sites', () => {
   const all = [homeLayout(), ...ISLE_IDS.map(isleLayout)];
 
-  it('hold nearly all there is to mine, in veins of one kind close together', () => {
+  it('hold nearly all there is to mine, in one large vein each', () => {
     for (const { rocks, sites } of all) {
       const veins = rocks.filter(({ loads, kind }) => loads > 1 && kind !== 'star');
       for (const vein of veins)
         expect(sites.some((s) => s.kind === vein.kind && distance(s, vein) <= s.r)).toBe(true);
       for (const site of sites) {
         const own = veins.filter((v) => v.kind === site.kind && distance(site, v) <= site.r);
-        expect(own.length).toBeGreaterThanOrEqual(3);
-        expect(site.r).toBeLessThan(12);
+        expect(own.length).toBe(1);
+        expect(own[0]).toMatchObject({ x: site.x, z: site.z, loads: VEIN.large.loads });
       }
       const loose = rocks.filter(({ loads }) => loads === 1).length;
-      expect(loose).toBeLessThan(veins.length * VEIN.loads * 0.12);
+      expect(loose).toBeLessThan(veins.length * VEIN.large.loads * 0.15);
     }
   });
 
@@ -73,10 +73,10 @@ describe('mining sites', () => {
     const sum = (list: readonly Vec2[]) =>
       list.reduce((n, { x, z }) => (n * 31 + Math.round(x * 100) * 7 + Math.round(z * 100)) % 1e9, 0);
     expect(all.map(({ rocks }) => [rocks.length, sum(rocks)])).toEqual([
-      [2034, 741809373],
-      [568, -693273142],
-      [671, -253373793],
-      [471, 287691820],
+      [1322, 759707341],
+      [341, -996860835],
+      [441, -942429743],
+      [270, 272590701],
     ]);
   });
 
@@ -114,7 +114,7 @@ describe('mining sites', () => {
 });
 
 describe('a vein', () => {
-  it('gives ten times what a small rock gives, as fast, and is rubble then', () => {
+  it('gives as many loads as it has pieces, each like a small rock, and is rubble then', () => {
     const world = start((s) => (s.player.gear.pick = TIER.flint));
     const { home, events, player } = world;
     let loads = 0;
@@ -125,26 +125,26 @@ describe('a vein', () => {
     const { xp } = player;
     const before = xp.mining;
     mine(world, rock, 1);
-    expect([loads, rock.loads]).toEqual([1, 9]);
+    expect([loads, rock.loads]).toEqual([1, 29]);
     expect(xp.mining - before).toBe(ROCKS.ore.xp);
     // Room for all of it.
-    for (let i = 0; i < 20 && rock.loads; i++) {
+    for (let i = 0; i < 40 && rock.loads; i++) {
       delete player.stock.pack.ore;
       mine(world, rock, 1);
     }
-    expect([loads, breaks]).toEqual([9, 1]);
+    expect([loads, breaks]).toEqual([29, 1]);
     expect(home.plants.has(rock)).toBe(false);
     expect(home.plants.rubble).toEqual([rock]);
   });
 
-  it('gets a load back in every night, and is saved in between', () => {
+  it('gets a tenth of it back in every night, and is saved in between', () => {
     const world = start();
     const { home, game } = world;
     const [empty, half] = [veinOf(world), veinOf(world, 'stone')];
     while (!home.plants.mine(empty));
     for (let i = 0; i < 4; i++) home.plants.mine(half);
     const saved = game.save();
-    expect(saved.home.veins).toEqual({ [empty.index!]: 0, [half.index!]: 6 });
+    expect(saved.home.veins).toEqual({ [empty.index!]: 0, [half.index!]: 26 });
     expect(saved.home.mined).toEqual([]);
 
     const later = start(undefined, saved).home;
@@ -152,9 +152,9 @@ describe('a vein', () => {
       later.plants.list.find((p) => p.type === 'rock' && p.index === rock.index && !p.outer);
     expect(at(empty)).toBeUndefined();
     later.restoreVeins();
-    expect([at(empty), at(half)]).toMatchObject([{ loads: 1 }, { loads: 7 }]);
+    expect([at(empty), at(half)]).toMatchObject([{ loads: 3 }, { loads: 29 }]);
     for (let i = 0; i < 20; i++) later.restoreVeins();
-    expect([at(empty), at(half)]).toMatchObject([{ loads: 10 }, { loads: 10 }]);
+    expect([at(empty), at(half)]).toMatchObject([{ loads: 30 }, { loads: 30 }]);
     expect(later.save().veins).toEqual({});
   });
 
@@ -241,17 +241,18 @@ describe('prices at the anvil', () => {
       expect(Math.max(...bars)).toBeLessThanOrEqual(20);
     }
   });
-  it('take about a vein for a copper tool, and a few for iron', () => {
+  it('take less than a site for a tool, and more for iron armour', () => {
     const veins = (gear: (typeof GEAR_IDS)[number], tier: 2 | 4) => {
       const [bars] = Object.values(gearInfo(gear).tiers[tier]!.cost);
       const { kind, per } =
         tier === 2
           ? ({ kind: 'ore', per: SMELT.ore.needs.ore } as const)
           : ({ kind: 'iron', per: SMELT.iron.needs.iron } as const);
-      return (bars! * per) / (ROCKS[kind].yields * VEIN.loads);
+      return (bars! * per) / (ROCKS[kind].yields * VEIN.large.loads);
     };
     expect(veins('pick', 2)).toBeLessThan(1);
-    expect(veins('pick', 4)).toBeGreaterThan(1);
-    expect(veins('armor', 4)).toBeLessThan(5);
+    expect(veins('pick', 4)).toBeLessThan(1);
+    expect(veins('armor', 4)).toBeGreaterThan(1);
+    expect(veins('armor', 4)).toBeLessThan(2);
   });
 });
