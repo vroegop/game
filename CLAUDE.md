@@ -116,10 +116,13 @@ new things that repeat the flag that fits. An `assortment` with `farCells` shows
   camera poses. A new world goes in `render/worlds.ts` and gets a wipe with loading for free.
 - **A menu for something to stand at:** `QuickMenu` in `core/home/home.ts` with an offer that has `menu`, and its cards in
   `screens/home/StationMenu.tsx`. `ui/QuickMenu` has the touch rules: a tap picks, a swipe along the cards scrolls, and
-  every other drag walks. Use a sheet only for what needs reading or cannot be undone.
+  every other drag walks. `Panel` there gives it the close button, and shows what the action button would do (`home.beside`) above it.
+  Its picture for when it is put away goes in `Reopen.tsx`. Use a sheet only for what needs reading or cannot be undone.
 - **Something with a queue** (a furnace, the mill, later perhaps a kitchen or a loom): its jobs and `STATIONS` entry in
   `core/data/works.ts`, where it stands in `Works.list`, and its `id` in `menus` in `StationMenu.tsx`. Waiting, gems, taking
   back, upgrades, saving and time away come with it.
+- **A sign on the map:** in `MapSheet.tsx`, with `style={at(place)}`, or `towards(place)` when it may lie beyond the map. The class
+  `map__at--edge` keeps it on the edge while the map is dragged, for the few that show the way.
 - **A sheet:** `screens/sheets/SheetLayer.tsx`. The Android back button closes it without extra work.
 
 ## Art direction
@@ -232,6 +235,10 @@ overshoots a little and settles fast.
 | One map that starts small and grows                      | Randy wants one world, not a map per island. Only the Wildlands are not on it: they are reached through the gate.                                                                   |
 | The game goes on where the player left it                | A voyage takes minutes, and closing the game should not undo it.                                                                                                                    |
 | Palms and the sailboat are made in code                  | KayKit has no palms, and the sails of its ship hide the captain. Snowy and pink trees are KayKit trees in other colors.                                                             |
+| A finger drags the map only once it is closer            | On the whole map there is nothing to drag to, and a finger there scrolls the sheet. Two fingers zoom on both.                                                                       |
+| The map moves its last drawing while fingers do          | Drawing it takes too long for every frame. Signs read `--map-x`, `--map-y` and `--map-by` from CSS, and `MapMover` asks for a new drawing when it lies still.                       |
+| Clouds hang still over the world                         | They would jump with every new drawing of the map. Land that is not drawn yet is a cloud too, so dragging never shows what was not explored.                                        |
+| The small map at sea cannot be dragged                   | It lies where the thumb steers, and always shows the boat. The map button next to the day opens the large one.                                                                      |
 | The map is turned like the camera                        | Up on the map is up on the thumb stick.                                                                                                                                             |
 | The map is drawn from the living world                   | What was felled, planted, mined and built shows at once, and nothing about the map is saved but the fog.                                                                            |
 | Two heights for the camera, with nothing in between      | A pinch follows the fingers and settles close by or high up. Both can be tuned and kept within the budget, and a button does the same for one hand.                                 |
@@ -293,7 +300,10 @@ overshoots a little and settles fast.
 | Crop seeds are found, and managed like other goods       | Randy's rule. One seed gives 2 crops, a crop that is planted gives 3 seeds, and seeds have twice the room of their crop. The first ones are free.                                   |
 | Wild crops give seeds, most of them far away             | Randy wants a reason to explore islands. At home they come back only for someone who has nothing left of a crop, so nobody gets stuck.                                              |
 | Ripe crops wait forever, and water only helps            | Nobody should feel late, and closing the game for a week costs nothing. Water halves the wait and gives a chance of a perfect crop.                                                 |
-| The choice of seeds also changes what was just sown      | The hero starts sowing before the player has read the menu, so a late tap gives the seed back.                                                                                      |
+| Every visit to a field starts with nothing picked        | Randy's rule. The hero sowed what was picked last time before the player could change it. Nothing is sown without a tap on this visit.                                              |
+| A wrong tap on a crop can be put right for 5 seconds     | After that the player wants another crop in the other beds, and what was sown stays.                                                                                                |
+| A menu that was closed stays away until the hero left    | Randy's wish. Walking a few steps along the fire brought it back. A small button opens it again without leaving.                                                                    |
+| A menu never covers the action button                    | Randy could not cook because the wood was in the way. What the button would do shows above every menu.                                                                              |
 | Meals from the fields give a perk, not the most speed    | Fish stays the fastest food, so both skills are worth it. Food still never makes a day longer.                                                                                      |
 | Farming sets how many beds there are                     | A field that grows with the skill is something to look forward to, and it keeps the triangles within the budget.                                                                    |
 | Beds do not make a camp larger                           | Forty of them would push the border of a camp over the whole vale.                                                                                                                  |

@@ -279,6 +279,23 @@ describe('gathering', () => {
     expect(home.expand('stone')).toBe(false);
   });
 
+  it('keeps the button of an anvil beside the menu of a chest', () => {
+    const { home, run } = start((s) => {
+      withTools(s);
+      s.player.stock.hasChest = true;
+      s.home.pieces = [
+        { id: 'chest', ...snap('thing', 1, 1, 0) },
+        { id: 'anvil', ...snap('thing', 3, 1, 0) },
+      ];
+    });
+    home.hero.place({ x: 1.6, z: 2.5 });
+    run(0.5);
+    expect(home.menu).toMatchObject({ id: 'chest' });
+    expect(home.beside).toMatchObject({ id: 'forge' });
+    home.closeMenu();
+    expect(home.offer).toMatchObject({ id: 'forge' });
+  });
+
   it('fells own trees only on request', () => {
     const { home, game, run } = start((s) => {
       withTools(s);
@@ -780,11 +797,28 @@ describe('stations', () => {
     home.input.amount = 0;
     run(0.2);
     expect(home.menu).toMatchObject({ id: 'furnace' });
-    // The back button puts it away until the next step.
+    // Put away it stays away, also after a few steps, until the hero has left or the player wants it back.
+    const step = () => {
+      home.input.amount = 0.1;
+      run(0.05);
+      home.input.amount = 0;
+      run(0.3);
+    };
     expect(home.closeMenu()).toBe(true);
     expect(home.closeMenu()).toBe(false);
     run(1);
+    step();
     expect(home.menu).toBeNull();
+    expect(home.shutMenu).toMatchObject({ id: 'furnace' });
+    home.reopenMenu();
+    expect([home.menu?.id, home.shutMenu]).toEqual(['furnace', null]);
+    home.closeMenu();
+    home.hero.place({ x: 1, z: 8 });
+    step();
+    expect(home.shutMenu).toBeNull();
+    home.hero.place({ x: 1, z: 2.5 });
+    step();
+    expect(home.menu).toMatchObject({ id: 'furnace' });
     home.hero.place({ x: -3, z: 2.6 });
     home.input.amount = 0.1;
     run(0.05);

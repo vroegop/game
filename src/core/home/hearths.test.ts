@@ -163,6 +163,30 @@ describe('a campfire', () => {
     expect(hearths.nights(hearths.own!)).toBe(5);
   });
 
+  it('keeps the button to cook beside its menu, and without the menu', () => {
+    const { home, goToFire, run } = start((s) => {
+      withWood(4)(s);
+      s.player.stock.chest.fish = 3;
+    });
+    let kitchens = 0;
+    home.events.on('kitchenOpened', () => (kitchens += 1));
+    goToFire();
+    expect(home.menu).toMatchObject({ id: 'campfire' });
+    expect(home.beside).toMatchObject({ id: 'cook', ready: true });
+    home.accept(home.beside);
+    home.closeMenu();
+    run(0.3);
+    expect([home.menu, home.beside]).toEqual([null, null]);
+    expect(home.offer).toMatchObject({ id: 'cook' });
+    home.accept();
+    expect(kitchens).toBe(2);
+    // Only a fire that needs wood has a menu.
+    home.hero.place({ x: FIRES[1]!.x + 1.7, z: FIRES[1]!.z });
+    run(0.6);
+    expect(home.menu).toBeNull();
+    expect(home.offer).toMatchObject({ id: 'cook' });
+  });
+
   it('burns better wood for longer, but only when the player picks it', () => {
     const { home, player, goToFire } = start(withWood(4));
     const { hearths } = home;
