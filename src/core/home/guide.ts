@@ -547,6 +547,8 @@ export class Guide {
       case 'oak':
       case 'willow':
       case 'amberwood':
+      case 'frostpine':
+      case 'starwood':
         return this.timber(id);
       case 'nails':
         return this.toNails();
@@ -557,7 +559,11 @@ export class Guide {
       case 'crystal':
         return this.mine('crystal');
       case 'froststeel':
+      case 'embersteel':
+      case 'starmetal':
         return this.toWare('pick');
+      case 'star':
+        return this.mine('star');
       case 'beach': {
         const { surprises } = this.home;
         return surprises.wreck && surprises.hasSalvage ? { type: 'wreck', at: surprises.wreck } : null;
@@ -858,6 +864,7 @@ export class Guide {
     const piece = pieces.nearest('furnace', hero.position);
     if (!piece) return this.toBuild('furnace');
     const metal = ORE_IDS.find((ore) => SMELT[ore].gives === bar)!;
+    if (this.home.works.needsEmbers(metal)) return this.toGreatFire();
     if (!this.home.works.knows(metal)) return this.train({ skill: 'smelting', level: SMELT[metal].level });
     const stuck = this.toEmptyFurnace(piece.furnace!.out.find((made) => !stock.room(made)));
     if (stuck) return stuck;

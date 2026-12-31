@@ -562,6 +562,8 @@ const METAL: Partial<Record<Tier, readonly [string, string]>> = {
   [TIER.bronze]: palette.blade.bronze,
   [TIER.steel]: palette.blade.steel,
   [TIER.froststeel]: [palette.crystal[0], palette.crystal[1]],
+  [TIER.embersteel]: palette.blade.embersteel,
+  [TIER.starmetal]: palette.blade.starmetal,
 };
 /** The blade points to +x, the side that hits. */
 export function hoe(tier: Tier): Group {

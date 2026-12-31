@@ -143,7 +143,7 @@ describe('bronze', () => {
   });
 
   it('goes on with steel from iron and oak, and froststeel from steel and ice crystal', () => {
-    const { home, player, run } = smithy({ iron: 4, oak: 4, crystal: 3, wood: 1 });
+    const { home, player, run } = smithy({ iron: 4, oak: 4, crystal: 2, wood: 1 });
     home.hero.place({ x: 1, z: 2.8 });
     run(0.5);
     expect(home.works.add('steel')).toBe(false);

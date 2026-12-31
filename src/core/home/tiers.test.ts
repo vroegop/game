@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CRATERS,
   GEAR_IDS,
   gearInfo,
+  GREAT_FIRE,
   HOLD,
   isWood,
   NAILS,
@@ -69,8 +71,15 @@ function start(change: (state: GameState) => void) {
   };
   return { home, player, run, seen, besides };
 }
-const smithy = (tier: Tier, stock: GameState['player']['stock']['chest'], levels: Levels, pinned?: QuestId) =>
+const smithy = (
+  tier: Tier,
+  stock: GameState['player']['stock']['chest'],
+  levels: Levels,
+  pinned?: QuestId,
+  isLit = false,
+) =>
   start((s) => {
+    if (isLit) s.home.greatFire = { x: 30, z: 30, step: GREAT_FIRE.steps.length, left: {}, blows: 0 };
     if (pinned) Object.assign(s.player.quests, { done: QUEST_IDS.filter((id) => id !== pinned), pinned });
     Object.assign(s.player.gear, { axe: tier, pick: tier });
     skilled(s, levels);
@@ -89,11 +98,15 @@ describe('tiers', () => {
     expect(rises(woods.map(({ needs }) => needs?.level ?? 1))).toBe(true);
     expect(rises(woods.map(({ xp }) => xp))).toBe(true);
     expect(rises(woods.map(({ hits }) => hits))).toBe(true);
-    const metals = ['ore', 'tin', 'iron', 'gold', 'crystal'] as const;
+    const metals = ['ore', 'tin', 'iron', 'gold', 'crystal', 'star'] as const;
     expect(rises(metals.map((id) => ROCKS[id].needs?.level ?? 1))).toBe(true);
-    expect(rises((['ore', 'tin', 'iron', 'steel', 'froststeel'] as const).map((id) => SMELT[id].level))).toBe(
-      true,
-    );
+    expect(
+      rises(
+        (['ore', 'tin', 'iron', 'steel', 'froststeel', 'embersteel', 'starmetal'] as const).map(
+          (id) => SMELT[id].level,
+        ),
+      ),
+    ).toBe(true);
     expect(rises(HOLD.slice(2))).toBe(true);
     for (const id of GEAR_IDS) {
       const tiers = Object.values(gearInfo(id).tiers);
@@ -103,12 +116,19 @@ describe('tiers', () => {
 
   it('never ask for a tool that cannot be made before', () => {
     // Whoever may forge a tool could get what it is made of with the tool before it.
-    const woodOf: Partial<Record<Tier, WoodId>> = { 3: 'oak', 4: 'willow', 5: 'amberwood', 6: 'blossom' };
+    const woodOf: Partial<Record<Tier, WoodId>> = {
+      3: 'oak',
+      4: 'willow',
+      5: 'amberwood',
+      6: 'blossom',
+      7: 'frostpine',
+      8: 'starwood',
+    };
     for (const [tier, wood] of Object.entries(woodOf)) {
       expect(TIMBER[wood].tier, wood).toBeLessThan(Number(tier));
       expect(gearInfo('axe').tiers[Number(tier) as Tier]!.cost).toHaveProperty(wood);
     }
-    for (const kind of ROCK_KINDS) expect(ROCKS[kind].tier).toBeLessThan(TIER.froststeel);
+    for (const kind of ROCK_KINDS) expect(ROCKS[kind].tier).toBeLessThan(TIER.starmetal);
   });
 
   it('build the first camp from plain wood, and use every wood for something', () => {
@@ -134,31 +154,34 @@ describe('woods', () => {
     expect(isleLayout('blossom').trees.some(({ kind }) => timberOf(kind).gives === 'blossom')).toBe(true);
   });
 
-  it.each(['oak', 'willow', 'amberwood'] as const)('%s takes its level and then its axe', (id) => {
-    const { tier, needs } = TIMBER[id];
-    const beside = (level: number, axe: number) => {
-      const world = start((s) => {
-        skilled(s, { woodcutting: level });
-        Object.assign(s.player.gear, { axe, pick: TIER.flint });
-      });
-      const hints = world.seen('hint');
-      const tree = world.besides((p) => p.type === 'tree' && timberOf(p.kind).gives === id);
-      const stands = () => world.home.plants.has(tree);
-      world.run(25, () => !stands());
-      return { ...world, hints, felled: !stands() };
-    };
-    const novice = beside(needs!.level - 1, TIER.froststeel);
-    expect(novice.felled).toBe(false);
-    expect(novice.hints).toEqual([{ id: 'needs-level', needs, good: id }]);
-    const poor = beside(needs!.level, tier - 1);
-    expect(poor.felled).toBe(false);
-    expect(poor.hints).toEqual([{ id: 'needs-better-axe', tier }]);
-    const able = beside(needs!.level, tier);
-    expect(able.felled).toBe(true);
-    able.run(6);
-    expect(able.player.stock.count(id)).toBeGreaterThanOrEqual(2);
-    expect(able.player.quests.did(id)).toBe(true);
-  });
+  it.each(['oak', 'willow', 'amberwood', 'starwood'] as const)(
+    '%s takes its level and then its axe',
+    (id) => {
+      const { tier, needs } = TIMBER[id];
+      const beside = (level: number, axe: number) => {
+        const world = start((s) => {
+          skilled(s, { woodcutting: level });
+          Object.assign(s.player.gear, { axe, pick: TIER.flint });
+        });
+        const hints = world.seen('hint');
+        const tree = world.besides((p) => p.type === 'tree' && timberOf(p.kind).gives === id);
+        const stands = () => world.home.plants.has(tree);
+        world.run(25, () => !stands());
+        return { ...world, hints, felled: !stands() };
+      };
+      const novice = beside(needs!.level - 1, TIER.starmetal);
+      expect(novice.felled).toBe(false);
+      expect(novice.hints).toEqual([{ id: 'needs-level', needs, good: id }]);
+      const poor = beside(needs!.level, tier - 1);
+      expect(poor.felled).toBe(false);
+      expect(poor.hints).toEqual([{ id: 'needs-better-axe', tier }]);
+      const able = beside(needs!.level, tier);
+      expect(able.felled).toBe(true);
+      able.run(6);
+      expect(able.player.stock.count(id)).toBeGreaterThanOrEqual(2);
+      expect(able.player.quests.did(id)).toBe(true);
+    },
+  );
 
   it('grow from a tree seed with a piece of their wood', () => {
     const { home, player } = start((s) => {
@@ -178,6 +201,41 @@ describe('woods', () => {
   });
 });
 
+describe('stars', () => {
+  const stars = homeLayout().rocks.filter(({ kind }) => kind === 'star');
+
+  it('lie in craters in the Highlands, with starwood around them', () => {
+    expect(stars).toHaveLength(CRATERS.count * CRATERS.stars);
+    expect(stars.every(({ x, z }) => regionAt(x, z) === 'highlands')).toBe(true);
+    // Numbers in saves stay as they are when new things come last.
+    expect(homeLayout().rocks.slice(-stars.length)).toEqual(stars);
+    const trees = homeLayout().trees.slice(-CRATERS.count * CRATERS.trees);
+    expect(trees.every(({ kind }) => timberOf(kind).gives === 'starwood')).toBe(true);
+  });
+
+  it('fall again at night, one at a time, for who broke one before', () => {
+    const { home, player } = start(() => {});
+    const there = () => home.plants.list.filter((p) => p.type === 'rock' && p.kind === 'star');
+    for (const star of there().slice(0, 2)) home.plants.remove(star);
+    expect(home.starFalls()).toBe(false);
+    player.reach('star');
+    expect([home.starFalls(), home.starFalls(), home.starFalls()]).toEqual([true, true, false]);
+    expect(there()).toHaveLength(stars.length);
+  });
+
+  it('make way for what was built there before, and never fall on it', () => {
+    const { x, z } = stars[0]!;
+    const { home, player } = start(
+      (s) => void s.home.pieces.push({ id: 'chest', ...snap('thing', x, z, 0) }),
+    );
+    const near = () => home.plants.near.around({ x, z }, 1).length;
+    expect(near()).toBe(0);
+    player.reach('star');
+    for (let i = 0; i < 4; i++) home.starFalls();
+    expect(near()).toBe(0);
+  });
+});
+
 describe('strength', () => {
   it('grows from felling, and from bringing goods to where they are used', () => {
     const { player } = start((s) => void (s.player.stock.pack = { wood: 2, oak: 2 }));
@@ -191,14 +249,16 @@ describe('strength', () => {
 describe('levels', () => {
   /** What one of everything on these islands teaches. Large rocks count for as much as they give. */
   it('can be learned from what there is before the next tier', () => {
-    const rocks = [homeLayout(), ...(['golden', 'blossom'] as const).map(isleLayout)].flatMap((l) => l.rocks);
+    const rocks = [homeLayout(), ...(['golden', 'blossom', 'frost'] as const).map(isleLayout)].flatMap(
+      (l) => l.rocks,
+    );
     const learned = (kinds: readonly string[]) =>
       rocks.reduce(
         (sum, r) => sum + (kinds.includes(r.kind) ? ROCKS[r.kind].xp * (r.size > 1.5 ? 4 : 1) : 0),
         0,
       );
     const known = ['stone', 'ore'];
-    for (const next of ['tin', 'iron', 'gold', 'crystal'] as const) {
+    for (const next of ['tin', 'iron', 'gold', 'crystal', 'star'] as const) {
       expect(learned(known), next).toBeGreaterThan(xpFor(ROCKS[next].needs!.level));
       known.push(next);
     }
@@ -214,6 +274,8 @@ describe('metals', () => {
           TIER.copper,
           { ...needs },
           { smelting: isAble ? level : level - 1 },
+          undefined,
+          true,
         );
         home.hero.place({ x: 1, z: 2.8 });
         run(1);
@@ -261,6 +323,19 @@ describe('metals', () => {
     expect(player.stock.count('bar')).toBe(1);
     expect(player.xp.smithing).toBe(2 * NAILS.bar.xp);
     expect(player.quests.times('nails')).toBe(2 * NAILS.bar.gives);
+  });
+
+  it('need embers of the Great Fire for embersteel', () => {
+    const stock = { ...SMELT.embersteel.needs };
+    const works = (isLit: boolean) => {
+      const { home, run } = smithy(TIER.froststeel, stock, { smelting: 50 }, undefined, isLit);
+      home.hero.place({ x: 1, z: 2.8 });
+      run(0.5);
+      return home.works;
+    };
+    const cold = works(false);
+    expect([cold.needsEmbers('embersteel'), cold.add('embersteel')]).toEqual([true, false]);
+    expect(works(true).add('embersteel')).toBe(true);
   });
 
   it('stay open for who used them before levels asked for anything', () => {

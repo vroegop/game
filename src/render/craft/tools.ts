@@ -30,6 +30,8 @@ const BLADES: Partial<Record<Tier, keyof typeof palette.blade>> = {
   [TIER.copper]: 'copper',
   [TIER.bronze]: 'bronze',
   [TIER.steel]: 'steel',
+  [TIER.embersteel]: 'embersteel',
+  [TIER.starmetal]: 'starmetal',
 };
 function sword(tier: Tier): Group {
   const group = new Group();
@@ -49,6 +51,8 @@ const METALS: Partial<Record<Tier, Tint>> = {
   [TIER.bronze]: palette.bronzeToolTint,
   [TIER.steel]: palette.steelToolTint,
   [TIER.froststeel]: palette.froststeelToolTint,
+  [TIER.embersteel]: palette.embersteelToolTint,
+  [TIER.starmetal]: palette.starToolTint,
 };
 
 /** The first tool: a flint in the bare hand. */
@@ -109,7 +113,7 @@ export function tool(models: Models, id: ToolId, tier: Tier = 1): Group {
       if (tier < 2) return inGroup(flintTool(models, id), Math.PI / 2);
       const metal = models.make(id === 'axe' ? 'axe' : 'pickaxe', 1.1);
       const color = METALS[tier];
-      return inGroup(color ? tint(metal, color) : metal, Math.PI);
+      return inGroup(color ? tint(metal, color, 'metal') : metal, Math.PI);
     }
   }
 }

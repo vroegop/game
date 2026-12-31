@@ -125,6 +125,8 @@ export interface GameEvents {
     day: number;
     brought: Goods;
     washedUp: number;
+    /** A star fell in the Highlands. */
+    star: boolean;
     comfort: number;
     tide: IsletId[];
     ore: number;

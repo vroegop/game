@@ -57,7 +57,7 @@ function slabs(g: Group, base: string, colors: readonly string[], columns: numbe
   }
 }
 
-const { oak, willow, amberwood, stone, blossom, golden, ice } = palette.styles;
+const { oak, willow, amberwood, stone, blossom, golden, ice, frostpine, starwood } = palette.styles;
 const LOOKS: Record<MadeStyle, Record<PieceRole, (g: Group) => void>> = {
   // Dark beams with light plaster between them.
   oak: {
@@ -226,6 +226,40 @@ const LOOKS: Record<MadeStyle, Record<PieceRole, (g: Group) => void>> = {
     },
     floor: (g) => slabs(g, ice.trim, [ice.wall[2], ice.wall[0]], 2, 2),
   },
+  // Round logs that stick out at the corners, with snow on top.
+  frostpine: {
+    wall(g) {
+      logs(g, -1, 1);
+      pillars(g, frostpine.trim, 0.3, WALL_HEIGHT);
+      snow(g);
+    },
+    door(g) {
+      for (const side of [-1, 1]) logs(g, side < 0 ? -1 : HALF_DOOR, side < 0 ? -HALF_DOOR : 1);
+      pillars(g, frostpine.trim, 0.3, WALL_HEIGHT);
+      pillars(g, frostpine.trim, 0.14, WALL_HEIGHT, HALF_DOOR);
+      lintel(g, frostpine.log[1], 2, WALL_HEIGHT - 0.12, 0.24, 0.32);
+      snow(g);
+    },
+    floor: (g) => slabs(g, frostpine.trim, [frostpine.log[0], frostpine.log[2]], 1, 4),
+  },
+  // Boards that stand upright, dark as the night, with stars of gold.
+  starwood: {
+    wall(g) {
+      uprights(g, -1, 1);
+      for (const y of [0.09, WALL_HEIGHT - 0.09]) lintel(g, starwood.trim, 2, y, 0.18, 0.32);
+      pillars(g, starwood.trim, 0.28, WALL_HEIGHT + 0.06);
+      stars(g);
+    },
+    door(g) {
+      for (const side of [-1, 1]) uprights(g, side < 0 ? -1 : HALF_DOOR, side < 0 ? -HALF_DOOR : 1);
+      pillars(g, starwood.trim, 0.28, WALL_HEIGHT + 0.06);
+      pillars(g, starwood.trim, 0.14, WALL_HEIGHT, HALF_DOOR);
+      lintel(g, starwood.trim, 1.9, WALL_HEIGHT - 0.12, 0.26, 0.34);
+      star(g, 0, WALL_HEIGHT - 0.12, 0.13, 0.4);
+      stars(g);
+    },
+    floor: (g) => slabs(g, starwood.trim, [starwood.board[0], starwood.board[2]], 5, 1),
+  },
 };
 /** Strands between two points of a wall, that go in front of one stake and behind the next. */
 function weave(g: Group, from: number, to: number): void {
@@ -286,6 +320,49 @@ function spikes(g: Group): void {
       size: [0.2, 0.46, 0.2],
       turn: [0, x, 0],
     });
+}
+function logs(g: Group, from: number, to: number): void {
+  const lines = 5;
+  const height = WALL_HEIGHT / lines;
+  for (let i = 0; i < lines; i++)
+    block(g, shapes.cylinder, {
+      color: frostpine.log[i % 3]!,
+      at: [(from + to) / 2, height * (i + 0.5), 0],
+      size: [height * 0.54, to - from, height * 0.54],
+      turn: [0, 0, Math.PI / 2],
+    });
+}
+function snow(g: Group): void {
+  lintel(g, frostpine.snow, 2, WALL_HEIGHT + 0.03, 0.1, 0.36);
+  for (const x of [-1, 1])
+    block(g, shapes.ball, {
+      color: frostpine.snow,
+      at: [x, WALL_HEIGHT + 0.04, 0],
+      size: [0.25, 0.15, 0.25],
+    });
+}
+function uprights(g: Group, from: number, to: number): void {
+  const count = Math.max(1, Math.round((to - from) / 0.29));
+  const width = (to - from) / count;
+  for (let i = 0; i < count; i++)
+    block(g, shapes.box, {
+      color: starwood.board[i % 3]!,
+      at: [from + width * (i + 0.5), WALL_HEIGHT / 2, 0],
+      size: [width - 0.02, WALL_HEIGHT - 0.04, 0.24 - (i % 2) * 0.05],
+    });
+}
+/** Two squares on top of each other, seen from both sides of the wall. */
+function star(g: Group, x: number, y: number, size: number, depth: number): void {
+  for (const turn of [0, Math.PI / 4])
+    block(g, shapes.box, {
+      color: starwood.star,
+      at: [x, y, 0],
+      size: [size, size, depth + turn * 0.01],
+      turn: [0, 0, turn],
+    });
+}
+function stars(g: Group): void {
+  for (const x of [-1, 1]) star(g, x, WALL_HEIGHT + 0.16, 0.2, 0.2);
 }
 
 const made = new Map<string, readonly Part[]>();

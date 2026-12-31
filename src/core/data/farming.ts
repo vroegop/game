@@ -89,9 +89,9 @@ export const FIELD = {
 export const bedsAt = (level: number) => Math.min(FIELD.most, FIELD.first + (level - 1) * FIELD.perLevel);
 
 /** Beds that one stroke does, by the tier of the hoe. */
-export const HOE_BEDS = [0, 0, 1, 2, 3, 4, 6] as const satisfies Record<Tier, number>;
+export const HOE_BEDS = [0, 0, 1, 2, 3, 4, 6, 8, 10] as const satisfies Record<Tier, number>;
 /** Beds that a full watering can is enough for. It is made together with the hoe. */
-export const CAN_HOLDS = [0, 0, 12, 18, 24, 32, 40] as const satisfies Record<Tier, number>;
+export const CAN_HOLDS = [0, 0, 12, 18, 24, 32, 40, 48, 60] as const satisfies Record<Tier, number>;
 
 /** What the repaired mill makes of wheat, in so many seconds. */
 export const MILLING = { gives: 'flour', needs: { wheat: 2 }, time: 15, xp: 6 } as const satisfies {

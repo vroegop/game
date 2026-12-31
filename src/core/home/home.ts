@@ -440,6 +440,8 @@ export class HomeSim {
     this.timers = world.timers;
     this.plants = new Plants(state);
     this.pieces = new Pieces(state.pieces);
+    // The craters came later than some houses.
+    for (const p of [...this.plants.list]) if (isStar(p) && this.isBuiltOver(p)) this.plants.remove(p);
     this.camps = new Camps(this.pieces);
     this.plan = new HousePlan(this, state.plan);
     this.gate = site(GATE, GATE.cost, state.gate);
@@ -1348,6 +1350,18 @@ export class HomeSim {
     if (isIslet(id)) this.player.reach('islet', known(ISLET_IDS));
     else this.player.reach('isle', known(ISLE_IDS));
   }
+  /** In some nights a star falls into a crater with room, once the player can break one. */
+  starFalls(): boolean {
+    const { plants, player, rng } = this;
+    if (!player.quests.did('star')) return false;
+    const open = plants.starsToFall.filter((at) => !this.isBuiltOver(at));
+    if (!open.length) return false;
+    plants.starFell(rng.pick(open));
+    return true;
+  }
+  private isBuiltOver(at: Vec2): boolean {
+    return this.pieces.list.some((piece) => distance(piece, at) < 2.4);
+  }
   /** In the night the tide brings new rocks to islets without any. */
   highTide(): IsletId[] {
     const here = isletAt(this.hero.position);
@@ -2186,11 +2200,15 @@ export class HomeSim {
     if (tier === TIER.bronze) player.reach('forge:bronze');
     if (tier === TIER.steel) player.reach('forge:steel');
     if (tier === TIER.froststeel) player.reach('forge:froststeel');
+    if (tier === TIER.embersteel) player.reach('forge:embersteel');
+    if (tier === TIER.starmetal) player.reach('forge:starmetal');
     if (gear === 'armor') player.reach('armor');
     hero.perform('cheer', { speed: 1.2 });
   }
 }
 
+/** Something of the craters. Planted starwood is the player's own. */
+const isStar = (p: Plant) => p.index !== null && (p.kind === 'star' || p.kind === 'starPine');
 /** Whether the player would read the same chances. */
 const sameFishes = (a: readonly FishChance[] = [], b: readonly FishChance[] = []) =>
   a.length === b.length &&

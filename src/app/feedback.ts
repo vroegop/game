@@ -130,7 +130,7 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   giftTaken: ['chest', 'success'],
 };
 const aTool = (gear: WareId, tier: Tier) =>
-  `${TIERS[tier] === 'Iron' ? 'an' : 'a'} ${gearName(gear, tier).toLowerCase()}`;
+  `${/^[EI]/.test(TIERS[tier]) ? 'an' : 'a'} ${gearName(gear, tier).toLowerCase()}`;
 const TRAINING: Partial<Record<SkillId, string>> = {
   woodcutting: 'Other trees teach you',
   mining: 'Other rocks teach you',
@@ -574,10 +574,11 @@ function connectHome(events: Emitter<GameEvents>): void {
       picture: 'house',
     });
   });
-  events.on('morning', ({ day, brought, washedUp, comfort, tide, ore, surprise, gifts, watered }) => {
+  events.on('morning', ({ day, brought, washedUp, comfort, tide, ore, star, surprise, gifts, watered }) => {
     const abroad = !!outerAt(useGame.getState().game.home.hero.position);
     const news = [
       surprise && aboutSurprise(surprise),
+      star && 'A star fell in the Highlands.',
       tide[0] && `The tide brought new rocks to ${ISLETS[tide[0]].name}.`,
       gifts.length > 0 && aboutGifts(gifts),
       watered && 'The rain watered your fields.',

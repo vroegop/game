@@ -104,6 +104,8 @@ export class Plants {
   readonly outer: Readonly<Record<OuterId, Outer>>;
   private readonly felled: Set<number>;
   private readonly mined: Set<number>;
+  /** Every place where a star can lie, with its number. */
+  private readonly stars: readonly (RockSpot & { index: number })[];
 
   constructor(state: PlantsState) {
     this.felled = new Set(state.felled);
@@ -115,6 +117,7 @@ export class Plants {
     rocks.forEach((r, index) => {
       if (!this.mined.has(index)) this.addRock(r, index);
     });
+    this.stars = rocks.flatMap((r, index) => (r.kind === 'star' ? [{ ...r, index }] : []));
     this.outer = Object.fromEntries(
       OUTER_IDS.map((id) => {
         const { round = 0, known = false, felled = [], mined = [] } = state.outer[id] ?? {};
@@ -184,6 +187,16 @@ export class Plants {
     if (plant.type === 'sapling') this.saplings.splice(this.saplings.indexOf(plant), 1);
     const gone = plant.outer ? this.outer[plant.outer] : { felled: this.felled, mined: this.mined };
     if (plant.index !== null) (plant.type === 'rock' ? gone.mined : gone.felled).add(plant.index);
+    this.version += 1;
+  }
+
+  /** Places of stars that were broken. */
+  get starsToFall(): readonly (RockSpot & { index: number })[] {
+    return this.stars.filter(({ index }) => this.mined.has(index));
+  }
+  starFell({ index, ...spot }: RockSpot & { index: number }): void {
+    this.mined.delete(index);
+    this.addRock(spot, index);
     this.version += 1;
   }
 

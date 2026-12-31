@@ -38,6 +38,11 @@ export type DeedId =
   | 'crystal'
   | 'forge:steel'
   | 'forge:froststeel'
+  | 'frostpine'
+  | 'starwood'
+  | 'star'
+  | 'forge:embersteel'
+  | 'forge:starmetal'
   /** Nails that were forged. */
   | 'nails'
   /** Gave a wall another style. */
@@ -759,6 +764,54 @@ export const QUESTS = {
     deed: 'forge:froststeel',
     gems: 20,
   },
+  frostpine: {
+    group: 'explore',
+    after: 'crystal',
+    icon: 'treeFrostpine',
+    text: 'Fell a frostpine',
+    hint: `The tall white pines of Frostfell. It takes ${woodLevel('frostpine')} and a steel axe`,
+    deed: 'frostpine',
+    gems: 15,
+    gives: 'Wood that burns hot enough for embersteel',
+  },
+  embersteel: {
+    group: 'craft',
+    after: 'froststeel',
+    icon: 'sword7',
+    text: 'Forge something from embersteel',
+    hint: `Froststeel, frostpine and embers of the Great Fire, at smelting level ${SMELT.embersteel.level}`,
+    deed: 'forge:embersteel',
+    gems: 30,
+  },
+  star: {
+    group: 'explore',
+    after: 'embersteel',
+    icon: 'star',
+    text: 'Break a fallen star',
+    hint: `Stars fall in the Highlands at night. It takes ${rockLevel('star')} and an embersteel pickaxe`,
+    deed: 'star',
+    gems: 20,
+  },
+  starwood: {
+    group: 'explore',
+    after: 'embersteel',
+    icon: 'treeStarwood',
+    text: 'Fell a starwood tree',
+    hint: `They grow where stars fell. It takes ${woodLevel('starwood')} and an embersteel axe`,
+    deed: 'starwood',
+    gems: 20,
+    gives: 'Wood for starmetal tools',
+  },
+  starmetal: {
+    group: 'craft',
+    after: 'star',
+    icon: 'sword8',
+    text: 'Forge something from starmetal',
+    hint: `Star shards and starwood, at smelting level ${SMELT.starmetal.level}`,
+    deed: 'forge:starmetal',
+    gems: 60,
+    gives: 'The best tools there are',
+  },
   restyle: {
     group: 'home',
     after: 'furnish',
@@ -1071,6 +1124,11 @@ export const QUEST_PATH: readonly QuestId[] = [
   'crystal',
   'froststeel',
   'secondfurnace',
+  'frostpine',
+  'embersteel',
+  'star',
+  'starwood',
+  'starmetal',
   'isles',
   'harbor',
   'landmarks',

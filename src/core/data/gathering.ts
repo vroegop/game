@@ -37,6 +37,7 @@ export const TREE_KINDS = [
   'snowCone',
   'blossomRound',
   'blossomBlock',
+  'starPine',
 ] as const;
 export type TreeKind = (typeof TREE_KINDS)[number];
 
@@ -64,7 +65,16 @@ export const TIMBER: Record<WoodId, Timber> = {
     hits: 16,
     tier: TIER.iron,
     needs: { ...woodcutting(40), unless: 'blossom' },
-    xp: 360,
+    xp: 500,
+  },
+  frostpine: { gives: 'frostpine', yields: 2, hits: 28, tier: TIER.steel, needs: woodcutting(50), xp: 1100 },
+  starwood: {
+    gives: 'starwood',
+    yields: 2,
+    hits: 64,
+    tier: TIER.embersteel,
+    needs: woodcutting(60),
+    xp: 2200,
   },
 };
 /** Trees of better wood. All others give plain wood. */
@@ -75,6 +85,8 @@ const BETTER: Partial<Record<TreeKind, WoodId>> = {
   autumnBlock: 'amberwood',
   blossomRound: 'blossom',
   blossomBlock: 'blossom',
+  snowPine: 'frostpine',
+  starPine: 'starwood',
 };
 /** What comes out of a tree, and what it takes. */
 export const timberOf = (kind: TreeKind): Timber => TIMBER[BETTER[kind] ?? 'wood'];
@@ -93,7 +105,7 @@ interface RockInfo {
   needs?: Needs;
   xp: number;
 }
-const mining = (level: number, unless: 'tin' | 'iron' | 'gold' | 'crystal'): Needs => ({
+const mining = (level: number, unless: 'tin' | 'iron' | 'gold' | 'crystal' | 'star'): Needs => ({
   skill: 'mining',
   level,
   unless,
@@ -102,16 +114,23 @@ const mining = (level: number, unless: 'tin' | 'iron' | 'gold' | 'crystal'): Nee
  * `tier` is the pickaxe that is needed at least, and every next kind takes one blow more with that one.
  * `yields` is an average, before `TOOL_YIELD`. The part behind the point is a chance of one more.
  */
-export const ROCKS: Record<'stone' | 'ore' | 'tin' | 'iron' | 'gold' | 'crystal', RockInfo> = {
+export const ROCKS: Record<'stone' | 'ore' | 'tin' | 'iron' | 'gold' | 'crystal' | 'star', RockInfo> = {
   stone: { hits: 10, yields: 2, tier: TIER.flint, xp: 40 },
   ore: { hits: 10, yields: 2.5, tier: TIER.flint, xp: 40 },
   tin: { hits: 12, yields: 1.25, tier: TIER.copper, needs: mining(10, 'tin'), xp: 90 },
   iron: { hits: 14, yields: 1.5, tier: TIER.bronze, needs: mining(20, 'iron'), xp: 170 },
   gold: { hits: 24, yields: 2.5, tier: TIER.iron, needs: mining(30, 'gold'), xp: 300 },
-  crystal: { hits: 36, yields: 2, tier: TIER.steel, needs: mining(40, 'crystal'), xp: 450 },
+  crystal: { hits: 36, yields: 2, tier: TIER.steel, needs: mining(40, 'crystal'), xp: 800 },
+  /** Mining opens them before anyone can melt them, because the metal of level 50 has no ore of its own. */
+  star: { hits: 80, yields: 2, tier: TIER.embersteel, needs: mining(50, 'star'), xp: 2200 },
 };
 export type RockKind = keyof typeof ROCKS;
 export const ROCK_KINDS = Object.keys(ROCKS) as RockKind[];
+/**
+ * Where stars fell in the Highlands: rocks in a small crater, with starwood around them. Every night one more falls
+ * into a crater that is not full.
+ */
+export const CRATERS = { count: 6, stars: 3, trees: 6, room: 5.5 };
 /** A vein is a large rock that takes three times the work and gives four times as much. */
 export const VEIN = { hits: 3, yields: 4, size: 1.65 };
 

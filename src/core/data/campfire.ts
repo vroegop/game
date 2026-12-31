@@ -15,5 +15,13 @@ export const FIRE = {
 } as const;
 
 /** What can burn, and for how much plain wood it counts. The button that fills the fire takes only plain wood. */
-export const FUEL: Partial<Record<GoodId, number>> = { wood: 1, oak: 2, willow: 2, amberwood: 3, blossom: 3 };
+export const FUEL: Partial<Record<GoodId, number>> = {
+  wood: 1,
+  oak: 2,
+  willow: 2,
+  amberwood: 3,
+  blossom: 3,
+  frostpine: 4,
+  starwood: 5,
+};
 export const FUEL_IDS = Object.keys(FUEL) as GoodId[];

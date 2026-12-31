@@ -5,7 +5,7 @@ import { bake, build, type Part } from '../engine/geometry';
 import { tint, type Models } from '../engine/models';
 import { palette } from '../palette';
 import { block, shapes } from './block';
-import { crystal, crystalRock } from './crystal';
+import { crystal, crystalRock, star, starRock } from './crystal';
 import { cropSeeds, harvestGood, harvestMeal } from './farm';
 import { blossomRoast, fish, fishPlatter, glowcap, grilledFish, worm } from './food';
 import { emberStone, oldGear, spiritGlass } from './rare';
@@ -42,13 +42,21 @@ export function goods(models: Models, what: LooseId): Group {
     case 'tin':
       return tint(models.make('ironNugget', 1.1), palette.tinTint);
     case 'bronzebar':
-      return tint(models.make('bar'), palette.bronzeBarTint, true);
+      return tint(models.make('bar'), palette.bronzeBarTint, 'solid');
     case 'ironbar':
-      return tint(models.make('bar'), palette.ironBarTint, true);
+      return tint(models.make('bar'), palette.ironBarTint, 'solid');
     case 'oak':
     case 'willow':
     case 'amberwood':
+    case 'frostpine':
+    case 'starwood':
       return log(what);
+    case 'star':
+      return star();
+    case 'embersteelbar':
+      return tint(models.make('bar'), palette.embersteelBarTint, 'solid');
+    case 'starbar':
+      return tint(models.make('bar'), palette.starBarTint, 'solid');
     case 'nails':
       return nails();
     case 'blossom':
@@ -56,9 +64,9 @@ export function goods(models: Models, what: LooseId): Group {
     case 'gold':
       return models.make('goldNugget', 1.1);
     case 'steelbar':
-      return tint(models.make('bar'), palette.steelBarTint, true);
+      return tint(models.make('bar'), palette.steelBarTint, 'solid');
     case 'froststeelbar':
-      return tint(models.make('bar'), palette.froststeelBarTint, true);
+      return tint(models.make('bar'), palette.froststeelBarTint, 'solid');
     case 'goldbar':
       return models.make('goldBar');
     case 'crystal':
@@ -198,6 +206,7 @@ const ORES = {
 function makeRock(models: Models, kind: RockKind): RockLook {
   if (kind === 'stone') return { parts: models.parts('rockStack'), size: 0.55 };
   if (kind === 'crystal') return { parts: bake(new Group().add(crystalRock(models))), size: 0.82 };
+  if (kind === 'star') return { parts: bake(new Group().add(starRock(models))), size: 0.7 };
   const ore = ORES[kind];
   const group = new Group();
   const body = models.make('rockRound');

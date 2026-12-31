@@ -9,14 +9,18 @@ const point = new CylinderGeometry(0, 1, 1, 6);
 
 type Shard = readonly [x: number, z: number, lean: number, turn: number, length: number, width: number];
 /** Six-sided crystals that grow out of one place. The tips catch the light. */
-function shards(list: readonly Shard[]): Group {
+function shards(
+  list: readonly Shard[],
+  colors: readonly string[] = palette.crystal,
+  tip: string = palette.crystalTip,
+): Group {
   const g = new Group();
   list.forEach(([x, z, lean, turn, length, width], i) => {
     const one = new Group();
-    const color = palette.crystal[i % palette.crystal.length]!;
+    const color = colors[i % colors.length]!;
     block(one, shaft, { color, at: [0, length * 0.36, 0], size: [width, length * 0.72, width] });
     block(one, point, {
-      color: palette.crystalTip,
+      color: tip,
       at: [0, length * 0.86, 0],
       size: [width, length * 0.28, width],
     });
@@ -41,6 +45,31 @@ export const crystal = (): Group =>
       ]),
     ),
   );
+
+/** A piece of a star: a short, broad shard with splinters around it. */
+export const star = (): Group =>
+  build(
+    bake(
+      shards(
+        [
+          [0, 0, 0.35, 0.4, 0.52, 0.2],
+          [0.12, 0.08, 0.95, -0.6, 0.4, 0.13],
+          [-0.12, 0.02, 0.95, 2.4, 0.4, 0.13],
+          [0, -0.12, 0.95, 1.2, 0.34, 0.11],
+        ],
+        palette.star,
+        palette.starTip,
+      ),
+    ),
+  );
+/** A star that lies in the burnt rock that it hit, with rays to all sides. */
+export function starRock(models: Models): Group {
+  const body = tint(models.make('rockRound', 0.95), palette.starRockTint);
+  body.position.y = 0.45;
+  const rays: Shard[] = [[0, 0, 0.12, 0, 2.2, 0.5]];
+  for (let i = 0; i < 6; i++) rays.push([0, 0, 0.75 + (i % 2) * 0.45, i * 1.05, 1.9 - (i % 2) * 0.25, 0.32]);
+  return new Group().add(body, shards(rays, palette.star, palette.starTip));
+}
 
 /** A rock that crystals broke open, the tallest in the middle. */
 export function crystalRock(models: Models): Group {

@@ -11,6 +11,7 @@ import {
   type DeedId,
   type GoodId,
   type Goods,
+  type Job,
   type JobId,
   type OreId,
   type StationId,
@@ -62,6 +63,10 @@ const DEED_OF: Partial<Record<GoodId, DeedId>> = {
   crystal: 'crystal',
   oak: 'oak',
   steelbar: 'forge:steel',
+  froststeelbar: 'forge:froststeel',
+  frostpine: 'frostpine',
+  star: 'star',
+  starwood: 'starwood',
 };
 const isOre = (job: JobId): job is OreId => (ORE_IDS as readonly JobId[]).includes(job);
 
@@ -110,9 +115,13 @@ export class Works {
       );
     });
   }
-  /** Whether the player is good enough at smelting for a metal. Everybody can grind. */
+  /** Whether the player can make it: they are good enough at smelting, and have embers when it takes them. */
   knows(job: JobId): boolean {
-    return this.home.player.meets({ skill: 'smelting', level: JOBS[job].level });
+    return !this.needsEmbers(job) && this.home.player.meets({ skill: 'smelting', level: JOBS[job].level });
+  }
+  /** Whether it waits for the Great Fire. */
+  needsEmbers(job: JobId): boolean {
+    return !!(JOBS[job] as Job).embers && !this.home.greatFire.isLit;
   }
   places({ id, work }: Station): number {
     return placesOf(work, id, this.levels[id]);

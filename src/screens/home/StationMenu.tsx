@@ -33,7 +33,7 @@ import { Button } from '../../ui/Button';
 import { Cost } from '../../ui/Cost';
 import { motion, useLinger } from '../../ui/hooks';
 import { Icon } from '../../ui/Icon';
-import { Lock } from '../../ui/Lock';
+import { Lock, NoteLock } from '../../ui/Lock';
 import { Picture } from '../../ui/Picture';
 import { QuickCard, QuickMenu } from '../../ui/QuickMenu';
 import { Ring } from '../../ui/Ring';
@@ -119,6 +119,7 @@ function JobCard({ job, isFull, isWanted, onFull }: JobProps) {
   const { home, player } = useGame((s) => s.game);
   const { gives, needs } = JOBS[job];
   const isKnown = useLive(() => home.works.knows(job));
+  const needsEmbers = useLive(() => home.works.needsEmbers(job));
   const canPay = useLive(() => player.stock.has(needs));
   const count = useLive(() => player.stock.count(gives));
   const price = useRef<HTMLSpanElement>(null);
@@ -133,7 +134,9 @@ function JobCard({ job, isFull, isWanted, onFull }: JobProps) {
       label={
         isKnown
           ? `Add a ${name.toLowerCase()}, you have ${count}`
-          : `${name}, opens at smelting level ${JOBS[job].level}`
+          : needsEmbers
+            ? `${name}, takes embers of the Great Fire`
+            : `${name}, opens at smelting level ${JOBS[job].level}`
       }
       className={isWanted && canPay && isKnown ? 'quick-card--wanted' : ''}
       off={!canPay || isFull || !isKnown}
@@ -143,7 +146,13 @@ function JobCard({ job, isFull, isWanted, onFull }: JobProps) {
       <i className="quick-card__count">{count}</i>
       <b>{name}</b>
       <span ref={price}>
-        {isKnown ? <Cost goods={needs} /> : <Lock skill="smelting" level={JOBS[job].level} />}
+        {isKnown ? (
+          <Cost goods={needs} />
+        ) : needsEmbers ? (
+          <NoteLock>Great Fire</NoteLock>
+        ) : (
+          <Lock skill="smelting" level={JOBS[job].level} />
+        )}
       </span>
     </QuickCard>
   );

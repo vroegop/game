@@ -181,6 +181,32 @@ export function todoOf(home: HomeSim, id: QuestId): Todo[] {
       ];
     case 'steel':
       return [...forged('steel', 'pick', TIER.steel), line('Forge something from steel', false)];
+    case 'frostpine':
+      return [
+        level('woodcutting', TIMBER.frostpine.needs!.level),
+        line('Forge a steel axe', gear.axe >= TIER.steel),
+        line('Fell a tall white pine in Frostfell', false),
+      ];
+    case 'starwood':
+      return [
+        level('woodcutting', TIMBER.starwood.needs!.level),
+        line('Forge an embersteel axe', gear.axe >= TIER.embersteel),
+        line('Fell a tree beside a crater', false),
+      ];
+    case 'star':
+      return [
+        level('mining', ROCKS.star.needs!.level),
+        line('Forge an embersteel pickaxe', gear.pick >= TIER.embersteel),
+        line('Break a star in the Highlands', false),
+      ];
+    case 'embersteel':
+      return [
+        line('Light the Great Fire', greatFire.isLit),
+        ...forged('embersteel', 'pick', TIER.embersteel),
+        line('Forge something from embersteel', false),
+      ];
+    case 'starmetal':
+      return [...forged('starmetal', 'pick', TIER.starmetal), line('Forge something from starmetal', false)];
     case 'froststeel':
       return [
         ...forged('froststeel', 'pick', TIER.froststeel),
