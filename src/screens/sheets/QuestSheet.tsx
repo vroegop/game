@@ -91,7 +91,7 @@ export function QuestSheet({ leaving, onClose }: SheetProps) {
 
 function opensWith(id: QuestId, waitsForDeed: boolean): string {
   const { after, needs } = questInfo(id);
-  if (waitsForDeed && needs === 'seed') return 'Opens with your first seed';
+  if (waitsForDeed && needs === 'seed') return 'Opens with your first tree seed';
   return `Opens after: ${questInfo(after!).text.replace(/^./, (c) => c.toLowerCase())}`;
 }
 

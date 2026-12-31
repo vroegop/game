@@ -1,5 +1,5 @@
 import { Group, type Object3D, Vector3 } from 'three';
-import { entries, GOOD_IDS, type GearId } from '../../core/data';
+import { entries, GOOD_IDS, isLight, type GearId } from '../../core/data';
 import { hitsNeeded } from '../../core/home/plants';
 import { goods } from '../craft/goods';
 import { dial } from '../craft/marks';
@@ -89,19 +89,23 @@ export class HeroView implements View {
     return this.item ? this.item.localToWorld(tip) : tip;
   }
 
-  /** What is in the backpack shows on the hero's back. It is merged, so ten logs are one mesh. */
+  /**
+   * What has to go to a chest shows on the hero's back. Bait and other small things stay in the backpack, so
+   * they would hang there forever. It is merged, so ten logs are one mesh.
+   */
   private carry(): void {
     const { game, models } = this.stage;
     const { pack } = game.player.stock;
-    const key = entries(pack).join();
+    const heavy = entries(pack).filter(([good, n]) => n > 0 && !isLight(good));
+    const key = heavy.join();
     if (key !== this.packed) {
       this.packed = key;
       this.pack.traverse((node: Object3D) => isSolidMesh(node) && node.geometry.dispose());
       this.pack.clear();
       const stack = new Group();
-      const list = GOOD_IDS.flatMap((good) => Array<typeof good>(pack[good] ?? 0).fill(good)).slice(
-        -MOST_ON_BACK,
-      );
+      const list = GOOD_IDS.filter((good) => !isLight(good))
+        .flatMap((good) => Array<typeof good>(pack[good] ?? 0).fill(good))
+        .slice(-MOST_ON_BACK);
       list.forEach((good, i) => {
         const item = goods(models, good);
         const log = good === 'wood' || good === 'blossom';

@@ -68,6 +68,15 @@ describe('Quests', () => {
     expect(afterFirstDay().isOpen('mendOak')).toBe(false);
   });
 
+  it('lead to a field right after the first copper tool, and long before armour', () => {
+    const quests = afterFirstDay();
+    for (const id of ['smelt', 'forge'] as const) quests.finish(id);
+    expect(quests.pinned).toBe('hoe');
+    quests.finish('hoe');
+    expect(quests.pinned).toBe('field');
+    expect(QUEST_PATH.indexOf('soup')).toBeLessThan(QUEST_PATH.indexOf('armor'));
+  });
+
   it('open the trees with the first seed', () => {
     const quests = afterFirstDay();
     expect(quests.isOpen('plant')).toBe(false);

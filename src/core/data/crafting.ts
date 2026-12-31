@@ -49,6 +49,8 @@ interface GearInfo {
   gives: string;
   /** Whose levels open it. Without one it is smithing. */
   skill?: SkillId;
+  /** The skill that begins with the first one. The anvil shows it on top until then. */
+  starts?: SkillId;
   tiers: Partial<Record<Tier, Forging>>;
 }
 /** Gold needs blossom wood, and crystal needs gold: every far island has a part in the best gear. */
@@ -77,6 +79,7 @@ export const FORGE = {
   },
   hoe: {
     name: 'hoe',
+    starts: 'farming',
     gives: 'Works the land, with a larger watering can',
     tiers: {
       2: { cost: { bar: 2, wood: 2 }, gives: 'Works the land. A watering can comes with it' },

@@ -46,7 +46,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 28;
+export const SAVE_VERSION = 29;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -355,6 +355,13 @@ export const migrations: Migrations = {
     home.fields = { crop: 'carrot', can: 0 };
     return save;
   }),
+  // Until version 29 whoever was past the first tools never heard of farming. Now it is their next quest, once.
+  28: forGames((save) => {
+    const { quests } = (save as unknown as SaveV28).player;
+    const next = ['hoe', 'field', 'carrots'].find((id) => !quests.done.includes(id));
+    if (next && quests.done.includes('forge')) quests.pinned = next;
+    return save;
+  }),
 };
 
 type AnyGame = { player: object; home: object };
@@ -366,6 +373,9 @@ function forGames(change: (save: AnyGame) => unknown): (data: unknown) => unknow
   return (data) => (hasGame(data) ? change(data) : data);
 }
 
+interface SaveV28 {
+  player: { quests: { done: string[]; pinned: string } };
+}
 interface SaveV27 {
   player: { gear: Record<string, number>; xp: Record<string, number>; crops?: object };
   home: { fields?: object };

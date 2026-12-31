@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GREAT_FIRE } from '../data';
+import { GREAT_FIRE, type QuestId } from '../data';
 import { Game } from '../game';
 import { Rng } from '../rng';
 import { Quests } from '../rules/quests';
@@ -286,7 +286,8 @@ describe('game save', () => {
     const { player, home, settings } = defaultSave();
     const old = (gear: object, pinned = 'iron') => {
       const done = ['flint', 'tree', 'pick', 'stone', 'room', 'bed', 'chest', 'sleep', 'smelt', 'forge'];
-      const quests = { counts: { forge: 1 }, done: [...done], pinned };
+      // Who knows farming gets no new quest from version 29.
+      const quests = { counts: { forge: 1 }, done: [...done, 'hoe', 'field', 'carrots'], pinned };
       const stock = { ...player.stock, chest: { iron: 7, ironbar: 4 } };
       return fromVersion(18, { settings, home, player: { ...player, stock, gear, quests } }).player;
     };
@@ -394,6 +395,18 @@ describe('game save', () => {
     game.home.fields.beds[0]!.soil.left = 7;
     expect(game.save().home.pieces.at(-1)!.soil).toEqual({ ...soil, left: 7 });
     expect(soil.left).toBe(12.5);
+  });
+
+  it('shows farming once to whoever was past it in version 28', () => {
+    const pinnedWith = (...done: QuestId[]) => {
+      const save = defaultSave();
+      const quests = { counts: {}, done, pinned: 'armor' };
+      return fromVersion(28, { ...save, player: { ...save.player, quests } }).player.quests.pinned;
+    };
+    expect(pinnedWith('forge', 'iron')).toBe('hoe');
+    expect(pinnedWith('forge', 'iron', 'hoe')).toBe('field');
+    expect(pinnedWith('forge', 'iron', 'hoe', 'field', 'carrots')).toBe('armor');
+    expect(pinnedWith('flint')).toBe('armor');
   });
 
   it('puts a heavy backpack of version 26 in the chest, and gives boats and harbors their place', () => {

@@ -30,7 +30,7 @@ export function lootLines({ goods = {}, seeds = 0, gems = 0, plan, map }: Loot):
     n,
     name: GOODS[good].name,
   }));
-  if (seeds) lines.push({ picture: 'seed', n: seeds, name: seeds > 1 ? 'Seeds' : 'Seed' });
+  if (seeds) lines.push({ picture: 'seed', n: seeds, name: seeds > 1 ? 'Tree seeds' : 'Tree seed' });
   if (gems) lines.push({ picture: 'gem', n: gems, name: gems > 1 ? 'Gems' : 'Gem' });
   if (plan) lines.push({ picture: plan, n: 1, name: pieceInfo(plan).name });
   if (map) lines.push({ picture: 'treasuremap', n: 1, name: 'Treasure map' });
@@ -41,7 +41,7 @@ export interface LootLine {
   n: number;
   name: string;
 }
-/** For example "4 gems, 2 seeds and a plan for a lava lamp". */
+/** For example "4 gems, 2 tree seeds and a plan for a lava lamp". */
 export function lootWords({ plan, map, ...rest }: Loot): string {
   const parts = lootLines(rest).map(({ n, name }) => `${n} ${name.toLowerCase()}`);
   if (plan) parts.push(`a plan for a ${pieceInfo(plan).name.toLowerCase()}`);
