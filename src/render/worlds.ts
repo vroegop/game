@@ -44,6 +44,7 @@ import { StrangersView } from './home/strangersView';
 import { TraderView } from './home/traderView';
 import { TreasureView } from './home/treasureView';
 import { WeatherView } from './home/weatherView';
+import { BuildsView } from './home/buildsView';
 import { WorksView } from './home/worksView';
 import { palette } from './palette';
 import { ArenaView } from './wild/arenaView';
@@ -101,6 +102,7 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
         new FishingView(stage, hero),
         new KitchenView(stage),
         new HelpersView(stage),
+        new BuildsView(stage),
         new StrangersView(stage),
         new GreatFireView(stage),
         new NeighborsView(stage),

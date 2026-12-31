@@ -37,3 +37,12 @@ export const motion = {
       320,
     ),
 };
+
+/** Draws again every second, for a time that counts down while nothing else happens. */
+export function useClock(): void {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const timer = window.setInterval(() => tick((n) => n + 1), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+}

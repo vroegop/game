@@ -28,6 +28,7 @@ import {
   isWood,
   ORE_IDS,
   type Needs,
+  type SiteId,
   type SkillId,
   type WareId,
   type WoodId,
@@ -107,6 +108,10 @@ export type Step =
   | { do: 'wait'; at: StationId }
   /** In the same menu: a longer queue. */
   | { do: 'enlarge' }
+  /** A helper builds there. Without a name everybody is busy somewhere else. */
+  | { do: 'building'; at: SiteId; by: string | null }
+  /** Everything is there, and nobody to build with it. */
+  | { do: 'findHelper'; name: string }
   /** The player's campfire is out, and it is time to sleep. */
   | { do: 'light' }
   /** The backpack is full. */
@@ -408,7 +413,7 @@ export class Guide {
       case 'stone':
         return this.rock('stone');
       case 'gate':
-        return this.toSite(gate.left, 'gate', { type: 'gate', gate });
+        return this.toCrew('gate') ?? this.toSite(gate.left, 'gate', { type: 'gate', gate });
       case 'wave2':
       case 'wave5':
       case 'wave10':
@@ -788,9 +793,28 @@ export class Guide {
     return { type: 'fire', at: kitchen.fire };
   }
 
+  /** To the helper who builds something, or to somebody who can. Null when it is the player's turn. */
+  private toCrew(id: SiteId): Landmark | null {
+    const { crew, helpers, strangers, gate } = this.home;
+    const build = crew.of(id);
+    if (!build) return null;
+    const [guest] = strangers.list;
+    if (!helpers.length && guest) {
+      if (guest.promised) return this.toHouse();
+      this.step = { do: 'findHelper', name: guest.name };
+      return { type: 'person', id: guest.id, at: guest.body.position };
+    }
+    const by = helpers.find((helper) => helper.id === build.by)?.name ?? null;
+    this.step = { do: 'building', at: id, by };
+    if (id === 'gate') return { type: 'gate', gate };
+    return { type: 'place', id, at: LANDMARK_SPOTS[id] };
+  }
+
   /** What a ruin still needs, or the ruin itself when the player has all of it. */
-  private ruin(id: LandmarkId): Landmark {
+  private ruin(id: LandmarkId): Landmark | null {
     const { repairs } = this.home;
+    const crew = this.toCrew(id);
+    if (crew) return crew;
     const landmark: Landmark = { type: 'place', id, at: LANDMARK_SPOTS[id] };
     const step = repairInfo(id).steps[repairs.stepOf(id)];
     if (step && 'bring' in step) return this.toSite(repairs.needs(id), id, landmark, repairs.near === id);

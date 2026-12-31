@@ -1,6 +1,7 @@
 import { Group } from 'three';
 import { GATE } from '../../core/data';
 import { delivered } from '../../core/home/home';
+import { distance } from '../../core/math';
 import { arch, portal } from '../craft/gate';
 import { ease, now, random } from '../engine/frame';
 import { bake, build, isSolidMesh } from '../engine/geometry';
@@ -9,7 +10,10 @@ import { palette } from '../palette';
 
 const OPEN = 1.2;
 
-/** The ruin that becomes a gate: as many stones in place as there is material delivered. */
+/** The part of the stones that lies in place when all material is there. A helper lifts the others. */
+const BY_MATERIAL = 0.4;
+
+/** The ruin that becomes a gate, stone by stone: some with the material, and the others while a helper builds. */
 export class GateView implements View {
   private readonly stage: Stage;
   private readonly gate = new Group();
@@ -28,35 +32,16 @@ export class GateView implements View {
     this.gate.add(object, this.portal);
     stage.root.add(this.gate);
     const { gate } = stage.game.home;
-    const gateDelivered = delivered(gate);
-    for (const stone of loose.slice(0, this.stonesAt(gateDelivered))) this.lift(stone, 1);
-    this.placed = this.stonesAt(gateDelivered);
+    this.placed = this.stonesNow;
+    for (const stone of loose.slice(0, this.placed)) this.lift(stone, 1);
     this.settle();
     this.portal.visible = gate.open;
     if (gate.open) this.glow();
-    stage.on('gateFed', ({ delivered: part }) => {
-      const count = this.stonesAt(part);
-      for (const stone of loose.slice(this.placed, count)) {
-        this.moving += 1;
-        this.unsettle();
-        stage.tween(
-          0.6,
-          (k) => this.lift(stone, ease.inOut(k)),
-          () => {
-            stage.shake(0.06);
-            stage.dust({ x: GATE.x, y: stone.to.y, z: GATE.z }, 4, 0.18);
-            this.moving -= 1;
-            if (!this.moving) this.settle();
-          },
-        );
-      }
-      this.placed = Math.max(this.placed, count);
-    });
     stage.on('gateOpened', () => {
       const { open } = this.portal.material.uniforms;
       this.portal.visible = true;
       stage.tween(1.1, (k) => (open!.value = k * OPEN));
-      stage.shake(0.3);
+      if (distance(GATE, stage.game.home.hero.position) < 25) stage.shake(0.3);
       stage.sparks.burst({ x: GATE.x, y: 2, z: GATE.z }, palette.portalOpens, 36, {
         speed: 7,
         up: 6,
@@ -67,6 +52,7 @@ export class GateView implements View {
     });
   }
   update(): void {
+    this.place(this.stonesNow);
     if (!this.portal.visible || !now(7)) return;
     this.stage.sparks.add(
       { x: GATE.x + random(-0.8, 0.8), y: random(0.6, 2.6), z: GATE.z + random(-0.8, 0.8) },
@@ -79,6 +65,24 @@ export class GateView implements View {
     this.unsettle();
   }
 
+  /** Lifts what belongs in place by now. */
+  private place(count: number): void {
+    const { stage } = this;
+    for (const stone of this.arch.loose.slice(this.placed, count)) {
+      this.moving += 1;
+      this.unsettle();
+      stage.tween(
+        0.6,
+        (k) => this.lift(stone, ease.inOut(k)),
+        () => {
+          stage.dust({ x: GATE.x, y: stone.to.y, z: GATE.z }, 4, 0.18);
+          this.moving -= 1;
+          if (!this.moving) this.settle();
+        },
+      );
+    }
+    this.placed = Math.max(this.placed, count);
+  }
   private settle(): void {
     const { object } = this.arch;
     this.still = build(bake(object));
@@ -93,8 +97,12 @@ export class GateView implements View {
     this.still = null;
   }
 
-  private stonesAt(delivered: number): number {
-    return Math.floor(delivered * this.arch.loose.length + 0.001);
+  private get stonesNow(): number {
+    const { gate, crew } = this.stage.game.home;
+    const build = crew.of('gate');
+    const built = gate.open ? 1 : build ? crew.partOf(build) : 0;
+    const part = BY_MATERIAL * delivered(gate) + (1 - BY_MATERIAL) * built;
+    return Math.floor(part * this.arch.loose.length + 0.001);
   }
   private lift({ mesh, from, fromTurn, to, toTurn }: (typeof this.arch.loose)[number], k: number): void {
     mesh.position.lerpVectors(from, to, k);

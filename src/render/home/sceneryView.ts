@@ -10,7 +10,7 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { LANDMARK_IDS, repairInfo, type LandmarkId } from '../../core/data';
 import { LANDMARK_SPOTS, regionAt, type HillId, type Scenery } from '../../core/home/layout';
-import type { Vec2 } from '../../core/math';
+import { distance, type Vec2 } from '../../core/math';
 import { landmark, LIGHT_HEIGHT, MILL_HUB, millSails, MINE_LAMP } from '../craft/ruins';
 import type { Flock } from '../engine/flock';
 import { ease, frame, now, random, smooth } from '../engine/frame';
@@ -49,6 +49,8 @@ export const LOOKS: Record<Scenery['id'], Look> = {
   mine: { parts: whole('mine'), half: 5.6, height: 6.6 },
   wreck: { parts: whole('wreck'), half: 3, height: 10 },
 };
+/** Paces from which a heavy step is felt. */
+const NEARBY = 25;
 /** Radians per second. */
 const SAIL_SPEED = 0.75;
 /** Colors that fly around at a blow. */
@@ -78,10 +80,12 @@ export class SceneryView implements View {
 
   constructor(stage: Stage) {
     this.stage = stage;
-    const { repairs, plants } = stage.game.home;
+    const { repairs, plants, crew } = stage.game.home;
     this.copies = plants.scenery.map((thing) => {
       const look = LOOKS[thing.id];
-      const kind = isHill(thing.id) ? this.hill(thing, look) : this.ruin(thing.id, repairs.stepOf(thing.id));
+      const kind = isHill(thing.id)
+        ? this.hill(thing, look)
+        : this.ruin(thing.id, repairs.stepOf(thing.id), !!crew.of(thing.id));
       const slot = kind.flock.add(thing.x, 0, thing.z, thing.turn, thing.size);
       const copy: Copy = { thing, look, ...kind, slot, glassSlot: null };
       if (!isHill(thing.id)) this.landmarks.set(thing.id, copy);
@@ -98,6 +102,9 @@ export class SceneryView implements View {
       stage.shake(0.05);
     });
     stage.on('repairStep', ({ id, step }) => this.change(id, step));
+    // Material lies ready, also when nobody has time yet.
+    for (const type of ['buildBegan', 'buildWaits'] as const)
+      stage.on(type, ({ id }) => id !== 'gate' && this.prepare(id));
     stage.on('repaired', ({ id }) => this.celebrate(id));
   }
 
@@ -143,8 +150,9 @@ export class SceneryView implements View {
       (parts) => regrass(parts, grass),
     );
   }
-  private ruin(id: LandmarkId, step: number): Kind {
-    return this.kind(id + step, () => landmark(this.stage.models, id, step));
+  private ruin(id: LandmarkId, step: number, isBuilding = false): Kind {
+    const key = `${id}${step}${isBuilding ? 'builds' : ''}`;
+    return this.kind(key, () => landmark(this.stage.models, id, step, isBuilding));
   }
   private kind(
     key: string,
@@ -165,22 +173,28 @@ export class SceneryView implements View {
 
   // ---------- Repairs ----------
 
+  /** Poles and planks for a helper. */
+  private prepare(id: LandmarkId): void {
+    const kind = this.ruin(id, this.stage.game.home.repairs.stepOf(id), true);
+    if (kind.flock !== this.landmarks.get(id)!.flock) this.change(id, kind);
+  }
   /** The next step stands there, with a little bounce and a lot of dust. */
-  private change(id: LandmarkId, step: number): void {
+  private change(id: LandmarkId, to: number | Kind): void {
     const { stage } = this;
     const copy = this.landmarks.get(id)!;
     const { thing, look } = copy;
     copy.flock.remove(copy.slot);
     if (copy.glassSlot !== null) copy.glass.remove(copy.glassSlot);
     copy.glassSlot = null;
-    Object.assign(copy, this.ruin(id, step));
+    Object.assign(copy, typeof to === 'number' ? this.ruin(id, to) : to);
     copy.slot = copy.flock.add(thing.x, 0, thing.z, thing.turn, thing.size);
     stage.tween(0.5, (k) => {
       if (copy.glassSlot !== null) return;
       const high = 0.9 + 0.1 * ease.back(k);
       copy.flock.set(copy.slot, thing.x, 0, thing.z, thing.turn, 2 - high, high);
     });
-    stage.shake(0.18);
+    // A helper may finish it while the player is somewhere else.
+    if (distance(stage.game.home.hero.position, thing) < NEARBY) stage.shake(0.18);
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2;
       const at = { x: thing.x + Math.cos(a) * look.half, y: 0.4, z: thing.z + Math.sin(a) * look.half };
@@ -192,7 +206,7 @@ export class SceneryView implements View {
     const { x, z } = LANDMARK_SPOTS[id];
     const { height, half } = LOOKS[id];
     this.revive(id, 0);
-    stage.shake(0.25);
+    if (distance(stage.game.home.hero.position, { x, z }) < NEARBY) stage.shake(0.25);
     for (let i = 0; i < 4; i++)
       stage.after(i * 0.28, () => {
         const at = { x: x + random(-half, half), y: height * random(0.4, 0.9), z: z + random(-half, half) };

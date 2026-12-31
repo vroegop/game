@@ -36,10 +36,11 @@ const goodsOf = (step?: RepairStep): Goods => (step && 'bring' in step ? { ...st
 const blowsOf = (step?: RepairStep): number => (step && 'blows' in step ? step.blows : 0);
 /** Seconds between two pieces that fly to a landmark. */
 const FEED_EVERY = 0.12;
-/** After a step the player gets a moment to look at it. */
-const ADMIRE = 1.6;
 
-/** Landmarks are ruins that the player brings back to life, step by step. Every one gives something back. */
+/**
+ * Landmarks are ruins that the player brings back to life, step by step, with helpers who build with the material.
+ * Every one gives something back.
+ */
 export class Repairs {
   /** Goes up with every step that is done. */
   version = 0;
@@ -151,8 +152,8 @@ export class Repairs {
     const { id } = repair;
     this.home.after(0.32, () => this.home.events.emit('repairFed', { id, good }));
     if (total(repair.left)) return;
-    this.finishStep(repair, 0.5);
-    this.cooldown = ADMIRE;
+    // A helper takes it from here.
+    this.home.crew.begin(id);
   }
   /** The side of a landmark that the hero stands on. */
   edgeOf(id: LandmarkId, from: Vec2 = this.home.hero.position): Vec2 {
@@ -198,6 +199,11 @@ export class Repairs {
     this.working = null;
   }
 
+  /** A helper is done with the material that the player brought. */
+  built(id: LandmarkId): void {
+    this.finishStep(this.all[id], 0);
+  }
+  /** Without a delay it is reported right away, also when nobody listens yet. */
   private finishStep(repair: Repair, delay: number): void {
     const { id } = repair;
     const { home } = this;
@@ -210,7 +216,7 @@ export class Repairs {
     const { step } = repair;
     const isDone = !next;
     if (isDone && id === 'lighthouse') home.explorer.reveal(LANDMARK_SPOTS.lighthouse, GIFTS.light);
-    home.after(delay, () => {
+    const report = () => {
       home.events.emit('repairStep', { id, step, of: steps.length });
       home.player.gain('building', isDone ? XP.repair : XP.repairStep);
       home.player.reach(`mend:${id}`, step);
@@ -218,6 +224,8 @@ export class Repairs {
       if (id === 'mine') this.firstOre();
       home.events.emit('repaired', { id, count: this.done });
       home.player.reach('repaired', this.done);
-    });
+    };
+    if (delay) home.after(delay, report);
+    else report();
   }
 }
