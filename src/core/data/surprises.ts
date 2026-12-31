@@ -89,7 +89,7 @@ export const TREASURE = {
   abroad: 0.4,
 };
 
-/** What something is worth to the trader. They leave the rest alone. */
+/** What something is worth to the trader. They leave the rest alone. A bar is worth a little more than what goes into it. */
 export const WORTH: Partial<Record<GoodId, number>> = {
   wood: 1,
   stone: 1.2,
@@ -101,25 +101,25 @@ export const WORTH: Partial<Record<GoodId, number>> = {
   willow: 3,
   fish: 3,
   onion: 3.5,
-  bar: 4,
+  bar: 8,
   iron: 4,
   amberwood: 4,
   tomato: 4,
   wheat: 4.5,
   blossom: 5,
   gold: 7,
-  bronzebar: 8,
+  bronzebar: 17,
   flour: 9,
   crystal: 9,
-  ironbar: 10,
-  goldbar: 16,
-  steelbar: 18,
-  froststeelbar: 30,
+  ironbar: 19,
+  goldbar: 32,
+  steelbar: 25,
+  froststeelbar: 68,
   frostpine: 6,
   starwood: 9,
   star: 14,
-  embersteelbar: 50,
-  starbar: 80,
+  embersteelbar: 102,
+  starbar: 88,
   pumpkin: 18,
 };
 

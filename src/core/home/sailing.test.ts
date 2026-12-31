@@ -177,6 +177,14 @@ describe('carrying', () => {
     player.gain('carrying', 60);
     expect(player.stock.carry).toBeGreaterThan(CARRY.first);
   });
+  it('makes nobody stronger who throws things away', () => {
+    const { player } = start();
+    const { stock, xp } = player;
+    stock.pick('stone');
+    const [n, before] = [stock.pack.stone!, xp.carrying];
+    stock.discard('stone', n);
+    expect([stock.pack.stone, xp.carrying]).toEqual([0, before]);
+  });
 });
 
 describe('storms', () => {

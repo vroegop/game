@@ -4,6 +4,7 @@ import { angleDelta, lerp } from '../../core/math';
 import type { Action, Body, Gait } from '../../core/sim/body';
 import { frame } from './frame';
 import type { Models } from './models';
+import { isHidden } from './sight';
 
 type Hand = 'right' | 'left';
 
@@ -70,6 +71,7 @@ export class Figure {
     this.action = action;
     this.gait = gait;
     this.mixer.update(frame.delta);
+    this.skin!.visible = !isHidden(object.position);
   }
 
   private start(action: Action): void {

@@ -40,6 +40,7 @@ import { SceneryView } from './home/sceneryView';
 import { meadow } from './home/meadow';
 import { SeaView } from './home/seaView';
 import { ShoreView } from './home/shoreView';
+import { SpotView } from './home/spotView';
 import { StorageView } from './home/storageView';
 import { GreatFireView } from './home/greatFireView';
 import { NeighborsView } from './home/neighborsView';
@@ -130,6 +131,7 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
         new CloudsView(stage),
         new GuideView(stage),
         new NewsView(stage),
+        new SpotView(stage),
         new OverviewView(stage),
         new MiniMapView(stage),
         new WindView(stage),

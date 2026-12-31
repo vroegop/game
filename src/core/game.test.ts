@@ -764,10 +764,10 @@ describe('stations', () => {
     // Nothing goes in by itself.
     expect(game.player.stock.count('ore')).toBe(15);
     for (let i = 0; i < 5; i++) home.works.add('ore');
-    expect(home.works.rushPrice).toBe(30);
+    expect(home.works.rushPrice).toBe(10);
     home.works.rush();
     expect(game.player.stock.count('bar')).toBe(5);
-    expect(game.player.stock.gems).toBe(10);
+    expect(game.player.stock.gems).toBe(30);
 
     home.hero.place({ x: -3, z: 2.6 });
     run(0.5);

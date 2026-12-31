@@ -37,7 +37,7 @@ export function reportDetails(): string[] {
     `Version ${__APP_VERSION__}, ${Capacitor.isNativePlatform() ? 'Android app' : 'web'}`,
     `${deviceOf(userAgent)}, ${browserOf(userAgent)}`,
     `Screen ${innerWidth} x ${innerHeight}, interface ${Math.round(ui.scale * 100)}%`,
-    `Graphics ${settings.quality}, ${debugInfo.fps} fps, sharpness ${debugInfo.pixelRatio}`,
+    `Graphics ${settings.quality}, ${debugInfo.fps} fps, sharpness ${debugInfo.pixelRatio}${debugInfo.light ? ', drawing less' : ''}`,
     whereabouts(),
     ...faults.map((fault) => `Error: ${fault}`),
   ];

@@ -12,6 +12,7 @@ import {
   type MeshStandardMaterial,
   type Object3D,
   SkinnedMesh,
+  Sphere,
   Vector3,
 } from 'three';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -103,6 +104,8 @@ function windOn(id: string): number {
   return id.startsWith('grass') || id === 'bush' ? 0.09 : 0;
 }
 
+/** Everything that a body reaches in any move, so that nobody is drawn who is out of the picture. */
+const AROUND_BODY = new Sphere(new Vector3(0, 1.2, 0), 3);
 /** Corners. */
 const SMALL_PART = 900;
 
@@ -114,9 +117,10 @@ function mergeCharacter(scene: Group): Group {
     const material = toLambert(node.material);
     node.material = material;
     node.castShadow = true;
-    node.frustumCulled = false;
-    if (node instanceof SkinnedMesh)
+    if (node instanceof SkinnedMesh) {
+      node.boundingSphere = AROUND_BODY.clone();
       byMaterial.set(material, [...(byMaterial.get(material) ?? []), node as SkinnedMesh]);
+    }
   });
   for (const [material, parts] of byMaterial) {
     // Glowing eyes and other small parts: their shadow falls inside the one of the body.
@@ -128,7 +132,7 @@ function mergeCharacter(scene: Group): Group {
     if (parts.some((p) => bones(p) !== bones(first))) continue;
     const merged = new SkinnedMesh(mergeGeometries(parts.map((p) => p.geometry)), material);
     merged.castShadow = !small;
-    merged.frustumCulled = false;
+    merged.boundingSphere = AROUND_BODY.clone();
     first.parent!.add(merged);
     merged.bind(first.skeleton, first.bindMatrix);
     for (const part of parts) part.removeFromParent();
@@ -177,7 +181,7 @@ class Wardrobe {
     for (const mesh of others) mesh.removeFromParent();
     first!.material = paint;
     first!.castShadow = true;
-    first!.frustumCulled = false;
+    first!.boundingSphere = AROUND_BODY.clone();
   }
 
   /** One mesh of everything that is worn, so a whole outfit is one draw call. */

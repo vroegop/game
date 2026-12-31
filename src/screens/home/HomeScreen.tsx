@@ -79,7 +79,9 @@ function useWelcome(): void {
   const away = useGame((s) => s.away);
   const openSheet = useGame((s) => s.openSheet);
   useEffect(() => {
-    if (!away || total(away.brought) + away.bars + away.trees + away.crops + away.built.length === 0) return;
+    if (!away) return;
+    const { brought, bars, flour, trees, crops, built } = away;
+    if (total(brought) + bars + flour + trees + crops + built.length === 0) return;
     const timer = window.setTimeout(() => openSheet('away'), WELCOME_MS);
     return () => window.clearTimeout(timer);
   }, [away, openSheet]);

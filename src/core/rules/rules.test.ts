@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOOST_IDS, CARRY, FOES, STATIONS, TWIN_PLACES, type Tier } from '../data';
+import { BOOST_IDS, CARRY, entries, FOES, JOBS, STATIONS, TWIN_PLACES, WORTH, type Tier } from '../data';
 import { Rng } from '../rng';
 import {
   addJob,
@@ -189,11 +189,20 @@ describe('a queue', () => {
     addJob(furnace, 'iron', PLACES, stock);
     addJob(furnace, 'ore', PLACES, stock);
     expect(queueTime(furnace)).toBe(300);
-    expect(gemsFor(queueTime(furnace))).toBe(30);
+    expect(gemsFor(queueTime(furnace))).toBe(10);
     expect(runQueue(furnace, 250)).toEqual(['iron']);
     expect(queueTime(furnace)).toBeCloseTo(50);
     expect(runQueue(furnace, Infinity)).toEqual(['ore']);
     expect(furnace).toEqual({ queue: [], left: 0, out: ['ironbar', 'bar'] });
+  });
+  it('skips more with every gem the longer it takes', () => {
+    expect([0, 1, 60, 61, 240, 600, 720, 3600].map(gemsFor)).toEqual([0, 1, 6, 7, 9, 15, 16, 40]);
+  });
+  it('makes nothing that is worth less than what goes into it', () => {
+    for (const { gives, needs } of Object.values(JOBS)) {
+      const material = entries(needs).reduce((sum, [good, n]) => sum + WORTH[good]! * n, 0);
+      expect(WORTH[gives], gives).toBeGreaterThanOrEqual(material);
+    }
   });
   it('melts two at a time in a twin furnace, and goes on with what was in the old one', () => {
     const stock = new Stock({ hasChest: true, chest: { ore: 40, wood: 20 } });

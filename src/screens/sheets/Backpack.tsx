@@ -145,6 +145,7 @@ function Slot({ good, n, of = Infinity, canGrow, picked, onPick }: SlotProps) {
 function Details({ good, stock }: { good: GoodId; stock: Stock }) {
   const home = useGame((s) => s.game.home);
   const next = stock.nextUpgrade(good);
+  const carried = stock.pack[good] ?? 0;
   return (
     <div className="picked">
       <p>
@@ -164,8 +165,13 @@ function Details({ good, stock }: { good: GoodId; stock: Stock }) {
       )}
       {isMeal(good) && <EatButton meal={good} />}
       {stock.stored(good) > 0 && !isPart(good) && (
-        <Button look="sand" cue="back" onClick={() => stock.use(good)}>
+        <Button look="sand" cue="back" onClick={() => stock.discard(good)}>
           Throw one away
+        </Button>
+      )}
+      {carried > 1 && !isPart(good) && (
+        <Button look="sand" cue="back" onClick={() => stock.discard(good, carried)}>
+          Throw all {carried} in the backpack away
         </Button>
       )}
     </div>

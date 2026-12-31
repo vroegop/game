@@ -2,6 +2,7 @@ import { BatchedMesh, type Color, Euler, Group, type Material, Matrix4, Quaterni
 import type { Area, Relief } from '../../core/home/relief';
 import type { Copies } from './flock';
 import { coarse, type Part } from './geometry';
+import { sight } from './sight';
 
 const matrix = new Matrix4();
 const position = new Vector3();
@@ -15,6 +16,18 @@ export interface FreeCopies extends Copies {
   pose(slot: number, x: number, y: number, z: number, how: Matrix4): void;
   /** Multiplies the colors of one copy. It keeps them until it is tinted again. */
   tint(slot: number, color: Color): void;
+}
+
+/** Leaves out every copy that does not show, and in the shadow pass every copy whose shadow does not. */
+class Seen extends BatchedMesh {
+  override onBeforeRender(...[renderer, scene, camera, ...rest]: Parameters<BatchedMesh['onBeforeRender']>) {
+    super.onBeforeRender(renderer, scene, sight.lens ?? camera, ...rest);
+  }
+  override onBeforeShadow(
+    ...[renderer, object, camera, light, ...rest]: Parameters<BatchedMesh['onBeforeShadow']>
+  ) {
+    super.onBeforeShadow(renderer, object, camera, sight.shadows ?? light, ...rest);
+  }
 }
 
 /** One material with every model that has it. */
@@ -65,7 +78,7 @@ export class Assortment<Id extends string> {
       sizes.set(material, size);
     }
     for (const [material, { corners, indices }] of sizes) {
-      const mesh = new BatchedMesh(room, corners, indices, material);
+      const mesh = new Seen(room, corners, indices, material);
       mesh.castShadow = cast;
       mesh.receiveShadow = true;
       mesh.sortObjects = false;

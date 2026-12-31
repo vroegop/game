@@ -70,6 +70,32 @@ describe('forging', () => {
     expect(player.items.count('helmet4')).toBe(2);
   });
 
+  it('finishes what was begun when the player goes on with something else', () => {
+    const { home, player, run } = start();
+    const cost = itemInfo('helmet4').forge!.cost.ironbar!;
+    const interruptions = [
+      () => home.openBuilder(),
+      () => home.arriveAt({ x: 1, z: 1.5 }, { x: 0, z: 0 }),
+      () => home.forge('boots4'),
+      () => home.forgeNails('ironbar'),
+    ];
+    for (const [i, interrupt] of interruptions.entries()) {
+      home.builder.close();
+      home.hero.place({ x: 1, z: 1.5 });
+      const bars = player.stock.count('ironbar');
+      expect(home.forge('helmet4')).toBe(true);
+      run(0.4);
+      // Nothing is paid yet, so nothing is lost when the game closes now.
+      expect(player.stock.count('ironbar')).toBe(bars);
+      interrupt();
+      run(0.1);
+      expect(player.stock.count('ironbar')).toBe(bars - cost);
+      expect(player.items.count('helmet4')).toBe(i + 1);
+      run(8);
+    }
+    expect(player.items.count('boots4')).toBe(1);
+  });
+
   it('counts five different pieces for the quest of the iron suit', () => {
     const { home, player, forge } = start();
     forge('helmet4');

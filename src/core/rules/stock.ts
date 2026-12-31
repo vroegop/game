@@ -277,6 +277,16 @@ export class Stock {
     this.onChange();
     return true;
   }
+  /** Throws goods away. Nobody gets strong from that. */
+  discard(good: GoodId, n = 1): void {
+    let left = n;
+    for (const place of [this.pack, this.hasChest ? this.chestOf(this.land!) : {}, this.hold]) {
+      const part = Math.min(left, place[good] ?? 0);
+      this.take(place, good, part);
+      left -= part;
+    }
+    if (left < n) this.onChange();
+  }
   pay(cost: Goods): boolean {
     if (!this.has(cost)) return false;
     for (const [good, n] of entries(cost)) this.use(good, n);

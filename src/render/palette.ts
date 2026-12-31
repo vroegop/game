@@ -32,6 +32,8 @@ export const palette = {
   bareEarth: '#b98f62',
   /** The glass of a house. */
   window: { day: '#7fa6b8', lit: '#ffc45e' },
+  /** Around the room of the hero, on a phone that is too slow for the world outside. */
+  indoors: '#2a1b46',
   /** Houses: walls, what holds them together, and two rows of the roof with its edge. */
   styles: {
     timber: { roof: ['#d8643f', '#c65436'], edge: '#8f3b28' },

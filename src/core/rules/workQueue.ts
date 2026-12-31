@@ -1,12 +1,4 @@
-import {
-  GEM_SECONDS,
-  JOBS,
-  stationInfo,
-  TWIN_PLACES,
-  type GoodId,
-  type JobId,
-  type StationId,
-} from '../data';
+import { GEM_SKIPS, JOBS, stationInfo, TWIN_PLACES, type GoodId, type JobId, type StationId } from '../data';
 import type { Stock } from './stock';
 
 /** Jobs that wait for each other, such as bars in a furnace or flour in the mill. */
@@ -111,4 +103,13 @@ export function runsOf(jobs: readonly JobId[]): { job: JobId; n: number }[] {
 }
 
 /** Price in gems to finish something right away. */
-export const gemsFor = (seconds: number) => Math.max(0, Math.ceil(seconds / GEM_SECONDS));
+export function gemsFor(seconds: number): number {
+  let gems = 0;
+  let from = 0;
+  for (const { upTo, each } of GEM_SKIPS) {
+    gems += Math.max(0, Math.min(seconds, upTo) - from) / each;
+    from = upTo;
+  }
+  // What a clock leaves behind the comma is no gem of its own.
+  return Math.max(0, Math.ceil(gems - 1e-6));
+}
