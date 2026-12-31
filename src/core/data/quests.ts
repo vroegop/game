@@ -1,7 +1,13 @@
+import { SMELT } from './crafting';
 import type { CropId } from './farming';
 import type { FolkId } from './folk';
 import type { LandmarkId } from './regions';
 import { REPAIRS } from './repairs';
+import { ROCKS, TIMBER, type RockKind } from './gathering';
+import type { WoodId } from './goods';
+
+const woodLevel = (id: WoodId) => `woodcutting level ${TIMBER[id].needs?.level}`;
+const rockLevel = (id: RockKind) => `mining level ${ROCKS[id].needs?.level}`;
 
 /** Things the player does that quests count. They count from the start, also when no quest asks for them yet. */
 export type DeedId =
@@ -25,10 +31,15 @@ export type DeedId =
   | 'armor'
   /** The first of each material of the far islands, and the first gear made of it. */
   | 'blossom'
+  | 'oak'
+  | 'willow'
+  | 'amberwood'
   | 'gold'
   | 'crystal'
-  | 'forge:gold'
-  | 'forge:crystal'
+  | 'forge:steel'
+  | 'forge:froststeel'
+  /** Nails that were forged. */
+  | 'nails'
   /** Gave a wall another style. */
   | 'restyle'
   | 'seed'
@@ -592,7 +603,7 @@ export const QUESTS = {
     group: 'mend',
     after: 'sleep',
     needs: 'found:oak',
-    icon: 'oak',
+    icon: 'greatoak',
     text: 'Heal the Great Oak',
     hint: 'Cut the thorns, feed the roots with fish, prop up the branches',
     deed: 'mend:oak',
@@ -606,7 +617,7 @@ export const QUESTS = {
     needs: 'found:mine',
     icon: 'mine',
     text: 'Open the lost mine',
-    hint: 'Break the rubble, then bring wood for props and iron for rails',
+    hint: 'Break the rubble, then bring oak for props and iron for rails',
     deed: 'mend:mine',
     of: 4,
     gems: 10,
@@ -618,7 +629,7 @@ export const QUESTS = {
     needs: 'found:wreck',
     icon: 'wreck',
     text: 'Restore the broken ship',
-    hint: 'New planks, new masts, and sails to hoist',
+    hint: 'Planks of oak, masts of willow, and sails to hoist',
     deed: 'mend:wreck',
     of: 4,
     gems: 10,
@@ -697,7 +708,7 @@ export const QUESTS = {
     after: 'gold',
     icon: 'brig',
     text: 'Build a brig',
-    hint: 'On the dock, from what the far islands have',
+    hint: 'On the dock, from amberwood and steel',
     deed: 'brig',
     gems: 30,
     gives: 'The largest ship',
@@ -707,7 +718,7 @@ export const QUESTS = {
     after: 'sailboat',
     icon: 'blossom',
     text: 'Fell a blossom tree',
-    hint: 'On Blossom Isle in the east. It takes an iron axe',
+    hint: `On Blossom Isle in the east. It takes ${woodLevel('blossom')} and an iron axe`,
     deed: 'blossom',
     gems: 5,
   },
@@ -716,35 +727,36 @@ export const QUESTS = {
     after: 'sailboat',
     icon: 'gold',
     text: 'Mine gold',
-    hint: 'On the Golden Coast in the south. It takes an iron pickaxe',
+    hint: `On the Golden Coast in the south. It takes ${rockLevel('gold')} and an iron pickaxe`,
     deed: 'gold',
     gems: 5,
   },
   crystal: {
     group: 'explore',
-    after: 'gilded',
+    after: 'sailboat',
+    needs: 'forge:steel',
     icon: 'crystal',
     text: 'Break ice crystal',
-    hint: 'In Frostfell, far in the north. It takes a gold pickaxe',
+    hint: `In Frostfell, far in the north. It takes ${rockLevel('crystal')} and a steel pickaxe`,
     deed: 'crystal',
     gems: 10,
   },
-  gilded: {
+  steel: {
     group: 'craft',
-    after: 'gold',
+    after: 'iron',
     icon: 'pick5',
-    text: 'Forge something from gold',
-    hint: 'With blossom wood for the handle. Smithing opens it',
-    deed: 'forge:gold',
+    text: 'Forge something from steel',
+    hint: `Iron and oak make steel, at smelting level ${SMELT.steel.level}. Handles are of amberwood`,
+    deed: 'forge:steel',
     gems: 10,
   },
-  frosted: {
+  froststeel: {
     group: 'craft',
     after: 'crystal',
     icon: 'sword6',
-    text: 'Forge something from crystal',
-    hint: 'The best there is. Smithing opens it',
-    deed: 'forge:crystal',
+    text: 'Forge something from froststeel',
+    hint: `Steel and ice crystal, at smelting level ${SMELT.froststeel.level}. Handles are of blossom wood`,
+    deed: 'forge:froststeel',
     gems: 20,
   },
   restyle: {
@@ -848,6 +860,46 @@ export const QUESTS = {
     of: 5,
     gems: 5,
   },
+  oak: {
+    group: 'craft',
+    after: 'forge',
+    icon: 'treeOak',
+    text: 'Fell an oak',
+    hint: `Close to the start, in the Mill Meadows. It takes ${woodLevel('oak')} and a copper axe`,
+    deed: 'oak',
+    gems: 3,
+    gives: 'Wood for better tools and houses',
+  },
+  nails: {
+    group: 'craft',
+    after: 'forge',
+    icon: 'nails',
+    text: 'Forge a dozen nails',
+    hint: 'From any bar at the anvil. It is the best way to learn smithing',
+    deed: 'nails',
+    of: 12,
+    gems: 3,
+  },
+  willow: {
+    group: 'craft',
+    after: 'bronze',
+    icon: 'treeWillow',
+    text: 'Fell a willow',
+    hint: `They stand by the water. It takes ${woodLevel('willow')} and a bronze axe`,
+    deed: 'willow',
+    gems: 5,
+    gives: 'Wood for iron tools and a sailboat',
+  },
+  amberwood: {
+    group: 'craft',
+    after: 'willow',
+    icon: 'treeAmberwood',
+    text: 'Fell an amber tree',
+    hint: `The orange trees of the Amber Woods. It takes ${woodLevel('amberwood')} and an iron axe`,
+    deed: 'amberwood',
+    gems: 10,
+    gives: 'Wood for steel tools',
+  },
   largerfurnace: {
     group: 'craft',
     after: 'forge',
@@ -862,7 +914,7 @@ export const QUESTS = {
     after: 'crystal',
     icon: 'furnace',
     text: 'Build a second furnace',
-    hint: 'It takes gold and ice crystal, after every upgrade of the first',
+    hint: 'It takes steel and ice crystal, after every upgrade of the first',
     deed: 'secondfurnace',
     gems: 20,
   },
@@ -871,7 +923,7 @@ export const QUESTS = {
     after: 'forge',
     icon: 'bronzebar',
     text: 'Forge something from bronze',
-    hint: 'Two copper ore and one tin make a bar. Tin takes a copper pickaxe',
+    hint: `Two copper ore and one tin make a bar, at smelting level ${SMELT.tin.level}. Handles are of oak`,
     deed: 'forge:bronze',
     gems: 5,
   },
@@ -880,7 +932,7 @@ export const QUESTS = {
     after: 'bronze',
     icon: 'iron',
     text: 'Mine iron',
-    hint: 'On the outskirts of the island. It takes a bronze pickaxe',
+    hint: `On the outskirts of the island. It takes ${rockLevel('iron')} and a bronze pickaxe`,
     deed: 'iron',
     gems: 5,
   },
@@ -988,12 +1040,15 @@ export const QUEST_PATH: readonly QuestId[] = [
   'soup',
   'mendLighthouse',
   'bowl',
+  'oak',
+  'nails',
   'largerfurnace',
   'bronze',
   'meet',
   'helper',
   'mendMill',
   'iron',
+  'willow',
   'furnish',
   'meetTorben',
   'homeTorben',
@@ -1009,11 +1064,12 @@ export const QUEST_PATH: readonly QuestId[] = [
   'gate',
   'wave2',
   'sailboat',
-  'blossom',
   'gold',
-  'gilded',
+  'amberwood',
+  'steel',
+  'blossom',
   'crystal',
-  'frosted',
+  'froststeel',
   'secondfurnace',
   'isles',
   'harbor',

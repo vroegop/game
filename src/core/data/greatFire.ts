@@ -26,7 +26,7 @@ export const GREAT_FIRE = {
     { text: 'Rebuild the hearth', bring: { stone: 40, wood: 20 } },
     { text: 'Forge a new bowl', bring: { stone: 20, bar: 6 }, folk: 1 },
     { text: 'Raise the pillars', bring: { stone: 60, bronzebar: 6 }, folk: 2 },
-    { text: 'Stack the wood', bring: { wood: 80, ironbar: 4 }, folk: 3 },
+    { text: 'Stack the wood', bring: { wood: 40, oak: 30, willow: 10, ironbar: 4 }, folk: 3 },
     { text: 'Light the Great Fire', label: 'Light the Great Fire', move: 'use', blows: 1 },
   ] as readonly FireStep[],
   /** Steps after which the notice board stands again. */

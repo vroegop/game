@@ -92,10 +92,10 @@ export class Hearths {
     home.events.emit('woodAdded', { at: { x: near.x, z: near.z }, good, delay });
     return true;
   }
-  /** As much as fits, the plainest wood first. */
+  /** As much plain wood as fits. Better wood burns longer, but nobody should lose it by accident. */
   fill(): boolean {
     let n = 0;
-    for (const good of FUEL_IDS) while (this.add(good, n * 0.07)) n += 1;
+    while (this.add('wood', n * 0.07)) n += 1;
     return n > 0;
   }
   /** Makes a new fire. It takes a moment, and walking away stops it. */

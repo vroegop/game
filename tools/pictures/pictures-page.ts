@@ -38,6 +38,7 @@ import { ship } from '../../src/render/craft/ships';
 import { outfit } from '../../src/render/craft/outfit';
 import { roof } from '../../src/render/craft/roof';
 import { timber } from '../../src/render/craft/timber';
+import { treeParts } from '../../src/render/craft/trees';
 import { tool } from '../../src/render/craft/tools';
 import { bake, build } from '../../src/render/engine/geometry';
 import { loadModels, type Models, tint } from '../../src/render/engine/models';
@@ -221,9 +222,19 @@ function subject(models: Models, id: PictureId): readonly [Object3D, Direction] 
       return [build(chart()), [0.25, 0.3, 1.5]];
     case 'lighthouse':
     case 'mill':
-    case 'oak':
     case 'mine':
       return [build(LOOKS[id].parts(models)), USUAL];
+    case 'greatoak':
+      return [build(LOOKS.oak.parts(models)), USUAL];
+    case 'treeOak':
+    case 'seedOak':
+      return [build(treeParts(models, 'oak')), USUAL];
+    case 'treeWillow':
+    case 'seedWillow':
+      return [build(treeParts(models, 'willow')), USUAL];
+    case 'treeAmberwood':
+    case 'seedAmberwood':
+      return [build(treeParts(models, 'autumnRound')), USUAL];
     case 'wreck':
       return [build(LOOKS[id].parts(models)), [1.5, 0.7, 0.5]];
     case 'dock':

@@ -71,6 +71,8 @@ export class Stock {
   great = false;
   /** Called after every change, for the HUD and for saving. */
   onChange: () => void = () => undefined;
+  /** Called when something from the backpack was used for work: carrying it there made the player stronger. */
+  onCarried: (good: GoodId, n: number) => void = () => undefined;
   /** Islands with a chest. */
   private readonly chestsOn = new Set<LandId>();
   private readonly chests: Partial<Record<LandId, Goods>>;
@@ -264,6 +266,7 @@ export class Stock {
     for (const place of [this.pack, this.hasChest ? this.chestOf(this.land!) : {}, this.hold]) {
       const part = Math.min(left, place[good] ?? 0);
       this.take(place, good, part);
+      if (part && place === this.pack) this.onCarried(good, part);
       left -= part;
     }
     this.onChange();

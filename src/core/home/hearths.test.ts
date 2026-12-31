@@ -163,6 +163,17 @@ describe('a campfire', () => {
     expect(hearths.nights(hearths.own!)).toBe(5);
   });
 
+  it('burns better wood for longer, but only when the player picks it', () => {
+    const { home, player, goToFire } = start(withWood(4));
+    const { hearths } = home;
+    goToFire();
+    player.stock.chest.oak = 5;
+    player.stock.chest.wood = 0;
+    expect(hearths.fill()).toBe(false);
+    expect(hearths.fuels).toEqual(['wood', 'oak']);
+    expect(hearths.add('oak')).toBe(true);
+    expect(hearths.own!.wood).toBe(6);
+  });
   it('is saved with its wood, and older saves start with some', () => {
     const { game, home, night } = start();
     night();

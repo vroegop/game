@@ -52,6 +52,11 @@ new things that repeat the flag that fits.
 - **A style for houses:** `STYLES` and three pieces with a `role` and `style` in `core/data/building.ts`, their look in
   `render/craft/styles.ts`, colors in `palette.styles`. Compare parts of a house by `roleOf`, never by id.
 - **A material:** `core/data/goods.ts`, then how it lies on the ground in `render/craft/goods.ts`, then the pictures.
+- **A tier of metal:** `TIERS`, `SMELT`, `HOLD`, `NAILS` and `FORGE` in `core/data/crafting.ts`, XP for its bar in `skills.ts`, its bar in
+  `goods.ts`, a quest with the deed `forge:<metal>`, tints in `palette.ts`, tools in `render/craft/tools.ts`, then the pictures. Its ore is in
+  `ROCKS` in `gathering.ts`. A tier opens every ten levels, and its handles take the wood of the same level.
+- **A wood:** `TIMBER` and `TREE_KINDS` in `core/data/gathering.ts`, a good with the same id, a style for houses, a tree for `Seeds`, the
+  tree itself in `render/craft/trees.ts` or a KayKit tree in other colors, then the pictures. Trees in the layout may only change their kind.
 - **Something that burns:** `FUEL` in `core/data/campfire.ts`, with how much plain wood it counts for. The menu at the fire shows it by itself.
 - **A fish:** `core/data/fishing.ts`, its colors in `palette.fishes`, its shape in `render/craft/food.ts`, then the pictures.
   Rarity decides how hard it is, how much food it gives and where it is likely. `isle`, `when` and `bait` narrow it down.
@@ -195,11 +200,18 @@ overshoots a little and settles fast.
 | What skills open follows from the XP                     | Nothing is saved, so old saves have what they earned and levels can be tuned. What players could already make is never closed.                                                      |
 | Rocks of far islands only change their kind              | Saves count rocks by number. `turns` in `regions.ts` makes gold from copper and crystal from iron, in the same places.                                                              |
 | Bronze between copper and iron                           | Randy wants copper, bronze, iron. Tin lies where iron was in the old middle (`HEART_TURNS`), so saves count the same rocks, and iron is a reason to go to the outskirts.            |
+| A new wood and metal every ten levels                    | Randy's rule, as in RuneScape. Rocks and trees of a tier give more XP, so a tier takes a little longer than the last, not three times as long.                                      |
+| Metals and woods are named after our islands             | Randy's choice: froststeel, amberwood and blossom wood, after familiar names first. Embersteel and starmetal (50, 60), frostpine and starwood come later.                           |
+| Gold is only for beautiful things                        | Randy's rule: gold is for jewelry. Steel took its place in every tool, and gold keeps furniture, houses and ships.                                                                  |
+| Mining, smelting, smithing and strength are apart        | Randy's rule. Each step of a metal asks for its own skill, so somebody can be a great smith who still needs a miner's levels.                                                       |
+| Strength asks half of what the other skills do           | It grows by putting things away, and every level also makes the backpack larger.                                                                                                    |
+| Nails train smithing                                     | Tools are forged once, so they cannot fill ten levels. Nails are always of use, for houses, furniture and ships of better wood.                                                     |
+| Whoever used a metal before may go on with it            | A new rule never takes something away. Old saves get the levels that their best tools and bars ask for.                                                                             |
 | Copper and bronze give more, iron works faster           | Randy's rule. Yields are averages (`TOOL_YIELD`), so a small bonus shows as one piece more now and then.                                                                            |
 | Furnaces and chests open a small menu, not a sheet       | Randy wants no menu in the way of walking. It opens when the hero stands still, closes with the first step, and time of day waits meanwhile.                                        |
 | Every tap on a metal is one bar in the queue             | Randy wants to mix metals in one go. Nothing goes in by itself, also with one metal, so the furnace works the same from the first bar on.                                           |
 | A tap on the queue takes the last bar back               | A wrong tap next to a moving thumb is easily made, so it costs nothing, not even for a bar that melts already.                                                                      |
-| A second furnace is late and expensive                   | Randy's rule. It halves every wait, and then gems are worth little. First every upgrade of the first, then gold and ice crystal. Two is the most.                                   |
+| A second furnace is late and expensive                   | Randy's rule. It halves every wait, and then gems are worth little. First every upgrade of the first, then steel and ice crystal. Two is the most.                                  |
 | A longer queue comes before a second one                 | Randy's rule. A long queue is more to come back to, and does not make waiting shorter.                                                                                              |
 | Upgrades count for every furnace                         | Nobody pays twice for the same thing, and moving or taking down a furnace loses nothing.                                                                                            |
 | Paying for a second furnace opens a place for good       | Old saves with two or more keep them, and may build them again for the first price.                                                                                                 |

@@ -8,9 +8,11 @@ export interface Job {
   needs: Goods;
   /** Seconds. */
   time: number;
+  /** Smelting level that it takes. */
+  level: number;
 }
 /** Everything that can wait in a queue. */
-export const JOBS = { ...SMELT, flour: MILLING } satisfies Record<string, Job>;
+export const JOBS = { ...SMELT, flour: { ...MILLING, level: 1 } } satisfies Record<string, Job>;
 export type JobId = keyof typeof JOBS;
 export const JOB_IDS = Object.keys(JOBS) as JobId[];
 export type MadeId = BarId | 'flour';
@@ -33,7 +35,7 @@ export const STATIONS = {
       { places: 9, cost: { stone: 15, bar: 5 } },
       { places: 12, cost: { stone: 25, bronzebar: 8 } },
       { places: 16, cost: { stone: 40, ironbar: 10 } },
-      { places: 20, cost: { stone: 60, goldbar: 8 } },
+      { places: 20, cost: { stone: 60, steelbar: 8 } },
     ],
     larger: 'Larger furnace',
   },
@@ -41,8 +43,8 @@ export const STATIONS = {
     jobs: ['flour'],
     places: 6,
     upgrades: [
-      { places: 10, cost: { wood: 20, bronzebar: 4 } },
-      { places: 15, cost: { wood: 40, ironbar: 6 } },
+      { places: 10, cost: { oak: 20, bronzebar: 4 } },
+      { places: 15, cost: { willow: 30, ironbar: 6 } },
     ],
     larger: 'Larger mill',
   },
@@ -59,7 +61,7 @@ export const TWIN_PLACES = 6;
  */
 export const SECOND_FURNACE = {
   name: 'Second furnace',
-  cost: { stone: 40, goldbar: 10, crystal: 12 } satisfies Goods,
+  cost: { stone: 40, steelbar: 10, crystal: 12 } satisfies Goods,
   note: 'Works beside the first, with a queue of its own',
 };
 export const MOST_FURNACES = 2;

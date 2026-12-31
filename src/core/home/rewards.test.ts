@@ -153,7 +153,7 @@ describe('pieces made of rare parts', () => {
     expect(home.pieces.has('greatfurnace')).toBe(true);
   });
   it('hold more in a clockwork chest, which is the chest of its camp', () => {
-    const { home, player, place } = start(1, { cog: 8 });
+    const { home, player, place } = start(1, { cog: 8, oak: 40, nails: 40 });
     place('chest', -7, 1);
     const before = player.stock.limit('wood');
     expect(place('greatchest', -7, 1)).toBe(true);

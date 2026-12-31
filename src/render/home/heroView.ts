@@ -1,5 +1,5 @@
 import { Group, type Object3D, Vector3 } from 'three';
-import { entries, GOOD_IDS, isLight, type GearId } from '../../core/data';
+import { entries, GOOD_IDS, isLight, isWood, type GearId } from '../../core/data';
 import { hitsNeeded } from '../../core/home/plants';
 import { goods } from '../craft/goods';
 import { dial } from '../craft/marks';
@@ -108,7 +108,7 @@ export class HeroView implements View {
         .slice(-MOST_ON_BACK);
       list.forEach((good, i) => {
         const item = goods(models, good);
-        const log = good === 'wood' || good === 'blossom';
+        const log = isWood(good);
         item.scale.multiplyScalar(log ? 0.92 : 0.6);
         const slot = new Group().add(item);
         if (log) slot.rotation.y = Math.PI / 2;

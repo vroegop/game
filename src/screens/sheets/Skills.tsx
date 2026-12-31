@@ -44,7 +44,7 @@ function Skill({ id }: { id: SkillId }) {
       </div>
       <p>
         {id === 'carrying'
-          ? `Your backpack holds ${carryWith(xp)}, and ${CARRY.perLevel} more with the next level`
+          ? `Your backpack holds ${carryWith(xp)}, and ${CARRY.perLevel} more with the next level${next ? `. Level ${next.level}: ${unlockName(next).toLowerCase()}` : ''}`
           : next
             ? `Level ${next.level} opens: ${unlockName(next)}`
             : 'You have opened everything here'}

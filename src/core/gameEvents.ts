@@ -16,6 +16,7 @@ import type {
   LandmarkId,
   LooseId,
   MealId,
+  Needs,
   OuterId,
   PartId,
   Rank,
@@ -41,7 +42,13 @@ import type { Quest } from './rules/quests';
 import type { Foe, Warning } from './wild/foe';
 
 export type HintId =
-  'needs-axe' | 'needs-pickaxe' | 'needs-better-pickaxe' | 'needs-better-axe' | 'empty-can' | 'no-seeds';
+  | 'needs-axe'
+  | 'needs-pickaxe'
+  | 'needs-better-pickaxe'
+  | 'needs-better-axe'
+  | 'needs-level'
+  | 'empty-can'
+  | 'no-seeds';
 
 /**
  * Everything the simulation reports. Rendering, sound, vibration, messages and saving hang on these,
@@ -77,7 +84,8 @@ export interface GameEvents {
   pickedUp: { what: LooseId };
   /** There is no room for more of this. */
   refused: { good: GoodId; packFull: boolean };
-  hint: { id: HintId; tier: Tier };
+  /** What the hero cannot do yet: the tier of the tool, or the level that something takes. */
+  hint: { id: HintId; tier?: Tier; needs?: Needs; good?: GoodId };
   /** Goods fly from one place to another. For the eye only: the stock has already changed. */
   tossed: {
     good: GoodId;
@@ -91,6 +99,8 @@ export interface GameEvents {
   toolMade: { gear: GearId; tier: Tier };
   forgeBlow: { at: Vec2 };
   forged: { gear: WareId; tier: Tier };
+  /** From one bar. `left` is how many more there are. */
+  nailsMade: { at: Vec2; n: number; left: number };
   anvilOpened: undefined;
   autoWorkSet: { on: boolean };
   /** One more in the queue of a furnace or the mill, and the last one out of it again. */

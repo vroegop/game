@@ -22,7 +22,7 @@ export function PiecePicture({ id }: { id: PieceId }) {
 
 /** What a piece costs, or what it still waits for. */
 export function Price({ id }: { id: PieceId }) {
-  const { needs, wonFrom, giftOf } = pieceInfo(id);
+  const { needs, wonFrom, giftOf, kind } = pieceInfo(id);
   const { cost } = useLive((g) => g.home.saleOf(id));
   const locked = useLive((g) => g.home.lockOn(id) !== '');
   const { rank, seeds } = useLive(({ player }) => ({
@@ -32,11 +32,14 @@ export function Price({ id }: { id: PieceId }) {
   if (locked && id === 'furnace') return <NoteLock>Enlarge yours first</NoteLock>;
   if (locked) return needs ? <Lock {...needs} /> : <PlanLock from={giftOf} />;
   if (rank) return <Medals rank={rank} />;
-  if (id === 'seed')
+  if (kind === 'seed')
     return (
-      <span className="cost">
-        <i className={seeds ? '' : 'short'}>{seeds} left</i>
-      </span>
+      <>
+        <Cost goods={cost} />
+        <span className="cost">
+          <i className={seeds ? '' : 'short'}>{seeds} left</i>
+        </span>
+      </>
     );
   return <Cost goods={cost} later={id === 'house'} />;
 }

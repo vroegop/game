@@ -118,27 +118,32 @@ interface JobProps {
 function JobCard({ job, isFull, isWanted, onFull }: JobProps) {
   const { home, player } = useGame((s) => s.game);
   const { gives, needs } = JOBS[job];
+  const isKnown = useLive(() => home.works.knows(job));
   const canPay = useLive(() => player.stock.has(needs));
   const count = useLive(() => player.stock.count(gives));
   const price = useRef<HTMLSpanElement>(null);
   const { name } = GOODS[gives];
   const add = () => {
     if (home.works.add(job)) return;
-    if (canPay) onFull();
+    if (canPay && isKnown) onFull();
     else refuse(price.current);
   };
   return (
     <QuickCard
-      label={`Add a ${name.toLowerCase()}, you have ${count}`}
-      className={isWanted && canPay ? 'quick-card--wanted' : ''}
-      off={!canPay || isFull}
+      label={
+        isKnown
+          ? `Add a ${name.toLowerCase()}, you have ${count}`
+          : `${name}, opens at smelting level ${JOBS[job].level}`
+      }
+      className={isWanted && canPay && isKnown ? 'quick-card--wanted' : ''}
+      off={!canPay || isFull || !isKnown}
       onPick={add}
     >
       <Picture id={gives} />
       <i className="quick-card__count">{count}</i>
       <b>{name}</b>
       <span ref={price}>
-        <Cost goods={needs} />
+        {isKnown ? <Cost goods={needs} /> : <Lock skill="smelting" level={JOBS[job].level} />}
       </span>
     </QuickCard>
   );
@@ -326,7 +331,7 @@ const nightsOf = (n: number) => (n === 1 ? 'One more night' : `Lasts ${n} nights
 function WoodLeft({ hearth, ref }: { hearth: HearthState; ref: Ref<HTMLSpanElement> }) {
   const { hearths } = useGame((s) => s.game.home);
   const wood = useLive(() => hearth.wood);
-  const canFill = useLive(() => hearths.fuels.some((good) => hearths.canAdd(good)));
+  const canFill = useLive(() => hearths.canAdd('wood'));
   return (
     <>
       <p>

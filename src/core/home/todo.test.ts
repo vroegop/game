@@ -48,6 +48,20 @@ describe('the checklist of a quest', () => {
       { text: 'Build another one beside it', done: false },
     ]);
   });
+  it('shows every skill that a metal waits for', () => {
+    const home = start((s) => {
+      s.player.xp.smelting = 1039;
+      s.player.stock.chest = { steelbar: 1 };
+      s.player.stock.hasChest = true;
+    });
+    expect(todoOf(home, 'steel')).toEqual([
+      { text: 'Smelting level', done: false, count: 10, of: 30 },
+      { text: 'Smelt a steel bar', done: true },
+      { text: 'Smithing level', done: false, count: 1, of: 30 },
+      { text: 'Strength level', done: false, count: 1, of: 15 },
+      { text: 'Forge something from steel', done: false },
+    ]);
+  });
   it('knows what to say about every quest, also when it is far away', () => {
     const home = start();
     for (const id of QUEST_IDS) {

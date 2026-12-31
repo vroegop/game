@@ -14,6 +14,6 @@ export const FIRE = {
   low: 1,
 } as const;
 
-/** What can burn, and for how much plain wood it counts. A button that fills the fire takes the first ones first. */
-export const FUEL: Partial<Record<GoodId, number>> = { wood: 1 };
+/** What can burn, and for how much plain wood it counts. The button that fills the fire takes only plain wood. */
+export const FUEL: Partial<Record<GoodId, number>> = { wood: 1, oak: 2, willow: 2, amberwood: 3, blossom: 3 };
 export const FUEL_IDS = Object.keys(FUEL) as GoodId[];

@@ -13,6 +13,7 @@ import {
   type RegionPart,
   type RockKind,
   type TreeKind,
+  WOODS,
 } from '../data';
 import type { Vec2 } from '../math';
 import { Rng } from '../rng';
@@ -162,7 +163,10 @@ interface Garden {
 class Gardener implements Layout {
   readonly trees: TreeSpot[] = [];
   readonly rocks: RockSpot[] = [];
+  /** In which grove every tree stands, or -1. */
+  readonly groves: number[] = [];
   readonly scenery: Scenery[] = [];
+  private groveCount = 0;
   private readonly garden: Garden;
   private readonly rng: Rng;
   private readonly taken: Near<Round>;
@@ -176,7 +180,8 @@ class Gardener implements Layout {
   free(x: number, z: number, r: number): boolean {
     return this.garden.isLand(x, z, r) && !this.taken.around({ x, z }, r).length;
   }
-  tree(x: number, z: number, kind: TreeKind, size: number): void {
+  tree(x: number, z: number, kind: TreeKind, size: number, grove = -1): void {
+    this.groves.push(grove);
     this.trees.push({ x, z, kind, size, turn: this.rng.next() * TURN });
     this.taken.add({ x, z, r: 0.8 });
   }
@@ -192,13 +197,14 @@ class Gardener implements Layout {
   grove(gx: number, gz: number, radius: number, kinds: readonly TreeKind[], most: number): void {
     const { rng } = this;
     const main = rng.pick(kinds);
+    const number = this.groveCount++;
     for (let tries = 0, planted = 0; tries < most * 9 && planted < most; tries++) {
       const angle = rng.next() * TURN;
       const d = Math.sqrt(rng.next()) * radius;
       const x = gx + Math.cos(angle) * d;
       const z = gz + Math.sin(angle) * d;
       if (!this.free(x, z, 0.95)) continue;
-      this.tree(x, z, rng.chance(0.65) ? main : rng.pick(kinds), rng.range(0.82, 1.14));
+      this.tree(x, z, rng.chance(0.65) ? main : rng.pick(kinds), rng.range(0.82, 1.14), number);
       planted += 1;
     }
   }
@@ -267,6 +273,23 @@ class Gardener implements Layout {
   }
 }
 
+/**
+ * Some trees are oaks and willows. Only their kind changes, never their place or number, so saves stay right.
+ * The vale around the start has plain wood only.
+ */
+function betterWood({ trees, groves }: Pick<Gardener, 'trees' | 'groves'>): TreeSpot[] {
+  const wild = WOODS.groves.length;
+  return trees.map((tree, i) => {
+    const { x, z } = tree;
+    const region = regionAt(x, z);
+    if (region === 'vale') return tree;
+    const water = Math.min(HOME_RIVER.edge(x, z), HOME_ISLAND.inland(x, z));
+    const inGrove = region === 'meadows' && groves[i]! >= 0 ? WOODS.groves[groves[i]! % wild] : null;
+    const kind = water < WOODS.byWater ? 'willow' : inGrove;
+    return kind ? { ...tree, kind } : tree;
+  });
+}
+
 /** Everything on Homestead Isle. It is the same every time, so a save only lists what changed. */
 export function homeLayout(): Layout {
   const heart = heartLayout();
@@ -292,7 +315,7 @@ export function homeLayout(): Layout {
       if (growth) wide[step](id, growth);
     }
   return {
-    trees: [...heart.trees, ...wide.trees],
+    trees: [...betterWood(heart), ...betterWood(wide)],
     rocks: [...heart.rocks, ...wide.rocks],
     scenery: [...standing, ...heart.scenery, ...wide.scenery],
   };
@@ -320,7 +343,7 @@ const turned = (rocks: readonly RockSpot[], turns: Partial<Record<RockKind, Rock
   rocks.map((rock) => ({ ...rock, kind: turns[rock.kind] ?? rock.kind }));
 
 /** The old island. Nothing here may move, because saves count its trees and rocks one by one. */
-function heartLayout(): Layout {
+function heartLayout(): Layout & Pick<Gardener, 'groves'> {
   const rng = new Rng(11);
   const heart = new Gardener({
     rng,
@@ -389,6 +412,6 @@ function heartLayout(): Layout {
   for (const [id, growth] of growths) heart.hills(id, growth);
   for (const id of HOME_REGIONS) heart.grow(id, regionInfo(id).heart!);
   // The landmarks themselves may stand elsewhere now.
-  const { trees, rocks, scenery } = heart;
-  return { trees, rocks: turned(rocks, HEART_TURNS), scenery: scenery.slice(LANDMARK_LIST.length) };
+  const { trees, groves, rocks, scenery } = heart;
+  return { trees, groves, rocks: turned(rocks, HEART_TURNS), scenery: scenery.slice(LANDMARK_LIST.length) };
 }

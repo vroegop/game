@@ -48,10 +48,11 @@ import { regionAt } from '../core/home/layout';
 import { landAt, outerAt } from '../core/home/sea';
 import { distance } from '../core/math';
 import { mealGives } from '../core/rules/energy';
+import { levelOf } from '../core/rules/skills';
 import { captainAt, givesBoost, isBossWave, rankAt, stageOf } from '../core/rules/waves';
 import { audio, type SoundCue } from '../platform/audio';
 import { haptic, type HapticCue } from '../platform/haptics';
-import { captainName, gearName, gearPicture, lootWords, trophyPicture } from './names';
+import { captainName, gearName, gearPicture, landmarkPicture, lootWords, trophyPicture } from './names';
 import { cheer, got, note, say } from './messages';
 import { useGame } from './store';
 import { unlockName, unlockPicture } from './unlocks';
@@ -66,6 +67,7 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   hint: ['no'],
   refused: ['no', 'medium'],
   forgeBlow: ['forge', 'medium'],
+  nailsMade: ['snap', 'light'],
   jobTaken: ['back', 'light'],
   stationGrown: ['level', 'success'],
   gemsSpent: ['gem', 'light'],
@@ -129,11 +131,20 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
 };
 const aTool = (gear: WareId, tier: Tier) =>
   `${TIERS[tier] === 'Iron' ? 'an' : 'a'} ${gearName(gear, tier).toLowerCase()}`;
-const HINTS: Record<HintId, (tier: Tier) => [string, string]> = {
+const TRAINING: Partial<Record<SkillId, string>> = {
+  woodcutting: 'Other trees teach you',
+  mining: 'Other rocks teach you',
+};
+const HINTS: Record<HintId, (about: GameEvents['hint']) => [string, string]> = {
   'needs-axe': () => ['You need something sharp', 'Look for flint by the river'],
   'needs-pickaxe': () => ['You need a pickaxe', 'Flint from the river and two wood make one'],
-  'needs-better-pickaxe': (tier) => [`You need ${aTool('pick', tier)}`, 'Forge one at the anvil'],
+  'needs-better-pickaxe': ({ tier = 1 }) => [`You need ${aTool('pick', tier)}`, 'Forge one at the anvil'],
+  'needs-level': ({ good, needs: { skill, level } = { skill: 'mining', level: 1 } }) => [
+    `${good ? GOODS[good].name : 'This'} takes ${SKILLS[skill].name.toLowerCase()} ${level}`,
+    `You are level ${levelOf(useGame.getState().game.player.xp[skill]).level}. ${TRAINING[skill] ?? ''}`,
+  ],
   'empty-can': () => ['The watering can is empty', 'Walk to the river, the sea or a well to fill it'],
+  'needs-better-axe': ({ tier = 1 }) => [`You need ${aTool('axe', tier)}`, 'Forge one at the anvil'],
   'no-seeds': () => {
     const { crop, forSeeds } = useGame.getState().game.home.fields;
     const name = GOODS[crop].name.toLowerCase();
@@ -141,7 +152,6 @@ const HINTS: Record<HintId, (tier: Tier) => [string, string]> = {
       ? [`No ${name} to plant`, 'Sow seeds, or choose another crop']
       : [`No ${name} seeds left`, `Plant ${name} for more seeds, or look for wild ones`];
   },
-  'needs-better-axe': (tier) => [`You need ${aTool('axe', tier)}`, 'Forge one at the anvil'],
 };
 
 const IDLE: Record<WhyNot, [string, PictureId]> = {
@@ -173,6 +183,8 @@ export function skillPicture(skill: SkillId): PictureId {
       return gearPicture('axe', gear.axe);
     case 'mining':
       return gearPicture('pick', gear.pick);
+    case 'smelting':
+      return 'furnace';
     case 'smithing':
       return 'anvil';
     case 'building':
@@ -252,7 +264,8 @@ function connectHome(events: Emitter<GameEvents>): void {
       { picture: 'axe2' },
     ),
   );
-  events.on('hint', ({ id, tier }) => say(...HINTS[id](tier)));
+  events.on('hint', (about) => say(...HINTS[about.id](about)));
+  events.on('nailsMade', ({ n }) => got('nails', 'Nails', n));
   events.on('levelUp', ({ skill, level, before }) => {
     const { trip } = useGame.getState().game;
     // Smithing opens what the next quest is about, and the rest is told after the first copper tool.
@@ -261,9 +274,14 @@ function connectHome(events: Emitter<GameEvents>): void {
     const opens = unlocksOf(skill).filter((unlock) => unlock.level > before && unlock.level <= level);
     const [first] = opens;
     if (skill === 'carrying')
-      return say(title, `Your backpack holds ${useGame.getState().game.player.stock.carry} now`, {
-        picture: 'pack',
-      });
+      return say(
+        title,
+        [
+          `Your backpack holds ${useGame.getState().game.player.stock.carry} now`,
+          ...opens.map(unlockName),
+        ].join('. '),
+        { picture: first ? unlockPicture(first) : 'pack' },
+      );
     if (first) {
       const names = opens.map(unlockName).join(' and ');
       say(title, trip ? `Next time: ${names}` : `Opens: ${names}`, { picture: unlockPicture(first) });
@@ -444,7 +462,7 @@ function connectHome(events: Emitter<GameEvents>): void {
     if (isNew) audio.play('perfect');
   });
   events.on('landmarkFound', ({ id }) =>
-    proud(id, LANDMARKS[id].name, `Repair it for ${lowerFirst(REPAIRS[id].gives)}`),
+    proud(landmarkPicture(id), LANDMARKS[id].name, `Repair it for ${lowerFirst(REPAIRS[id].gives)}`),
   );
   events.on('repairBlow', ({ move }) => {
     audio.play(move === 'mine' ? 'rock' : move === 'chop' ? 'chop' : 'fire');
@@ -453,15 +471,15 @@ function connectHome(events: Emitter<GameEvents>): void {
   events.on('repairStep', ({ id, step, of }) => {
     audio.play('build');
     haptic('medium');
-    if (step < of) say(LANDMARKS[id].name, `Step ${step} of ${of} done`, { picture: id });
+    if (step < of) say(LANDMARKS[id].name, `Step ${step} of ${of} done`, { picture: landmarkPicture(id) });
   });
   events.on('repaired', ({ id }) => {
-    proud(id, REPAIRS[id].title, REPAIRS[id].gift);
+    proud(landmarkPicture(id), REPAIRS[id].title, REPAIRS[id].gift);
     if (id === 'lighthouse') window.setTimeout(showClearedMap, MAP_AFTER_MS);
   });
   events.on('seedPlanted', () => {
     const { repairs } = useGame.getState().game.home;
-    if (repairs.isDone('oak')) note('oak', 'The Great Oak helps it grow');
+    if (repairs.isDone('oak')) note('greatoak', 'The Great Oak helps it grow');
   });
   events.on('dockBuilt', () =>
     proud('dock', 'The dock is ready', `Build a raft from ${listOf(boatInfo('raft').cost)}`),

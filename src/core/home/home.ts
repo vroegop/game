@@ -11,6 +11,11 @@ import {
   restyles,
   SKILLS,
   timberOf,
+  HOLD,
+  NAILS,
+  NAIL_BLOWS,
+  type NailBarId,
+  type Needs,
   TIER,
   FLINT_PICK_COST,
   FLINT_POWER,
@@ -19,10 +24,8 @@ import {
   fishInfo,
   FISH_POT,
   type WareId,
-  type SkillId,
   FIRE,
   FORGE_BLOWS,
-  isLight,
   GOODS,
   GOOD_IDS,
   GATE,
@@ -294,9 +297,10 @@ const WAITS_AT: readonly Offer['id'][] = [
 export interface NextTier {
   tier: Tier;
   cost: Goods;
-  /** The level that opens it. */
-  skill: SkillId;
-  level: number;
+  /** What the player has to be good enough at: to make it, and to hold it. */
+  needs: readonly Needs[];
+  /** Those of them that are still too much. */
+  locks: readonly Needs[];
   isOpen: boolean;
 }
 
@@ -905,10 +909,14 @@ export class HomeSim {
     return distance(plant, this.hero.position) - plant.r;
   }
   private canWorkOn(plant: Plant, asked = plant === this.asked): plant is Target {
+    return plant.type !== 'sapling' && this.masters(plant) && (!isOwn(plant) || asked);
+  }
+  /** Whether the player has the tool and the level for a tree or rock. */
+  masters(plant: Target): boolean {
     const { gear } = this.player;
-    if (plant.type === 'tree')
-      return this.canFell && gear.axe >= timberOf(plant.kind).tier && (!isOwn(plant) || asked);
-    return plant.type === 'rock' && gear.pick >= ROCKS[plant.kind].tier;
+    const { tier, needs } = takes(plant);
+    const hasTool = plant.type === 'tree' ? this.canFell && gear.axe >= tier : gear.pick >= tier;
+    return hasTool && this.player.meets(needs);
   }
   /** With an axe, or with the first flint in the hand. */
   private get canFell(): boolean {
@@ -946,16 +954,18 @@ export class HomeSim {
     return null;
   }
   private explain(plant: Target): void {
-    const { gear } = this.player;
-    if (plant.type === 'tree')
-      this.hint(this.canFell ? 'needs-better-axe' : 'needs-axe', timberOf(plant.kind).tier);
-    else if (!gear.pick) this.hint('needs-pickaxe');
-    else this.hint('needs-better-pickaxe', ROCKS[plant.kind].tier);
+    const { player } = this;
+    const { tier, needs } = takes(plant);
+    if (plant.type === 'tree' && !this.canFell) return this.hint('needs-axe');
+    if (plant.type === 'rock' && !player.gear.pick) return this.hint('needs-pickaxe');
+    // A better tool would not help yet.
+    if (needs && !player.meets(needs)) return this.hint('needs-level', { needs, good: goodsOf(plant) });
+    this.hint(plant.type === 'tree' ? 'needs-better-axe' : 'needs-better-pickaxe', { tier });
   }
-  hint(id: HintId, tier: Tier = 1): void {
+  hint(id: HintId, about: Omit<GameEvents['hint'], 'id'> = {}): void {
     if (this.hinted.get(id) === this.stops) return;
     this.hinted.set(id, this.stops);
-    this.events.emit('hint', { id, tier });
+    this.events.emit('hint', { id, ...about });
   }
 
   private strike(target: Target): void {
@@ -981,7 +991,7 @@ export class HomeSim {
       plants.remove(target);
       events.emit('rockBreaks', { rock: target });
       this.scatter(target.kind, this.amountFrom(target), target);
-      player.gain('mining', ROCKS[target.kind].xp * richness(target));
+      player.labour('mining', ROCKS[target.kind].xp * richness(target));
       if (target.kind !== 'ore') player.reach(target.kind);
       return;
     }
@@ -995,9 +1005,9 @@ export class HomeSim {
       events.emit('treeDown', { tree: target, away });
       const { gives, xp } = timberOf(target.kind);
       this.scatter(gives, this.amountFrom(target), target, away);
-      player.gain('woodcutting', xp);
+      player.labour('woodcutting', xp);
       player.reach('tree');
-      if (gives === 'blossom') player.reach('blossom');
+      if (gives !== 'wood') player.reach(gives);
       if (!player.gear.axe) this.makeAxe();
       this.fishing.turnUp(target);
       const lastOne = !plants.trees.some((t) => !t.outer) && !plants.saplings.length;
@@ -1125,7 +1135,7 @@ export class HomeSim {
     this.events.emit('refused', { good, packFull: this.player.stock.packFull });
   }
 
-  /** Walking past the chest empties the backpack, and so does going on board. Whoever carries a lot gets stronger. */
+  /** Walking past the chest empties the backpack, and so does going on board. */
   private stow(dt: number): void {
     const { player, boat } = this;
     const { stock } = player;
@@ -1138,7 +1148,7 @@ export class HomeSim {
     this.cooldown.stow = 0.06;
     if (chest) this.toss(good, chest, 0.7, 1.2);
     else this.toss(good, boat.astern, boat.info.deck + 0.6, 0.8);
-    if (!isLight(good)) player.gain('carrying', XP.stow);
+    player.carried(good);
   }
   /** For the eye only: goods fly from the hero to a place. */
   toss(good: GoodId, to: Vec2, y: number, height: number, delay = 0): void {
@@ -1466,9 +1476,11 @@ export class HomeSim {
     const { player, events } = this;
     const { stock } = player;
     if (this.lockOn(id) || this.problemWith(id, at)) return false;
-    if (id === 'seed') {
-      if (!stock.useSeed()) return false;
-      this.plants.plant(at, this.rng);
+    const { kind, grows, cost } = pieceInfo(id);
+    if (kind === 'seed') {
+      if (!stock.seeds || !stock.pay(cost)) return false;
+      stock.useSeed();
+      this.plants.plant(at, this.rng, grows);
       events.emit('seedPlanted', { at });
       player.gain('woodcutting', XP.plant);
       player.reach('plant');
@@ -2068,12 +2080,7 @@ export class HomeSim {
       };
       return { id: 'grow', label: 'Grow now', gems, ready: true, run };
     }
-    if (
-      plant.type !== 'tree' ||
-      gear.axe < Math.max(1, timberOf(plant.kind).tier) ||
-      plant === this.asked ||
-      this.hero.busy
-    )
+    if (plant.type !== 'tree' || !gear.axe || !this.masters(plant) || plant === this.asked || this.hero.busy)
       return null;
     return { id: 'fell', label: 'Fell your tree', ready: true, run: () => this.askFor(plant) };
   }
@@ -2106,8 +2113,11 @@ export class HomeSim {
       const info = tiers[tier as Tier];
       if (!info) continue;
       const { cost, level = 1 } = info;
-      const isOpen = this.player.meets({ skill, level });
-      return { tier: tier as Tier, cost, skill, level, isOpen };
+      const needs: Needs[] = [{ skill, level }];
+      // A rod weighs next to nothing.
+      if (gear !== 'rod') needs.push({ skill: 'carrying', level: HOLD[tier as Tier] });
+      const locks = needs.filter((need) => !this.player.meets(need));
+      return { tier: tier as Tier, cost, needs, locks, isOpen: !locks.length };
     }
     return null;
   }
@@ -2130,6 +2140,36 @@ export class HomeSim {
     blow(1);
     return true;
   }
+  /**
+   * The hero makes nails of one bar after the other, until the bars run out or the player walks on. A bar is only
+   * used when its nails are done.
+   */
+  forgeNails(bar: NailBarId): boolean {
+    const { hero, player, events } = this;
+    const { gives, xp, level } = NAILS[bar];
+    const anvil = this.pieces.nearest('anvil', hero.position);
+    if (!anvil || !player.stock.count(bar) || !player.meets({ skill: 'smithing', level })) return false;
+    hero.look(anvil);
+    this.holding = 'hammer';
+    const blow = (n: number): void => {
+      hero.perform('hammer', {
+        speed: 1.7,
+        onImpact: () => events.emit('forgeBlow', { at: anvil }),
+        onDone: () => {
+          if (n < NAIL_BLOWS) return blow(n + 1);
+          if (!player.stock.use(bar)) return this.takeTool('axe');
+          for (let i = 0; i < gives; i++) player.stock.receive('nails');
+          events.emit('nailsMade', { at: anvil, n: gives, left: player.stock.count(bar) });
+          player.gain('smithing', xp);
+          player.reach('nails', gives);
+          if (player.stock.count(bar)) blow(1);
+          else this.takeTool('axe');
+        },
+      });
+    };
+    blow(1);
+    return true;
+  }
   private finishForging(gear: WareId, tier: Tier): void {
     const { player, hero } = this;
     if (gear === 'rod') player.rod = tier;
@@ -2144,8 +2184,8 @@ export class HomeSim {
       this.fields.can = this.fields.canHolds;
     }
     if (tier === TIER.bronze) player.reach('forge:bronze');
-    if (tier === TIER.gold) player.reach('forge:gold');
-    if (tier === TIER.crystal) player.reach('forge:crystal');
+    if (tier === TIER.steel) player.reach('forge:steel');
+    if (tier === TIER.froststeel) player.reach('forge:froststeel');
     if (gear === 'armor') player.reach('armor');
     hero.perform('cheer', { speed: 1.2 });
   }
@@ -2164,6 +2204,8 @@ const site = ({ x, z }: Vec2, cost: Goods, left: Goods): Site => ({
   left: { ...left },
   open: total(left) === 0,
 });
+/** The tool and the level that a tree or rock takes. */
+const takes = (plant: Target) => (plant.type === 'tree' ? timberOf(plant.kind) : ROCKS[plant.kind]);
 const goodsOf = (plant: Target): GoodId => (plant.type === 'tree' ? timberOf(plant.kind).gives : plant.kind);
 
 /** After the news that a helper moved in. */

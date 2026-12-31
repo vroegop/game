@@ -47,7 +47,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 35;
+export const SAVE_VERSION = 36;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -402,6 +402,11 @@ export const migrations: Migrations = {
     keepFurnaces(save as unknown as SaveV34);
     return save;
   }),
+  35: forGames((save) => {
+    levelsForMetals(save as unknown as SaveV35);
+    goldToSteel(save as unknown as SaveV35);
+    return save;
+  }),
 };
 
 type AnyGame = { player: object; home: object };
@@ -411,6 +416,61 @@ function hasGame(data: unknown): data is AnyGame {
 /** For changes to the game itself. Saves without one pass through. */
 function forGames(change: (save: AnyGame) => unknown): (data: unknown) => unknown {
   return (data) => (hasGame(data) ? change(data) : data);
+}
+
+/** Until version 36 smelting was a part of smithing, and no metal asked for a level or for strength. */
+interface SaveV35 {
+  player: {
+    quests: { counts: Record<string, number>; done: string[]; pinned: string };
+    xp: Record<string, number>;
+    gear: Record<string, number>;
+    stock: Record<'pack' | 'chest' | 'hold', Record<string, number>> & {
+      isles: Record<string, Record<string, number>>;
+    };
+  };
+}
+/** Everyone is at least as good as what they could make and hold already, so they go on where they were. */
+function levelsForMetals({ player: { xp, gear, stock, quests } }: SaveV35): void {
+  const xpFor = (level: number) => {
+    let sum = 0;
+    for (let steps = 0; steps < level - 1; steps++)
+      sum += Math.round(50 * 1.2 ** Math.min(steps, 8) * 1.1 ** Math.max(0, steps - 8));
+    return sum;
+  };
+  const atLeast = (skill: string, level: number) => (xp[skill] = Math.max(xp[skill] ?? 0, xpFor(level)));
+  const { counts } = quests;
+  const best = Math.max(...Object.values(gear));
+  const places = [stock.pack, stock.chest, stock.hold, ...Object.values(stock.isles)];
+  const had = (good: string, ore: string) => !!counts[ore] || places.some((goods) => goods[good]);
+  const smith = xp.smithing ?? 0;
+  // The best metal that they could work with: iron took no level at all, gold and crystal did.
+  const metals = [
+    [6, had('crystal', 'crystal') && smith >= xpFor(16)],
+    [5, had('goldbar', 'gold') && smith >= xpFor(9)],
+    [4, had('ironbar', 'iron')],
+    [3, had('bronzebar', 'tin')],
+  ] as const;
+  const tier = Math.max(best, metals.find(([, could]) => could)?.[0] ?? 0);
+  const melted = had('goldbar', 'gold') ? Math.max(tier, 5) : tier;
+  xp.smelting = smith;
+  atLeast('smelting', [1, 1, 1, 10, 20, 30, 30][melted]!);
+  atLeast('smithing', [1, 1, 1, 13, 25, 35, 45][tier]!);
+  atLeast('carrying', [1, 1, 1, 5, 10, 15, 20][tier]!);
+}
+
+/** Gold and crystal gear became steel and froststeel. It is as good as before, so only the quests change. */
+function goldToSteel({ player: { quests } }: SaveV35): void {
+  const { counts } = quests;
+  for (const [old, now] of [
+    ['forge:gold', 'forge:steel'],
+    ['forge:crystal', 'forge:froststeel'],
+  ] as const) {
+    if (counts[old]) counts[now] = counts[old];
+    delete counts[old];
+  }
+  const names: Record<string, string> = { gilded: 'steel', frosted: 'froststeel' };
+  quests.done = quests.done.map((id) => names[id] ?? id);
+  quests.pinned = names[quests.pinned] ?? quests.pinned;
 }
 
 interface SaveV34 {

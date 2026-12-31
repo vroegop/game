@@ -8,6 +8,7 @@ import {
   SKILLS,
   type LandmarkId,
   type QuestId,
+  type SkillId,
 } from '../../core/data';
 import type { Landmark, Step } from '../../core/home/guide';
 import { Cost } from '../../ui/Cost';
@@ -24,6 +25,14 @@ const placeName = (id: LandmarkId | 'greatfire') =>
   id === 'greatfire' ? 'the Great Fire' : LANDMARKS[id].name.replace('The', 'the');
 const isPlace = (to: string): to is LandmarkId | 'greatfire' => to === 'greatfire' || to in LANDMARKS;
 
+/** What to do for a skill that something else waits for. */
+const TRAINING: Partial<Record<SkillId, string>> = {
+  woodcutting: 'Fell trees',
+  mining: 'Break rocks',
+  smelting: 'Melt bars',
+  smithing: 'Forge nails',
+  carrying: 'Fell, mine and haul',
+};
 function Words({ step }: { step: Step }) {
   switch (step.do) {
     case 'get':
@@ -76,6 +85,10 @@ function Words({ step }: { step: Step }) {
       return 'Eat it with the button below';
     case 'forge':
       return 'Go to the anvil';
+    case 'train':
+      return `${TRAINING[step.skill] ?? 'Practise'} until ${SKILLS[step.skill].name.toLowerCase()} ${step.level}`;
+    case 'nails':
+      return 'Forge nails at the anvil';
     case 'open':
       return `${pieceInfo(step.piece).name}: ${step.lock.toLowerCase()}`;
     case 'nearWater':

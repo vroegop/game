@@ -560,8 +560,8 @@ export const harvestMeal = (id: HarvestMeal): Group => made(MEALS[id]);
 const METAL: Partial<Record<Tier, readonly [string, string]>> = {
   [TIER.copper]: palette.blade.copper,
   [TIER.bronze]: palette.blade.bronze,
-  [TIER.gold]: palette.blade.gold,
-  [TIER.crystal]: [palette.crystal[0], palette.crystal[1]],
+  [TIER.steel]: palette.blade.steel,
+  [TIER.froststeel]: [palette.crystal[0], palette.crystal[1]],
 };
 /** The blade points to +x, the side that hits. */
 export function hoe(tier: Tier): Group {
@@ -577,7 +577,7 @@ export function hoe(tier: Tier): Group {
     block(g, shapes.box, { color: dark, at: [0.05, 1.03, 0], size: [0.24, 0.13, 0.13] });
     block(g, shapes.box, { color: dark, at: [0.24, 1.0, 0], size: [0.24, 0.07, 0.09], turn: [0, 0, -0.35] });
     block(g, shapes.box, { color: light, at: [0.38, 0.84, 0], size: [0.07, 0.34, 0.4], turn: [0, 0, 0.12] });
-    if (tier >= TIER.gold) block(g, lump, { color: light, at: [0, 1.17, 0], size: [0.08, 0.1, 0.08] });
+    if (tier >= TIER.steel) block(g, lump, { color: light, at: [0, 1.17, 0], size: [0.08, 0.1, 0.08] });
   });
 }
 /** Held by the handle on top, with the spout to +x. */

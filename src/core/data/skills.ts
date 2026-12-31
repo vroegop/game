@@ -1,12 +1,17 @@
+import type { GoodId } from './goods';
+import type { DeedId } from './quests';
+
 export const SKILLS = {
   woodcutting: { name: 'Woodcutting', gives: 'Chop faster, later more wood' },
   mining: { name: 'Mining', gives: 'Mine faster, later more ore' },
+  smelting: { name: 'Smelting', gives: 'Melt better metals' },
   smithing: { name: 'Smithing', gives: 'Helpers work faster' },
   building: { name: 'Building', gives: 'Helpers work faster' },
   farming: { name: 'Farming', gives: 'Work the land faster, with more beds' },
   fishing: { name: 'Fishing', gives: 'More time for a perfect pull' },
   cooking: { name: 'Cooking', gives: 'Better meals, and more a day' },
-  carrying: { name: 'Carrying', gives: 'More room in your backpack' },
+  /** What the player can carry, and which tools they can hold. */
+  carrying: { name: 'Strength', gives: 'Hold better tools, carry more' },
   combat: { name: 'Combat', gives: 'Hit harder, more hearts' },
 } as const;
 export type SkillId = keyof typeof SKILLS;
@@ -14,6 +19,8 @@ export type SkillId = keyof typeof SKILLS;
 export interface Needs {
   skill: SkillId;
   level: number;
+  /** Whoever did this before there were levels for it may go on. */
+  unless?: DeedId;
 }
 export const SKILL_IDS = Object.keys(SKILLS) as SkillId[];
 
@@ -28,16 +35,20 @@ export const COMBAT_PER_LEVEL = 0.1;
 
 /** What trees, rocks and fish give stands with them, in gathering.ts and fishing.ts. */
 export const XP = {
-  smelt: { bar: 10, bronzebar: 13, ironbar: 15, goldbar: 40 },
+  smelt: { bar: 40, bronzebar: 75, ironbar: 170, steelbar: 360, goldbar: 280, froststeelbar: 600 },
   /** By tier. */
-  forge: [0, 0, 40, 50, 60, 110, 160],
+  forge: [0, 0, 100, 250, 600, 2500, 4000],
   build: 10,
   room: 40,
   storage: 20,
   /** A longer queue. */
   station: 40,
-  /** For every piece that the player brings to a chest or on board. */
-  stow: 1,
+  /** Trees and rocks also make strong, by this part of the XP that they give. */
+  labour: 0.1,
+  /** For every piece that the player brings to a chest, on board or to where it is used. Better materials are heavier. */
+  stow: { oak: 2, tin: 2, willow: 3, iron: 3, amberwood: 4, gold: 4, blossom: 5, crystal: 5 } as Partial<
+    Record<GoodId, number>
+  >,
   ship: 60,
   harbor: 100,
   plant: 10,

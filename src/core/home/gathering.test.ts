@@ -5,6 +5,7 @@ import { Game, newGame, type GameState } from '../game';
 import type { GameEvents } from '../gameEvents';
 import { Rng } from '../rng';
 import { snap } from '../rules/grid';
+import { xpAfter } from '../rules/skills';
 import { yieldOf, type Target } from './plants';
 
 const DT = 1 / 60;
@@ -21,10 +22,16 @@ function start(change: (state: GameState) => void = () => undefined, seed = 1) {
   return { game, home: game.home, player: game.player, events, run };
 }
 
+/** The XP of someone who just got to a level. */
+const xpFor = (level: number) =>
+  Array.from({ length: level - 1 }, (_, i) => xpAfter(i + 1)).reduce((a, b) => a + b, 0);
+
 /** Works on one tree or rock with a tool. Returns the blows it took and what came out. */
 function work(kind: RockKind | 'tree', tier: Tier, seed = 1) {
   const world = start((s) => {
     Object.assign(s.player.gear, { axe: tier, pick: tier });
+    // They know every rock, but their arm is not faster for it.
+    s.player.quests.counts = { tin: 1, iron: 1, gold: 1, crystal: 1 };
     if (!tier) s.player.stock.pack = { flint: 1 };
   }, seed);
   const { home, events, run } = world;
@@ -94,7 +101,13 @@ describe('bronze', () => {
   const smithy = (stock: GameState['player']['stock']['chest'], pick: Tier = TIER.copper) =>
     start((s) => {
       s.player.gear = { axe: TIER.copper, pick, hoe: 0, sword: 0, armor: 0 };
-      s.player.xp.smithing = 70;
+      Object.assign(s.player.xp, {
+        mining: xpFor(10),
+        woodcutting: xpFor(10),
+        smelting: xpFor(20),
+        smithing: xpFor(10),
+        carrying: xpFor(5),
+      });
       s.player.stock.chest = stock;
       s.home.pieces = [
         { id: 'furnace', ...snap('thing', 1, 1, 0), furnace: { queue: [], left: 0, out: [] } },
@@ -103,7 +116,7 @@ describe('bronze', () => {
     });
 
   it('is made of two copper ore and one tin, and forged between copper and iron', () => {
-    const { home, player, run } = smithy({ ore: 6, tin: 3, wood: 3 });
+    const { home, player, run } = smithy({ ore: 6, tin: 3, wood: 3, oak: 2 });
     home.hero.place({ x: 1, z: 2.8 });
     run(2);
     expect(player.stock.count('ore')).toBe(6);
@@ -112,13 +125,37 @@ describe('bronze', () => {
     run(60, () => player.stock.count('bronzebar') === 3);
     expect(player.stock.count('bronzebar')).toBe(3);
     expect([player.stock.count('ore'), player.stock.count('tin')]).toEqual([0, 0]);
-    expect(home.nextTier('pick')).toMatchObject({ tier: TIER.bronze, cost: { bronzebar: 3 }, isOpen: true });
+    expect(home.nextTier('pick')).toMatchObject({
+      tier: TIER.bronze,
+      cost: { bronzebar: 3, oak: 2 },
+      isOpen: true,
+    });
     home.hero.place({ x: -3, z: 2.6 });
     expect(home.forge('pick')).toBe(true);
     run(6);
     expect(player.gear.pick).toBe(TIER.bronze);
     expect(player.quests.did('forge:bronze')).toBe(true);
-    expect(home.nextTier('pick')).toMatchObject({ tier: TIER.iron, cost: { ironbar: 3 } });
+    expect(home.nextTier('pick')).toMatchObject({
+      tier: TIER.iron,
+      cost: { ironbar: 3, willow: 3 },
+      isOpen: false,
+    });
+  });
+
+  it('goes on with steel from iron and oak, and froststeel from steel and ice crystal', () => {
+    const { home, player, run } = smithy({ iron: 4, oak: 4, crystal: 3, wood: 1 });
+    home.hero.place({ x: 1, z: 2.8 });
+    run(0.5);
+    expect(home.works.add('steel')).toBe(false);
+    player.xp.smelting = xpFor(40);
+    expect(home.works.jobsAt('furnace')).toEqual(expect.arrayContaining(['steel']));
+    for (let i = 0; i < 2; i++) expect(home.works.add('steel')).toBe(true);
+    run(60, () => player.stock.count('steelbar') === 2);
+    expect([player.stock.count('iron'), player.stock.count('oak')]).toEqual([0, 0]);
+    expect(home.works.add('froststeel')).toBe(true);
+    run(60, () => player.stock.count('froststeelbar') === 1);
+    expect(player.stock.count('froststeelbar')).toBe(1);
+    expect([player.stock.count('steelbar'), player.stock.count('crystal')]).toEqual([1, 0]);
   });
 
   it('mixes metals in one queue, a bar for every tap, and takes the last one back', () => {
@@ -142,6 +179,27 @@ describe('bronze', () => {
     expect(['bar', 'bronzebar', 'ironbar'].map((g) => player.stock.count(g as 'bar'))).toEqual([2, 2, 1]);
   });
 
+  it('shows how to go on when bars that are done have no room', () => {
+    const { home, player, run } = smithy({ ore: 2, bar: 20, wood: 1 }, TIER.bronze);
+    player.xp.smithing = 0;
+    player.quests.finish('smelt');
+    player.quests.finish('forge');
+    player.quests.pin('bronze');
+    Object.assign(player.gear, { axe: TIER.copper, pick: TIER.copper });
+    home.pieces.furnaces[0]!.furnace.out = ['bar'];
+    run(0.1);
+    expect(home.guide.next()).toMatchObject({
+      landmark: { piece: { id: 'anvil' } },
+      step: { do: 'train', skill: 'smithing' },
+    });
+    player.xp.smithing = xpFor(10);
+    player.xp.smelting = 0;
+    expect(home.guide.next()).toMatchObject({ landmark: { piece: { id: 'anvil' } }, step: { do: 'nails' } });
+    player.stock.gems = 99;
+    home.pieces.add({ id: 'chest', ...snap('thing', -6, 1, 0) });
+    expect(home.guide.next().step).toMatchObject({ do: 'grow', good: 'bar' });
+  });
+
   it('shows the way: the pickaxe for tin first, then tin', () => {
     const quests = { counts: {}, done: [], pinned: 'bronze' as const };
     const guided = (pick: Tier, chest: GameState['player']['stock']['chest']) => {
@@ -155,8 +213,8 @@ describe('bronze', () => {
     };
     expect(guided(TIER.flint, { ore: 10, wood: 10 })).toMatchObject({ piece: { id: 'furnace' } });
     expect(guided(TIER.flint, { bar: 3 })).toMatchObject({ piece: { id: 'anvil' } });
-    expect(guided(TIER.copper, { ore: 10, wood: 10 })).toMatchObject({ plant: { kind: 'tin' } });
-    expect(guided(TIER.copper, { bronzebar: 3 })).toMatchObject({ piece: { id: 'anvil' } });
+    expect(guided(TIER.copper, { ore: 10, wood: 10, oak: 2 })).toMatchObject({ plant: { kind: 'tin' } });
+    expect(guided(TIER.copper, { bronzebar: 3, oak: 2 })).toMatchObject({ piece: { id: 'anvil' } });
   });
 });
 

@@ -3,6 +3,7 @@ import {
   BufferAttribute,
   BufferGeometry,
   Color,
+  ConeGeometry,
   CylinderGeometry,
   type Group,
   IcosahedronGeometry,
@@ -17,6 +18,7 @@ export const shapes = {
   cylinder: new CylinderGeometry(1, 1, 1, 8),
   box: new BoxGeometry(1, 1, 1),
   ball: new IcosahedronGeometry(1, 0),
+  cone: new ConeGeometry(1, 1, 6),
 } as const;
 /** Everything made here has this one material, so a whole house merges to one mesh. */
 export const paint = new MeshLambertMaterial({ vertexColors: true, flatShading: true });

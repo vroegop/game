@@ -6,7 +6,9 @@ import {
   FAVORS,
   FOLK_IDS,
   folkInfo,
+  GOODS,
   GREAT_FIRE,
+  HOLD,
   ISLE_IDS,
   ISLET_IDS,
   LANDMARK_IDS,
@@ -15,16 +17,25 @@ import {
   MILLING,
   outerName,
   questInfo,
+  ROCKS,
+  SKILLS,
+  SMELT,
+  TIMBER,
   repairInfo,
   stationInfo,
   TIER,
+  wareInfo,
   type FolkId,
   type Goods,
   type LandmarkId,
+  type OreId,
   type OuterId,
   type QuestId,
   type RepairStep,
+  type SkillId,
+  type Tier,
 } from '../data';
+import { levelOf } from '../rules/skills';
 import { stateOf } from '../rules/houses';
 import type { HomeSim } from './home';
 
@@ -119,26 +130,61 @@ export function todoOf(home: HomeSim, id: QuestId): Todo[] {
       ];
     case 'forge':
       return [line('Build an anvil', pieces.has('anvil')), line('Forge something from copper', false)];
+    case 'oak':
+      return [
+        level('woodcutting', TIMBER.oak.needs!.level),
+        line('Forge a copper axe', gear.axe >= TIER.copper),
+        line('Fell an oak', false),
+      ];
+    case 'willow':
+      return [
+        level('woodcutting', TIMBER.willow.needs!.level),
+        line('Forge a bronze axe', gear.axe >= TIER.bronze),
+        line('Fell a willow', false),
+      ];
+    case 'amberwood':
+      return [
+        level('woodcutting', TIMBER.amberwood.needs!.level),
+        line('Forge an iron axe', gear.axe >= TIER.iron),
+        line('Fell an amber tree', false),
+      ];
+    case 'blossom':
+      return [
+        level('woodcutting', TIMBER.blossom.needs!.level),
+        line('Forge an iron axe', gear.axe >= TIER.iron),
+        line('Fell a tree on Blossom Isle', false),
+      ];
     case 'bronze':
       return [
-        line('Forge a copper pickaxe', gear.pick >= TIER.copper),
+        level('mining', ROCKS.tin.needs!.level),
         line('Mine tin', quests.did('tin')),
-        line('Smelt tin and copper ore into bronze', stock.count('bronzebar') > 0),
+        ...forged('tin', 'pick', TIER.bronze),
         line('Forge something from bronze', false),
       ];
     case 'iron':
-      return [line('Forge a bronze pickaxe', gear.pick >= TIER.bronze), line('Mine iron', false)];
-    case 'blossom':
-      return [line('Forge an iron axe', gear.axe >= TIER.iron), line('Fell a tree on Blossom Isle', false)];
+      return [
+        level('mining', ROCKS.iron.needs!.level),
+        line('Forge a bronze pickaxe', gear.pick >= TIER.bronze),
+        line('Mine iron', false),
+      ];
     case 'gold':
       return [
+        level('mining', ROCKS.gold.needs!.level),
         line('Forge an iron pickaxe', gear.pick >= TIER.iron),
         line('Mine gold on the Golden Coast', false),
       ];
     case 'crystal':
       return [
-        line('Forge a gold pickaxe', gear.pick >= TIER.gold),
+        level('mining', ROCKS.crystal.needs!.level),
+        line('Forge a steel pickaxe', gear.pick >= TIER.steel),
         line('Break ice crystal in Frostfell', false),
+      ];
+    case 'steel':
+      return [...forged('steel', 'pick', TIER.steel), line('Forge something from steel', false)];
+    case 'froststeel':
+      return [
+        ...forged('froststeel', 'pick', TIER.froststeel),
+        line('Forge something from froststeel', false),
       ];
     case 'soup': {
       const cooked = stock.count('carrotsoup') > 0;
@@ -162,6 +208,20 @@ export function todoOf(home: HomeSim, id: QuestId): Todo[] {
     }
     default:
       return [];
+  }
+
+  function level(skill: SkillId, needed: number): Todo {
+    return counted(`${SKILLS[skill].name} level`, levelOf(player.xp[skill]).level, needed);
+  }
+  /** What a metal takes from the ore to the hand. */
+  function forged(ore: OreId, ware: 'pick', tier: Tier): Todo[] {
+    const { gives, level: melting } = SMELT[ore];
+    return [
+      level('smelting', melting),
+      line(`Smelt a ${GOODS[gives].name.toLowerCase()}`, stock.count(gives) > 0),
+      level('smithing', wareInfo(ware).tiers[tier]!.level ?? 1),
+      level('carrying', HOLD[tier]),
+    ];
   }
 
   function repairOf(place: LandmarkId): Todo[] {

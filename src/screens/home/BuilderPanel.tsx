@@ -66,11 +66,11 @@ function Tip() {
 
 function Controls() {
   const builder = useLive((g) => g.home.builder);
-  const { moving, id, canTakeBack, canTurn, canPlace, problem, shortage } = builder;
+  const { moving, id, kind, canTakeBack, canTurn, canPlace, problem, shortage } = builder;
   const label =
     problem ||
     shortage ||
-    (moving ? 'Done' : id === 'seed' ? 'Plant' : id === 'house' ? 'Build here' : 'Place');
+    (moving ? 'Done' : kind === 'seed' ? 'Plant' : id === 'house' ? 'Build here' : 'Place');
   return (
     <div className="builder__controls">
       <Button
@@ -106,6 +106,8 @@ function takeBack(): void {
   say(problem, '', { bad: true });
 }
 
+/** More styles than this take the place of the large picture, so that nobody has to scroll. */
+const BESIDE_PLATE = 6;
 /** The piece in hand: what it is, what it takes, and what it does or in which styles it comes. */
 function InHand() {
   const builder = useLive((g) => g.home.builder);
@@ -119,7 +121,7 @@ function InHand() {
   const inRows = kind === 'edge' || kind === 'floor' || id === 'field';
   const enough = inRows && !moving ? menu.enoughFor(id) : 0;
   return (
-    <div className="in-hand">
+    <div className={`in-hand ${styles.length > BESIDE_PLATE ? 'in-hand--many' : ''}`}>
       <span className="in-hand__plate" key={id}>
         <PiecePicture id={id} />
       </span>
@@ -142,7 +144,11 @@ function Styles({ ids, chosen }: { ids: readonly PieceId[]; chosen: PieceId }) {
     lockOn: (id: PieceId) => home.lockOn(id),
   }));
   return (
-    <div className="styles" role="radiogroup" aria-label="Made of">
+    <div
+      className="styles"
+      role="radiogroup"
+      aria-label={pieceInfo(chosen).kind === 'seed' ? 'Kind of tree' : 'Made of'}
+    >
       {ids.map((id) => {
         const lock = lockOn(id);
         const { name, style } = pieceInfo(id);
@@ -153,7 +159,7 @@ function Styles({ ids, chosen }: { ids: readonly PieceId[]; chosen: PieceId }) {
             role="radio"
             className={`style ${lock ? 'style--locked' : ''}`}
             aria-checked={id === chosen}
-            aria-label={`${name}, ${STYLES[style!].toLowerCase()}${lock && `. ${lock}`}`}
+            aria-label={`${name}${style ? `, ${STYLES[style].toLowerCase()}` : ''}${lock && `. ${lock}`}`}
             onClick={() => builder.choose(id)}
           >
             <Picture id={id} />

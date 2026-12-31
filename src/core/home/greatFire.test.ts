@@ -67,7 +67,17 @@ function start(state?: GameState) {
     for (let i = 0; i < seconds * 60; i++) game.step(1 / 60);
   };
   const fill = () => {
-    const all = { wood: 20, stone: 20, bar: 20, bronzebar: 20, ironbar: 20, ore: 20, fish: 20 };
+    const all = {
+      wood: 20,
+      oak: 20,
+      willow: 20,
+      stone: 20,
+      bar: 20,
+      bronzebar: 20,
+      ironbar: 20,
+      ore: 20,
+      fish: 20,
+    };
     Object.assign(player.stock.chest, all);
   };
   const visit = () => {
