@@ -1,0 +1,191 @@
+/** Browser side of the sheet of models made in code. Runs in headless Chromium, started by sheet.ts. */
+import {
+  Box3,
+  Color,
+  DirectionalLight,
+  Group,
+  HemisphereLight,
+  type Mesh,
+  type Object3D,
+  PerspectiveCamera,
+  Scene,
+  Vector3,
+  WebGLRenderer,
+} from 'three';
+import { CROP_IDS, ROCKS, type RockKind, type StyleId, type TreeKind } from '../../src/core/data';
+import { partsOf } from '../../src/core/home/housePlan';
+import { dock } from '../../src/render/craft/dock';
+import { farmLooks, farmPiece } from '../../src/render/craft/farm';
+import { arch } from '../../src/render/craft/gate';
+import { rock } from '../../src/render/craft/goods';
+import { greatFire } from '../../src/render/craft/greatFire';
+import { flower, hearth, toadstool } from '../../src/render/craft/nature';
+import { roof } from '../../src/render/craft/roof';
+import { landmark } from '../../src/render/craft/ruins';
+import { crossMark, pit, wreckage } from '../../src/render/craft/shore';
+import { ship } from '../../src/render/craft/ships';
+import { stall } from '../../src/render/craft/stall';
+import { styled, type MadeStyle } from '../../src/render/craft/styles';
+import { timber } from '../../src/render/craft/timber';
+import { treeParts } from '../../src/render/craft/trees';
+import { waystone } from '../../src/render/craft/waystone';
+import { bake, build, type Part } from '../../src/render/engine/geometry';
+import { loadModels, type Models } from '../../src/render/engine/models';
+import { looks, palette } from '../../src/render/palette';
+
+const STYLES: readonly StyleId[] = [
+  'timber',
+  'oak',
+  'willow',
+  'amberwood',
+  'stone',
+  'blossom',
+  'golden',
+  'ice',
+  'frostpine',
+  'starwood',
+];
+/** The first house in one style, with its roof beside it. */
+function house(style: StyleId): Group {
+  const group = new Group();
+  for (const { id, x, z, turn } of partsOf({ x: 0, z: 0, turn: 0 })) {
+    const role = id === 'door' ? 'door' : 'wall';
+    const piece = build(style === 'timber' ? timber(role) : styled(style as MadeStyle, role));
+    piece.position.set(x, 0, z);
+    piece.rotation.y = (turn * Math.PI) / 2;
+    group.add(piece);
+  }
+  const top = roof(
+    [
+      [-1, -1],
+      [1, -1],
+      [-1, 1],
+      [1, 1],
+    ],
+    style,
+  );
+  return group.add(top);
+}
+
+/** Everything that no picture in the interface shows. */
+function subjects(models: Models): Record<string, () => Object3D> {
+  const of = (parts: readonly Part[]) => () => build(parts);
+  const looks = new Map(farmLooks());
+  const inBed = (names: string[]) => () => {
+    const group = new Group().add(build(farmPiece('field')));
+    for (const name of names) group.add(build(looks.get(name as never)!));
+    return group;
+  };
+  return {
+    ...Object.fromEntries(palette.petals.map((petal, i) => [`flower ${i + 1}`, of(flower(petal))])),
+    toadstool: of(toadstool()),
+    hearth: of(hearth()),
+    'wild crop': () => new Group().add(build(looks.get('mound')!), build(looks.get('potatoRipe')!)),
+    weeds: inBed(['weeds']),
+    seeds: inBed(['tilled', 'seeds']),
+    sprouts: inBed(['wet', 'sprouts']),
+    ...Object.fromEntries(
+      CROP_IDS.flatMap((id) => [
+        [`${id} young`, inBed(['wet', `${id}Young`])],
+        [`${id} ripe`, inBed(['tilled', `${id}Ripe`])],
+      ]),
+    ),
+    ...Object.fromEntries(
+      (['round', 'oak', 'willow', 'palm', 'starPine'] satisfies TreeKind[]).map((kind) => [
+        `tree ${kind}`,
+        of(treeParts(models, kind)),
+      ]),
+    ),
+    ...Object.fromEntries(
+      (Object.keys(ROCKS) as RockKind[]).map((kind) => [`rock ${kind}`, () => build(rock(models, kind).parts)]),
+    ),
+    waystone: of(waystone(false)),
+    'waystone awake': of(waystone(true)),
+    wreckage: of(wreckage()),
+    pit: of(pit()),
+    cross: of(crossMark()),
+    stall: of(stall(models)),
+    dock: of(dock()),
+    raft: () => ship(models, 'raft', 1),
+    sailboat: () => ship(models, 'sailboat', 1),
+    brig: () => ship(models, 'brig', 3),
+    'gate ruin': () => arch(false).object,
+    gate: () => arch(true).object,
+    ...Object.fromEntries([0, 1, 2, 3, 4].map((n) => [`lighthouse ${n}`, of(landmark(models, 'lighthouse', n))])),
+    ...Object.fromEntries([0, 2].map((n) => [`mill ${n}`, of(landmark(models, 'mill', n))])),
+    'mine 0': of(landmark(models, 'mine', 0)),
+    'mine built': of(landmark(models, 'mine', 1, true)),
+    'wreck 2': of(landmark(models, 'wreck', 2)),
+    'oak 0': of(landmark(models, 'oak', 0)),
+    'oak 4': of(landmark(models, 'oak', 4)),
+    ...Object.fromEntries([0, 2, 4, 5, 6].map((n) => [`fire ${n}`, of(greatFire(n, { notes: 3 }))])),
+    ...Object.fromEntries(STYLES.map((style) => [`house ${style}`, () => house(style)])),
+  };
+}
+
+export interface CraftOptions {
+  filter: string;
+  cell: number;
+  columns: number;
+}
+/** Draws everything that matches, from the side and height of the camera in the game. */
+async function renderCraft({ filter, cell, columns }: CraftOptions): Promise<string[]> {
+  const models = await loadModels();
+  const pattern = new RegExp(filter, 'i');
+  const all = Object.entries(subjects(models)).filter(([name]) => pattern.test(name));
+  const rows = Math.ceil(all.length / columns);
+  const renderer = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(window.devicePixelRatio);
+  renderer.setSize(columns * cell, rows * cell);
+  renderer.setScissorTest(true);
+  renderer.shadowMap.enabled = true;
+  document.body.style.position = 'relative';
+  document.body.append(renderer.domElement);
+  const { day } = looks;
+  const report: string[] = [];
+  all.forEach(([name, make], i) => {
+    const object = make();
+    const sun = new DirectionalLight(day.sun, day.sunPower);
+    const scene = new Scene().add(object, new HemisphereLight(day.up, day.down, day.fill), sun);
+    scene.background = new Color(palette.homeLand.grass[0]);
+    scene.updateMatrixWorld(true);
+    const box = new Box3().setFromObject(object, true);
+    const center = box.getCenter(new Vector3());
+    const radius = box.getSize(new Vector3()).length() / 2;
+    const camera = new PerspectiveCamera(32, 1, radius / 10, radius * 20);
+    camera.position.copy(center).add(new Vector3(1, 1.05, 1).setLength(radius / Math.sin(0.27)));
+    camera.lookAt(center);
+    const [x, y, z] = day.angle;
+    sun.position.copy(center).add(new Vector3(x, y, z).setLength(radius * 4));
+    sun.target.position.copy(center);
+    scene.add(sun.target);
+    sun.castShadow = true;
+    sun.shadow.mapSize.setScalar(1024);
+    sun.shadow.normalBias = radius * 0.01;
+    Object.assign(sun.shadow.camera, {
+      left: -radius,
+      right: radius,
+      top: radius,
+      bottom: -radius,
+      near: radius,
+      far: radius * 8,
+    });
+    const [column, row] = [i % columns, Math.floor(i / columns)];
+    renderer.setViewport(column * cell, (rows - 1 - row) * cell, cell, cell);
+    renderer.setScissor(column * cell, (rows - 1 - row) * cell, cell, cell);
+    renderer.render(scene, camera);
+    let triangles = 0;
+    object.traverse((node) => {
+      const { geometry } = node as Mesh;
+      if (geometry) triangles += (geometry.index ?? geometry.getAttribute('position')).count / 3;
+    });
+    report.push(`${name}: ${Math.round(triangles)}`);
+    const label = document.createElement('div');
+    label.textContent = name;
+    label.style.cssText = `position:absolute;left:${column * cell}px;top:${(row + 1) * cell - 20}px;width:${cell}px;text-align:center;font:12px sans-serif;color:#1d1238`;
+    document.body.append(label);
+  });
+  return report;
+}
+
+Object.assign(window, { renderCraft });

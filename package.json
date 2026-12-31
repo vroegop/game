@@ -21,6 +21,7 @@
     "assets:build": "node tools/assets/build.ts",
     "assets:inventory": "node tools/assets/inventory.ts",
     "assets:pictures": "node tools/pictures/build.ts",
+    "assets:craft": "node tools/craft/sheet.ts",
     "assets:sheet": "node tools/assets/sheet.ts",
     "store:pictures": "node tools/store/build.ts",
     "android:sync": "npm run build && cap sync android",

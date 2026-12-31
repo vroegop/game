@@ -2,10 +2,10 @@ import { CylinderGeometry, Group } from 'three';
 import { bake, build } from '../engine/geometry';
 import { tint, type Models } from '../engine/models';
 import { palette } from '../palette';
-import { block } from './block';
+import { block, faceted } from './block';
 
-const shaft = new CylinderGeometry(1, 0.78, 1, 6);
-const point = new CylinderGeometry(0, 1, 1, 6);
+const shaft = faceted(new CylinderGeometry(1, 0.78, 1, 6));
+const point = faceted(new CylinderGeometry(0, 1, 1, 6));
 
 type Shard = readonly [x: number, z: number, lean: number, turn: number, length: number, width: number];
 /** Six-sided crystals that grow out of one place. The tips catch the light. */

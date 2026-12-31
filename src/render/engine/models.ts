@@ -23,6 +23,7 @@ import {
 } from '../../assets/generated';
 import { MOVES, type MoveId } from '../../core/sim/body';
 import { bake, build, isSolidMesh, type Part } from './geometry';
+import { paint } from './paint';
 import { calm, shaderStorm, shaderTime } from './frame';
 
 export type ModelId = KitItems['world'];
@@ -34,6 +35,7 @@ const lamberts = new Map<Material, MeshLambertMaterial>();
  * file and saves a lot of shader work on phones.
  */
 function toLambert(source: Material): MeshLambertMaterial {
+  if (source.name === paint.name) return paint;
   let material = lamberts.get(source);
   if (material) return material;
   const { map, color, emissive, emissiveMap, emissiveIntensity, transparent, opacity } =

@@ -155,6 +155,7 @@ export const palette = {
   blossomLogTint: [1.7, 1.35, 1.9],
   /** Logs of the better woods, with a leaf of their tree. */
   logs: {
+    blossom: { bark: '#a8606f', end: '#ffd3dc', leaf: '#ff9ec4' },
     oak: { bark: '#553d30', end: '#c98f52', leaf: '#5f9640' },
     willow: { bark: '#a3a274', end: '#f3e8b6', leaf: '#c9e283' },
     amberwood: { bark: '#e6d2bb', end: '#f08a3c', leaf: '#ffab2e' },
@@ -262,10 +263,10 @@ export const palette = {
   sprout: '#8fcf4a',
   sproutLeaves: ['#9ddb52', '#7fc43f'],
   stem: '#6fae3a',
+  stemLeaf: '#7dbb42',
   petals: ['#ffffff', '#ff9ec7', '#ffd34d', '#b79cff'],
   flowerHeart: '#ffd34d',
   flowerHeartOnYellow: '#e2803a',
-  toadstool: { stem: '#fbeed6', cap: '#e2503c' },
 
   /** The Great Fire: its cloths between the pillars, and paper on the board. */
   greatFire: {

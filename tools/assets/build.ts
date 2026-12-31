@@ -23,7 +23,7 @@ import {
 } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
-import { characterDetail, characters, kits, rigs, simplified } from './manifest.ts';
+import { characterDetail, characters, kits, painted, rigs, simplified } from './manifest.ts';
 import { requireSource, ROOT, SOURCE_DIR } from './source.ts';
 
 const OUT = path.join(ROOT, 'src/assets/models');
@@ -163,6 +163,30 @@ function takePart(doc: Document, name: string): void {
   part.setTranslation([0, 0, 0]);
 }
 
+/** Reads the color of every corner from the picture on the model, and leaves the picture out. */
+async function paint(doc: Document): Promise<void> {
+  const linear = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  const material = doc.createMaterial('paint');
+  for (const prim of doc
+    .getRoot()
+    .listMeshes()
+    .flatMap((mesh) => mesh.listPrimitives())) {
+    const image = prim.getMaterial()?.getBaseColorTexture()?.getImage();
+    const uv = prim.getAttribute('TEXCOORD_0');
+    if (!image || !uv) throw new Error('Only a model with a picture can be painted');
+    const { data, info } = await sharp(image).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    const at = (v: number, size: number) => Math.min(size - 1, Math.floor((v - Math.floor(v)) * size));
+    const colors = new Float32Array(uv.getCount() * 3);
+    for (let i = 0; i < uv.getCount(); i++) {
+      const [u, v] = uv.getElement(i, [0, 0]) as [number, number];
+      const pixel = (at(v, info.height) * info.width + at(u, info.width)) * info.channels;
+      for (let k = 0; k < 3; k++) colors[i * 3 + k] = linear(data[pixel + k]! / 255);
+    }
+    prim.setAttribute('COLOR_0', doc.createAccessor().setType('VEC3').setArray(colors));
+    prim.setAttribute('TEXCOORD_0', null).setMaterial(material);
+  }
+}
+
 async function buildKit(name: string, items: Record<string, string>): Promise<string> {
   let kit: Document | undefined;
   for (const [item, src] of Object.entries(items)) {
@@ -172,6 +196,7 @@ async function buildKit(name: string, items: Record<string, string>): Promise<st
     await doc.transform(flatten(), join({ keepNamed: false }), weld());
     const ratio = simplified[item];
     if (ratio) await doc.transform(simplify({ simplifier: MeshoptSimplifier, ratio, error: 0.02 }));
+    if (painted.has(item)) await paint(doc);
     const scene = doc.getRoot().listScenes()[0]!;
     const wrapper = doc.createNode(item);
     for (const child of scene.listChildren()) wrapper.addChild(child);
