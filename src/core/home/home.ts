@@ -93,7 +93,7 @@ import {
 import type { FishChance } from '../rules/fishing';
 import { blockWalls, inRoom, snap, type Room, type Spot } from '../rules/grid';
 import { Near } from '../rules/near';
-import type { LandId } from '../rules/stock';
+import type { Ashore, LandId } from '../rules/stock';
 import { helpersWant } from '../rules/helpers';
 import { newSoil, type Chore } from '../rules/fields';
 import { spoilsHouse, stateOf } from '../rules/houses';
@@ -103,6 +103,7 @@ import type { Timers } from '../sim/timers';
 import { Builder } from './builder';
 import { Camps } from './camps';
 import { Fields, Mill, newFields, type FieldsState } from './fields';
+import { newWild, Wild, type WildState } from './wild';
 import { Fishing, newFish } from './fishing';
 import { Folk, newFolk, type FolkState } from './folk';
 import { GreatFire, type GreatFireState } from './greatFire';
@@ -167,6 +168,7 @@ export interface HomeState extends PlantsState {
   /** Where the player was. Null is at the camp. */
   hero: (Vec2 & { aboard: boolean }) | null;
   fields: FieldsState;
+  wild: WildState;
   /** Fish left at each fishing spot. */
   fish: number[];
   map: ExploreState;
@@ -202,6 +204,7 @@ export const newHome = (): HomeState => ({
   harbor: 0,
   hero: null,
   fields: newFields(),
+  wild: newWild(),
   fish: newFish(),
   map: newExploration(),
   repairs: {},
@@ -240,6 +243,7 @@ export interface Offer {
     | 'fetch'
     | 'unload'
     | 'mend'
+    | 'cargo'
     | 'board'
     | 'land'
     | 'cook'
@@ -365,6 +369,7 @@ export class HomeSim {
   readonly night: Night;
   readonly fishing: Fishing;
   readonly fields: Fields;
+  readonly wild: Wild;
   readonly mill: Mill;
   readonly kitchen: Kitchen;
   readonly explorer: Explorer;
@@ -378,7 +383,8 @@ export class HomeSim {
   brought: Goods;
 
   /** From the thumb stick: where to walk, and how fast (0 to 1). */
-  readonly input = { heading: 0, amount: 0 };
+  /** The thumb: the way it walks and how fast. On a boat `across` is the rudder and `up` the sail. */
+  readonly input = { heading: 0, amount: 0, across: 0, up: 0 };
   /** False on the title screen, where the hero only stands by the fire. */
   playing = false;
   /** An open sheet pauses the hero, not the world. */
@@ -466,6 +472,7 @@ export class HomeSim {
     this.night = new Night(this);
     this.fishing = new Fishing(this, state.fish);
     this.fields = new Fields(this, state.fields);
+    this.wild = new Wild(this, state.wild);
     this.mill = new Mill(this);
     settle(this);
     this.layString();
@@ -503,6 +510,7 @@ export class HomeSim {
       harbor: this.harbor.level,
       hero: this.left ?? this.boat.heroAt,
       fields: this.fields.save(),
+      wild: this.wild.save(),
       fish: this.fishing.save(),
       map: this.explorer.save(),
       repairs: this.repairs.save(),
@@ -535,6 +543,8 @@ export class HomeSim {
     const { stock } = player;
     // In the air it is not clear yet.
     if (boat.hopping) return;
+    // Without a chest here, who walks on has seen what is on board.
+    if (boat.arrived && !stock.hasChest && !boat.inReach) boat.arrived = false;
     const land = boat.aboard ? null : landAt(hero.position);
     const byBoat = boat.aboard || (boat.built && boat.shore === (outerAt(hero.position) ?? 'home'));
     if (land === stock.land && byBoat === stock.byBoat) return;
@@ -586,7 +596,10 @@ export class HomeSim {
     hero.lift = this.floorAt(hero.position);
     this.survey();
     if (this.controllable) {
-      if (amount) this.fields.walkOver();
+      if (amount) {
+        this.fields.walkOver();
+        this.wild.walkOver();
+      }
       this.fields.fill();
     }
     pushOut(hero.position, HERO_RADIUS, this.obstacles(hero.position, HERO_RADIUS));
@@ -594,6 +607,7 @@ export class HomeSim {
     hero.step(dt);
     if (this.playing) this.explorer.step(dt);
 
+    this.wild.step(dt);
     this.fishing.watch();
     this.stepLoose(dt);
     this.stow(dt);
@@ -624,9 +638,8 @@ export class HomeSim {
       this.stopWork();
       this.still = -0.4;
     } else {
-      const amount = this.controllable ? this.input.amount : 0;
-      if (amount) fishing.stop();
-      boat.sail(dt, amount);
+      if (this.controllable && this.input.amount) fishing.stop();
+      boat.move(dt, this.controllable);
       if (boat.aboard && this.controllable) {
         fishing.step(dt);
       }
@@ -1130,7 +1143,7 @@ export class HomeSim {
     this.cooldown.stow -= dt;
     if (!this.playing || this.cooldown.stow > 0) return;
     const chest = boat.aboard ? null : this.pieces.nearest('chest', this.hero.position);
-    if (!boat.aboard && (!chest || distance(chest, this.hero.position) >= 3)) return;
+    if (boat.aboard ? boat.keepsPack : !chest || distance(chest, this.hero.position) >= 3) return;
     const good = boat.aboard ? stock.stowAboard() : stock.stow();
     if (!good) return;
     this.cooldown.stow = 0.06;
@@ -1196,6 +1209,10 @@ export class HomeSim {
       const at = this.ground.freeSpot(behind, 4);
       if (at) this.lay('string', at);
     }
+  }
+  /** Whether something wild can come up here: dry, not in the way, and nothing stands there. */
+  canGrowAt(at: Vec2): boolean {
+    return inlandAt(at.x, at.z) > 3 && HOME_RIVER.edge(at.x, at.z) > 1.2 && !this.isBlocked(at, 0.9);
   }
   private isOpen(at: Vec2, bank: number): boolean {
     return onLand(at.x, at.z, BUILDABLE, bank) && !this.fixed.around(at, 0.3).length;
@@ -1933,9 +1950,23 @@ export class HomeSim {
       const label = `Repair the ${boat.info.name.toLowerCase()}`;
       return { id: 'mend', label, cost: boat.info.mend, ready: true, run: () => void boat.mend() };
     }
-    if (!boat.arrived || !stock.hasChest || !entries(stock.hold).some(([good, n]) => n && stock.room(good)))
-      return null;
+    if (!boat.arrived || !stock.inHold) return null;
+    if (!stock.hasChest)
+      return { id: 'cargo', label: 'Open the hold', ready: true, run: () => this.openHold() };
+    if (!GOOD_IDS.some((good) => stock.canUnload(good, 'chest'))) return null;
     return { id: 'unload', label: 'Unload everything', ready: true, run: () => this.unloadBoat() };
+  }
+  openHold(): void {
+    this.boat.arrived = false;
+    this.events.emit('holdOpened', undefined);
+  }
+  /** Moves goods between the boat and the shore: one kind, or as much as there is room for. */
+  loadBoat(from: Ashore, good?: GoodId, most = Infinity): void {
+    for (const id of good ? [good] : GOOD_IDS) this.player.stock.load(id, most, from);
+  }
+  takeCargo(to: Ashore, good?: GoodId, most = Infinity): void {
+    for (const id of good ? [good] : GOOD_IDS) this.player.stock.unload(id, most, to);
+    if (to === 'pack' && this.boat.aboard) this.boat.keepsPack = true;
   }
   /** From the boat to the chest, as far as there is room. */
   unloadBoat(): void {
@@ -1945,7 +1976,7 @@ export class HomeSim {
     const from = { ...boat.body.position, y: boat.info.deck + 0.6 };
     let n = 0;
     for (const good of GOOD_IDS) {
-      const moved = stock.unload(good, Infinity);
+      const moved = stock.unload(good, Infinity, 'chest');
       for (let i = 0; i < Math.min(moved, 4) && n < 24; i++, n++) {
         const to = { x: hero.position.x, y: 1, z: hero.position.z };
         this.events.emit('tossed', { good, from, to, height: 1.6, delay: n * 0.05 });

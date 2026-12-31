@@ -3,6 +3,8 @@ import {
   captainInfo,
   entries,
   GOODS,
+  HARVEST,
+  seedOf,
   pieceInfo,
   worksAs,
   ISLETS,
@@ -42,6 +44,7 @@ import {
 import type { Emitter } from '../core/events';
 import type { GameEvents, HintId } from '../core/gameEvents';
 import type { WhyNot } from '../core/home/helpers';
+import { regionAt } from '../core/home/layout';
 import { landAt, outerAt } from '../core/home/sea';
 import { distance } from '../core/math';
 import { mealGives } from '../core/rules/energy';
@@ -96,11 +99,13 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   fireFed: ['thud', 'light'],
   favorDone: ['perfect', 'success'],
   boarded: ['splash', 'light'],
+  sailSet: ['snap', 'light'],
   landed: ['thud', 'light'],
   tilled: ['dig', 'light'],
   sown: ['snap', 'light'],
   watered: ['sprinkle', 'light'],
   harvested: ['pluck', 'light'],
+  wildPicked: ['pluck', 'light'],
   ground: ['crumble', 'light'],
   cooked: ['perfect', 'light'],
   ate: ['eat', 'light'],
@@ -141,6 +146,13 @@ const HINTS: Record<HintId, (about: GameEvents['hint']) => [string, string]> = {
   ],
   'empty-can': () => ['The watering can is empty', 'Walk to the river, the sea or a well to fill it'],
   'needs-better-axe': ({ tier = 1 }) => [`You need ${aTool('axe', tier)}`, 'Forge one at the anvil'],
+  'no-seeds': () => {
+    const { crop, forSeeds } = useGame.getState().game.home.fields;
+    const name = GOODS[crop].name.toLowerCase();
+    return forSeeds
+      ? [`No ${name} to plant`, 'Sow seeds, or choose another crop']
+      : [`No ${name} seeds left`, `Plant ${name} for more seeds, or look for wild ones`];
+  },
 };
 
 const IDLE: Record<WhyNot, [string, PictureId]> = {
@@ -330,11 +342,22 @@ function connectHome(events: Emitter<GameEvents>): void {
     if (distance(bed, useGame.getState().game.home.hero.position) < 5) return audio.play('perfect');
     note(crop, `Your ${GOODS[crop].name.toLowerCase()} ${crop === 'wheat' ? 'is' : 'are'} ripe`);
   });
-  events.on('harvested', ({ crop, n, perfect }) => {
+  events.on('harvested', ({ what, n, perfect }) => {
     if (!perfect) return;
     audio.play('perfect');
     haptic('success');
-    note(crop, `Perfect! ${n} instead of ${n / 2}`);
+    note(what, `Perfect! ${n} instead of ${n / 2}`);
+  });
+  events.on('wildCame', ({ crop, at }) => {
+    const { name } = GOODS[crop];
+    const where = REGIONS[regionAt(at.x, at.z)].name;
+    say(`Wild ${name.toLowerCase()} in the ${where.replace(/^The /, '')}`, 'Pick them for your first seeds', {
+      picture: seedOf(crop),
+    });
+  });
+  events.on('wildPicked', ({ crop, first }) => {
+    if (first)
+      say('Seeds!', `One seed grows into ${HARVEST.crops} crops in your field`, { picture: seedOf(crop) });
   });
   events.on('cropChosen', () => {
     audio.play('tap');
@@ -450,12 +473,18 @@ function connectHome(events: Emitter<GameEvents>): void {
   events.on('windAgainst', () =>
     say(
       'Straight into the wind',
-      'No boat can do that. Sail at an angle, first to one side, then to the other',
+      'No boat can do that. Steer to one side of the red, and later to the other',
       {
         picture: useGame.getState().game.home.boat.id!,
       },
     ),
   );
+  events.on('goesRound', () =>
+    say('Round and round', 'Drag straight up, or tap the wheel, to put the rudder in the middle', {
+      picture: useGame.getState().game.home.boat.id!,
+    }),
+  );
+  events.on('holdOpened', () => useGame.getState().openSheet('ship'));
   events.on('harborGrown', ({ level }) =>
     onceClosed(() =>
       proud('harbor', HARBOR[level]!.name, 'Storms damage a boat at your dock less often now'),
@@ -601,7 +630,7 @@ function connectHome(events: Emitter<GameEvents>): void {
   events.on('gateEntered', () => useGame.getState().dispatchScreen({ type: 'go', to: 'wild' }));
 }
 const BOAT_NEWS: Record<BoatId, string> = {
-  raft: 'Go on board, and steer with your thumb. What you carry goes in the hold',
+  raft: 'Go on board. Drag up for sail, and sideways for the rudder',
   sailboat: 'Now you can cross the open sea',
   brig: 'No storm and no island is too far for this one',
 };

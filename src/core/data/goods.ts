@@ -28,6 +28,12 @@ export const GOODS = {
   wheat: { name: 'Wheat' },
   pumpkin: { name: 'Pumpkins' },
   flour: { name: 'Flour' },
+  carrotseed: { name: 'Carrot seeds' },
+  potatoseed: { name: 'Potato seeds' },
+  onionseed: { name: 'Onion seeds' },
+  tomatoseed: { name: 'Tomato seeds' },
+  wheatseed: { name: 'Wheat seeds' },
+  pumpkinseed: { name: 'Pumpkin seeds' },
   worm: { name: 'Worm' },
   glowcap: { name: 'Glowcap' },
   fish: { name: 'Fish' },
@@ -65,6 +71,19 @@ export const isBait = (good: GoodId) => BAIT.includes(good);
 /** These weigh nothing in the backpack. */
 const LIGHT: readonly GoodId[] = [...PART_IDS, ...BAIT, 'flint', 'string', 'nails'];
 export const isLight = (good: GoodId) => LIGHT.includes(good);
+
+/** What grows out of a seed. The chest has room for twice as many seeds as crops. */
+export const SEEDS = {
+  carrotseed: 'carrot',
+  potatoseed: 'potato',
+  onionseed: 'onion',
+  tomatoseed: 'tomato',
+  wheatseed: 'wheat',
+  pumpkinseed: 'pumpkin',
+} as const satisfies Partial<Record<GoodId, GoodId>>;
+export type CropSeedId = keyof typeof SEEDS;
+export const isCropSeed = (good: GoodId): good is CropSeedId => good in SEEDS;
+export const SEED_ROOM = 2;
 
 export const entries = (goods: Goods) => Object.entries(goods) as [GoodId, number][];
 export const total = (goods: Goods) => Object.values(goods).reduce((a, b) => a + b, 0);

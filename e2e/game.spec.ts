@@ -399,6 +399,33 @@ test('shows the wind and a small map at sea, which can be closed and opened agai
   expect((await debug(page)).drawCalls).toBeLessThan(80);
 });
 
+test('steers with the rudder and the sail, which stay as the thumb leaves them', async ({ page }) => {
+  await start(page, ({ player, home }) => {
+    player.quests.done = [...FIRST_DAY];
+    home.dock = {};
+    home.boat = { id: 'sailboat', x: -95, z: 35, heading: 0, level: 0, damaged: false };
+    home.hero = { x: -95, z: 35, aboard: true };
+  });
+  await expect(page.getByText('Up for sail, sideways to steer')).toBeVisible();
+  await page.mouse.move(200, 520);
+  await page.mouse.down();
+  await page.mouse.move(200, 455, { steps: 5 });
+  await expect.poll(() => ask(page, (g) => g.home.boat.sail)).toBeGreaterThan(0);
+  await page.mouse.up();
+  // On a slow machine the thumb may have rested long enough for all of the sail.
+  await ask(page, (g) => g.home.boat.trim(1));
+  await expect(page.getByRole('button', { name: 'Half sail' })).toBeVisible();
+  const heading = await ask(page, (g) => g.home.boat.body.heading);
+  await drag(page, [200, 520], [270, 520], { holdMs: 300 });
+  expect(await ask(page, (g) => g.home.boat.helm)).toBe(1);
+  await expect.poll(() => ask(page, (g) => g.home.boat.body.heading)).toBeLessThan(heading - 0.3);
+  await page.getByRole('button', { name: 'Rudder straight' }).tap();
+  await expect.poll(() => ask(page, (g) => g.home.boat.rudder)).toBe(0);
+  await page.getByRole('button', { name: 'Half sail' }).tap();
+  await page.getByRole('button', { name: 'Full sail' }).tap();
+  await expect(page.getByRole('button', { name: 'No sail' })).toBeVisible();
+});
+
 test('repairs, loads and upgrades a boat at the dock', async ({ page }) => {
   await start(page, ({ player, home }) => {
     player.quests.done = [...FIRST_DAY, 'dock', 'sail'];
@@ -412,9 +439,14 @@ test('repairs, loads and upgrades a boat at the dock', async ({ page }) => {
   const sheet = page.getByRole('dialog', { name: 'Your raft' });
   await sheet.getByRole('button', { name: 'Repair' }).tap();
   await expect(sheet.getByText('Damaged by the storm')).toHaveCount(0);
-  await sheet.getByRole('button', { name: 'Wood, 0 on board' }).tap();
-  await sheet.getByRole('button', { name: 'Bring on board' }).tap();
+  await sheet.getByRole('tab', { name: 'Cargo' }).tap();
+  await sheet.getByRole('radio', { name: '10' }).tap();
+  await sheet.getByRole('button', { name: 'Bring wood on board' }).tap();
   expect(await ask(page, (g) => g.player.stock.hold.wood)).toBe(10);
+  await sheet.getByRole('radio', { name: 'Backpack' }).tap();
+  await sheet.getByRole('button', { name: 'Take all' }).tap();
+  expect(await ask(page, (g) => [g.player.stock.hold.wood, g.player.stock.pack.wood])).toEqual([0, 10]);
+  await sheet.getByRole('tab', { name: 'Repair and upgrade' }).tap();
   await sheet.getByRole('button', { name: 'A larger sail' }).tap();
   await expect(page.getByText('A larger sail')).toBeVisible();
   expect(await ask(page, (g) => g.home.boat.level)).toBe(1);
@@ -896,15 +928,16 @@ test('works a field with the thumb on the seeds, and harvests it after a while',
     player.gear = { axe: 2, pick: 2, hoe: 4, sword: 0, armor: 0 };
     player.xp.farming = 500;
     player.quests = {
-      counts: { hoe: 1, field: 3 },
+      counts: { hoe: 1, field: 3, wild: 3 },
       done: [...FIRST_DAY, 'smelt', 'forge', 'hoe'],
       pinned: 'field',
     };
+    Object.assign(player.stock, { hasChest: true, chest: { carrotseed: 5, potatoseed: 3 } });
     home.fields.can = 24;
     home.pieces = [-9, -7, -5].map((x) => ({
       id: 'field',
       ...snap('thing', x, 1, 0),
-      soil: { tilled: false, crop: null, left: 0, wet: false, perfect: false },
+      soil: { tilled: false, crop: null, left: 0, wet: false, seeds: false, perfect: false },
     }));
   });
   await ask(page, (g) => g.home.hero.place({ x: -7, z: 2.4 }));

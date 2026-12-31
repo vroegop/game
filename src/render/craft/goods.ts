@@ -1,12 +1,12 @@
 import { Group } from 'three';
-import type { DutyId, LooseId, RockKind } from '../../core/data';
+import { SEEDS, type DutyId, type LooseId, type RockKind } from '../../core/data';
 import { Rng } from '../../core/rng';
 import { bake, build, type Part } from '../engine/geometry';
 import { tint, type Models } from '../engine/models';
 import { palette } from '../palette';
 import { block, shapes } from './block';
 import { crystal, crystalRock } from './crystal';
-import { harvestGood, harvestMeal } from './farm';
+import { cropSeeds, harvestGood, harvestMeal } from './farm';
 import { blossomRoast, fish, fishPlatter, glowcap, grilledFish, worm } from './food';
 import { emberStone, oldGear, spiritGlass } from './rare';
 import { coil } from './string';
@@ -79,6 +79,13 @@ export function goods(models: Models, what: LooseId): Group {
     case 'pumpkin':
     case 'flour':
       return harvestGood(what);
+    case 'carrotseed':
+    case 'potatoseed':
+    case 'onionseed':
+    case 'tomatoseed':
+    case 'wheatseed':
+    case 'pumpkinseed':
+      return cropSeeds(SEEDS[what]);
     case 'carrotsoup':
     case 'minerstew':
     case 'fisherpie':

@@ -1,42 +1,52 @@
 import { type ReactNode, useState } from 'react';
 import { useLive } from '../../app/live';
 import { useGame } from '../../app/store';
-import { boatInfo, boatWith, GOOD_IDS, GOODS, isLight, type GoodId, type Goods } from '../../core/data';
+import { boatInfo, boatWith, type Goods } from '../../core/data';
 import { percent } from '../../app/feedback';
 import type { PictureId } from '../../assets/pictures';
 import { Button } from '../../ui/Button';
 import { Cost } from '../../ui/Cost';
 import { Picture } from '../../ui/Picture';
 import { Sheet } from '../../ui/Sheet';
-import { Load } from './Backpack';
+import { Cargo } from './Cargo';
 import type { SheetProps } from './SheetLayer';
 
-/** Pieces that one tap brings on board or ashore. */
-const HANDFUL = 10;
+type TabId = 'cargo' | 'ship';
 
-/** The boat: what is on board, how to make it better, and the harbor that keeps it safe. */
+/** The boat: what is on board, and on the other tab how to make it better and the harbor that keeps it safe. */
 export function ShipSheet({ leaving, onClose }: SheetProps) {
   const { home, player } = useGame((s) => s.game);
   const boat = useLive(() => home.boat);
   const atHome = useLive(() => player.stock.land === 'home' || (boat.aboard && boat.atDock));
-  return (
-    <Sheet
-      title={boat.id ? `Your ${boat.info.name.toLowerCase()}` : 'Your dock'}
-      leaving={leaving}
-      onClose={onClose}
-    >
-      {boat.id && (
-        <>
-          <About />
-          <Hold />
-        </>
-      )}
+  const [tab, setTab] = useState<TabId>(() => (boat.damaged ? 'ship' : 'cargo'));
+  const title = boat.id ? `Your ${boat.info.name.toLowerCase()}` : 'Your dock';
+  const work = (
+    <>
+      {boat.id && <About />}
       {(atHome || boat.nextUpgrade) && <h3 className="load">Make it better</h3>}
       <div className="dishes">
         <NextUpgrade />
         <NextBoat />
         {atHome && <NextHarbor />}
       </div>
+    </>
+  );
+  return (
+    <Sheet title={title} leaving={leaving} onClose={onClose}>
+      {boat.id ? (
+        <>
+          <div className="tabs" role="tablist">
+            {(['cargo', 'ship'] as const).map((id) => (
+              <Button key={id} look="plain" role="tab" aria-selected={id === tab} onClick={() => setTab(id)}>
+                {id === 'cargo' ? 'Cargo' : 'Repair and upgrade'}
+              </Button>
+            ))}
+          </div>
+          <div role="tabpanel">{tab === 'cargo' ? <Cargo /> : work}</div>
+        </>
+      ) : (
+        work
+      )}
     </Sheet>
   );
 }
@@ -75,79 +85,6 @@ function About() {
     </>
   );
 }
-
-/** What is on board, and what the player could bring along from this shore. */
-function Hold() {
-  const { home, player } = useGame((s) => s.game);
-  const stock = useLive(() => player.stock);
-  const { hold, inHold, holdSize, holdFree } = stock;
-  const ashore = useLive(() => stock.land !== null && stock.byBoat);
-  const goods = GOOD_IDS.filter((good) => hold[good] || (ashore && !isLight(good) && stock.stored(good)));
-  const [picked, setPicked] = useState<GoodId | null>(null);
-  const good = picked && goods.includes(picked) ? picked : null;
-  const canUnload = ashore && stock.hasChest && goods.some((g) => hold[g] && stock.room(g));
-  return (
-    <>
-      <Load title="On board" n={inHold} of={holdSize} />
-      <div className="slots slots--small">
-        {goods.map((id) => (
-          <Button
-            key={id}
-            look="plain"
-            className="slot"
-            aria-pressed={id === good}
-            aria-label={`${GOODS[id].name}, ${hold[id] ?? 0} on board`}
-            onClick={() => setPicked(id === good ? null : id)}
-          >
-            <Picture id={id} />
-            <b>
-              {hold[id] ?? 0}
-              {ashore && <small>/{(hold[id] ?? 0) + stock.stored(id)}</small>}
-            </b>
-          </Button>
-        ))}
-      </div>
-      <div className="picked">
-        {good && ashore ? (
-          <>
-            <p>
-              <b>{GOODS[good].name}</b>
-              <small>
-                {hold[good] ?? 0} on board, {stock.stored(good)} on this island
-              </small>
-            </p>
-            <Button
-              className="picked__grow"
-              disabled={!holdFree || !stock.stored(good)}
-              onClick={() => stock.load(good, HANDFUL)}
-            >
-              Bring on board
-            </Button>
-            <Button
-              className="picked__grow"
-              look="sand"
-              disabled={!hold[good] || !stock.room(good)}
-              onClick={() => stock.unload(good, HANDFUL)}
-            >
-              Take ashore
-            </Button>
-          </>
-        ) : (
-          <p className="note">{ashore ? HINTS.ashore : HINTS.aboard}</p>
-        )}
-        {canUnload && !good && (
-          <Button className="picked__grow" onClick={() => home.unloadBoat()}>
-            Unload everything
-          </Button>
-        )}
-      </div>
-    </>
-  );
-}
-const HINTS = {
-  ashore: 'What you carry goes in the hold when you go on board. Tap something to take more of it along.',
-  aboard: 'What you gather on a voyage goes in here. Go ashore to unload it.',
-};
 
 /** Something to pay for. The sheet closes first, so the player sees it happen. */
 function Deal(props: {

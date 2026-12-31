@@ -11,6 +11,7 @@ import { Stage, type View } from './engine/stage';
 import { decor } from './home/decor';
 import { CloudsView } from './home/cloudsView';
 import { FieldsView } from './home/fieldsView';
+import { WildView } from './home/wildView';
 import { FiresView } from './home/firesView';
 import { FishingView } from './home/fishingView';
 import { GateView } from './home/gateView';
@@ -22,6 +23,7 @@ import { WindowsView } from './home/windowsView';
 import { GuideView } from './home/guideView';
 import { HelpersView } from './home/helpersView';
 import { HeroView } from './home/heroView';
+import { HelmView } from './home/helmView';
 import { HOME_FOV, HOME_SHADOW, HOME_YAW, HomeCamera } from './home/homeCamera';
 import { KitchenView } from './home/kitchenView';
 import { LooseView } from './home/looseView';
@@ -89,6 +91,7 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
         ground,
         pieces,
         new FieldsView(stage, pieces),
+        new WildView(stage, pieces),
         new WindowsView(stage, pieces),
         new StorageView(stage),
         new LooseView(stage),
@@ -112,11 +115,14 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
         new OverviewView(stage),
         new MiniMapView(stage),
         new WindView(stage),
+        new HelmView(stage),
       ],
       steer() {
         const { x, y, amount } = controls.stick;
         home.input.heading = Math.atan2(x, y) + HOME_YAW;
         home.input.amount = amount;
+        home.input.across = x;
+        home.input.up = -y;
       },
     };
   },

@@ -4,9 +4,12 @@ import {
   GOOD_IDS,
   GREAT_CHEST,
   isBait,
+  isCropSeed,
   isLight,
   isMeal,
   loadOf,
+  SEED_ROOM,
+  SEEDS,
   STORAGE,
   UPGRADE_GEMS,
   type GoodId,
@@ -14,6 +17,8 @@ import {
   type IsleId,
 } from '../data';
 
+/** Where goods from a boat go: in the backpack, or in the chests of the island. */
+export type Ashore = 'pack' | 'chest';
 /** An island with chests of its own. */
 export type LandId = 'home' | IsleId;
 
@@ -154,6 +159,7 @@ export class Stock {
   limit(good: GoodId, land: LandId | null = this.land): number {
     if (isLight(good)) return Infinity;
     if (!land || !this.chestsOn.has(land)) return this.carry;
+    if (isCropSeed(good)) return this.limit(SEEDS[good], land) * SEED_ROOM;
     return this.sizeOf(STORAGE[this.level(good)] ?? STORAGE[STORAGE.length - 1]!);
   }
   /** How much more of it can be kept on an island. */
@@ -223,24 +229,32 @@ export class Stock {
     this.onChange();
     return good;
   }
-  /** Brings some of a kind on board, from the chest first. Returns how many. */
-  load(good: GoodId, most: number): number {
-    if (isLight(good)) return 0;
-    const chest = this.hasChest ? this.chestOf(this.land!) : {};
-    const n = Math.min(most, this.holdFree, this.stored(good));
-    const fromChest = Math.min(n, chest[good] ?? 0);
-    this.take(chest, good, fromChest);
-    this.take(this.pack, good, n - fromChest);
-    this.add(this.hold, good, n);
-    this.onChange();
-    return n;
+  /** What lies in one place on this shore, seen from the boat. */
+  goodsIn(place: Ashore): Goods {
+    if (place === 'pack') return this.pack;
+    return this.hasChest ? this.chestOf(this.land!) : {};
   }
-  /** Brings some of a kind from the boat to the chest, or in the backpack where there is none. Returns how many. */
-  unload(good: GoodId, most: number): number {
-    const n = Math.min(most, this.hold[good] ?? 0, this.room(good));
-    this.take(this.hold, good, n);
-    this.add(this.hasChest ? this.chestOf(this.land!) : this.pack, good, n);
-    this.onChange();
+  /** How many of a kind can go on board from there. */
+  canLoad(good: GoodId, from: Ashore): number {
+    return isLight(good) ? 0 : Math.min(this.holdFree, this.goodsIn(from)[good] ?? 0);
+  }
+  /** How many of a kind can go from the boat to there. */
+  canUnload(good: GoodId, to: Ashore): number {
+    const room = to === 'pack' ? this.free : this.hasChest ? this.room(good) : 0;
+    return Math.min(room, this.hold[good] ?? 0);
+  }
+  /** Brings some of a kind on board. Returns how many. */
+  load(good: GoodId, most: number, from: Ashore): number {
+    return this.shift(good, Math.min(most, this.canLoad(good, from)), this.goodsIn(from), this.hold);
+  }
+  /** Brings some of a kind ashore. Returns how many. */
+  unload(good: GoodId, most: number, to: Ashore): number {
+    return this.shift(good, Math.min(most, this.canUnload(good, to)), this.hold, this.goodsIn(to));
+  }
+  private shift(good: GoodId, n: number, from: Goods, to: Goods): number {
+    this.take(from, good, n);
+    this.add(to, good, n);
+    if (n) this.onChange();
     return n;
   }
   use(good: GoodId, n = 1): boolean {
@@ -286,11 +300,12 @@ export class Stock {
 
   // ---------- More room ----------
 
-  /** The price for more room, or null without a chest and at the last step. Meals always have enough. */
+  /** The price for more room, or null without a chest and at the last step. Meals always have enough, and seeds
+   * get their room with their crop. */
   nextUpgrade(good: GoodId): Upgrade | null {
     const gems = UPGRADE_GEMS[this.level(good)];
     const limit = STORAGE[this.level(good) + 1];
-    if (!this.hasChest || !gems || !limit || isMeal(good) || isLight(good)) return null;
+    if (!this.hasChest || !gems || !limit || isMeal(good) || isLight(good) || isCropSeed(good)) return null;
     // A clockwork chest makes nothing more expensive.
     return { cost: { [good]: STORAGE[this.level(good)]! }, gems, limit: this.sizeOf(limit) };
   }

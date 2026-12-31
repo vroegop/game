@@ -56,12 +56,12 @@ new things that repeat the flag that fits.
   Rarity decides how hard it is, how much food it gives and where it is likely. `isle`, `when` and `bait` narrow it down.
 - **A bait:** `BAITS` in `core/data/fishing.ts` with the good that it uses up, and fish that like it.
 - **A legend:** a fish with the rarity `legend`, a piece with `caught` in `building.ts`, and one more in the quest `legends`.
-- **A crop:** `core/data/farming.ts` and a good with the same id, its worth in `surprises.ts`, a young and a ripe plant and
+- **A crop:** `core/data/farming.ts` with a place for its first seeds (`FIRST_WILD`) and islands where it grows wild (`WILD`), a good with the same id and one for its seeds (`SEEDS`), its worth in `surprises.ts`, a young and a ripe plant and
   the good itself in `render/craft/farm.ts`, then the pictures. The level opens it, and the field menu shows it by itself.
 - **A meal from the fields:** `core/data/food.ts`. Give it a `perk` instead of the most speed, which is for fish. Read a
   perk with `energy.perk()` where the work happens.
-- **A ship or an upgrade of it:** `BOATS` in `core/data/sailing.ts`, its look per level in `render/craft/ships.ts`, its hull in
-  `render/home/hullWater.ts`, then the pictures. The harbor is `HARBOR` there, its stones are in `core/home/sea.ts`.
+- **A ship or an upgrade of it:** `BOATS` in `core/data/sailing.ts`, its look per level in `render/craft/ships.ts` with sails
+  that turn (`craft/sails.ts`), its hull in `render/home/hullWater.ts`, then the pictures. The harbor is `HARBOR` there, its stones are in `core/home/sea.ts`.
 - **A landmark:** `core/data/regions.ts`, its repair and reward in `core/data/repairs.ts`, a quest with `found:` and `mend:`
   deeds, and how it looks after every step in `render/craft/ruins.ts`.
 - **A helper to find:** `core/data/helpers.ts` with a camp and what they say, a quest, and how they look in
@@ -161,7 +161,10 @@ overshoots a little and settles fast.
 | Chests belong to their island, boats bring goods over    | Room on board means nothing if every chest opens the same storage. What the player can use is the backpack, the chests on this island and the boat on this shore.                   |
 | Going on board empties the backpack into the hold        | A voyage needs no menu for it. After it, one button empties the boat into the chest.                                                                                                |
 | Every ship starts just above the best of the last one    | Randy's rule: a bit faster and larger, with one more upgrade. A test in `sailing.test.ts` guards it.                                                                                |
-| No boat sails within 40 degrees of the wind              | Randy's rule. Steering into it sails as close as it can on the side of the thumb, so nobody has to know how to tack. Close to the shore the crew rows, so everybody can land.       |
+| No boat sails within 40 degrees of the wind              | Randy's rule. A bow that points too close to it is pushed aside, so the way there goes from side to side. Close to the shore the crew rows, so everybody can land.                  |
+| The thumb sets a rudder and a sail, as in Valheim        | Randy's wish. Both stay as they are, so a long voyage needs no thumb. The camera does not turn with the boat, so marks on the water show where the rudder leads.                    |
+| Boats are slower than walking at first                   | Randy felt that they raced over the water. Upgrades and wind make the difference, and only a brig is faster than the hero.                                                          |
+| The hold opens like a chest, in two sides                | Valheim, Minecraft and Stardew Valley all do it this way: a tap brings a kind to the other side, one button brings everything. It needs no chest on the island.                     |
 | The wind follows from the day, and turns only at sea     | Nothing is saved, and every 30 seconds a voyage changes a little. The lines in the air start upwind and are one draw call (`craft/wind.ts`).                                        |
 | The small map comes 9 paces from the coast and goes at 6 | Two distances, so it never flickers along a beach. It is drawn again only after a while, and glides in between.                                                                     |
 | Goods without room stay on the ground                    | Randy wants to clear trees with a full backpack and walk past later. They are saved, up to 120 of them, and the player hears once per visit that there is no room.                  |
@@ -214,9 +217,10 @@ overshoots a little and settles fast.
 | The Great Fire takes the first free place of three       | Older homes may stand where it belongs. The place is saved, so it never moves.                                                                                                      |
 | A new skill is suggested right after what opens it       | Randy looked for armour at the anvil and never found farming. The hoe follows the first copper tool, and `starts` puts it on top at the anvil.                                      |
 | The hero works a field by standing there                 | Randy wants to work the land by hand, and a tap for each of forty beds is no fun with a thumb. Till, sow, water, harvest, always the next bed.                                      |
-| Crop seeds are free, and time is the price               | Nobody can run out of what they need to start again. A crop costs a stroke of the hoe and the wait.                                                                                 |
+| Crop seeds are found, and managed like other goods       | Randy's rule. One seed gives 2 crops, a crop that is planted gives 3 seeds, and seeds have twice the room of their crop. The first ones are free.                                   |
+| Wild crops give seeds, most of them far away             | Randy wants a reason to explore islands. At home they come back only for someone who has nothing left of a crop, so nobody gets stuck.                                              |
 | Ripe crops wait forever, and water only helps            | Nobody should feel late, and closing the game for a week costs nothing. Water halves the wait and gives a chance of a perfect crop.                                                 |
-| The choice of seeds also changes what was just sown      | The hero starts sowing before the player has read the menu, so a late tap must cost nothing.                                                                                        |
+| The choice of seeds also changes what was just sown      | The hero starts sowing before the player has read the menu, so a late tap gives the seed back.                                                                                      |
 | Meals from the fields give a perk, not the most speed    | Fish stays the fastest food, so both skills are worth it. Food still never makes a day longer.                                                                                      |
 | Farming sets how many beds there are                     | A field that grows with the skill is something to look forward to, and it keeps the triangles within the budget.                                                                    |
 | Beds do not make a camp larger                           | Forty of them would push the border of a camp over the whole vale.                                                                                                                  |

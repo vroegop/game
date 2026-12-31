@@ -240,11 +240,11 @@ function subject(models: Models, id: PictureId): readonly [Object3D, Direction] 
     case 'dock':
       return [build(dock()), [1.2, 0.9, 1.2]];
     case 'raft':
-      return [build(ship(models, 'raft', 0)), [1.3, 0.7, 1.2]];
+      return [ship(models, 'raft', 0), [1.3, 0.7, 1.2]];
     case 'sailboat':
-      return [build(ship(models, 'sailboat', 0)), [1.4, 0.55, 1.1]];
+      return [ship(models, 'sailboat', 0), [1.4, 0.55, 1.1]];
     case 'brig':
-      return [build(ship(models, 'brig', 1)), [1.4, 0.55, 1.1]];
+      return [ship(models, 'brig', 1), [1.4, 0.55, 1.1]];
     case 'harbor':
       return [breakwater(models), [1.2, 0.8, 1.2]];
     case 'pack':

@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useLive } from '../../app/live';
 import { useGame } from '../../app/store';
-import { CROPS, entries, GOODS, pieceInfo, SKILLS } from '../../core/data';
+import { CROPS, entries, GOODS, pieceInfo, SKILLS, type SkillId } from '../../core/data';
 import type { Step } from '../../core/home/guide';
 import { Button } from '../../ui/Button';
 import { Cost } from '../../ui/Cost';
@@ -69,6 +69,14 @@ function NextStep() {
   );
 }
 
+/** What to do for a skill that something else waits for. */
+const TRAINING: Partial<Record<SkillId, string>> = {
+  woodcutting: 'Fell trees',
+  mining: 'Break rocks',
+  smelting: 'Melt bars',
+  smithing: 'Forge nails',
+  carrying: 'Bring things to a chest',
+};
 function Words({ step }: { step: Step }) {
   switch (step.do) {
     case 'get':
@@ -95,6 +103,10 @@ function Words({ step }: { step: Step }) {
       return 'The furnace is working';
     case 'sow':
       return `Choose ${GOODS[step.crop].name.toLowerCase()} at your field`;
+    case 'replant':
+      return `Plant ${GOODS[step.crop].name.toLowerCase()} for more seeds`;
+    case 'wild':
+      return `Look for wild ${GOODS[step.crop].name.toLowerCase()}`;
     case 'farm':
       return 'Stand beside your field';
     case 'fill':
@@ -112,7 +124,7 @@ function Words({ step }: { step: Step }) {
     case 'forge':
       return 'Go to the anvil';
     case 'train':
-      return `Train ${SKILLS[step.skill].name.toLowerCase()} to level ${step.level}`;
+      return `${TRAINING[step.skill] ?? 'Practise'} until ${SKILLS[step.skill].name.toLowerCase()} ${step.level}`;
     case 'nails':
       return 'Forge nails at the anvil';
     case 'open':

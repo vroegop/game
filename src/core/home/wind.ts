@@ -46,20 +46,10 @@ export class Wind {
   pace(course: number): number {
     if (!this.isAgainst(course)) return lerp(...WIND.pace, this.help(course));
     // Only what is left of its speed brings it through the wind.
-    return lerp(WIND.stalled, WIND.pace[0], Math.abs(angleDelta(this.eye, course)) / WIND.closest);
+    return (WIND.pace[0] * Math.abs(angleDelta(this.eye, course))) / WIND.closest;
   }
   /** How quickly a boat gets to that speed. */
   gain(course: number): number {
     return lerp(...WIND.gain, this.help(course));
-  }
-  /**
-   * The course closest to where the player steers. Too close to the wind it is the edge of what a boat can sail:
-   * on the side where the player steers, or else on the side where it is now.
-   */
-  course(wanted: number, now: number): number {
-    const off = angleDelta(this.eye, wanted);
-    if (Math.abs(off) >= WIND.closest) return wanted;
-    const side = Math.abs(off) > WIND.keeps ? off : angleDelta(this.eye, now);
-    return this.eye + (side < 0 ? -1 : 1) * WIND.closest;
   }
 }

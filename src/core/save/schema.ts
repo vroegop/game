@@ -46,7 +46,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 32;
+export const SAVE_VERSION = 33;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -172,6 +172,7 @@ const home = z.object({
           crop: z.nullable(crop),
           left: amount,
           wet: z.boolean(),
+          seeds: z.boolean(),
           perfect: z.boolean(),
         }),
       ),
@@ -191,7 +192,8 @@ const home = z.object({
   helpers: z.array(z.object({ id: helper, duties: z.array(duty), ready: z.partialRecord(duty, amount) })),
   promised: z.array(helper),
   brought: goods,
-  fields: z.object({ crop, can: count }),
+  fields: z.object({ crop, can: count, forSeeds: z.boolean() }),
+  wild: z.object({ plants: z.array(z.object({ crop, x: place, z: place })), first: z.array(crop) }),
   fish: z.array(count),
   map: z.object({
     seen: z.string().check(z.regex(/^[0-9a-f]*$/)),
@@ -369,13 +371,21 @@ export const migrations: Migrations = {
     for (const [skill, n] of Object.entries(xp)) xp[skill] = slowerLevels(n);
     return save;
   }),
-  // Until version 31 the build menu did not mark what is new.
+  // Until version 31 seeds were free. The first ones of every crop grow on Homestead Isle now.
   30: forGames((save) => {
+    const { home } = save as unknown as SaveV30;
+    home.fields.forSeeds = false;
+    home.wild = { plants: [], first: [] };
+    for (const { soil } of home.pieces) if (soil) soil.seeds = false;
+    return save;
+  }),
+  // Until version 32 the build menu did not mark what is new.
+  31: forGames((save) => {
     Object.assign(save.home, { knownPieces: null });
     return save;
   }),
-  31: forGames((save) => {
-    levelsForMetals(save as unknown as SaveV31);
+  32: forGames((save) => {
+    levelsForMetals(save as unknown as SaveV32);
     return save;
   }),
 };
@@ -389,8 +399,8 @@ function forGames(change: (save: AnyGame) => unknown): (data: unknown) => unknow
   return (data) => (hasGame(data) ? change(data) : data);
 }
 
-/** Until version 32 smelting was a part of smithing, and no metal asked for a level or for strength. */
-interface SaveV31 {
+/** Until version 33 smelting was a part of smithing, and no metal asked for a level or for strength. */
+interface SaveV32 {
   player: {
     xp: Record<string, number>;
     gear: Record<string, number>;
@@ -400,7 +410,7 @@ interface SaveV31 {
   };
 }
 /** Everyone is at least as good as what they made and hold already, so they go on where they were. */
-function levelsForMetals({ player: { xp, gear, stock } }: SaveV31): void {
+function levelsForMetals({ player: { xp, gear, stock } }: SaveV32): void {
   const xpFor = (level: number) => {
     let sum = 0;
     for (let steps = 0; steps < level - 1; steps++)
@@ -418,6 +428,9 @@ function levelsForMetals({ player: { xp, gear, stock } }: SaveV31): void {
   atLeast('carrying', [1, 1, 1, 3, 5, 8, 12][best]!);
 }
 
+interface SaveV30 {
+  home: { fields: { forSeeds?: boolean }; wild?: object; pieces: { soil?: { seeds?: boolean } }[] };
+}
 interface SaveV29 {
   player: { xp: Record<string, number> };
 }

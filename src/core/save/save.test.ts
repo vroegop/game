@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GREAT_FIRE, type QuestId } from '../data';
+import { GREAT_FIRE, TIER, type QuestId } from '../data';
 import { Game } from '../game';
 import { Rng } from '../rng';
 import { Quests } from '../rules/quests';
@@ -321,6 +321,25 @@ describe('game save', () => {
     old.home.pieces = [{ id: 'wallIce', key: 'e1,0', x: 1, z: 0, turn: 0 }];
     expect(parseSave(old)).toEqual(old);
   });
+  it('gives saves of version 32 the levels for the metals that they use already', () => {
+    const { player, home, settings } = defaultSave();
+    const { smelting: _, ...xp } = player.xp;
+    const of = (gear: object, chest: object = {}, more: object = {}) => {
+      const old = { settings, home, player: { ...player, xp: { ...xp, ...more } } };
+      const save = structuredClone(old);
+      Object.assign(save.player.gear, gear);
+      Object.assign(save.player.stock.chest, chest);
+      const { xp: now } = fromVersion(32, save).player;
+      return (['smelting', 'smithing', 'carrying'] as const).map((skill) => levelOf(now[skill]).level);
+    };
+    expect(of({})).toEqual([1, 1, 1]);
+    expect(of({ axe: TIER.bronze })).toEqual([4, 3, 3]);
+    expect(of({ sword: TIER.gold })).toEqual([10, 10, 8]);
+    // Someone who only melted the bars.
+    expect(of({ axe: TIER.copper }, { ironbar: 2 })).toEqual([7, 1, 1]);
+    // Smelting was a part of smithing, so nobody loses what they learned.
+    expect(of({}, {}, { smithing: 5000 }).slice(0, 2)).toEqual(Array(2).fill(levelOf(5000).level));
+  });
   it('starts a fresh, shorter day in saves of version 15', () => {
     const { player, home, settings } = defaultSave();
     const old = { settings, home, player: { ...player, energy: { left: 700, nights: 4, meals: 2 } } };
@@ -393,9 +412,16 @@ describe('game save', () => {
     };
     const now = fromVersion(27, old);
     expect([now.player.gear.hoe, now.player.xp.farming, now.player.crops]).toEqual([0, 0, {}]);
-    expect(now.home.fields).toEqual({ crop: 'carrot', can: 0 });
+    expect(now.home.fields).toEqual({ crop: 'carrot', can: 0, forSeeds: false });
 
-    const soil = { tilled: true, crop: 'onion' as const, left: 12.5, wet: true, perfect: false };
+    const soil = {
+      tilled: true,
+      crop: 'onion' as const,
+      left: 12.5,
+      wet: true,
+      seeds: false,
+      perfect: false,
+    };
     now.home.pieces.push({ id: 'field', key: 'c1,1', x: 3, z: 3, turn: 0, soil });
     const game = new Game(now, new Rng(1));
     game.home.fields.beds[0]!.soil.left = 7;
@@ -403,7 +429,7 @@ describe('game save', () => {
     expect(soil.left).toBe(12.5);
   });
 
-  it('has no news in the build menu for a home of version 30, also for what opened before', () => {
+  it('has no news in the build menu for a home of version 31, also for what opened before', () => {
     const { player, home, settings } = defaultSave();
     const xp = { ...player.xp, building: 2500 };
     const old = {
@@ -411,7 +437,7 @@ describe('game save', () => {
       player: { ...player, xp, quests: { counts: {}, done: ['sleep'], pinned: 'smelt' } },
       home: { ...home, knownPieces: undefined },
     };
-    const now = fromVersion(30, old);
+    const now = fromVersion(31, old);
     expect(now.home.knownPieces).toBeNull();
     const game = new Game(now, new Rng(1));
     expect(game.save().home.knownPieces).toBeNull();

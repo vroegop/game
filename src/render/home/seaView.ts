@@ -1,5 +1,5 @@
 import { Group } from 'three';
-import { BOAT_IDS, BOATS, ISLET_IDS, isletInfo, type BoatId } from '../../core/data';
+import { BOAT_IDS, BOATS, HELM, ISLET_IDS, isletInfo, type BoatId } from '../../core/data';
 import { delivered } from '../../core/home/home';
 import { BREAKWATER, DOCK, ISLET_LANDS, onDock } from '../../core/home/sea';
 import { angleDelta, lerp } from '../../core/math';
@@ -7,9 +7,10 @@ import { Rng } from '../../core/rng';
 import { Near, type Round } from '../../core/rules/near';
 import { harbor, LAMP, plank, plankHeight, PLANK, PLANKS, posts } from '../craft/dock';
 import { flower } from '../craft/nature';
-import { DECKS, ship } from '../craft/ships';
+import type { Rig } from '../craft/sails';
+import { DECKS, hullOf, rigOf } from '../craft/ships';
 import type { Flock } from '../engine/flock';
-import { ease, frame, now, random, shaderStorm, smooth } from '../engine/frame';
+import { calm, ease, frame, now, random, shaderStorm, smooth } from '../engine/frame';
 import { build, type Part } from '../engine/geometry';
 import type { Stage, View } from '../engine/stage';
 import { palette } from '../palette';
@@ -37,6 +38,7 @@ export class SeaView implements View {
   private readonly boats: Record<BoatId, Group>;
   /** Upgrades that the models show now. */
   private level = -1;
+  private rig: Rig | null = null;
   private list = 0;
   private readonly stones: Flock;
   private readonly water: HullWater;
@@ -127,12 +129,17 @@ export class SeaView implements View {
     if (!id) return;
     if (boat.level !== this.level || !this.boats[id].children.length) this.dress(id, boat.level);
     this.move(id, boat.aboard ? 1 : smooth(5));
+    // At the shore the sails are taken in, and they flap in the wind.
+    const { wind } = this.stage.game.home;
+    const flaps = calm ? 0 : Math.sin(frame.time * 2.3) * 0.05;
+    const set = boat.aboard ? HELM.sails[Math.max(0, boat.sail) as 0 | 1 | 2] : 0;
+    this.rig?.update(angleDelta(this.yaw, wind.heading) + flaps, set);
     this.water.follow(id, this.boats[id].position, this.yaw, boat.speed);
     if (boat.speed < 1.5) return;
     // Foam along the sides and a wake behind it.
     const { position, heading } = boat.body;
     const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
-    const share = boat.speed / 8;
+    const share = boat.speed / 6;
     const [half, stern, bow] = [info.berth - 1.25, ...SIDES[id]];
     for (const side of [-1, 1])
       if (now(16 * share)) {
@@ -161,7 +168,8 @@ export class SeaView implements View {
     const model = this.boats[id];
     this.undress(model);
     this.level = level;
-    model.add(build(ship(this.stage.models, id, level)));
+    this.rig = rigOf(id, level);
+    model.add(build(hullOf(this.stage.models, id, level)), this.rig.object);
   }
   private undress(model: Group): void {
     model.traverse((node) => 'geometry' in node && (node.geometry as { dispose(): void }).dispose());
@@ -201,11 +209,12 @@ export class SeaView implements View {
       to.z + (z - to.z) * k,
     );
     const turned = angleDelta(this.yaw, body.heading);
-    this.yaw += turned * smooth(12);
+    // Back from a beach it turns its bow to the sea without a hurry.
+    this.yaw += turned * smooth(aboard ? 12 : 1.5);
     // It leans into a turn and lifts its nose at speed.
     // The wind pushes a boat under sail over to the other side.
     const { heading: blows } = this.stage.game.home.wind;
-    const heel = Math.sin(angleDelta(body.heading, blows)) * HEEL * Math.min(1, speed / 5);
+    const heel = Math.sin(angleDelta(body.heading, blows)) * HEEL * Math.min(1, Math.max(0, speed) / 4);
     this.lean += (turned * -0.5 - heel - this.lean) * smooth(3);
     model.rotation.set(
       Math.sin(time * 1.3) * 0.018 * rough - speed * 0.004,
