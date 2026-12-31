@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { GREAT_FIRE } from '../data';
+import { GREAT_FIRE, type QuestId } from '../data';
 import { Game } from '../game';
 import { Rng } from '../rng';
 import { Quests } from '../rules/quests';
+import { levelOf } from '../rules/skills';
 import { Stock } from '../rules/stock';
 import { defaultSave, migrations, parseSave, SAVE_VERSION } from './schema';
 import { SaveStore, type KeyValueStorage, type SaveOptions } from './store';
@@ -286,7 +287,8 @@ describe('game save', () => {
     const { player, home, settings } = defaultSave();
     const old = (gear: object, pinned = 'iron') => {
       const done = ['flint', 'tree', 'pick', 'stone', 'room', 'bed', 'chest', 'sleep', 'smelt', 'forge'];
-      const quests = { counts: { forge: 1 }, done: [...done], pinned };
+      // Who knows farming gets no new quest from version 29.
+      const quests = { counts: { forge: 1 }, done: [...done, 'hoe', 'field', 'carrots'], pinned };
       const stock = { ...player.stock, chest: { iron: 7, ironbar: 4 } };
       return fromVersion(18, { settings, home, player: { ...player, stock, gear, quests } }).player;
     };
@@ -309,6 +311,8 @@ describe('game save', () => {
     // Bronze came between copper and iron since.
     Object.assign(now.player.gear, { axe: 4, armor: 4 });
     now.home.knownPieces = null;
+    // Levels take more XP since, so the same level is a higher number.
+    now.player.xp.mining = 1479;
     expect(fromVersion(16, structuredClone(old))).toEqual(now);
     Object.assign(old.player.gear, { axe: 6, armor: 5 });
     old.player.stock.chest = { gold: 3, crystal: 2 };
@@ -397,7 +401,7 @@ describe('game save', () => {
     expect(soil.left).toBe(12.5);
   });
 
-  it('has no news in the build menu for a home of version 28, also for what opened before', () => {
+  it('has no news in the build menu for a home of version 30, also for what opened before', () => {
     const { player, home, settings } = defaultSave();
     const xp = { ...player.xp, building: 2500 };
     const old = {
@@ -405,7 +409,7 @@ describe('game save', () => {
       player: { ...player, xp, quests: { counts: {}, done: ['sleep'], pinned: 'smelt' } },
       home: { ...home, knownPieces: undefined },
     };
-    const now = fromVersion(28, old);
+    const now = fromVersion(30, old);
     expect(now.home.knownPieces).toBeNull();
     const game = new Game(now, new Rng(1));
     expect(game.save().home.knownPieces).toBeNull();
@@ -413,6 +417,18 @@ describe('game save', () => {
     expect(game.home.lockOn('sofa')).toBe('');
     expect(game.home.builder.menu.isNew('sofa')).toBe(false);
     expect(game.save().home.knownPieces).toContain('sofa');
+  });
+
+  it('shows farming once to whoever was past it in version 28', () => {
+    const pinnedWith = (...done: QuestId[]) => {
+      const save = defaultSave();
+      const quests = { counts: {}, done, pinned: 'armor' };
+      return fromVersion(28, { ...save, player: { ...save.player, quests } }).player.quests.pinned;
+    };
+    expect(pinnedWith('forge', 'iron')).toBe('hoe');
+    expect(pinnedWith('forge', 'iron', 'hoe')).toBe('field');
+    expect(pinnedWith('forge', 'iron', 'hoe', 'field', 'carrots')).toBe('armor');
+    expect(pinnedWith('flint')).toBe('armor');
   });
 
   it('puts a heavy backpack of version 26 in the chest, and gives boats and harbors their place', () => {
@@ -437,5 +453,19 @@ describe('game save', () => {
     expect(now.home).toMatchObject({ harbor: 0, boat: { id: 'raft', level: 0, damaged: false } });
     expect([now.settings.seaMap, now.player.xp.carrying]).toEqual([true, 0]);
     expect(fromVersion(26, old(false)).player.stock.pack).toEqual({ wood: 18, ore: 15 });
+  });
+
+  it('lets everyone of version 29 keep their levels, just as far along the next one', () => {
+    const { player, home, settings } = defaultSave();
+    // 50 and 55 XP were the first two levels, and 4920 was level 26.
+    const xp = { ...player.xp, smithing: 50, mining: 104, woodcutting: 4920, building: 77.5 };
+    const now = fromVersion(29, { settings, player: { ...player, xp }, home }).player.xp;
+    expect(levelOf(now.combat)).toEqual({ level: 1, progress: 0 });
+    expect(levelOf(now.smithing)).toEqual({ level: 2, progress: 0 });
+    expect(levelOf(now.building).level).toBe(2);
+    expect(levelOf(now.building).progress).toBeCloseTo(0.5, 1);
+    expect(levelOf(now.mining).level).toBe(2);
+    expect(levelOf(now.mining).progress).toBeGreaterThan(0.95);
+    expect(levelOf(now.woodcutting).level).toBe(26);
   });
 });

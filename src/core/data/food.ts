@@ -16,7 +16,7 @@ interface Meal {
   /** Cooking level that opens it. */
   level: number;
   cost: Goods;
-  /** Part that the player works faster until they sleep. Meals of one day add up. */
+  /** Part that the player works faster until they sleep. Meals of one day add up, up to `MEAL_SPEED`. */
   boost: number;
   /** Fish gives the most speed. What grows in the fields gives something of its own as well. */
   perk?: PerkId;
@@ -67,6 +67,9 @@ export type MealId = keyof typeof MEALS;
 export const MEAL_IDS = Object.keys(MEALS) as MealId[];
 export const mealInfo = (id: MealId): Meal => MEALS[id];
 export const isMeal = (id: string): id is MealId => id in MEALS;
+
+/** Meals make work this much faster at most. What they give above it is more wood and ore instead. */
+export const MEAL_SPEED = 0.2;
 
 /** Meals a day at a cooking level. A new day, a new appetite. */
 export const mealsADay = (level: number) => (level >= 20 ? 3 : level >= 10 ? 2 : 1);

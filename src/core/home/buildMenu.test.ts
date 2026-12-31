@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   cardOf,
   LATER_ON_PAGE,
-  LEVEL_XP,
   QUEST_IDS,
   PAGE_IDS,
   PAGE_SIZE,
@@ -19,6 +18,7 @@ import {
 import { Game, newGame, type GameState } from '../game';
 import { Rng } from '../rng';
 import { inRoom, snap } from '../rules/grid';
+import { xpAfter } from '../rules/skills';
 import { homeLayout } from './layout';
 import { PLAYER } from './pieces';
 
@@ -37,7 +37,7 @@ const HOUSE = [
 /** The XP of someone who just got to a level. */
 function xpFor(level: number): number {
   let xp = 0;
-  for (let l = 1; l < level; l++) xp += Math.round(LEVEL_XP.base * LEVEL_XP.growth ** (l - 1));
+  for (let l = 1; l < level; l++) xp += xpAfter(l);
   return xp;
 }
 /** A home after the first night, with a house and a full chest. */

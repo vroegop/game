@@ -188,7 +188,7 @@ export const PIECES = {
     cost: { wood: 1 },
     note: 'Looks good under a roof',
   },
-  seed: { name: 'Seed', kind: 'seed', cost: {}, note: 'Grows into a tree' },
+  seed: { name: 'Tree seed', kind: 'seed', cost: {}, note: 'Grows into a tree' },
   fence: { name: 'Fence', kind: 'edge', cost: { wood: 1 }, note: 'Keeps things tidy' },
   field: {
     name: 'Field bed',

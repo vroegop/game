@@ -61,7 +61,9 @@ function Gift({ gift }: { gift: Loot }) {
     <div className={`deal deal--gift ${taken ? 'deal--done' : ''}`}>
       <Picture id={line!.picture} />
       <b>A gift for you</b>
-      <small>{gift.map ? 'A treasure map. I am afraid of spiders' : `${line!.n} seeds from far away`}</small>
+      <small>
+        {gift.map ? 'A treasure map. I am afraid of spiders' : `${line!.n} tree seeds from far away`}
+      </small>
       {taken ? <Done>Yours</Done> : <Button onClick={() => trader.takeGift()}>Thanks!</Button>}
     </div>
   );

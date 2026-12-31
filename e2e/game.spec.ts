@@ -187,7 +187,7 @@ test('an old save has the styles that its skills earned, and a wall changes with
     player.quests.done = [...FIRST_DAY];
     player.stock = { ...player.stock, hasChest: true, chest: { stone: 10 } };
     // Mining level 10: enough for stone, not for gold.
-    player.xp.mining = 700;
+    player.xp.mining = 1100;
     home.pieces = [{ id: 'wall', ...snap('edge', -3, 0, 0) }];
   });
   await page.getByRole('button', { name: 'Build', exact: true }).tap({ force: true });
@@ -539,7 +539,7 @@ test('shows what may bite here, catches one with a perfect pull, and writes it i
     player.quests = { counts: { string: 1 }, done: ['sleep', 'string'], pinned: 'fish' };
     player.rod = 1;
     // Slow frames on CI need a wide window.
-    player.xp.fishing = 2000;
+    player.xp.fishing = 3700;
     player.stock.pack = { worm: 2 };
   });
   await ask(page, (g) => {
@@ -894,7 +894,7 @@ test('hands feedback to the share menu, with what helps to find the fault', asyn
 test('works a field with the thumb on the seeds, and harvests it after a while', async ({ page }) => {
   await start(page, ({ player, home }) => {
     player.gear = { axe: 2, pick: 2, hoe: 4, sword: 0, armor: 0 };
-    player.xp.farming = 400;
+    player.xp.farming = 500;
     player.quests = {
       counts: { hoe: 1, field: 3 },
       done: [...FIRST_DAY, 'smelt', 'forge', 'hoe'],
