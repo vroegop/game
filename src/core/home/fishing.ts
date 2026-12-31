@@ -168,6 +168,10 @@ export class Fishing {
   get bait(): BaitId | null {
     return this.chosen && this.baits.includes(this.chosen) ? this.chosen : null;
   }
+  /** The player wants bait on the hook, but the last one is gone. */
+  get isOutOfBait(): boolean {
+    return this.chosen !== null && !this.bait;
+  }
   /** Not while the line is out. */
   putOn(bait: BaitId | null): void {
     if (this.phase) return;
@@ -256,7 +260,7 @@ export class Fishing {
   stop(): void {
     if (!this.phase) return;
     // Whoever walks away from a fight loses the fish.
-    if (this.pulled && this.phase !== 'reel') this.nextFish();
+    if (this.pulled && this.phase !== 'reel') this.tellBait(this.nextFish(), false);
     this.phase = null;
     this.home.events.emit('changed', undefined);
   }
@@ -313,9 +317,10 @@ export class Fishing {
       return;
     }
     // One that is not on the hook yet comes back after an early pull. A late one has eaten the bait.
-    if (wasHooked || !early) this.nextFish();
+    const eaten = wasHooked || !early ? this.nextFish() : null;
     hero.move('fishIdle');
     events.emit('fishGone', { at: this.float, early, fight: wasHooked ? 'lost' : null });
+    this.tellBait(eaten, false);
   }
 
   private cast(spot: FishingSpot | null): void {
@@ -345,12 +350,18 @@ export class Fishing {
   private get place(): number {
     return this.spot ? this.spots.indexOf(this.spot) : this.spots.length;
   }
-  /** The bait is eaten, and another fish comes. */
-  private nextFish(): void {
+  /** The bait is eaten, and another fish comes. Gives the bait that is gone. */
+  private nextFish(): BaitId | null {
     const { bait } = this;
     if (bait) this.home.player.stock.use(BAITS[bait].good);
     this.luck.delete(this.place);
     Object.assign(this, { pulled: 0, misses: 0, waters: this.watersAt(this.spot) });
+    return bait;
+  }
+  private tellBait(bait: BaitId | null, caught: boolean): void {
+    if (!bait) return;
+    const left = this.home.player.stock.count(BAITS[bait].good);
+    this.home.events.emit('baitUsed', { at: this.float, bait, left, caught });
   }
   private startRing(): void {
     const luck = this.luck.get(this.place) ?? this.home.rng.int(0, 0xffffffff);
@@ -368,7 +379,7 @@ export class Fishing {
     const { spot, fish, float: at } = this;
     const { rich } = this.waters!;
     if (spot) spot.fish -= 1;
-    this.nextFish();
+    const eaten = this.nextFish();
     this.streak += 1;
     const { streak } = this;
     const { gives, xp } = RARITIES[fishInfo(fish).rarity];
@@ -379,6 +390,7 @@ export class Fishing {
       player.stock.gems += gems;
       events.emit('gemsFished', { at, to: hero.position, n: gems, left, streak });
       player.gain('fishing', xp);
+      this.tellBait(eaten, true);
       return;
     }
     const more = [FISHING.more, FISHING_LEVELS.most].filter((level) =>
@@ -391,6 +403,7 @@ export class Fishing {
     const news = player.noteFish(fish, size);
     events.emit('fishCaught', { at, to: hero.position, fish, size, news, left, streak });
     events.emit('gained', { what: 'fish', n });
+    this.tellBait(eaten, true);
     player.gain('fishing', xp);
     player.reach('fish');
     if (!spot) player.reach('seafish');
