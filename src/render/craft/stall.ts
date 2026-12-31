@@ -5,7 +5,7 @@ import { palette } from '../palette';
 import { block, shapes } from './block';
 import { sheet, type Point } from './sheet';
 
-const { post, wood, trader } = palette;
+const { post, wood, trader, village } = palette;
 /** Half the width of the stall. */
 const HALF = 1.35;
 const STRIPES = 7;
@@ -69,10 +69,37 @@ export function stall(models: Models): readonly Part[] {
     thing.rotation.y = turn;
     g.add(thing);
   };
-  put('textiles', [-1.9, 0, -0.55], 0.6, 0.3);
-  put('barrel', [2, 0, -0.15], 0.42);
-  put('crate', [1.95, 0, 0.75], 0.62, 0.35);
-  put('plush', [-0.8, 0.94, 0.2], 0.62, 0.2);
-  put('beacon', [0.98, 0.94, 0.15], 0.17, 0.3);
+  put('fruit', [-1.85, 0, 0.35], 4.2, Math.PI / 2);
+  put('cask', [1.95, 0, -0.2], 3.9);
+  put('openCrate', [1.9, 0, 0.75], 3.6, 0.35);
+  // Rolls of cloth, jars and a scale on the counter.
+  const [cloth, second, third] = village.laundry;
+  for (const [i, color] of [cloth, second, third, trader.cloth].entries())
+    block(g, shapes.cylinder, {
+      color,
+      at: [-1.02 + (i % 3) * 0.19 + (i > 2 ? 0.1 : 0), i > 2 ? 1.2 : 1.03, 0.2],
+      size: [0.1, 0.56, 0.1],
+      turn: [Math.PI / 2, 0, 0],
+    });
+  for (const [x, z, color] of [
+    [0.72, 0.36, village.bunting[0]],
+    [0.98, 0.14, village.bunting[2]],
+    [1.14, 0.4, village.bunting[3]],
+  ] as const) {
+    block(g, shapes.cylinder, { color, at: [x, 1.05, z], size: [0.1, 0.22, 0.1] });
+    block(g, shapes.cylinder, { color: post, at: [x, 1.18, z], size: [0.07, 0.06, 0.07] });
+  }
+  block(g, shapes.cylinder, { color: palette.gold, at: [0.1, 1.14, 0.1], size: [0.025, 0.4, 0.025] });
+  block(g, shapes.box, {
+    color: palette.gold,
+    at: [0.1, 1.33, 0.1],
+    size: [0.52, 0.03, 0.03],
+    turn: [0, 0, 0.12],
+  });
+  for (const [x, y] of [
+    [-0.14, 1.14],
+    [0.34, 1.2],
+  ] as const)
+    block(g, shapes.cylinder, { color: palette.gold, at: [x, y, 0.1], size: [0.11, 0.03, 0.11] });
   return bake(g);
 }

@@ -12,7 +12,7 @@ import {
   questInfo,
   REGIONS,
   REPAIRS,
-  TRADER,
+  VILLAGE,
   waystoneAt,
   WAYSTONES,
   type LandmarkId,
@@ -21,7 +21,8 @@ import type { Explorer } from '../../core/home/explore';
 import { placeOf } from '../../core/home/guide';
 import { CAMP } from '../../core/home/island';
 import { LANDMARK_SPOTS } from '../../core/home/layout';
-import type { Vec2 } from '../../core/math';
+import { SQUARE } from '../../core/home/villageLayout';
+import { distance, type Vec2 } from '../../core/math';
 import {
   type ChartView,
   closeView,
@@ -57,6 +58,10 @@ const looked = new WeakMap<Explorer, Float32Array>();
 const WIDE = 130;
 /** Signs of places beyond the map stay on its edge. */
 const EDGE = 0.045;
+
+/** The name of a region moves down when the sign of the village would cover it. */
+const besideVillage = (at: Vec2): Vec2 =>
+  distance(at, SQUARE) < 30 ? { x: SQUARE.x + 30, z: SQUARE.z + 30 } : at;
 
 /** The world as far as the player has seen it: one map, that grows with what they explore. */
 export function MapSheet({ leaving, onClose }: SheetProps) {
@@ -97,20 +102,20 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
   };
   const { repairs } = home;
   const { hero, helpers, guide, pieces, boat, plants, strangers } = home;
-  const { surprises, greatFire, folk } = home;
+  const { surprises, greatFire, folk, village } = home;
   const { at: treasure } = surprises.treasure;
   const beds = pieces.ownBeds;
   const { pinned } = player.quests;
   const target = guide.landmark();
-  // The next landmark already has a sign of its own.
-  const goal = target && target.type !== 'place' ? placeOf(target) : null;
+  // The next landmark and the village already have a sign of their own.
+  const goal = target && target.type !== 'place' && target.type !== 'trader' ? placeOf(target) : null;
   return (
     <Sheet title="Your world" leaving={leaving} onClose={onClose}>
       <div className={`map ${view.half > WIDE ? 'map--wide' : ''}`}>
         <canvas ref={canvas} width={PIXELS} height={PIXELS} aria-label="Map of the world" role="img" />
         <canvas ref={fog} className="map__fog" width={FOG_PIXELS} height={FOG_PIXELS} aria-hidden />
         {labels.map(([id, middle]) => (
-          <span key={id} className="map__region" style={at(middle)}>
+          <span key={id} className="map__region" style={at(village.known ? besideVillage(middle) : middle)}>
             {REGIONS[id].name}
           </span>
         ))}
@@ -204,10 +209,14 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
             <Picture id="flotsam" label="The wreck on the beach" />
           </span>
         )}
-        {surprises.trader.today && target?.type !== 'trader' && (
-          <span className="map__sign" style={towards(surprises.trader.body.position)}>
-            <Picture id="trader" label={`${TRADER.name} the trader`} />
-          </span>
+        {village.known && (
+          <MapPlace
+            move={placeAt('village')}
+            className={target?.type === 'trader' ? 'map__sign--goal' : ''}
+            style={towards(SQUARE)}
+          >
+            <Picture id="village" label={VILLAGE.name} />
+          </MapPlace>
         )}
         {treasure && (
           <span

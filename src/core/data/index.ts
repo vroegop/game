@@ -23,5 +23,6 @@ export * from './skills';
 export * from './surprises';
 export * from './time';
 export * from './unlocks';
+export * from './village';
 export * from './wildlands';
 export * from './works';

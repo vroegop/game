@@ -2,6 +2,7 @@ import {
   ISLES,
   LANDMARKS,
   QUICK_MOVE,
+  VILLAGE,
   quickMovePrice,
   WAYSTONES,
   waystoneAt,
@@ -15,6 +16,7 @@ import type { HomeSim } from './home';
 import { CAMP } from './island';
 import { isleFire, LANDMARK_SPOTS } from './layout';
 import { isletAt, isOnDock, outerAt } from './sea';
+import { VILLAGE_GATE } from './villageLayout';
 
 export interface QuickMovesState {
   /** Moves that still make the next one more expensive. */
@@ -29,6 +31,7 @@ export type Destination = Vec2 & { key: string; name: string } & (
     | { type: 'home' | 'shore' }
     | { type: 'landmark'; id: LandmarkId }
     | { type: 'waystone'; id: WaystoneId }
+    | { type: 'village' }
     | { type: 'boat'; id: BoatId }
   );
 
@@ -78,7 +81,7 @@ export class QuickMoves {
 
   /** Everywhere the player can go on this island, home first. */
   get list(): Destination[] {
-    const { hero, pieces, camps, explorer, plants, boat } = this.home;
+    const { hero, pieces, camps, explorer, plants, boat, village } = this.home;
     const here: OuterId | null = outerAt(hero.position);
     if (boat.aboard || isletAt(hero.position)) return [];
     const list: Destination[] = [];
@@ -90,6 +93,8 @@ export class QuickMoves {
     }
     if (!here && !beds.length)
       list.push({ type: 'home', key: 'home', name: 'Your camp', x: CAMP.x, z: CAMP.z });
+    if (!here && village.known)
+      list.push({ type: 'village', key: 'village', name: VILLAGE.name, ...VILLAGE_GATE });
     if (!here)
       for (const id of explorer.found)
         list.push({

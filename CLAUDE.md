@@ -93,6 +93,10 @@ new things that repeat the flag that fits.
 - **Something for a morning:** `SurpriseId` in `core/data/surprises.ts`, what it does in `core/home/surprises.ts`, its
   picture in `render/home/newsView.ts` and its words in `app/feedback.ts`. What the trader swaps, asks and says, and what
   lies in crates and chests, are lists in the same data file.
+- **Something in the village:** a line in `core/home/villageLayout.ts` (paces to the right of the square and towards the camera),
+  its look in `render/craft/village.ts` and `LOOKS` in `render/home/villageView.ts`. Use the hexagon kit or `block`, so it costs no draw
+  call. A villager is `VILLAGER_IDS`, a day of stops in the layout and a look in the view. `village.test.ts` checks that all can be reached.
+- **A step of the village:** `VILLAGE_STEPS` in `core/data/village.ts` and what stands there in `LATER` in the layout.
 - **Furniture from the trader:** a piece with `plan: true`. It can be built once the player has the plan.
 - **A captain:** `core/data/captains.ts` for its numbers, words, part and piece, how it fights in `core/wild/captain.ts`,
   its look in `render/wild/foesView.ts`, and its trophy (`wonFrom`) in `building.ts` and `render/craft/rare.ts`.
@@ -163,6 +167,13 @@ overshoots a little and settles fast.
 | Only fires beside the player's bed need wood             | Fires in the wild burn by themselves, or every trip would end in the dark. A new home starts with wood for three nights, and older saves too.                                       |
 | The fire says how it is by its size                      | A sign comes with the last night, and in the evening the quest line leads to a cold fire before anything else.                                                                      |
 | A storm comes about once in ten nights                   | Randy felt that they came all the time. They count nights, the trader counts days, and storm fish bite more often on such an evening.                                               |
+| The trader lives in a village, Lantern Cove              | Randy wants no lone trader. The stall is always open, with new goods on every real day or after enough play. A gift waits.                                                          |
+| Nobody builds on the land of the village                 | Randy's rule. `VILLAGE.keeps` is 46 paces around it, and build mode says whose land it is.                                                                                          |
+| The village grows with every trade                       | Trading gets a goal: a flower market, a caravan and a statue, with more swaps and better orders. It follows from the trades, so nothing is saved.                                   |
+| Villagers cannot be talked to                            | Neighbours have wishes and hearts, villagers only live there. They work by day, meet on the square in the evening and wave.                                                         |
+| Villagers have chance of their own                       | Where children run would otherwise change every other random thing in the world.                                                                                                    |
+| The village is laid out as the camera sees it            | High houses stand at the back and low things in front, so the square is in view on a narrow page.                                                                                   |
+| Its many lights shine as one lamp over the square        | There is only one real light. Lamps, strings of lights and windows glow by themselves (`glowingPaint`, `glowingHouses`).                                                            |
 | The trader asks for what the player has most of          | Every swap can be paid, and full storage gets a use. Gems only come in, because there is no shop yet.                                                                               |
 | Furniture of the trader gives one comfort at most        | It is there to look nice. Who misses the trader misses no strength.                                                                                                                 |
 | A buried treasure waits until it is dug up               | One at a time, always within reach on foot or with the boat the player has.                                                                                                         |

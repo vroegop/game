@@ -70,6 +70,7 @@ import { HOME_RIVER } from './island';
 import { LANDMARK_SPOTS } from './layout';
 import type { Loose } from './loose';
 import type { PersonId } from './strangers';
+import { VILLAGE_GATE } from './villageLayout';
 import { outerAt } from './sea';
 import type { Piece } from './pieces';
 import type { Plant, Rock, Tree } from './plants';
@@ -89,7 +90,7 @@ export type Landmark =
   | { type: 'person'; id: PersonId; at: Vec2 }
   | { type: 'place'; id: LandmarkId; at: Vec2 }
   | { type: 'waystone'; at: Vec2 }
-  | { type: 'wreck' | 'trader' | 'treasure' | 'greatfire' | 'board'; at: Vec2 }
+  | { type: 'wreck' | 'trader' | 'village' | 'treasure' | 'greatfire' | 'board'; at: Vec2 }
   /** The house that something belongs in. */
   | { type: 'home'; at: Vec2 }
   /** A wild crop, for its seeds. */
@@ -179,6 +180,7 @@ export function placeOf(landmark: Landmark): Vec2 {
     case 'waystone':
     case 'wreck':
     case 'trader':
+    case 'village':
     case 'treasure':
     case 'greatfire':
     case 'board':
@@ -582,10 +584,11 @@ export class Guide {
         const { surprises } = this.home;
         return surprises.wreck && surprises.hasSalvage ? { type: 'wreck', at: surprises.wreck } : null;
       }
-      case 'trade': {
-        const { trader } = this.home.surprises;
-        return trader.today ? { type: 'trader', at: trader.body.position } : null;
-      }
+      case 'village':
+        return { type: 'village', at: VILLAGE_GATE };
+      case 'trade':
+      case 'cove':
+        return { type: 'trader', at: this.home.surprises.trader.body.position };
       case 'dig': {
         const { at } = this.home.surprises.treasure;
         return at && { type: 'treasure', at };

@@ -49,7 +49,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 38;
+export const SAVE_VERSION = 39;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -168,6 +168,7 @@ const home = z.object({
     treasure: z.nullable(z.object({ x: place, z: place })),
     plans: z.array(z.enum(PIECE_IDS)),
   }),
+  village: z.object({ known: z.boolean() }),
   pieces: z.array(
     z.object({
       id: z.enum(PIECE_IDS),
@@ -433,6 +434,14 @@ export const migrations: Migrations = {
     home.map.seen = onLargestMap(home.map.seen);
     return save;
   }),
+  // Until version 39 the trader came to the dock for a day. Now their stall is in the village.
+  38: forGames((save) => {
+    const { home } = save as unknown as SaveV38;
+    home.village = { known: false };
+    home.surprises.trader = null;
+    if (home.surprises.next === 'trader') home.surprises.next = 'none';
+    return save;
+  }),
 };
 
 type AnyGame = { player: object; home: object };
@@ -444,6 +453,9 @@ function forGames(change: (save: AnyGame) => unknown): (data: unknown) => unknow
   return (data) => (hasGame(data) ? change(data) : data);
 }
 
+interface SaveV38 {
+  home: { village?: object; surprises: { next: string | null; trader: object | null } };
+}
 interface SaveV37 {
   home: { quickMoves?: object; map: { seen: string; stones?: string[] } };
 }

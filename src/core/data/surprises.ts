@@ -2,7 +2,7 @@ import type { PieceId } from './building';
 import type { GoodId, Goods } from './goods';
 import type { DeedId } from './quests';
 
-/** What a morning can bring. */
+/** What a morning can bring: a storm, or new goods on the stall in the village. */
 export type SurpriseId = 'storm' | 'trader';
 
 /** Something that the player gets out of a chest or a swap. */
@@ -18,14 +18,14 @@ export interface Loot {
 
 /**
  * Some mornings bring a surprise. They begin after the first copper tool, with a storm. The first one on a
- * real day is a lucky one, and with a dock the trader comes on that day for sure.
+ * real day is a lucky one, and whoever knows the village finds something new on the stall that day for sure.
  */
 export const SURPRISE = {
   /** The part of the day, 0 to 1, in which the weather for the night is made up. Clouds need the evening. */
   decided: 0.36,
-  /** Seconds of play at home before the trader may come, so that napping brings nothing. */
+  /** Seconds of play at home before there is something new to trade, so that napping brings nothing. */
   apart: 480,
-  /** After twice that long the trader always comes. */
+  /** After twice that long there always is. */
   chance: 0.5,
   /** About one night in ten has a storm: never one of the first `calm` nights after the last, always the one after `most`. */
   storms: { calm: 7, chance: 0.3, most: 12 },
@@ -136,12 +136,13 @@ export const TRADER = {
   pays: 0.25,
   leastGems: 3,
   hello: [
-    'Ahoy! I am Juno. I sail from shore to shore and swap things. What do you have too much of?',
-    'There you are! The wind was good, and my boat is full again.',
-    'Good to see your fire from the sea. Have a look, tonight I sail on.',
+    'Welcome to Lantern Cove! I am Juno. I sailed from shore to shore, until I found this one. What do you have too much of?',
+    'There you are! The boats came in last night, and the stall is full again.',
+    'I saw your fire from the jetty. Have a look, it is all fresh.',
     'I kept something nice for you. Well, it was too large for my cabin.',
+    'The children asked when you would come. I said soon. I am always right.',
   ],
-  bye: 'I sail on tonight. Until the next good wind!',
+  bye: 'New goods come in with the morning tide.',
 } as const;
 
 /** Swaps for something that the player needs a lot of. */

@@ -1,8 +1,9 @@
 import { Vector3 } from 'three';
 import { controls, type GroundPointer } from '../../app/controls';
 import { useGame } from '../../app/store';
-import { pieceInfo, roleOf } from '../../core/data';
+import { pieceInfo, roleOf, VILLAGE } from '../../core/data';
 import { CAMP } from '../../core/home/island';
+import { PAVED, SQUARE, VILLAGE_THINGS } from '../../core/home/villageLayout';
 import { distance, lerp, type Vec2 } from '../../core/math';
 import { calm, ease, frame, smooth } from '../engine/frame';
 import type { Stage, View } from '../engine/stage';
@@ -26,6 +27,16 @@ const OVERVIEW_SHADOW = 58;
 /** Where the sea fades into the sky, in paces from the camera. Zoomed out it lies further away. */
 const FADE = [60, 140] as const;
 const OVERVIEW_FADE = [150, 260] as const;
+
+const LAMP_POSTS = VILLAGE_THINGS.filter(({ id }) => id === 'lampPost');
+/** Paces from a lamp post to the hero, for its light to reach them. */
+const LAMP_REACH = 7;
+/** The many small lights of the village shine as one over its square, and along the roads there are lamps. */
+const villageLight = (hero: Vec2): Vec2 | null => {
+  const away = distance(hero, SQUARE);
+  if (away > VILLAGE.keeps) return null;
+  return away < PAVED + 3 ? SQUARE : (LAMP_POSTS.find((post) => distance(post, hero) < LAMP_REACH) ?? null);
+};
 
 /** The camera from above, the time of day, and the one real lamp. */
 export class HomeCamera implements View, GroundPointer {
@@ -176,8 +187,8 @@ export class HomeCamera implements View, GroundPointer {
     const near = this.pieces.lampNear(hero);
     const burns = game.home.hearths.isLit(fire) || !game.home.playing;
     const reach = fire === game.home.greatFire ? 16 : 9;
-    const at = near?.at ?? (burns && distance(hero, fire) < reach ? fire : null);
-    const isGreat = at !== null && at === game.home.greatFire;
+    const at = near?.at ?? (burns && distance(hero, fire) < reach ? fire : villageLight(hero));
+    const isGreat = at !== null && (at === game.home.greatFire || at === SQUARE);
     const height = isGreat ? 4.4 : near?.spirit ? 3.2 : at === fire ? 1.2 : 1.9;
     if (at && lamp.intensity < 0.3) {
       lamp.position.set(at.x, height, at.z);

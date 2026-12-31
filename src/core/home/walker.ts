@@ -1,6 +1,6 @@
 import { distance, type Vec2 } from '../math';
 import { findPath, type Ground } from '../rules/path';
-import type { Body } from '../sim/body';
+import type { Body, Gait } from '../sim/body';
 import type { HomeSim } from './home';
 
 /** Finds the way for someone who lives with the player, around everything that stands there. */
@@ -11,11 +11,13 @@ export class Walker {
   private readonly home: HomeSim;
   private readonly body: Body;
   private readonly speed: number;
+  private readonly gait: Gait;
 
-  constructor(home: HomeSim, body: Body, speed: number) {
+  constructor(home: HomeSim, body: Body, speed: number, gait: 'walk' | 'run' = 'walk') {
     this.home = home;
     this.body = body;
     this.speed = speed;
+    this.gait = gait;
   }
 
   forget(): void {
@@ -53,7 +55,7 @@ export class Walker {
       left -= d;
       this.path.shift();
     }
-    body.move('walk', this.speed / 2);
+    body.move(this.gait, this.speed / (this.gait === 'run' ? 3.4 : 2));
     return !this.path.length;
   }
 }
