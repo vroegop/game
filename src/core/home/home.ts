@@ -99,6 +99,7 @@ import type { Timers } from '../sim/timers';
 import { Builder } from './builder';
 import { Camps } from './camps';
 import { Fields, Mill, newFields, type FieldsState } from './fields';
+import { newWild, Wild, type WildState } from './wild';
 import { Fishing, newFish } from './fishing';
 import { Folk, newFolk, type FolkState } from './folk';
 import { GreatFire, type GreatFireState } from './greatFire';
@@ -163,6 +164,7 @@ export interface HomeState extends PlantsState {
   /** Where the player was. Null is at the camp. */
   hero: (Vec2 & { aboard: boolean }) | null;
   fields: FieldsState;
+  wild: WildState;
   /** Fish left at each fishing spot. */
   fish: number[];
   map: ExploreState;
@@ -196,6 +198,7 @@ export const newHome = (): HomeState => ({
   harbor: 0,
   hero: null,
   fields: newFields(),
+  wild: newWild(),
   fish: newFish(),
   map: newExploration(),
   repairs: {},
@@ -358,6 +361,7 @@ export class HomeSim {
   readonly night: Night;
   readonly fishing: Fishing;
   readonly fields: Fields;
+  readonly wild: Wild;
   readonly mill: Mill;
   readonly kitchen: Kitchen;
   readonly explorer: Explorer;
@@ -460,6 +464,7 @@ export class HomeSim {
     this.night = new Night(this);
     this.fishing = new Fishing(this, state.fish);
     this.fields = new Fields(this, state.fields);
+    this.wild = new Wild(this, state.wild);
     this.mill = new Mill(this);
     settle(this);
     this.layString();
@@ -497,6 +502,7 @@ export class HomeSim {
       harbor: this.harbor.level,
       hero: this.left ?? this.boat.heroAt,
       fields: this.fields.save(),
+      wild: this.wild.save(),
       fish: this.fishing.save(),
       map: this.explorer.save(),
       repairs: this.repairs.save(),
@@ -581,7 +587,10 @@ export class HomeSim {
     hero.lift = this.floorAt(hero.position);
     this.survey();
     if (this.controllable) {
-      if (amount) this.fields.walkOver();
+      if (amount) {
+        this.fields.walkOver();
+        this.wild.walkOver();
+      }
       this.fields.fill();
     }
     pushOut(hero.position, HERO_RADIUS, this.obstacles(hero.position, HERO_RADIUS));
@@ -589,6 +598,7 @@ export class HomeSim {
     hero.step(dt);
     if (this.playing) this.explorer.step(dt);
 
+    this.wild.step(dt);
     this.fishing.watch();
     this.stepLoose(dt);
     this.stow(dt);
@@ -1184,6 +1194,10 @@ export class HomeSim {
       const at = this.ground.freeSpot(behind, 4);
       if (at) this.lay('string', at);
     }
+  }
+  /** Whether something wild can come up here: dry, not in the way, and nothing stands there. */
+  canGrowAt(at: Vec2): boolean {
+    return inlandAt(at.x, at.z) > 3 && HOME_RIVER.edge(at.x, at.z) > 1.2 && !this.isBlocked(at, 0.9);
   }
   private isOpen(at: Vec2, bank: number): boolean {
     return onLand(at.x, at.z, BUILDABLE, bank) && !this.fixed.around(at, 0.3).length;

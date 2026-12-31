@@ -52,6 +52,10 @@ function Words({ step }: { step: Step }) {
       return 'The furnace is working';
     case 'sow':
       return `Choose ${GOODS[step.crop].name.toLowerCase()} at your field`;
+    case 'replant':
+      return `Plant ${GOODS[step.crop].name.toLowerCase()} for more seeds`;
+    case 'wild':
+      return `Look for wild ${GOODS[step.crop].name.toLowerCase()}`;
     case 'farm':
       return 'Stand beside your field';
     case 'fill':
@@ -108,6 +112,8 @@ function wayTo(landmark: Landmark, found: readonly LandmarkId[]): string | null 
       return found.includes(landmark.id)
         ? `Go to ${placeName(landmark.id)}`
         : 'Follow the arrow to something old';
+    case 'wild':
+      return `Look for wild ${GOODS[landmark.crop].name.toLowerCase()}`;
     case 'wreck':
       return 'Break open the crates on the beach';
     case 'trader':

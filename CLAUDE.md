@@ -56,7 +56,7 @@ new things that repeat the flag that fits.
   Rarity decides how hard it is, how much food it gives and where it is likely. `isle`, `when` and `bait` narrow it down.
 - **A bait:** `BAITS` in `core/data/fishing.ts` with the good that it uses up, and fish that like it.
 - **A legend:** a fish with the rarity `legend`, a piece with `caught` in `building.ts`, and one more in the quest `legends`.
-- **A crop:** `core/data/farming.ts` and a good with the same id, its worth in `surprises.ts`, a young and a ripe plant and
+- **A crop:** `core/data/farming.ts` with a place for its first seeds (`FIRST_WILD`) and islands where it grows wild (`WILD`), a good with the same id and one for its seeds (`SEEDS`), its worth in `surprises.ts`, a young and a ripe plant and
   the good itself in `render/craft/farm.ts`, then the pictures. The level opens it, and the field menu shows it by itself.
 - **A meal from the fields:** `core/data/food.ts`. Give it a `perk` instead of the most speed, which is for fish. Read a
   perk with `energy.perk()` where the work happens.
@@ -214,9 +214,10 @@ overshoots a little and settles fast.
 | The Great Fire takes the first free place of three       | Older homes may stand where it belongs. The place is saved, so it never moves.                                                                                                      |
 | A new skill is suggested right after what opens it       | Randy looked for armour at the anvil and never found farming. The hoe follows the first copper tool, and `starts` puts it on top at the anvil.                                      |
 | The hero works a field by standing there                 | Randy wants to work the land by hand, and a tap for each of forty beds is no fun with a thumb. Till, sow, water, harvest, always the next bed.                                      |
-| Crop seeds are free, and time is the price               | Nobody can run out of what they need to start again. A crop costs a stroke of the hoe and the wait.                                                                                 |
+| Crop seeds are found, and managed like other goods       | Randy's rule. One seed gives 2 crops, a crop that is planted gives 3 seeds, and seeds have twice the room of their crop. The first ones are free.                                   |
+| Wild crops give seeds, most of them far away             | Randy wants a reason to explore islands. At home they come back only for someone who has nothing left of a crop, so nobody gets stuck.                                              |
 | Ripe crops wait forever, and water only helps            | Nobody should feel late, and closing the game for a week costs nothing. Water halves the wait and gives a chance of a perfect crop.                                                 |
-| The choice of seeds also changes what was just sown      | The hero starts sowing before the player has read the menu, so a late tap must cost nothing.                                                                                        |
+| The choice of seeds also changes what was just sown      | The hero starts sowing before the player has read the menu, so a late tap gives the seed back.                                                                                      |
 | Meals from the fields give a perk, not the most speed    | Fish stays the fastest food, so both skills are worth it. Food still never makes a day longer.                                                                                      |
 | Farming sets how many beds there are                     | A field that grows with the skill is something to look forward to, and it keeps the triangles within the budget.                                                                    |
 | Beds do not make a camp larger                           | Forty of them would push the border of a camp over the whole vale.                                                                                                                  |

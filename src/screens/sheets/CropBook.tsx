@@ -1,5 +1,5 @@
 import { useLive } from '../../app/live';
-import { CROP_IDS, cropInfo, GOODS, type CropId } from '../../core/data';
+import { CROP_IDS, cropInfo, GOODS, HARVEST, ISLE_IDS, isleInfo, WILD, type CropId } from '../../core/data';
 import { Lock } from '../../ui/Lock';
 import { Picture } from '../../ui/Picture';
 import { shortTime } from '../../ui/time';
@@ -10,8 +10,9 @@ export function CropBook() {
   return (
     <>
       <p className="note">
-        You can look after {beds} field beds, and one more with every farming level. Water halves the time
-        that is left, and only watered crops can turn out perfect.
+        One seed grows into {HARVEST.crops} crops. Plant a crop instead, and it gives {HARVEST.seeds} seeds.
+        You can look after {beds} field beds. Water halves the time that is left, and only watered crops can
+        turn out perfect.
       </p>
       <ul className="fish-book">
         {CROP_IDS.map((id) => (
@@ -22,16 +23,21 @@ export function CropBook() {
   );
 }
 
+/** The far island with the most of it. */
+function wildOn(crop: CropId): string {
+  return isleInfo(ISLE_IDS.find((id) => WILD[id].crops.includes(crop))!).name.replace(/^The /, 'the ');
+}
+
 function Page({ id }: { id: CropId }) {
   const record = useLive((g) => g.player.crops[id]);
   const knows = useLive((g) => g.home.fields.knows(id));
-  const { level, seconds, gives } = cropInfo(id);
+  const { level, seconds } = cropInfo(id);
   return (
     <li className={knows ? 'fish' : 'fish fish--unknown'}>
       <Picture id={id} />
       <b>{GOODS[id].name}</b>
       <small>
-        {shortTime(seconds)}, {gives} a bed
+        {shortTime(seconds)}. Wild on {wildOn(id)}
       </small>
       {knows ? (
         <small>{record ? `${record.n} grown, ${record.perfect} perfect` : 'Not grown yet'}</small>

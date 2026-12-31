@@ -75,6 +75,8 @@ export type DeedId =
   /** Made a hoe, built field beds, harvested beds, and what grew in them. */
   | 'hoe'
   | 'field'
+  /** Picked a wild crop. */
+  | 'wild'
   | 'harvest'
   | `grew:${CropId}`
   | 'perfect'
@@ -443,9 +445,19 @@ export const QUESTS = {
     deed: 'field',
     of: 3,
   },
-  carrots: {
+  wild: {
     group: 'farm',
     after: 'field',
+    icon: 'carrotseed',
+    text: 'Pick three wild carrots',
+    hint: 'They grow not far from your camp, and are full of seeds',
+    deed: 'wild',
+    of: 3,
+    gives: 'Your first seeds',
+  },
+  carrots: {
+    group: 'farm',
+    after: 'wild',
     icon: 'carrot',
     text: 'Harvest three beds of carrots',
     hint: 'Stand beside your field: you till, sow and water by yourself. Then let them grow',
@@ -945,6 +957,7 @@ export const QUEST_PATH: readonly QuestId[] = [
   'forge',
   'hoe',
   'field',
+  'wild',
   'embers',
   'hearth',
   'meetPoppy',
