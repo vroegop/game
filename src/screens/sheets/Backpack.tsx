@@ -23,7 +23,7 @@ export function Backpack() {
   const [picked, setPicked] = useState<GoodId | null>(() => kept.find((g) => stock.canUpgrade(g)) ?? null);
   const pick = (good: GoodId) => setPicked(good === picked ? null : good);
   const extras = [
-    { id: 'seed', name: 'Seeds', n: stock.seeds },
+    { id: 'seed', name: 'Tree seeds', n: stock.seeds },
     { id: 'gem', name: 'Gems', n: stock.gems },
   ] as const;
   const shown = extras.filter(({ n }) => n > 0);

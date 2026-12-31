@@ -247,7 +247,7 @@ function ChestMenu({ piece, leaving }: Props) {
       ))}
       {stock.seeds > 0 && (
         <div className="quick-card quick-card--good">
-          <Picture id="seed" label="Seeds" />
+          <Picture id="seed" label="Tree seeds" />
           <b>{stock.seeds}</b>
         </div>
       )}
