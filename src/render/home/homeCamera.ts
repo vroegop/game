@@ -1,12 +1,15 @@
 import { Vector3 } from 'three';
+import { FADE_SECONDS, SCENES, type PlaceId, type Pose, type Shot } from '../../app/scenes';
 import { controls, type GroundPointer } from '../../app/controls';
 import { useGame } from '../../app/store';
 import { pieceInfo, roleOf, VILLAGE } from '../../core/data';
 import { CAMP } from '../../core/home/island';
 import { PAVED, SQUARE, VILLAGE_THINGS } from '../../core/home/villageLayout';
-import { distance, lerp, type Vec2 } from '../../core/math';
+import { LANDMARK_SPOTS } from '../../core/home/layout';
+import { clamp, distance, lerp, type Vec2 } from '../../core/math';
 import { calm, ease, frame, smooth } from '../engine/frame';
 import type { Stage, View } from '../engine/stage';
+import { audio } from '../../platform/audio';
 import { palette } from '../palette';
 import type { GhostView } from './ghostView';
 import type { PiecesView } from './piecesView';
@@ -61,6 +64,11 @@ export class HomeCamera implements View, GroundPointer {
   private readonly title: TitleView;
   /** 1 on the title screen, which always shows the evening. Then it glides to the real hour. */
   private evening: number;
+  /** The part of the day that a scene shows. */
+  private hour: number | null = null;
+  /** The shot that shows, for how long, and where the camera came from. */
+  private shot: { of: Shot; age: number; from: Pose & Vec2 } | null = null;
+  private lights: (() => void)[] = [];
 
   constructor(stage: Stage, ghost: GhostView, pieces: PiecesView) {
     this.stage = stage;
@@ -111,9 +119,10 @@ export class HomeCamera implements View, GroundPointer {
     this.wasTitle = title;
     this.swoop -= frame.delta;
     this.aim();
+    const told = this.tell();
     // Who left the game far from home goes on there, without a flight over the sea.
     if (starts && distance(view, goal) > FAR_FROM_HOME) Object.assign(view, { x: goal.x, z: goal.z });
-    const k = smooth(this.swoop > 0 ? 2.6 : 6);
+    const k = told ? 1 : smooth(this.swoop > 0 ? 2.6 : 6);
     for (const key of Object.keys(view) as (keyof typeof view)[]) view[key] += (goal[key] - view[key]) * k;
     const { camera } = stage;
     const flat = view.far * Math.cos(view.tilt);
@@ -134,6 +143,90 @@ export class HomeCamera implements View, GroundPointer {
     const [near, end] = [0, 1].map((i) => lerp(FADE[i]!, OVERVIEW_FADE[i]!, view.out));
     stage.land?.fogRange.set(near!, end!);
     this.light();
+  }
+
+  // ---------- Scenes ----------
+
+  /** Follows the shots of a scene. Returns whether there is one. */
+  private tell(): boolean {
+    const { scene, endScene } = useGame.getState();
+    const { stage, view } = this;
+    const shots: readonly Shot[] | null = scene && SCENES[scene.id];
+    const now = shots?.[scene!.shot];
+    if (!scene || !shots || !now) {
+      if (this.shot) this.afterScene();
+      return false;
+    }
+    if (this.shot?.of !== now) {
+      this.shot = { of: now, age: 0, from: now.from ? this.poseOf(now, now.from) : { ...view } };
+      if (now.sound) audio.play(now.sound);
+      if (now.lights && !this.lights.length) this.lights = this.lightUp();
+      if (scene.dark) useGame.setState({ scene: { ...scene, dark: false } });
+    }
+    const { shot } = this;
+    shot.age += frame.delta;
+    const { seconds } = now;
+    const next = shots[scene.shot + 1];
+    if (shot.age >= seconds) {
+      if (next) useGame.setState({ scene: { ...scene, shot: scene.shot + 1 } });
+      else endScene();
+    } else if (next?.from && !scene.dark && shot.age > seconds - FADE_SECONDS)
+      useGame.setState({ scene: { ...scene, dark: true } });
+    const k = clamp(shot.age / seconds, 0, 1);
+    // A shot of its own drifts, and one that goes on from here starts and lands softly.
+    const part = calm ? 1 : now.from ? k : ease.inOut(k);
+    const to = this.poseOf(now, now.to);
+    const { goal } = this;
+    for (const key of ['x', 'z', 'yaw', 'tilt', 'far', 'up', 'fov', 'out'] as const)
+      goal[key] = lerp(shot.from[key], to[key], part);
+    goal.ahead = 0;
+    // Things get their simple shapes before the picture is wide, which keeps it within the budget.
+    goal.out = lerp(shot.from.out, to.out, Math.min(1, part * 4));
+    this.hour = now.hour ? lerp(...now.hour, k) : null;
+    stage.overview = goal.out;
+    return true;
+  }
+  private poseOf({ at }: Shot, pose: Pose): Pose & Vec2 {
+    const { x, z } = this.placeOf(at);
+    return { ...pose, x: x + pose.x, z: z + pose.z, yaw: HOME_YAW + pose.yaw };
+  }
+  private placeOf(id: PlaceId): Vec2 {
+    const { greatFire, hero } = this.stage.game.home;
+    switch (id) {
+      case 'greatfire':
+        return greatFire;
+      case 'lighthouse':
+        return LANDMARK_SPOTS.lighthouse;
+      case 'camp':
+        return CAMP;
+      case 'hero':
+        return hero.position;
+    }
+  }
+  /** The camera glides back to the hero, and a night of the story ends in daylight. */
+  private afterScene(): void {
+    if (this.shot?.of.hour) this.evening = 1;
+    // From high up it comes down as fast as after a look around.
+    this.swoop = this.shot?.of.to.out ? 0 : 1.8;
+    this.shot = null;
+    this.hour = null;
+    for (const out of this.lights) out();
+    this.lights = [];
+    this.stage.sparks.object.renderOrder = 0;
+  }
+  /** Fires that burn far away, through the clouds. */
+  private lightUp(): (() => void)[] {
+    const { stage } = this;
+    stage.sparks.object.renderOrder = 11;
+    const { strangers } = stage.game.home;
+    const camps = strangers.list.map(({ body }) => body.position);
+    const { lighthouse, mill } = LANDMARK_SPOTS;
+    return [lighthouse.fire, mill.fire, ...camps].map(({ x, z }) =>
+      stage.halo({ x, y: 4, z }, palette.fire, 16, true),
+    );
+  }
+  dispose(): void {
+    for (const out of this.lights) out();
   }
 
   private aim(): void {
@@ -178,7 +271,7 @@ export class HomeCamera implements View, GroundPointer {
     // From the evening back to daylight without passing through the night.
     const k = ease.inOut(this.evening);
     const from = hour > DUSK ? hour : Math.max(hour, 0.42);
-    stage.daylight(this.evening ? from + (DUSK - from) * k : hour);
+    stage.daylight(this.hour ?? (this.evening ? from + (DUSK - from) * k : hour));
     stage.lightAt(view.x, view.z, lerp(HOME_SHADOW, OVERVIEW_SHADOW, view.out));
 
     const { lamp, glow, game } = stage;

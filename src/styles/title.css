@@ -51,6 +51,56 @@
   border-radius: 24px;
 }
 
+/* A scene: bars above and below as in a film, and one line of words. */
+.scene {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 26px;
+  padding: 0 28px calc(var(--bottom) + 30px);
+  border: 0;
+  background: linear-gradient(rgb(29 18 56 / 0.72), transparent 22%, transparent 58%, rgb(29 18 56 / 0.86));
+  color: var(--cream);
+  text-align: center;
+  animation: scene-in 0.4s both;
+  transition: opacity 0.4s;
+}
+.scene--leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+.scene__dark {
+  position: absolute;
+  inset: 0;
+  background: var(--ink-deep);
+  opacity: 0;
+  transition: opacity 0.45s;
+}
+.scene__dark--on {
+  opacity: 1;
+}
+.scene__text {
+  position: relative;
+  max-width: 330px;
+  font: 400 30px/1.2 var(--font-display);
+  paint-order: stroke fill;
+  -webkit-text-stroke: 6px var(--ink);
+  animation: rise 0.8s 0.3s both;
+}
+.scene small {
+  position: relative;
+  font: 700 14px/1 var(--font-body);
+  opacity: 0.75;
+}
+@keyframes scene-in {
+  from {
+    opacity: 0;
+  }
+}
+
 @media (max-height: 640px) {
   .title h1 {
     font-size: 74px;

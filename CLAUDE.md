@@ -118,6 +118,8 @@ new things that repeat the flag that fits. An `assortment` with `farCells` shows
   one thing to do, its checklist in `core/home/todo.ts`.
 - **A chapter of the first hours:** `core/data/chapters.ts`. Its quests start `QUEST_PATH`, and `aside` lists what may be followed instead. News that
   nobody asked for checks `quests.calm`, and a new button waits for its chapter in `BUTTONS_FROM`.
+- **A scene that the camera tells:** `SCENES` in `app/scenes.ts`: shots with a place, a pose and at most one short line. `playScene(id)` starts it,
+  `HomeCamera.tell` follows it, and a tap ends it. The hero and the day wait meanwhile.
 - **A view:** a class with `update()` and maybe `dispose()`, added to its world in `render/worlds.ts`. Listen with
   `stage.on`, animate with `stage.tween`. The stage cleans both up.
 - **A screen or world:** `app/screens.ts` and `screens/ScreenLayer.tsx`. Screens that share a `world` glide between
@@ -176,6 +178,8 @@ overshoots a little and settles fast.
 | A page shows four closed things at most                  | They give something to work for, and more would hide what can be built now. The list of skills has all of them.                                                                     |
 | New things are marked until their page was seen          | Only what was earned counts as news. Homes from before start without any mark.                                                                                                      |
 | Furniture starts in the house until it has that kind     | That is where it gives comfort, and dragging it there every time was work without a choice.                                                                                         |
+| The opening is three shots and two lines                 | The first words were "Find flint", and why came an hour later. Twelve seconds tell it, a tap skips it, and it never plays twice.                                                    |
+| The second morning shows the isle from above             | The best of the game was out of sight. Fires glow through the clouds, and right after it the map button has a reason.                                                               |
 | The first hours are five chapters                        | After the first copper tool 18 quests opened at once. Now one chapter shows, with two other quests at most and the names of what comes. Who knows the game can open the whole list. |
 | Whoever had all quests before keeps them                 | `quests.free` is set for saves with a copper tool. A new rule never takes something away.                                                                                           |
 | Another quest shows while the carrots grow               | Waiting for minutes is no fun, and the harvest calls the player back.                                                                                                               |

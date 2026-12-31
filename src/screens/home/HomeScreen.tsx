@@ -18,6 +18,7 @@ import { WindDial } from './WindDial';
 import { MiniMap } from './MiniMap';
 import { Quest } from './Quest';
 import { Sun } from './Sun';
+import { Scene } from './Scene';
 import { Signs } from './Signs';
 import { WorkSwitch } from './WorkSwitch';
 import { ZoomButton } from './ZoomButton';
@@ -42,7 +43,8 @@ export function HomeScreen() {
   const building = useLive((g) => g.home.builder.active);
   const sheet = useGame((s) => s.sheet);
   const resting = useLive((g) => g.home.night.now !== null);
-  const busy = building || resting || sheet !== null;
+  const scene = useGame((s) => s.scene !== null);
+  const busy = building || resting || scene || sheet !== null;
   useWelcome();
   return (
     <>
@@ -64,6 +66,7 @@ export function HomeScreen() {
         <Dock />
       </div>
       <BuilderPanel />
+      <Scene />
       {!busy && <Coach />}
       {!busy && <FishingCoach />}
       {!busy && <HelmCoach />}
