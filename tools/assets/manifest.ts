@@ -18,6 +18,7 @@ const ELVES = 'KayKit Mystery Monthly Series 5 (1.1)/6 - December 2024 - Helpers
 const TOOLS = 'KayKit RPG Tools Bits 1.0/Assets/gltf';
 const PALADIN = 'KayKit Mystery Monthly Series 4 (1.1)/10 - April 2024 - Paladin/characters/gltf';
 const HOARDER = 'KayKit Mystery Monthly Series 6 (1.1)/8 - February 2026 - Hoarder/characters';
+const CAVEMAN = 'KayKit Mystery Monthly Series 5 (1.1)/8 - February 2025 - Caveman/assets/gltf';
 const LOREKEEPER = 'KayKit Mystery Monthly Series 6 (1.1)/1 - July 2025 - Lorekeeper/characters';
 const WEREWOLF = 'KayKit Mystery Monthly Series 4 (1.1)/4 - October 2023 - Werewolf/characters/gltf';
 const FARMERS = 'KayKit Mystery Monthly Series 6 (1.1)/12 - June 2026 - Farmers/characters';
@@ -232,6 +233,31 @@ export const kits = {
     shieldRound: `${WEAPONS}/shield_A.gltf`,
     shieldLong: `${WEAPONS}/shield_B.gltf`,
 
+    broadsword: `${WEAPONS}/sword_B.gltf`,
+    longsword: `${WEAPONS}/sword_E.gltf`,
+    flameSword: `${WEAPONS}/sword_F.gltf`,
+    stoneAxe: `${CAVEMAN}/Caveman_Axe.gltf`,
+
+    mushroom: `${WITCH}/Mushroom.gltf`,
+    campfireRing: `${CAVEMAN}/Campfire_Base.gltf`,
+    campfireLogs: `${CAVEMAN}/Campfire_Logs.gltf`,
+    log: `${RESOURCES}/Wood_Log_A.gltf`,
+    nail: `${TOOLS}/nail.gltf`,
+    worm: `${TOOLS}/fishing_worm.gltf`,
+    rope: `${TOOLS}/rope_bundle_B.gltf`,
+    carrot: `${RESTAURANT}/food_ingredient_carrot.gltf`,
+    carrotSlices: `${RESTAURANT}/food_ingredient_carrot_pieces.gltf`,
+    potato: `${RESTAURANT}/food_ingredient_potato.gltf`,
+    onion: `${RESTAURANT}/food_ingredient_onion.gltf`,
+    tomato: `${RESTAURANT}/food_ingredient_tomato.gltf`,
+    pumpkin: `${HALLOWEEN}/pumpkin_orange.gltf`,
+    sack: `${RESOURCES}/Food_Flour.gltf`,
+    bowl: `${RESTAURANT}/bowl.gltf`,
+    plate: `${RESTAURANT}/plate.gltf`,
+    cuttingBoard: `${RESTAURANT}/cuttingboard.gltf`,
+    homeWell: `${HEXAGON}/buildings/red/building_well_red.gltf`,
+    lanternHanging: `${HALLOWEEN}/lantern_hanging.gltf`,
+
     cog: `${RESOURCES}/Parts_Cog.gltf`,
     chestLarge: `${DUNGEON}/chest_large.gltf`,
     skull: `${HALLOWEEN}/skull.gltf`,
@@ -241,6 +267,32 @@ export const kits = {
     gravestone: `${HALLOWEEN}/gravestone.gltf`,
   },
 } satisfies Record<string, Record<string, string>>;
+
+/**
+ * Models that take their colors along in their corners instead of in a picture. They have the same material as
+ * everything made in code, so they cost no draw call beside it, and `dye` can give them other colors.
+ */
+export const painted: ReadonlySet<string> = new Set([
+  'mushroom',
+  'campfireRing',
+  'campfireLogs',
+  'log',
+  'nail',
+  'worm',
+  'rope',
+  'carrot',
+  'carrotSlices',
+  'potato',
+  'onion',
+  'tomato',
+  'pumpkin',
+  'sack',
+  'bowl',
+  'plate',
+  'cuttingBoard',
+  'homeWell',
+  'lanternHanging',
+]);
 
 /** Small things with more triangles than anyone can see. The number is the part that is kept. */
 export const simplified: Record<string, number> = {
@@ -280,6 +332,25 @@ export const simplified: Record<string, number> = {
   treasureMap: 0.5,
   mill: 0.6,
   ship: 0.6,
+  broadsword: 0.7,
+  longsword: 0.6,
+  flameSword: 0.6,
+  stoneAxe: 0.5,
+  mushroom: 0.32,
+  campfireRing: 0.35,
+  campfireLogs: 0.5,
+  log: 0.35,
+  worm: 0.8,
+  rope: 0.6,
+  carrot: 0.6,
+  carrotSlices: 0.5,
+  onion: 0.6,
+  tomato: 0.6,
+  pumpkin: 0.6,
+  sack: 0.7,
+  plate: 0.8,
+  homeWell: 0.8,
+  lanternHanging: 0.45,
   townhall: 0.7,
   tavern: 0.6,
   smithy: 0.6,

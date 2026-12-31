@@ -86,6 +86,7 @@ const ripe = (crop: CropId, perfect = false): Partial<Soil> => ({ tilled: true, 
 describe('working the land', () => {
   it('tills, sows and waters every bed around the hero without a tap', () => {
     const { home, run, player, soilOf } = start();
+    home.fields.choose('carrot');
     run(25);
     for (let i = 0; i < 3; i++) expect(soilOf(i)).toMatchObject({ tilled: true, crop: 'carrot', wet: true });
     expect(home.fields.can).toBe(9);
@@ -120,32 +121,80 @@ describe('working the land', () => {
     expect(soilOf(0).tilled).toBe(false);
     expect(home.offer).toMatchObject({ id: 'work', label: 'Work the field' });
     home.accept();
+    run(6);
+    home.fields.choose('carrot');
     run(20);
     expect(soilOf(2).crop).toBe('carrot');
 
     const other = start((s) => void (s.home.autoWork = false));
     other.run(1);
     other.home.tapAt({ x: -7, z: 1 }, { x: -7, z: 1 });
+    other.home.fields.choose('carrot');
     other.run(20);
     expect(other.soilOf(1).crop).toBe('carrot');
   });
 
-  it('sows what the player picks, and what was sown a moment ago changes with it', () => {
-    const { home, run, soilOf } = start((s) => skilled(s, 'farming', 4));
-    run(12, () => soilOf(0).crop !== null);
+  it('sows nothing before the player picks, and asks again on every visit', () => {
+    const { home, run, soilOf, player } = start();
+    const { fields } = home;
+    run(15);
+    for (let i = 0; i < 3; i++) expect(soilOf(i)).toMatchObject({ tilled: true, crop: null });
     expect(home.menu).toMatchObject({ id: 'field' });
-    expect(home.fields.choices).toEqual(['carrot', 'potato', 'onion']);
-    expect(home.fields.choose('onion')).toBe(false);
-    expect(home.fields.choose('potato')).toBe(true);
+    expect(fields.asksForCrop).toBe(true);
+    fields.choose('carrot', true);
+    fields.choose('carrot', false);
+    run(10, () => soilOf(0).crop !== null);
+    // From bed to bed it stays, and away from the field it is gone.
+    home.hero.place({ x: -5, z: 2.4 });
+    run(0.1);
+    expect(fields.crop).toBe('carrot');
+    fields.choose('carrot', true);
+    home.hero.place(AWAY);
+    run(0.1);
+    expect([fields.crop, fields.forSeeds]).toEqual([null, false]);
+    const sown = fields.beds.filter(({ soil }) => soil.crop).length;
+    const seeds = player.stock.count('carrotseed');
+    home.hero.place({ x: -5, z: 2.4 });
+    run(8);
+    expect(fields.beds.filter(({ soil }) => soil.crop)).toHaveLength(sown);
+    expect(player.stock.count('carrotseed')).toBe(seeds);
+  });
+
+  it('puts a wrong tap right for a moment, and later leaves what was sown', () => {
+    const { home, run, soilOf } = start(
+      (s) => skilled(s, 'farming', 4),
+      [{ tilled: true }, { tilled: true }, { tilled: true }],
+    );
+    const { fields } = home;
+    expect(fields.choices).toEqual(['carrot', 'potato', 'onion']);
+    expect(fields.choose('onion')).toBe(false);
+    fields.choose('carrot');
+    run(4, () => soilOf(0).crop !== null);
+    expect(fields.choose('potato')).toBe(true);
     expect(soilOf(0)).toMatchObject({ crop: 'potato', left: CROPS.potato.seconds });
-    run(25);
-    expect(soilOf(2).crop).toBe('potato');
-    // Later it is too late.
-    home.input.amount = 1;
-    run(0.05);
-    home.input.amount = 0;
-    home.fields.choose('carrot');
+    // A second tap on it stops the sowing, and takes back what was just sown.
+    fields.choose(null);
+    expect(soilOf(0).crop).toBeNull();
+    fields.choose('potato');
+    run(4, () => soilOf(0).crop !== null);
+    run(FIELD.undo + 0.1);
+    fields.choose('carrot');
     expect(soilOf(0).crop).toBe('potato');
+  });
+
+  it('puts its menu away until the hero has left the field', () => {
+    const { home, run } = start();
+    run(1);
+    expect(home.closeMenu()).toBe(true);
+    run(6);
+    expect(home.menu).toBeNull();
+    expect(home.shutMenu).toMatchObject({ id: 'field' });
+    home.hero.place(AWAY);
+    run(0.5);
+    expect(home.shutMenu).toBeNull();
+    home.hero.place({ x: -9, z: 2.4 });
+    run(0.5);
+    expect(home.menu).toMatchObject({ id: 'field' });
   });
 
   it('keeps the menu in place while the hero goes from bed to bed', () => {
@@ -163,6 +212,7 @@ describe('working the land', () => {
 describe('water', () => {
   it('runs out, says so once, and fills by the river', () => {
     const { home, run, soilOf, heard, player } = start((s) => void (s.home.fields.can = 1));
+    home.fields.choose('carrot');
     run(25);
     expect([0, 1, 2].filter((i) => soilOf(i).wet)).toHaveLength(1);
     expect(heard.filter((h) => h === 'hint')).toHaveLength(1);
@@ -378,7 +428,10 @@ describe('the way to a harvest', () => {
     expect(home.guide.next().step).toMatchObject({ do: 'get' });
     const now = start((s) => void (s.player.quests.pinned = 'soup'));
     expect(now.home.guide.next()).toMatchObject({ step: { do: 'farm' }, landmark: { type: 'piece' } });
-    now.run(25);
+    now.run(15);
+    expect(now.home.guide.next().step).toEqual({ do: 'sow', crop: 'carrot' });
+    now.home.fields.choose('carrot');
+    now.run(20);
     expect(now.home.guide.next().step).toEqual({ do: 'ripen' });
     Object.assign(now.player.stock.chest, { carrot: 3 });
     expect(now.home.guide.next()).toMatchObject({ step: { do: 'cook' }, landmark: { type: 'fire' } });

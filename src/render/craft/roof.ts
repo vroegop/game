@@ -10,6 +10,8 @@ const TILE = 0.5;
 const OVERHANG = 0.45;
 const SLOPE = 0.62;
 const EDGE = 0.2;
+/** How far the lower edge of every row lies on top of the row below it. */
+const STEP = 0.07;
 
 interface Corner {
   x: number;
@@ -69,16 +71,36 @@ export function roof(
   };
   const rng = new Rng(squares.length * 7 + 3);
   const color = new Color();
+  const side = new Color();
   const edge = new Color(palette.styles[style].edge);
   for (let x = x0; x < x1; x += TILE)
     for (let z = z0; z < z1; z += TILE) {
       if (!covers(x + TILE / 2, z + TILE / 2)) continue;
-      const a = corner(x, z);
-      const b = corner(x, z + TILE);
-      const c = corner(x + TILE, z + TILE);
-      const d = corner(x + TILE, z);
-      const row = Math.round(Math.min(a.depth, b.depth, c.depth, d.depth) / TILE);
-      color.set(palette.styles[style].roof[row % 2]!).offsetHSL(0, 0, (rng.next() - 0.5) * 0.035);
+      const flat = [
+        corner(x, z),
+        corner(x, z + TILE),
+        corner(x + TILE, z + TILE),
+        corner(x + TILE, z),
+      ] as const;
+      const lowest = Math.min(...flat.map(({ depth }) => depth));
+      const isLow = (p: Corner) => p.depth - lowest < TILE / 2;
+      const [a, b, c, d] = flat.map((p) => (isLow(p) ? { ...p, y: p.y + STEP } : p)) as [
+        Corner,
+        Corner,
+        Corner,
+        Corner,
+      ];
+      const row = Math.round(lowest / TILE);
+      color.set(palette.styles[style].roof[row % 2]!).offsetHSL(0, 0, (rng.next() - 0.5) * 0.045);
+      // The thick side of the row, which looks down the slope.
+      side.copy(color).multiplyScalar(0.72);
+      for (let i = 0; i < 4; i++) {
+        const [from, to] = [flat[i]!, flat[(i + 1) % 4]!];
+        if (!lowest || !isLow(from) || !isLow(to)) continue;
+        const [over, overTo] = [a, b, c, d].map((_, k, all) => all[(i + k) % 4]!) as [Corner, Corner];
+        triangle(side, over, from, overTo);
+        triangle(side, overTo, from, to);
+      }
       // The fold runs along the slope at the corners of a hip.
       if (Math.abs(a.depth - c.depth) >= Math.abs(b.depth - d.depth)) {
         triangle(color, a, b, c);
@@ -96,8 +118,8 @@ export function roof(
       ] as const) {
         if (from.depth || to.depth) continue;
         const [low, lowTo] = [
-          { ...from, y: from.y - EDGE },
-          { ...to, y: to.y - EDGE },
+          { ...from, y: from.y - EDGE - STEP },
+          { ...to, y: to.y - EDGE - STEP },
         ];
         triangle(edge, from, low, to);
         triangle(edge, to, low, lowTo);

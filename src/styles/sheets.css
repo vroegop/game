@@ -994,16 +994,25 @@ h3.load {
   margin: 0 -6px;
   border-radius: 20px;
   overflow: hidden;
+  background: var(--cloud);
+  user-select: none;
   box-shadow: inset 0 0 0 3px var(--card-edge);
 }
-.map canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
+/* A finger scrolls the sheet on the whole map, and drags the map once it is closer. */
+.map--closer {
+  touch-action: none;
 }
-.map .map__fog {
+/* The drawing covers a bit more than what shows. Beyond it are clouds, until it is drawn again. */
+.map__paper {
   position: absolute;
   inset: 0;
+  will-change: transform;
+}
+.map__paper canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 .map::after {
   content: '';
@@ -1016,9 +1025,21 @@ h3.load {
   pointer-events: none;
 }
 .map > span,
-.map > i {
+.map > i,
+.map__place {
+  /* `mapLook.ts` says which part of the map shows, and every sign says where it belongs. */
+  --across: calc((var(--x) - var(--map-x)) * var(--map-by));
+  --down: calc((var(--y) - var(--map-y)) * var(--map-by));
   position: absolute;
+  left: calc(50% + var(--across) * 50%);
+  top: calc(50% + var(--down) * 50%);
   translate: -50% -50%;
+}
+/* Signs that show the way stay on the edge of the map. */
+.map > .map__at--edge {
+  --far: max(1, var(--across) / 0.87, var(--across) / -0.87, var(--down) / 0.87, var(--down) / -0.87);
+  left: calc(50% + var(--across) / var(--far) * 50%);
+  top: calc(50% + var(--down) / var(--far) * 50%);
 }
 .map__region {
   z-index: 1;
@@ -1074,6 +1095,22 @@ h3.load {
   padding: 0 14px;
   font-size: 15px;
 }
+.map__back {
+  position: absolute;
+  left: 12px;
+  bottom: 16px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  min-height: 44px;
+  padding: 0;
+  animation: action-in 0.3s var(--bounce);
+}
+.map__back .icon {
+  width: 24px;
+  height: 24px;
+}
 .map__look .icon {
   width: 18px;
   height: 18px;
@@ -1127,10 +1164,6 @@ h3.load {
 }
 
 /* Signs that the player can tap. A finger needs more room than the sign itself. */
-.map__place {
-  position: absolute;
-  translate: -50% -50%;
-}
 .map__place::before {
   content: '';
   position: absolute;

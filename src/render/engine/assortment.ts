@@ -1,6 +1,6 @@
 import { BatchedMesh, Euler, Group, type Material, Matrix4, Quaternion, Vector3 } from 'three';
 import type { Copies } from './flock';
-import type { Part } from './geometry';
+import { coarse, type Part } from './geometry';
 
 const matrix = new Matrix4();
 const position = new Vector3();
@@ -14,6 +14,13 @@ interface Batch {
   used: number;
 }
 
+/** A part of a model in its batch, by the numbers of its shapes. */
+interface PlacedPart {
+  readonly batch: Batch;
+  readonly near: number;
+  readonly far: number;
+}
+
 /**
  * Many different models with a few copies each, such as furniture. All models that share a material
  * are one draw call together, where a flock takes one for each model. Make one with `stage.assortment`.
@@ -22,14 +29,21 @@ export class Assortment<Id extends string> {
   readonly object = new Group();
   private readonly batches = new Map<Material, Batch>();
   /** Where the parts of each model are. */
-  private readonly models = new Map<Id, { batch: Batch; geometry: number }[]>();
+  private readonly models = new Map<Id, PlacedPart[]>();
+  /** Every copy of every part, to change its shape. */
+  private readonly copies: { part: PlacedPart; instance: number }[] = [];
+  private isFar = false;
 
-  constructor(models: ReadonlyMap<Id, readonly Part[]>, { room = 32, cast = true } = {}) {
+  /** `farCells` also makes a coarse shape of every model with that much detail left, see `lookFrom`. */
+  constructor(models: ReadonlyMap<Id, readonly Part[]>, { room = 32, cast = true, farCells = 0 } = {}) {
+    const farOf = (geometry: Part[0]) => (farCells ? coarse(geometry, farCells) : null);
     const sizes = new Map<Material, { corners: number; indices: number }>();
     for (const [geometry, material] of [...models.values()].flat()) {
       const size = sizes.get(material) ?? { corners: 0, indices: 0 };
-      size.corners += geometry.getAttribute('position').count;
-      size.indices += geometry.index?.count ?? 0;
+      for (const shape of [geometry, farOf(geometry)]) {
+        size.corners += shape?.getAttribute('position').count ?? 0;
+        size.indices += shape?.index?.count ?? 0;
+      }
       sizes.set(material, size);
     }
     for (const [material, { corners, indices }] of sizes) {
@@ -47,7 +61,9 @@ export class Assortment<Id extends string> {
         id,
         parts.map(([geometry, material]) => {
           const batch = this.batches.get(material)!;
-          return { batch, geometry: batch.mesh.addGeometry(geometry) };
+          const near = batch.mesh.addGeometry(geometry);
+          const far = farOf(geometry);
+          return { batch, near, far: far ? batch.mesh.addGeometry(far) : near };
         }),
       );
   }
@@ -72,8 +88,7 @@ export class Assortment<Id extends string> {
       set,
       add: (x, y, z, turn, size) => {
         let slot = free.pop();
-        if (slot === undefined)
-          slot = slots.push(parts.map(({ batch, geometry }) => instanceOf(batch, geometry))) - 1;
+        if (slot === undefined) slot = slots.push(parts.map((part) => this.instanceOf(part))) - 1;
         set(slot, x, y, z, turn, size);
         return slot;
       },
@@ -84,15 +99,23 @@ export class Assortment<Id extends string> {
       },
     };
   }
+  /** High up nobody sees the difference, and the whole of it is in view at once. */
+  lookFrom(isFar: boolean): void {
+    if (isFar === this.isFar) return;
+    this.isFar = isFar;
+    for (const { part, instance } of this.copies)
+      part.batch.mesh.setGeometryIdAt(instance, isFar ? part.far : part.near);
+  }
+  private instanceOf(part: PlacedPart): number {
+    const { mesh } = part.batch;
+    if (part.batch.used === mesh.maxInstanceCount) mesh.setInstanceCount(mesh.maxInstanceCount * 2);
+    part.batch.used += 1;
+    const instance = mesh.addInstance(this.isFar ? part.far : part.near);
+    this.copies.push({ part, instance });
+    return instance;
+  }
   dispose(): void {
     for (const { mesh } of this.batches.values()) mesh.dispose();
     this.object.clear();
   }
-}
-
-function instanceOf(batch: Batch, geometry: number): number {
-  const { mesh } = batch;
-  if (batch.used === mesh.maxInstanceCount) mesh.setInstanceCount(mesh.maxInstanceCount * 2);
-  batch.used += 1;
-  return mesh.addInstance(geometry);
 }

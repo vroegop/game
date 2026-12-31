@@ -34,7 +34,7 @@ export class FiresView implements View {
   constructor(stage: Stage) {
     this.stage = stage;
     // The hearth of a fire that the player built is drawn with all other pieces.
-    const hearths = stage.flock(hearth(), { room: FIRES.length });
+    const hearths = stage.flock(hearth(stage.models), { room: FIRES.length });
     for (const { x, z } of FIRES) hearths.add(x, 0, z);
     this.old = FIRES.map((at) => this.make(at));
     stage.on('campfireLit', ({ at }) => {

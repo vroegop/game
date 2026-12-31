@@ -80,6 +80,10 @@ export const FIELD = {
   /** The hero starts on a bed from this far, and goes on to others from a bit further. */
   reach: 1.75,
   next: 3.4,
+  /** Further than this from every bed the hero has left the field, and the choice of what to sow is gone. */
+  leaves: 3.4,
+  /** Seconds in which another choice still changes what was sown after the last one. */
+  undo: 5,
   /** Sideways, how many paces away one stroke still helps other beds. */
   stroke: 3,
   /** Paces from a river or the sea, and from a well, where the watering can fills up. */

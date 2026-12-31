@@ -122,20 +122,29 @@ export function build(parts: readonly Part[], shadow = true): Group {
   return group;
 }
 
-const coarseOnes = new WeakMap<BufferGeometry, BufferGeometry>();
+/** Coarse shapes that somebody made by hand, for models that `coarse` would spoil. */
+const ownCoarse = new WeakMap<BufferGeometry, BufferGeometry>();
+export function setCoarse(source: BufferGeometry, shape: BufferGeometry): void {
+  ownCoarse.set(source, shape);
+}
+const coarseOnes = new WeakMap<BufferGeometry, Map<number, BufferGeometry>>();
 /** Cells along the longest side of a model, for its coarse version. */
 const COARSE_CELLS = 5.5;
 /**
  * A model with about a third of the triangles, to look at from far away. Corners that lie close to each
- * other move together, and keep their own color and light, so nothing tears.
+ * other move together, and keep their own color and light, so nothing tears. More `cells` keep more of it.
  */
-export function coarse(source: BufferGeometry): BufferGeometry {
-  const known = coarseOnes.get(source);
+export function coarse(source: BufferGeometry, cells = COARSE_CELLS): BufferGeometry {
+  const own = ownCoarse.get(source);
+  if (own) return own;
+  const made = coarseOnes.get(source) ?? new Map<number, BufferGeometry>();
+  coarseOnes.set(source, made);
+  const known = made.get(cells);
   if (known) return known;
   const position = source.getAttribute('position');
   const box = new Box3().setFromBufferAttribute(position as BufferAttribute);
   const size = box.getSize(new Vector3());
-  const cell = Math.max(size.x, size.y, size.z) / COARSE_CELLS;
+  const cell = Math.max(size.x, size.y, size.z) / cells;
   const middles = new Map<string, { sum: Vector3; n: number }>();
   const corners = Array.from({ length: position.count }, (_, i) => {
     const at = new Vector3().fromBufferAttribute(position, i);
@@ -160,6 +169,6 @@ export function coarse(source: BufferGeometry): BufferGeometry {
   const moved = geometry.getAttribute('position');
   corners.forEach(({ sum }, i) => moved.setXYZ(i, sum.x, sum.y, sum.z));
   geometry.setIndex(index);
-  coarseOnes.set(source, geometry);
+  made.set(cells, geometry);
   return geometry;
 }

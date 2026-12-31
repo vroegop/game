@@ -3,13 +3,13 @@ import { SEEDS, type DutyId, type LooseId, type RockKind } from '../../core/data
 import { Rng } from '../../core/rng';
 import { bake, build, type Part } from '../engine/geometry';
 import { tint, type Models } from '../engine/models';
+import { dye } from '../engine/paint';
 import { palette } from '../palette';
-import { block, shapes } from './block';
 import { crystal, crystalRock, star, starRock } from './crystal';
 import { cropSeeds, harvestGood, harvestMeal } from './farm';
-import { blossomRoast, fish, fishPlatter, glowcap, grilledFish, worm } from './food';
+import { fish } from './fish';
+import { blossomRoast, fishPlatter, glowcap, grilledFish } from './food';
 import { emberStone, oldGear, spiritGlass } from './rare';
-import { coil } from './string';
 import { timber } from './timber';
 
 /** A piece of goods as it lies on the ground. */
@@ -18,11 +18,11 @@ export function goods(models: Models, what: LooseId): Group {
     case 'flint':
       return tint(models.make('rockSharp', 0.42), palette.flintGoodTint);
     case 'string':
-      return coil();
+      return coil(models);
     case 'worm':
-      return worm();
+      return lying(models.make('worm', 2.6), 0.24);
     case 'glowcap':
-      return glowcap();
+      return glowcap(models);
     case 'ember':
       return emberStone();
     case 'cog':
@@ -50,7 +50,7 @@ export function goods(models: Models, what: LooseId): Group {
     case 'amberwood':
     case 'frostpine':
     case 'starwood':
-      return log(what);
+      return log(models, what);
     case 'star':
       return star();
     case 'embersteelbar':
@@ -58,9 +58,9 @@ export function goods(models: Models, what: LooseId): Group {
     case 'starbar':
       return tint(models.make('bar'), palette.starBarTint, 'solid');
     case 'nails':
-      return nails();
+      return nails(models);
     case 'blossom':
-      return tint(models.make('woodLog', 0.62), palette.blossomLogTint);
+      return log(models, what);
     case 'gold':
       return models.make('goldNugget', 1.1);
     case 'steelbar':
@@ -72,13 +72,13 @@ export function goods(models: Models, what: LooseId): Group {
     case 'crystal':
       return crystal();
     case 'platter':
-      return fishPlatter();
+      return fishPlatter(models);
     case 'roast':
-      return blossomRoast();
+      return blossomRoast(models);
     case 'fish':
       return fish();
     case 'grilled':
-      return grilledFish();
+      return grilledFish(models);
     case 'stew':
       return models.make('stew', 0.85);
     case 'feast':
@@ -90,21 +90,21 @@ export function goods(models: Models, what: LooseId): Group {
     case 'wheat':
     case 'pumpkin':
     case 'flour':
-      return harvestGood(what);
+      return harvestGood(models, what);
     case 'carrotseed':
     case 'potatoseed':
     case 'onionseed':
     case 'tomatoseed':
     case 'wheatseed':
     case 'pumpkinseed':
-      return cropSeeds(SEEDS[what]);
+      return cropSeeds(models, SEEDS[what]);
     case 'carrotsoup':
     case 'minerstew':
     case 'fisherpie':
     case 'tomatosoup':
     case 'bread':
     case 'pumpkinpie':
-      return harvestMeal(what);
+      return harvestMeal(models, what);
     case 'seed': {
       const seed = build(timber('seed'));
       seed.scale.setScalar(0.75);
@@ -113,50 +113,39 @@ export function goods(models: Models, what: LooseId): Group {
   }
 }
 
-/** As large as the log of KayKit, but bark, wood and leaf each have their own color. */
-function log(kind: keyof typeof palette.logs): Group {
-  const g = new Group();
+const lying = (model: Group, y: number): Group => {
+  model.position.y = y;
+  return new Group().add(model);
+};
+/** The log of KayKit, with other bark, wood and leaves. */
+function log(models: Models, kind: keyof typeof palette.logs): Group {
   const { bark, end, leaf } = palette.logs[kind];
-  const along = [Math.PI / 2, 0, 0] as const;
-  const y = 0.03;
-  block(g, shapes.cylinder, { color: bark, at: [0, y, 0], size: [0.2, 0.9, 0.2], turn: along });
-  block(g, shapes.cylinder, { color: end, at: [0, y, 0], size: [0.155, 0.93, 0.155], turn: along });
-  block(g, shapes.cylinder, {
-    color: bark,
-    ends: end,
-    at: [0.02, y + 0.22, -0.18],
-    size: [0.07, 0.24, 0.07],
-    turn: [-0.55, 0, 0],
-  });
-  for (const side of [-1, 1])
-    block(g, shapes.ball, {
-      color: leaf,
-      at: [0.04 + side * 0.07, y + 0.23, 0.14],
-      size: [0.1, 0.035, 0.06],
-      turn: [0, side * 0.5, side * 0.5],
-    });
-  return build(bake(g));
+  const parts = dye(models.parts('log'), ({ r, g }) => (g > r ? leaf : r > 0.55 ? end : bark));
+  const one = build(parts);
+  one.scale.setScalar(0.66);
+  return lying(one, 0.12);
+}
+/** A coil of string with its ends tucked in. */
+function coil(models: Models): Group {
+  const [light, dark] = palette.string;
+  const one = build(dye(models.parts('rope'), ({ r }) => (r > 0.18 ? light : dark)));
+  one.scale.set(0.82, 1.15, 0.82);
+  return new Group().add(one);
 }
 
 /** A handful of nails, one across the other. */
-function nails(): Group {
+function nails(models: Models): Group {
   const g = new Group();
-  const [shaft, head] = palette.nail;
+  const [metal] = palette.nail;
+  const parts = dye(models.parts('nail'), () => metal);
   for (const [x, y, z, turn] of [
-    [-0.1, 0.05, -0.14, 0.35],
-    [0.06, 0.05, 0.02, -0.3],
-    [-0.02, 0.05, 0.2, 0.15],
-    [0.02, 0.15, 0.04, 1.2],
+    [-0.12, 0.13, -0.16, 0.35],
+    [0.08, 0.13, 0.04, -0.3],
+    [-0.02, 0.13, 0.26, 0.15],
+    [0.04, 0.29, 0.05, 1.2],
   ] as const) {
-    const nail = new Group();
-    block(nail, shapes.cylinder, { color: shaft, at: [0, 0.02, 0], size: [0.038, 0.44, 0.038] });
-    block(nail, shapes.cone, {
-      color: shaft,
-      at: [0, -0.27, 0],
-      size: [0.04, 0.14, 0.04],
-      turn: [Math.PI, 0, 0],
-    });
-    block(nail, shapes.cylinder, { color: head, at: [0, 0.25, 0], size: [0.1, 0.05, 0.1] });
+    const nail = build(parts);
+    nail.scale.set(1.5, 2.1, 1.5);
     nail.rotation.set(0, turn, Math.PI / 2, 'YXZ');
     nail.position.set(x, y, z);
     g.add(nail);

@@ -181,7 +181,7 @@ export interface GameEvents {
   wildPicked: { at: Vec2; crop: CropId; n: number; first: boolean };
   /** Free seeds of a crop that just opened wait on Homestead Isle. */
   wildCame: { crop: CropId; at: Vec2 };
-  cropChosen: { crop: CropId };
+  cropChosen: undefined;
   /** `wasLow` when there was little left in it. */
   canFilled: { wasLow: boolean };
 

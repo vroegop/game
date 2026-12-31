@@ -71,7 +71,7 @@ export class PiecesView implements View {
           TROPHIES.includes(id) ? RANKS.map((rank) => lookOf(id, rank)) : id === 'furnace' ? FURNACES : [id],
         ).map((look) => [look, pieceLook(stage.models, look).parts] as const),
         // What grows in the fields costs no draw call this way.
-        ...farmLooks(),
+        ...farmLooks(stage.models),
       ]),
     );
     this.sync();

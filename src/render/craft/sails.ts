@@ -61,12 +61,8 @@ export function loose(
   const grid = Array.from({ length: rows + 1 }, (_, j) =>
     Array.from({ length: 6 }, (__, i) => point(0.02 + (j / rows) * 0.98, i / 5)),
   );
-  for (let j = 1; j < grid.length; j++)
-    block(g, sheet([grid[j - 1]!, grid[j]!], true), {
-      color: j % 3 ? cloth : stripe,
-      at: [0, 0, 0],
-      size: [1, 1, 1],
-    });
+  const colors = grid.slice(1).map((_, i) => ((i + 1) % 3 ? cloth : stripe));
+  block(g, sheet(grid, { twoSided: true, colors }), { color: cloth, at: [0, 0, 0], size: [1, 1, 1] });
   return { parts: bake(g), place, most, square: false };
 }
 
@@ -83,12 +79,8 @@ export function square(
     0.12 + Math.sin(k * Math.PI) * Math.sin(down * Math.PI * 0.94 + 0.1) * 0.55,
   ];
   const grid = rows.map((down) => Array.from({ length: 7 }, (_, i) => point(down, i / 6)));
-  for (let j = 1; j < grid.length; j++)
-    block(g, sheet([grid[j - 1]!, grid[j]!], true), {
-      color: j === 3 ? stripe : cloth,
-      at: [0, 0, 0],
-      size: [1, 1, 1],
-    });
+  const colors = grid.slice(1).map((_, i) => (i === 2 ? stripe : cloth));
+  block(g, sheet(grid, { twoSided: true, colors }), { color: cloth, at: [0, 0, 0], size: [1, 1, 1] });
   for (const [y, half] of [
     [0, wide / 2 + 0.05],
     [-drop, wide * 0.45],

@@ -28,6 +28,12 @@ run on that commit is green, and merge only if `main` has not moved in the meant
 - Things that repeat use `stage.flock`: one draw call, and only copies in view are drawn. Many kinds with a few copies
   each, such as furniture, use `stage.assortment`: one draw call per material. Things that never move
   apart are baked into one mesh (`bake`). Avoid allocating objects in `update`.
+- **Look for a KayKit model first.** Name it in `painted` in `tools/assets/manifest.ts` and it shares the material of
+  everything made in code, so it costs no draw call. `dye` in `engine/paint.ts` gives it other colors.
+- **What is made in code looks like KayKit** (`render/craft/block.ts`): smooth, with worn edges on boxes and thick cylinders and
+  a lighter top. `faceted(...)` is for cut stone, crystal and shingles, `shapes.lump` for stones, `worn: 0` for edges that
+  nobody sees, `fade: 0` for what glows. Leaves and petals are in `craft/leaves.ts`. Judge a model with
+  `npm run assets:craft -- "<name>" out.png`, which also counts triangles, and run it one at a time.
 - **Pictures of items** come from `npm run assets:pictures`, never from loose image files.
 
 ## Budgets
@@ -43,7 +49,7 @@ the world in the last picture. In the core, look for plants with `near`: there a
 
 Looking from above shows about eight times as much ground. It stays within the budget because of three flags on
 `stage.flock`: `small` things thin out, `many` copies get a coarse shape, and low things lose their shadow. Give
-new things that repeat the flag that fits.
+new things that repeat the flag that fits. An `assortment` with `farCells` shows a coarse shape of everything in it from above, as the village does.
 
 ## Add something
 
@@ -62,7 +68,7 @@ new things that repeat the flag that fits.
 - **A wood:** `TIMBER` and `TREE_KINDS` in `core/data/gathering.ts`, a good with the same id, a style for houses, a tree for `Seeds`, the
   tree itself in `render/craft/trees.ts` or a KayKit tree in other colors, then the pictures. Trees in the layout may only change their kind.
 - **Something that burns:** `FUEL` in `core/data/campfire.ts`, with how much plain wood it counts for. The menu at the fire shows it by itself.
-- **A fish:** `core/data/fishing.ts`, its colors in `palette.fishes`, its shape in `render/craft/food.ts`, then the pictures.
+- **A fish:** `core/data/fishing.ts`, its colors in `palette.fishes`, its shape in `render/craft/fish.ts`, then the pictures.
   Rarity decides how hard it is, how much food it gives and where it is likely. `isle`, `when` and `bait` narrow it down.
 - **A bait:** `BAITS` in `core/data/fishing.ts` with the good that it uses up, and fish that like it.
 - **A legend:** a fish with the rarity `legend`, a piece with `caught` in `building.ts`, and one more in the quest `legends`.
@@ -110,10 +116,13 @@ new things that repeat the flag that fits.
   camera poses. A new world goes in `render/worlds.ts` and gets a wipe with loading for free.
 - **A menu for something to stand at:** `QuickMenu` in `core/home/home.ts` with an offer that has `menu`, and its cards in
   `screens/home/StationMenu.tsx`. `ui/QuickMenu` has the touch rules: a tap picks, a swipe along the cards scrolls, and
-  every other drag walks. Use a sheet only for what needs reading or cannot be undone.
+  every other drag walks. `Panel` there gives it the close button, and shows what the action button would do (`home.beside`) above it.
+  Its picture for when it is put away goes in `Reopen.tsx`. Use a sheet only for what needs reading or cannot be undone.
 - **Something with a queue** (a furnace, the mill, later perhaps a kitchen or a loom): its jobs and `STATIONS` entry in
   `core/data/works.ts`, where it stands in `Works.list`, and its `id` in `menus` in `StationMenu.tsx`. Waiting, gems, taking
   back, upgrades, saving and time away come with it.
+- **A sign on the map:** in `MapSheet.tsx`, with `style={at(place)}`, or `towards(place)` when it may lie beyond the map. The class
+  `map__at--edge` keeps it on the edge while the map is dragged, for the few that show the way.
 - **A sheet:** `screens/sheets/SheetLayer.tsx`. The Android back button closes it without extra work.
 
 ## Art direction
@@ -226,6 +235,10 @@ overshoots a little and settles fast.
 | One map that starts small and grows                      | Randy wants one world, not a map per island. Only the Wildlands are not on it: they are reached through the gate.                                                                   |
 | The game goes on where the player left it                | A voyage takes minutes, and closing the game should not undo it.                                                                                                                    |
 | Palms and the sailboat are made in code                  | KayKit has no palms, and the sails of its ship hide the captain. Snowy and pink trees are KayKit trees in other colors.                                                             |
+| A finger drags the map only once it is closer            | On the whole map there is nothing to drag to, and a finger there scrolls the sheet. Two fingers zoom on both.                                                                       |
+| The map moves its last drawing while fingers do          | Drawing it takes too long for every frame. Signs read `--map-x`, `--map-y` and `--map-by` from CSS, and `MapMover` asks for a new drawing when it lies still.                       |
+| Clouds hang still over the world                         | They would jump with every new drawing of the map. Land that is not drawn yet is a cloud too, so dragging never shows what was not explored.                                        |
+| The small map at sea cannot be dragged                   | It lies where the thumb steers, and always shows the boat. The map button next to the day opens the large one.                                                                      |
 | The map is turned like the camera                        | Up on the map is up on the thumb stick.                                                                                                                                             |
 | The map is drawn from the living world                   | What was felled, planted, mined and built shows at once, and nothing about the map is saved but the fog.                                                                            |
 | Two heights for the camera, with nothing in between      | A pinch follows the fingers and settles close by or high up. Both can be tuned and kept within the budget, and a button does the same for one hand.                                 |
@@ -287,11 +300,16 @@ overshoots a little and settles fast.
 | Crop seeds are found, and managed like other goods       | Randy's rule. One seed gives 2 crops, a crop that is planted gives 3 seeds, and seeds have twice the room of their crop. The first ones are free.                                   |
 | Wild crops give seeds, most of them far away             | Randy wants a reason to explore islands. At home they come back only for someone who has nothing left of a crop, so nobody gets stuck.                                              |
 | Ripe crops wait forever, and water only helps            | Nobody should feel late, and closing the game for a week costs nothing. Water halves the wait and gives a chance of a perfect crop.                                                 |
-| The choice of seeds also changes what was just sown      | The hero starts sowing before the player has read the menu, so a late tap gives the seed back.                                                                                      |
+| Every visit to a field starts with nothing picked        | Randy's rule. The hero sowed what was picked last time before the player could change it. Nothing is sown without a tap on this visit.                                              |
+| A wrong tap on a crop can be put right for 5 seconds     | After that the player wants another crop in the other beds, and what was sown stays.                                                                                                |
+| A menu that was closed stays away until the hero left    | Randy's wish. Walking a few steps along the fire brought it back. A small button opens it again without leaving.                                                                    |
+| A menu never covers the action button                    | Randy could not cook because the wood was in the way. What the button would do shows above every menu.                                                                              |
 | Meals from the fields give a perk, not the most speed    | Fish stays the fastest food, so both skills are worth it. Food still never makes a day longer.                                                                                      |
 | Farming sets how many beds there are                     | A field that grows with the skill is something to look forward to, and it keeps the triangles within the budget.                                                                    |
 | Beds do not make a camp larger                           | Forty of them would push the border of a camp over the whole vale.                                                                                                                  |
 | Crops are part of the assortment of pieces               | They share its painted material, so a field of six crops costs no draw call.                                                                                                        |
+| Models made in code are smooth with worn edges           | Randy saw at once which flowers and mushrooms were not KayKit. Flat triangles stay only on cut stone, crystal and shingles, as KayKit does.                                         |
+| Every fish has its own shape                             | One shape in 26 colors made the fish book a color chart. Length, fins, tail and marks follow the real fish, or its story.                                                           |
 | Lambert instead of PBR materials                         | KayKit surfaces are matte, so it looks the same and costs less.                                                                                                                     |
 | Resolution adapts to frame time                          | Holds the frame rate on slow phones without a device list.                                                                                                                          |
 | Feedback goes through the share menu of the phone        | There is no server, and no address in a public repository. Testers read everything that goes along, and Google's form can keep saying that nothing is collected.                    |

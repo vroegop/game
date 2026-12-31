@@ -1,10 +1,13 @@
-import { CylinderGeometry, Group } from 'three';
+import { CylinderGeometry, Group, IcosahedronGeometry } from 'three';
 import { bake, type Part } from '../engine/geometry';
 import { palette } from '../palette';
-import { block, shapes } from './block';
+import { block, faceted, shapes, smooth } from './block';
 
 /** Five-sided and narrow at the top, as if someone broke it out of a cliff. */
-const slab = new CylinderGeometry(0.62, 1, 1, 5);
+const slab = faceted(new CylinderGeometry(0.66, 1, 1, 5));
+/** Its top is worn, and moss lies on it. */
+const top = faceted(new CylinderGeometry(0.6, 1, 1, 5));
+const softMoss = smooth(new IcosahedronGeometry(1, 0));
 /** How high its sign is, for the light around it. */
 export const SIGN_HEIGHT = 2;
 
@@ -13,11 +16,22 @@ export function waystone(awake: boolean): readonly Part[] {
   const g = new Group();
   const { rock, moss, asleep, awake: light } = palette.waystone;
   block(g, slab, { color: rock[0], at: [0, 1.65, 0], size: [0.72, 3.3, 0.5], turn: [0.03, 0.8, -0.04] });
-  block(g, slab, { color: moss, at: [0.02, 3.28, 0], size: [0.5, 0.12, 0.36], turn: [0.03, 0.8, -0.04] });
+  block(g, top, {
+    color: rock[1],
+    at: [0.06, 3.38, 0.04],
+    size: [0.475, 0.2, 0.33],
+    turn: [0.03, 0.8, -0.04],
+  });
+  for (const [x, y, z, size] of [
+    [0.02, 3.47, 0.06, 0.27],
+    [0.22, 3.4, -0.08, 0.19],
+    [-0.12, 3.38, 0.2, 0.17],
+  ] as const)
+    block(g, softMoss, { color: moss, at: [x, y, z], size: [size, size * 0.45, size], fade: 0.25 });
   for (let i = 0; i < 7; i++) {
     const a = (i / 7) * Math.PI * 2 + 0.2;
     const size = 0.26 + (i % 3) * 0.07;
-    block(g, shapes.ball, {
+    block(g, i % 3 === 1 ? softMoss : shapes.lump, {
       color: i % 3 === 1 ? moss : rock[i % 3]!,
       at: [Math.cos(a) * 0.85, 0.08, Math.sin(a) * 0.85],
       size: [size, size * 0.8, size],

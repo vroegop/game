@@ -50,7 +50,7 @@ export class SeaView implements View {
     const { home } = stage.game;
     const { dock } = home;
     const old = build(posts());
-    this.harbor = build(harbor());
+    this.harbor = build(harbor(stage.models));
     for (const part of [old, this.harbor]) {
       part.position.set(DOCK.x, 0, DOCK.z);
       part.rotation.y = DOCK.heading;
@@ -272,6 +272,6 @@ export class SeaView implements View {
     scatter(models.parts('grass'), 55, 0.55, 1.05);
     scatter(models.parts('grassTall'), 18, 0.45, 0.8);
     scatter(models.parts('bush'), 6, 1, 1.6);
-    scatter(flower(palette.petals[0]), 16, 0.8, 1.3);
+    scatter(flower(0), 16, 0.8, 1.3);
   }
 }

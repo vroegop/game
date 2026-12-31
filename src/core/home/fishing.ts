@@ -164,6 +164,7 @@ export class Fishing {
     const { stock } = this.home.player;
     return BAIT_IDS.filter((id) => this.level >= BAITS[id].level && stock.count(BAITS[id].good) > 0);
   }
+  baitShut = false;
   /** On the hook now. Null when it is gone. */
   get bait(): BaitId | null {
     return this.chosen && this.baits.includes(this.chosen) ? this.chosen : null;
@@ -176,6 +177,11 @@ export class Fishing {
   putOn(bait: BaitId | null): void {
     if (this.phase) return;
     this.chosen = bait;
+    this.home.events.emit('changed', undefined);
+  }
+  /** Puts the choice of bait away until the hero leaves the water, or brings it back. */
+  shutBait(shut: boolean): void {
+    this.baitShut = shut;
     this.home.events.emit('changed', undefined);
   }
   /** Worms come up with the roots of a tree. */
@@ -205,6 +211,7 @@ export class Fishing {
   }
   /** Looks for the moment that it gets dark. */
   watch(): void {
+    if (this.baitShut && !this.phase && !this.near && !this.home.onDock) this.shutBait(false);
     const { isNight } = this;
     if (isNight && !this.wasNight && !this.home.night.now) this.growGlowcaps();
     this.wasNight = isNight;

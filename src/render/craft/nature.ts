@@ -1,6 +1,8 @@
 import {
+  type BufferGeometry,
   Color,
   ConeGeometry,
+  CylinderGeometry,
   Group,
   IcosahedronGeometry,
   InstancedMesh,
@@ -8,65 +10,135 @@ import {
   Mesh,
   MeshBasicMaterial,
   Object3D,
+  OctahedronGeometry,
+  SphereGeometry,
   Vector2,
 } from 'three';
-import { Rng } from '../../core/rng';
 import { frame } from '../engine/frame';
 import { bake, type Part } from '../engine/geometry';
 import { palette } from '../palette';
-import { block, shapes } from './block';
+import type { Models } from '../engine/models';
+import { block, smooth } from './block';
+import { blade } from './leaves';
 
 const TURN = Math.PI * 2;
 
-export function flower(petal: string): readonly Part[] {
+const slim = blade({
+  outline: [
+    [0, 0.16],
+    [0.6, 0.27],
+    [0.9, 0.2],
+    [1, 0.05],
+  ],
+  rise: 0.35,
+  droop: 0.3,
+});
+const wide = blade({
+  outline: [
+    [0, 0.12],
+    [0.5, 0.46],
+    [0.85, 0.44],
+    [1, 0.16],
+  ],
+  rise: 0.5,
+  droop: 0.36,
+  fold: 0.25,
+});
+const cup = blade({
+  outline: [
+    [0, 0.2],
+    [0.45, 0.5],
+    [0.8, 0.42],
+    [1, 0.02],
+  ],
+  rise: 1.5,
+  droop: 0.5,
+});
+const stalk = new CylinderGeometry(0.7, 1, 1, 5, 1, true).translate(0, 0.5, 0);
+const leaf = blade({
+  outline: [
+    [0, 0.05],
+    [0.45, 0.2],
+    [1, 0],
+  ],
+  rise: 1,
+  droop: 0.45,
+});
+/** Half a ball, for the heart of a flower. */
+const button = new SphereGeometry(1, 7, 3, 0, TURN, 0, Math.PI / 2);
+const floret = smooth(new OctahedronGeometry(1));
+
+function petals(g: Group, shape: BufferGeometry, n: number, y: number, long: number, color: string): void {
+  for (let i = 0; i < n; i++)
+    block(g, shape, { color, at: [0, y, 0], size: [long, long, long], turn: [0, (i / n) * TURN, 0] });
+}
+function green(g: Group, height: number): void {
+  block(g, stalk, { color: palette.stem, at: [0, 0, 0], size: [0.021, height, 0.021] });
+  for (const [turn, y] of [
+    [0.6, 0.02],
+    [3.5, 0.07],
+  ] as const)
+    block(g, leaf, { color: palette.stemLeaf, at: [0, y, 0], size: [0.17, 0.17, 0.2], turn: [0, turn, 0] });
+}
+/** Every color is a flower of its own: a daisy, a cosmos, a buttercup and a lupin. */
+const FLOWERS: readonly ((g: Group, petal: string) => void)[] = [
+  (g, petal) => {
+    green(g, 0.36);
+    petals(g, slim, 9, 0.35, 0.175, petal);
+    block(g, button, { color: palette.flowerHeart, at: [0, 0.36, 0], size: [0.062, 0.05, 0.062] });
+  },
+  (g, petal) => {
+    green(g, 0.37);
+    petals(g, wide, 5, 0.36, 0.19, petal);
+    block(g, button, { color: palette.flowerHeart, at: [0, 0.365, 0], size: [0.045, 0.045, 0.045] });
+  },
+  (g, petal) => {
+    green(g, 0.27);
+    petals(g, cup, 5, 0.26, 0.13, petal);
+    block(g, button, { color: palette.flowerHeartOnYellow, at: [0, 0.28, 0], size: [0.045, 0.07, 0.045] });
+  },
+  (g, petal) => {
+    green(g, 0.3);
+    // Rings of small flowers, smaller towards the top.
+    for (const [y, n, out, size] of [
+      [0.24, 4, 0.052, 0.05],
+      [0.32, 4, 0.042, 0.044],
+      [0.4, 3, 0.028, 0.037],
+      [0.47, 1, 0, 0.033],
+    ] as const)
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * TURN + y * 9;
+        block(g, floret, {
+          color: petal,
+          at: [Math.cos(a) * out, y, Math.sin(a) * out],
+          size: [size, size * 0.95, size],
+          fade: 0.3,
+        });
+      }
+  },
+];
+/** `kind` is the number of its color in `palette.petals`. */
+export function flower(kind: number): readonly Part[] {
   const g = new Group();
-  const heart = petal === palette.flowerHeart ? palette.flowerHeartOnYellow : palette.flowerHeart;
-  block(g, shapes.cylinder, { color: palette.stem, at: [0, 0.17, 0], size: [0.022, 0.34, 0.022] });
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * TURN;
-    block(g, shapes.box, {
-      color: petal,
-      at: [Math.cos(a) * 0.085, 0.36, Math.sin(a) * 0.085],
-      size: [0.11, 0.04, 0.09],
-      turn: [0, -a, 0],
-    });
-  }
-  block(g, shapes.box, { color: heart, at: [0, 0.38, 0], size: [0.09, 0.05, 0.09] });
+  FLOWERS[kind]!(g, palette.petals[kind]!);
   return bake(g);
 }
 
-export function toadstool(): readonly Part[] {
+/** A large one with a small one that leans against it. */
+export function toadstool(models: Models): readonly Part[] {
   const g = new Group();
-  const { stem, cap } = palette.toadstool;
-  block(g, shapes.cylinder, { color: stem, at: [0, 0.12, 0], size: [0.06, 0.24, 0.06] });
-  block(g, new ConeGeometry(1, 1, 8), { color: cap, at: [0, 0.32, 0], size: [0.2, 0.2, 0.2] });
-  return bake(g);
+  const large = models.make('mushroom', 1.2);
+  const small = models.make('mushroom', 0.68);
+  small.position.set(0.2, 0, 0.12);
+  small.rotation.set(0.12, 1.3, -0.2);
+  return bake(g.add(large, small));
 }
 
 /** Stones in a ring with logs inside. */
-export function hearth(): readonly Part[] {
-  const g = new Group();
-  const rng = new Rng(3);
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * TURN;
-    block(g, shapes.box, {
-      color: palette.stone[i % 3]!,
-      at: [Math.cos(a) * 0.72, 0.13, Math.sin(a) * 0.72],
-      size: [0.34, 0.3, 0.3],
-      turn: [rng.range(0, 0.4), rng.range(0, 3), rng.range(0, 0.4)],
-    });
-  }
-  for (let i = 0; i < 4; i++) {
-    const a = (i * Math.PI) / 4 + 0.3;
-    block(g, shapes.cylinder, {
-      color: palette.wood[i % 3]!,
-      ends: palette.woodEnd,
-      at: [Math.cos(a) * 0.12, 0.22, Math.sin(a) * 0.12],
-      size: [0.09, 0.95, 0.09],
-      turn: [Math.PI / 2 - 0.25, 0, a],
-    });
-  }
-  return bake(g);
+export function hearth(models: Models): readonly Part[] {
+  const logs = models.make('campfireLogs', 1.05);
+  logs.position.y = 0.04;
+  return bake(new Group().add(models.make('campfireRing'), logs));
 }
 
 /** Two cones of light that lick upward. */

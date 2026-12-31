@@ -149,7 +149,7 @@ export class Stage {
   /** Different models with a few copies each, together in one draw call per material. */
   assortment<Id extends string>(
     models: ReadonlyMap<Id, readonly Part[]>,
-    options?: { cast?: boolean },
+    options?: { cast?: boolean; farCells?: number },
   ): Assortment<Id> {
     const assortment = new Assortment(models, options);
     this.assortments.push(assortment);

@@ -77,12 +77,9 @@ export function wreckage(): readonly Part[] {
         -0.62 - k * (0.95 + 0.25 * Math.sin(u * 5)),
       ];
     });
-  for (let k = 0; k < 4; k++)
-    block(g, sheet([row(k / 4), row((k + 1) / 4)], true), {
-      color: k % 2 ? sail.stripe : sail.cloth,
-      at: [0, 0, 0],
-      size: [1, 1, 1],
-    });
+  const rag = [0, 1, 2, 3, 4].map((k) => row(k / 4));
+  const colors = [sail.cloth, sail.stripe, sail.cloth, sail.stripe];
+  block(g, sheet(rag, { twoSided: true, colors }), { color: sail.cloth, at: [0, 0, 0], size: [1, 1, 1] });
   // Loose planks and a rope.
   for (let i = 0; i < 6; i++)
     block(g, shapes.box, {
@@ -137,7 +134,7 @@ export function pit(): readonly Part[] {
   for (let i = 0; i < 13; i++) {
     const a = (i / 13) * Math.PI * 2;
     const s = rng.range(0.17, 0.3);
-    block(g, shapes.ball, {
+    block(g, shapes.lump, {
       color: hole[1 + (i % 2)]!,
       at: [Math.cos(a) * 0.74, 0.05, Math.sin(a) * 0.74],
       size: [s, s * 0.7, s],
