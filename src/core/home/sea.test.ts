@@ -137,15 +137,14 @@ describe('the raft', () => {
     expect(home.plants.outer.copper.known).toBe(true);
 
     const beach = { ...home.hero.position };
-    const rocks = () => home.plants.list.filter((p) => p.outer === 'copper' && p.type === 'rock');
-    const before = rocks().length;
-    const rock = rocks()[3]!;
+    const rocks = home.plants.list.filter((p) => p.type === 'rock').filter((p) => p.outer === 'copper');
+    const rock = rocks.find(({ whole }) => whole > 1)!;
     home.hero.place({ x: rock.x + 1.9, z: rock.z });
     home.input.amount = 0.1;
     run(DT);
     home.input.amount = 0;
     run(12);
-    expect(rocks().length).toBeLessThan(before);
+    expect(rock.loads).toBeLessThan(rock.whole);
     expect(player.stock.count('ore') + player.stock.count('stone')).toBeGreaterThan(0);
 
     // Rocks can be in the way from here.

@@ -151,7 +151,7 @@ describe('a clockwork chest', () => {
 describe('a queue', () => {
   const PLACES = STATIONS.furnace.places;
   it('takes one bar after the other, in the order that the player chose', () => {
-    const stock = new Stock({ hasChest: true, chest: { ore: 7, tin: 1, wood: 9, iron: 20 } });
+    const stock = new Stock({ hasChest: true, chest: { ore: 10, tin: 2, wood: 9, iron: 20 } });
     const furnace = newQueue();
     expect(addJob(furnace, 'ore', PLACES, stock)).toBe(true);
     expect(addJob(furnace, 'tin', PLACES, stock)).toBe(true);
@@ -159,13 +159,13 @@ describe('a queue', () => {
     expect(addJob(furnace, 'tin', PLACES, stock)).toBe(false);
     expect([stock.count('ore'), stock.count('wood')]).toEqual([3, 7]);
     for (let i = 0; i < 4; i++) expect(addJob(furnace, 'iron', PLACES, stock)).toBe(true);
-    expect(stock.has({ iron: 2, wood: 1 })).toBe(true);
+    expect(stock.has({ iron: 4, wood: 1 })).toBe(true);
     expect(addJob(furnace, 'iron', PLACES, stock)).toBe(false);
     expect(furnace.queue).toEqual(['ore', 'tin', 'iron', 'iron', 'iron', 'iron']);
-    expect(stock.count('iron')).toBe(12);
+    expect(stock.count('iron')).toBe(4);
   });
   it('gives back the last bar, also one that melts already', () => {
-    const stock = new Stock({ hasChest: true, chest: { ore: 6, wood: 4, iron: 2 } });
+    const stock = new Stock({ hasChest: true, chest: { ore: 9, wood: 4, iron: 4 } });
     const furnace = newQueue();
     expect(takeBack(furnace)).toBeNull();
     addJob(furnace, 'ore', PLACES, stock);
@@ -184,7 +184,7 @@ describe('a queue', () => {
     expect(runQueue(furnace, 8)).toEqual(['ore']);
   });
   it('works through its queue, and keeps bars without room', () => {
-    const stock = new Stock({ hasChest: true, chest: { ore: 4, wood: 3, iron: 2 } });
+    const stock = new Stock({ hasChest: true, chest: { ore: 4, wood: 3, iron: 4 } });
     const furnace = newQueue();
     addJob(furnace, 'iron', PLACES, stock);
     addJob(furnace, 'ore', PLACES, stock);
@@ -196,7 +196,7 @@ describe('a queue', () => {
     expect(furnace).toEqual({ queue: [], left: 0, out: ['ironbar', 'bar'] });
   });
   it('melts two at a time in a twin furnace, and goes on with what was in the old one', () => {
-    const stock = new Stock({ hasChest: true, chest: { ore: 20, wood: 20 } });
+    const stock = new Stock({ hasChest: true, chest: { ore: 40, wood: 20 } });
     const furnace = newQueue();
     for (let i = 0; i < 3; i++) addJob(furnace, 'ore', PLACES, stock);
     runQueue(furnace, 5);

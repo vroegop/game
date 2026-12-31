@@ -190,7 +190,7 @@ describe('game save', () => {
     expect(halfway.pinned).toBe('room');
     expect(halfway.best).toBe(2);
     for (const id of ['room', 'bed', 'sleep'] as const) halfway.finish(id);
-    expect(halfway.ready).toEqual(['gate', 'smelt']);
+    expect(halfway.ready).toEqual(['gate']);
     halfway.finish('gate');
     expect(halfway.ready).toContain('wave2');
 

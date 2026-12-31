@@ -1,6 +1,6 @@
-import { GATE, pieceInfo, roleOf, WAYSTONE_IDS, waystoneAt } from '../../core/data';
+import { GATE, pieceInfo, roleOf, WAYSTONE_IDS, waystoneAt, type RegionId } from '../../core/data';
 import { CAMP, HOME_RIVER } from '../../core/home/island';
-import { FIRES, footprint } from '../../core/home/layout';
+import { FIRES, footprint, regionAt } from '../../core/home/layout';
 import { PAVED, SQUARE, VILLAGE_BEDS, VILLAGE_ROADS, villageObstacles } from '../../core/home/villageLayout';
 import type { Vec2 } from '../../core/math';
 import type { Wear } from '../engine/land';
@@ -8,6 +8,9 @@ import type { Stage, View } from '../engine/stage';
 
 /** Where people walk to from the fire, so a path wears in. */
 const VISITED = ['chest', 'greatchest', 'furnace', 'greatfurnace', 'anvil'];
+
+/** Snow and sand cover most of the bare earth. */
+const PALE: readonly RegionId[] = ['frost', 'glacier', 'golden', 'dunes'];
 
 /**
  * The ground tells what happens on it: bare earth around fires and inside houses, paths between them, and
@@ -30,6 +33,10 @@ export class GroundView implements View {
     for (const { x, z, size, type } of plants.list)
       wear.shade({ x, z }, type === 'rock' ? 1.7 * size : 2 * size, type === 'rock' ? 0.9 : 0.75);
     for (const thing of plants.scenery) for (const c of footprint(thing)) wear.shade(c, c.r + 1.3, 1);
+    for (const site of plants.sites) {
+      const amount = PALE.includes(regionAt(site.x, site.z)) ? 0.45 : 0.9;
+      for (const round of site.earth) wear.dig(round, round.r, amount);
+    }
     for (const fire of FIRES) wear.dig(fire, 2.7, 1);
     wear.dig(GATE, 2.6, 0.9);
     for (const id of WAYSTONE_IDS) wear.dig(waystoneAt(id), 2.4, 0.9);

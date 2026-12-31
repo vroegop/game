@@ -8,6 +8,7 @@ import {
   isWood,
   NAILS,
   ORE_IDS,
+  PLAIN_AROUND_CAMP,
   PIECE_IDS,
   pieceInfo,
   ROCK_KINDS,
@@ -27,10 +28,12 @@ import {
 import { Emitter } from '../events';
 import { Game, newGame, type GameState } from '../game';
 import type { GameEvents } from '../gameEvents';
+import { distance, type Vec2 } from '../math';
 import { Rng } from '../rng';
 import { snap } from '../rules/grid';
 import { newQueue } from '../rules/workQueue';
 import { levelOf, xpAfter } from '../rules/skills';
+import { CAMP } from './island';
 import { homeLayout, isleLayout, regionAt } from './layout';
 import type { Target } from './plants';
 
@@ -141,14 +144,14 @@ describe('woods', () => {
   const { trees } = homeLayout();
   const giving = (id: WoodId) => trees.filter((tree) => timberOf(tree.kind).gives === id);
 
-  it('grow in places that a player can learn, and never in the vale', () => {
+  it('grow in places that a player can learn, and plain wood around the camp', () => {
     for (const id of ['oak', 'willow', 'amberwood'] as const)
       expect(giving(id).length, id).toBeGreaterThanOrEqual(60);
-    for (const { x, z, kind } of trees)
-      if (regionAt(x, z) === 'vale') expect(timberOf(kind).gives, `${x},${z}`).toBe('wood');
-    expect(giving('oak').every(({ x, z }) => regionAt(x, z) === 'meadows')).toBe(true);
+    const away = (at: Vec2) => distance(at, CAMP);
+    for (const tree of trees)
+      if (away(tree) < PLAIN_AROUND_CAMP) expect(timberOf(tree.kind).gives).toBe('wood');
     // An oak is not far from where the game starts.
-    expect(Math.min(...giving('oak').map(({ x, z }) => Math.hypot(x, z)))).toBeLessThan(70);
+    expect(Math.min(...giving('oak').map(away))).toBeLessThan(70);
     // Most of the island is still plain wood.
     expect(giving('wood').length).toBeGreaterThan(trees.length / 2);
     expect(isleLayout('blossom').trees.some(({ kind }) => timberOf(kind).gives === 'blossom')).toBe(true);
@@ -207,8 +210,8 @@ describe('stars', () => {
   it('lie in craters in the Highlands, with starwood around them', () => {
     expect(stars).toHaveLength(CRATERS.count * CRATERS.stars);
     expect(stars.every(({ x, z }) => regionAt(x, z) === 'highlands')).toBe(true);
-    // They came last before the island grew. Numbers in saves stay as they are when new things come after them.
-    expect(homeLayout().rocks.slice(377 - stars.length, 377)).toEqual(stars);
+    // They come first, so their numbers in saves stay as they are when mining sites change.
+    expect(homeLayout().rocks.slice(0, stars.length)).toEqual(stars);
     const trees = homeLayout().trees.slice(2500 - CRATERS.count * CRATERS.trees, 2500);
     expect(trees.every(({ kind }) => timberOf(kind).gives === 'starwood')).toBe(true);
   });
@@ -253,10 +256,7 @@ describe('levels', () => {
       (l) => l.rocks,
     );
     const learned = (kinds: readonly string[]) =>
-      rocks.reduce(
-        (sum, r) => sum + (kinds.includes(r.kind) ? ROCKS[r.kind].xp * (r.size > 1.5 ? 4 : 1) : 0),
-        0,
-      );
+      rocks.reduce((sum, r) => sum + (kinds.includes(r.kind) ? ROCKS[r.kind].xp * r.loads : 0), 0);
     const known = ['stone', 'ore'];
     for (const next of ['tin', 'iron', 'gold', 'crystal', 'star'] as const) {
       expect(learned(known), next).toBeGreaterThan(xpFor(ROCKS[next].needs!.level));

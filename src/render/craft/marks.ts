@@ -43,26 +43,47 @@ export function campEdge() {
   return onGround(new Mesh(new RingGeometry(0.985, 1, 96), material), 1);
 }
 
-/** The ring under a target. `part` shows how much work is left. */
+/**
+ * The ring under a target. `part` shows how much work is left, and a mark around it stands for every load in a vein:
+ * `loads` of `whole` are bright.
+ */
 export function dial() {
   const material = new ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    uniforms: { color: { value: new Color(palette.ring) }, part: { value: 1 }, show: { value: 0 } },
+    uniforms: {
+      color: { value: new Color(palette.ring) },
+      rich: { value: new Color(palette.gold) },
+      edge: { value: new Color(palette.dark) },
+      part: { value: 1 },
+      show: { value: 0 },
+      loads: { value: 0 },
+      whole: { value: 0 },
+    },
     vertexShader: FLAT,
     fragmentShader: `
-      uniform vec3 color;
-      uniform float part, show;
+      uniform vec3 color, rich, edge;
+      uniform float part, show, loads, whole;
       varying vec2 vAt;
       void main() {
         float r = length(vAt), w = fwidth(r) * 1.2, a = atan(vAt.x, vAt.y) / 6.28318 + .5;
         float line = smoothstep(.84 - w, .84 + w, r) * (1. - smoothstep(1. - w, 1. + w, r));
         float inside = 1. - smoothstep(.8, .84, r);
-        gl_FragColor = vec4(color, (line * (a < part ? .95 : .28) + inside * .1) * show);
+        float ink = line * (a < part ? .95 : .28) + inside * .1;
+        float mark = 0., rim = 0., full = 0.;
+        if (whole > 1.) {
+          float n = a * whole, off = (fract(n) - .5) * 6.28318 / whole * r;
+          float d = length(vec2(off, r - 1.17));
+          mark = 1. - smoothstep(.085 - w, .085 + w, d);
+          rim = 1. - smoothstep(.12 - w, .12 + w, d);
+          full = step(floor(n) + .5, loads);
+        }
+        vec3 spot = mix(edge, rich, mark * full);
+        gl_FragColor = vec4(mix(color, spot, rim), max(ink, rim * mix(.35, .95, full)) * show);
         #include <colorspace_fragment>
       }`,
   });
-  return onGround(new Mesh(new PlaneGeometry(2.2, 2.2), material), 2);
+  return onGround(new Mesh(new PlaneGeometry(2.6, 2.6), material), 2);
 }
 
 /** The ground that a helper gathers on: a soft field with a dashed edge. */

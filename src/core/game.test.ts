@@ -583,11 +583,11 @@ describe('quests', () => {
       ];
     });
     const done = count('questDone');
-    give({ ore: 6, wood: 3 });
+    give({ ore: 15, wood: 5 });
     home.hero.place({ x: 1, z: 2.5 });
     run(0.5);
-    for (let i = 0; i < 3; i++) home.works.add('ore');
-    run(30);
+    for (let i = 0; i < 5; i++) home.works.add('ore');
+    run(45);
     expect(done).toMatchObject([{ pinned: false, quest: { id: 'smelt' } }]);
     expect(game.player.stock.gems).toBe(3);
     expect(game.player.quests.pinned).toBe('meet');
@@ -750,22 +750,22 @@ describe('stations', () => {
   it('feeds the furnace, finishes with gems, and forges', () => {
     const { home, game, give, run } = start((s) => {
       withTools(s);
-      Object.assign(s.player.stock, { hasChest: true, gems: 5 });
+      Object.assign(s.player.stock, { hasChest: true, gems: 9 });
       s.home.pieces = [
         { id: 'furnace', ...snap('thing', 1, 1, 0), furnace: { queue: [], left: 0, out: [] } },
         { id: 'anvil', ...snap('thing', -3, 1, 0) },
       ];
     });
-    give({ ore: 6, wood: 3 });
+    give({ ore: 15, wood: 5 });
     home.hero.place({ x: 1, z: 2.5 });
     run(3);
     // Nothing goes in by itself.
-    expect(game.player.stock.count('ore')).toBe(6);
-    for (let i = 0; i < 3; i++) home.works.add('ore');
-    expect(home.works.rushPrice).toBe(3);
+    expect(game.player.stock.count('ore')).toBe(15);
+    for (let i = 0; i < 5; i++) home.works.add('ore');
+    expect(home.works.rushPrice).toBe(4);
     home.works.rush();
-    expect(game.player.stock.count('bar')).toBe(3);
-    expect(game.player.stock.gems).toBe(2);
+    expect(game.player.stock.count('bar')).toBe(5);
+    expect(game.player.stock.gems).toBe(5);
 
     home.hero.place({ x: -3, z: 2.6 });
     run(0.5);

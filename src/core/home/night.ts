@@ -200,6 +200,7 @@ export class Night {
     player.reach('sleep');
     const tide = home.highTide();
     const ore = home.repairs.morningOre();
+    home.restoreVeins();
     const star = home.starFalls();
     const day = energy.nights + 1;
     const surprise = home.surprises.dawn();

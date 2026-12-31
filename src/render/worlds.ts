@@ -32,6 +32,7 @@ import { NewsView } from './home/newsView';
 import { OverviewView } from './home/overviewView';
 import { PiecesView } from './home/piecesView';
 import { PlantsView } from './home/plantsView';
+import { SitesView } from './home/sitesView';
 import { RiverView } from './home/riverView';
 import { SceneryView } from './home/sceneryView';
 import { meadow } from './home/meadow';
@@ -90,6 +91,7 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
         new FiresView(stage),
         new RiverView(stage, HOME_ISLAND, HOME_RIVER),
         new PlantsView(stage),
+        new SitesView(stage),
         new SceneryView(stage),
         new SeaView(stage),
         ground,

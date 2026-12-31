@@ -284,6 +284,53 @@ function drawPlants(ctx: CanvasRenderingContext2D, home: HomeSim, bold: number, 
   }
   dots(chart.treeShade, saplings, 0, 0, 0.9);
   dots(chart.sapling, saplings, 0, 0, 0.6);
+  if (view.half < SITES_TO)
+    for (const { x, z, kind } of home.plants.sites.filter(shows)) cut(ctx, x, z, 3.5, chart.rocks[kind]);
+}
+/** On a map of more paces than this from its middle, mining sites would cover everything else. */
+const SITES_TO = 200;
+/** A cut stone in the color of what a site gives, with a bright side. */
+function cut(ctx: CanvasRenderingContext2D, x: number, z: number, size: number, color: string): void {
+  ctx.save();
+  ctx.translate(x, z);
+  ctx.rotate(-TURN);
+  const shape = (points: readonly (readonly [number, number])[]) => {
+    ctx.beginPath();
+    for (const [u, v] of points) ctx.lineTo(u * size, v * size);
+    ctx.closePath();
+  };
+  shape([
+    [-0.55, -0.6],
+    [0.55, -0.6],
+    [1, -0.05],
+    [0, 0.95],
+    [-1, -0.05],
+  ]);
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  shape([
+    [-0.55, -0.6],
+    [0.55, -0.6],
+    [0.3, -0.05],
+    [-1, -0.05],
+  ]);
+  ctx.fillStyle = 'rgb(255 255 255 / 0.4)';
+  ctx.fill();
+  ctx.restore();
+  shape([
+    [-0.55, -0.6],
+    [0.55, -0.6],
+    [1, -0.05],
+    [0, 0.95],
+    [-1, -0.05],
+  ]);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = size * 0.28;
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+  ctx.restore();
 }
 
 /** What color trees have, and their shade. */

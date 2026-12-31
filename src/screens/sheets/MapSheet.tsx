@@ -293,11 +293,13 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
       <p className="note map__note">
         {treasure
           ? 'The red cross marks a buried treasure. Go there and dig.'
-          : found.length < LANDMARK_IDS.length
-            ? `${found.length} of ${LANDMARK_IDS.length} landmarks found. The map grows as you explore.`
-            : repairs.done < LANDMARK_IDS.length
-              ? `${repairs.done} of ${LANDMARK_IDS.length} landmarks repaired. A hammer marks a ruin.`
-              : 'You brought every landmark back to life.'}
+          : look.isCloser
+            ? 'A cut stone shows where to mine, in the color of what you find there.'
+            : found.length < LANDMARK_IDS.length
+              ? `${found.length} of ${LANDMARK_IDS.length} landmarks found. The map grows as you explore.`
+              : repairs.done < LANDMARK_IDS.length
+                ? `${repairs.done} of ${LANDMARK_IDS.length} landmarks repaired. A hammer marks a ruin.`
+                : 'You brought every landmark back to life.'}
       </p>
       <h3 className="rest__title">What landmarks give you</h3>
       <ul className="gifts">

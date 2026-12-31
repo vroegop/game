@@ -1,6 +1,5 @@
 import { CylinderGeometry, Group } from 'three';
 import { bake, build } from '../engine/geometry';
-import { tint, type Models } from '../engine/models';
 import { palette } from '../palette';
 import { block, faceted } from './block';
 
@@ -62,26 +61,24 @@ export const star = (): Group =>
       ),
     ),
   );
-/** A star that lies in the burnt rock that it hit, with rays to all sides. */
-export function starRock(models: Models): Group {
-  const body = tint(models.make('rockRound', 0.95), palette.starRockTint);
-  body.position.y = 0.45;
-  const rays: Shard[] = [[0, 0, 0.12, 0, 2.2, 0.5]];
-  for (let i = 0; i < 6; i++) rays.push([0, 0, 0.75 + (i % 2) * 0.45, i * 1.05, 1.9 - (i % 2) * 0.25, 0.32]);
-  return new Group().add(body, shards(rays, palette.star, palette.starTip));
+/** A star that hit the ground, with rays to all sides. The first ones break last. */
+export function starRays(n: number): Group {
+  const rays: Shard[] = [[0, 0, 0.12, 0, 1.75, 0.4]];
+  for (let i = 0; i < 6; i++) {
+    const [long, short] = [i * 1.05, i % 2];
+    rays.push([0, 0, 0.75 + short * 0.45, long, 1.5 - short * 0.2, 0.26]);
+  }
+  return shards(rays.slice(0, n), palette.star, palette.starTip);
 }
-
-/** A rock that crystals broke open, the tallest in the middle. */
-export function crystalRock(models: Models): Group {
-  const body = tint(models.make('rockRound', 0.72), palette.crystalRockTint);
-  body.position.y = 0.4;
-  const grown = shards([
-    [0, 0, 0.06, 0, 2.7, 0.42],
-    [0.35, 0.2, 0.5, -0.5, 2.15, 0.33],
-    [-0.35, 0.25, 0.55, 3.6, 2, 0.31],
-    [0.05, -0.35, 0.6, 1.5, 1.85, 0.3],
-    [0.1, 0.5, 0.85, -1.4, 1.6, 0.26],
-    [-0.45, -0.2, 0.95, 2.5, 1.45, 0.24],
-  ]);
-  return new Group().add(body, grown);
+/** Crystals that broke through a rock, the tallest in the middle. */
+export function crystalShards(n: number): Group {
+  const grown: Shard[] = [
+    [0, 0, 0.06, 0, 2.15, 0.35],
+    [0.3, 0.16, 0.5, -0.5, 1.7, 0.27],
+    [-0.3, 0.2, 0.55, 3.6, 1.6, 0.26],
+    [0.04, -0.3, 0.6, 1.5, 1.5, 0.25],
+    [0.08, 0.4, 0.85, -1.4, 1.3, 0.22],
+    [-0.38, -0.16, 0.95, 2.5, 1.2, 0.2],
+  ];
+  return shards(grown.slice(0, n));
 }

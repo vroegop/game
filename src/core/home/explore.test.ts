@@ -3,7 +3,6 @@ import {
   HOME_REGIONS,
   LANDMARK_IDS,
   ROCKS,
-  VEIN,
   VILLAGE_GROUND,
   WAYSTONE,
   WAYSTONE_IDS,
@@ -41,35 +40,29 @@ describe('Homestead Isle', () => {
   it('has trees and rocks on dry land, and nothing inside a hill', () => {
     const { trees, rocks, scenery } = layout;
     const hills = scenery.flatMap(footprint);
-    for (const thing of [...trees, ...rocks]) {
+    for (const thing of [...trees.filter((tree) => !tree.cleared), ...rocks]) {
       expect(HOME_ISLAND.inland(thing.x, thing.z)).toBeGreaterThan(2);
       expect(HOME_RIVER.edge(thing.x, thing.z)).toBeGreaterThan(0);
       expect(hills.every((hill) => distance(hill, thing) > hill.r)).toBe(true);
     }
   });
 
-  it('keeps the old part as it was, because saves count its trees and rocks', () => {
+  it('keeps the old part as it was, because saves count its trees', () => {
     // A changed number here means that trees come back or disappear in the saves of players.
     const sum = (list: readonly { x: number; z: number }[]) =>
       list.reduce((all, { x, z }) => (all * 31 + Math.round(x * 100) * 7 + Math.round(z * 100)) % 1e9, 0);
-    expect([sum(layout.trees.slice(0, 1033)), sum(layout.rocks.slice(0, 168))]).toEqual([
-      84697977, -815979451,
-    ]);
-    expect([sum(layout.trees.slice(0, 2500)), sum(layout.rocks.slice(0, 377))]).toEqual([
-      768369256, -203199122,
-    ]);
+    expect(sum(layout.trees.slice(0, 1033))).toBe(84697977);
+    expect(sum(layout.trees.slice(0, 2500))).toBe(768369256);
   });
 
   it('holds enough ore for everything there is to forge, and more', () => {
     const { trees, rocks } = layout;
     const holds = (kind: keyof typeof ROCKS) =>
-      rocks
-        .filter((r) => r.kind === kind)
-        .reduce((sum, r) => sum + ROCKS[kind].yields * (r.size > 1 ? VEIN.yields : 1), 0);
+      rocks.filter((r) => r.kind === kind).reduce((sum, r) => sum + ROCKS[kind].yields * r.loads, 0);
     expect(trees.length).toBeGreaterThan(800);
-    expect(holds('ore')).toBeGreaterThan(200);
-    expect(holds('iron')).toBeGreaterThan(120);
-    expect(holds('tin')).toBeGreaterThan(60);
+    expect(holds('ore')).toBeGreaterThan(5000);
+    expect(holds('iron')).toBeGreaterThan(3000);
+    expect(holds('tin')).toBeGreaterThan(1000);
     const regions = new Set(rocks.map((r) => regionAt(r.x, r.z)));
     expect([...regions].sort()).toEqual([...HOME_REGIONS].sort());
   });

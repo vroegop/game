@@ -47,7 +47,7 @@ function start(chest: Goods, more: PieceId[] = [], change: (state: GameState) =>
 
 describe('the way to copper', () => {
   it('points at logs that were left behind, but not across the water', () => {
-    const { home, at } = start({ ore: 6 }, ['furnace']);
+    const { home, at } = start({ ore: 15 }, ['furnace']);
     const near = { x: FAR.x + 2, z: FAR.z };
     const islet = home.plants.list.find((p) => p.outer)!;
     home.lay('wood', islet);
@@ -55,39 +55,39 @@ describe('the way to copper', () => {
     home.lay('wood', near);
     expect(at(FAR)).toMatchObject({ landmark: { type: 'loose', loose: near } });
   });
-  it('goes from a furnace to three bars, and names the wood from the start', () => {
+  it('goes from a furnace to five bars, and names the wood from the start', () => {
     expect(start({}).home.guide.next().step).toEqual({ do: 'get', goods: { stone: 4 } });
     const { home, at } = start({ stone: 4 });
     expect(at(FAR)).toMatchObject({ step: { do: 'goHome' }, landmark: { type: 'camp' } });
     expect(at(home.camps.used[0]!)).toEqual({ step: { do: 'build', piece: 'furnace' }, landmark: null });
-    expect(start({}, ['furnace']).home.guide.next().step).toEqual({ do: 'get', goods: { ore: 6, wood: 3 } });
-    expect(start({ ore: 6 }, ['furnace']).home.guide.next()).toMatchObject({
-      step: { do: 'get', goods: { wood: 3 } },
+    expect(start({}, ['furnace']).home.guide.next().step).toEqual({ do: 'get', goods: { ore: 15, wood: 5 } });
+    expect(start({ ore: 15 }, ['furnace']).home.guide.next()).toMatchObject({
+      step: { do: 'get', goods: { wood: 5 } },
       landmark: { type: 'plant', plant: { type: 'tree' } },
     });
   });
 
   it('gathers for all bars first, but uses what is there beside the furnace', () => {
-    const { at, game } = start({ ore: 2, wood: 1 }, ['furnace']);
-    expect(at(FAR).step).toEqual({ do: 'get', goods: { ore: 4, wood: 2 } });
+    const { at, game } = start({ ore: 3, wood: 1 }, ['furnace']);
+    expect(at(FAR).step).toEqual({ do: 'get', goods: { ore: 12, wood: 4 } });
     expect(at({ x: 3, z: 3 }).step).toEqual({ do: 'bring', to: 'furnace' });
     for (let i = 0; i < 30; i++) game.step(1 / 60);
     // Its menu is open now.
     expect(game.home.guide.next().step).toEqual({ do: 'smelt', bar: 'bar' });
-    const { home, at: later } = start({ ore: 6, wood: 3 }, ['furnace']);
+    const { home, at: later } = start({ ore: 15, wood: 5 }, ['furnace']);
     expect(later(FAR)).toMatchObject({ step: { do: 'bring', to: 'furnace' }, landmark: { type: 'piece' } });
-    home.pieces.furnaces[0]!.furnace.queue.push('ore', 'ore', 'ore');
+    home.pieces.furnaces[0]!.furnace.queue.push('ore', 'ore', 'ore', 'ore', 'ore');
     expect(later(FAR).step).toEqual({ do: 'wait', at: 'furnace' });
   });
 
   it('counts the bars that are done, and goes on to the anvil', () => {
-    const { player, home } = start({ ore: 2, bar: 2 }, ['furnace'], (s) => (s.player.quests.counts.bar = 2));
+    const { player, home } = start({ ore: 3, bar: 4 }, ['furnace'], (s) => (s.player.quests.counts.bar = 4));
     expect(home.guide.next().step).toEqual({ do: 'get', goods: { wood: 1 } });
     player.quests.finish('smelt');
     expect(player.quests.pinned).toBe('forge');
     expect(player.quests.learning).toBe(true);
     expect(home.guide.next().step).toEqual({ do: 'get', goods: { stone: 4, wood: 2 } });
-    const ready = start({ bar: 3 }, ['furnace', 'anvil']);
+    const ready = start({ bar: 5 }, ['furnace', 'anvil']);
     ready.player.quests.finish('smelt');
     expect(ready.home.guide.next()).toMatchObject({
       step: { do: 'forge' },

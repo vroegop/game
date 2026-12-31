@@ -90,8 +90,23 @@ const BETTER: Partial<Record<TreeKind, WoodId>> = {
 };
 /** What comes out of a tree, and what it takes. */
 export const timberOf = (kind: TreeKind): Timber => TIMBER[BETTER[kind] ?? 'wood'];
-/** Oaks and willows stand in the meadows, and willows wherever there is water this close. `groves` says what every next grove is. */
-export const WOODS = { byWater: 9, groves: ['oak', 'willow', 'oak', null] } as const;
+/**
+ * Trees that say where you are: how close they stand to something, in paces, and how likely each kind is there. The
+ * rest are the trees of the region. The first place that fits counts. Around the camp there is plain wood only,
+ * because a new player can fell nothing else.
+ */
+export const HABITATS: Record<
+  'river' | 'lake' | 'beach' | 'hill' | 'meadow',
+  { within: number; kinds: Partial<Record<TreeKind, number>> }
+> = {
+  river: { within: 16, kinds: { willow: 0.75 } },
+  lake: { within: 26, kinds: { autumnRound: 0.45, autumnBlock: 0.25, willow: 0.1 } },
+  beach: { within: 20, kinds: { oak: 0.65 } },
+  hill: { within: 5, kinds: { cone: 0.4, pineTall: 0.35 } },
+  /** Everywhere else in the regions with round trees. */
+  meadow: { within: Infinity, kinds: { oak: 0.12 } },
+};
+export const PLAIN_AROUND_CAMP = 26;
 /** What a seed grows into on Homestead Isle. On a far island it becomes a tree of that island. */
 export const PLANTED_KINDS: readonly TreeKind[] = ['pine', 'round', 'block'];
 
@@ -112,17 +127,18 @@ const mining = (level: number, unless: 'tin' | 'iron' | 'gold' | 'crystal' | 'st
 });
 /**
  * `tier` is the pickaxe that is needed at least, and every next kind takes one blow more with that one.
+ * All of it counts for one load, of which a small rock has one and a vein `VEIN.loads`.
  * `yields` is an average, before `TOOL_YIELD`. The part behind the point is a chance of one more.
  */
 export const ROCKS: Record<'stone' | 'ore' | 'tin' | 'iron' | 'gold' | 'crystal' | 'star', RockInfo> = {
-  stone: { hits: 10, yields: 2, tier: TIER.flint, xp: 40 },
-  ore: { hits: 10, yields: 2.5, tier: TIER.flint, xp: 40 },
-  tin: { hits: 12, yields: 1.25, tier: TIER.copper, needs: mining(10, 'tin'), xp: 90 },
-  iron: { hits: 14, yields: 1.5, tier: TIER.bronze, needs: mining(20, 'iron'), xp: 170 },
-  gold: { hits: 24, yields: 2.5, tier: TIER.iron, needs: mining(30, 'gold'), xp: 300 },
-  crystal: { hits: 36, yields: 2, tier: TIER.steel, needs: mining(40, 'crystal'), xp: 800 },
+  stone: { hits: 10, yields: 2, tier: TIER.flint, xp: 20 },
+  ore: { hits: 10, yields: 2.5, tier: TIER.flint, xp: 25 },
+  tin: { hits: 12, yields: 1.25, tier: TIER.copper, needs: mining(10, 'tin'), xp: 50 },
+  iron: { hits: 14, yields: 1.5, tier: TIER.bronze, needs: mining(20, 'iron'), xp: 95 },
+  gold: { hits: 24, yields: 2.5, tier: TIER.iron, needs: mining(30, 'gold'), xp: 165 },
+  crystal: { hits: 36, yields: 2, tier: TIER.steel, needs: mining(40, 'crystal'), xp: 440 },
   /** Mining opens them before anyone can melt them, because the metal of level 50 has no ore of its own. */
-  star: { hits: 80, yields: 2, tier: TIER.embersteel, needs: mining(50, 'star'), xp: 2200 },
+  star: { hits: 80, yields: 2, tier: TIER.embersteel, needs: mining(50, 'star'), xp: 1200 },
 };
 export type RockKind = keyof typeof ROCKS;
 export const ROCK_KINDS = Object.keys(ROCKS) as RockKind[];
@@ -131,8 +147,73 @@ export const ROCK_KINDS = Object.keys(ROCKS) as RockKind[];
  * into a crater that is not full.
  */
 export const CRATERS = { count: 6, stars: 3, trees: 6, room: 5.5 };
-/** A vein is a large rock that takes three times the work and gives four times as much. */
-export const VEIN = { hits: 3, yields: 4, size: 1.65 };
+/**
+ * A vein is a large rock that can be mined many times. Every load takes the work and gives the goods of one small
+ * rock. It gets smaller with each, and what is left of an empty one gets a load back in every night.
+ */
+export const VEIN = { loads: 10, size: [1.2, 1.65], restores: 1 } as const;
+/** Where veins stand together. All distances are in paces. */
+export const SITE = {
+  /** Veins around the one in the middle of a dig, and how far from it. */
+  around: [3, 4],
+  apart: [3.6, 4.4],
+  /** Veins at the foot of a hill. */
+  atHill: [3, 5],
+  /** With fewer it is no site. */
+  least: 3,
+  /** Small rocks along the edge, and their size. */
+  loose: [2, 3],
+  small: [0.6, 0.8],
+  /** Part of the hills with ore that miners dug into. */
+  adits: 0.6,
+  /** What they left beside a lamp, and how much room it takes. */
+  props: [1, 2],
+  propSize: { adit: 0, gravel: 0, lamp: 0.3, barrow: 0.85, keg: 0.5, heap: 0.75 },
+  /** Small stones at the foot of a hill without a site. */
+  atBareHill: [1, 3],
+  /** Between two veins, in sizes of them. */
+  gap: 1.15,
+  /** Open ground that a dig needs, and how many trees may go for it. */
+  room: 6,
+  fells: 12,
+  /** One look for open ground in every square of this many paces. */
+  look: 7,
+  /** From this far on, two sites of a kind do not matter to each other. */
+  spread: 160,
+} as const;
+/** What miners left at a site. An `adit` is a way into a hill. */
+export const PROP_IDS = ['adit', 'barrow', 'keg', 'heap', 'lamp', 'gravel'] as const;
+export type PropId = (typeof PROP_IDS)[number];
+/** What a region holds: paces between two sites, and shares of each kind. */
+export interface SitePlan {
+  apart: number;
+  holds: Partial<Record<RockKind, number>>;
+}
+/** The first things to mine, close to the camp. */
+export const FIRST_SITES = {
+  ore: [
+    [-11.8, -5.4],
+    [-9.2, -9],
+    [-15, -2.4],
+    [-13.6, -9.6],
+  ],
+  tin: [
+    [-3.4, -19.4],
+    [0.4, -21.8],
+    [-7.2, -21.2],
+    [3.8, -18.4],
+  ],
+  /** Small stones that break at once. */
+  loose: [
+    [-7.4, -4.6],
+    [-9.8, -1.4],
+    [-4.4, -8.4],
+    [12, 4],
+    [-2.6, -9.4],
+  ],
+  /** Paces from the camp to the first quarry. */
+  quarry: [14, 27],
+} as const;
 
 /** A standing tree drops a seed on the ground now and then, so a felled forest can always come back. */
 export const SEED_FALL = { every: 30, most: 4, reach: 30 };

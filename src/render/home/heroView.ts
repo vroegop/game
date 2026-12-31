@@ -56,11 +56,13 @@ export class HeroView implements View {
       const { x, z } = this.figure.object.position;
       this.stage.dust({ x, y: 0.1, z }, 1, 0.15);
     }
-    const { show, part } = this.ring.material.uniforms;
+    const { show, part, loads, whole } = this.ring.material.uniforms;
     const target = home.builder.active || !home.playing ? null : home.target;
     if (target) {
       this.ring.position.set(target.x, 0.05, target.z);
       this.ring.scale.setScalar(target.r + 0.42);
+      loads!.value = target.type === 'rock' ? target.loads : 0;
+      whole!.value = target.type === 'rock' ? target.whole : 0;
       part!.value += (target.hits / hitsNeeded(target) - part!.value) * smooth(14);
     }
     show!.value += ((target ? 1 : 0) - show!.value) * smooth(14);
