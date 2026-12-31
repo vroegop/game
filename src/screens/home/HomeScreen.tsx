@@ -119,7 +119,7 @@ function HelmCoach() {
   const { shown, leaving } = useLinger(waiting ? true : null, 400);
   if (!shown) return null;
   return (
-    <div className={`coach coach--helm ${leaving ? 'leaving' : ''}`}>
+    <div className={`coach coach--sea ${leaving ? 'leaving' : ''}`}>
       <p>Up for sail, sideways to steer</p>
     </div>
   );
@@ -128,10 +128,11 @@ function HelmCoach() {
 /** Explains the ring until the first fish. */
 function FishingCoach() {
   const waiting = useLive(({ home, player }) => home.fishing.phase === 'ring' && !player.quests.did('fish'));
+  const atSea = useLive(({ home }) => home.boat.aboard);
   const { shown, leaving } = useLinger(waiting ? true : null, 400);
   if (!shown) return null;
   return (
-    <div className={`coach ${leaving ? 'leaving' : ''}`}>
+    <div className={`coach ${atSea ? 'coach--sea' : ''} ${leaving ? 'leaving' : ''}`}>
       <p>Pull when the ring is on the gold</p>
     </div>
   );

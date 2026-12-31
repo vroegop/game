@@ -326,7 +326,7 @@ img {
   transition: opacity 0.4s;
 }
 /* Above the boat, because the wheel and the map are below it. */
-.coach--helm {
+.coach--sea {
   bottom: 66%;
 }
 .coach.leaving {

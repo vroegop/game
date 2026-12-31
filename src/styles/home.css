@@ -648,6 +648,9 @@
 .home:has(.action--cast) {
   --lift: 126px;
 }
+.home:has(.bait-sign) {
+  --lift: 46px;
+}
 /* At sea, on the side where no other button is. Only its close button catches the thumb. */
 .minimap {
   position: absolute;

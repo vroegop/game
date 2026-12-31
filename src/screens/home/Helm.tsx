@@ -15,9 +15,10 @@ const SPOKES = [0, 45, 90, 135];
  */
 export function Helm() {
   const { boat } = useGame((s) => s.game.home);
-  const aboard = useLive(() => boat.aboard);
+  // With a line in the water nobody is at the helm.
+  const isSteered = useLive(({ home }) => home.boat.aboard && !home.fishing.phase);
   const sail = useLive(() => boat.sail);
-  const { shown, leaving } = useLinger(aboard ? true : null, LEAVE_MS);
+  const { shown, leaving } = useLinger(isSteered ? true : null, LEAVE_MS);
   const canvas = useRef<HTMLButtonElement>(null);
   useGameEvent('sailSet', () => motion.bump(canvas.current));
   if (!shown) return null;
