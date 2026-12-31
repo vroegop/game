@@ -150,12 +150,12 @@ export const FORGE = {
     gives: 'Works the land, with a larger watering can',
     tiers: {
       2: { cost: { bar: 4, wood: 2 }, gives: 'Works the land. A watering can comes with it' },
-      3: { cost: { bronzebar: 5, oak: 3 }, level: 12, gives: 'Two beds with every stroke' },
-      4: { cost: { ironbar: 6, willow: 3 }, level: 22, gives: 'Three beds with every stroke' },
-      5: { cost: { steelbar: 8, amberwood: 4 }, level: 32, gives: 'Four beds with every stroke' },
-      6: { cost: { froststeelbar: 8, blossom: 4 }, level: 42, gives: 'Six beds with every stroke' },
-      7: { cost: { embersteelbar: 8, frostpine: 5 }, level: 52, gives: 'Eight beds with every stroke' },
-      8: { cost: { starbar: 10, starwood: 5 }, level: 62, gives: 'Ten beds with every stroke' },
+      3: { cost: { bronzebar: 5, oak: 3 }, level: 12, gives: 'Two patches with every stroke' },
+      4: { cost: { ironbar: 6, willow: 3 }, level: 22, gives: 'Three patches with every stroke' },
+      5: { cost: { steelbar: 8, amberwood: 4 }, level: 32, gives: 'Four patches with every stroke' },
+      6: { cost: { froststeelbar: 8, blossom: 4 }, level: 42, gives: 'Six patches with every stroke' },
+      7: { cost: { embersteelbar: 8, frostpine: 5 }, level: 52, gives: 'Eight patches with every stroke' },
+      8: { cost: { starbar: 10, starwood: 5 }, level: 62, gives: 'Ten patches with every stroke' },
     },
   },
   sword: {

@@ -11,8 +11,8 @@ export function CropBook() {
     <>
       <p className="note">
         One seed grows into {HARVEST.crops} crops. Plant a crop instead, and it gives {HARVEST.seeds} seeds.
-        You can look after {beds} field beds. Water halves the time that is left, and only watered crops can
-        turn out perfect.
+        You can look after {beds} patches. Water halves the time that is left, and only watered crops can turn
+        out perfect.
       </p>
       <ul className="fish-book">
         {CROP_IDS.map((id) => (

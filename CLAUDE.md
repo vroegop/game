@@ -73,7 +73,7 @@ new things that repeat the flag that fits. An `assortment` with `farCells` shows
 - **A bait:** `BAITS` in `core/data/fishing.ts` with the good that it uses up, and fish that like it.
 - **A legend:** a fish with the rarity `legend`, a piece with `caught` in `building.ts`, and one more in the quest `legends`.
 - **A crop:** `core/data/farming.ts` with a place for its first seeds (`FIRST_WILD`) and islands where it grows wild (`WILD`), a good with the same id and one for its seeds (`SEEDS`), its worth in `surprises.ts`, a young and a ripe plant and
-  the good itself in `render/craft/farm.ts`, then the pictures. The level opens it, and the field menu shows it by itself.
+  the good itself in `render/craft/farm.ts`, with plants on the rows of `craft/field.ts`, then the pictures. The level opens it, and the field menu shows it by itself.
 - **A meal from the fields:** `core/data/food.ts`. Give it a `perk` instead of the most speed, which is for fish. Read a
   perk with `energy.perk()` where the work happens.
 - **A ship or an upgrade of it:** `BOATS` in `core/data/sailing.ts`, its look per level in `render/craft/ships.ts` with sails
@@ -306,6 +306,9 @@ overshoots a little and settles fast.
 | A menu never covers the action button                    | Randy could not cook because the wood was in the way. What the button would do shows above every menu.                                                                              |
 | Meals from the fields give a perk, not the most speed    | Fish stays the fastest food, so both skills are worth it. Food still never makes a day longer.                                                                                      |
 | Farming sets how many beds there are                     | A field that grows with the skill is something to look forward to, and it keeps the triangles within the budget.                                                                    |
+| Fields have no frame, and patches side by side are one   | Randy's wish. `craft/field.ts` makes one shape of all patches: ridges run on over a seam, and only the outside slopes into the grass. It costs half the triangles of the old beds.  |
+| A patch of field is free                                 | Without a frame there is nothing to pay for. Farming sets how many there are, and the card says how many are left.                                                                  |
+| The patch in build mode joins the field at once          | The field opens up to it (`plannedPatch`), so the player sees the new shape before placing it.                                                                                      |
 | Beds do not make a camp larger                           | Forty of them would push the border of a camp over the whole vale.                                                                                                                  |
 | Crops are part of the assortment of pieces               | They share its painted material, so a field of six crops costs no draw call.                                                                                                        |
 | Models made in code are smooth with worn edges           | Randy saw at once which flowers and mushrooms were not KayKit. Flat triangles stay only on cut stone, crystal and shingles, as KayKit does.                                         |

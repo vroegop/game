@@ -392,7 +392,7 @@ function connectHome(events: Emitter<GameEvents>): void {
     }, 170);
     const { pieces, fields } = useGame.getState().game.home;
     if (piece.id === 'field' && fields.beds.length === 1)
-      say('Your first field bed', 'Stand beside it, and you work the land by yourself', { picture: 'field' });
+      say('Your first field', 'Stand beside it, and you work the land by yourself', { picture: 'field' });
     if (piece.id === 'campfire')
       proud('campfire', 'A new camp', 'Build a house with your bed beside the fire');
     if (piece.id === 'greatfurnace') proud(piece.id, 'Twin furnace', 'Two bars melt at the same time now');

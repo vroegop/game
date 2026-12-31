@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import type {
+  GEAR_IDS} from '../data';
 import {
   FIRST_SITES,
-  GEAR_IDS,
   gearInfo,
   ISLE_IDS,
   PIECES,
@@ -166,6 +167,9 @@ describe('a vein', () => {
     const { home, run } = world;
     const rock = veinOf(world, 'stone');
     home.hero.place(home.freeSpot({ x: rock.x + rock.r + 0.8, z: rock.z }));
+    home.input.amount = 0.01;
+    run(0.05);
+    home.input.amount = 0;
     run(0.3);
     home.tapAt(rock, rock);
     run(25);

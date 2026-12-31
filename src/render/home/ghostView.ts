@@ -1,13 +1,25 @@
-import { Color, Group, type Material, type MeshLambertMaterial, type Vector2, type Vector3 } from 'three';
+import {
+  BufferGeometry,
+  Color,
+  Group,
+  type Material,
+  Mesh,
+  type MeshLambertMaterial,
+  type Vector2,
+  type Vector3,
+} from 'three';
 import { HELPER, pieceInfo, type PieceId } from '../../core/data';
 import { angleDelta } from '../../core/math';
 import { buildingGrid, disc, FOOTING_INK, FOOTING_SIZE, reachField } from '../craft/marks';
+import { patchBeside, type Patch } from '../craft/field';
 import { lookOf, pieceLook } from '../craft/pieces';
 import { frame, smooth } from '../engine/frame';
 import { build, isSolidMesh } from '../engine/geometry';
 import { copyMaterial } from '../engine/models';
+import { paint } from '../engine/paint';
 import type { Stage, View } from '../engine/stage';
 import { palette } from '../palette';
+import { plannedPatch } from './fieldsView';
 
 /** Milliseconds for the building map in one frame, so that dragging stays smooth on a slow phone. */
 const SURVEY_TIME = 2;
@@ -47,6 +59,9 @@ export class GhostView implements View {
   private readonly reach = reachField(HELPER.reach);
   private shown: PieceId | null = null;
   private fits: boolean | null = null;
+  /** The patch in hand, when that is what the player builds, and what it was joined to. */
+  private earth: Mesh | null = null;
+  private joined: string | null = null;
 
   /** What the building map was made for, and how many points still have to be looked up. */
   private surveyed = '';
@@ -73,13 +88,15 @@ export class GhostView implements View {
       return;
     }
     this.dress(builder.id, !builder.problem);
+    this.join();
     const { spot } = builder;
     const { position, rotation } = this.object;
     const k = smooth(20);
     position.x += (spot.x - position.x) * k;
     position.z += (spot.z - position.z) * k;
-    const lifted = builder.kind === 'hung' ? 0.06 : 0.14;
-    position.y += (lifted + Math.sin(frame.time * 4) * 0.05 - position.y) * k;
+    // Earth stays down, so the player sees how it joins the field.
+    const [lifted, sways] = this.earth ? [0.02, 0] : [builder.kind === 'hung' ? 0.06 : 0.14, 0.05];
+    position.y += (lifted + Math.sin(frame.time * 4) * sways - position.y) * k;
     rotation.y += angleDelta(rotation.y, (spot.turn * Math.PI) / 2) * k;
     this.at.x = position.x;
     this.at.z = position.z;
@@ -151,6 +168,21 @@ export class GhostView implements View {
     (color!.value as Color).set(bed.trees ? palette.fits : palette.blocked);
     this.reach.position.set(builder.spot.x, 0.03, builder.spot.z);
   }
+  /** A patch of earth opens up to the patches beside it. */
+  private join(): void {
+    const { earth } = this;
+    if (!earth) return;
+    const { home } = this.stage.game;
+    const { spot, moving } = home.builder;
+    const planned = plannedPatch(home);
+    const key = planned ? `${spot.key} ${moving?.key} ${home.pieces.version}` : '';
+    if (key === this.joined) return;
+    this.joined = key;
+    const alone: Patch = { x: 0, z: 0, earth: 'dry', rise: 1 };
+    const { patch, others } = planned ?? { patch: alone, others: [] };
+    earth.geometry.dispose();
+    earth.geometry = patchBeside(patch, others).translate(-patch.x, 0, -patch.z);
+  }
   private dress(id: PieceId, fits: boolean): void {
     if (id === this.shown && fits === this.fits) return;
     const { spot } = this.stage.game.home.builder;
@@ -168,6 +200,15 @@ export class GhostView implements View {
     });
     this.object.clear();
     this.object.add(model);
+    this.earth = null;
+    if (id === 'field') {
+      // A shape of its own, because the model belongs to every other field.
+      const earth = new Mesh(new BufferGeometry(), ghostly(paint, fits ? 'fits' : 'blocked'));
+      this.object.clear();
+      this.object.add(earth);
+      this.earth = earth;
+      this.joined = null;
+    }
     this.spot.scale.setScalar(id === 'house' ? 2.4 : 1);
     this.spot.material.color.set(fits ? palette.fits : palette.blocked);
   }

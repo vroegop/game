@@ -7,7 +7,7 @@ export const SKILLS = {
   smelting: { name: 'Smelting', gives: 'Melt better metals' },
   smithing: { name: 'Smithing', gives: 'Helpers work faster' },
   building: { name: 'Building', gives: 'Helpers work faster' },
-  farming: { name: 'Farming', gives: 'Work the land faster, with more beds' },
+  farming: { name: 'Farming', gives: 'Work the land faster, on more land' },
   fishing: { name: 'Fishing', gives: 'More time for a perfect pull' },
   cooking: { name: 'Cooking', gives: 'Better meals, and more a day' },
   /** What the player can carry, and which tools they can hold. */
