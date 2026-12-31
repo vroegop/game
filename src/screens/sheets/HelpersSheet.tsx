@@ -1,4 +1,8 @@
 import { useLive } from '../../app/live';
+import { useGame } from '../../app/store';
+import { siteName } from '../../core/home/crew';
+import { useClock } from '../../ui/hooks';
+import { shortTime } from '../../ui/time';
 import { DUTIES, DUTY_IDS, GOODS, type DutyId } from '../../core/data';
 import type { Helper, WhyNot } from '../../core/home/helpers';
 import { Button } from '../../ui/Button';
@@ -16,11 +20,17 @@ const IDLE: Record<WhyNot, string> = {
 /** What every helper is doing, and what they should gather first. */
 export function HelpersSheet({ leaving, onClose }: SheetProps) {
   const helpers = useLive((g) => g.home.helpers);
+  const waiting = useLive((g) => g.home.crew.list.filter(({ by }) => !by));
   return (
     <Sheet title="Helpers" leaving={leaving} onClose={onClose}>
       {helpers.map((helper) => (
         <HelperCard key={helper.id} helper={helper} />
       ))}
+      {waiting.length > 0 && (
+        <p className="note helpers__note">
+          Waits for a helper with time: {waiting.map(({ id }) => siteName(id)).join(', ')}.
+        </p>
+      )}
       <p className="note helpers__note">
         Tap what they should gather first. When there is almost enough of it, they go on with the next.
       </p>
@@ -38,6 +48,7 @@ function HelperCard({ helper }: { helper: Helper }) {
         <span>
           <b>{helper.name}</b>
           <small role="status">{textFor(helper)}</small>
+          <BuildTime helper={helper} />
         </span>
       </div>
       <div className="helper__duties">
@@ -49,12 +60,22 @@ function HelperCard({ helper }: { helper: Helper }) {
   );
 }
 
+/** How long they still build. */
+function BuildTime({ helper }: { helper: Helper }) {
+  const { crew } = useGame((s) => s.game.home);
+  useClock();
+  const build = useLive(() => crew.jobOf(helper));
+  return build && <i className="helper__time">{shortTime(crew.timeLeft(build))}</i>;
+}
+
 function textFor({ activity }: Helper): string {
   switch (activity.what) {
     case 'gather':
       return DUTIES[activity.duty].doing;
     case 'bring':
       return `Brings in ${GOODS[activity.duty].name.toLowerCase()}`;
+    case 'build':
+      return `Builds at ${siteName(activity.at)}. Then they gather again`;
     case 'sleep':
       return 'Asleep. Sleep too, and a new day starts';
     case 'idle':

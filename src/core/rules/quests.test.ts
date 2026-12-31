@@ -64,6 +64,8 @@ describe('Quests', () => {
       expect(order(id)).toBeGreaterThan(order('forge'));
       expect(order(id)).toBeLessThan(order('gate'));
     }
+    // Only a helper can rebuild something.
+    expect(order('helper')).toBeLessThan(order('mendLighthouse'));
     // The lighthouse is a goal before anyone found it.
     expect(afterFirstDay().isOpen('mendLighthouse')).toBe(true);
     expect(afterFirstDay().isOpen('mendOak')).toBe(false);
@@ -76,6 +78,15 @@ describe('Quests', () => {
     quests.finish('hoe');
     expect(quests.pinned).toBe('field');
     expect(QUEST_PATH.indexOf('soup')).toBeLessThan(QUEST_PATH.indexOf('armor'));
+  });
+
+  it('show something else while a helper works on the followed one', () => {
+    const quests = afterFirstDay();
+    quests.pin('gate');
+    quests.wait('gate');
+    expect(quests.pinned).toBe('smelt');
+    for (const id of QUEST_PATH) if (id !== 'gate' && quests.isOpen(id)) quests.finish(id);
+    expect(quests.pinned).not.toBe('gate');
   });
 
   it('open the trees with the first seed', () => {

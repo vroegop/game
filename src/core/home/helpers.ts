@@ -1,5 +1,6 @@
 import {
   DUTIES,
+  BUILDER,
   DUTY_IDS,
   HELPER,
   HELPER_IDS,
@@ -7,6 +8,7 @@ import {
   type DutyId,
   type Goods,
   type HelperId,
+  type SiteId,
 } from '../data';
 import { distance, type Vec2 } from '../math';
 import { dutiesWith, helperRate } from '../rules/helpers';
@@ -16,6 +18,7 @@ import type { HomeSim } from './home';
 import { lieDown } from './night';
 import { CAMP } from './island';
 import { landAt } from './sea';
+import { Trip } from './trip';
 import { Walker } from './walker';
 import type { LandId } from '../rules/stock';
 
@@ -37,9 +40,12 @@ export const ownerOf = (id: HelperId) => HELPER_IDS.indexOf(id) + 1;
 export type WhyNot = 'locked' | 'noChest' | 'full' | 'nowhere';
 /** What the player sees a helper do. */
 export type Activity =
-  { what: 'gather' | 'bring'; duty: DutyId } | { what: 'sleep' } | { what: 'idle'; why: WhyNot };
+  | { what: 'gather' | 'bring'; duty: DutyId }
+  | { what: 'build'; at: SiteId }
+  | { what: 'sleep' }
+  | { what: 'idle'; why: WhyNot };
 
-type Task = 'rest' | 'toPlace' | 'gather' | 'toChest' | 'asleep';
+type Task = 'rest' | 'toPlace' | 'gather' | 'toChest' | 'asleep' | 'toSite' | 'build' | 'toHome';
 
 /** Someone who lives with the player and brings in what lies around. */
 export class Helper {
@@ -59,6 +65,9 @@ export class Helper {
   private place: Vec2 | null = null;
   private seeking: DutyId | null = null;
   private readonly walker: Walker;
+  /** What they went to build. */
+  private site: SiteId | null = null;
+  private readonly trip: Trip;
   private livesAt: { bed: Vec2 | null; land: LandId } = { bed: null, land: 'home' };
 
   /** Their number among the owners of beds. */
@@ -78,6 +87,7 @@ export class Helper {
     this.ready = { wood: 0, stone: 0, ore: 0, tin: 0, iron: 0, ...from.ready };
     this.body = new Body(home.freeSpot(this.bed));
     this.walker = new Walker(home, this.body, HELPER.speed);
+    this.trip = new Trip(home, this.body, this.walker);
   }
   save(): HelperState {
     return { id: this.id, duties: [...this.duties], ready: { ...this.ready } };
@@ -120,6 +130,8 @@ export class Helper {
   }
   get activity(): Activity {
     if (this.task === 'asleep') return { what: 'sleep' };
+    const job = this.home.crew.jobOf(this);
+    if (job) return { what: 'build', at: job.id };
     if (this.carrying) return { what: 'bring', duty: this.carrying };
     const { duty } = this;
     if (duty) return { what: 'gather', duty };
@@ -127,6 +139,17 @@ export class Helper {
     const reasons = this.duties.map((d) => this.whyNot(d));
     const why = (['noChest', 'full', 'nowhere'] as const).find((reason) => reasons.includes(reason));
     return { what: 'idle', why: why ?? 'nowhere' };
+  }
+  /** Whether they stand at what they build. */
+  get isBuilding(): boolean {
+    return this.task === 'build' || (this.task === 'toSite' && this.atSite);
+  }
+  private get atSite(): boolean {
+    return !!this.site && distance(this.body.position, this.home.crew.placeOf(this.site)) < BUILDER.arrives;
+  }
+  /** For the renderer: a hammer in the hand. */
+  get hasHammer(): boolean {
+    return this.task === 'toSite' || this.task === 'build';
   }
   /** The player wants this first. They drop what they are doing, unless their hands are full. */
   putFirst(duty: DutyId): void {
@@ -153,8 +176,9 @@ export class Helper {
     return known.list;
   }
 
-  /** Time passes. This also counts while nobody sees them walk. */
+  /** Time passes. This also counts while nobody sees them walk. Whoever builds gathers nothing. */
   pass(dt: number): void {
+    if (this.home.crew.jobOf(this)) return;
     const { duty } = this;
     if (duty) this.ready[duty] += dt * this.rate(duty);
   }
@@ -216,6 +240,8 @@ export class Helper {
     if (body.lift) body.place(home.freeSpot(this.bed));
     body.lift = 0;
     body.move('idle');
+    // Whoever was building goes back there.
+    this.site = null;
     this.start('rest');
     this.wait = home.rng.range(0.5, 2.5);
   }
@@ -253,7 +279,15 @@ export class Helper {
 
   private work(dt: number): void {
     const { body } = this;
+    this.followCrew();
     switch (this.task) {
+      case 'toSite':
+        if (this.trip.go(this.goal, 0.5, dt)) this.build(BUILDER.blows);
+        return;
+      case 'toHome':
+        if (this.trip.go(this.bed, 2, dt)) this.start('rest');
+        return;
+      case 'build':
       case 'rest':
         body.move('idle');
         this.choose();
@@ -274,8 +308,43 @@ export class Helper {
     }
   }
 
+  /** Leaves everything for something to build, and goes home when it stands. */
+  private followCrew(): void {
+    const { crew } = this.home;
+    const next = crew.jobOf(this)?.id ?? null;
+    if (next === this.site) return;
+    this.site = next;
+    this.carrying = null;
+    this.told = null;
+    if (next) this.goal = crew.standAt(next);
+    this.start(next ? 'toSite' : 'toHome');
+    this.trip.begin();
+  }
+  /** Some blows with the hammer, and then on to another place around it. */
+  private build(blows: number): void {
+    const { body, site, home } = this;
+    if (!site) return;
+    this.task = 'build';
+    const at = home.crew.edgeOf(site, body.position);
+    body.look(at);
+    body.move('idle');
+    body.perform('hammer', {
+      onImpact: () => home.events.emit('helperBlow', { helper: this, site, at }),
+      onDone: () => {
+        if (home.crew.jobOf(this)?.id !== site) return;
+        if (blows > 1) return this.build(blows - 1);
+        this.goal = home.crew.standAt(site);
+        this.start('toSite');
+      },
+    });
+  }
+
   private choose(): void {
     const { home, load, duty } = this;
+    if (this.site) {
+      this.goal = home.crew.standAt(this.site);
+      return this.start('toSite');
+    }
     if (load) {
       this.carrying = load;
       return this.start('toChest');

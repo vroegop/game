@@ -11,6 +11,7 @@ import {
   type SkillId,
 } from '../../core/data';
 import type { Landmark, Step } from '../../core/home/guide';
+import { siteName } from '../../core/home/crew';
 import { Cost } from '../../ui/Cost';
 
 /** What to do next for a quest, in a few words, or null when only its hint can tell. */
@@ -59,6 +60,10 @@ function Words({ step }: { step: Step }) {
       return `Tap the ${GOODS[step.bar].name.toLowerCase()}`;
     case 'light':
       return 'Light your campfire, and then sleep';
+    case 'building':
+      return step.by ? `${step.by} builds at ${siteName(step.at)}` : 'It waits until a helper has time';
+    case 'findHelper':
+      return `It takes a helper. Find ${step.name} under the smoke`;
     case 'wait':
       return `The ${step.at} is working`;
     case 'enlarge':

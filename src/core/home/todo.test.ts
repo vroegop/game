@@ -24,13 +24,16 @@ describe('the checklist of a quest', () => {
     expect(todoOf(start(), 'mendMill')).toEqual([
       { text: 'Cut up the old sails', done: false },
       { text: 'Bring', done: false, goods: { wood: 30 } },
+      { text: 'A helper builds with it', done: false },
       { text: 'Bring', done: false, goods: { bar: 4 } },
+      { text: 'A helper builds with it', done: false },
       { text: 'Release the brake', done: false },
     ]);
     const begun = start((s) => (s.home.repairs = { mill: { step: 1, left: { wood: 12 }, blows: 0 } }));
-    expect(todoOf(begun, 'mendMill').slice(0, 3)).toEqual([
+    expect(todoOf(begun, 'mendMill').slice(0, 4)).toEqual([
       { text: 'Cut up the old sails', done: true },
       { text: 'Bring', done: false, goods: { wood: 12 } },
+      { text: 'A helper builds with it', done: false },
       { text: 'Bring', done: false, goods: { bar: 4 } },
     ]);
   });

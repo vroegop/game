@@ -21,6 +21,7 @@ import type {
   PartId,
   Rank,
   RegionId,
+  SiteId,
   RepairMove,
   SkillId,
   SurpriseId,
@@ -224,6 +225,11 @@ export interface GameEvents {
   repairBlow: { id: LandmarkId; at: Vec2; move: RepairMove };
   /** `step` steps are done now. */
   repairStep: { id: LandmarkId; step: number; of: number };
+  /** Everything is there, but nobody has time to build, or nobody lives with the player yet. */
+  buildWaits: { id: SiteId };
+  buildBegan: { id: SiteId; helper: Helper; seconds: number };
+  siteBuilt: { id: SiteId; helper: Helper };
+  helperBlow: { helper: Helper; site: SiteId; at: Vec2 };
   /** The landmark works again. `count` is how many do. */
   repaired: { id: LandmarkId; count: number };
 

@@ -43,6 +43,7 @@ import {
 } from '../core/data';
 import type { Emitter } from '../core/events';
 import type { GameEvents, HintId } from '../core/gameEvents';
+import { siteName } from '../core/home/crew';
 import type { WhyNot } from '../core/home/helpers';
 import { regionAt } from '../core/home/layout';
 import { landAt, outerAt } from '../core/home/sea';
@@ -209,6 +210,8 @@ export const workText = (faster: number, more: number) =>
     .join(', ');
 export const looseName = (what: LooseId) => (what === 'seed' ? 'Tree seed' : GOODS[what].name);
 
+/** Paces from which the hammer of a helper sounds. */
+const HEARS_HAMMER = 9;
 /** The new tool, the choice of quests and the level of the smith go first. */
 const SKILLS_AFTER_MS = 7500;
 
@@ -471,7 +474,45 @@ function connectHome(events: Emitter<GameEvents>): void {
   events.on('repairStep', ({ id, step, of }) => {
     audio.play('build');
     haptic('medium');
+    // After a helper, `siteBuilt` tells what comes next.
+    if (!('blows' in REPAIRS[id].steps[step - 1]!)) return;
     if (step < of) say(LANDMARKS[id].name, `Step ${step} of ${of} done`, { picture: landmarkPicture(id) });
+  });
+  events.on('buildBegan', ({ id, helper, seconds }) => {
+    audio.play('perfect');
+    say(
+      `${helper.name} builds`,
+      `${upperFirst(siteName(id))} takes ${duration(Math.ceil(seconds / 60) * 60)}`,
+      {
+        picture: helper.id,
+      },
+    );
+  });
+  events.on('buildWaits', ({ id }) => {
+    const { helpers, strangers } = useGame.getState().game.home;
+    const [guest] = strangers.list;
+    if (helpers.length)
+      return say('Your helpers are busy', `They build ${siteName(id)} after that`, { picture: 'hammer' });
+    proud(
+      'hammer',
+      'Everything is here',
+      guest?.promised
+        ? `Now it takes a helper. Build a home for ${guest.name} first`
+        : 'Now it takes a helper. Follow the smoke in the Whispering Pines',
+    );
+  });
+  events.on('siteBuilt', ({ id, helper }) => {
+    if (id === 'gate') return;
+    const place = siteName(id);
+    // Nobody can go there from the middle of a fight.
+    if (useGame.getState().game.trip) return note(landmarkPicture(id), `${helper.name} is done at ${place}`);
+    say(`${helper.name} is done`, `Come and see ${place}. It needs you again`, {
+      picture: landmarkPicture(id),
+    });
+  });
+  events.on('helperBlow', ({ helper }) => {
+    const { hero } = useGame.getState().game.home;
+    if (distance(hero.position, helper.body.position) < HEARS_HAMMER) audio.play('thud');
   });
   events.on('repaired', ({ id }) => {
     proud(landmarkPicture(id), REPAIRS[id].title, REPAIRS[id].gift);
@@ -711,6 +752,7 @@ const aboutGifts = (gifts: GameEvents['morning']['gifts']) =>
     })
     .join(' ');
 
+const upperFirst = (text: string) => text.replace(/^./, (c) => c.toUpperCase());
 /** To go on with inside a sentence. */
 const lowerFirst = (text: string) => text.replace(/^./, (c) => c.toLowerCase());
 
