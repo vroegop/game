@@ -22,3 +22,4 @@ export * from './surprises';
 export * from './time';
 export * from './unlocks';
 export * from './wildlands';
+export * from './works';

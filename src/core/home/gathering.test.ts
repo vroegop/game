@@ -108,7 +108,7 @@ describe('bronze', () => {
     run(2);
     expect(player.stock.count('ore')).toBe(6);
     expect(home.menu).toMatchObject({ id: 'furnace' });
-    for (let i = 0; i < 3; i++) expect(home.smelt('tin')).toBe(true);
+    for (let i = 0; i < 3; i++) expect(home.works.add('tin')).toBe(true);
     run(60, () => player.stock.count('bronzebar') === 3);
     expect(player.stock.count('bronzebar')).toBe(3);
     expect([player.stock.count('ore'), player.stock.count('tin')]).toEqual([0, 0]);
@@ -127,14 +127,14 @@ describe('bronze', () => {
     home.hero.place({ x: 1, z: 6 });
     run(0.5);
     expect(home.menu).toBeNull();
-    expect(home.smelt('ore')).toBe(false);
+    expect(home.works.add('ore')).toBe(false);
     home.hero.place({ x: 1, z: 2.8 });
     run(0.5);
     for (const ore of ['ore', 'ore', 'tin', 'tin', 'iron', 'iron'] as const)
-      expect(home.smelt(ore)).toBe(true);
-    expect(home.smelt('ore')).toBe(false);
+      expect(home.works.add(ore)).toBe(true);
+    expect(home.works.add('ore')).toBe(false);
     expect(['ore', 'tin', 'iron', 'wood'].map((g) => player.stock.count(g as 'ore'))).toEqual([0, 0, 0, 0]);
-    home.unsmelt();
+    home.works.takeBack();
     expect([player.stock.count('iron'), player.stock.count('wood')]).toEqual([2, 1]);
     const queue = ['ore', 'ore', 'tin', 'tin', 'iron'];
     expect(game.save().home.pieces[0]!.furnace).toMatchObject({ queue });

@@ -16,6 +16,7 @@ import {
   outerName,
   questInfo,
   repairInfo,
+  stationInfo,
   TIER,
   type FolkId,
   type Goods,
@@ -40,7 +41,7 @@ export interface Todo {
 
 /** Everything that belongs to a quest, with what is done already. Empty when there is only one thing to do. */
 export function todoOf(home: HomeSim, id: QuestId): Todo[] {
-  const { player, pieces, explorer, repairs, greatFire, folk, plants } = home;
+  const { player, pieces, explorer, repairs, greatFire, folk, plants, works } = home;
   const { gear, stock, quests, hunts } = player;
   const { count, of } = quests.quest(id);
   const line = (text: string, done: boolean): Todo => ({ text, done });
@@ -111,6 +112,11 @@ export function todoOf(home: HomeSim, id: QuestId): Todo[] {
       return [{ text: 'Bring', done: false, goods: leftOf(home.dock.left) }];
     case 'smelt':
       return [line('Build a furnace', pieces.has('furnace')), counted('Smelt copper bars', count, of)];
+    case 'secondfurnace':
+      return [
+        counted('Make your furnace larger', works.levels.furnace, stationInfo('furnace').upgrades.length),
+        line('Build another one beside it', false),
+      ];
     case 'forge':
       return [line('Build an anvil', pieces.has('anvil')), line('Forge something from copper', false)];
     case 'bronze':
@@ -149,7 +155,7 @@ export function todoOf(home: HomeSim, id: QuestId): Todo[] {
       return [
         line(`Reach farming level ${CROPS.wheat.level}`, home.fields.knows('wheat')),
         line('Repair the red mill', repairs.isDone('mill')),
-        line('Harvest wheat', stock.has(MILLING.takes) || ground > 0),
+        line('Harvest wheat', stock.has(MILLING.needs) || ground > 0 || works.coming('flour') > 0),
         counted('Grind flour at the mill', ground, flour!),
         line('Bake it at your fire', false),
       ];

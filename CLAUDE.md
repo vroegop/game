@@ -89,6 +89,9 @@ new things that repeat the flag that fits.
 - **A menu for something to stand at:** `QuickMenu` in `core/home/home.ts` with an offer that has `menu`, and its cards in
   `screens/home/StationMenu.tsx`. `ui/QuickMenu` has the touch rules: a tap picks, a swipe along the cards scrolls, and
   every other drag walks. Use a sheet only for what needs reading or cannot be undone.
+- **Something with a queue** (a furnace, the mill, later perhaps a kitchen or a loom): its jobs and `STATIONS` entry in
+  `core/data/works.ts`, where it stands in `Works.list`, and its `id` in `menus` in `StationMenu.tsx`. Waiting, gems, taking
+  back, upgrades, saving and time away come with it.
 - **A sheet:** `screens/sheets/SheetLayer.tsx`. The Android back button closes it without extra work.
 
 ## Art direction
@@ -196,6 +199,11 @@ overshoots a little and settles fast.
 | Furnaces and chests open a small menu, not a sheet       | Randy wants no menu in the way of walking. It opens when the hero stands still, closes with the first step, and time of day waits meanwhile.                                        |
 | Every tap on a metal is one bar in the queue             | Randy wants to mix metals in one go. Nothing goes in by itself, also with one metal, so the furnace works the same from the first bar on.                                           |
 | A tap on the queue takes the last bar back               | A wrong tap next to a moving thumb is easily made, so it costs nothing, not even for a bar that melts already.                                                                      |
+| A second furnace is late and expensive                   | Randy's rule. It halves every wait, and then gems are worth little. First every upgrade of the first, then gold and ice crystal. Two is the most.                                   |
+| A longer queue comes before a second one                 | Randy's rule. A long queue is more to come back to, and does not make waiting shorter.                                                                                              |
+| Upgrades count for every furnace                         | Nobody pays twice for the same thing, and moving or taking down a furnace loses nothing.                                                                                            |
+| Paying for a second furnace opens a place for good       | Old saves with two or more keep them, and may build them again for the first price.                                                                                                 |
+| The mill works through a queue too                       | Grinding was instant. Wheat now goes in with a tap and flour comes to the chest, with the same rules as bars.                                                                       |
 | Levels and meals speed work up by half at most           | At level 26 the hero worked twice as fast, before meals, and it looked wrong. Levels give a quarter and meals a fifth. What comes after that is more wood and ore.                  |
 | Automatic work can be switched off                       | Randy wants to stand still without hitting a tree. It is on by default. A tap or the button then works on one tree or rock, and nothing more, so the hero never starts alone.       |
 | Island materials come back in two ways                   | A seed grows into a tree of the island, and the sea leaves ore on the beach after a night there. That is a reason to live there.                                                    |

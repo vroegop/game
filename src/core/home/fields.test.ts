@@ -7,9 +7,11 @@ import {
   CROPS,
   FIELD,
   MEALS,
+  MILLING,
   QUEST_IDS,
   questInfo,
   SKILLS,
+  STATIONS,
   WORTH,
   PIECES,
   type CropId,
@@ -293,22 +295,42 @@ describe('the mill', () => {
     all.home.hero.place(all.home.freeSpot(at));
     return all;
   };
-  it('grinds a backpack full of wheat', () => {
-    const { home, player, run } = beside();
-    player.stock.pack.wheat = player.stock.carry;
-    run(0.1);
-    expect(home.offer).toMatchObject({ id: 'grind' });
-    home.accept();
-    run(4);
-    expect(player.stock.count('flour')).toBeGreaterThan(0);
-  });
-  it('grinds wheat until it is gone', () => {
+  it('grinds what waits in line while the player is away, and brings the flour to the chest', () => {
     const { home, run, player } = beside();
-    run(0.2);
-    expect(home.offer).toMatchObject({ id: 'grind' });
-    home.accept();
-    run(12);
-    expect([player.stock.count('wheat'), player.stock.count('flour')]).toEqual([1, 2]);
+    run(0.5);
+    expect(home.menu).toMatchObject({ id: 'mill' });
+    expect([home.works.add('flour'), home.works.add('flour'), home.works.add('flour')]).toEqual([
+      true,
+      true,
+      false,
+    ]);
+    expect(home.works.add('ore')).toBe(false);
+    expect([player.stock.count('wheat'), player.stock.count('flour')]).toEqual([1, 0]);
+    home.hero.place(home.freeSpot({ x: 0, z: 4 }));
+    run(MILLING.time + 1);
+    expect(player.stock.count('flour')).toBe(1);
+    expect(home.away(3600).flour).toBe(1);
+    expect(player.stock.count('flour')).toBe(2);
+  });
+  it('finishes for gems, gives wheat back, and gets a longer queue', () => {
+    const { home, run, player, game } = beside((s) => {
+      Object.assign(s.player.stock.chest, STATIONS.mill.upgrades[0].cost);
+      s.player.stock.gems = 5;
+    });
+    run(0.5);
+    home.works.add('flour');
+    home.works.add('flour');
+    home.works.takeBack();
+    expect(player.stock.count('wheat')).toBe(3);
+    home.works.rush();
+    expect([player.stock.count('flour'), player.stock.gems]).toEqual([1, 3]);
+    expect(home.works.enlarge()).toBe(true);
+    expect(game.save().home.works.levels).toEqual({ furnace: 0, mill: 1 });
+  });
+  it('leaves people without wheat alone', () => {
+    const { home, run } = beside((s) => (s.player.stock.chest = {}));
+    run(0.5);
+    expect(home.menu).toBeNull();
   });
 });
 

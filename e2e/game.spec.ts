@@ -816,8 +816,10 @@ test.describe('in the browser of a phone with a narrow page', () => {
           const dy = at.y + at.height / 2 - (bag.y + bag.height / 2);
           done({ off: Math.hypot(dx, dy) });
         }).observe(document.querySelector('.pops')!, { childList: true });
-        const furnace = { ...game.home.hero.position } as never;
-        game.events.emit('barStored', { furnace, bar: 'bar' });
+        const { x, z } = game.home.hero.position;
+        const work = { queue: [], left: 0, out: [] };
+        const station = { id: 'furnace', key: '', x, z, work, piece: null } as const;
+        game.events.emit('jobStored', { station: { ...station, work }, good: 'bar' });
       });
     });
     expect(flight.off).toBeLessThan(3);
@@ -880,6 +882,10 @@ test('fills the furnace with taps, scrolls the metals, and walks on with a drag 
   expect(await queue()).toBe('ore ore tin tin iron iron');
   await menu.getByRole('button', { name: /^6 of 6 in the furnace/ }).tap();
   expect(await queue()).toBe('ore ore tin tin iron');
+  // More bars fit in after an upgrade, which has a card of its own.
+  await ask(page, (g) => g.player.stock.refund({ stone: 15, bar: 5 }));
+  await menu.getByRole('button', { name: 'Larger furnace: room for 9 instead of 6' }).tap();
+  await expect(menu.getByRole('button', { name: /^5 of 9 in the furnace/ })).toBeVisible();
 
   const row = menu.locator('.quick__row');
   const box = (await row.boundingBox())!;

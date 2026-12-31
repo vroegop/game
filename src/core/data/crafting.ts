@@ -32,10 +32,6 @@ export type BarId = (typeof SMELT)[OreId]['gives'];
 export const BAR_IDS = ORE_IDS.map((ore) => SMELT[ore].gives);
 /** Best metal first. */
 export const SMELT_ORDER: readonly OreId[] = ['gold', 'iron', 'tin', 'ore'];
-/** Bars that wait in a furnace. A twin furnace melts two at a time, and holds twice as many. */
-export const FURNACE_QUEUE = 6;
-/** One gem takes this off anything that takes time. */
-export const GEM_SECONDS = 10;
 
 interface Forging {
   cost: Goods;

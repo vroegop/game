@@ -1,14 +1,11 @@
 import type { Mesh, MeshLambertMaterial } from 'three';
-import { PIECE_IDS, pieceInfo, SMELT, TROPHIES, type PieceId, type StyleId } from '../../core/data';
+import { PIECE_IDS, pieceInfo, STATIONS, TROPHIES, type PieceId, type StyleId } from '../../core/data';
 import type { Piece } from '../../core/home/pieces';
 import { clamp, distance, type Vec2 } from '../../core/math';
-import type { Furnace } from '../../core/rules/furnace';
 import { inRoom, type Room } from '../../core/rules/grid';
 import { styleOf } from '../../core/rules/houses';
-import { overlay } from '../../app/overlay';
-import { pops } from '../../app/pops';
 import { farmLooks, type FarmLook } from '../craft/farm';
-import { lookOf, pieceLook, type LookId } from '../craft/pieces';
+import { furnaceLook, lookOf, pieceLook, type LookId } from '../craft/pieces';
 import { SPIRIT_LIGHT } from '../craft/rare';
 import { roof } from '../craft/roof';
 import { frame, now, random, smooth } from '../engine/frame';
@@ -50,6 +47,8 @@ const LIGHTS: Partial<Record<PieceId, { y: number; side: number; size: number; c
 const LAMP_REACH = 9;
 const SPIRIT_REACH = 15;
 const RANKS = [1, 2, 3] as const;
+/** As it is built, and after every upgrade. */
+const FURNACES = [0, ...STATIONS.furnace.upgrades.map((_, i) => i + 1)].map(furnaceLook);
 const LOW_WALL = 0.28;
 export const FLOOR_THICKNESS = 0.13;
 
@@ -69,7 +68,7 @@ export class PiecesView implements View {
     this.things = stage.assortment(
       new Map<LookId | FarmLook, readonly Part[]>([
         ...PIECE_IDS.flatMap((id) =>
-          TROPHIES.includes(id) ? RANKS.map((rank) => lookOf(id, rank)) : [id],
+          TROPHIES.includes(id) ? RANKS.map((rank) => lookOf(id, rank)) : id === 'furnace' ? FURNACES : [id],
         ).map((look) => [look, pieceLook(stage.models, look).parts] as const),
         // What grows in the fields costs no draw call this way.
         ...farmLooks(),
@@ -90,12 +89,10 @@ export class PiecesView implements View {
       const [x, z] = room.squares[0]!;
       stage.sparks.burst({ x, y: 3, z }, [palette.gold, palette.goldLight], 26, { speed: 6, up: 5 });
     });
-    stage.on('barsDone', ({ furnace: { x, z } }) =>
-      stage.sparks.burst({ x, y: 1.2, z }, palette.furnaceSparks, 14, { speed: 3, up: 5 }),
-    );
-    stage.on('barStored', ({ furnace: { x, z }, bar }) => {
-      const at = stage.toScreen(x, 1.4, z);
-      if (at) pops.emit('fly', { ...at, picture: bar });
+    stage.on('stationGrown', ({ station: { piece } }) => {
+      // Every furnace grows with it.
+      this.sync();
+      if (piece) this.wobble(piece, 0.5, (k) => 1 + 0.22 * Math.sin(k * Math.PI));
     });
     stage.on('gemsSpent', ({ at }) =>
       stage.sparks.burst({ x: at.x, y: 1.4, z: at.z }, [palette.gem, palette.gemLight], 20),
@@ -150,6 +147,7 @@ export class PiecesView implements View {
 
   /** How a piece looks now. */
   private lookOf({ id }: Piece): LookId {
+    if (id === 'furnace') return furnaceLook(this.stage.game.home.works.levels.furnace);
     const { wonFrom } = pieceInfo(id);
     return lookOf(id, wonFrom ? this.stage.game.player.hunts.rankOf(wonFrom) : 0);
   }
@@ -258,30 +256,16 @@ export class PiecesView implements View {
       },
     );
   }
-  /** How far the bars are, in the menu of the furnace. */
-  private showMelting({ queue, left, twin }: Furnace): void {
-    [left, twin?.left ?? 0].forEach((seconds, i) => {
-      const ore = queue[i];
-      if (!ore) return;
-      overlay.get(`melting-${i}`)?.style.setProperty('--part', (1 - seconds / SMELT[ore].time).toFixed(3));
-    });
-  }
   private runFurnace(piece: Piece, copy: Copy): void {
     const { stage } = this;
-    const { queue, left } = piece.furnace!;
+    const { queue } = piece.furnace!;
     const { x, z } = piece;
     const burning = queue.length > 0;
     if (burning !== (copy.dark !== null)) {
       copy.dark?.();
       copy.dark = burning ? stage.halo({ x: x + 0.3, y: 0.8, z: z + 0.3 }, palette.furnace, 4, true) : null;
     }
-    const sign = `furnace-${piece.key}`;
-    overlay.place(sign, stage.toScreen(x, 3.3, z));
-    const first = queue[0];
-    if (!first) return;
-    const part = 1 - left / SMELT[first].time;
-    overlay.get(sign)?.style.setProperty('--part', part.toFixed(3));
-    if (stage.game.home.openFurnace === piece) this.showMelting(piece.furnace!);
+    if (!burning) return;
     copy.squash = 1 + Math.sin(frame.time * 11) * 0.012;
     this.place(piece, copy);
     if (now(9))

@@ -12,17 +12,18 @@ import {
   isLight,
   isMeal,
   pieceInfo,
+  JOBS,
+  stationInfo,
   seedOf,
-  SMELT,
   type CropId,
   type GoodId,
-  type OreId,
+  type JobId,
 } from '../../core/data';
 import type { HearthState } from '../../core/home/hearths';
 import type { QuickMenu as Menu } from '../../core/home/home';
-import type { Piece } from '../../core/home/pieces';
+import type { Station } from '../../core/home/works';
 import type { Vec2 } from '../../core/math';
-import { isFilled, lanesOf, queueOf } from '../../core/rules/furnace';
+import { lanesOf, queueTime, runsOf } from '../../core/rules/workQueue';
 import type { Stock } from '../../core/rules/stock';
 import { isRipe, sownFor } from '../../core/rules/fields';
 import { audio } from '../../platform/audio';
@@ -41,10 +42,10 @@ import { Ring } from '../../ui/Ring';
 const LEAVE_MS = 160;
 
 interface Props {
-  piece: Piece;
+  menu: Menu;
   leaving: boolean;
 }
-const menus = { furnace: FurnaceMenu, chest: ChestMenu, field: FieldMenu } satisfies Record<
+const menus = { furnace: QueueMenu, mill: QueueMenu, chest: ChestMenu, field: FieldMenu } satisfies Record<
   Exclude<Menu['id'], 'campfire'>,
   unknown
 >;
@@ -58,7 +59,11 @@ export function StationMenu() {
   const Content = menus[shown.id];
   // The hero goes from bed to bed, and the menu stays.
   return (
-    <Content key={shown.id === 'field' ? shown.id : shown.piece.key} piece={shown.piece} leaving={leaving} />
+    <Content
+      key={shown.id === 'field' ? shown.id : (shown.piece?.key ?? shown.id)}
+      menu={shown}
+      leaving={leaving}
+    />
   );
 }
 
@@ -69,55 +74,56 @@ function refuse(element?: Element | null): void {
   haptic('medium');
 }
 
-// ---------- The furnace ----------
+// ---------- The furnace and the mill ----------
 
-/** Every tap on a metal puts one more bar in the queue. */
-function FurnaceMenu({ piece, leaving }: Props) {
-  const { home } = useGame((s) => s.game);
-  const ores = useLive(() => home.knownOres);
-  const isFull = useLive(() => isFilled(piece.furnace!));
-  const wanted = useLive(() => {
-    const { step } = home.guide.next();
-    return step?.do === 'smelt' ? step.bar : null;
-  });
+/** Every tap on a card puts one more in the queue. The last card makes the queue longer. */
+function QueueMenu({ menu, leaving }: Props) {
+  const { works, guide } = useGame((s) => s.game.home);
+  const station = menu.station!;
+  const jobs = useLive(() => works.jobsAt(station.id));
+  const isFull = useLive(() => station.work.queue.length >= works.places(station));
+  const step = useLive(() => guide.next().step);
   const queue = useRef<HTMLButtonElement>(null);
+  const isWanted = (job: JobId) =>
+    step?.do === 'smelt' ? JOBS[job].gives === step.bar : step?.do === 'grind' && job === 'flour';
   const top = (
     <>
-      <Queue piece={piece} ref={queue} />
+      <Queue station={station} ref={queue} />
       <Rush />
     </>
   );
   return (
-    <QuickMenu label={pieceInfo(piece.id).name} leaving={leaving} top={top}>
-      {ores.map((ore) => (
-        <Metal
-          key={ore}
-          ore={ore}
+    <QuickMenu label={works.nameOf(station)} leaving={leaving} top={top}>
+      {jobs.map((job) => (
+        <JobCard
+          key={job}
+          job={job}
           isFull={isFull}
-          isWanted={SMELT[ore].gives === wanted}
+          isWanted={isWanted(job)}
           onFull={() => refuse(queue.current)}
         />
       ))}
+      <Enlarge station={station} isWanted={step?.do === 'enlarge'} />
     </QuickMenu>
   );
 }
 
-interface MetalProps {
-  ore: OreId;
+interface JobProps {
+  job: JobId;
   isFull: boolean;
   /** The quest asks for it. */
   isWanted: boolean;
   onFull: () => void;
 }
-function Metal({ ore, isFull, isWanted, onFull }: MetalProps) {
+function JobCard({ job, isFull, isWanted, onFull }: JobProps) {
   const { home, player } = useGame((s) => s.game);
-  const { gives, needs } = SMELT[ore];
+  const { gives, needs } = JOBS[job];
   const canPay = useLive(() => player.stock.has(needs));
   const count = useLive(() => player.stock.count(gives));
   const price = useRef<HTMLSpanElement>(null);
   const { name } = GOODS[gives];
   const add = () => {
-    if (home.smelt(ore)) return;
+    if (home.works.add(job)) return;
     if (canPay) onFull();
     else refuse(price.current);
   };
@@ -138,50 +144,106 @@ function Metal({ ore, isFull, isWanted, onFull }: MetalProps) {
   );
 }
 
-/** What melts and what waits. A tap takes the last one out again, for a tap too many. */
-function Queue({ piece, ref }: { piece: Piece; ref: Ref<HTMLButtonElement> }) {
-  const { home } = useGame((s) => s.game);
-  const furnace = piece.furnace!;
-  const { queue } = furnace;
+/** A longer queue, for good. */
+function Enlarge({ station, isWanted }: { station: Station; isWanted: boolean }) {
+  const { home, player } = useGame((s) => s.game);
+  const next = useLive(() => home.works.nextUpgrade(station));
+  const places = useLive(() => home.works.places(station));
+  const canPay = useLive(() => !!next && player.stock.has(next.cost));
+  const price = useRef<HTMLSpanElement>(null);
+  if (!next) return null;
+  const { larger } = stationInfo(station.id);
+  return (
+    <QuickCard
+      label={`${larger}: room for ${next.places} instead of ${places}`}
+      className={`quick-card--larger ${isWanted && canPay ? 'quick-card--wanted' : ''}`}
+      off={!canPay}
+      onPick={() => !home.works.enlarge() && refuse(price.current)}
+    >
+      <Picture id={station.id} />
+      <i className="quick-card__count">
+        <Icon name="up" />
+        {next.places}
+      </i>
+      <b>{larger}</b>
+      <span ref={price}>
+        <Cost goods={next.cost} />
+      </span>
+    </QuickCard>
+  );
+}
+
+/** As many groups as fit beside what is worked on. */
+const MOST_RUNS = 3;
+
+/** What is worked on, what waits, and how long it takes. A tap takes the last one out again, for a tap too many. */
+function Queue({ station, ref }: { station: Station; ref: Ref<HTMLButtonElement> }) {
+  const { works } = useGame((s) => s.game.home);
+  const { work } = station;
+  const { queue } = work;
+  useSeconds();
+  const lanes = lanesOf(work);
+  const size = works.places(station);
   const last = queue.at(-1);
-  const lanes = lanesOf(furnace);
-  const size = queueOf(furnace);
+  const runs = runsOf(queue.slice(lanes));
+  // The last one always shows, because that is what a tap takes out.
+  const shown = runs.length > MOST_RUNS ? [...runs.slice(0, MOST_RUNS - 1), runs.at(-1)!] : runs;
+  const name = works.nameOf(station).toLowerCase();
   const label = last
-    ? `${queue.length} of ${size} in the furnace. Take back the last ${GOODS[SMELT[last].gives].name.toLowerCase()}`
-    : 'The furnace is empty';
+    ? `${queue.length} of ${size} in the ${name}. Take back the last ${GOODS[JOBS[last].gives].name.toLowerCase()}`
+    : `The ${name} is empty`;
+  const undo = (
+    <i className="queue__undo">
+      <Icon name="close" />
+    </i>
+  );
   return (
     <Button
       ref={ref}
       look="plain"
       cue={null}
-      className={`queue ${lanes > 1 ? 'queue--twin' : ''}`}
+      className="queue"
       aria-label={label}
       aria-disabled={!last}
-      onClick={() => home.unsmelt()}
+      onClick={() => works.takeBack()}
     >
-      {Array.from({ length: size }, (_, i) => {
-        const ore = queue[i];
-        if (!ore) return <i key={i} className="queue__free" />;
-        return (
-          // Another metal in the same place drops in anew.
-          <span key={`${i}${ore}`} className="queue__bar">
-            {i < lanes ? (
-              <Ring ref={overlay.ref(`melting-${i}`)}>
-                <Picture id={SMELT[ore].gives} />
+      <span className="queue__row">
+        {Array.from({ length: lanes }, (_, lane) => {
+          const job = queue[lane];
+          if (!job) return <i key={lane} className="queue__free" />;
+          return (
+            // Another metal in the same place drops in anew.
+            <span key={`${lane}${job}`} className="queue__bar">
+              <Ring ref={overlay.ref(`working-${lane}`)}>
+                <Picture id={JOBS[job].gives} />
               </Ring>
-            ) : (
-              <span className="round">
-                <Picture id={SMELT[ore].gives} />
-              </span>
+              {lane === queue.length - 1 && undo}
+            </span>
+          );
+        })}
+        {shown.map(({ job, n }, i) => (
+          <span
+            key={`run${i}${job}`}
+            className={`queue__bar ${i && i === shown.length - 1 && runs.length > MOST_RUNS ? 'queue__bar--far' : ''}`}
+          >
+            <span className="round">
+              <Picture id={JOBS[job].gives} />
+            </span>
+            {n > 1 && (
+              <b key={n} className="queue__n">
+                {n}
+              </b>
             )}
-            {i === queue.length - 1 && (
-              <i className="queue__undo">
-                <Icon name="close" />
-              </i>
-            )}
+            {i === shown.length - 1 && undo}
           </span>
-        );
-      })}
+        ))}
+      </span>
+      <small>
+        <b>
+          {queue.length} of {size}
+        </b>
+        {last ? shortTime(queueTime(work)) : 'Tap to fill it'}
+      </small>
     </Button>
   );
 }
@@ -189,7 +251,7 @@ function Queue({ piece, ref }: { piece: Piece; ref: Ref<HTMLButtonElement> }) {
 /** Gems finish everything at once. */
 function Rush() {
   const { home, player } = useGame((s) => s.game);
-  const gems = useLive(() => home.rushPrice);
+  const gems = useLive(() => home.works.rushPrice);
   const canPay = useLive(() => player.stock.gems >= gems);
   const button = useRef<HTMLButtonElement>(null);
   if (!gems) return null;
@@ -201,7 +263,7 @@ function Rush() {
       className="quick__rush"
       aria-label={`Finish everything now for ${gems} gems`}
       aria-disabled={!canPay}
-      onClick={() => (canPay ? home.rushFurnace() : refuse(button.current))}
+      onClick={() => (canPay ? home.works.rush() : refuse(button.current))}
     >
       Finish
       <span>
@@ -322,14 +384,14 @@ const firstLook = (stock: Stock, has: readonly GoodId[]): GoodId | null =>
   null;
 
 /** A quick look at what is there, with the button for more room. The backpack has the rest. */
-function ChestMenu({ piece, leaving }: Props) {
+function ChestMenu({ menu, leaving }: Props) {
   const stock = useLive((g) => g.player.stock);
   const has = GOOD_IDS.filter((good) => stock.stored(good) > 0 || stock.upgrades[good]);
   const [picked, setPicked] = useState(() => firstLook(stock, has));
   const good = picked && has.includes(picked) ? picked : (has[0] ?? null);
   const top = good ? <About good={good} stock={stock} /> : <p>What you gather is kept here</p>;
   return (
-    <QuickMenu label={pieceInfo(piece.id).name} leaving={leaving} top={top}>
+    <QuickMenu label={pieceInfo(menu.piece!.id).name} leaving={leaving} top={top}>
       {has.map((id) => (
         <QuickCard
           key={id}

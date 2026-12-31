@@ -106,7 +106,8 @@ export class SceneryView implements View {
     const { position } = stage.game.home.hero;
     for (const copy of this.copies) this.uncover(copy, position);
     if (sails) {
-      sails.speed += (SAIL_SPEED - sails.speed) * smooth(0.5);
+      const isGrinding = stage.game.home.works.coming('flour') > 0;
+      sails.speed += (SAIL_SPEED * (isGrinding ? 2 : 1) - sails.speed) * smooth(0.5);
       sails.turned += sails.speed * frame.delta;
       const hidden = this.landmarks.get('mill')!.glassSlot !== null;
       sails.solid.visible = !hidden;

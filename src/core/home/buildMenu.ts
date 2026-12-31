@@ -135,7 +135,7 @@ export class BuildMenu {
   enoughFor(id: PieceId): number {
     const { stock } = this.home.player;
     if (id === 'seed') return stock.seeds;
-    const cost = entries(pieceInfo(id).cost);
+    const cost = entries(this.home.saleOf(id).cost);
     return Math.min(...cost.map(([good, n]) => Math.floor(stock.count(good) / n)));
   }
 

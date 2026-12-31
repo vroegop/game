@@ -41,6 +41,13 @@ describe('the checklist of a quest', () => {
       { text: '4 still to find', done: false },
     ]);
   });
+  it('counts the upgrades that a second furnace waits for', () => {
+    const home = start((s) => (s.home.works.levels.furnace = 3));
+    expect(todoOf(home, 'secondfurnace')).toEqual([
+      { text: 'Make your furnace larger', done: false, count: 3, of: 4 },
+      { text: 'Build another one beside it', done: false },
+    ]);
+  });
   it('knows what to say about every quest, also when it is far away', () => {
     const home = start();
     for (const id of QUEST_IDS) {

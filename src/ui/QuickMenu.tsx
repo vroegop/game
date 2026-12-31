@@ -35,6 +35,13 @@ export function QuickMenu({ label, leaving, top, children }: Props) {
     if (!scrolls || dy > dx) controls.walkWith?.(e.nativeEvent, down);
   };
   const end = () => (from.current = null);
+  // What the quest asks for may lie outside the row.
+  useEffect(() => {
+    const box = row.current;
+    const card = box?.querySelector<HTMLElement>('.quick-card--wanted');
+    if (box && card && card.offsetLeft + card.offsetWidth > box.clientWidth)
+      box.scrollTo({ left: card.offsetLeft - box.clientWidth + card.offsetWidth + 14, behavior: 'smooth' });
+  }, []);
   const sides = `${more.left ? 'quick__row--left' : ''} ${more.right ? 'quick__row--right' : ''}`;
   return (
     <section

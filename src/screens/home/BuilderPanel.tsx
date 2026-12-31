@@ -21,7 +21,7 @@ import { useLinger } from '../../ui/hooks';
 import { Icon } from '../../ui/Icon';
 import { Picture } from '../../ui/Picture';
 import { Catalog } from './Catalog';
-import { cardName, PiecePicture, Price } from './PieceCard';
+import { PiecePicture, Price, useCardName } from './PieceCard';
 
 /** As long as the way out of a sheet in CSS. */
 const LEAVE_MS = 260;
@@ -112,6 +112,9 @@ function InHand() {
   const { id, moving, menu } = builder;
   const styles = useLive(() => (moving ? [] : menu.stylesOf(id)));
   const note = useNote();
+  const saleName = useCardName(id);
+  // What stands there already is just a furnace.
+  const name = moving && id === 'furnace' ? pieceInfo(id).name : saleName;
   const { kind, cost } = pieceInfo(id);
   const inRows = kind === 'edge' || kind === 'floor' || id === 'field';
   const enough = inRows && !moving ? menu.enoughFor(id) : 0;
@@ -122,7 +125,7 @@ function InHand() {
       </span>
       <div className="in-hand__about">
         <p className="in-hand__name">
-          <b>{cardName(id)}</b>
+          <b>{name}</b>
           {!moving && <Price id={id} />}
           {enough > 0 && <small>Enough for {enough}</small>}
           {moving && Object.keys(cost).length > 0 && <Cost goods={cost} later />}
@@ -172,7 +175,7 @@ function useNote(): string {
       return `${name} would gather beneath ${trees} ${trees === 1 ? 'tree' : 'trees'} here`;
     }
     if (moving) return 'Drag it somewhere else, or turn it';
-    const { comfort, cost, note } = pieceInfo(id);
+    const { comfort, cost } = pieceInfo(id);
     if (comfort || TROPHIES.includes(id)) {
       const more = home.night.comfortAt(id, spot);
       if (more === 'outside') return 'Gives comfort inside your own house';
@@ -183,7 +186,7 @@ function useNote(): string {
     const part = PART_IDS.find((p) => PARTS[p].builds === id);
     if (part && player.stock.count(part) < cost[part]!)
       return `${captainName(PARTS[part].from)} drops ${PARTS[part].many}, in the Wildlands`;
-    return note;
+    return home.saleOf(id).note;
   });
 }
 
@@ -220,6 +223,7 @@ function Quick() {
 function QuickPiece({ card, chosen, wanted }: { card: PieceId; chosen: boolean; wanted: boolean }) {
   const { builder } = useLive((g) => g.home);
   const id = chosen ? builder.id : builder.menu.pieceOf(card);
+  const name = useCardName(card);
   const poor = card !== 'house' && builder.menu.enoughFor(id) < 1;
   return (
     <Button
@@ -230,7 +234,8 @@ function QuickPiece({ card, chosen, wanted }: { card: PieceId; chosen: boolean; 
       onClick={() => !chosen && builder.pick(card)}
     >
       <PiecePicture id={id} />
-      <b>{roleOf(card) ? pieceInfo(card).name : cardName(card)}</b>
+      {/* There is only room for one short word. */}
+      <b>{roleOf(card) || card === 'furnace' ? pieceInfo(card).name : name}</b>
       {wanted && !chosen && <i className="dot" />}
     </Button>
   );
