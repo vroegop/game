@@ -17,18 +17,18 @@ export interface Loot {
 }
 
 /**
- * Some mornings bring a surprise. They begin after the first copper tool. The first one on a real day
- * always comes, and it is a lucky one. Whoever stays away for a week misses nothing.
+ * Some mornings bring a surprise. They begin after the first copper tool, with a storm. The first one on a
+ * real day is a lucky one, and with a dock the trader comes on that day for sure.
  */
 export const SURPRISE = {
   /** The part of the day, 0 to 1, in which the weather for the night is made up. Clouds need the evening. */
   decided: 0.36,
-  /** Seconds of play at home between two surprises, so that napping brings nothing. */
-  apart: 240,
-  /** After twice that long the next one always comes. */
+  /** Seconds of play at home before the trader may come, so that napping brings nothing. */
+  apart: 480,
+  /** After twice that long the trader always comes. */
   chance: 0.5,
-  /** After a storm the trader is this likely, and the other way around. */
-  turns: 0.75,
+  /** About one night in ten has a storm: never one of the first `calm` nights after the last, always the one after `most`. */
+  storms: { calm: 7, chance: 0.3, most: 12 },
   /** A night with a storm takes this many seconds more. */
   stormNight: 4,
 };

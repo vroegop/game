@@ -7,6 +7,7 @@ import {
   PIECES,
   pieceInfo,
   QUEST_IDS,
+  SURPRISE,
   TRADER,
   WORTH,
   WRECK,
@@ -143,28 +144,47 @@ describe('mornings', () => {
     expect(JSON.stringify(home.pieces.save())).toBe(pieces);
   });
 
-  it('bring one surprise on every real day, and no more to someone who naps', () => {
+  it('bring the trader on every real day, and no more to someone who naps', () => {
     const { night, home } = start(lastWas('storm'));
     // It is still the same day, and hardly any time has passed.
     for (let i = 0; i < 4; i++) expect(night().surprise).toBeNull();
     home.surprises.today = 101;
-    expect(night().surprise?.lucky).toBe(true);
+    expect(night().surprise).toMatchObject({ id: 'trader', lucky: true });
     expect(night().surprise).toBeNull();
   });
 
+  it('have a storm about once in ten nights, never soon after the last', () => {
+    const gaps: number[] = [];
+    for (let seed = 1; seed <= 30; seed++) {
+      const { home } = start(lastWas('storm'), seed);
+      for (let nights = 1; ; nights++) {
+        home.surprises.nightFalls();
+        if (home.surprises.dawn()?.id !== 'storm') continue;
+        gaps.push(nights);
+        break;
+      }
+    }
+    const { calm, most } = SURPRISE.storms;
+    expect(Math.min(...gaps)).toBeGreaterThan(calm);
+    expect(Math.max(...gaps)).toBeLessThanOrEqual(most + 1);
+    const usual = gaps.reduce((sum, n) => sum + n, 0) / gaps.length;
+    expect(usual).toBeGreaterThan(9);
+    expect(usual).toBeLessThan(11);
+  });
+
   it.each([1, 2, 3])(
-    'bring another surprise to someone who plays on, never twice as late (world %i)',
+    'bring the trader again to someone who plays on, never twice as late (world %i)',
     (seed) => {
       const { night, run, player } = start(lastWas('storm'), seed);
       let nights = 0;
-      for (; nights < 5; nights++) {
+      for (; nights < 8; nights++) {
         for (let t = 0; t < 4; t++) {
           player.energy.left = 200;
           run(35);
         }
         if (night().surprise) break;
       }
-      expect(nights).toBeLessThan(4);
+      expect(nights).toBeLessThan(7);
     },
   );
 
@@ -175,10 +195,8 @@ describe('mornings', () => {
   });
 
   it('only bring the trader to someone with a dock', () => {
-    for (let seed = 1; seed < 8; seed++) {
-      const { night } = start((s) => Object.assign(s.home.surprises, { last: 'storm', day: 1 }), seed);
-      expect(night().surprise?.id).toBe('storm');
-    }
+    const { night } = start((s) => Object.assign(s.home.surprises, { last: 'storm', day: 1 }));
+    expect(night().surprise).toBeNull();
   });
 });
 

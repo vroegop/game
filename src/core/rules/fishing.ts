@@ -77,7 +77,7 @@ export function chancesOf(waters: Waters): FishChance[] {
       // Kinds that are always there share the chance of their rarity.
       const usual = here.filter((o) => fishInfo(o).rarity === rarity && !fishInfo(o).when).length;
       let weight = mix(RARITIES[rarity].share, waters.rich) / Math.max(1, usual);
-      if (when) weight *= HOUR_PULL;
+      if (when) weight *= HOUR_PULL[when];
       if (isMore(bait, waters.bait)) weight *= BAIT_PULL;
       return { id, weight };
     });

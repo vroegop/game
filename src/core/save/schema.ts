@@ -46,7 +46,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 31;
+export const SAVE_VERSION = 32;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -139,6 +139,7 @@ const home = z.object({
     last: z.nullable(z.enum(['storm', 'trader'])),
     since: amount,
     day: count,
+    calm: count,
     wreck: z.nullable(
       z.object({
         x: place,
@@ -376,6 +377,11 @@ export const migrations: Migrations = {
     home.fields.forSeeds = false;
     home.wild = { plants: [], first: [] };
     for (const { soil } of home.pieces) if (soil) soil.seeds = false;
+    return save;
+  }),
+  // Until version 32 every second surprise was a storm, and nobody counted the nights in between.
+  31: forGames((save) => {
+    Object.assign((save as { home: { surprises: object } }).home.surprises, { calm: 0 });
     return save;
   }),
 };
