@@ -180,6 +180,8 @@ export class HomeCamera implements View, GroundPointer {
     for (const key of ['x', 'z', 'yaw', 'tilt', 'far', 'up', 'fov', 'out'] as const)
       goal[key] = lerp(shot.from[key], to[key], part);
     goal.ahead = 0;
+    // Things get their simple shapes before the picture is wide, which keeps it within the budget.
+    goal.out = lerp(shot.from.out, to.out, Math.min(1, part * 4));
     this.hour = now.hour ? lerp(...now.hour, k) : null;
     stage.overview = goal.out;
     return true;
@@ -204,9 +206,10 @@ export class HomeCamera implements View, GroundPointer {
   /** The camera glides back to the hero, and a night of the story ends in daylight. */
   private afterScene(): void {
     if (this.shot?.of.hour) this.evening = 1;
+    // From high up it comes down as fast as after a look around.
+    this.swoop = this.shot?.of.to.out ? 0 : 1.8;
     this.shot = null;
     this.hour = null;
-    this.swoop = 1.8;
     for (const out of this.lights) out();
     this.lights = [];
     this.stage.sparks.object.renderOrder = 0;
