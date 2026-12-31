@@ -74,7 +74,7 @@ export function stall(models: Models): readonly Part[] {
   put('openCrate', [1.9, 0, 0.75], 3.6, 0.35);
   // Rolls of cloth, jars and a scale on the counter.
   const [cloth, second, third] = village.laundry;
-  for (const [i, color] of [cloth!, second!, third!, trader.cloth].entries())
+  for (const [i, color] of [cloth, second, third, trader.cloth].entries())
     block(g, shapes.cylinder, {
       color,
       at: [-1.02 + (i % 3) * 0.19 + (i > 2 ? 0.1 : 0), i > 2 ? 1.2 : 1.03, 0.2],
@@ -82,9 +82,9 @@ export function stall(models: Models): readonly Part[] {
       turn: [Math.PI / 2, 0, 0],
     });
   for (const [x, z, color] of [
-    [0.72, 0.36, village.bunting[0]!],
-    [0.98, 0.14, village.bunting[2]!],
-    [1.14, 0.4, village.bunting[3]!],
+    [0.72, 0.36, village.bunting[0]],
+    [0.98, 0.14, village.bunting[2]],
+    [1.14, 0.4, village.bunting[3]],
   ] as const) {
     block(g, shapes.cylinder, { color, at: [x, 1.05, z], size: [0.1, 0.22, 0.1] });
     block(g, shapes.cylinder, { color: post, at: [x, 1.18, z], size: [0.07, 0.06, 0.07] });

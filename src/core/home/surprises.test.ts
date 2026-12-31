@@ -26,7 +26,7 @@ import { SAVE_VERSION, migrations, parseSave, defaultSave } from '../save/schema
 import { HOME_RIVER } from './island';
 import { homeLayout } from './layout';
 import { PLAYER } from './pieces';
-import { outerAt } from './sea';
+import { inlandAt, outerAt } from './sea';
 import { CHEST, CRATES, place } from './surprises';
 import { STALL } from './trader';
 
@@ -401,7 +401,7 @@ describe('a treasure map', () => {
   it('lies on an islet at times, once there is a boat', () => {
     const lands = Array.from({ length: 40 }, (_, seed) => {
       const { home } = withMap(seed + 1, (s) => {
-        withDock(s);
+        s.home.dock = {};
         s.home.boat = { id: 'raft', x: -40.5, z: 29.8, heading: 0, level: 0, damaged: false };
       });
       return outerAt(home.surprises.treasure.at!);

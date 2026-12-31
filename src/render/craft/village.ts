@@ -7,7 +7,6 @@ import {
   Group,
   Matrix4,
   OctahedronGeometry,
-  type Mesh,
   type MeshLambertMaterial,
   SkinnedMesh,
   AnimationMixer,
@@ -639,7 +638,7 @@ export function statue(models: Models): readonly Part[] {
     const tints = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) colors[position[i * 3 + 1]! < 0.6 ? 1 : 0]!.toArray(tints, i * 3);
     shape.setAttribute('color', new Float32BufferAttribute(tints, 3));
-    const solid = block(g, shapes.box, { color: palette.gold, ...whole }) as Mesh;
+    const solid = block(g, shapes.box, { color: palette.gold, ...whole });
     solid.geometry = shape;
   });
   const { basin } = village;

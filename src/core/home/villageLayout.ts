@@ -468,7 +468,7 @@ const JETTY_START: Place = [-23, 0.4];
 export const VILLAGE_JETTY = {
   ...inVillage(JETTY_START),
   heading: turned(-Math.PI / 2),
-  length: 13,
+  length: 15,
   half: 1.05,
   height: 0.42,
 } as const;
@@ -489,7 +489,7 @@ export function jettyHeight(p: Vec2): number {
   return VILLAGE_JETTY.height * Math.min(1, Math.max(0, onJetty(p).along / 2.5));
 }
 /** Where Juno's boat lies, on the side of the camera. */
-export const JUNO_BERTH = { ...inVillage([-32, 4]), heading: turned(-Math.PI / 2) } as const;
+export const JUNO_BERTH = { ...inVillage([-36, 4.4]), heading: turned(-Math.PI / 2) } as const;
 
 /** Where a quick move ends: on the road, just outside the gate, with the whole village ahead. */
 export const VILLAGE_GATE: Vec2 = inVillage([1.8, 26.6]);

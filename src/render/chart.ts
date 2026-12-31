@@ -338,7 +338,7 @@ function drawVillage(ctx: CanvasRenderingContext2D, home: HomeSim, bold: number)
     const half = thing.size * (thing.id === 'caravan' ? 0.4 : 0.52);
     box(thing, half + 0.5 * bold, half + 0.5 * bold, INK);
     const isGold = /Gold$|market|stables|caravan/.test(thing.id);
-    box(thing, half, half, isGold ? styles.oak.roof[0] : styles.stone.roof[0]);
+    box(thing, half, half, isGold ? styles.timber.roof[0] : styles.stone.roof[0]);
   }
   ctx.fillStyle = chart.tree;
   ctx.beginPath();

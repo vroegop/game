@@ -22,7 +22,7 @@ import { placeOf } from '../../core/home/guide';
 import { CAMP } from '../../core/home/island';
 import { LANDMARK_SPOTS } from '../../core/home/layout';
 import { SQUARE } from '../../core/home/villageLayout';
-import type { Vec2 } from '../../core/math';
+import { distance, type Vec2 } from '../../core/math';
 import {
   type ChartView,
   closeView,
@@ -56,6 +56,10 @@ const looked = new WeakMap<Explorer, Float32Array>();
 const WIDE = 130;
 /** Signs of places beyond the map stay on its edge. */
 const EDGE = 0.045;
+
+/** The name of a region moves down when the sign of the village would cover it. */
+const besideVillage = (at: Vec2): Vec2 =>
+  distance(at, SQUARE) < 30 ? { x: SQUARE.x + 30, z: SQUARE.z + 30 } : at;
 
 /** The world as far as the player has seen it: one map, that grows with what they explore. */
 export function MapSheet({ leaving, onClose }: SheetProps) {
@@ -109,7 +113,7 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
         <canvas ref={canvas} width={PIXELS} height={PIXELS} aria-label="Map of the world" role="img" />
         <canvas ref={fog} className="map__fog" width={FOG_PIXELS} height={FOG_PIXELS} aria-hidden />
         {labels.map(([id, middle]) => (
-          <span key={id} className="map__region" style={at(middle)}>
+          <span key={id} className="map__region" style={at(village.known ? besideVillage(middle) : middle)}>
             {REGIONS[id].name}
           </span>
         ))}

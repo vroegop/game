@@ -209,7 +209,7 @@ interface Hen extends Vec2 {
 /** Where hens walk around. */
 const COOP: readonly Place[] = [
   [16, 11.4],
-  [-6.4, 27.6],
+  [-9.4, 31.4],
 ];
 
 /** Lantern Cove: everything that stands there, its light in the evening, and the people who live in it. */

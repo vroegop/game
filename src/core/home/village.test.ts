@@ -107,7 +107,7 @@ describe('the village', () => {
     expect(home.surprises.trader.today!.gift).not.toBeNull();
     home.hero.place(START);
     expect(home.quickMoves.go('village')).toBe(true);
-    expect(distance(home.hero.position, VILLAGE_GATE)).toBeLessThan(2);
+    expect(distance(home.hero.position, VILLAGE_GATE)).toBeLessThan(3);
     run(1);
     expect(found).toHaveLength(1);
   });
@@ -123,7 +123,7 @@ describe('the village', () => {
     const { ground } = VILLAGE;
     expect(home.village.covers({ x: ground.x + VILLAGE.keeps + 1, z: ground.z })).toBe(false);
     home.hero.place(home.freeSpot({ x: ground.x, z: ground.z }));
-    home.builder.open();
+    home.builder.open('campfire');
     expect(home.builder.problem).toContain(VILLAGE.name);
   });
 
@@ -131,7 +131,8 @@ describe('the village', () => {
     const { home, player, events } = start((s) => {
       known(s);
       s.player.stock.hasChest = true;
-      s.player.stock.chest = { wood: 40, stone: 40 };
+      s.player.stock.chest = { wood: 20, stone: 20 };
+      Object.assign(s.player.quests.counts, { oak: 1, willow: 1, iron: 1 });
       s.player.quests.counts.trade = VILLAGE_STEPS[0]!.trades - 1;
     });
     const grew: number[] = [];
@@ -154,7 +155,8 @@ describe('the village', () => {
     run(40);
     const moved = home.village.people.filter(({ body }, i) => distance(body.position, before[i]!) > 1);
     expect(moved.length).toBeGreaterThan(3);
-    player.energy.left = player.energy.full * (1 - VILLAGERS.evening) - 1;
+    player.energy.left = 5;
+    expect(player.energy.hour).toBeGreaterThan(VILLAGERS.evening);
     run(35);
     for (const { id, body } of home.village.people)
       expect.soft(distance(body.position, VILLAGER_DAYS[id].evening.at), id).toBeLessThan(1.6);

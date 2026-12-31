@@ -1,5 +1,6 @@
 import { VILLAGE, VILLAGE_STEPS, VILLAGER_IDS, VILLAGERS, type VillagerId } from '../data';
 import { distance, type Vec2 } from '../math';
+import { Rng } from '../rng';
 import type { Circle } from '../rules/path';
 import { Body } from '../sim/body';
 import type { HomeSim } from './home';
@@ -23,6 +24,8 @@ export const newVillage = (): VillageState => ({ known: false });
 /** How far boats of the player stay away from Juno's boat and from the jetty. */
 const KEEP_OFF = 3.4;
 const NEAR = 0.3;
+/** Villagers have chance of their own, so where they run changes nothing for the player. */
+const SEED = 11;
 /** Seat of a bench above the ground. */
 const BENCH = 0.1;
 
@@ -31,6 +34,7 @@ export class Villager {
   readonly id: VillagerId;
   readonly body: Body;
   private readonly home: HomeSim;
+  private readonly rng: Rng;
   private readonly walker: Walker;
   private readonly isChild: boolean;
   private stop: Stop;
@@ -39,8 +43,9 @@ export class Villager {
   private wait = 0;
   private greeted = false;
 
-  constructor(home: HomeSim, id: VillagerId) {
+  constructor(home: HomeSim, id: VillagerId, rng: Rng) {
     this.home = home;
+    this.rng = rng;
     this.id = id;
     const { work, evening } = VILLAGER_DAYS[id];
     this.isChild = !work.length;
@@ -113,11 +118,11 @@ export class Villager {
   }
   /** Children stop for a moment, laugh, and run on. */
   private catchBreath(): void {
-    const { body, home } = this;
+    const { body, rng } = this;
     this.task = 'there';
-    this.wait = home.rng.range(0.2, 1.8);
+    this.wait = rng.range(0.2, 1.8);
     body.move('idle');
-    if (home.rng.chance(0.35)) body.perform('cheer', { speed: 1.2 });
+    if (rng.chance(0.35)) body.perform('cheer', { speed: 1.2 });
   }
 
   /** To a place, or to the next thing of the day. */
@@ -139,7 +144,7 @@ export class Villager {
     }
   }
   private play(): void {
-    const { rng } = this.home;
+    const { rng } = this;
     const at = rng.pick(PLAYGROUND.filter((spot) => distance(spot, this.body.position) > 3));
     this.stop = { at, to: SQUARE, seconds: 1 };
   }
@@ -156,7 +161,8 @@ export class Village {
   constructor(home: HomeSim, { known }: VillageState) {
     this.home = home;
     this.known = known;
-    this.people = VILLAGER_IDS.map((id) => new Villager(home, id));
+    const rng = new Rng(SEED);
+    this.people = VILLAGER_IDS.map((id) => new Villager(home, id, rng));
   }
   save(): VillageState {
     return { known: this.known };
