@@ -11,11 +11,13 @@ interface Props {
   title: string;
   leaving: boolean;
   onClose: () => void;
+  /** Between the title and the button to close. */
+  aside?: ReactNode;
   children: ReactNode;
 }
 
 /** A panel that comes up from the bottom, in reach of the thumb. */
-export function Sheet({ title, leaving, onClose, children }: Props) {
+export function Sheet({ title, leaving, onClose, aside, children }: Props) {
   const panel = useRef<HTMLElement>(null);
   const drag = useRef({ from: null as number | null, distance: 0 });
   useEffect(() => {
@@ -53,6 +55,7 @@ export function Sheet({ title, leaving, onClose, children }: Props) {
           onPointerCancel={end}
         >
           <h2>{title}</h2>
+          {aside}
           <Button look="sand" cue="back" className="btn--close" aria-label="Close" onClick={onClose}>
             <Icon name="close" />
           </Button>
