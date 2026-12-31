@@ -808,7 +808,6 @@ const lowerFirst = (text: string) => text.replace(/^./, (c) => c.toLowerCase());
 
 /** The words about the lighthouse go first. */
 const MAP_AFTER_MS = 4300;
-/** The fog clears before the eyes of the player, unless they are doing something else already. */
 /** The second morning shows how large the isle is, and then the map is there. */
 function showWorld(then: () => void): void {
   if (isFree()) useGame.getState().playScene('morning');
@@ -831,6 +830,7 @@ function isFree(): boolean {
     !home.night.now
   );
 }
+/** The fog clears before the eyes of the player, unless they are doing something else already. */
 function showClearedMap(): void {
   if (!isFree()) return;
   const { openSheet } = useGame.getState();

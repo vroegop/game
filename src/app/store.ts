@@ -107,10 +107,11 @@ export const useGame = create<GameStore>((set, get) => ({
   },
   play: () => {
     const { game } = get();
+    const { quests } = game.player;
     game.home.play();
     get().dispatchScreen({ type: 'go', to: 'home' });
-    // Whoever has done nothing yet hears why they are here.
-    if (!game.player.quests.isDone('flint') && !game.home.hasWalked) get().playScene('opening');
+    // Whoever has done nothing yet hears why they are here. With every quest open they know the game.
+    if (!quests.free && !quests.isDone('flint') && !game.home.hasWalked) get().playScene('opening');
   },
   playScene: (id) => {
     if (get().scene) return;
