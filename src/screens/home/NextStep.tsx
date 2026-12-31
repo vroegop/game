@@ -48,6 +48,8 @@ function Words({ step }: { step: Step }) {
       return `${step.label} at ${placeName(step.at)}`;
     case 'smelt':
       return `Tap the ${GOODS[step.bar].name.toLowerCase()}`;
+    case 'light':
+      return 'Light your campfire, and then sleep';
     case 'wait':
       return 'The furnace is working';
     case 'sow':

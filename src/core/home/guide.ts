@@ -3,6 +3,7 @@ import {
   entries,
   FOLK_IDS,
   folkInfo,
+  FIRE,
   FLINT_PICK_COST,
   FORGE,
   FURNITURE,
@@ -97,6 +98,8 @@ export type Step =
   /** In the menu of the furnace, which is open. */
   | { do: 'smelt'; bar: BarId }
   | { do: 'wait' }
+  /** The player's campfire is out, and it is time to sleep. */
+  | { do: 'light' }
   /** The backpack is full. */
   | { do: 'stow'; in: 'chest' | 'boat' }
   /** It takes more than the storage can hold. */
@@ -185,7 +188,19 @@ export class Guide {
   next(id: QuestId = this.home.player.quests.pinned): { landmark: Landmark | null; step: Step | null } {
     this.step = null;
     const landmark = this.find(id);
-    return this.toEmptyPack() ?? { landmark, step: this.step };
+    return this.toColdFire(id) ?? this.toEmptyPack() ?? { landmark, step: this.step };
+  }
+  /** Without a fire nobody can sleep, so in the evening it goes before everything else. */
+  private toColdFire(id: QuestId): { landmark: Landmark | null; step: Step } | null {
+    const { hearths, player, boat, hero } = this.home;
+    const { energy, stock, quests } = player;
+    const { own } = hearths;
+    const isEvening = energy.slows && energy.stage > 0;
+    const isTime = id === 'sleep' || (id === quests.pinned && isEvening);
+    if (!isTime || own?.wood !== 0 || boat.aboard || !this.home.sameLand(own, hero.position)) return null;
+    if (stock.has(FIRE.light)) return { landmark: { type: 'camp', at: own }, step: { do: 'light' } };
+    const goods = stock.missing(FIRE.light);
+    return { landmark: this.lying('wood') ?? this.tree(), step: { do: 'get', goods } };
   }
   /** With a full backpack, the way to where it can be emptied goes first. */
   private toEmptyPack(): { landmark: Landmark; step: Step } | null {

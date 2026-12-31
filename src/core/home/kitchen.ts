@@ -17,9 +17,10 @@ export class Kitchen {
     return levelOf(this.home.player.xp.cooking).level;
   }
   get atFire(): boolean {
-    return distance(this.fire, this.home.hero.position) < 2.8;
+    const { fire, home } = this;
+    return distance(fire, home.hero.position) < 2.8 && home.hearths.isLit(fire);
   }
-  /** The closest fire. */
+  /** The closest fire, also when it is out. */
   get fire(): Vec2 {
     const { camps, hero, greatFire } = this.home;
     const camp = camps.nearest(hero.position);

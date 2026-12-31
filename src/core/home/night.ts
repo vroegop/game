@@ -109,8 +109,12 @@ export class Night {
     return this.home.greatFire.longerDay + this.home.repairs.longerDay;
   }
 
-  /** Whether the hero can go to bed here and now. */
+  /** Whether the hero can go to bed here and now. Nobody sleeps beside a fire that is out. */
   get canSleep(): boolean {
+    return this.atBed && !this.home.hearths.isCold;
+  }
+  /** Whether the hero stands at their bed at a time to sleep. */
+  get atBed(): boolean {
     const { home } = this;
     const { energy } = home.player;
     const bed = home.ownBed;
@@ -212,6 +216,7 @@ export class Night {
       gifts,
       watered,
     });
+    home.hearths.burnDown();
   }
 
   /** The river leaves driftwood, and nuggets of metals that the player can mine. */

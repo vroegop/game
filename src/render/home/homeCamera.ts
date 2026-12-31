@@ -172,7 +172,9 @@ export class HomeCamera implements View, GroundPointer {
     const hero = game.home.hero.position;
     const { fire } = game.home.kitchen;
     const near = this.pieces.lampNear(hero);
-    const at = near?.at ?? (distance(hero, fire) < (fire === game.home.greatFire ? 16 : 9) ? fire : null);
+    const burns = game.home.hearths.isLit(fire) || !game.home.playing;
+    const reach = fire === game.home.greatFire ? 16 : 9;
+    const at = near?.at ?? (burns && distance(hero, fire) < reach ? fire : null);
     const isGreat = at !== null && at === game.home.greatFire;
     const height = isGreat ? 4.4 : near?.spirit ? 3.2 : at === fire ? 1.2 : 1.9;
     if (at && lamp.intensity < 0.3) {

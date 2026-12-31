@@ -408,6 +408,12 @@
   line-height: 1.1;
   text-align: center;
 }
+.hearth-sign small {
+  background: var(--coral);
+}
+.hearth-sign--cold {
+  animation: breathe 1.6s ease-in-out infinite;
+}
 .helper-sign .round {
   translate: -50% -100%;
   width: 38px;

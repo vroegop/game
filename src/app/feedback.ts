@@ -87,6 +87,7 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   fishCaught: ['splash', 'success'],
   gemsFished: ['gem', 'success'],
   cookingStarted: ['fire'],
+  campfireLit: ['fire', 'success'],
   dockFed: ['thud', 'light'],
   boatBuilt: ['build', 'medium'],
   boatFetched: ['plop', 'light'],
@@ -515,7 +516,11 @@ function connectHome(events: Emitter<GameEvents>): void {
         say('You need some rest', 'Build a house with a bed to sleep in', { picture: 'bed' });
       return;
     }
-    const where = home.isHoused ? 'Your bed is waiting' : 'Rest by the fire, or build a house with a bed';
+    const where = home.hearths.isCold
+      ? 'Your campfire is out. Light it, and then sleep'
+      : home.isHoused
+        ? 'Your bed is waiting'
+        : 'Rest by the fire, or build a house with a bed';
     if (stage === 1) say('Getting sleepy', where, { picture: 'bed' });
     if (stage === ENERGY.steps)
       say('Worn out', 'You work at half speed until you sleep', { bad: true, picture: 'bed' });
@@ -549,6 +554,29 @@ function connectHome(events: Emitter<GameEvents>): void {
       (isLearning() ? [] : news).slice(0, surprise ? 1 : 2).join(' ') || 'You feel fresh again',
     );
   });
+  events.on('campfireLow', ({ nights }) => {
+    if (nights)
+      say('Your fire burns low', 'It has wood for one more night. Stand beside it to add some', {
+        picture: 'campfire',
+      });
+    else
+      say('Your campfire went out', 'Light it with two wood. You cannot sleep without a fire', {
+        bad: true,
+        picture: 'campfire',
+      });
+  });
+  events.on('woodAdded', ({ delay }) =>
+    window.setTimeout(
+      () => {
+        audio.play('thud');
+        haptic('light');
+      },
+      (delay + 0.4) * 1000,
+    ),
+  );
+  events.on('campfireLit', () =>
+    say('The fire burns again', 'Add more wood for the next nights', { picture: 'campfire' }),
+  );
   events.on('helperIdle', ({ helper, why }) => {
     const [text, picture] = IDLE[why];
     say(`${helper.name} has nothing to do`, text, { bad: true, picture });

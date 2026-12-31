@@ -62,6 +62,7 @@ function start(change: (state: GameState) => void = () => undefined, seed = 1, t
   const night = () => {
     game.player.energy.left = 30;
     run(0.1);
+    if (home.hearths.own) home.hearths.own.wood = 10;
     home.hero.place(home.ownBed!);
     run(0.1);
     expect(home.offer?.id).toBe('sleep');

@@ -52,6 +52,7 @@ new things that repeat the flag that fits.
 - **A style for houses:** `STYLES` and three pieces with a `role` and `style` in `core/data/building.ts`, their look in
   `render/craft/styles.ts`, colors in `palette.styles`. Compare parts of a house by `roleOf`, never by id.
 - **A material:** `core/data/goods.ts`, then how it lies on the ground in `render/craft/goods.ts`, then the pictures.
+- **Something that burns:** `FUEL` in `core/data/campfire.ts`, with how much plain wood it counts for. The menu at the fire shows it by itself.
 - **A fish:** `core/data/fishing.ts`, its colors in `palette.fishes`, its shape in `render/craft/food.ts`, then the pictures.
   Rarity decides how hard it is, how much food it gives and where it is likely. `isle`, `when` and `bait` narrow it down.
 - **A bait:** `BAITS` in `core/data/fishing.ts` with the good that it uses up, and fish that like it.
@@ -131,6 +132,9 @@ overshoots a little and settles fast.
 | Meals speed up work, and only comfort makes days longer  | If food gave time too, a few fish would beat a furnished house. A meal lasts until the player sleeps, so more comfort also makes every meal worth more.                             |
 | Mornings bring surprises, a lucky one each real day      | It gives a reason to come back. There are no streaks: who stays away for a week gets the same good morning.                                                                         |
 | Storms damage only the boat                              | Randy wants repairs. A damaged boat sails at half speed, and nothing on board is lost, so nobody is stranded. A better harbor makes it rare.                                        |
+| Campfires burn two wood a day and hold ten               | Randy's rule. A day is a night slept, not a real day. A cold fire stops sleeping, cooking and resting, and what was built stays.                                                    |
+| Only fires beside the player's bed need wood             | Fires in the wild burn by themselves, or every trip would end in the dark. A new home starts with wood for three nights, and older saves too.                                       |
+| The fire says how it is by its size                      | A sign comes with the last night, and in the evening the quest line leads to a cold fire before anything else.                                                                      |
 | A storm comes about once in ten nights                   | Randy felt that they came all the time. They count nights, the trader counts days, and storm fish bite more often on such an evening.                                               |
 | The trader asks for what the player has most of          | Every swap can be paid, and full storage gets a use. Gems only come in, because there is no shop yet.                                                                               |
 | Furniture of the trader gives one comfort at most        | It is there to look nice. Who misses the trader misses no strength.                                                                                                                 |
