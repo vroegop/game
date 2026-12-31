@@ -1,8 +1,8 @@
 import type { PictureId } from '../../assets/pictures';
-import { entries, LANDMARKS, REPAIRS, SMELT, TRADER } from '../../core/data';
+import { entries, JOBS, LANDMARKS, REPAIRS, TRADER } from '../../core/data';
 import type { Neighbor } from '../../core/home/folk';
 import type { Helper } from '../../core/home/helpers';
-import type { Piece } from '../../core/home/pieces';
+import type { Station } from '../../core/home/works';
 import { distance } from '../../core/math';
 import { useLive } from '../../app/live';
 import { useMessages } from '../../app/messages';
@@ -15,7 +15,7 @@ import { Ring } from '../../ui/Ring';
 
 /** Signs that hang in the world. The views in render/home move them along with it. */
 export function Signs({ hidden }: { hidden: boolean }) {
-  const furnaces = useLive((g) => g.home.pieces.furnaces);
+  const stations = useLive((g) => g.home.works.list);
   const helpers = useLive((g) => g.home.helpers);
   const overview = useGame((s) => s.overview);
   const strangers = useLive((g) => g.home.strangers.list);
@@ -46,8 +46,8 @@ export function Signs({ hidden }: { hidden: boolean }) {
           <b>!</b>
         </Ring>
       </div>
-      {furnaces.map((piece) => (
-        <FurnaceSign key={piece.key} piece={piece} />
+      {stations.map((station) => (
+        <StationSign key={station.key} station={station} />
       ))}
       {overview && <FarSigns />}
       <div ref={overlay.ref('cast-ring')} className="cast-ring">
@@ -212,14 +212,14 @@ function FavorSign({ neighbor }: { neighbor: Neighbor }) {
   );
 }
 
-/** Above a burning furnace: what is in it, and how many still have to come. */
-function FurnaceSign({ piece }: { piece: Piece }) {
-  const { queue, out } = piece.furnace!;
+/** Above a furnace or the mill at work: what is in it, and how many still have to come. */
+function StationSign({ station: { key, work } }: { station: Station }) {
+  const { queue, out } = work;
   const first = queue[0];
-  const bar = first ? SMELT[first].gives : out[0];
+  const good = first ? JOBS[first].gives : out[0];
   return (
-    <div ref={overlay.ref(`furnace-${piece.key}`)} className="furnace-sign" hidden={!bar}>
-      <Ring>{bar && <Picture id={bar} />}</Ring>
+    <div ref={overlay.ref(`works-${key}`)} className="furnace-sign" hidden={!good}>
+      <Ring>{good && <Picture id={good} />}</Ring>
       <small>{queue.length || '!'}</small>
     </div>
   );

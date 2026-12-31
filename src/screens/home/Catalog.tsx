@@ -18,7 +18,7 @@ import { motion } from '../../ui/hooks';
 import { Icon } from '../../ui/Icon';
 import { Picture } from '../../ui/Picture';
 import { Sheet } from '../../ui/Sheet';
-import { cardName, PiecePicture, Price } from './PieceCard';
+import { PiecePicture, Price, useCardName } from './PieceCard';
 
 /** Everything that can be built. Every page fits on the screen, and a tap takes the piece in hand. */
 export function Catalog({ page, leaving }: { page: PageId; leaving: boolean }) {
@@ -121,6 +121,7 @@ function PieceCard({ card, locked, poor, chosen, wanted }: CardProps) {
   const showCatalog = useGame((s) => s.showCatalog);
   const id = chosen ? builder.id : builder.menu.pieceOf(card);
   const { name } = pieceInfo(card);
+  const own = useCardName(id);
   const has = useLive(() => night.furniture.includes(card) || night.trophies.includes(card));
   const comfort = night.comfortOf(card);
   const isNew = builder.menu.isNew(card);
@@ -144,7 +145,7 @@ function PieceCard({ card, locked, poor, chosen, wanted }: CardProps) {
       onClick={pick}
     >
       <PiecePicture id={id} />
-      <b>{builder.menu.stylesOf(card).length ? name : cardName(id)}</b>
+      <b>{builder.menu.stylesOf(card).length ? name : own}</b>
       <Price id={id} />
       {comfort > 0 && !locked && (
         <i

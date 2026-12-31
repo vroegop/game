@@ -59,14 +59,6 @@ export class FieldsView implements View {
       stage.sparks.burst({ x: bed.x, y: 0.7, z: bed.z }, [palette.gold, palette.goldLight], 8, { up: 3 });
       this.bounce(bed);
     });
-    stage.on('ground', ({ at }) =>
-      stage.chips.burst({ x: at.x, y: 1.2, z: at.z }, [palette.flour.sack, palette.white], 8, {
-        speed: 1.4,
-        up: 1.6,
-        size: 0.16,
-        gravity: 1,
-      }),
-    );
   }
 
   update(): void {

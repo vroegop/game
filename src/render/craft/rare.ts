@@ -58,6 +58,41 @@ export function spiritGlass(): Group {
   return build(bake(g));
 }
 
+/** A furnace whose queue was upgraded. Every level adds a part of the metal that it took. */
+export function largerFurnace(models: Models, level: number): readonly Part[] {
+  const g = new Group();
+  const { stone, blade } = palette;
+  const stove = models.make('woodstove', 1);
+  stove.position.y = 0.14;
+  g.add(stove);
+  // A hearth of stone, with a copper lip.
+  block(g, shapes.box, { color: stone[1], at: [0, 0.07, 0], size: [1.7, 0.14, 1.5] });
+  block(g, shapes.box, { color: blade.copper[0], at: [0, 0.16, 0.7], size: [1.0, 0.07, 0.12] });
+  // Bronze: a wood box on one side.
+  if (level > 1) {
+    const [light, dark] = blade.bronze;
+    block(g, shapes.box, { color: dark, at: [-0.72, 0.36, 0.1], size: [0.22, 0.44, 0.8] });
+    for (const z of [-0.22, 0.42])
+      block(g, shapes.box, { color: light, at: [-0.72, 0.36, z], size: [0.26, 0.48, 0.1] });
+  }
+  // Iron: a hopper for ore on the other.
+  if (level > 2) {
+    const [light, dark] = blade.iron;
+    block(g, shapes.box, { color: dark, at: [0.72, 0.36, 0.1], size: [0.22, 0.44, 0.8] });
+    block(g, shapes.box, { color: light, at: [0.72, 0.6, 0.1], size: [0.3, 0.08, 0.9] });
+  }
+  // Gold: bands around the pipe, and a corner on every side of the hearth.
+  if (level > 3) {
+    const [light, dark] = blade.gold;
+    for (const y of [1.72, 2.05])
+      block(g, round, { color: light, ends: dark, at: [0, y, -0.24], size: [0.24, 0.1, 0.24] });
+    for (const x of [-0.78, 0.78])
+      for (const z of [-0.68, 0.68])
+        block(g, shapes.box, { color: light, at: [x, 0.1, z], size: [0.24, 0.2, 0.24] });
+  }
+  return bake(g);
+}
+
 /** Two stoves on one hearth, with an ember stone between them. */
 export function twinFurnace(models: Models): readonly Part[] {
   const g = new Group();

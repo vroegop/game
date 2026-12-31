@@ -16,6 +16,9 @@ export type DeedId =
   | 'gate'
   | 'bar'
   | 'forge'
+  /** Upgraded the queue of the furnace, and built a second one. */
+  | 'largerfurnace'
+  | 'secondfurnace'
   | 'tin'
   | 'forge:bronze'
   | 'iron'
@@ -833,6 +836,24 @@ export const QUESTS = {
     of: 5,
     gems: 5,
   },
+  largerfurnace: {
+    group: 'craft',
+    after: 'forge',
+    icon: 'furnace',
+    text: 'Make your furnace larger',
+    hint: 'Stand at your furnace. More bars wait in line, and melt while you do something else',
+    deed: 'largerfurnace',
+    gems: 5,
+  },
+  secondfurnace: {
+    group: 'craft',
+    after: 'crystal',
+    icon: 'furnace',
+    text: 'Build a second furnace',
+    hint: 'It takes gold and ice crystal, after every upgrade of the first',
+    deed: 'secondfurnace',
+    gems: 20,
+  },
   bronze: {
     group: 'craft',
     after: 'forge',
@@ -954,6 +975,7 @@ export const QUEST_PATH: readonly QuestId[] = [
   'soup',
   'mendLighthouse',
   'bowl',
+  'largerfurnace',
   'bronze',
   'meet',
   'helper',
@@ -979,6 +1001,7 @@ export const QUEST_PATH: readonly QuestId[] = [
   'gilded',
   'crystal',
   'frosted',
+  'secondfurnace',
   'isles',
   'harbor',
   'landmarks',

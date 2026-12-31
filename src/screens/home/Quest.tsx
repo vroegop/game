@@ -92,7 +92,9 @@ function Words({ step }: { step: Step }) {
     case 'smelt':
       return `Tap the ${GOODS[step.bar].name.toLowerCase()}`;
     case 'wait':
-      return 'The furnace is working';
+      return `The ${step.at} is working`;
+    case 'enlarge':
+      return 'Tap the larger furnace';
     case 'sow':
       return `Choose ${GOODS[step.crop].name.toLowerCase()} at your field`;
     case 'farm':
@@ -104,7 +106,7 @@ function Words({ step }: { step: Step }) {
     case 'learn':
       return `Opens at ${SKILLS.farming.name.toLowerCase()} level ${CROPS[step.crop].level}`;
     case 'grind':
-      return 'Grind wheat at the red mill';
+      return step.isOpen ? 'Tap the flour' : 'Bring your wheat to the red mill';
     case 'cook':
       return `Cook ${GOODS[step.meal].name.toLowerCase()} at a campfire`;
     case 'eat':

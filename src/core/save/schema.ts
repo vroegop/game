@@ -13,12 +13,13 @@ import {
   FISH_IDS,
   LANDMARK_IDS,
   MEAL_IDS,
-  ORE_IDS,
+  JOB_IDS,
   OUTER_IDS,
   PIECE_IDS,
   QUEST_IDS,
   REGION_IDS,
   SKILL_IDS,
+  STATION_IDS,
   TREE_KINDS,
   type CaptainId,
   type CropId,
@@ -46,7 +47,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 31;
+export const SAVE_VERSION = 32;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -112,6 +113,12 @@ const loot = z.object({
   plan: z.optional(z.enum(PIECE_IDS)),
   map: z.optional(z.literal(true)),
 }) as unknown as z.ZodMiniType<Loot>;
+const workQueue = z.object({
+  queue: z.array(z.enum(JOB_IDS)),
+  left: amount,
+  twin: z.optional(z.object({ left: amount })),
+  out: z.array(good),
+});
 const outer = z.object({ round: count, known: z.boolean(), felled: z.array(count), mined: z.array(count) });
 const home = z.object({
   felled: z.array(count),
@@ -176,14 +183,7 @@ const home = z.object({
         }),
       ),
       pot: z.optional(z.object({ fish: count, left: amount })),
-      furnace: z.optional(
-        z.object({
-          queue: z.array(z.enum(ORE_IDS)),
-          left: amount,
-          twin: z.optional(z.object({ left: amount })),
-          out: z.array(good),
-        }),
-      ),
+      furnace: z.optional(workQueue),
     }),
   ),
   plan: z.nullable(z.object({ x: place, z: place, turn: count })),
@@ -191,6 +191,7 @@ const home = z.object({
   helpers: z.array(z.object({ id: helper, duties: z.array(duty), ready: z.partialRecord(duty, amount) })),
   promised: z.array(helper),
   brought: goods,
+  works: z.object({ levels: z.record(z.enum(STATION_IDS), count), furnaces: count, mill: workQueue }),
   fields: z.object({ crop, can: count }),
   fish: z.array(count),
   map: z.object({
@@ -374,6 +375,11 @@ export const migrations: Migrations = {
     Object.assign(save.home, { knownPieces: null });
     return save;
   }),
+  // Until version 32 every furnace had the price of the first. Whoever has more of them keeps their places.
+  31: forGames((save) => {
+    keepFurnaces(save as unknown as SaveV31);
+    return save;
+  }),
 };
 
 type AnyGame = { player: object; home: object };
@@ -385,6 +391,19 @@ function forGames(change: (save: AnyGame) => unknown): (data: unknown) => unknow
   return (data) => (hasGame(data) ? change(data) : data);
 }
 
+interface SaveV31 {
+  player: { quests: { counts: Record<string, number> } };
+  home: { pieces: { furnace?: object }[]; works?: object };
+}
+function keepFurnaces({ player, home }: SaveV31): void {
+  const furnaces = home.pieces.filter(({ furnace }) => furnace).length;
+  if (furnaces > 1) player.quests.counts.secondfurnace = 1;
+  home.works = {
+    levels: { furnace: 0, mill: 0 },
+    furnaces: Math.max(1, furnaces),
+    mill: { queue: [], left: 0, out: [] },
+  };
+}
 interface SaveV29 {
   player: { xp: Record<string, number> };
 }

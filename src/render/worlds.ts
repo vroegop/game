@@ -43,6 +43,7 @@ import { StrangersView } from './home/strangersView';
 import { TraderView } from './home/traderView';
 import { TreasureView } from './home/treasureView';
 import { WeatherView } from './home/weatherView';
+import { WorksView } from './home/worksView';
 import { palette } from './palette';
 import { ArenaView } from './wild/arenaView';
 import { DropsView } from './wild/dropsView';
@@ -90,6 +91,7 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
         ground,
         pieces,
         new FieldsView(stage, pieces),
+        new WorksView(stage),
         new WindowsView(stage, pieces),
         new StorageView(stage),
         new LooseView(stage),

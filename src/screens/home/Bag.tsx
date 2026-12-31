@@ -70,7 +70,7 @@ export function Bag() {
 function useLatestGood(): GoodId | null {
   const [latest, setLatest] = useState<{ good: GoodId } | null>(null);
   useGameEvent('gained', ({ what }) => what !== 'seed' && setLatest({ good: what }));
-  useGameEvent('barStored', ({ bar }) => setLatest({ good: bar }));
+  useGameEvent('jobStored', ({ good }) => setLatest({ good }));
   useGameEvent('helperBrought', ({ goods }) => setLatest({ good: entries(goods)[0]![0] }));
   useGameEvent('refused', ({ good }) => setLatest({ good }));
   useEffect(() => {

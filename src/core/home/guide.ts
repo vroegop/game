@@ -8,7 +8,6 @@ import {
   FURNITURE,
   HOUSE_PIECES,
   LANDMARK_IDS,
-  PIECES,
   BAR_IDS,
   boatInfo,
   ISLE_IDS,
@@ -46,6 +45,7 @@ import {
   type PieceRole,
   type RockKind,
   type Tier,
+  type StationId,
 } from '../data';
 import { FIELD } from './builder';
 import { HOME_QUESTS } from './folk';
@@ -53,6 +53,7 @@ import type { HomeSim, Site } from './home';
 import { distance, type Vec2 } from '../math';
 import { stateOf } from '../rules/houses';
 import { inRoom, type Room } from '../rules/grid';
+import { comingFrom } from '../rules/workQueue';
 import { HOME_RIVER } from './island';
 import { LANDMARK_SPOTS } from './layout';
 import type { Loose } from './loose';
@@ -90,7 +91,9 @@ export type Step =
   | { do: 'bring'; to: 'furnace' | 'house' | 'gate' | 'dock' | 'greatfire' }
   /** In the menu of the furnace, which is open. */
   | { do: 'smelt'; bar: BarId }
-  | { do: 'wait' }
+  | { do: 'wait'; at: StationId }
+  /** In the same menu: a longer queue. */
+  | { do: 'enlarge' }
   /** The backpack is full. */
   | { do: 'stow'; in: 'chest' | 'boat' }
   /** It takes more than the storage can hold. */
@@ -111,7 +114,8 @@ export type Step =
   | { do: 'ripen' }
   /** The farming level that a crop takes. */
   | { do: 'learn'; crop: CropId }
-  | { do: 'grind' }
+  /** At the mill, and in its menu. */
+  | { do: 'grind'; isOpen: boolean }
   | { do: 'cook'; meal: MealId }
   | { do: 'eat' };
 
@@ -200,6 +204,8 @@ export class Guide {
         return 'chest';
       case 'smelt':
         return missing('furnace');
+      case 'secondfurnace':
+        return this.home.lockOn('furnace') ? null : 'furnace';
       case 'forge':
         return missing('anvil');
       case 'furnish':
@@ -333,7 +339,7 @@ export class Guide {
   private toBuild(id: PieceId | null): Landmark | null {
     if (!id) return null;
     // A house gets its place first, and the wood comes later.
-    const source = id === 'house' ? null : this.sourceOf(PIECES[id].cost);
+    const source = id === 'house' ? null : this.sourceOf(this.home.saleOf(id).cost);
     if (source) return source;
     this.step = { do: 'build', piece: id };
     const { camps, hero } = this.home;
@@ -482,6 +488,10 @@ export class Guide {
       case 'plant':
         if (stock.seeds) return this.toBuild('seed');
         return this.lying('seed') ?? this.tree();
+      case 'largerfurnace':
+        return this.enlarging();
+      case 'secondfurnace':
+        return this.home.works.isLargest('furnace') ? this.toBuild('furnace') : this.enlarging();
       case 'bronze':
         return gear.pick < TIER.bronze
           ? this.better('pick')
@@ -578,12 +588,14 @@ export class Guide {
     if (goal.do === 'fill') return { type: 'water', at: fields.waterPlace };
     return { type: 'piece', piece: goal.bed };
   }
-  private toMill(): Landmark | null {
-    const { repairs, player } = this.home;
+  private toMill(flour: number): Landmark | null {
+    const { repairs, player, works, menu } = this.home;
     if (!repairs.isDone('mill')) return this.ruin('mill');
-    if (!player.stock.has(MILLING.takes)) return this.toField('wheat');
-    this.step = { do: 'grind' };
-    return { type: 'place', id: 'mill', at: LANDMARK_SPOTS.mill };
+    const mill: Landmark = { type: 'place', id: 'mill', at: LANDMARK_SPOTS.mill };
+    if (works.coming('flour') >= flour) this.step = { do: 'wait', at: 'mill' };
+    else if (!player.stock.has(MILLING.needs)) return this.toField('wheat');
+    else this.step = { do: 'grind', isOpen: menu?.id === 'mill' };
+    return mill;
   }
   /** Eat it, cook it, or find what goes in. */
   private toMeal(meal: MealId): Landmark | null {
@@ -621,7 +633,7 @@ export class Guide {
       if (good === 'wood') return this.tree();
       if (good === 'fish') return this.fish();
       if (isCrop(good)) return this.toField(good);
-      if (good === 'flour') return this.toMill();
+      if (good === 'flour') return this.toMill(n);
       if (isPart(good)) return { type: 'gate', gate: this.home.gate };
       if (isBar(good)) return this.smelting(good, n);
       if (ABROAD[good]) return this.abroad(good);
@@ -653,11 +665,9 @@ export class Guide {
     const { stock } = player;
     const piece = pieces.nearest('furnace', hero.position);
     if (!piece) return this.toBuild('furnace');
-    const { queue, out } = piece.furnace!;
-    const coming =
-      queue.filter((ore) => SMELT[ore].gives === bar).length + out.filter((b) => b === bar).length;
+    const coming = comingFrom(piece.furnace!, bar);
     if (coming >= bars) {
-      this.step = { do: 'wait' };
+      this.step = { do: 'wait', at: 'furnace' };
       return { type: 'piece', piece };
     }
     const wanted = SMELT_ORDER.find((ore) => SMELT[ore].gives === bar)!;
@@ -673,6 +683,18 @@ export class Guide {
       return { type: 'piece', piece };
     }
     return this.sourceOf(all);
+  }
+
+  /** To the furnace with what its next upgrade takes. */
+  private enlarging(): Landmark | null {
+    const { pieces, hero, works, menu } = this.home;
+    const piece = pieces.nearest('furnace', hero.position);
+    if (!piece) return this.toBuild('furnace');
+    const next = works.nextUpgrade(works.stationOf(piece));
+    const source = next && this.sourceOf(next.cost);
+    if (source) return source;
+    this.step = menu?.piece === piece ? { do: 'enlarge' } : { do: 'bring', to: 'furnace' };
+    return { type: 'piece', piece };
   }
 
   /** Where to fish, and before that what the rod is made of. */

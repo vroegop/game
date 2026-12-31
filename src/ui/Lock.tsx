@@ -10,6 +10,15 @@ export function Lock({ skill, level }: Needs) {
     </span>
   );
 }
+/** Something else comes first. */
+export function NoteLock({ children }: { children: string }) {
+  return (
+    <span className="lock">
+      <Icon name="lock" />
+      {children}
+    </span>
+  );
+}
 /** A neighbour shows it to a friend, or else the trader has the plan for this. */
 export function PlanLock({ from }: { from?: FolkId | undefined }) {
   if (from)

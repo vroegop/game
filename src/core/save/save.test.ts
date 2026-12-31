@@ -369,6 +369,22 @@ describe('game save', () => {
     expect(now.home.pieces[0]!.furnace).toEqual({ queue: ['ore', 'tin'], left: 5, out: [] });
   });
 
+  it('lets whoever has two furnaces in version 31 keep them', () => {
+    const { player, home, settings } = defaultSave();
+    const furnace = { queue: [], left: 0, out: [] };
+    const old = (n: number) => {
+      const pieces = [1, 5, 9]
+        .slice(0, n)
+        .map((x) => ({ id: 'furnace', key: `c${x},1`, x, z: 1, turn: 0, furnace }));
+      return { settings, player, home: { ...home, pieces, works: undefined } };
+    };
+    expect(fromVersion(31, old(0)).home.works.furnaces).toBe(1);
+    const two = fromVersion(31, old(2));
+    expect(two.home.works).toMatchObject({ furnaces: 2, levels: { furnace: 0, mill: 0 } });
+    expect(two.player.quests.counts.secondfurnace).toBe(1);
+    expect(new Game(two, new Rng(1)).home.pieces.furnaces).toHaveLength(2);
+  });
+
   it('brings the Great Fire to a home of version 24, away from what stands there', () => {
     const { player, home, settings } = defaultSave();
     const first = GREAT_FIRE.spots[0]!;
