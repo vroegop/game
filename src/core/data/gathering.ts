@@ -99,7 +99,7 @@ export const HABITATS: Record<
   'river' | 'lake' | 'beach' | 'hill' | 'meadow',
   { within: number; kinds: Partial<Record<TreeKind, number>> }
 > = {
-  river: { within: 13, kinds: { willow: 0.75 } },
+  river: { within: 16, kinds: { willow: 0.75 } },
   lake: { within: 26, kinds: { autumnRound: 0.45, autumnBlock: 0.25, willow: 0.1 } },
   beach: { within: 20, kinds: { oak: 0.65 } },
   hill: { within: 5, kinds: { cone: 0.4, pineTall: 0.35 } },
@@ -164,6 +164,11 @@ export const SITE = {
   /** Small rocks along the edge, and their size. */
   loose: [2, 3],
   small: [0.6, 0.8],
+  /** Part of the hills with ore that miners dug into. */
+  adits: 0.6,
+  /** What they left beside a lamp, and how much room it takes. */
+  props: [1, 2],
+  propSize: { adit: 0, gravel: 0, lamp: 0.3, barrow: 0.85, keg: 0.5, heap: 0.75 },
   /** Small stones at the foot of a hill without a site. */
   atBareHill: [1, 3],
   /** Between two veins, in sizes of them. */
@@ -176,6 +181,9 @@ export const SITE = {
   /** From this far on, two sites of a kind do not matter to each other. */
   spread: 160,
 } as const;
+/** What miners left at a site. An `adit` is a way into a hill. */
+export const PROP_IDS = ['adit', 'barrow', 'keg', 'heap', 'lamp', 'gravel'] as const;
+export type PropId = (typeof PROP_IDS)[number];
 /** What a region holds: paces between two sites, and shares of each kind. */
 export interface SitePlan {
   apart: number;

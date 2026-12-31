@@ -44,23 +44,23 @@ interface Smelting {
   embers?: boolean;
 }
 export const SMELT = {
-  ore: { gives: 'bar', needs: { ore: 2, wood: 1 }, time: 8, level: 1 },
-  tin: { gives: 'bronzebar', needs: { ore: 2, tin: 1, wood: 1 }, time: 11, level: 10 },
-  iron: { gives: 'ironbar', needs: { iron: 2, wood: 1 }, time: 14, level: 20 },
+  ore: { gives: 'bar', needs: { ore: 3, wood: 1 }, time: 8, level: 1 },
+  tin: { gives: 'bronzebar', needs: { ore: 4, tin: 2, wood: 1 }, time: 11, level: 10 },
+  iron: { gives: 'ironbar', needs: { iron: 4, wood: 1 }, time: 14, level: 20 },
   /** Hard wood burns hot enough to make steel. */
-  steel: { gives: 'steelbar', needs: { iron: 2, oak: 2 }, time: 22, level: 30 },
+  steel: { gives: 'steelbar', needs: { iron: 4, oak: 3 }, time: 22, level: 30 },
   /** For furniture, houses and ships, never for tools. */
-  gold: { gives: 'goldbar', needs: { gold: 2, wood: 1 }, time: 30, level: 30 },
-  froststeel: { gives: 'froststeelbar', needs: { steelbar: 1, crystal: 2, wood: 1 }, time: 35, level: 40 },
+  gold: { gives: 'goldbar', needs: { gold: 4, wood: 1 }, time: 30, level: 30 },
+  froststeel: { gives: 'froststeelbar', needs: { steelbar: 1, crystal: 4, wood: 1 }, time: 35, level: 40 },
   /** Embers of a Great Fire go into the furnace with it, so that has to burn first. */
   embersteel: {
     gives: 'embersteelbar',
-    needs: { froststeelbar: 1, frostpine: 3 },
+    needs: { froststeelbar: 1, frostpine: 4 },
     time: 50,
     level: 50,
     embers: true,
   },
-  starmetal: { gives: 'starbar', needs: { star: 3, starwood: 1 }, time: 70, level: 60 },
+  starmetal: { gives: 'starbar', needs: { star: 5, starwood: 1 }, time: 70, level: 60 },
 } satisfies Record<string, Smelting>;
 export type OreId = keyof typeof SMELT;
 export const ORE_IDS = Object.keys(SMELT) as OreId[];
@@ -113,32 +113,35 @@ interface GearInfo {
   starts?: SkillId;
   tiers: Partial<Record<Tier, Forging>>;
 }
-/** Every tier takes the wood of its level for the handle. */
+/**
+ * Every tier takes the wood of its level for the handle. A vein holds enough ore for a few bars, so a tool is worth
+ * about one good trip to a mining site.
+ */
 export const FORGE = {
   axe: {
     name: 'axe',
     gives: 'Fells trees faster',
     tiers: {
-      2: { cost: { bar: 3 }, gives: 'More wood from trees' },
-      3: { cost: { bronzebar: 3, oak: 2 }, level: 11, gives: 'Even more wood from trees' },
-      4: { cost: { ironbar: 3, willow: 3 }, level: 21 },
-      5: { cost: { steelbar: 3, amberwood: 4 }, level: 31 },
-      6: { cost: { froststeelbar: 3, blossom: 4 }, level: 41 },
-      7: { cost: { embersteelbar: 3, frostpine: 5 }, level: 51 },
-      8: { cost: { starbar: 3, starwood: 5 }, level: 61 },
+      2: { cost: { bar: 5 }, gives: 'More wood from trees' },
+      3: { cost: { bronzebar: 6, oak: 2 }, level: 11, gives: 'Even more wood from trees' },
+      4: { cost: { ironbar: 8, willow: 3 }, level: 21 },
+      5: { cost: { steelbar: 10, amberwood: 4 }, level: 31 },
+      6: { cost: { froststeelbar: 10, blossom: 4 }, level: 41 },
+      7: { cost: { embersteelbar: 10, frostpine: 5 }, level: 51 },
+      8: { cost: { starbar: 12, starwood: 5 }, level: 61 },
     },
   },
   pick: {
     name: 'pickaxe',
     gives: 'Breaks rocks faster',
     tiers: {
-      2: { cost: { bar: 3 }, gives: 'Breaks tin, more from rocks' },
-      3: { cost: { bronzebar: 3, oak: 2 }, level: 10, gives: 'Breaks iron, more from rocks' },
-      4: { cost: { ironbar: 3, willow: 3 }, level: 20 },
-      5: { cost: { steelbar: 3, amberwood: 4 }, level: 30 },
-      6: { cost: { froststeelbar: 3, blossom: 4 }, level: 40 },
-      7: { cost: { embersteelbar: 3, frostpine: 5 }, level: 50 },
-      8: { cost: { starbar: 3, starwood: 5 }, level: 60 },
+      2: { cost: { bar: 5 }, gives: 'Breaks tin, more from rocks' },
+      3: { cost: { bronzebar: 6, oak: 2 }, level: 10, gives: 'Breaks iron, more from rocks' },
+      4: { cost: { ironbar: 8, willow: 3 }, level: 20 },
+      5: { cost: { steelbar: 10, amberwood: 4 }, level: 30 },
+      6: { cost: { froststeelbar: 10, blossom: 4 }, level: 40 },
+      7: { cost: { embersteelbar: 10, frostpine: 5 }, level: 50 },
+      8: { cost: { starbar: 12, starwood: 5 }, level: 60 },
     },
   },
   hoe: {
@@ -146,37 +149,37 @@ export const FORGE = {
     starts: 'farming',
     gives: 'Works the land, with a larger watering can',
     tiers: {
-      2: { cost: { bar: 2, wood: 2 }, gives: 'Works the land. A watering can comes with it' },
-      3: { cost: { bronzebar: 2, oak: 3 }, level: 12, gives: 'Two beds with every stroke' },
-      4: { cost: { ironbar: 2, willow: 3 }, level: 22, gives: 'Three beds with every stroke' },
-      5: { cost: { steelbar: 2, amberwood: 4 }, level: 32, gives: 'Four beds with every stroke' },
-      6: { cost: { froststeelbar: 2, blossom: 4 }, level: 42, gives: 'Six beds with every stroke' },
-      7: { cost: { embersteelbar: 2, frostpine: 5 }, level: 52, gives: 'Eight beds with every stroke' },
-      8: { cost: { starbar: 2, starwood: 5 }, level: 62, gives: 'Ten beds with every stroke' },
+      2: { cost: { bar: 4, wood: 2 }, gives: 'Works the land. A watering can comes with it' },
+      3: { cost: { bronzebar: 5, oak: 3 }, level: 12, gives: 'Two beds with every stroke' },
+      4: { cost: { ironbar: 6, willow: 3 }, level: 22, gives: 'Three beds with every stroke' },
+      5: { cost: { steelbar: 8, amberwood: 4 }, level: 32, gives: 'Four beds with every stroke' },
+      6: { cost: { froststeelbar: 8, blossom: 4 }, level: 42, gives: 'Six beds with every stroke' },
+      7: { cost: { embersteelbar: 8, frostpine: 5 }, level: 52, gives: 'Eight beds with every stroke' },
+      8: { cost: { starbar: 10, starwood: 5 }, level: 62, gives: 'Ten beds with every stroke' },
     },
   },
   sword: {
     name: 'sword',
     gives: 'Hits harder in the Wildlands',
     tiers: {
-      2: { cost: { bar: 4 } },
-      3: { cost: { bronzebar: 4, oak: 1 }, level: 13 },
-      4: { cost: { ironbar: 4, willow: 1 }, level: 23 },
-      5: { cost: { steelbar: 4, amberwood: 2 }, level: 33 },
-      6: { cost: { froststeelbar: 4, blossom: 2 }, level: 43 },
-      7: { cost: { embersteelbar: 4, frostpine: 2 }, level: 53 },
-      8: { cost: { starbar: 4, starwood: 2 }, level: 63 },
+      2: { cost: { bar: 6 } },
+      3: { cost: { bronzebar: 8, oak: 1 }, level: 13 },
+      4: { cost: { ironbar: 10, willow: 1 }, level: 23 },
+      5: { cost: { steelbar: 12, amberwood: 2 }, level: 33 },
+      6: { cost: { froststeelbar: 12, blossom: 2 }, level: 43 },
+      7: { cost: { embersteelbar: 12, frostpine: 2 }, level: 53 },
+      8: { cost: { starbar: 14, starwood: 2 }, level: 63 },
     },
   },
   armor: {
     name: 'armour',
     gives: 'More hearts in the Wildlands',
     tiers: {
-      4: { cost: { ironbar: 5 }, level: 25 },
-      5: { cost: { steelbar: 7 }, level: 35 },
-      6: { cost: { froststeelbar: 7 }, level: 45 },
-      7: { cost: { embersteelbar: 7 }, level: 55 },
-      8: { cost: { starbar: 7 }, level: 65 },
+      4: { cost: { ironbar: 15 }, level: 25 },
+      5: { cost: { steelbar: 18 }, level: 35 },
+      6: { cost: { froststeelbar: 18 }, level: 45 },
+      7: { cost: { embersteelbar: 18 }, level: 55 },
+      8: { cost: { starbar: 20 }, level: 65 },
     },
   },
 } satisfies Record<string, GearInfo>;
@@ -193,9 +196,9 @@ const ROD: GearInfo = {
   gives: 'Catches fish',
   skill: 'fishing',
   tiers: {
-    2: { cost: { bar: 3, wood: 3 }, level: 5, gives: 'More time for a perfect pull' },
-    3: { cost: { bronzebar: 4, willow: 3 }, level: 15, gives: 'Big fish may slip once more' },
-    4: { cost: { ironbar: 6, amberwood: 4 }, level: 35, gives: 'Big fish give up a pull sooner' },
+    2: { cost: { bar: 5, wood: 3 }, level: 5, gives: 'More time for a perfect pull' },
+    3: { cost: { bronzebar: 6, willow: 3 }, level: 15, gives: 'Big fish may slip once more' },
+    4: { cost: { ironbar: 8, amberwood: 4 }, level: 35, gives: 'Big fish give up a pull sooner' },
   },
 };
 /** Everything that the anvil makes better. */

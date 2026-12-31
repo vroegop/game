@@ -12,13 +12,13 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
-import { CROP_IDS, ROCKS, type RockKind, type StyleId, type TreeKind } from '../../src/core/data';
+import { CROP_IDS, PROP_IDS, ROCK_KINDS, type StyleId, type TreeKind } from '../../src/core/data';
 import { partsOf } from '../../src/core/home/housePlan';
 import { dock } from '../../src/render/craft/dock';
 import { farmLooks, farmPiece } from '../../src/render/craft/farm';
 import { arch } from '../../src/render/craft/gate';
-import { rock } from '../../src/render/craft/goods';
 import { greatFire } from '../../src/render/craft/greatFire';
+import { propParts, ROCK_STEPS, rockParts } from '../../src/render/craft/mining';
 import { flower, hearth, toadstool } from '../../src/render/craft/nature';
 import { roof } from '../../src/render/craft/roof';
 import { landmark } from '../../src/render/craft/ruins';
@@ -100,11 +100,11 @@ function subjects(models: Models): Record<string, () => Object3D> {
       ]),
     ),
     ...Object.fromEntries(
-      (Object.keys(ROCKS) as RockKind[]).map((kind) => [
-        `rock ${kind}`,
-        () => build(rock(models, kind).parts),
-      ]),
+      ROCK_KINDS.flatMap((kind) =>
+        ROCK_STEPS.map((step) => [`rock ${kind} ${step}`, of(rockParts(models, kind, step))]),
+      ),
     ),
+    ...Object.fromEntries(PROP_IDS.map((id) => [`mining ${id}`, of(propParts(models, id, 'ore'))])),
     waystone: of(waystone(false)),
     'waystone awake': of(waystone(true)),
     wreckage: of(wreckage()),

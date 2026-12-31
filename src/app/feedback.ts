@@ -50,6 +50,7 @@ import { siteName } from '../core/home/crew';
 import type { WhyNot } from '../core/home/helpers';
 import { regionAt } from '../core/home/layout';
 import { landAt, outerAt } from '../core/home/sea';
+import { isRestored } from '../core/home/plants';
 import { distance } from '../core/math';
 import { mealGives } from '../core/rules/energy';
 import { levelOf } from '../core/rules/skills';
@@ -67,6 +68,7 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   treeFalls: ['creak'],
   treeDown: ['crash', 'heavy'],
   rockHit: ['rock', 'light'],
+  loadBreaks: ['crack', 'medium'],
   rockBreaks: ['crumble', 'heavy'],
   hint: ['no'],
   refused: ['no', 'medium'],
@@ -272,6 +274,13 @@ function connectHome(events: Emitter<GameEvents>): void {
       { picture: 'axe2' },
     ),
   );
+  let knowsVeins = false;
+  events.on('rockBreaks', ({ rock }) => {
+    // Stars have to fall again, and islets are renewed as a whole.
+    if (knowsVeins || rock.whole === 1 || !isRestored(rock)) return;
+    knowsVeins = true;
+    say('This vein is empty', 'It gets a little back every night', { picture: rock.kind });
+  });
   events.on('hint', (about) => say(...HINTS[about.id](about)));
   events.on('nailsMade', ({ n }) => got('nails', 'Nails', n));
   events.on('levelUp', ({ skill, level, before }) => {

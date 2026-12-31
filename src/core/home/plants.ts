@@ -22,6 +22,7 @@ import {
   footprint,
   homeLayout,
   isleLayout,
+  type Prop,
   type RockSpot,
   type Scenery,
   type Site,
@@ -74,7 +75,8 @@ export const hitsNeeded = (t: Target) => (t.type === 'tree' ? timberOf(t.kind) :
 export const yieldOf = (t: Target, tool: Tier) =>
   (t.type === 'tree' ? timberOf(t.kind) : ROCKS[t.kind]).yields * TOOL_YIELD[tool];
 /** Veins on land to live on get their loads back. Islets are renewed as a whole, and stars have to fall. */
-const restores = ({ whole, kind, outer }: Rock) => whole > 1 && kind !== 'star' && !(outer && isIslet(outer));
+export const isRestored = ({ whole, kind, outer }: Rock) =>
+  whole > 1 && kind !== 'star' && !(outer && isIslet(outer));
 /** Saplings grow in small steps, so the player sees that something happened. */
 export const saplingSize = (s: Sapling) =>
   s.size * (0.16 + 0.6 * (Math.floor((1 - Math.max(0, s.left) / TREE.growSeconds) * 6) / 6));
@@ -122,6 +124,8 @@ export class Plants {
   readonly scenery: readonly Scenery[];
   /** Where to mine. */
   readonly sites: readonly Site[];
+  /** What miners left there. */
+  readonly props: readonly Prop[];
   /** Empty veins. They are not in the way, and they come back after a night. */
   readonly rubble: Rock[] = [];
   /** Goes up when something appears or disappears. */
@@ -161,8 +165,17 @@ export class Plants {
     const isTaken = (at: Vec2, r: number) =>
       isBuiltOn(at, r) || state.planted.some((p) => Math.hypot(p.x - at.x, p.z - at.z) < r + 0.8);
     this.scenery = hills.filter((hill) => !hill.late || !footprint(hill).some((c) => isTaken(c, c.r + 1)));
+    this.props = this.sites
+      .flatMap((site) => site.props)
+      .filter((prop) => !isTaken(prop, prop.r + 0.5) && (prop.id !== 'adit' || this.hasHill(prop)));
     for (const plant of [...this.list, ...this.rubble])
       if (plant.type === 'rock' && plant.index !== null && isTaken(plant, plant.r)) this.forget(plant);
+  }
+
+  private hasHill(at: Vec2): boolean {
+    return this.scenery.some((thing) =>
+      footprint(thing).some((c) => Math.hypot(c.x - at.x, c.z - at.z) < c.r + 1),
+    );
   }
 
   save(): PlantsState {
@@ -241,7 +254,7 @@ export class Plants {
       rock.hits = hitsNeeded(rock);
       return false;
     }
-    if (restores(rock)) {
+    if (isRestored(rock)) {
       this.takeAway(rock);
       this.rubble.push(rock);
       this.version += 1;
@@ -251,7 +264,7 @@ export class Plants {
   /** In the night veins get some loads back. What was built on an empty one ends it. */
   restoreVeins(isBuiltOn: (at: Vec2, r: number) => boolean): void {
     for (const p of this.list)
-      if (p.type === 'rock' && p.loads < p.whole && restores(p))
+      if (p.type === 'rock' && p.loads < p.whole && isRestored(p))
         p.loads = Math.min(p.whole, p.loads + VEIN.restores);
     for (const rock of this.rubble.splice(0)) {
       if (isBuiltOn(rock, rock.r)) {

@@ -1,4 +1,4 @@
-import { SITE, VEIN, type RegionId, type RockKind, type SitePlan } from '../data';
+import { SITE, VEIN, type PropId, type RegionId, type RockKind, type SitePlan } from '../data';
 import { distance, type Vec2 } from '../math';
 import type { Rng } from '../rng';
 import { Near, type Round } from '../rules/near';
@@ -18,9 +18,18 @@ export interface Site extends Vec2 {
   r: number;
   /** Bare earth, as circles that run into each other. */
   earth: readonly Round[];
+  props: readonly Prop[];
 }
-/** A hill as circles, with its middle. */
-export type Hill = Vec2 & { foot: readonly Round[] };
+/** Something that miners left. It is in the way with radius `r`. */
+export interface Prop extends Round {
+  id: PropId;
+  kind: RockKind;
+  turn: number;
+}
+/** The middle of one side of a hill, and where that side looks. */
+type Face = Vec2 & { turn: number };
+/** A hill as circles, with its middle and its sides. */
+export type Hill = Vec2 & { foot: readonly Round[]; faces: readonly Face[] };
 
 interface Ground {
   rng: Rng;
@@ -99,9 +108,10 @@ export class Surveyor {
   open(kind: RockKind, at: Vec2): boolean {
     if (kind === 'stone') {
       const hill = this.ground.raise(at);
-      const isThere = this.atHill(kind, hill);
-      if (isThere) this.raised.push(hill);
-      return isThere;
+      this.raised.push(hill);
+      if (this.atHill(kind, hill)) return true;
+      this.raised.pop();
+      return false;
     }
     const { rng } = this.ground;
     const spots = [{ ...at, size: this.size(1) }];
@@ -137,6 +147,9 @@ export class Surveyor {
   private atHill(kind: RockKind, hill: Hill): boolean {
     const { rng } = this.ground;
     const wanted = rng.int(...SITE.atHill);
+    const adit = kind !== 'stone' && rng.chance(SITE.adits) ? this.wayIn(hill) : null;
+    // Nothing may stand in front of it.
+    const way = adit && { ...ahead(adit, 1.5), r: 1.3 };
     const spots: (Vec2 & { size: number })[] = [];
     // From the front of the hill to both sides.
     const start = FRONT + rng.range(-0.4, 0.4);
@@ -144,6 +157,7 @@ export class Surveyor {
       const off = Math.ceil(i / 2) * 0.16 * (i % 2 ? 1 : -1);
       const size = this.size();
       const at = footOf(hill, start + off, size);
+      if (way && distance(way, at) < way.r + size) continue;
       if (!this.fits(at, size) || spots.some((s) => distance(s, at) < SITE.gap * (s.size + size))) continue;
       spots.push({ ...at, size });
     }
@@ -152,7 +166,13 @@ export class Surveyor {
       x: spots.reduce((sum, { x }) => sum + x, 0) / spots.length,
       z: spots.reduce((sum, { z }) => sum + z, 0) / spots.length,
     };
-    return this.found(kind, middle, spots);
+    return this.found(kind, middle, spots, SITE.least, adit);
+  }
+  /** The side of a hill that the camera sees best, with free ground before it. */
+  private wayIn({ faces }: Hill): Face | null {
+    const toCamera = ({ turn }: Face) => Math.cos(turn - FRONT);
+    const best = faces.reduce((a, b) => (toCamera(b) > toCamera(a) ? b : a));
+    return this.fits(ahead(best, 2), 1.2) ? best : null;
   }
 
   private found(
@@ -160,6 +180,7 @@ export class Surveyor {
     { x, z }: Vec2,
     spots: readonly (Vec2 & { size: number })[],
     least: number = SITE.least,
+    adit: Face | null = null,
   ): boolean {
     const { rng, regionAt } = this.ground;
     const veins = least ? spots.filter((at) => this.fits(at, at.size)) : spots;
@@ -173,7 +194,14 @@ export class Surveyor {
       { x, z, r: r * 0.75 },
       ...veins.map((vein) => ({ x: vein.x, z: vein.z, r: vein.size + rng.range(0.9, 1.6) })),
     ];
-    this.sites.push({ x, z, kind, r, earth });
+    const props: Prop[] = [];
+    if (adit) {
+      const way = ahead(adit, 1.5);
+      props.push({ ...adit, id: 'adit', kind, r: 0 });
+      earth.push({ ...way, r: 1.9 });
+      this.taken.add({ ...way, r: 1.3 });
+    }
+    this.sites.push({ x, z, kind, r, earth, props });
     const key = `${regionAt(x, z)}:${kind}`;
     this.counts.set(key, (this.counts.get(key) ?? 0) + 1);
     // Small ones that broke off, along the edge.
@@ -185,10 +213,33 @@ export class Surveyor {
       this.loose(kind, at.x, at.z, rng.range(...SITE.small));
       left -= 1;
     }
+    for (const { x, z } of veins) props.push({ x, z, id: 'gravel', kind, turn: rng.next() * TURN, r: 0 });
+    const left = rng.shuffle<PropId>(['barrow', 'keg', 'heap']).slice(0, rng.int(...SITE.props));
+    for (const id of ['lamp', ...left] as const) {
+      const size = SITE.propSize[id];
+      // On the side that no vein hides, as close to the middle as there is room.
+      for (let tries = 0; tries < 24; tries++) {
+        const angle = FRONT + rng.range(0.8, 2.2) * (rng.chance(0.5) ? 1 : -1);
+        const d = r * (0.85 + tries * 0.02);
+        const at = { x: x + Math.cos(angle) * d, z: z + Math.sin(angle) * d };
+        if (!this.fits(at, size + 0.45)) continue;
+        const turn = id === 'lamp' ? FRONT + rng.range(-0.6, 0.6) : rng.next() * TURN;
+        props.push({ ...at, id, kind, turn, r: size });
+        this.taken.add({ ...at, r: size + 0.45 });
+        break;
+      }
+    }
     return true;
   }
   private fits({ x, z }: Vec2, size: number): boolean {
-    return this.ground.isFree(x, z, size * 1.05) && !this.taken.around({ x, z }, size * SITE.gap).length;
+    const isInHill = this.raised.some(({ foot }) =>
+      foot.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + size * 0.7),
+    );
+    return (
+      !isInHill &&
+      this.ground.isFree(x, z, size * 1.05) &&
+      !this.taken.around({ x, z }, size * SITE.gap).length
+    );
   }
   /** The first vein of a dig is the largest. */
   private size(k = this.ground.rng.next() * 0.7): number {
@@ -217,6 +268,11 @@ export class Surveyor {
   }
 }
 
+/** So many paces out of a face. `turn` 0 looks towards +z. */
+const ahead = ({ x, z, turn }: Face, d: number): Vec2 => ({
+  x: x + Math.sin(turn) * d,
+  z: z + Math.cos(turn) * d,
+});
 /** Where a vein stands against a hill, in a direction from its middle. */
 function footOf({ x, z, foot }: Hill, angle: number, size: number): Vec2 {
   const [dx, dz] = [Math.cos(angle), Math.sin(angle)];

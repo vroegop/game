@@ -491,6 +491,7 @@ export class HomeSim {
       ...GATE_POSTS,
       ...HOME_RIVER.deep,
       ...this.plants.scenery.flatMap(footprint),
+      ...this.plants.props.filter(({ r }) => r > 0),
       ...villageObstacles(0),
     ]);
     this.strangers = new Strangers(

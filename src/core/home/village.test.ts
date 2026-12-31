@@ -6,7 +6,7 @@ import type { GameEvents } from '../gameEvents';
 import { distance, type Vec2 } from '../math';
 import { Rng } from '../rng';
 import { findPath } from '../rules/path';
-import { defaultSave, migrations, parseSave, SAVE_VERSION } from '../save/schema';
+import { defaultSave, migrations, parseSave } from '../save/schema';
 import { START } from './island';
 import { inlandAt } from './sea';
 import { STALL } from './trader';
@@ -177,7 +177,7 @@ describe('a save', () => {
       trader: { deals: [], order: null, gift: null },
       next: 'trader',
     });
-    const save = parseSave(migrations[SAVE_VERSION - 1]!(data));
+    const save = parseSave(migrations[39]!(migrations[38]!(data)));
     expect(save.home.village).toEqual({ known: false });
     expect(save.home.surprises.trader).toBeNull();
     expect(save.home.surprises.next).toBe('none');

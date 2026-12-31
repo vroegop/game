@@ -36,7 +36,7 @@ import { Near, type Round } from '../rules/near';
 import type { Coast } from './coast';
 import { CAMP, HEARTLAND, HOME_ISLAND, HOME_RIVER, ISLE_LANDS, OLD_HOMESTEAD, OLD_ISLES } from './island';
 import { Surveyor, type RockSpot, type Site } from './sites';
-export type { RockSpot, Site } from './sites';
+export type { Prop, RockSpot, Site } from './sites';
 
 const TURN = Math.PI * 2;
 
@@ -89,6 +89,19 @@ const FOOTPRINTS: Record<Scenery['id'], readonly (readonly [x: number, z: number
   ],
 };
 /** What lies around a ruin until the player clears it, in the same way. */
+/** Half the length of a hill to the right and forward. */
+const HALVES: Record<HillId, readonly [number, number]> = {
+  hillSmall: [2.1, 2.1],
+  hillSquare: [4.1, 4.1],
+  hillLong: [6.1, 3.1],
+};
+function facesOf({ id, x, z, turn, size }: Scenery) {
+  const [right, forward] = HALVES[id as HillId];
+  return [forward, right, forward, right].map((half, i) => {
+    const out = turn + (i * Math.PI) / 2;
+    return { x: x + Math.sin(out) * half * size, z: z + Math.cos(out) * half * size, turn: out };
+  });
+}
 const CLUTTER: Partial<Record<LandmarkId, readonly (readonly [x: number, z: number, r: number])[]>> = {
   lighthouse: [[0.2, 2.5, 1.5]],
   mill: [[0, 3.6, 1.2]],
@@ -401,7 +414,13 @@ function withSites(
     .map((s) => ({ ...s, loads: VEIN.loads }));
   for (const star of stars) kept.add({ ...star, r: CRATERS.room });
   const hills = new Near<Round>(scenery.flatMap(footprint));
-  const asHill = (thing: Scenery) => ({ x: thing.x, z: thing.z, foot: footprint(thing), thing });
+  const asHill = (thing: Scenery) => ({
+    x: thing.x,
+    z: thing.z,
+    foot: footprint(thing),
+    faces: facesOf(thing),
+    thing,
+  });
   const surveyor = new Surveyor({
     rng,
     isFree: (x, z, r) =>
@@ -447,7 +466,10 @@ function withSites(
   const gone = new Set<number>();
   const clear = (at: Vec2, r: number) => standing.around(at, r).forEach(({ index }) => gone.add(index));
   for (const rock of surveyor.rocks) clear(rock, rock.size * 1.05 + 1);
-  for (const { earth } of sites) for (const round of earth) clear(round, round.r);
+  for (const { earth, props } of sites) {
+    for (const round of earth) clear(round, round.r);
+    for (const prop of props) clear(prop, prop.r + 0.6);
+  }
   for (const round of late.flatMap(footprint)) clear(round, round.r + 0.7);
   return {
     trees: trees.map((tree, i) => (gone.has(i) ? { ...tree, cleared: true } : tree)),

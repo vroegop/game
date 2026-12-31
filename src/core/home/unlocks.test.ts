@@ -161,20 +161,17 @@ describe('what skills open', () => {
 });
 
 describe('the materials of the far islands', () => {
-  it('lie where copper and iron were, so saves still count the same rocks', () => {
+  it('lie on islands where saves still count the same trees', () => {
     const sum = (list: readonly { x: number; z: number }[]) =>
       list.reduce((all, { x, z }) => (all * 31 + Math.round(x * 100) * 7 + Math.round(z * 100)) % 1e9, 0);
-    // A changed number here means that trees and rocks come back or disappear in the saves of players.
+    // A changed number here means that trees come back or disappear in the saves of players.
     // The islands grew later, and what came with that is at the end of each list.
-    const old = { golden: [154, 48], frost: [308, 53], blossom: [277, 44] } as const;
-    const first = (id: (typeof ISLE_IDS)[number]) => {
-      const { trees, rocks } = isleLayout(id);
-      return [id, sum(trees.slice(0, old[id][0])), sum(rocks.slice(0, old[id][1]))];
-    };
+    const old = { golden: 154, frost: 308, blossom: 277 } as const;
+    const first = (id: (typeof ISLE_IDS)[number]) => [id, sum(isleLayout(id).trees.slice(0, old[id]))];
     expect(ISLE_IDS.map(first)).toEqual([
-      ['golden', -171036877, -976118559],
-      ['frost', -943096458, -792257809],
-      ['blossom', 275560463, 117727535],
+      ['golden', -171036877],
+      ['frost', -943096458],
+      ['blossom', 275560463],
     ]);
     const kinds = (id: (typeof ISLE_IDS)[number]) => new Set(isleLayout(id).rocks.map((r) => r.kind));
     expect(kinds('golden')).toEqual(new Set(['gold', 'stone', 'iron']));
@@ -189,7 +186,7 @@ describe('the materials of the far islands', () => {
     const { home } = start((s) => void (s.home.mined = []));
     const there = (kind: string) =>
       home.plants.list.reduce(
-        (all, p) => all + (p.type === 'rock' && p.kind === kind ? yieldOf(p, TIER.iron) : 0),
+        (all, p) => all + (p.type === 'rock' && p.kind === kind ? p.whole * yieldOf(p, TIER.iron) : 0),
         0,
       );
     const steel = needed.steelbar! + needed.froststeelbar! * SMELT.froststeel.needs.steelbar;

@@ -258,6 +258,15 @@ export const kits = {
     homeWell: `${HEXAGON}/buildings/red/building_well_red.gltf`,
     lanternHanging: `${HALLOWEEN}/lantern_hanging.gltf`,
 
+    outcrop: `${DUNGEON}/rocks.gltf`,
+    outcropLow: `${DUNGEON}/rocks_small.gltf`,
+    quarry: `${FOREST}/Color1/Rock_1_M_Color1.gltf`,
+    quarryLow: `${FOREST}/Color1/Rock_1_K_Color1.gltf`,
+    chunk: `${RESOURCES}/Silver_Nugget_Medium.gltf`,
+    support: `${DUNGEON}/scaffold_pillars_connected.gltf`,
+    minersKeg: `${DUNGEON}/bucket_pickaxes.gltf`,
+    barrow: `${FARMERS.replace('characters', 'assets/gltf')}/wheelbarrow_empty.gltf`,
+
     cog: `${RESOURCES}/Parts_Cog.gltf`,
     chestLarge: `${DUNGEON}/chest_large.gltf`,
     skull: `${HALLOWEEN}/skull.gltf`,
@@ -292,6 +301,14 @@ export const painted: ReadonlySet<string> = new Set([
   'cuttingBoard',
   'homeWell',
   'lanternHanging',
+  'outcrop',
+  'outcropLow',
+  'quarry',
+  'quarryLow',
+  'chunk',
+  'support',
+  'minersKeg',
+  'barrow',
 ]);
 
 /** Small things with more triangles than anyone can see. The number is the part that is kept. */
@@ -328,6 +345,9 @@ export const simplified: Record<string, number> = {
   kitchen: 0.5,
   workbench: 0.5,
   wheelbarrow: 0.5,
+  barrow: 0.45,
+  quarry: 0.6,
+  quarryLow: 0.6,
   shovel: 0.6,
   treasureMap: 0.5,
   mill: 0.6,

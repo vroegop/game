@@ -47,6 +47,12 @@ const CUES = {
     for (let i = 0; i < 5; i++) s.noise(0.12, pick(500, 1600), { gain: 0.5, delay: i * 0.05 });
     s.tone(110, 0.3, { gain: 0.6, to: 45 });
   },
+  /** One load comes loose from a vein, and there is more in it. */
+  crack: (s, j) => {
+    for (let i = 0; i < 3; i++) s.noise(0.09, pick(700, 1900), { gain: 0.42, delay: i * 0.04 });
+    s.tone(150, 0.16, { gain: 0.45, to: 70 });
+    s.tone(1320 * j, 0.12, { type: 'triangle', gain: 0.1, delay: 0.05 });
+  },
   /** Something comes out of the ground. */
   pluck: (s, j) => {
     s.tone(240 * j, 0.09, { type: 'triangle', gain: 0.4, to: 620 });
