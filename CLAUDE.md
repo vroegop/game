@@ -79,7 +79,13 @@ new things that repeat the flag that fits. An `assortment` with `farCells` shows
 - **A ship or an upgrade of it:** `BOATS` in `core/data/sailing.ts`, its look per level in `render/craft/ships.ts` with sails
   that turn (`craft/sails.ts`), its hull in `render/home/hullWater.ts`, then the pictures. The harbor is `HARBOR` there, its stones are in `core/home/sea.ts`.
 - **Land:** outlines (`HOME_LOBES`, `lobes`) and lakes in `core/data/sailing.ts`, which `Landmass` in `core/home/coast.ts` melts
-  together. Trees and rocks of new land come at the end of the layout (`newLand`), because saves count them by number.
+  together. Trees of new land come at the end of the layout (`newLand`), because saves count them by number.
+- **A mining site:** which kinds a region holds and how far apart is `sites` in `core/data/regions.ts`, and how a site is laid out is
+  `SITE` in `gathering.ts`. `Surveyor` in `core/home/sites.ts` lays them out after the trees, and clears those that stand in the way.
+  Saves count rocks by number, so any change to this needs a migration that forgets what was mined (`miningSites`).
+- **A look for rocks, or something that miners left:** `render/craft/mining.ts` with colors in `palette.veins`. All of it has one
+  material and is one draw call. A new prop goes in `PROP_IDS`, with its size in `SITE.propSize`.
+- **Which trees grow where:** `HABITATS` in `gathering.ts`. Only the kind of a tree may change, never its place or number.
 - **A region:** `core/data/regions.ts` with `far` for how much grows there, colors in `palette.regions` and `palette.chart.regions`,
   and shares of grass and flowers in `render/home/decor.ts`.
 - **An old stone:** one line in `WAYSTONES` in `core/data/regions.ts`.
@@ -247,12 +253,19 @@ overshoots a little and settles fast.
 | The interface shrinks with the page                      | Phones as wide as each other call that 360 or 430 px, and a browser takes height. Randy's OnePlus 12R has 360 by 696, and the build panel hid half the view.                        |
 | Clouds hide unseen land from above                       | The view from above would give away what the fog on the map still hides.                                                                                                            |
 | What skills open follows from the XP                     | Nothing is saved, so old saves have what they earned and levels can be tuned. What a save has used before is never closed.                                                          |
-| Rocks of far islands only change their kind              | Saves count rocks by number. `turns` in `regions.ts` makes gold from copper and crystal from iron, in the same places.                                                              |
-| Bronze between copper and iron                           | Randy wants copper, bronze, iron. Tin lies where iron was in the old middle (`HEART_TURNS`), so saves count the same rocks, and iron is a reason to go to the outskirts.            |
+| Ore and stone lie in mining sites                        | Randy's rule. Veins of one kind stand together at the foot of a hill or in bare earth, so a site can be seen from far, and one trip fills a backpack.                               |
+| A vein holds ten loads                                   | Randy's rule. Every load takes the work and gives the goods of one small rock, so the pace stays the same and only searching gets less. The marks around it count the loads.        |
+| An empty vein gets one load back every night             | A site near home stays worth a visit, but going further always gives more. Stars and islets come back in their own ways.                                                            |
+| What is left of a vein shows on the rock                 | Fewer nuggets and a lower rock say it without a number, also from a distance. An empty vein is flat rubble, so nobody walks around it.                                              |
+| Miners left lamps, barrows and ways into hills           | They tell a story and their light shows a site in the evening. They are KayKit models, and share the draw call of the veins.                                                        |
+| Trees show what kind of place it is                      | Randy's rule. Willows by the river, oaks behind the beach, amber trees at the lakes. Around the camp all wood is plain, so a new player can fell every tree.                        |
+| Tools cost five bars and more, and bars more ore         | Randy's rule. A vein gives ten times as much, so a tool is about one good trip. No price is above 20 bars, because that is what a first chest holds.                                |
+| Mining sites show only when the map is close             | On the map of the whole world they would cover everything else.                                                                                                                     |
+| Bronze between copper and iron                           | Randy wants copper, bronze, iron. Tin takes the place of iron in the old middle (`HEART_TURNS`), and iron is a reason to go to the outskirts.                                       |
 | A new wood and metal every ten levels                    | Randy's rule, as in RuneScape. Rocks and trees of a tier give more XP, so a tier takes a little longer than the last, not three times as long.                                      |
 | Metals and woods are named after our islands             | Randy's choice: froststeel, embersteel, starmetal, amberwood, blossom wood, frostpine and starwood, after familiar names first. Level 60 is the last tier.                          |
 | Embersteel needs the lit Great Fire                      | It gives the goal of the whole isle a place in the tiers. The metal has no ore of its own, so star shards open at mining 50 already and mining has no gap.                          |
-| Stars fall at night, one in a night                      | `CRATERS` in the Highlands are the last trees and rocks of the layout, so saves keep their numbers. After the first star every night brings one back, and never on a building.      |
+| Stars fall at night, one in a night                      | `CRATERS` in the Highlands. Stars come first in the list of rocks, so they keep their numbers. After the first one every night brings one back, never on a building.                |
 | Metal is tinted by its grey                              | Faces, handles and ribbons keep their own color (`tint` with `metal` or `plate`), so every tier of one model reads as another metal.                                                |
 | Gold is only for beautiful things                        | Randy's rule: gold is for jewelry. Steel took its place in every tool, and gold keeps furniture, houses and ships.                                                                  |
 | Mining, smelting, smithing and strength are apart        | Randy's rule. Each step of a metal asks for its own skill, so somebody can be a great smith who still needs a miner's levels.                                                       |

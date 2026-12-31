@@ -50,6 +50,7 @@ export function decor(stage: Stage): View {
     ...plants.scenery.flatMap(footprint),
     ...WAYSTONE_IDS.map((id) => ({ ...waystoneAt(id), r: WAYSTONE.radius })),
     ...villageGround(),
+    ...plants.sites.flatMap(({ earth }) => earth.map((c) => ({ ...c, r: c.r * 0.8 }))),
   ]);
   const isOpen = (x: number, z: number) =>
     onLand(x, z, HOME_ISLAND.beach + 0.1, 0.4) &&

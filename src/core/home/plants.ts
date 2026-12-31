@@ -8,6 +8,7 @@ import {
   TOOL_YIELD,
   TREE,
   VEIN,
+  ISLE_IDS,
   type IsletId,
   type OuterId,
   type RockKind,
@@ -17,7 +18,16 @@ import {
 import type { Vec2 } from '../math';
 import type { Rng } from '../rng';
 import { Near } from '../rules/near';
-import { homeLayout, isleLayout, type RockSpot, type Scenery, type TreeSpot } from './layout';
+import {
+  footprint,
+  homeLayout,
+  isleLayout,
+  type Prop,
+  type RockSpot,
+  type Scenery,
+  type Site,
+  type TreeSpot,
+} from './layout';
 import { isletLayout, outerAt } from './sea';
 
 interface PlantBase extends Vec2 {
@@ -40,6 +50,10 @@ export interface Rock extends PlantBase {
   readonly kind: RockKind;
   /** 1, or larger for a vein. */
   readonly size: number;
+  /** How many times it still gives something, and how many when it is whole. */
+  loads: number;
+  readonly whole: number;
+  /** Left of the load that the hero works on. */
   hits: number;
 }
 export interface Sapling extends PlantBase {
@@ -55,23 +69,27 @@ export type Plant = Tree | Rock | Sapling;
 export type Target = Tree | Rock;
 
 export const isOwn = (plant: Plant) => plant.type !== 'rock' && plant.index === null;
-export const hitsNeeded = (t: Target) =>
-  t.type === 'tree' ? timberOf(t.kind).hits : ROCKS[t.kind].hits * (t.size > 1 ? VEIN.hits : 1);
-/** How many times the usual comes out: a vein is a large rock. */
-export const richness = (t: Target) => (t.type === 'rock' && t.size > 1 ? VEIN.yields : 1);
-/** What comes out of a tree or rock with a tool, on average. */
+/** Work for a tree, or for one load of a rock. */
+export const hitsNeeded = (t: Target) => (t.type === 'tree' ? timberOf(t.kind) : ROCKS[t.kind]).hits;
+/** What comes out of a tree, or in one load out of a rock, with a tool. On average. */
 export const yieldOf = (t: Target, tool: Tier) =>
-  (t.type === 'tree' ? timberOf(t.kind) : ROCKS[t.kind]).yields * richness(t) * TOOL_YIELD[tool];
+  (t.type === 'tree' ? timberOf(t.kind) : ROCKS[t.kind]).yields * TOOL_YIELD[tool];
+/** Veins on land to live on get their loads back. Islets are renewed as a whole, and stars have to fall. */
+export const isRestored = ({ whole, kind, outer }: Rock) =>
+  whole > 1 && kind !== 'star' && !(outer && isIslet(outer));
 /** Saplings grow in small steps, so the player sees that something happened. */
 export const saplingSize = (s: Sapling) =>
   s.size * (0.16 + 0.6 * (Math.floor((1 - Math.max(0, s.left) / TREE.growSeconds) * 6) / 6));
 
+/** Veins that are not whole, by their number: how many loads they have left. */
+type Veins = Record<string, number>;
 /** What the player did on land across the water. */
 export interface OuterState {
   /** How many times it got new rocks. Only islets do. */
   round: number;
   felled: number[];
   mined: number[];
+  veins: Veins;
   /** The player has been there. */
   known: boolean;
 }
@@ -85,7 +103,9 @@ interface Outer {
 export interface PlantsState {
   outer: Partial<Record<OuterId, OuterState>>;
   felled: number[];
+  /** Rocks that are gone for good. */
   mined: number[];
+  veins: Veins;
   /** `left` is 0 for a planted tree that has grown up. */
   planted: { x: number; z: number; kind: TreeKind; size: number; turn: number; left: number }[];
 }
@@ -102,6 +122,12 @@ export class Plants {
   readonly near = new Near<Plant>();
   /** Hills and landmarks. They never change. */
   readonly scenery: readonly Scenery[];
+  /** Where to mine. */
+  readonly sites: readonly Site[];
+  /** What miners left there. */
+  readonly props: readonly Prop[];
+  /** Empty veins. They are not in the way, and they come back after a night. */
+  readonly rubble: Rock[] = [];
   /** Goes up when something appears or disappears. */
   version = 0;
   readonly outer: Readonly<Record<OuterId, Outer>>;
@@ -110,15 +136,16 @@ export class Plants {
   /** Every place where a star can lie, with its number. */
   private readonly stars: readonly (RockSpot & { index: number })[];
 
-  constructor(state: PlantsState) {
+  /** `isBuiltOn` tells whether something of the player is this close to a place. */
+  constructor(state: PlantsState, isBuiltOn: (at: Vec2, r: number) => boolean = () => false) {
     this.felled = new Set(state.felled);
     this.mined = new Set(state.mined);
-    const { trees, rocks, scenery } = homeLayout();
+    const { trees, rocks, scenery, sites } = homeLayout();
     trees.forEach((t, index) => {
-      if (!this.felled.has(index)) this.addTree(t, index);
+      if (!t.cleared && !this.felled.has(index)) this.addTree(t, index);
     });
     rocks.forEach((r, index) => {
-      if (!this.mined.has(index)) this.addRock(r, index);
+      if (!this.mined.has(index)) this.addRock(r, index, undefined, state.veins[index]);
     });
     this.stars = rocks.flatMap((r, index) => (r.kind === 'star' ? [{ ...r, index }] : []));
     this.outer = Object.fromEntries(
@@ -127,11 +154,28 @@ export class Plants {
         return [id, { round, known, felled: new Set(felled), mined: new Set(mined) }];
       }),
     ) as Record<OuterId, Outer>;
-    this.scenery = [...scenery, ...OUTER_IDS.flatMap((id) => this.growOuter(id))];
+    const hills = [...scenery, ...OUTER_IDS.flatMap((id) => this.growOuter(id, state.outer[id]?.veins))];
     for (const p of state.planted) {
       if (p.left > 0) this.put({ ...p, type: 'sapling', index: null, r: 0.2 });
       else this.addTree(p, null);
     }
+    this.sites = [...sites, ...ISLE_IDS.flatMap((id) => isleLayout(id).sites)];
+
+    // Mining sites came later than many homes, and what the player has goes first.
+    const isTaken = (at: Vec2, r: number) =>
+      isBuiltOn(at, r) || state.planted.some((p) => Math.hypot(p.x - at.x, p.z - at.z) < r + 0.8);
+    this.scenery = hills.filter((hill) => !hill.late || !footprint(hill).some((c) => isTaken(c, c.r + 1)));
+    this.props = this.sites
+      .flatMap((site) => site.props)
+      .filter((prop) => !isTaken(prop, prop.r + 0.5) && (prop.id !== 'adit' || this.hasHill(prop)));
+    for (const plant of [...this.list, ...this.rubble])
+      if (plant.type === 'rock' && plant.index !== null && isTaken(plant, plant.r)) this.forget(plant);
+  }
+
+  private hasHill(at: Vec2): boolean {
+    return this.scenery.some((thing) =>
+      footprint(thing).some((c) => Math.hypot(c.x - at.x, c.z - at.z) < c.r + 1),
+    );
   }
 
   save(): PlantsState {
@@ -144,10 +188,16 @@ export class Plants {
     const outer = Object.fromEntries(
       Object.entries(this.outer).map(([id, { round, known, felled, mined }]) => [
         id,
-        { round, known, felled: [...felled], mined: [...mined] },
+        { round, known, felled: [...felled], mined: [...mined], veins: this.veinsOf(id as OuterId) },
       ]),
     );
-    return { felled: [...this.felled], mined: [...this.mined], planted, outer };
+    return { felled: [...this.felled], mined: [...this.mined], veins: this.veinsOf(), planted, outer };
+  }
+  private veinsOf(land?: OuterId): Veins {
+    const veins: Veins = {};
+    for (const p of [...this.list, ...this.rubble])
+      if (p.type === 'rock' && p.outer === land && p.loads < p.whole) veins[p.index!] = p.loads;
+    return veins;
   }
 
   get trees(): Tree[] {
@@ -182,15 +232,60 @@ export class Plants {
     return this.addTree(sapling, null);
   }
 
-  remove(plant: Plant): void {
+  private takeAway(plant: Plant): boolean {
     const i = this.list.indexOf(plant);
-    if (i < 0) return;
+    if (i < 0) return false;
     this.list.splice(i, 1);
     this.near.remove(plant);
+    return true;
+  }
+  remove(plant: Plant): void {
+    if (!this.takeAway(plant)) return;
     if (plant.type === 'sapling') this.saplings.splice(this.saplings.indexOf(plant), 1);
     const gone = plant.outer ? this.outer[plant.outer] : { felled: this.felled, mined: this.mined };
     if (plant.index !== null) (plant.type === 'rock' ? gone.mined : gone.felled).add(plant.index);
     this.version += 1;
+  }
+
+  /** One load comes out of a rock. Returns whether it was the last. */
+  mine(rock: Rock): boolean {
+    rock.loads -= 1;
+    if (rock.loads > 0) {
+      rock.hits = hitsNeeded(rock);
+      return false;
+    }
+    if (isRestored(rock)) {
+      this.takeAway(rock);
+      this.rubble.push(rock);
+      this.version += 1;
+    } else this.remove(rock);
+    return true;
+  }
+  /** In the night veins get some loads back. What was built on an empty one ends it. */
+  restoreVeins(isBuiltOn: (at: Vec2, r: number) => boolean): void {
+    for (const p of this.list)
+      if (p.type === 'rock' && p.loads < p.whole && isRestored(p))
+        p.loads = Math.min(p.whole, p.loads + VEIN.restores);
+    for (const rock of this.rubble.splice(0)) {
+      if (isBuiltOn(rock, rock.r)) {
+        this.minedOn(rock).add(rock.index!);
+        continue;
+      }
+      rock.loads = VEIN.restores;
+      rock.hits = hitsNeeded(rock);
+      this.put(rock);
+    }
+    this.version += 1;
+  }
+  /** Takes a rock out of the world for good. */
+  private forget(rock: Rock): void {
+    const i = this.rubble.indexOf(rock);
+    if (i < 0) return this.remove(rock);
+    this.rubble.splice(i, 1);
+    this.minedOn(rock).add(rock.index!);
+  }
+  private minedOn({ outer }: Rock): Set<number> {
+    return outer ? this.outer[outer].mined : this.mined;
   }
 
   /** Places of stars that were broken. */
@@ -216,16 +311,16 @@ export class Plants {
     return true;
   }
   /** Returns the hills that stand there. */
-  private growOuter(id: OuterId): readonly Scenery[] {
+  private growOuter(id: OuterId, veins: Veins = {}): readonly Scenery[] {
     const { round, felled, mined } = this.outer[id];
     const { trees, rocks, scenery } = isIslet(id)
       ? { ...isletLayout(id, round), scenery: [] }
       : isleLayout(id);
     trees.forEach((t, index) => {
-      if (!felled.has(index)) this.addTree(t, index, id);
+      if (!t.cleared && !felled.has(index)) this.addTree(t, index, id);
     });
     rocks.forEach((r, index) => {
-      if (!mined.has(index)) this.addRock(r, index, id);
+      if (!mined.has(index)) this.addRock(r, index, id, veins[index]);
     });
     return scenery;
   }
@@ -245,17 +340,19 @@ export class Plants {
     return best;
   }
 
-  private addRock(spot: RockSpot, index: number, outer?: OuterId): void {
+  private addRock({ loads: whole, ...spot }: RockSpot, index: number, outer?: OuterId, left = whole): void {
     const rock: Rock = {
       ...spot,
       type: 'rock',
       index,
       r: 1.05 * spot.size,
-      hits: 0,
+      loads: Math.min(left, whole),
+      whole,
+      hits: ROCKS[spot.kind].hits,
       ...(outer && { outer }),
     };
-    rock.hits = hitsNeeded(rock);
-    this.put(rock);
+    if (rock.loads) this.put(rock);
+    else this.rubble.push(rock);
   }
   private addTree(t: TreeSpot, index: number | null, outer?: OuterId): Tree {
     const { x, z, kind, size, turn } = t;

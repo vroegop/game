@@ -1,8 +1,7 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
-import { hitsNeeded, saplingSize, type Plant, type Rock, type Tree } from '../../core/home/plants';
+import { saplingSize, type Plant, type Rock, type Tree } from '../../core/home/plants';
 import { TREE_FALL_SECONDS } from '../../core/home/home';
 import type { Vec2 } from '../../core/math';
-import { rock } from '../craft/goods';
 import type { Flock } from '../engine/flock';
 import { treeParts } from '../craft/trees';
 import type { Part } from '../engine/geometry';
@@ -21,6 +20,8 @@ const scale = new Vector3();
 /** A tree further away than this never hides the hero. */
 const HIDES = 5.5;
 
+/** Rocks are in `SitesView`. */
+type Growing = Exclude<Plant, Rock>;
 interface Copy {
   flock: Flock;
   slot: number;
@@ -30,10 +31,10 @@ interface Copy {
   tween: Tween | null;
 }
 
-/** Trees, saplings and rocks. Each kind is one draw call, and it stays one while a tree shakes or falls. */
+/** Trees and saplings. Each kind is one draw call, and it stays one while a tree shakes or falls. */
 export class PlantsView implements View {
   private readonly stage: Stage;
-  private readonly copies = new Map<Plant, Copy>();
+  private readonly copies = new Map<Growing, Copy>();
   private readonly flocks = new Map<string, Flock>();
   private version = -1;
   /** Trees that are see-through now. */
@@ -44,8 +45,6 @@ export class PlantsView implements View {
     stage.on('treeHit', ({ tree, away }) => this.treeHit(tree, away));
     stage.on('treeFalls', ({ tree, away }) => this.treeFalls(tree, away));
     stage.on('treeDown', ({ tree, away }) => this.treeDown(tree, away));
-    stage.on('rockHit', ({ rock }) => this.rockHit(rock));
-    stage.on('rockBreaks', ({ rock }) => this.rockBreaks(rock));
     stage.on('treeGrown', ({ tree, from }) => {
       this.sync();
       const copy = this.copies.get(tree);
@@ -81,34 +80,26 @@ export class PlantsView implements View {
     const { models, game } = this.stage;
     const { plants } = game.home;
     this.version = plants.version;
-    const standing = new Set(plants.list);
+    const standing = new Set<Plant>(plants.list);
     for (const [plant, copy] of this.copies)
       if (!standing.has(plant)) {
         this.stage.stop(copy.tween);
         this.release(plant, copy);
       }
     for (const plant of plants.list) {
-      if (this.copies.has(plant)) continue;
-      let size: number;
-      let flock: Flock;
-      if (plant.type === 'rock') {
-        const look = rock(models, plant.kind);
-        flock = this.flock(plant.kind, () => look.parts);
-        size = look.size * plant.size;
-      } else {
-        flock = this.flock(plant.kind, () => treeParts(models, plant.kind));
-        size = plant.type === 'sapling' ? saplingSize(plant) : plant.size;
-      }
+      if (plant.type === 'rock' || this.copies.has(plant)) continue;
+      const flock = this.flock(plant.kind, () => treeParts(models, plant.kind));
+      const size = plant.type === 'sapling' ? saplingSize(plant) : plant.size;
       const slot = flock.add(plant.x, 0, plant.z, plant.turn, size);
       this.copies.set(plant, { flock, slot, size, glass: null, tween: null });
     }
   }
-  private release(plant: Plant, copy: Copy): void {
+  private release(plant: Growing, copy: Copy): void {
     copy.flock.remove(copy.slot);
     if (copy.glass !== null) this.glass(plant).remove(copy.glass);
     this.copies.delete(plant);
   }
-  private place(plant: Plant, copy: Copy, height = copy.size): void {
+  private place(plant: Growing, copy: Copy, height = copy.size): void {
     copy.flock.set(copy.slot, plant.x, 0, plant.z, plant.turn, copy.size, height);
   }
   /** Leans a tree over in the direction it was hit. */
@@ -137,10 +128,10 @@ export class PlantsView implements View {
 
   // ---------- Trees in front of the hero ----------
 
-  private glass(plant: Plant): Flock {
+  private glass(plant: Growing): Flock {
     return this.flock(
       `glass-${plant.kind}`,
-      () => seeThrough(treeParts(this.stage.models, plant.kind as Tree['kind'])),
+      () => seeThrough(treeParts(this.stage.models, plant.kind)),
       'always',
     );
   }
@@ -223,30 +214,6 @@ export class PlantsView implements View {
       size: 0.16,
       spread: 1,
     });
-  }
-
-  private rockHit(target: Rock): void {
-    const { stage } = this;
-    const at = { x: target.x, y: 1.1, z: target.z };
-    stage.shake(0.07);
-    stage.chips.burst(at, palette.rock[target.kind], 10, { speed: 5 });
-    if (target.kind !== 'stone') stage.sparks.burst(at, palette.oreSpark[target.kind], 5, { speed: 4 });
-    const copy = this.copies.get(target);
-    if (!copy) return;
-    const whole = rock(stage.models, target.kind).size * target.size;
-    const size = whole * (0.8 + (0.2 * target.hits) / hitsNeeded(target));
-    stage.stop(copy.tween);
-    copy.tween = stage.tween(0.2, (k) => {
-      const squash = Math.sin(k * Math.PI);
-      copy.size = size * (1 + squash * 0.12);
-      this.place(target, copy, size * (1 - squash * 0.1));
-    });
-  }
-  private rockBreaks({ x, z, kind }: Rock): void {
-    const { stage } = this;
-    stage.shake(0.25);
-    stage.chips.burst({ x, y: 1.1, z }, palette.rock[kind], 26, { speed: 7, up: 6, size: 0.2, spread: 0.7 });
-    stage.dust({ x, y: 0.3, z }, 14);
   }
 }
 

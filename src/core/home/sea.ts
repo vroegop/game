@@ -78,9 +78,10 @@ export function isletLayout(id: IsletId, round: number): { trees: TreeSpot[]; ro
       return put(x, z, rng.next() * Math.PI * 2);
     }
   };
-  place(2.2, (x, z, turn) => rocks.push({ x, z, turn, kind: vein, size: VEIN.size }));
+  place(2.2, (x, z, turn) => rocks.push({ x, z, turn, kind: vein, size: VEIN.size[1], loads: VEIN.loads }));
   for (const [kind, count] of Object.entries(rockCounts) as [RockKind, number][])
-    for (let i = 0; i < count; i++) place(1.5, (x, z, turn) => rocks.push({ x, z, turn, kind, size: 1 }));
+    for (let i = 0; i < count; i++)
+      place(1.5, (x, z, turn) => rocks.push({ x, z, turn, kind, size: 1, loads: 1 }));
   for (let i = 0; i < treeCount; i++)
     place(0.95, (x, z, turn) =>
       trees.push({ x, z, turn, kind: rng.pick(TREES), size: rng.range(0.82, 1.1) }),

@@ -36,13 +36,14 @@ function work(kind: RockKind | 'tree', tier: Tier, seed = 1) {
   }, seed);
   const { home, events, run } = world;
   const target = home.plants.list.find((p): p is Target =>
-    kind === 'tree' ? p.type === 'tree' : p.type === 'rock' && p.kind === kind && p.size === 1,
+    kind === 'tree' ? p.type === 'tree' : p.type === 'rock' && p.kind === kind,
   )!;
   // Nothing else in reach.
   for (const p of home.plants.near.around(target, 12)) if (p !== target) home.plants.remove(p);
   let blows = 0;
   events.on('treeHit', () => (blows += 1));
   events.on('rockHit', () => (blows += 1));
+  events.on('loadBreaks', () => (blows += 1));
   events.on('rockBreaks', () => (blows += 1));
   home.hero.place({ x: target.x + target.r + 0.6, z: target.z }, -Math.PI / 2);
   home.input.amount = 0.01;
@@ -115,19 +116,19 @@ describe('bronze', () => {
       ];
     });
 
-  it('is made of two copper ore and one tin, and forged between copper and iron', () => {
-    const { home, player, run } = smithy({ ore: 6, tin: 3, wood: 3, oak: 2 });
+  it('is made of four copper ore and two tin, and forged between copper and iron', () => {
+    const { home, player, run } = smithy({ ore: 24, tin: 12, wood: 6, oak: 2 });
     home.hero.place({ x: 1, z: 2.8 });
     run(2);
-    expect(player.stock.count('ore')).toBe(6);
+    expect(player.stock.count('ore')).toBe(24);
     expect(home.menu).toMatchObject({ id: 'furnace' });
-    for (let i = 0; i < 3; i++) expect(home.works.add('tin')).toBe(true);
-    run(60, () => player.stock.count('bronzebar') === 3);
-    expect(player.stock.count('bronzebar')).toBe(3);
+    for (let i = 0; i < 6; i++) expect(home.works.add('tin')).toBe(true);
+    run(80, () => player.stock.count('bronzebar') === 6);
+    expect(player.stock.count('bronzebar')).toBe(6);
     expect([player.stock.count('ore'), player.stock.count('tin')]).toEqual([0, 0]);
     expect(home.nextTier('pick')).toMatchObject({
       tier: TIER.bronze,
-      cost: { bronzebar: 3, oak: 2 },
+      cost: { bronzebar: 6, oak: 2 },
       isOpen: true,
     });
     home.hero.place({ x: -3, z: 2.6 });
@@ -137,13 +138,13 @@ describe('bronze', () => {
     expect(player.quests.did('forge:bronze')).toBe(true);
     expect(home.nextTier('pick')).toMatchObject({
       tier: TIER.iron,
-      cost: { ironbar: 3, willow: 3 },
+      cost: { ironbar: 8, willow: 3 },
       isOpen: false,
     });
   });
 
   it('goes on with steel from iron and oak, and froststeel from steel and ice crystal', () => {
-    const { home, player, run } = smithy({ iron: 4, oak: 4, crystal: 2, wood: 1 });
+    const { home, player, run } = smithy({ iron: 8, oak: 6, crystal: 4, wood: 1 });
     home.hero.place({ x: 1, z: 2.8 });
     run(0.5);
     expect(home.works.add('steel')).toBe(false);
@@ -159,7 +160,7 @@ describe('bronze', () => {
   });
 
   it('mixes metals in one queue, a bar for every tap, and takes the last one back', () => {
-    const { home, player, run, game } = smithy({ ore: 8, tin: 2, iron: 4, wood: 6 });
+    const { home, player, run, game } = smithy({ ore: 14, tin: 4, iron: 8, wood: 6 });
     // Too far away nothing goes in.
     home.hero.place({ x: 1, z: 6 });
     run(0.5);
@@ -172,7 +173,7 @@ describe('bronze', () => {
     expect(home.works.add('ore')).toBe(false);
     expect(['ore', 'tin', 'iron', 'wood'].map((g) => player.stock.count(g as 'ore'))).toEqual([0, 0, 0, 0]);
     home.works.takeBack();
-    expect([player.stock.count('iron'), player.stock.count('wood')]).toEqual([2, 1]);
+    expect([player.stock.count('iron'), player.stock.count('wood')]).toEqual([4, 1]);
     const queue = ['ore', 'ore', 'tin', 'tin', 'iron'];
     expect(game.save().home.pieces[0]!.furnace).toMatchObject({ queue });
     run(70);
@@ -180,7 +181,7 @@ describe('bronze', () => {
   });
 
   it('shows how to go on when bars that are done have no room', () => {
-    const { home, player, run } = smithy({ ore: 2, bar: 20, wood: 1 }, TIER.bronze);
+    const { home, player, run } = smithy({ ore: 3, bar: 20, wood: 1 }, TIER.bronze);
     player.xp.smithing = 0;
     player.quests.finish('smelt');
     player.quests.finish('forge');
@@ -211,10 +212,10 @@ describe('bronze', () => {
       player.quests.pin(quests.pinned);
       return home.guide.landmark();
     };
-    expect(guided(TIER.flint, { ore: 10, wood: 10 })).toMatchObject({ piece: { id: 'furnace' } });
-    expect(guided(TIER.flint, { bar: 3 })).toMatchObject({ piece: { id: 'anvil' } });
-    expect(guided(TIER.copper, { ore: 10, wood: 10, oak: 2 })).toMatchObject({ plant: { kind: 'tin' } });
-    expect(guided(TIER.copper, { bronzebar: 3, oak: 2 })).toMatchObject({ piece: { id: 'anvil' } });
+    expect(guided(TIER.flint, { ore: 15, wood: 10 })).toMatchObject({ piece: { id: 'furnace' } });
+    expect(guided(TIER.flint, { bar: 5 })).toMatchObject({ piece: { id: 'anvil' } });
+    expect(guided(TIER.copper, { ore: 20, wood: 10, oak: 2 })).toMatchObject({ plant: { kind: 'tin' } });
+    expect(guided(TIER.copper, { bronzebar: 6, oak: 2 })).toMatchObject({ piece: { id: 'anvil' } });
   });
 });
 

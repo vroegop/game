@@ -136,17 +136,17 @@ test('keeps saying what to do, and names the wood for the copper bars', async ({
   await start(page, ({ player, home }) => {
     player.quests.done = ['flint', 'tree', 'pick', 'stone', 'room', 'bed', 'chest', 'sleep'];
     player.quests.pinned = 'smelt';
-    player.stock = { ...player.stock, hasChest: true, chest: { ore: 6 } };
+    player.stock = { ...player.stock, hasChest: true, chest: { ore: 15 } };
     const furnace = { queue: [], left: 0, out: [] };
     home.pieces = [{ id: 'furnace', ...snap('thing', 1, 1, 0), furnace }];
   });
   const step = page.locator('.next-step');
-  await expect(step).toHaveText('Get 3 wood');
+  await expect(step).toHaveText('Get 5 wood');
   // Longer than the arrow of later quests stays.
   await page.waitForTimeout(10_000);
-  await expect(page.getByText('Smelt three copper bars')).toBeInViewport();
+  await expect(page.getByText('Smelt five copper bars')).toBeInViewport();
   await expect(step).toBeInViewport();
-  await ask(page, (g) => void (g.player.stock.chest.wood = 3));
+  await ask(page, (g) => void (g.player.stock.chest.wood = 5));
   await ask(page, (g) => g.events.emit('changed', undefined));
   await expect(step).toHaveText('Bring it to the furnace');
 });

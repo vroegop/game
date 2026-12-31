@@ -80,6 +80,9 @@ export interface GameEvents {
   treeFalls: { tree: Tree; away: Vec2 };
   treeDown: { tree: Tree; away: Vec2 };
   rockHit: { rock: Rock };
+  /** One load came out of a vein, and there is more in it. */
+  loadBreaks: { rock: Rock };
+  /** The last load came out. */
   rockBreaks: { rock: Rock };
   /** Goods start to fly to the hero; `pickedUp` comes when they arrive. */
   gained: { what: LooseId; n: number };
