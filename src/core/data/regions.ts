@@ -1,4 +1,4 @@
-import type { RockKind, TreeKind } from './gathering';
+import type { RockKind, SitePlan, TreeKind } from './gathering';
 import type { GoodId } from './goods';
 import type { IsleId } from './sailing';
 
@@ -10,21 +10,23 @@ export interface Growth {
   /** Groups of trees, and how many stand in each. */
   groves: number;
   perGrove: number;
+  /**
+   * Rocks from before there were mining sites. They are gone, but the trees took their places after them, so without
+   * these numbers every tree would move and saves would be wrong. What can be mined is in `sites`.
+   */
   stone: number;
   ore: number;
   iron: number;
-  /** Rocks that hold four times as much. */
   veins: { ore: number; iron: number };
   hills: number;
 }
-/**
- * Iron lies on the outskirts of Homestead Isle. In the old middle there is tin in the same places, so
- * the rocks keep their numbers.
- */
+/** Iron lies on the outskirts of Homestead Isle. In the old middle there is tin in its place. */
 export const HEART_TURNS: Partial<Record<RockKind, RockKind>> = { iron: 'tin' };
 interface RegionInfo {
   name: string;
   trees: readonly TreeKind[];
+  /** What can be mined here, and how close together. */
+  sites: SitePlan;
   /** The far island that it covers. Without one it lies on Homestead Isle. */
   isle?: IsleId;
   /**
@@ -36,8 +38,6 @@ interface RegionInfo {
   wide?: Growth & { parts: readonly RegionPart[] };
   /** Land from when the world grew. It has numbers after everything before it, so saves stay right. */
   far?: Growth & { parts: readonly RegionPart[] };
-  /** Rocks that hold something else here. They keep their number and place, so saves stay right. */
-  turns?: Partial<Record<RockKind, RockKind>>;
   /** What the sea leaves on this shore in the morning, once the player knows it. */
   tide?: { good: GoodId; n: number };
 }
@@ -47,6 +47,7 @@ export const REGIONS = {
   vale: {
     name: 'Harbor Vale',
     trees: ['pine', 'round', 'block'],
+    sites: { apart: 32, holds: { stone: 2, ore: 3, tin: 1 } },
     heart: {
       parts: [[-4, 6, 34]],
       groves: 9,
@@ -61,6 +62,7 @@ export const REGIONS = {
   pines: {
     name: 'Whispering Pines',
     trees: ['pine', 'pineTall', 'pine', 'cone'],
+    sites: { apart: 42, holds: { stone: 2, ore: 4, iron: 2 } },
     heart: {
       parts: [
         [-14, -64, 44],
@@ -101,6 +103,7 @@ export const REGIONS = {
   meadows: {
     name: 'Mill Meadows',
     trees: ['round', 'block'],
+    sites: { apart: 46, holds: { stone: 3, ore: 4, iron: 1 } },
     heart: {
       parts: [
         [36, 38, 40],
@@ -128,6 +131,7 @@ export const REGIONS = {
   woods: {
     name: 'Amber Woods',
     trees: ['autumnRound', 'autumnBlock', 'autumnRound', 'round'],
+    sites: { apart: 48, holds: { stone: 2, ore: 3, iron: 2 } },
     heart: {
       parts: [[94, 0, 40]],
       groves: 26,
@@ -165,6 +169,7 @@ export const REGIONS = {
   highlands: {
     name: 'The Highlands',
     trees: ['cone', 'pineTall'],
+    sites: { apart: 30, holds: { stone: 4, ore: 3, iron: 5 } },
     heart: {
       parts: [
         [78, -84, 46],
@@ -203,7 +208,7 @@ export const REGIONS = {
     name: 'The Golden Coast',
     isle: 'golden',
     trees: ['palm'],
-    turns: { ore: 'gold' },
+    sites: { apart: 42, holds: { gold: 4, stone: 3, iron: 1 } },
     tide: { good: 'gold', n: 3 },
     wide: {
       parts: [[-165, 290, 85]],
@@ -233,7 +238,7 @@ export const REGIONS = {
     name: 'Frostfell',
     isle: 'frost',
     trees: ['snowPine', 'snowPine', 'snowCone'],
-    turns: { iron: 'crystal' },
+    sites: { apart: 42, holds: { crystal: 5, stone: 3, ore: 1 } },
     tide: { good: 'crystal', n: 2 },
     wide: {
       parts: [[-270, -285, 92]],
@@ -263,6 +268,7 @@ export const REGIONS = {
     name: 'Blossom Isle',
     isle: 'blossom',
     trees: ['blossomRound', 'blossomBlock', 'blossomRound'],
+    sites: { apart: 46, holds: { stone: 2, ore: 2, iron: 2 } },
     tide: { good: 'blossom', n: 3 },
     wide: {
       parts: [[300, 300, 80]],
@@ -292,6 +298,7 @@ export const REGIONS = {
   giants: {
     name: 'The Old Forest',
     trees: ['pineTall', 'pineTall', 'pine', 'cone'],
+    sites: { apart: 60, holds: { stone: 2, ore: 2, tin: 1, iron: 1 } },
     far: {
       parts: [
         [320, -590, 130],
@@ -310,6 +317,7 @@ export const REGIONS = {
   heath: {
     name: 'The Heather Moors',
     trees: ['cone', 'pine'],
+    sites: { apart: 42, holds: { stone: 3, ore: 2, tin: 2, iron: 2 } },
     far: {
       parts: [
         [520, -390, 105],
@@ -326,7 +334,8 @@ export const REGIONS = {
   },
   lakes: {
     name: 'The Lakelands',
-    trees: ['round', 'willow', 'block'],
+    trees: ['round', 'autumnRound', 'block'],
+    sites: { apart: 54, holds: { stone: 2, ore: 3, tin: 1, iron: 1 } },
     far: {
       parts: [
         [480, -170, 130],
@@ -344,6 +353,7 @@ export const REGIONS = {
   downs: {
     name: 'The Sunlit Downs',
     trees: ['round', 'block'],
+    sites: { apart: 54, holds: { stone: 3, ore: 3, tin: 1, iron: 1 } },
     far: {
       parts: [
         [790, -120, 120],
@@ -361,6 +371,7 @@ export const REGIONS = {
   crags: {
     name: 'The Stormcrags',
     trees: ['cone', 'pineTall', 'snowCone'],
+    sites: { apart: 33, holds: { stone: 3, ore: 1, tin: 1, iron: 5 } },
     far: {
       parts: [
         [740, -510, 130],
@@ -379,7 +390,7 @@ export const REGIONS = {
     name: 'The Sunken Dunes',
     isle: 'golden',
     trees: ['palm'],
-    turns: { ore: 'gold' },
+    sites: { apart: 42, holds: { gold: 5, stone: 3, iron: 1 } },
     far: {
       parts: [
         [-360, 520, 110],
@@ -398,7 +409,7 @@ export const REGIONS = {
     name: 'The Crystal Reach',
     isle: 'frost',
     trees: ['snowCone', 'snowPine'],
-    turns: { iron: 'crystal' },
+    sites: { apart: 42, holds: { crystal: 6, stone: 3, ore: 1 } },
     far: {
       parts: [
         [-510, -560, 110],
@@ -418,6 +429,7 @@ export const REGIONS = {
     name: 'The Petal Hills',
     isle: 'blossom',
     trees: ['blossomBlock', 'blossomRound'],
+    sites: { apart: 42, holds: { stone: 3, ore: 2, iron: 2 } },
     far: {
       parts: [
         [430, 560, 100],

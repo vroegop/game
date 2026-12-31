@@ -49,7 +49,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 39;
+export const SAVE_VERSION = 40;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -121,10 +121,18 @@ const workQueue = z.object({
   twin: z.optional(z.object({ left: amount })),
   out: z.array(good),
 });
-const outer = z.object({ round: count, known: z.boolean(), felled: z.array(count), mined: z.array(count) });
+const veins = z.record(z.string(), count) as unknown as z.ZodMiniType<Record<string, number>>;
+const outer = z.object({
+  round: count,
+  known: z.boolean(),
+  felled: z.array(count),
+  mined: z.array(count),
+  veins,
+});
 const home = z.object({
   felled: z.array(count),
   mined: z.array(count),
+  veins,
   planted: z.array(
     z.object({ x: place, z: place, kind: treeKind, size: amount, turn: z.number(), left: amount }),
   ),
@@ -442,6 +450,11 @@ export const migrations: Migrations = {
     if (home.surprises.next === 'trader') home.surprises.next = 'none';
     return save;
   }),
+  // Until version 40 rocks lay everywhere and gave something once. Now they lie together in mining sites.
+  39: forGames((save) => {
+    miningSites(save as unknown as SaveV39);
+    return save;
+  }),
 };
 
 type AnyGame = { player: object; home: object };
@@ -453,6 +466,23 @@ function forGames(change: (save: AnyGame) => unknown): (data: unknown) => unknow
   return (data) => (hasGame(data) ? change(data) : data);
 }
 
+interface SaveV39 {
+  home: Land & { outer: Record<string, Land> };
+}
+interface Land {
+  mined: number[];
+  veins?: object;
+}
+/** All rocks lie in new places, so what was mined means nothing. Only the stars and the islets are as they were. */
+function miningSites({ home }: SaveV39): void {
+  const [first, last] = [359, 376];
+  home.mined = home.mined.filter((i) => i >= first && i <= last).map((i) => i - first);
+  home.veins = {};
+  for (const [id, land] of Object.entries(home.outer)) {
+    if (['golden', 'frost', 'blossom'].includes(id)) land.mined = [];
+    land.veins = {};
+  }
+}
 interface SaveV38 {
   home: { village?: object; surprises: { next: string | null; trader: object | null } };
 }

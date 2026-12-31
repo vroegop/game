@@ -140,7 +140,6 @@ import { newSurprises, Surprises, type SurprisesState } from './surprises';
 import {
   isOwn,
   Plants,
-  richness,
   yieldOf,
   type Plant,
   type PlantsState,
@@ -199,6 +198,7 @@ export interface HomeState extends PlantsState {
 export const newHome = (): HomeState => ({
   felled: [],
   mined: [],
+  veins: {},
   planted: [],
   outer: {},
   gate: { ...GATE.cost },
@@ -459,8 +459,12 @@ export class HomeSim {
     this.player = world.player;
     this.rng = world.rng;
     this.timers = world.timers;
-    this.plants = new Plants(state);
     this.pieces = new Pieces(state.pieces);
+    const { treasure } = state.surprises;
+    this.plants = new Plants(
+      state,
+      (at, r) => this.isBuiltOver(at, r) || (!!treasure && distance(treasure, at) < r + 1.5),
+    );
     // The craters came later than some houses.
     for (const p of [...this.plants.list]) if (isStar(p) && this.isBuiltOver(p)) this.plants.remove(p);
     this.camps = new Camps(this.pieces);
@@ -1043,11 +1047,13 @@ export class HomeSim {
     target.hits -= power;
     if (target.type === 'rock') {
       if (target.hits > 0) return events.emit('rockHit', { rock: target });
-      plants.remove(target);
-      events.emit('rockBreaks', { rock: target });
+      const isEmpty = plants.mine(target);
+      events.emit(isEmpty ? 'rockBreaks' : 'loadBreaks', { rock: target });
       this.scatter(target.kind, this.amountFrom(target), target);
-      player.labour('mining', ROCKS[target.kind].xp * richness(target));
+      player.labour('mining', ROCKS[target.kind].xp);
       if (target.kind !== 'ore') player.reach(target.kind);
+      // Who tapped a vein with a full backpack gets one load, and not ten on the ground.
+      if (target === this.asked && player.stock.isFull(target.kind)) this.asked = null;
       return;
     }
     const angle = headingTo(hero.position, target);
@@ -1414,8 +1420,11 @@ export class HomeSim {
     plants.starFell(rng.pick(open));
     return true;
   }
-  private isBuiltOver(at: Vec2): boolean {
-    return this.pieces.list.some((piece) => distance(piece, at) < 2.4);
+  private readonly isBuiltOver = (at: Vec2, r = 1): boolean =>
+    this.pieces.list.some((piece) => distance(piece, at) < r + 1.4);
+  /** While the player sleeps, veins get a little back. */
+  restoreVeins(): void {
+    this.plants.restoreVeins(this.isBuiltOver);
   }
   /** In the night the tide brings new rocks to islets without any. */
   highTide(): IsletId[] {
