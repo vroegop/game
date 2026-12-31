@@ -44,4 +44,26 @@ export class Near<T extends Round> {
       }
     return found;
   }
+
+  /** The closest one that is wanted, or null when there is none within about `reach`. It looks further and further away. */
+  closest(p: Vec2, wanted: (item: T) => boolean, reach: number): T | null {
+    const [a, b] = [cell(p.x), cell(p.z)];
+    let best: T | null = null;
+    let shortest = Infinity;
+    // Everything in the next ring is further away than the rings inside it are wide.
+    for (let ring = 0; ring * SIZE <= reach && shortest > (ring - 1) * SIZE; ring++)
+      for (let i = a - ring; i <= a + ring; i++) {
+        const isSide = i === a - ring || i === a + ring;
+        for (let j = b - ring; j <= b + ring; j += isSide || !ring ? 1 : 2 * ring)
+          for (const item of this.cells.get(keyOf(i, j)) ?? NONE) {
+            const d = Math.hypot(item.x - p.x, item.z - p.z);
+            if (d >= shortest || !wanted(item)) continue;
+            shortest = d;
+            best = item;
+          }
+      }
+    // Something just outside could be closer than one in a far corner.
+    return shortest <= reach ? best : null;
+  }
 }
+const NONE: readonly never[] = [];

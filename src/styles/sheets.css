@@ -1063,8 +1063,20 @@ h3.load {
   background: var(--cream);
 }
 .map__look {
-  margin-top: 12px;
-  width: 100%;
+  position: absolute;
+  right: 12px;
+  bottom: 16px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 15px;
+}
+.map__look .icon {
+  width: 18px;
+  height: 18px;
 }
 .map__sign--ruin > img {
   filter: grayscale(0.85);
@@ -1209,9 +1221,6 @@ h3.load {
   gap: 12px;
   width: 100%;
   margin-top: 10px;
-}
-.moves__go .cost {
-  color: inherit;
 }
 .moves__note {
   margin: 9px 0 0;

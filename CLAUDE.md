@@ -37,6 +37,10 @@ one shadow-casting light, and at most one point light. Check with `?debug`. Home
 uses about 45 to 65 calls and 100k to 130k triangles. The worst case, a crowd in wave 14 or 15, touches 80 calls and 160k triangles for a moment, so add nothing to a
 fight that needs a draw call of its own. Weapons of foes are copies in one flock per kind (`FoesView.give`).
 
+The world is far larger than what is in view, so nothing may be made for all of it at once. `Land` makes squares of land around
+the camera, `decor` grows its grass in chunks, and `Wear` paints the ground in a window that follows. `stage.ground` is the part of
+the world in the last picture. In the core, look for plants with `near`: there are about 18,000.
+
 Looking from above shows about eight times as much ground. It stays within the budget because of three flags on
 `stage.flock`: `small` things thin out, `many` copies get a coarse shape, and low things lose their shadow. Give
 new things that repeat the flag that fits.
@@ -68,6 +72,13 @@ new things that repeat the flag that fits.
   perk with `energy.perk()` where the work happens.
 - **A ship or an upgrade of it:** `BOATS` in `core/data/sailing.ts`, its look per level in `render/craft/ships.ts` with sails
   that turn (`craft/sails.ts`), its hull in `render/home/hullWater.ts`, then the pictures. The harbor is `HARBOR` there, its stones are in `core/home/sea.ts`.
+- **Land:** outlines (`HOME_LOBES`, `lobes`) and lakes in `core/data/sailing.ts`, which `Landmass` in `core/home/coast.ts` melts
+  together. Trees and rocks of new land come at the end of the layout (`newLand`), because saves count them by number.
+- **A region:** `core/data/regions.ts` with `far` for how much grows there, colors in `palette.regions` and `palette.chart.regions`,
+  and shares of grass and flowers in `render/home/decor.ts`.
+- **An old stone:** one line in `WAYSTONES` in `core/data/regions.ts`.
+- **A place for quick moves:** an entry in `QuickMoves.list` in `core/home/quickMoves.ts`, its picture in
+  `screens/sheets/QuickMoves.tsx` and its sign as a `MapPlace` on the map. The price is `QUICK_MOVE` in `core/data/quickMoves.ts`.
 - **A landmark:** `core/data/regions.ts`, its repair and reward in `core/data/repairs.ts`, a quest with `found:` and `mend:`
   deeds, and how it looks after every step in `render/craft/ruins.ts`.
 - **A helper to find:** `core/data/helpers.ts` with a camp and what they say, a quest, and how they look in
@@ -184,9 +195,15 @@ overshoots a little and settles fast.
 | The wind follows from the day, and turns only at sea     | Nothing is saved, and every 30 seconds a voyage changes a little. The lines in the air start upwind and are one draw call (`craft/wind.ts`).                                        |
 | The small map comes 9 paces from the coast and goes at 6 | Two distances, so it never flickers along a beach. It is drawn again only after a while, and glides in between.                                                                     |
 | Goods without room stay on the ground                    | Randy wants to clear trees with a full backpack and walk past later. They are saved, up to 120 of them, and the player hears once per visit that there is no room.                  |
+| Every island is eight times as large                     | Randy wants more to explore, and room for what comes later. New land lies on the sides that no boat crosses, so voyages take as long as before.                                     |
+| New land is melted onto the old outlines                 | What players built, felled and mined stays where it was, down to the numbers in their saves. A test compares the old part.                                                          |
+| Old stones instead of more landmarks                     | Far land needs a reason to go there and a way back. A stone shows the land around it, gives gems for the first move, and is a place to move to.                                     |
+| Quick moves stay on one island                           | Randy's rule: boats stay needed. Boats carry goods over the sea, and quick moves carry a full backpack home.                                                                        |
+| A quick move costs 5 gems, then twice as much each time  | Randy's rule, with half off every hour, also while the game is closed. The map shows the price before the tap, and when it drops.                                                   |
 | No building on islets                                    | They are renewed, and everything the player builds must stay.                                                                                                                       |
 | Far islands are permanent and can be built on            | They are places to settle, so nothing is renewed there.                                                                                                                             |
 | A raft stays near coasts, a sailboat crosses the sea     | The far islands lie more than twice the reach of a raft away, so the world opens up in steps.                                                                                       |
+| The boat lies on top of every other sign of the map      | Randy could not find it.                                                                                                                                                            |
 | One map that starts small and grows                      | Randy wants one world, not a map per island. Only the Wildlands are not on it: they are reached through the gate.                                                                   |
 | The game goes on where the player left it                | A voyage takes minutes, and closing the game should not undo it.                                                                                                                    |
 | Palms and the sailboat are made in code                  | KayKit has no palms, and the sails of its ship hide the captain. Snowy and pink trees are KayKit trees in other colors.                                                             |

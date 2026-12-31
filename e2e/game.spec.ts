@@ -380,7 +380,26 @@ test('goes on at sea where the player left, and finds the whole world on one map
   await page.getByRole('button', { name: 'Map', exact: true }).tap();
   await expect(page.getByRole('img', { name: 'Map of the world' })).toBeVisible();
   await page.getByRole('button', { name: 'Look closer' }).tap();
-  await expect(page.getByRole('button', { name: 'See the whole map' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Whole map' })).toBeVisible();
+});
+
+test('moves quickly to a landmark from the map, for gems', async ({ page }) => {
+  await start(page, ({ player, home }) => {
+    player.quests.done = [...FIRST_DAY];
+    player.stock.gems = 8;
+    home.map.found = ['oak'];
+  });
+  await page.getByRole('button', { name: 'Map', exact: true }).tap();
+  const places = page.getByRole('group', { name: 'Places to move to' });
+  await places.getByRole('button', { name: 'The Great Oak' }).tap();
+  await page.getByRole('button', { name: /^Go to the Great Oak/ }).tap();
+  await expect.poll(() => ask(page, (g) => g.home.hero.position.x)).toBeGreaterThan(150);
+  await loaded(page);
+  expect(await ask(page, (g) => [g.player.stock.gems, g.home.quickMoves.price])).toEqual([3, 10]);
+  // The way back costs more than what is left.
+  await page.getByRole('button', { name: 'Map', exact: true }).tap();
+  await places.getByRole('button').first().tap();
+  await expect(page.getByText(/You need 7 more gems/)).toBeVisible();
 });
 
 test('shows the wind and a small map at sea, which can be closed and opened again', async ({ page }) => {
@@ -490,7 +509,10 @@ test('shows what is left of a quest, and follows it from there', async ({ page }
     player.stock = { ...player.stock, hasChest: true, chest: { wood: 5 } };
     home.repairs = { mill: { step: 1, left: { wood: 12 }, blows: 0 } };
   });
-  await page.getByRole('button', { name: /^Current quest: Smelt/ }).tap({ force: true, timeout: 20_000 });
+  const quest = page.getByRole('button', { name: /^Current quest: Smelt/ });
+  // It slides in from above the page, where a tap would miss it.
+  await expect(quest).toBeInViewport({ ratio: 1, timeout: 20_000 });
+  await quest.tap({ force: true });
   const sheet = page.getByRole('dialog', { name: 'Quests' });
   await expect(sheet.getByText('Build a furnace', { exact: true })).toBeVisible();
   await sheet.getByRole('button', { name: /^Make the red mill turn/ }).tap();

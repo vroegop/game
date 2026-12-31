@@ -287,7 +287,8 @@ describe('game save', () => {
 
   it('gives homes from before the islands grew quick moves, and nothing moves on their map', () => {
     const { player, home, settings } = defaultSave();
-    const { quickMoves: _, ...old } = home;
+    const old: Partial<typeof home> = { ...home };
+    delete old.quickMoves;
     const seen = new Uint8Array(110 ** 2);
     // The square with the camp in it, where the map started 410 paces west and 438 north of the middle.
     const camp = Math.floor((CAMP.z + 438) / 8) * 110 + Math.floor((CAMP.x + 410) / 8);

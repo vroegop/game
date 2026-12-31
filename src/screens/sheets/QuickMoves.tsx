@@ -103,12 +103,7 @@ export function QuickMovesPanel({ chosen, onChoose }: PanelProps) {
         ))}
       </div>
       {place ? (
-        <Button
-          look="gem"
-          className="moves__go"
-          disabled={isThere || short > 0}
-          onClick={() => moveTo(place.key)}
-        >
+        <Button className="moves__go" disabled={isThere || short > 0} onClick={() => moveTo(place.key)}>
           {isThere
             ? 'You are here'
             : `Go to ${place.name.replace(/^(The|Your) /, (word) => word.toLowerCase())}`}
