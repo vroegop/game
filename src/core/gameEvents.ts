@@ -7,6 +7,7 @@ import type {
   DutyId,
   FolkId,
   HelperId,
+  BaitId,
   FishId,
   GoodId,
   Goods,
@@ -162,6 +163,8 @@ export interface GameEvents {
   fishBites: { at: Vec2 };
   /** The player pulled too early, or not in time. */
   fishGone: { at: Vec2; early: boolean; fight: 'slips' | 'lost' | null };
+  /** A fish took the bait, on the hook or in a miss. `left` is how many the player still has. */
+  baitUsed: { at: Vec2; bait: BaitId; left: number; caught: boolean };
   /** A big fish took a perfect pull, and fights on. */
   fishFights: { at: Vec2; first: boolean };
   /** Fish out of a pot by the water. */
