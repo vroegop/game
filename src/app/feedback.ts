@@ -83,10 +83,13 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   coinsSpent: ['coin', 'light'],
   nailsMade: ['snap', 'light'],
   arrowsMade: ['snap', 'light'],
+  runesMade: ['snap', 'light'],
   needleMade: ['level', 'success'],
   practised: ['chop', 'light'],
   weaponDrawn: ['snap', 'light'],
   shot: ['snap', 'light'],
+  casting: ['magic', 'light'],
+  spellChosen: ['tap', 'light'],
   quiverEmpty: ['no'],
   arrowsFound: ['part', 'light'],
   jobTaken: ['back', 'light'],
@@ -238,10 +241,16 @@ export function skillPicture(skill: SkillId): PictureId {
       return toolPicture('sword', Math.max(2, gear.sword) as Tier);
     case 'archery':
       return toolPicture('bow', gear.bow);
+    case 'magic':
+      return toolPicture('staff', gear.staff);
     case 'crafting':
       return 'needle';
   }
 }
+const HARDER: Partial<Record<SkillId, string>> = {
+  archery: 'Your arrows hit 10% harder',
+  magic: 'Your spells hit 10% harder',
+};
 export const percent = (part: number) => `${Math.round(part * 100)}%`;
 /** Faster work, more wood and ore, or both. */
 export const workText = (faster: number, more: number) =>
@@ -326,12 +335,15 @@ function connectHome(events: Emitter<GameEvents>): void {
   events.on('hint', (about) => say(...HINTS[about.id](about)));
   events.on('nailsMade', ({ n }) => got('nails', 'Nails', n));
   events.on('arrowsMade', ({ n }) => got('arrow', 'Arrows', n));
+  events.on('runesMade', ({ n }) => got('rune', 'Runes', n));
   events.on('arrowsFound', ({ n }) => note('arrow', `${n} ${n > 1 ? 'arrows' : 'arrow'} found back`));
-  events.on('quiverEmpty', () =>
-    say('No arrows left', 'Make more at the anvil, from wood and a bar', { bad: true, picture: 'arrow' }),
+  events.on('quiverEmpty', ({ weapon }) =>
+    weapon === 'staff'
+      ? say('No runes left', 'Make more at the anvil, from stone', { bad: true, picture: 'rune' })
+      : say('No arrows left', 'Make more at the anvil, from wood and a bar', { bad: true, picture: 'arrow' }),
   );
   events.on('needleMade', () =>
-    say('You have a needle', 'Now you can put metal studs on leather', { picture: 'needle' }),
+    say('You have a needle', 'Now you can work cloth, and put metal studs on leather', { picture: 'needle' }),
   );
   events.on('levelUp', ({ skill, level, before }) => {
     const { trip } = useGame.getState().game;
@@ -355,7 +367,7 @@ function connectHome(events: Emitter<GameEvents>): void {
       const names = opens.map(unlockName).join(' and ');
       say(title, trip ? `Next time: ${names}` : `Opens: ${names}`, { picture: unlockPicture(first) });
     } else if (trip)
-      say(title, skill === 'archery' ? 'Your arrows hit 10% harder' : 'You hit 10% harder', {
+      say(title, HARDER[skill] ?? 'You hit 10% harder', {
         picture: skillPicture(skill),
       });
     else note(skillPicture(skill), title);
@@ -484,8 +496,9 @@ function connectHome(events: Emitter<GameEvents>): void {
       proud('chest', 'A chest on a new island', 'What is in it stays here, until you ship it');
     else proud('chest', 'Your own chest', 'Walk past it to empty your backpack');
   });
+  const ADDED = { furnace: 'fire', mill: 'crumble', loom: 'snap' } as const;
   events.on('jobAdded', ({ station }) => {
-    audio.play(station.id === 'mill' ? 'crumble' : 'fire');
+    audio.play(ADDED[station.id]);
     haptic('light');
   });
   events.on('jobsDone', ({ station }) => {
@@ -495,6 +508,10 @@ function connectHome(events: Emitter<GameEvents>): void {
       const { home, player } = useGame.getState().game;
       const isLast = !station.work.queue.length && !home.works.open && !player.quests.learning;
       if (isLast) note(station.work.out.at(-1)!, 'Your bars are done');
+      return;
+    }
+    if (station.id === 'loom') {
+      if (!station.work.queue.length) note('cloth', 'Your cloth is done');
       return;
     }
     if (useGame.getState().game.home.works.open?.id === 'mill') audio.play('crumble');

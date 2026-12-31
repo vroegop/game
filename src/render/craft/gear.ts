@@ -34,7 +34,14 @@ function legguards(models: Models, id: ItemId): Group {
   const top = build([garmentAlone(models, id)]);
   top.scale.set(1, 1.35, 1);
   g.add(top);
-  const metal = metalColor(itemInfo(id).tier);
+  const { make, tier } = itemInfo(id);
+  if (make === 'cloth') {
+    const color = palette.cloth[tier as keyof typeof palette.cloth];
+    for (const side of [1, -1])
+      block(g, shapes.cylinder, { color, at: [side * 0.18, 0.26, 0], size: [0.17, 0.6, 0.17] });
+    return g;
+  }
+  const metal = metalColor(tier);
   for (const side of [1, -1]) {
     const x = side * 0.17;
     block(g, shapes.cylinder, { color: palette.grip, at: [x, 0.28, 0], size: [0.125, 0.5, 0.125] });

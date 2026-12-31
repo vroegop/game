@@ -33,6 +33,7 @@ import { dock } from '../../src/render/craft/dock';
 import { pictureOfField } from '../../src/render/craft/farm';
 import { fishOf } from '../../src/render/craft/fish';
 import { lantern } from '../../src/render/craft/lantern';
+import { spellMark } from '../../src/render/craft/spells';
 import { goods, needle } from '../../src/render/craft/goods';
 import { HerdMesh } from '../../src/render/engine/animals';
 import { pieceLook, type LookId } from '../../src/render/craft/pieces';
@@ -173,9 +174,13 @@ function treasureMap(models: Models): Group {
 }
 
 function subject(models: Models, id: PictureId): readonly [Object3D, Direction] {
-  const handTool = /^(axe|pick|hoe|sword)([1-8])$/.exec(id);
+  const handTool = /^(axe|pick|hoe|sword|staff)([1-8])$/.exec(id);
   if (handTool) {
-    const made = tool(models, handTool[1] as 'axe' | 'pick' | 'hoe' | 'sword', Number(handTool[2]) as Tier);
+    const made = tool(
+      models,
+      handTool[1] as 'axe' | 'pick' | 'hoe' | 'sword' | 'staff',
+      Number(handTool[2]) as Tier,
+    );
     return [tilted(made), [0.2, 0.25, 1.5]];
   }
   const worn = ITEM_IDS.find((item) => item === id && !isToolSlot(itemInfo(item).slot));
@@ -232,6 +237,12 @@ function subject(models: Models, id: PictureId): readonly [Object3D, Direction] 
       gems.position.y = 0.32;
       return [body.add(gems), [0.8, 0.9, 1.5]];
     }
+    case 'spellFire':
+      return [spellMark('fire'), [0.25, 0.1, 1.5]];
+    case 'spellIce':
+      return [spellMark('ice'), [0.25, 0.1, 1.5]];
+    case 'spellLightning':
+      return [spellMark('lightning'), [0.25, 0.1, 1.5]];
     case 'needle':
       return [needle(models), [0.3, 0.3, 1.5]];
     case 'shovel':

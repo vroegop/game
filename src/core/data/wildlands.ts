@@ -173,7 +173,7 @@ export const SHIELDED = 0.5;
 
 /** What to do about each kind. It shows until the player beat a few of them. */
 export const FOE_TIPS: Partial<Record<RankId, string>> = {
-  warrior: 'Strike shields when the rings meet',
+  warrior: 'Spells go past shields and hit twice as hard',
   archer: 'Step off the red line. Your sword hits archers hard',
   mage: 'Leave the circle. Arrows hit mages hard',
 };

@@ -29,11 +29,16 @@ export function Skills() {
   );
 }
 
+const HITS: Partial<Record<SkillId, string>> = {
+  swords: 'Your sword hits',
+  archery: 'Your arrows hit',
+  magic: 'Your spells hit',
+};
 /** Chopping and mining say how much faster the levels make them so far, and how much more wood or ore comes out. */
 function givesNow(id: SkillId, xp: number): string {
-  if (id === 'swords' || id === 'archery') {
-    const what = id === 'swords' ? 'Your sword hits' : 'Your arrows hit';
-    return `${what} ${percent(weaponSkill(xp) - 1)} harder`;
+  const hits = HITS[id];
+  if (hits) {
+    return `${hits} ${percent(weaponSkill(xp) - 1)} harder`;
   }
   if (id !== 'woodcutting' && id !== 'mining') return SKILLS[id].gives;
   const [faster, more] = [workSpeed(xp) - 1, workYield(xp) - 1];

@@ -11,6 +11,8 @@ import { cropSeeds, harvestGood, harvestMeal } from './farm';
 import { fish } from './fish';
 import { blossomRoast, fishPlatter, glowcap, grilledFish } from './food';
 import { emberStone, oldGear, spiritGlass } from './rare';
+import { foldedCloth } from './loom';
+import { runes } from './spells';
 import { timber } from './timber';
 
 /** A piece of goods as it lies on the ground. */
@@ -62,6 +64,10 @@ export function goods(models: Models, what: LooseId): Group {
       return nails(models);
     case 'arrow':
       return arrows(models);
+    case 'rune':
+      return runes();
+    case 'cloth':
+      return foldedCloth();
     case 'blossom':
       return log(models, what);
     case 'gold':
@@ -95,6 +101,7 @@ export function goods(models: Models, what: LooseId): Group {
     case 'carrot':
     case 'potato':
     case 'onion':
+    case 'cotton':
     case 'tomato':
     case 'wheat':
     case 'pumpkin':
@@ -103,6 +110,7 @@ export function goods(models: Models, what: LooseId): Group {
     case 'carrotseed':
     case 'potatoseed':
     case 'onionseed':
+    case 'cottonseed':
     case 'tomatoseed':
     case 'wheatseed':
     case 'pumpkinseed':

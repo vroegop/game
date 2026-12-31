@@ -1,11 +1,12 @@
 import { Matrix4, Object3D, Vector3 } from 'three';
 import type { CharacterId } from '../../assets/generated';
-import type { CaptainId, RankId } from '../../core/data';
+import { SPELL_IDS, type CaptainId, type RankId, type SpellId } from '../../core/data';
 import { lerp, type Vec2 } from '../../core/math';
 import type { Foe, Warning } from '../../core/wild/foe';
 import type { Arrow } from '../../core/wild/wild';
 import { pops } from '../../app/pops';
 import { warningPatch } from '../craft/marks';
+import { spellParts } from '../craft/spells';
 import { tool, type ToolId } from '../craft/tools';
 import { Figure } from '../engine/figure';
 import type { Assortment, FreeCopies } from '../engine/assortment';
@@ -28,12 +29,12 @@ const LOOKS: Record<RankId | CaptainId, Look> = {
   minion: { character: 'skeletonMinion', weapon: 'sabre', chest: 1.4, head: 2.2 },
   warrior: { character: 'skeletonWarrior', weapon: 'blade', other: 'boneShield', chest: 1.4, head: 2.2 },
   archer: { character: 'skeletonRogue', weapon: 'crossbow', chest: 1.4, head: 2.2 },
-  mage: { character: 'skeletonMage', weapon: 'staff', chest: 1.4, head: 2.6 },
+  mage: { character: 'skeletonMage', weapon: 'boneStaff', chest: 1.4, head: 2.6 },
   grumm: { character: 'skeletonGolem', weapon: 'maul', scale: 0.62, chest: 2.6, head: 4.4 },
   skitter: { character: 'skeletonRogue', weapon: 'dagger', other: 'dagger', chest: 2, head: 3.6 },
-  whisper: { character: 'skeletonMage', weapon: 'staff', chest: 2, head: 4 },
+  whisper: { character: 'skeletonMage', weapon: 'boneStaff', chest: 2, head: 4 },
 };
-type Thing = ToolId | 'arrow' | 'shot';
+type Thing = ToolId | SpellId | 'arrow' | 'shot';
 const HELD = [
   ...new Set(Object.values(LOOKS).flatMap(({ weapon, other }) => (other ? [weapon, other] : [weapon]))),
 ];
@@ -46,6 +47,8 @@ const flight = new Matrix4();
 /** The model points down. */
 const lying = new Matrix4().makeRotationX(-Math.PI / 2);
 const ahead = new Matrix4();
+/** Smaller than on its sign, and around its own middle. */
+const flying = new Matrix4().makeScale(0.8, 0.8, 0.8).multiply(new Matrix4().makeTranslation(0, -0.6, 0));
 const UP = new Vector3(0, 1, 0);
 const NONE: readonly Arrow[] = [];
 /** Arrows of one kind. `model` turns the model so that it points ahead. */
@@ -54,6 +57,9 @@ interface Flock {
   slots: number[];
   model: Matrix4;
 }
+
+/** Seconds in which the ring of a spell gets as far as it reaches. */
+const RING_LIFE = 0.4;
 
 /** The fallen sink into the ground in their last moments. */
 const SINKING = { seconds: 0.4, speed: 1.6 };
@@ -81,6 +87,7 @@ export class FoesView implements View {
   private readonly arrows: Flock;
   /** Those of the hero. */
   private readonly shots: Flock;
+  private readonly spells: Record<SpellId, Flock>;
   /** One for every blow that is on its way. They are used again. */
   private readonly patches: ReturnType<typeof warningPatch>[] = [];
 
@@ -93,11 +100,14 @@ export class FoesView implements View {
         ...HELD.map((id) => [id, bake(tool(models, id))] as const),
         ['arrow', bake(models.make('boneArrow', 1.5))],
         ['shot', bake(models.make('arrow', 0.95))],
+        ...SPELL_IDS.map((id) => [id, spellParts(id)] as const),
       ]),
       { cast: false },
     );
     this.arrows = { copies: this.things.of('arrow'), slots: [], model: lying };
     this.shots = { copies: this.things.of('shot'), slots: [], model: ahead };
+    const spell = (id: SpellId): Flock => ({ copies: this.things.of(id), slots: [], model: flying });
+    this.spells = { fire: spell('fire'), ice: spell('ice'), lightning: spell('lightning') };
     stage.on('arrowStops', ({ at: { x, z } }) =>
       chips.burst({ x, y: ARROW_HEIGHT, z }, palette.bones, 5, { speed: 3 }),
     );
@@ -128,6 +138,32 @@ export class FoesView implements View {
       if (!foe.isBoss) return;
       stage.shake(0.5);
       sparks.burst({ x, y: 2, z }, palette.bossFalls, 50, { speed: 9, up: 8, life: 1.2 });
+    });
+    stage.on('spellBurst', ({ at: { x, z }, spell, radius }) => {
+      const colors = palette.spells[spell];
+      sparks.burst({ x, y: 1.1, z }, colors, 16, { speed: 5, up: 3 });
+      // As far as it reaches, close to the ground.
+      const n = Math.round(radius * 9);
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2;
+        const [dx, dz] = [Math.sin(a), Math.cos(a)];
+        const from = { x: x + dx * 0.4, y: 0.35, z: z + dz * 0.4 };
+        const speed = radius / RING_LIFE;
+        sparks.add(from, colors[i % colors.length]!, {
+          velocity: [dx * speed, spell === 'fire' ? 1.6 : 0.3, dz * speed],
+          size: 0.3,
+          life: RING_LIFE,
+        });
+      }
+    });
+    stage.on('spellJumped', ({ from, to }) => {
+      const steps = Math.ceil(Math.hypot(to.x - from.x, to.z - from.z) * 5);
+      for (let i = 0; i <= steps; i++) {
+        const k = i / steps;
+        const off = i % 4 < 2 ? 0.16 : -0.16;
+        const at = { x: lerp(from.x, to.x, k) + off, y: 1.2 + off, z: lerp(from.z, to.z, k) - off };
+        sparks.add(at, palette.spells.lightning[i % 2]!, { velocity: [0, 0, 0], size: 0.26, life: 0.28 });
+      }
     });
     stage.on('foeStrikes', ({ foe, blow }) => this.strikes(foe, blow));
     stage.on('foeLeaps', ({ foe }) => {
@@ -170,11 +206,22 @@ export class FoesView implements View {
     }
     for (; used < this.patches.length; used++) this.patches[used]!.visible = false;
     this.fly(this.arrows, stage.game.trip?.arrows);
-    this.fly(this.shots, stage.game.trip?.shots);
-    // A perfect arrow leaves gold in the air.
-    for (const { x, z, perfect } of stage.game.trip?.shots ?? [])
-      if (perfect && now(40))
-        stage.sparks.burst({ x, y: ARROW_HEIGHT, z }, [palette.goldLight], 1, { speed: 0.4, up: 0 });
+    const shots = stage.game.trip?.shots ?? [];
+    const flying = shots.find((shot) => shot.spell)?.spell ?? null;
+    this.fly(this.shots, flying ? NONE : shots);
+    for (const id of SPELL_IDS) this.fly(this.spells[id], id === flying ? shots : NONE);
+    // A spell leaves its color in the air, and everything that is perfect gold.
+    for (const { x, z, perfect, spell } of shots) {
+      const at = { x, y: ARROW_HEIGHT, z };
+      if (spell && now(50)) stage.sparks.burst(at, palette.spells[spell], 2, { speed: 0.9, up: 0.3 });
+      if (perfect && now(40)) stage.sparks.burst(at, [palette.goldLight], 1, { speed: 0.4, up: 0 });
+    }
+    for (const foe of foes) {
+      if (!foe.chill || foe.dead || !now(7)) continue;
+      const { x, z } = foe.body.position;
+      const at = { x: x + random(-0.5, 0.5), y: random(0.2, chestOf(foe)), z: z + random(-0.5, 0.5) };
+      stage.sparks.add(at, palette.spells.ice[1], { velocity: [0, -0.5, 0], size: 0.14, life: 0.6 });
+    }
   }
   dispose(): void {
     for (const { geometry, material } of this.patches) {

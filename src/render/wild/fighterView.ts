@@ -1,13 +1,18 @@
-import type { Object3D } from 'three';
+import { Object3D, Quaternion, Vector3 } from 'three';
 import type { WeaponId } from '../../core/data';
 import { dressed, shield } from '../craft/outfit';
 import { arrowInHand, tool } from '../craft/tools';
 import { Figure } from '../engine/figure';
-import { frame, now } from '../engine/frame';
+import { frame, now, smooth } from '../engine/frame';
 import type { Stage, View } from '../engine/stage';
 import type { WildSim } from '../../core/wild/wild';
 import { palette } from '../palette';
 import { pops } from '../../app/pops';
+
+/** Where the top of a staff points while nothing is cast: up, and out from under a wide hat. */
+const RESTING = new Vector3(-0.62, 0.78, 0.1).normalize();
+const UP = new Vector3(0, 1, 0);
+const [top, turn] = [new Vector3(), new Quaternion()];
 
 /** The hero in the Wildlands, with weapon and shield. */
 export class FighterView implements View {
@@ -30,6 +35,7 @@ export class FighterView implements View {
         left: shield(models, items),
       },
       bow: { right: arrowInHand(models), left: tool(models, 'bow', gear.bow) },
+      staff: { right: tool(models, 'staff', gear.staff), left: new Object3D() },
     };
     stage.root.add(this.figure.object);
 
@@ -65,9 +71,22 @@ export class FighterView implements View {
     // The arrow is in the hand only while the string is drawn.
     this.arms.bow.right.visible = trip.hero.action?.move === 'draw';
     figure.update();
+    if (trip.weapon === 'staff') this.holdStaff();
     // Blinks for as long as nothing can hurt them.
     figure.object.visible = !(trip.safe > 0 && !trip.result && Math.floor(frame.time * 12) % 2);
     const { x, z } = figure.object.position;
     if (trip.hero.gait === 'run' && !trip.hero.busy && now(5)) this.stage.dust({ x, y: 0.1, z }, 1, 0.16);
+  }
+
+  /** Beside the hero, and forward as the hand swings it for a spell. */
+  private holdStaff(): void {
+    const staff = this.arms.staff.right;
+    if (this.trip.hero.action?.move === 'spell') turn.identity();
+    else {
+      staff.parent!.getWorldQuaternion(turn).invert();
+      top.copy(RESTING).applyQuaternion(this.figure.object.quaternion).applyQuaternion(turn);
+      turn.setFromUnitVectors(UP, top);
+    }
+    staff.quaternion.slerp(turn, smooth(18));
   }
 }

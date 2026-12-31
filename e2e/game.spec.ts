@@ -296,7 +296,28 @@ test('takes the bow in a fight, and shoots an arrow', async ({ page }) => {
   // Without anybody in sight no arrow is wasted.
   await expect.poll(() => ask(page, (g) => g.trip!.target !== null), { timeout: 20_000 }).toBe(true);
   await page.getByRole('button', { name: 'Strike' }).tap();
-  await expect.poll(() => ask(page, (g) => g.trip!.quiver)).toBe(11);
+  await expect.poll(() => ask(page, (g) => g.trip!.shotsLeft())).toBe(11);
+});
+
+test('chooses a spell before the wave, and casts it with a rune', async ({ page }) => {
+  await start(page, ({ player }) => {
+    player.items.worn = { axe: { id: 'axe4' }, sword: { id: 'sword4' }, staff: { id: 'staff2' } };
+    player.stock.pack = { rune: 12 };
+    player.xp.magic = 1e6;
+  });
+  await ask(page, (g) => g.home.enterGate());
+  await expect(page.getByRole('button', { name: 'Strike' })).toBeVisible({ timeout: 20_000 });
+  // Nobody comes yet, however slow this computer is.
+  await ask(page, (g) => Object.assign(g.trip!, { rest: 1e6 }));
+  await loaded(page);
+  await page.getByRole('button', { name: 'Take your staff' }).tap();
+  await page.getByRole('radio', { name: 'Ice' }).tap();
+  await expect.poll(() => ask(page, (g) => g.trip!.spell)).toBe('ice');
+  await ask(page, (g) => Object.assign(g.trip!, { rest: 0 }));
+  await expect.poll(() => ask(page, (g) => g.trip!.target !== null), { timeout: 20_000 }).toBe(true);
+  await page.getByRole('button', { name: 'Strike' }).tap();
+  await expect.poll(() => ask(page, (g) => g.trip!.shotsLeft())).toBe(11);
+  await expect(page.getByRole('radio', { name: 'Ice' })).toHaveCount(0);
 });
 
 test('tells what helpers did in the meantime, and settings stick', async ({ page }) => {

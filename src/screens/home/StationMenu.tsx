@@ -53,6 +53,7 @@ interface Props {
 const menus = {
   furnace: QueueMenu,
   mill: QueueMenu,
+  loom: QueueMenu,
   chest: ChestMenu,
   field: FieldMenu,
   cow: CowMenu,
@@ -95,7 +96,7 @@ function refuse(element?: Element | null): void {
   haptic('medium');
 }
 
-// ---------- The furnace and the mill ----------
+// ---------- The furnace, the mill and the loom ----------
 
 /** Every tap on a card puts one more in the queue. The last card makes the queue longer. */
 function QueueMenu({ menu, leaving }: Props) {
@@ -105,8 +106,10 @@ function QueueMenu({ menu, leaving }: Props) {
   const isFull = useLive(() => station.work.queue.length >= works.places(station));
   const step = useLive(() => guide.next().step);
   const queue = useRef<HTMLButtonElement>(null);
-  const isWanted = (job: JobId) =>
-    step?.do === 'smelt' ? JOBS[job].gives === step.bar : step?.do === 'grind' && job === 'flour';
+  const isWanted = (job: JobId) => {
+    if (step?.do === 'smelt') return JOBS[job].gives === step.bar;
+    return (step?.do === 'grind' && job === 'flour') || (step?.do === 'weave' && job === 'cloth');
+  };
   const top = (
     <>
       <Queue station={station} ref={queue} />

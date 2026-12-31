@@ -510,6 +510,7 @@ describe('helpers', () => {
       brought: { wood: 4 },
       bars: 1,
       flour: 0,
+      cloth: 0,
       trees: 1,
       crops: 0,
       built: [],

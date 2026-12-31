@@ -10,6 +10,7 @@ const LOOKS: Record<QuickMenu['id'], [string, PictureId]> = {
   chest: ['chest', 'chest'],
   furnace: ['furnace', 'furnace'],
   mill: ['mill', 'flour'],
+  loom: ['loom', 'loom'],
   field: ['field', 'field'],
   cow: ['cow', 'cow'],
 };

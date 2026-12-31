@@ -55,6 +55,8 @@ export const wardrobes = {
     paladin: { file: `${PALADIN}/Paladin_with_Helmet.glb`, parts: ARMOR },
     /** Leather. The hood comes with a face of its own. */
     rogue: { file: `${ADVENTURERS}/Rogue_Hooded.glb`, parts: ARMOR },
+    /** Cloth. */
+    mage: { file: `${ADVENTURERS}/Mage.glb`, parts: ARMOR },
   },
 } satisfies Record<string, Record<string, { file: string; parts: readonly string[] }>>;
 
@@ -243,6 +245,10 @@ export const kits = {
     maul: `${WEAPONS}/hammer_A.gltf`,
     dagger: `${WEAPONS}/dagger_A.gltf`,
     staff: `${WEAPONS}/staff_B.gltf`,
+    /** For the hero: a round stone, a stone in roots, and a sun. */
+    orbStaff: 'KayKit Adventurers 2.0/Assets/gltf/staff.gltf',
+    vineStaff: `${WEAPONS}/staff_C.gltf`,
+    sunStaff: `${WEAPONS}/staff_D.gltf`,
     sword: `${WEAPONS}/sword_A.gltf`,
     sabre: `${WEAPONS}/sword_C.gltf`,
     iceSword: `${WEAPONS}/sword_G.gltf`,
@@ -309,6 +315,9 @@ export const painted: ReadonlySet<string> = new Set([
   'maul',
   'dagger',
   'staff',
+  'orbStaff',
+  'vineStaff',
+  'sunStaff',
   'blade',
   'crossbow',
   'boneShield',

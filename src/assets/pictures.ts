@@ -66,6 +66,9 @@ const EXTRA = [
   'treasuremap',
   'shovel',
   'needle',
+  'spellFire',
+  'spellIce',
+  'spellLightning',
 ] as const;
 
 export type PictureId =
