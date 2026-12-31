@@ -1,7 +1,8 @@
 import { useLive } from '../../app/live';
-import { percent } from '../../app/feedback';
+import { workText } from '../../app/feedback';
 import { useGame } from '../../app/store';
 import { MEAL_IDS, mealInfo, PERKS, type MealId } from '../../core/data';
+import { mealGives } from '../../core/rules/energy';
 import { Button } from '../../ui/Button';
 import { Cost } from '../../ui/Cost';
 import { Picture } from '../../ui/Picture';
@@ -20,7 +21,7 @@ export function KitchenSheet({ leaving, onClose }: SheetProps) {
   return (
     <Sheet title="Campfire" leaving={leaving} onClose={onClose}>
       <p className="note kitchen__note">
-        A meal makes you work faster until you sleep. <MealsLeft />
+        A meal makes your work faster or gives more, until you sleep. <MealsLeft />
         {thanks && ' The mill gives you one every day.'}
       </p>
       <div className="dishes">
@@ -54,6 +55,9 @@ function Dish({ meal }: { meal: MealId }) {
   const knows = useLive(() => home.kitchen.knows(meal));
   const ready = useLive(() => home.kitchen.canCook(meal));
   const count = useLive(() => player.stock.count(meal));
+  // Meals of one day add up, so a second one gives something else than the first.
+  const eaten = useLive(() => player.energy.boost);
+  const [now, then] = [mealGives(eaten), mealGives(eaten + boost)];
   const cook = () => {
     // Close first: an open sheet would stop the hero.
     useGame.getState().openSheet(null);
@@ -65,7 +69,9 @@ function Dish({ meal }: { meal: MealId }) {
       <span>
         <b>{name}</b>
         <small>
-          {knows ? `${percent(boost)} faster work` : `Opens at cooking level ${level}`}
+          {knows
+            ? workText(then.faster - now.faster, then.more - now.more)
+            : `Opens at cooking level ${level}`}
           {count > 0 && `. You have ${count}`}
         </small>
         {knows && perk && <small className="perk">{PERKS[perk].text}</small>}

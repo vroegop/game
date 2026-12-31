@@ -46,7 +46,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 29;
+export const SAVE_VERSION = 30;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -362,6 +362,12 @@ export const migrations: Migrations = {
     if (next && quests.done.includes('forge')) quests.pinned = next;
     return save;
   }),
+  // Until version 30 levels took about half the XP. Everyone keeps the levels they have.
+  29: forGames((save) => {
+    const { xp } = (save as unknown as SaveV29).player;
+    for (const [skill, n] of Object.entries(xp)) xp[skill] = slowerLevels(n);
+    return save;
+  }),
 };
 
 type AnyGame = { player: object; home: object };
@@ -371,6 +377,23 @@ function hasGame(data: unknown): data is AnyGame {
 /** For changes to the game itself. Saves without one pass through. */
 function forGames(change: (save: AnyGame) => unknown): (data: unknown) => unknown {
   return (data) => (hasGame(data) ? change(data) : data);
+}
+
+interface SaveV29 {
+  player: { xp: Record<string, number> };
+}
+/** The XP for the same level, just as far along the next one. */
+function slowerLevels(xp: number): number {
+  const before = (steps: number) => Math.round(50 * 1.1 ** steps);
+  const now = (steps: number) => Math.round(50 * 1.2 ** Math.min(steps, 8) * 1.1 ** Math.max(0, steps - 8));
+  let steps = 0;
+  let sum = 0;
+  while (xp >= before(steps)) {
+    xp -= before(steps);
+    sum += now(steps);
+    steps += 1;
+  }
+  return sum + Math.floor((xp / before(steps)) * now(steps));
 }
 
 interface SaveV28 {

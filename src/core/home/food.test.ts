@@ -83,7 +83,7 @@ describe('the kitchen', () => {
   });
 
   it('opens the stew at level 10', () => {
-    const { home, player, run } = cook((s) => (s.player.xp.cooking = 700));
+    const { home, player, run } = cook((s) => (s.player.xp.cooking = 1100));
     expect(home.kitchen.mealsLeft).toBe(2);
     home.kitchen.cook('stew');
     run(6);

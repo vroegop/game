@@ -74,9 +74,12 @@ describe('energy', () => {
     const energy = withBed();
     energy.eat('grilled');
     expect([energy.pace, energy.left]).toEqual([1.2, dayWith(0)]);
+    expect(energy.extra).toBe(1);
+    // Work gets no faster than this, so the rest is more wood and ore.
     energy.eat('feast');
-    expect(energy.pace).toBeCloseTo(1.5);
+    expect(energy.pace).toBeCloseTo(1.2);
+    expect(energy.extra).toBeCloseTo(1.3);
     energy.use(1000);
-    expect(energy.pace).toBeCloseTo(0.75);
+    expect(energy.pace).toBeCloseTo(0.6);
   });
 });
