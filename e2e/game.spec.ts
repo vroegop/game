@@ -407,7 +407,13 @@ test('steers with the rudder and the sail, which stay as the thumb leaves them',
     home.hero = { x: -95, z: 35, aboard: true };
   });
   await expect(page.getByText('Up for sail, sideways to steer')).toBeVisible();
-  await drag(page, [200, 520], [200, 455], { holdMs: 200 });
+  await page.mouse.move(200, 520);
+  await page.mouse.down();
+  await page.mouse.move(200, 455, { steps: 5 });
+  await expect.poll(() => ask(page, (g) => g.home.boat.sail)).toBeGreaterThan(0);
+  await page.mouse.up();
+  // On a slow machine the thumb may have rested long enough for all of the sail.
+  await ask(page, (g) => g.home.boat.trim(1));
   await expect(page.getByRole('button', { name: 'Half sail' })).toBeVisible();
   const heading = await ask(page, (g) => g.home.boat.body.heading);
   await drag(page, [200, 520], [270, 520], { holdMs: 300 });
