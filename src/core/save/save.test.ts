@@ -369,7 +369,7 @@ describe('game save', () => {
     expect(now.home.pieces[0]!.furnace).toEqual({ queue: ['ore', 'tin'], left: 5, out: [] });
   });
 
-  it('lets whoever has two furnaces in version 32 keep them', () => {
+  it('lets whoever has two furnaces in version 33 keep them', () => {
     const { player, home, settings } = defaultSave();
     const furnace = { queue: [], left: 0, out: [] };
     const old = (n: number) => {
@@ -378,8 +378,8 @@ describe('game save', () => {
         .map((x) => ({ id: 'furnace', key: `c${x},1`, x, z: 1, turn: 0, furnace }));
       return { settings, player, home: { ...home, pieces, works: undefined } };
     };
-    expect(fromVersion(32, old(0)).home.works.furnaces).toBe(1);
-    const two = fromVersion(32, old(2));
+    expect(fromVersion(33, old(0)).home.works.furnaces).toBe(1);
+    const two = fromVersion(33, old(2));
     expect(two.home.works).toMatchObject({ furnaces: 2, levels: { furnace: 0, mill: 0 } });
     expect(two.player.quests.counts.secondfurnace).toBe(1);
     expect(new Game(two, new Rng(1)).home.pieces.furnaces).toHaveLength(2);
@@ -424,7 +424,7 @@ describe('game save', () => {
     expect(soil.left).toBe(12.5);
   });
 
-  it('has no news in the build menu for a home of version 31, also for what opened before', () => {
+  it('has no news in the build menu for a home of version 32, also for what opened before', () => {
     const { player, home, settings } = defaultSave();
     const xp = { ...player.xp, building: 2500 };
     const old = {
@@ -432,7 +432,7 @@ describe('game save', () => {
       player: { ...player, xp, quests: { counts: {}, done: ['sleep'], pinned: 'smelt' } },
       home: { ...home, knownPieces: undefined },
     };
-    const now = fromVersion(31, old);
+    const now = fromVersion(32, old);
     expect(now.home.knownPieces).toBeNull();
     const game = new Game(now, new Rng(1));
     expect(game.save().home.knownPieces).toBeNull();

@@ -47,7 +47,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 33;
+export const SAVE_VERSION = 34;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -146,6 +146,7 @@ const home = z.object({
     last: z.nullable(z.enum(['storm', 'trader'])),
     since: amount,
     day: count,
+    calm: count,
     wreck: z.nullable(
       z.object({
         x: place,
@@ -380,14 +381,19 @@ export const migrations: Migrations = {
     for (const { soil } of home.pieces) if (soil) soil.seeds = false;
     return save;
   }),
-  // Until version 32 the build menu did not mark what is new.
+  // Until version 32 every second surprise was a storm, and nobody counted the nights in between.
   31: forGames((save) => {
+    Object.assign((save as { home: { surprises: object } }).home.surprises, { calm: 0 });
+    return save;
+  }),
+  // Until version 33 the build menu did not mark what is new.
+  32: forGames((save) => {
     Object.assign(save.home, { knownPieces: null });
     return save;
   }),
-  // Until version 33 every furnace had the price of the first. Whoever has more of them keeps their places.
-  32: forGames((save) => {
-    keepFurnaces(save as unknown as SaveV32);
+  // Until version 34 every furnace had the price of the first. Whoever has more of them keeps their places.
+  33: forGames((save) => {
+    keepFurnaces(save as unknown as SaveV33);
     return save;
   }),
 };
@@ -401,11 +407,11 @@ function forGames(change: (save: AnyGame) => unknown): (data: unknown) => unknow
   return (data) => (hasGame(data) ? change(data) : data);
 }
 
-interface SaveV32 {
+interface SaveV33 {
   player: { quests: { counts: Record<string, number> } };
   home: { pieces: { furnace?: object }[]; works?: object };
 }
-function keepFurnaces({ player, home }: SaveV32): void {
+function keepFurnaces({ player, home }: SaveV33): void {
   const furnaces = home.pieces.filter(({ furnace }) => furnace).length;
   if (furnaces > 1) player.quests.counts.secondfurnace = 1;
   home.works = {

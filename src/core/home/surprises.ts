@@ -38,6 +38,8 @@ export interface SurprisesState {
   since: number;
   /** The real day of the last one, counted from 1970. */
   day: number;
+  /** Nights without a storm since the last one. */
+  calm: number;
   wreck: WreckState | null;
   trader: TraderState | null;
   treasure: Vec2 | null;
@@ -49,6 +51,7 @@ export const newSurprises = (): SurprisesState => ({
   last: null,
   since: 0,
   day: 0,
+  calm: 0,
   wreck: null,
   trader: null,
   treasure: null,
@@ -96,7 +99,7 @@ export class Surprises {
   readonly blows = CRATES.map(() => 0);
   /** The player looked at what the sea brought. */
   sawWreck = false;
-  private state: Pick<SurprisesState, 'next' | 'last' | 'since' | 'day'>;
+  private state: Pick<SurprisesState, 'next' | 'last' | 'since' | 'day' | 'calm'>;
   private wreckage: WreckState | null;
   private readonly known: Set<PieceId>;
   private working = false;
@@ -104,8 +107,8 @@ export class Surprises {
 
   constructor(home: HomeSim, state: SurprisesState) {
     this.home = home;
-    const { next, last, since, day, wreck, plans } = state;
-    this.state = { next, last, since, day };
+    const { next, last, since, day, calm, wreck, plans } = state;
+    this.state = { next, last, since, day, calm };
     this.wreckage = wreck && { ...wreck, crates: [...wreck.crates] };
     this.known = new Set(plans);
     this.trader = new Trader(this, state.trader);
@@ -165,15 +168,22 @@ export class Surprises {
   }
   /** Makes up what the night brings. */
   private decide(): void {
-    const { state, rng } = this;
-    const { apart, chance, turns } = SURPRISE;
-    const comes =
-      this.isNewDay || (state.since >= apart && rng.chance(Math.max(chance, state.since / (2 * apart))));
-    state.next = 'none';
-    if (!comes) return;
-    const isTraderNext = state.last && this.canMoor && rng.chance(state.last === 'storm' ? turns : 1 - turns);
-    state.next = isTraderNext ? 'trader' : 'storm';
+    const { state } = this;
+    state.next = this.isStormDue ? 'storm' : this.isTraderDue ? 'trader' : 'none';
     if (state.next === 'storm') this.home.events.emit('stormGathers', undefined);
+  }
+  private get isStormDue(): boolean {
+    const { calm, last } = this.state;
+    const { storms } = SURPRISE;
+    // The very first surprise is a storm, because it needs nothing.
+    if (!last || calm >= storms.most) return true;
+    return calm >= storms.calm && this.rng.chance(storms.chance);
+  }
+  private get isTraderDue(): boolean {
+    const { since } = this.state;
+    const { apart, chance } = SURPRISE;
+    if (!this.canMoor) return false;
+    return this.isNewDay || (since >= apart && this.rng.chance(Math.max(chance, since / (2 * apart))));
   }
   /** The trader needs the dock, and a player who wakes up near it. */
   private get canMoor(): boolean {
@@ -209,9 +219,11 @@ export class Surprises {
       trader.leave();
       this.version += 1;
     }
-    if (this.isReady && (!state.next || (state.next === 'none' && this.isNewDay))) this.decide();
-    // Whoever sleeps on a far island hears the storm there instead.
-    if (state.next === 'trader' && !this.canMoor) state.next = 'storm';
+    if (this.isReady && !state.next) this.decide();
+    // Midnight may have passed since the evening.
+    if (this.isReady && state.next === 'none' && this.isNewDay && this.canMoor) state.next = 'trader';
+    // Nobody is there to trade with when the player sleeps on a far island.
+    if (state.next === 'trader' && !this.canMoor) state.next = 'none';
     if (state.next === 'storm') this.untilThunder = 1.2;
   }
   /** The player wakes up. Returns what came in the night. */
@@ -220,6 +232,7 @@ export class Surprises {
     const { next } = state;
     const lucky = this.isNewDay;
     state.next = null;
+    state.calm = next === 'storm' ? 0 : state.calm + 1;
     // The tide takes what is empty.
     if (this.wreckage && !this.hasSalvage) {
       this.wreckage = null;
