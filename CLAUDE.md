@@ -79,6 +79,8 @@ new things that repeat the flag that fits.
 - **An old stone:** one line in `WAYSTONES` in `core/data/regions.ts`.
 - **A place for quick moves:** an entry in `QuickMoves.list` in `core/home/quickMoves.ts`, its picture in
   `screens/sheets/QuickMoves.tsx` and its sign as a `MapPlace` on the map. The price is `QUICK_MOVE` in `core/data/quickMoves.ts`.
+- **Something that a helper builds:** `SiteId` in `core/data/builds.ts`, `crew.begin(id)` when its material is there, and what
+  happens in `Crew.finish`. Times are `BUILD_TIMES`. The sign, the helper, saving and time away come with it.
 - **A landmark:** `core/data/regions.ts`, its repair and reward in `core/data/repairs.ts`, a quest with `found:` and `mend:`
   deeds, and how it looks after every step in `render/craft/ruins.ts`.
 - **A helper to find:** `core/data/helpers.ts` with a camp and what they say, a quest, and how they look in
@@ -133,6 +135,12 @@ overshoots a little and settles fast.
 | Helpers have a list of duties, not one job               | They go on with the next thing when one is almost full, so they only stop when nothing is left, and then they say why.                                                              |
 | Helpers find stone and ore by the water                  | They never change the world. They look for what washed up, and only for what the player has found before.                                                                           |
 | Helpers are found, and move in after a promise           | A second house alone brings nobody. Fern camps under a column of smoke close to the start, and other helpers can ask for more later.                                                |
+| Helpers build with the material for repairs              | Randy's rule: a repair takes a helper, and longer every time, from one minute to two hours. It goes on while the game is closed. Work with the button stays with the player.        |
+| The time counts from the material, not the arrival       | A helper far away walks out of view and comes into view there, so no walk is long and time away needs no path.                                                                      |
+| A helper who builds gathers nothing                      | That is the price of a repair, and what a second helper is good for: each builds in another place.                                                                                  |
+| A quest that waits for a helper makes room               | The next quest shows meanwhile, and the old one comes back unless the player chose another.                                                                                         |
+| Fern comes before the lighthouse on the path             | Nothing can be rebuilt without a helper. Who is too early is led to Fern, and the material stays there.                                                                             |
+| The Great Fire is not built by helpers                   | It waits for neighbours to move in already, and its first steps come before there is a helper.                                                                                      |
 | Energy is the time of day                                | The light shows how tired the player is without another bar, and only play at home uses it.                                                                                         |
 | Quests only read counted deeds                           | Whatever the player does counts from the start, so quests can open in any order and nothing is done twice.                                                                          |
 | The quest stays readable, with the next step under it    | Randy could not always see what to do without tapping. `Guide.next()` gives the step and the arrow together, so they never disagree.                                                |

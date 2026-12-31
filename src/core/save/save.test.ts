@@ -203,7 +203,7 @@ describe('game save', () => {
     const { player, home, settings } = defaultSave();
     const small: Partial<typeof home> = { ...home, felled: [1, 2], mined: [4] };
     delete small.map;
-    const now = parseSave(migrations[36]!(migrations[8]!({ player, settings, home: small })));
+    const now = parseSave(migrations[37]!(migrations[8]!({ player, settings, home: small })));
     expect(now.home).toMatchObject({ felled: [], mined: [], map: { seen: '', found: [], regions: [] } });
     expect(now.home.pieces).toEqual(home.pieces);
   });
@@ -297,7 +297,7 @@ describe('game save', () => {
       [0, 1, 2, 3].reduce((all, bit) => all + (seen[i * 4 + bit]! << bit), 0).toString(16),
     );
     const map = { seen: digits.join(''), found: ['mill'], regions: ['vale'] };
-    const now = fromVersion(36, { player, settings, home: { ...old, map, felled: [3, 2400] } });
+    const now = fromVersion(37, { player, settings, home: { ...old, map, felled: [3, 2400] } });
     expect(now.home).toMatchObject({
       quickMoves: { moves: 0, left: 0 },
       map: { found: ['mill'], stones: [], regions: ['vale'] },

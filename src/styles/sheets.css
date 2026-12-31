@@ -1314,6 +1314,12 @@ h3.load {
   line-height: 1.25;
   color: var(--muted);
 }
+.helper__time {
+  display: block;
+  margin-top: 3px;
+  font: 400 18px/1.1 var(--font-display);
+  color: var(--ink);
+}
 .helper__who--idle small {
   font-weight: 800;
   color: var(--short);

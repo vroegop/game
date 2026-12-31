@@ -67,6 +67,7 @@ import {
   type OuterId,
   type LooseId,
   type PieceId,
+  type SiteId,
   type StationId,
   type PieceKind,
   type RepairMove,
@@ -96,6 +97,7 @@ import { Body, pushOut } from '../sim/body';
 import type { Timers } from '../sim/timers';
 import { Builder } from './builder';
 import { Camps } from './camps';
+import { Crew, type BuildState } from './crew';
 import { Fields, newFields, type FieldsState } from './fields';
 import { newWild, Wild, type WildState } from './wild';
 import { Fishing, newFish } from './fishing';
@@ -175,6 +177,8 @@ export interface HomeState extends PlantsState {
   hearths: HearthState[];
   /** Landmarks that the player began to repair. */
   repairs: RepairsState;
+  /** What helpers build, or will build. */
+  builds: BuildState[];
   /** Null until it has a place. */
   greatFire: GreatFireState | null;
   /** The neighbours of the old village. */
@@ -212,6 +216,7 @@ export const newHome = (): HomeState => ({
   quickMoves: newQuickMoves(),
   hearths: [],
   repairs: {},
+  builds: [],
   greatFire: null,
   folk: newFolk(),
   surprises: newSurprises(),
@@ -318,6 +323,8 @@ export interface AwayReport {
   trees: number;
   /** Field beds that are ripe since then. */
   crops: number;
+  /** What helpers rebuilt. */
+  built: SiteId[];
 }
 
 export interface World {
@@ -382,6 +389,7 @@ export class HomeSim {
   readonly explorer: Explorer;
   readonly quickMoves: QuickMoves;
   readonly repairs: Repairs;
+  readonly crew: Crew;
   readonly surprises: Surprises;
   readonly greatFire: GreatFire;
   readonly folk: Folk;
@@ -470,6 +478,8 @@ export class HomeSim {
       state.promised,
     );
     this.repairs = new Repairs(this, state.repairs);
+    this.crew = new Crew(this, state.builds);
+    if (this.crew.of('gate')) this.gate.open = false;
     this.surprises = new Surprises(this, state.surprises);
     this.kitchen = new Kitchen(this);
     this.hearths = new Hearths(this, state.hearths);
@@ -531,6 +541,7 @@ export class HomeSim {
       quickMoves: this.quickMoves.save(),
       hearths: this.hearths.save(),
       repairs: this.repairs.save(),
+      builds: this.crew.save(),
       greatFire: this.greatFire.save(),
       folk: this.folk.save(),
       surprises: this.surprises.save(),
@@ -691,6 +702,7 @@ export class HomeSim {
     }
     this.fields.pass(dt);
     this.fillPots(dt);
+    this.crew.pass(dt);
     for (const helper of this.helpers) helper.pass(dt);
     this.dropSeeds(dt);
     this.dropFlint(dt);
@@ -711,11 +723,13 @@ export class HomeSim {
     }
     const crops = this.fields.pass(seconds, true);
     this.fillPots(seconds);
+    const { busy, built } = this.crew.pass(seconds);
     const brought: Goods = {};
     for (const helper of this.helpers)
-      for (const [good, n] of entries(helper.away(seconds))) brought[good] = (brought[good] ?? 0) + n;
+      for (const [good, n] of entries(helper.away(seconds - (busy.get(helper) ?? 0))))
+        brought[good] = (brought[good] ?? 0) + n;
     const flour = stock.everywhere('flour') - flourBefore;
-    return { brought, bars: countBars() - barsBefore, flour, trees, crops };
+    return { brought, bars: countBars() - barsBefore, flour, trees, crops, built };
   }
 
   private fillPots(seconds: number): void {
@@ -1309,14 +1323,11 @@ export class HomeSim {
     const { gate, dock, player, hero } = this;
     if (!this.playing || !player.gear.axe || this.cooldown.gate > 0) return;
     if (!gate.open && player.quests.reached('room') && distance(gate, hero.position) < 3.6) {
-      if (!this.feed(gate, 'gateFed', 0.16)) return;
-      this.timers.after(1.1, () => {
-        this.events.emit('gateOpened', undefined);
-        player.reach('gate');
-      });
+      if (this.feed(gate, 'gateFed', 0.16) && !this.crew.of('gate')) this.crew.begin('gate');
     }
     if (!dock.open && player.quests.reached('dock') && distance(dock, hero.position) < 4) {
       if (!this.feed(dock, 'dockFed', 0.1)) return;
+      dock.open = true;
       this.timers.after(0.9, () => {
         this.events.emit('dockBuilt', undefined);
         player.gain('building', XP.dock);
@@ -1330,8 +1341,13 @@ export class HomeSim {
     this.cooldown.gate = every;
     const part = delivered(site);
     this.timers.after(0.32, () => this.events.emit(event, { delivered: part }));
-    site.open = part >= 1;
-    return site.open;
+    return part >= 1;
+  }
+  /** A helper put the last stone in place. */
+  openGate(): void {
+    this.gate.open = true;
+    this.events.emit('gateOpened', undefined);
+    this.player.reach('gate');
   }
 
   /** One piece of what is needed flies from the hero to a place. Returns what it was. */

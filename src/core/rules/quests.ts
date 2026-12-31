@@ -35,6 +35,8 @@ export class Quests {
   pinned: QuestId;
   private readonly counts: Partial<Record<DeedId, number>>;
   private readonly finished: Set<QuestId>;
+  /** Quests where a helper is at work, and the player has nothing to do. */
+  private readonly waiting = new Set<QuestId>();
 
   constructor(from: QuestState = newQuests()) {
     this.counts = { ...from.counts };
@@ -114,6 +116,14 @@ export class Quests {
   pin(id: QuestId): void {
     if (this.isOpen(id)) this.pinned = id;
   }
+  /** Someone else works on it for a while, so another quest takes its place. */
+  wait(id: QuestId): void {
+    this.waiting.add(id);
+    if (id === this.pinned) this.pinNext();
+  }
+  goOn(id: QuestId): void {
+    this.waiting.delete(id);
+  }
   /** Closes a quest. When it was the pinned one, the next one takes its place. */
   finish(id: QuestId): void {
     this.finished.add(id);
@@ -121,6 +131,7 @@ export class Quests {
   }
   /** Progression first, and then whatever else is open. */
   private pinNext(): void {
-    this.pinned = QUEST_PATH.find((id) => this.isOpen(id)) ?? this.open[0] ?? 'beyond';
+    const isNext = (id: QuestId) => this.isOpen(id) && !this.waiting.has(id);
+    this.pinned = QUEST_PATH.find(isNext) ?? this.open.find(isNext) ?? this.open[0] ?? 'beyond';
   }
 }

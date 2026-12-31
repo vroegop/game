@@ -384,10 +384,59 @@ const tower: Make = (g, _models, step) => {
 export const LIGHT_HEIGHT = 9.75;
 
 const MAKE: Record<LandmarkId, Make> = { lighthouse: tower, mill, oak, mine, wreck };
-/** A landmark after some steps of its repair. The sails of a working mill turn, so they come apart. */
-export function landmark(models: Models, id: LandmarkId, step: number): Part[] {
+/** Poles around what a helper builds, as far as they do not stand there already. Its front is +z. */
+const SCAFFOLDS: Record<LandmarkId, (g: Group, step: number) => void> = {
+  lighthouse: (g, step) => step === 1 && scaffold(g, 1.95, 5.4, 2),
+  mill: (g, step) => step === 1 && scaffold(g, 3.1, 5.6, 2),
+  oak: (g) => scaffold(g, 2.7, 4.2, 2),
+  mine: (g) => {
+    const front = new ThreeGroup();
+    front.position.z = 3.2;
+    scaffold(front, 1.75, 3.5, 1);
+    g.add(front);
+  },
+  wreck: (g) => scaffold(g, 3.5, 4.4, 2),
+};
+/** What a helper has at hand: a pile of planks, a trestle with a beam on it, and cut stones. */
+function workYard(g: Group, x: number, z: number): void {
+  const yard = new ThreeGroup();
+  yard.position.set(x, 0, z);
+  yard.rotation.y = 0.5;
+  for (let i = 0; i < 5; i++)
+    block(yard, shapes.box, {
+      color: wood[i % 3]!,
+      at: [(i % 2) * 0.06, 0.08 + Math.floor(i / 2) * 0.14, (i % 2) * 0.36],
+      size: [1.7, 0.12, 0.32],
+    });
+  for (const side of [-0.55, 0.55])
+    for (const lean of [-0.24, 0.24]) pole(yard, [side, 0, 1.2 + lean], [side, 0.62, 1.2], 0.06);
+  pole(yard, [-0.95, 0.68, 1.2], [0.95, 0.68, 1.2], 0.1, wood[1]);
+  for (const [u, y, v] of [
+    [1.35, 0.17, 0.1],
+    [1.4, 0.17, 0.56],
+    [1.36, 0.49, 0.32],
+  ] as const)
+    block(yard, shapes.box, { color: stone[0], at: [u, y, v], size: [0.5, 0.32, 0.4], turn: [0, u, 0] });
+  g.add(yard);
+}
+const YARDS: Record<LandmarkId, readonly [x: number, z: number]> = {
+  lighthouse: [2.6, 1.6],
+  mill: [3.6, 2],
+  oak: [3.2, 1.6],
+  mine: [2.8, 3.8],
+  wreck: [3.6, 1.4],
+};
+/**
+ * A landmark after some steps of its repair, and with everything around it that a helper builds with. The sails of a
+ * working mill turn, so they come apart.
+ */
+export function landmark(models: Models, id: LandmarkId, step: number, isBuilding = false): Part[] {
   const g = new ThreeGroup();
   MAKE[id](g, models, step);
+  if (isBuilding) {
+    SCAFFOLDS[id](g, step);
+    workYard(g, ...YARDS[id]);
+  }
   if (id === 'mill' && (step === 2 || step === 3)) {
     const sails = build(millSails(models, step === 3));
     sails.position.set(...MILL_HUB);

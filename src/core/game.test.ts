@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BUILD_TIMES,
   CARRY,
   GATE,
   MOST_LYING,
@@ -486,7 +487,14 @@ describe('helpers', () => {
         { id: 'chest', ...snap('thing', -1, 1, 0) },
       ];
     });
-    expect(game.away(36 * 4)).toEqual({ brought: { wood: 4 }, bars: 1, flour: 0, trees: 1, crops: 0 });
+    expect(game.away(36 * 4)).toEqual({
+      brought: { wood: 4 },
+      bars: 1,
+      flour: 0,
+      trees: 1,
+      crops: 0,
+      built: [],
+    });
     game.away(1e6);
     expect(game.player.stock.count('wood')).toBe(16);
   });
@@ -794,11 +802,14 @@ describe('stations', () => {
       withTools(s);
       s.player.quests = upTo('room');
       s.player.stock.hasChest = true;
+      s.home.helpers = [newHelper('fern')];
     });
     const entered = count('gateEntered');
     give({ wood: 6, stone: 4 });
     home.hero.place({ x: GATE.x - 2, z: GATE.z + 2 });
     run(6);
+    expect(home.gate.open).toBe(false);
+    run(BUILD_TIMES[0]!);
     expect(home.gate.open).toBe(true);
     expect(home.offer?.id).toBe('enter');
     home.accept();
