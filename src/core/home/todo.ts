@@ -1,0 +1,195 @@
+import {
+  CAPTAIN_IDS,
+  captainInfo,
+  BEST_RANK,
+  CROPS,
+  FAVORS,
+  FOLK_IDS,
+  folkInfo,
+  GREAT_FIRE,
+  ISLE_IDS,
+  ISLET_IDS,
+  LANDMARK_IDS,
+  LANDMARKS,
+  mealInfo,
+  MILLING,
+  outerName,
+  questInfo,
+  repairInfo,
+  TIER,
+  type FolkId,
+  type Goods,
+  type LandmarkId,
+  type OuterId,
+  type QuestId,
+  type RepairStep,
+} from '../data';
+import { stateOf } from '../rules/houses';
+import type { HomeSim } from './home';
+
+/** One line of the checklist of a quest. */
+export interface Todo {
+  text: string;
+  done: boolean;
+  /** What has to be brought, as far as it is not there yet. */
+  goods?: Goods;
+  /** How far the player is, for something that takes more than one time. */
+  count?: number;
+  of?: number;
+}
+
+/** Everything that belongs to a quest, with what is done already. Empty when there is only one thing to do. */
+export function todoOf(home: HomeSim, id: QuestId): Todo[] {
+  const { player, pieces, explorer, repairs, greatFire, folk, plants } = home;
+  const { gear, stock, quests, hunts } = player;
+  const { count, of } = quests.quest(id);
+  const line = (text: string, done: boolean): Todo => ({ text, done });
+  const counted = (text: string, n: number, all: number): Todo => ({
+    text,
+    done: n >= all,
+    count: Math.min(n, all),
+    of: all,
+  });
+  const reached = (ids: readonly OuterId[]) => ids.map((o) => line(outerName(o), plants.outer[o].known));
+
+  switch (id) {
+    case 'mendLighthouse':
+      return repairOf('lighthouse');
+    case 'mendMill':
+      return repairOf('mill');
+    case 'mendOak':
+      return repairOf('oak');
+    case 'mendMine':
+      return repairOf('mine');
+    case 'mendWreck':
+      return repairOf('wreck');
+    case 'embers':
+    case 'hearth':
+    case 'bowl':
+    case 'pillars':
+    case 'pyre':
+    case 'light':
+      return fireOf((questInfo(id).of ?? 1) - 1);
+    case 'homePoppy':
+      return wishesOf('poppy');
+    case 'homeTorben':
+      return wishesOf('torben');
+    case 'homeWren':
+      return wishesOf('wren');
+    case 'helper':
+      return [
+        line(
+          'A house where nobody lives',
+          pieces.rooms.some((room) => stateOf(room, pieces.list) === 'empty'),
+        ),
+        line('A bed inside', false),
+      ];
+    case 'landmarks': {
+      const { found } = explorer;
+      const missing = LANDMARK_IDS.length - found.length;
+      // Those that are still out there stay a surprise.
+      const rest = missing ? [line(`${missing} still to find`, false)] : [];
+      return [...found.map((l) => line(LANDMARKS[l].name, true)), ...rest];
+    }
+    case 'restored':
+      return LANDMARK_IDS.map((l) => line(LANDMARKS[l].name, repairs.isDone(l)));
+    case 'islets':
+      return reached(ISLET_IDS);
+    case 'isles':
+      return reached(ISLE_IDS);
+    case 'friends':
+      return FOLK_IDS.map((f) =>
+        counted(`Hearts with ${folkInfo(f).name}`, folk.neighbor(f)?.hearts ?? 0, FAVORS.hearts.length),
+      );
+    case 'hunt':
+      return CAPTAIN_IDS.map((c) => line(nameOf(c), hunts.rankOf(c) > 0));
+    case 'golden':
+      return CAPTAIN_IDS.map((c) => line(nameOf(c), hunts.rankOf(c) >= BEST_RANK));
+    case 'gate':
+      return [{ text: 'Bring', done: false, goods: leftOf(home.gate.left) }];
+    case 'dock':
+      return [{ text: 'Bring', done: false, goods: leftOf(home.dock.left) }];
+    case 'smelt':
+      return [line('Build a furnace', pieces.has('furnace')), counted('Smelt copper bars', count, of)];
+    case 'forge':
+      return [line('Build an anvil', pieces.has('anvil')), line('Forge something from copper', false)];
+    case 'bronze':
+      return [
+        line('Forge a copper pickaxe', gear.pick >= TIER.copper),
+        line('Mine tin', quests.did('tin')),
+        line('Smelt tin and copper ore into bronze', stock.count('bronzebar') > 0),
+        line('Forge something from bronze', false),
+      ];
+    case 'iron':
+      return [line('Forge a bronze pickaxe', gear.pick >= TIER.bronze), line('Mine iron', false)];
+    case 'blossom':
+      return [line('Forge an iron axe', gear.axe >= TIER.iron), line('Fell a tree on Blossom Isle', false)];
+    case 'gold':
+      return [
+        line('Forge an iron pickaxe', gear.pick >= TIER.iron),
+        line('Mine gold on the Golden Coast', false),
+      ];
+    case 'crystal':
+      return [
+        line('Forge a gold pickaxe', gear.pick >= TIER.gold),
+        line('Break ice crystal in Frostfell', false),
+      ];
+    case 'soup': {
+      const cooked = stock.count('carrotsoup') > 0;
+      const needed = mealInfo('carrotsoup').cost.carrot!;
+      return [
+        cooked ? line('Harvest carrots', true) : counted('Harvest carrots', stock.count('carrot'), needed),
+        line('Cook them at a campfire', cooked),
+        line('Eat the soup', false),
+      ];
+    }
+    case 'bread': {
+      const { flour } = mealInfo('bread').cost;
+      const ground = stock.count('flour');
+      return [
+        line(`Reach farming level ${CROPS.wheat.level}`, home.fields.knows('wheat')),
+        line('Repair the red mill', repairs.isDone('mill')),
+        line('Harvest wheat', stock.has(MILLING.takes) || ground > 0),
+        counted('Grind flour at the mill', ground, flour!),
+        line('Bake it at your fire', false),
+      ];
+    }
+    default:
+      return [];
+  }
+
+  function repairOf(place: LandmarkId): Todo[] {
+    const now = repairs.stepOf(place);
+    return repairInfo(place).steps.map((step, i) =>
+      workOf(step, i < now, i === now ? repairs.needs(place) : null),
+    );
+  }
+  /** One step of the Great Fire, and the neighbours that it waits for. */
+  function fireOf(index: number): Todo[] {
+    const step = GREAT_FIRE.steps[index]!;
+    const isNow = greatFire.step === index;
+    const work = workOf(step, greatFire.step > index, isNow ? greatFire.left : null);
+    if (!step.folk) return [work];
+    return [work, counted('Neighbours who live here', folk.living.length, step.folk)];
+  }
+  function wishesOf(who: FolkId): Todo[] {
+    return folk.wishesOf(who).map(({ text, granted }) => line(text, granted));
+  }
+}
+
+const nameOf = (id: (typeof CAPTAIN_IDS)[number]) => {
+  const { name, title } = captainInfo(id);
+  return `${name} ${title}`;
+};
+const leftOf = (left: Goods): Goods => Object.fromEntries(Object.entries(left).filter(([, n]) => n > 0));
+
+/** Work with the button, or goods to bring. `left` is what the step still needs while it is going on. */
+function workOf(step: RepairStep, isDone: boolean, left: Goods | null): Todo {
+  if (!('bring' in step)) return { text: step.label, done: isDone };
+  const rest = leftOf(left ?? step.bring);
+  return {
+    text: 'Bring',
+    done: isDone || !Object.keys(rest).length,
+    goods: leftOf(Object.keys(rest).length ? rest : step.bring),
+  };
+}
