@@ -2269,7 +2269,7 @@ export class HomeSim {
       hero.perform('hammer', {
         speed: 1.5,
         onImpact: () => events.emit('forgeBlow', { at: anvil }),
-        onDone: () => (n < FORGE_BLOWS ? blow(n + 1) : this.finishForging(gear, next.tier)),
+        onDone: () => (n < FORGE_BLOWS ? blow(n + 1) : this.finishForging(gear, next.tier, anvil)),
       });
     };
     blow(1);
@@ -2294,6 +2294,7 @@ export class HomeSim {
           if (n < NAIL_BLOWS) return blow(n + 1);
           if (!player.stock.use(bar)) return this.takeTool('axe');
           for (let i = 0; i < gives; i++) player.stock.receive('nails');
+          this.works.saveBars({ [bar]: 1 }, anvil);
           events.emit('nailsMade', { at: anvil, n: gives, left: player.stock.count(bar) });
           player.gain('smithing', xp);
           player.reach('nails', gives);
@@ -2305,13 +2306,15 @@ export class HomeSim {
     blow(1);
     return true;
   }
-  private finishForging(gear: WareId, tier: Tier): void {
+  private finishForging(gear: WareId, tier: Tier, anvil: Vec2): void {
     const { player, hero } = this;
     if (gear === 'rod') player.rod = tier;
     else player.gear[gear] = tier;
     this.still = 0;
     this.takeTool(gear === 'armor' ? 'axe' : gear);
     this.events.emit('forged', { gear, tier });
+    const made = wareInfo(gear).tiers[tier];
+    if (made) this.works.saveBars(made.cost, anvil);
     player.gain('smithing', XP.forge[tier]!);
     player.reach('forge');
     if (gear === 'hoe') {

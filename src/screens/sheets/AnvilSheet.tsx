@@ -21,6 +21,7 @@ import { Icon } from '../../ui/Icon';
 import { Lock } from '../../ui/Lock';
 import { Picture } from '../../ui/Picture';
 import { Sheet } from '../../ui/Sheet';
+import { AnvilUpgrade } from './AnvilUpgrade';
 import type { SheetProps } from './SheetLayer';
 
 export function AnvilSheet({ leaving, onClose }: SheetProps) {
@@ -33,6 +34,7 @@ export function AnvilSheet({ leaving, onClose }: SheetProps) {
   const wares = [...fresh, ...WARE_IDS.filter((gear) => !fresh.includes(gear))];
   return (
     <Sheet title="Anvil" leaving={leaving} onClose={onClose}>
+      {knowsNails && <AnvilUpgrade />}
       {knowsNails && <Nails />}
       <div className="forge">
         {wares

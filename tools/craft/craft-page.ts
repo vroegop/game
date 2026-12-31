@@ -21,6 +21,7 @@ import { arch } from '../../src/render/craft/gate';
 import { greatFire } from '../../src/render/craft/greatFire';
 import { propParts, ROCK_STEPS, rockParts } from '../../src/render/craft/mining';
 import { flower, hearth, toadstool } from '../../src/render/craft/nature';
+import { betterAnvil } from '../../src/render/craft/rare';
 import { roof } from '../../src/render/craft/roof';
 import { landmark } from '../../src/render/craft/ruins';
 import { crossMark, pit, wreckage } from '../../src/render/craft/shore';
@@ -144,6 +145,7 @@ function subjects(models: Models): Record<string, () => Object3D> {
     ...Object.fromEntries(PROP_IDS.map((id) => [`mining ${id}`, of(propParts(models, id, 'ore'))])),
     waystone: of(waystone(false)),
     'waystone awake': of(waystone(true)),
+    ...Object.fromEntries([1, 2, 3, 4].map((n) => [`better anvil ${n}`, of(betterAnvil(models, n))])),
     wreckage: of(wreckage()),
     pit: of(pit()),
     cross: of(crossMark()),
