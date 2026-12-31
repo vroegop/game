@@ -9,6 +9,7 @@ import { inHand } from '../craft/goods';
 import { distance } from '../../core/math';
 import { SIGNS_FROM } from './overviewView';
 import { snore } from './snore';
+import { palette } from '../palette';
 import { Figure } from '../engine/figure';
 import type { Stage, View } from '../engine/stage';
 
@@ -24,7 +25,7 @@ export const LOOKS_OF: Record<PersonId, CharacterId> = {
 
 export class HelpersView implements View {
   private readonly stage: Stage;
-  private readonly figures = new Map<Helper, { figure: Figure; carrying: DutyId | null }>();
+  private readonly figures = new Map<Helper, { figure: Figure; holding: DutyId | 'hammer' | null }>();
 
   constructor(stage: Stage) {
     this.stage = stage;
@@ -32,6 +33,19 @@ export class HelpersView implements View {
       const { x, z } = helper.body.position;
       const at = stage.toScreen(x, 2.7, z);
       if (at) pops.emit('float', { ...at, text: `+${listOf(goods)}`, tone: 'plain' });
+    });
+    stage.on('helperBlow', ({ at, site, helper }) => {
+      const { x, z } = helper.body.position;
+      // On the side of the helper, where the hammer lands.
+      const d = distance(at, helper.body.position) || 1;
+      const k = 0.7 / d;
+      const chip = { x: x + (at.x - x) * k, y: 0.9, z: z + (at.z - z) * k };
+      if (stage.sees(chip, 2))
+        stage.chips.burst(chip, site === 'gate' || site === 'mine' ? palette.stone : palette.wood, 5, {
+          speed: 2.6,
+          up: 2.6,
+          size: 0.13,
+        });
     });
     stage.on('helperFreed', ({ from, to }) => {
       for (const { x, z } of [from, to]) stage.dust({ x, y: 0.3, z }, 10, 0.4);
@@ -42,13 +56,15 @@ export class HelpersView implements View {
     game.home.helpers.forEach((helper) => {
       let shown = this.figures.get(helper);
       if (!shown) {
-        shown = { figure: new Figure(models, helper.body, LOOKS_OF[helper.id]), carrying: null };
+        shown = { figure: new Figure(models, helper.body, LOOKS_OF[helper.id]), holding: null };
         this.figures.set(helper, shown);
         root.add(shown.figure.object);
       }
-      if (helper.carrying !== shown.carrying) {
-        shown.carrying = helper.carrying;
-        shown.figure.hold('right', helper.carrying && inHand(models, helper.carrying));
+      const holding = helper.hasHammer ? 'hammer' : helper.carrying;
+      if (holding !== shown.holding) {
+        shown.holding = holding;
+        const thing = holding === 'hammer' ? models.make('hammer') : holding && inHand(models, holding);
+        shown.figure.hold('right', thing);
       }
       if (helper.asleep) snore(this.stage, helper.body);
       shown.figure.update();
@@ -61,8 +77,10 @@ export class HelpersView implements View {
     const { hero } = stage.game.home;
     const { x, z } = helper.body.position;
     const sign = `helper-${helper.owner}`;
+    // What they build has a sign of its own.
     const isNear =
-      stage.overview > SIGNS_FROM || distance(helper.body.position, hero.position) < SIGN_DISTANCE;
+      !helper.isBuilding &&
+      (stage.overview > SIGNS_FROM || distance(helper.body.position, hero.position) < SIGN_DISTANCE);
     overlay.place(sign, isNear ? stage.toScreen(x, 2.75, z) : null);
     if (!isNear) return;
     const { activity } = helper;

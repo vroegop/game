@@ -49,7 +49,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 38;
+export const SAVE_VERSION = 39;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -214,6 +214,15 @@ const home = z.object({
   repairs: z.partialRecord(
     z.enum(LANDMARK_IDS as [LandmarkId, ...LandmarkId[]]),
     z.object({ step: count, left: goods, blows: count }),
+  ),
+  builds: z.array(
+    z.object({
+      id: z.enum(['gate', ...(LANDMARK_IDS as [LandmarkId, ...LandmarkId[]])]),
+      by: z.nullable(helper),
+      time: amount,
+      left: amount,
+      meanwhile: z.nullable(quest),
+    }),
   ),
   greatFire: z.nullable(z.object({ x: place, z: place, step: count, left: goods, blows: count })),
   folk: z.object({
@@ -412,17 +421,22 @@ export const migrations: Migrations = {
     goldToSteel(save as unknown as SaveV35);
     return save;
   }),
-  // Until version 37 the islands were an eighth as large. Everything the player has stands where it stood.
+  // Until version 37 landmarks and the gate were finished with the last piece of material.
   36: forGames((save) => {
-    const { home } = save as unknown as SaveV36;
+    Object.assign(save.home, { builds: [] });
+    return save;
+  }),
+  // Until version 38 the islands were an eighth as large. Everything the player has stands where it stood.
+  37: forGames((save) => {
+    const { home } = save as unknown as SaveV37;
     home.quickMoves = { moves: 0, left: 0 };
     home.map.stones = [];
     home.map.seen = onLargestMap(home.map.seen);
     return save;
   }),
-  // Until version 38 the trader came to the dock for a day. Now their stall is in the village.
-  37: forGames((save) => {
-    const { home } = save as unknown as SaveV37;
+  // Until version 39 the trader came to the dock for a day. Now their stall is in the village.
+  38: forGames((save) => {
+    const { home } = save as unknown as SaveV38;
     home.village = { known: false };
     home.surprises.trader = null;
     if (home.surprises.next === 'trader') home.surprises.next = 'none';
@@ -439,10 +453,10 @@ function forGames(change: (save: AnyGame) => unknown): (data: unknown) => unknow
   return (data) => (hasGame(data) ? change(data) : data);
 }
 
-interface SaveV37 {
+interface SaveV38 {
   home: { village?: object; surprises: { next: string | null; trader: object | null } };
 }
-interface SaveV36 {
+interface SaveV37 {
   home: { quickMoves?: object; map: { seen: string; stones?: string[] } };
 }
 /** From 110 by 110 squares to 220 by 220 of the same size, that start further out. */

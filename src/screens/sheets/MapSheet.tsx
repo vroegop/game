@@ -38,6 +38,8 @@ import { calm } from '../../render/engine/frame';
 import { Button } from '../../ui/Button';
 import { Icon } from '../../ui/Icon';
 import { Picture } from '../../ui/Picture';
+import { useClock } from '../../ui/hooks';
+import { shortTime } from '../../ui/time';
 import { Sheet } from '../../ui/Sheet';
 import { MapPlace, QuickMovesPanel } from './QuickMoves';
 import type { SheetProps } from './SheetLayer';
@@ -278,8 +280,11 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
 
 /** A landmark with its reward, and how far the repair is. */
 function Gift({ id }: { id: LandmarkId }) {
-  const { repairs } = useGame((s) => s.game.home);
+  const { repairs, crew } = useGame((s) => s.game.home);
   const step = useLive(() => repairs.stepOf(id));
+  const build = useLive(() => crew.of(id));
+  useClock();
+  const progress = step ? `${step} of ${REPAIRS[id].steps.length}` : 'Repair';
   const { steps, gives } = REPAIRS[id];
   const isDone = step >= steps.length;
   return (
@@ -292,7 +297,11 @@ function Gift({ id }: { id: LandmarkId }) {
         <b>{LANDMARKS[id].name}</b>
         <small>{gives}</small>
       </span>
-      {isDone ? <Icon name="check" /> : <i>{step ? `${step} of ${steps.length}` : 'Repair'}</i>}
+      {isDone ? (
+        <Icon name="check" />
+      ) : (
+        <i>{build ? (build.by ? shortTime(crew.timeLeft(build)) : 'Waits') : progress}</i>
+      )}
     </li>
   );
 }

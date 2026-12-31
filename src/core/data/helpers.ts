@@ -17,8 +17,8 @@ export const HELPERS = {
     name: 'Fern',
     camp: { x: -4, z: -35 },
     hello:
-      'Oh, a visitor! I am Fern. I know every tree here, but the nights are cold without a roof. Would you build me a house with a bed? Then I will gather wood for you.',
-    sees: 'Oh, a visitor! I am Fern. The nights are cold here without a roof. You have a house with a bed that nobody sleeps in. Could I live there? Then I will gather wood for you.',
+      'Oh, a visitor! I am Fern. I know every tree here, but the nights are cold without a roof. Would you build me a house with a bed? Then I will gather wood for you, and help you rebuild.',
+    sees: 'Oh, a visitor! I am Fern. The nights are cold here without a roof. You have a house with a bed that nobody sleeps in. Could I live there? Then I will gather wood for you, and help you rebuild.',
     waits: 'I packed my things already. I will come as soon as there is a house for me.',
   },
   bram: { name: 'Bram' },

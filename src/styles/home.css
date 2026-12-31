@@ -408,6 +408,43 @@
   line-height: 1.1;
   text-align: center;
 }
+.build-sign {
+  color: var(--cream);
+}
+.build-sign > .round {
+  position: absolute;
+  left: -23px;
+  top: -46px;
+  width: 46px;
+  height: 46px;
+}
+.build-sign img {
+  width: 30px;
+  height: 30px;
+}
+.build-sign > span:last-child {
+  position: absolute;
+  left: 0;
+  top: -52px;
+  translate: -50% -100%;
+  display: grid;
+  justify-items: center;
+  width: max-content;
+  padding: 5px 12px 6px;
+  border-radius: 13px;
+  background: var(--ink-deep);
+}
+.build-sign small {
+  font-size: 13px;
+  line-height: 1.2;
+}
+.build-sign b {
+  font: 400 18px/1.1 var(--font-display);
+  color: var(--gold);
+}
+.build-sign b:empty {
+  display: none;
+}
 .hearth-sign small {
   background: var(--coral);
 }

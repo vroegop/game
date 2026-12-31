@@ -294,7 +294,11 @@ export const simplified: Record<string, number> = {
 };
 
 /** Characters are small on the screen, and each one is drawn twice because of its shadow. */
-export const characterDetail = { usual: 0.5, hoarder: 0.2, elder: 0.3, ranger: 0.3, rogue: 0.3, werewolf: 0.4 } as Record<
-  string,
-  number
-> & { usual: number };
+export const characterDetail = {
+  usual: 0.5,
+  hoarder: 0.2,
+  elder: 0.3,
+  ranger: 0.3,
+  rogue: 0.3,
+  werewolf: 0.4,
+} as Record<string, number> & { usual: number };

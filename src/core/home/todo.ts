@@ -124,7 +124,10 @@ export function todoOf(home: HomeSim, id: QuestId): Todo[] {
     case 'golden':
       return CAPTAIN_IDS.map((c) => line(nameOf(c), hunts.rankOf(c) >= BEST_RANK));
     case 'gate':
-      return [{ text: 'Bring', done: false, goods: leftOf(home.gate.left) }];
+      return [
+        workOf({ bring: home.gate.cost }, !!home.crew.of('gate'), home.gate.left),
+        line('A helper builds with it', false),
+      ];
     case 'dock':
       return [{ text: 'Bring', done: false, goods: leftOf(home.dock.left) }];
     case 'smelt':
@@ -258,9 +261,12 @@ export function todoOf(home: HomeSim, id: QuestId): Todo[] {
 
   function repairOf(place: LandmarkId): Todo[] {
     const now = repairs.stepOf(place);
-    return repairInfo(place).steps.map((step, i) =>
-      workOf(step, i < now, i === now ? repairs.needs(place) : null),
-    );
+    const isBuilding = !!home.crew.of(place);
+    return repairInfo(place).steps.flatMap((step, i) => {
+      const isDone = i < now;
+      const work = workOf(step, isDone || (i === now && isBuilding), i === now ? repairs.needs(place) : null);
+      return 'bring' in step ? [work, line('A helper builds with it', isDone)] : [work];
+    });
   }
   /** One step of the Great Fire, and the neighbours that it waits for. */
   function fireOf(index: number): Todo[] {

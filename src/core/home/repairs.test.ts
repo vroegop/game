@@ -5,6 +5,7 @@ import { Game, newGame, type GameState } from '../game';
 import type { GameEvents } from '../gameEvents';
 import { distance } from '../math';
 import { Rng } from '../rng';
+import { newHelper } from './helpers';
 import { footprint, LANDMARK_SPOTS } from './layout';
 
 /** After the first day, with tools and a well filled chest. */
@@ -18,6 +19,7 @@ function start(state?: GameState) {
   };
   const stock = { wood: 80, oak: 40, willow: 40, stone: 80, bar: 40, ironbar: 40, fish: 40 };
   fresh.player.stock = { ...fresh.player.stock, hasChest: true, chest: { ...stock } };
+  fresh.home.helpers = [newHelper('fern')];
   const events = new Emitter<GameEvents>();
   const game = new Game(state ?? fresh, new Rng(1), events);
   const { home } = game;
@@ -42,6 +44,9 @@ function start(state?: GameState) {
     for (let i = 0; i < 60 && !home.repairs.isDone(id); i++) {
       if (home.offer?.id === 'repair') home.accept();
       run(1);
+      // The helper is quick here. How long they take is tested in crew.test.ts.
+      const build = home.crew.of(id);
+      if (build) build.left = 0.1;
     }
     run(3);
   };

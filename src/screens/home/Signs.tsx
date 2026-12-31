@@ -1,5 +1,6 @@
 import type { PictureId } from '../../assets/pictures';
-import { entries, FIRE, JOBS, LANDMARKS, REPAIRS, VILLAGE } from '../../core/data';
+import { entries, FIRE, JOBS, LANDMARKS, REPAIRS, total, VILLAGE } from '../../core/data';
+import type { BuildState } from '../../core/home/crew';
 import type { Neighbor } from '../../core/home/folk';
 import type { HearthState } from '../../core/home/hearths';
 import type { Helper } from '../../core/home/helpers';
@@ -8,7 +9,7 @@ import { distance } from '../../core/math';
 import { useLive } from '../../app/live';
 import { landmarkPicture } from '../../app/names';
 import { useMessages } from '../../app/messages';
-import { campSign, fireSign, overlay } from '../../app/overlay';
+import { buildSign, campSign, fireSign, overlay } from '../../app/overlay';
 import { useGame } from '../../app/store';
 import { Cost } from '../../ui/Cost';
 import { Icon } from '../../ui/Icon';
@@ -20,6 +21,7 @@ export function Signs({ hidden }: { hidden: boolean }) {
   const stations = useLive((g) => g.home.works.list);
   const hearths = useLive((g) => g.home.hearths.list);
   const helpers = useLive((g) => g.home.helpers);
+  const builds = useLive((g) => g.home.crew.list);
   const overview = useGame((s) => s.overview);
   const strangers = useLive((g) => g.home.strangers.list);
   const campers = useLive((g) => g.home.folk.campers);
@@ -31,6 +33,9 @@ export function Signs({ hidden }: { hidden: boolean }) {
       <HousePrice />
       <RepairPrice />
       <FirePrice />
+      {builds.map((build) => (
+        <BuildSign key={build.id} build={build} />
+      ))}
       {helpers.map((helper) => (
         <HelperSign key={helper.owner} helper={helper} />
       ))}
@@ -146,7 +151,7 @@ function SitePrice({ id }: { id: 'gate' | 'dock' }) {
     const site = home[id];
     const near = distance(site, home.hero.position) < 9;
     const known = id === 'gate' || player.quests.reached('dock');
-    return !site.open && known && (near || player.quests.pinned === id);
+    return !site.open && total(site.left) > 0 && known && (near || player.quests.pinned === id);
   });
   const left = Object.fromEntries(entries(home[id].left).filter(([, n]) => n > 0));
   return (
@@ -174,7 +179,10 @@ function HousePrice() {
 /** What the player gets for the ruin beside the hero, and what it still needs. */
 function RepairPrice() {
   const { repairs } = useGame((s) => s.game.home);
-  const near = useLive((g) => g.home.repairs.near);
+  // While a helper builds, that has a sign of its own.
+  const near = useLive(({ home }) =>
+    home.repairs.near && !home.crew.of(home.repairs.near) ? home.repairs.near : null,
+  );
   // A big message about the same landmark stands in the same place.
   const cheering = useMessages((s) => !!s.cheer);
   const left = useLive(() => (near ? entries(repairs.needs(near)).filter(([, n]) => n > 0) : []));
@@ -231,6 +239,23 @@ function StationSign({ station: { key, work } }: { station: Station }) {
   );
 }
 
+/** Above what a helper builds: how far it is, and how long it still takes. A view fills in the time. */
+function BuildSign({ build: { id, by } }: { build: BuildState }) {
+  const { helpers } = useLive((g) => g.home);
+  const name = helpers.find((helper) => helper.id === by)?.name;
+  return (
+    <div ref={overlay.ref(buildSign(id))} className="build-sign">
+      <Ring>
+        <Picture id="hammer" />
+      </Ring>
+      <span>
+        <small>{name ? `${name} builds` : helpers.length ? 'Waits for a helper' : 'It takes a helper'}</small>
+        <b />
+      </span>
+    </div>
+  );
+}
+
 /** Above a campfire that is out, or will be soon. */
 function HearthSign({ hearth }: { hearth: HearthState }) {
   const shown = useLive(({ home }) => home.hearths.isLow(hearth) && home.menu?.id !== 'campfire');
@@ -252,14 +277,14 @@ function HearthSign({ hearth }: { hearth: HearthState }) {
 /** Above a helper who is close: what they gather, and how far the next piece is. */
 function HelperSign({ helper }: { helper: Helper }) {
   const doing = useLive(() => helper.activity);
-  const isBusy = doing.what === 'gather' || doing.what === 'bring';
+  const picture = 'duty' in doing ? doing.duty : doing.what === 'build' ? 'hammer' : null;
   return (
     <div
       ref={overlay.ref(`helper-${helper.owner}`)}
-      className={`helper-sign ${isBusy ? '' : 'helper-sign--idle'}`}
+      className={`helper-sign ${picture ? '' : 'helper-sign--idle'}`}
       hidden={doing.what === 'sleep'}
     >
-      <Ring>{isBusy ? <Picture id={doing.duty} /> : <b>!</b>}</Ring>
+      <Ring>{picture ? <Picture id={picture} /> : <b>!</b>}</Ring>
     </div>
   );
 }

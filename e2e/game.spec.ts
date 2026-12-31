@@ -4,6 +4,7 @@ import { folkInfo, GATE, GREAT_FIRE, VILLAGE, VILLAGE_STEPS, type FolkId } from 
 import { newHelper } from '../src/core/home/helpers';
 import type { Game } from '../src/core/game';
 import { CAMP } from '../src/core/home/island';
+import { LANDMARK_SPOTS } from '../src/core/home/layout';
 import { JETTY, mooringOf } from '../src/core/home/sea';
 import { snap } from '../src/core/rules/grid';
 import { defaultSave, SAVE_VERSION, type SaveData } from '../src/core/save/schema';
@@ -519,7 +520,9 @@ test('shows what is left of a quest, and follows it from there', async ({ page }
   await expect(sheet.locator('.todo li')).toHaveText([
     /Cut up the old sails/,
     /Bring.*12 wood/,
+    /A helper builds with it/,
     /Bring.*4 copper bar/,
+    /A helper builds with it/,
     /Release the brake/,
   ]);
   await expect(sheet.locator('.quest-card__next')).toContainText('7 wood');
@@ -538,6 +541,7 @@ test('repairs a ruin with the button and what is in the chest', async ({ page })
     };
     player.stock = { ...player.stock, hasChest: true, chest: { wood: 10, bar: 4 } };
     home.repairs = { mill: { step: 1, left: { wood: 3 }, blows: 0 } };
+    home.helpers = [newHelper('fern')];
   });
   // Beside the mill, wherever it stands.
   await ask(page, (g) => {
@@ -546,7 +550,13 @@ test('repairs a ruin with the button and what is in the chest', async ({ page })
     const edge = repairs.edgeOf('mill', { x: mill.x + 9, z: mill.z });
     hero.place({ x: edge.x + 0.8, z: edge.z });
   });
-  await expect(page.getByRole('button', { name: /^Current quest: Make the red mill turn/ })).toBeVisible();
+  // The helper builds with the wood and with the copper. They are quick here.
+  const quickly = () =>
+    ask(page, (g) => {
+      for (const build of g.home.crew.list) build.left = Math.min(build.left, 0.2);
+      return g.home.repairs.stepOf('mill');
+    });
+  await expect.poll(quickly, { timeout: 30_000 }).toBe(3);
   await expect(page.locator('.reward-sign')).toContainText('One more meal every day');
   await page.getByRole('button', { name: 'Release the brake' }).tap({ force: true, timeout: 30_000 });
   await expect(page.getByText('The mill turns again')).toBeVisible({ timeout: 20_000 });
@@ -1049,4 +1059,26 @@ test('a campfire that went out has to be lit before the player can sleep', async
   await expect(menu.getByText('Lasts 5 nights')).toBeVisible();
   await ask(page, (g) => g.home.hero.place(g.home.ownBed!));
   await expect(page.getByRole('button', { name: 'Sleep' })).toBeEnabled();
+});
+
+test('a helper builds with the material for the lighthouse, and the player sees how long it takes', async ({
+  page,
+}) => {
+  await start(page, ({ player, home }) => {
+    player.quests = { counts: {}, done: [...FIRST_DAY], pinned: 'mendLighthouse' };
+    player.stock = { ...player.stock, hasChest: true, chest: { stone: 2 } };
+    home.helpers = [newHelper('fern')];
+    home.map.found = ['lighthouse'];
+    home.repairs = { lighthouse: { step: 1, left: { stone: 2 }, blows: 0 } };
+  });
+  await page.evaluate((fire) => {
+    const { home } = (window as unknown as DebugWindow).__game;
+    home.hero.place(home.freeSpot(home.repairs.edgeOf('lighthouse', fire)));
+  }, LANDMARK_SPOTS.lighthouse.fire);
+  const sign = page.locator('.build-sign');
+  await expect(sign).toContainText('Fern builds', { timeout: 20_000 });
+  await expect(sign.locator('b')).toHaveText(/ s$|1 min/);
+  await ask(page, (g) => void (g.home.crew.list[0]!.left = 0.5));
+  await expect.poll(() => ask(page, (g) => g.home.repairs.stepOf('lighthouse')), { timeout: 20_000 }).toBe(2);
+  await expect(sign).toHaveCount(0);
 });
