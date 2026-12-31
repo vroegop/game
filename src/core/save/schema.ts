@@ -49,7 +49,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 40;
+export const SAVE_VERSION = 41;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -101,6 +101,7 @@ const player = z.object({
     counts: z.record(z.string(), count) as unknown as z.ZodMiniType<QuestState['counts']>,
     done: z.array(quest),
     pinned: quest,
+    free: z.optional(z.boolean()),
   }),
   hunts: z.object({
     prey: captain,
@@ -455,8 +456,21 @@ export const migrations: Migrations = {
     miningSites(save as unknown as SaveV39);
     return save;
   }),
+  // Until version 41 every quest was open from the first morning on. Whoever chose for themselves goes on like that.
+  40: forGames((save) => {
+    const { player, home } = save as unknown as SaveV40;
+    player.quests.free = player.quests.done.includes('forge');
+    // The hearth takes half of what it did.
+    const { greatFire: fire } = home;
+    if (fire?.step === 1) for (const good in fire.left) fire.left[good] = Math.ceil(fire.left[good]! / 2);
+    return save;
+  }),
 };
 
+interface SaveV40 {
+  player: { quests: { done: string[]; free?: boolean } };
+  home: { greatFire: { step: number; left: Record<string, number> } | null };
+}
 type AnyGame = { player: object; home: object };
 function hasGame(data: unknown): data is AnyGame {
   return typeof data === 'object' && data !== null && 'player' in data;

@@ -150,7 +150,7 @@ function SitePrice({ id }: { id: 'gate' | 'dock' }) {
   const shown = useLive(() => {
     const site = home[id];
     const near = distance(site, home.hero.position) < 9;
-    const known = id === 'gate' || player.quests.reached('dock');
+    const known = player.quests.reached(id);
     return !site.open && total(site.left) > 0 && known && (near || player.quests.pinned === id);
   });
   const left = Object.fromEntries(entries(home[id].left).filter(([, n]) => n > 0));
@@ -202,7 +202,7 @@ function RepairPrice() {
 /** What the Great Fire still needs, also when that is more people. */
 function FirePrice() {
   const { greatFire } = useGame((s) => s.game.home);
-  const near = useLive(() => greatFire.isNear && greatFire.isOpen);
+  const near = useLive(() => greatFire.isNear && greatFire.asks);
   const left = useLive(() => entries(greatFire.left).filter(([, n]) => n > 0));
   const folk = useLive(() => greatFire.folkNeeded);
   return (

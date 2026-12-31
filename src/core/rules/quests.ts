@@ -1,5 +1,7 @@
 import {
   BEST_DEEDS,
+  CALM_UNTIL,
+  CHAPTERS,
   QUEST_IDS,
   QUEST_PATH,
   questInfo,
@@ -12,6 +14,8 @@ export interface QuestState {
   counts: Partial<Record<DeedId, number>>;
   done: QuestId[];
   pinned: QuestId;
+  /** The player knows the game, and chooses from everything instead of one chapter at a time. */
+  free?: boolean;
 }
 export const newQuests = (): QuestState => ({ counts: {}, done: [], pinned: 'flint' });
 
@@ -33,6 +37,7 @@ export interface Quest {
  */
 export class Quests {
   pinned: QuestId;
+  free: boolean;
   private readonly counts: Partial<Record<DeedId, number>>;
   private readonly finished: Set<QuestId>;
   /** Quests where a helper is at work, and the player has nothing to do. */
@@ -42,10 +47,11 @@ export class Quests {
     this.counts = { ...from.counts };
     this.finished = new Set(from.done);
     this.pinned = from.pinned;
+    this.free = from.free ?? false;
     if (!this.isOpen(this.pinned)) this.pinNext();
   }
   save(): QuestState {
-    return { counts: { ...this.counts }, done: [...this.finished], pinned: this.pinned };
+    return { counts: { ...this.counts }, done: [...this.finished], pinned: this.pinned, free: this.free };
   }
 
   /** Highest wave beaten. */
@@ -62,6 +68,29 @@ export class Quests {
   /** Until the first copper tool the game always shows the way. */
   get learning(): boolean {
     return !this.isDone('forge');
+  }
+  /** The chapter that the player is in, counted from 0. Null when all quests are open to choose from. */
+  get chapter(): number | null {
+    if (this.free) return null;
+    const now = CHAPTERS.findIndex(({ quests }) => !quests.every((id) => this.isDone(id)));
+    return now < 0 ? null : now;
+  }
+  /** Whether the player got as far as this chapter. */
+  inChapter(n: number): boolean {
+    return (this.chapter ?? Infinity) >= n;
+  }
+  /** News that can wait does so until the first neighbour lives here. */
+  get calm(): boolean {
+    return this.learning || !this.inChapter(CALM_UNTIL);
+  }
+  /** During a chapter: what the player may follow instead, two quests at most. */
+  get offered(): QuestId[] {
+    if (this.chapter === null) return [];
+    const { quests, aside } = CHAPTERS[this.chapter]!;
+    const choices = [quests, ...aside].map((ids) =>
+      ids.find((id) => this.isOpen(id) && id !== this.pinned && !this.waiting.has(id)),
+    );
+    return [...new Set(choices.filter((id) => id !== undefined))].slice(0, 2);
   }
   quest(id: QuestId): Quest {
     const { icon, text, hint, deed, of = 1, gems = 0, gives = '' } = questInfo(id);

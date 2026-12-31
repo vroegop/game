@@ -2,16 +2,25 @@ import { describe, expect, it } from 'vitest';
 import { ENERGY } from '../data';
 import { awakeWith, dayWith, Energy } from './energy';
 
+/** After the longer days of a new player. */
+const LATER = 9;
 const withBed = () => {
-  const energy = new Energy();
+  const energy = new Energy({ left: dayWith(0), nights: LATER, meals: [] });
   energy.slows = true;
   return energy;
 };
 
 describe('energy', () => {
   it('starts at three minutes, and every level of comfort adds twenty seconds', () => {
-    expect([0, 1, 5].map(awakeWith)).toEqual([180, 200, 280]);
-    expect(new Energy().untilTired).toBe(180);
+    expect([0, 1, 5].map((comfort) => awakeWith(comfort))).toEqual([180, 200, 280]);
+    expect(withBed().untilTired).toBe(180);
+  });
+
+  it('gives a new player five minutes a day, which slowly become three', () => {
+    expect(new Energy().untilTired).toBe(300);
+    expect([0, 1, 2, 3, 4, 5, 50].map((nights) => awakeWith(0, nights))).toEqual([
+      300, 300, 300, 260, 220, 180, 180,
+    ]);
   });
 
   it('leaves the player quick for most of the day, and then slows down in steps', () => {

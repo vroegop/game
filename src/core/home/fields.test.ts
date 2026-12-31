@@ -461,6 +461,18 @@ describe('the way to a harvest', () => {
     while (home.kitchen.mealsLeft) player.energy.eat('grilled');
     expect(home.guide.next().step).toEqual({ do: 'full' });
   });
+  it('shows the next quest while the carrots grow, and comes back for the harvest', () => {
+    const { home, player, run, soilOf } = start(
+      (s) => s.player.quests.done.push('forge', 'embers', 'hearth', 'meetPoppy', 'homePoppy'),
+      [0, 1, 2].map(() => ({ tilled: true, crop: 'carrot' as const, left: 60, wet: true })),
+    );
+    run(0.5);
+    expect(player.quests.pinned).toBe('favor');
+    for (let i = 0; i < 3; i++) soilOf(i).left = 0.01;
+    run(0.5);
+    expect(player.quests.pinned).toBe('carrots');
+    expect(home.guide.next().step).toEqual({ do: 'farm' });
+  });
   it('goes past the chest first with a full backpack', () => {
     const { home, player } = start((s) => {
       s.player.quests.pinned = 'soup';

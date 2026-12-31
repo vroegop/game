@@ -38,6 +38,8 @@ async function start(page: Page, change: (save: SaveData) => void, minutesAgo = 
   // The low setting keeps software rendering on CI fast enough. It does not change the rules.
   data.settings.quality = 'low';
   change(data);
+  // Most tests are about players who have seen the first chapters.
+  data.player.quests.free ??= true;
   const save = JSON.stringify({ version: SAVE_VERSION, savedAt: Date.now() - minutesAgo * 60_000, data });
   await page.addInitScript((text) => {
     if (!localStorage.getItem('CapacitorStorage.save')) localStorage.setItem('CapacitorStorage.save', text);
@@ -207,6 +209,10 @@ test('an old save has the styles that its skills earned, and a wall changes with
   await page.getByRole('button', { name: /^Backpack/ }).tap();
   await page.getByRole('tab', { name: 'Skills' }).tap();
   await expect(page.getByText('Level 20 opens: Iron ore')).toBeVisible();
+  await page
+    .getByRole('button', { name: /^Show all/ })
+    .first()
+    .tap();
   await expect(page.getByLabel('Stone house, open')).toBeVisible();
 });
 
@@ -561,6 +567,31 @@ test('pinches to look from above, walks there, and comes closer again', async ({
   await expect(closer).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(closer).toHaveCount(0);
+});
+
+test('shows a new player one chapter at a time, and everything to who asks for it', async ({ page }) => {
+  await start(page, ({ player }) => {
+    player.gear = { axe: 2, pick: 1, hoe: 0, sword: 0, armor: 0 };
+    player.quests = {
+      counts: { forge: 1 },
+      done: [...FIRST_DAY, 'smelt', 'forge'],
+      pinned: 'embers',
+      free: false,
+    };
+  });
+  const quest = page.getByRole('button', { name: /^Current quest: Clear the old Great Fire/ });
+  await expect(quest).toBeInViewport({ ratio: 1, timeout: 20_000 });
+  await expect(page.getByRole('switch', { name: 'Automatic work' })).toHaveCount(0);
+  await quest.tap({ force: true });
+  const sheet = page.getByRole('dialog', { name: 'Quests' });
+  await expect(sheet.getByRole('heading', { name: 'Smoke on the horizon' })).toBeVisible();
+  await expect(sheet.locator('.quest-card')).toHaveCount(3);
+  await sheet.getByRole('button', { name: 'I know the game. Show every quest' }).tap();
+  await expect(sheet.getByRole('button', { name: /^Repair the old gate/ })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('switch', { name: 'Automatic work' })).toBeVisible();
+  await page.getByRole('button', { name: /^Backpack/ }).tap();
+  await expect(page.getByRole('tab')).toHaveText(['Backpack', 'Skills', 'Settings']);
 });
 
 test('shows what is left of a quest, and follows it from there', async ({ page }) => {
