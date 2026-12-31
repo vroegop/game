@@ -466,15 +466,17 @@ h3.load {
   color: var(--muted);
 }
 .quest-card {
+  border-radius: 20px;
+  background: var(--card);
+  box-shadow: inset 0 0 0 2px var(--card-edge);
+}
+.quest-card__head {
   display: flex;
   align-items: center;
   gap: 12px;
   width: 100%;
   min-height: 76px;
   padding: 10px 12px;
-  border-radius: 20px;
-  background: var(--card);
-  box-shadow: inset 0 0 0 2px var(--card-edge);
   text-align: left;
 }
 .quest-card .round {
@@ -521,13 +523,95 @@ h3.load {
   height: 18px;
   margin-left: -4px;
 }
-.quest-card__pin {
+.quest-card__more {
   flex: none;
+  width: 22px;
+  height: 22px;
+  color: var(--sand-dark);
+  transition: rotate 0.25s var(--bounce);
+}
+[aria-expanded='true'] > .quest-card__more {
+  rotate: 180deg;
+}
+.quest-card__details {
+  display: grid;
+  gap: 12px;
+  padding: 2px 14px 16px;
+  scroll-margin-bottom: 16px;
+  animation: appear 0.25s;
+}
+.quest-card__next {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: var(--sand);
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.quest-card__next > b {
+  flex: none;
+  font: 400 15px/1 var(--font-display);
+  color: var(--muted);
+}
+.quest-card__next .cost {
+  flex-wrap: wrap;
+  vertical-align: middle;
+}
+.todo {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.todo li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.todo li > span {
+  flex: 1;
+}
+.todo .cost {
+  flex-wrap: wrap;
+  margin-left: 5px;
+  vertical-align: middle;
+}
+.todo small {
+  font-size: 14px;
+  color: var(--muted);
+}
+.todo__box {
+  display: grid;
+  flex: none;
+  place-items: center;
   width: 24px;
   height: 24px;
-  color: var(--gold-dark);
+  border-radius: 8px;
+  background: var(--cream);
+  box-shadow: inset 0 0 0 2px var(--sand-dark);
 }
-.quest-card[aria-pressed='true'] {
+.todo__box .icon {
+  width: 17px;
+  height: 17px;
+  color: var(--white);
+}
+.todo--done {
+  color: var(--muted);
+}
+.todo--done .todo__box {
+  background: var(--mint-dark);
+  box-shadow: none;
+}
+.quest-card--followed {
   background: var(--card-chosen);
   box-shadow: inset 0 0 0 3px var(--gold-dark);
 }

@@ -20,6 +20,7 @@ import {
   FISH_POT,
   type WareId,
   type SkillId,
+  FIRE,
   FORGE_BLOWS,
   isLight,
   GOODS,
@@ -96,6 +97,7 @@ import { Folk, newFolk, type FolkState } from './folk';
 import { GreatFire, type GreatFireState } from './greatFire';
 import { Guide } from './guide';
 import { Harbor } from './harbor';
+import { Hearths, type HearthState } from './hearths';
 import { Helper, newHelper, type HelperState } from './helpers';
 import {
   BUILDABLE,
@@ -161,6 +163,8 @@ export interface HomeState extends PlantsState {
   /** Fish left at each fishing spot. */
   fish: number[];
   map: ExploreState;
+  /** The wood on campfires where the player has a home. */
+  hearths: HearthState[];
   /** Landmarks that the player began to repair. */
   repairs: RepairsState;
   /** Null until it has a place. */
@@ -197,6 +201,7 @@ export const newHome = (): HomeState => ({
   wild: newWild(),
   fish: newFish(),
   map: newExploration(),
+  hearths: [],
   repairs: {},
   greatFire: null,
   folk: newFolk(),
@@ -213,13 +218,11 @@ export interface Site extends Vec2 {
 }
 
 /** The menu of something that the hero stands at. The player can walk on without closing it first. */
-export interface QuickMenu {
-  id: StationId | 'chest' | 'field';
-  /** Null at the mill, which nobody built here. */
-  piece: Piece | null;
-  /** What works here, when it has a queue. */
-  station?: Station;
-}
+export type QuickMenu =
+  | { id: 'chest' | 'field'; piece: Piece; station?: undefined }
+  /** What has a queue. The mill is no piece, because nobody built it here. */
+  | { id: StationId; piece: Piece | null; station: Station }
+  | { id: 'campfire'; piece?: undefined; station?: undefined; at: Vec2 };
 
 /** What the button beside the thumb does right now. */
 export interface Offer {
@@ -239,6 +242,7 @@ export interface Offer {
     | 'cargo'
     | 'board'
     | 'land'
+    | 'light'
     | 'cook'
     | 'eat'
     | 'sleep'
@@ -270,6 +274,7 @@ export interface Offer {
 const WAITS_AT: readonly Offer['id'][] = [
   'talk',
   'requests',
+  'light',
   'cook',
   'sleep',
   'rest',
@@ -363,6 +368,7 @@ export class HomeSim {
   readonly works: Works;
   readonly wild: Wild;
   readonly kitchen: Kitchen;
+  readonly hearths: Hearths;
   readonly explorer: Explorer;
   readonly repairs: Repairs;
   readonly surprises: Surprises;
@@ -452,6 +458,7 @@ export class HomeSim {
     this.repairs = new Repairs(this, state.repairs);
     this.surprises = new Surprises(this, state.surprises);
     this.kitchen = new Kitchen(this);
+    this.hearths = new Hearths(this, state.hearths);
     this.folk = new Folk(this, state.folk);
     this.harbor = new Harbor(this, state.harbor);
     this.wind = new Wind(this, this.player.energy.nights);
@@ -474,6 +481,7 @@ export class HomeSim {
     this.shareBeds();
     if (state.needsCamps) settleCamps(this);
     this.housed = this.isHoused;
+    this.hearths.update();
     this.checkChest();
     this.moveStorage();
     const { energy, quests } = this.player;
@@ -505,6 +513,7 @@ export class HomeSim {
       wild: this.wild.save(),
       fish: this.fishing.save(),
       map: this.explorer.save(),
+      hearths: this.hearths.save(),
       repairs: this.repairs.save(),
       greatFire: this.greatFire.save(),
       folk: this.folk.save(),
@@ -556,6 +565,7 @@ export class HomeSim {
     this.time += dt;
     hero.begin();
     this.look();
+    this.hearths.update();
     this.pass(dt);
     if (this.night.step(dt)) {
       this.walking = 0;
@@ -1733,7 +1743,7 @@ export class HomeSim {
     const near = (p: Vec2) => distance(p, hero.position);
     const [first] = this.placesHere;
     if (!first || 'type' in first) return null;
-    if (night.canSleep && ownBed && near(ownBed) < near(first)) return null;
+    if (night.atBed && ownBed && near(ownBed) < near(first)) return null;
     return kitchen.atFire && near(kitchen.fire) < near(first) ? null : first;
   }
   /** Stations and planted trees within reach, the closest first. */
@@ -1801,6 +1811,14 @@ export class HomeSim {
     }
     if (this.night.canSleep)
       return { id: 'sleep', label: 'Sleep', ready: true, run: () => this.night.sleep() };
+    if (this.night.atBed)
+      return { id: 'sleep', label: 'Light your fire first', ready: false, run: () => undefined };
+    const { hearths } = this;
+    if (hearths.near && !hearths.isLit(hearths.near)) {
+      const cost = FIRE.light;
+      const ready = stock.has(cost) && !hero.busy;
+      return { id: 'light', label: 'Light the fire', cost, ready, run: () => hearths.light() };
+    }
     const stranger = this.strangers.near;
     if (stranger) {
       const label = stranger.promised ? `Talk to ${stranger.name}` : 'Say hello';
@@ -1841,6 +1859,8 @@ export class HomeSim {
       const run = () => this.events.emit('boardOpened', undefined);
       return { id: 'requests', label: 'Read the board', ready: true, run };
     }
+    const fire = this.offerFireMenu();
+    if (fire) return fire;
     if (kitchen.atFire && kitchen.hasFood) {
       const label = this.night.canRest ? 'Cook or rest' : 'Cook';
       return { id: 'cook', label, ready: true, run: () => this.events.emit('kitchenOpened', undefined) };
@@ -1868,6 +1888,15 @@ export class HomeSim {
     const { spared } = this;
     const label = spared.type === 'tree' ? 'Fell anyway' : 'Break anyway';
     return { id: 'clear', label, ready: true, run: () => this.askFor(spared) };
+  }
+  /** Wood for the fire, cooking and resting. */
+  private offerFireMenu(): Offer | null {
+    const { hearths, kitchen, night } = this;
+    const { near } = hearths;
+    if (!near || this.menuShut || this.asked || this.still < MENU_AFTER) return null;
+    if (!hearths.at(near) && !kitchen.hasFood && !night.canRest) return null;
+    const menu: QuickMenu = { id: 'campfire', at: near };
+    return { id: 'menu', label: 'Campfire', ready: true, menu, run: () => undefined };
   }
   /** Beside the boat: repair it, or empty it after a voyage. */
   private offerBoatWork(): Offer | null {

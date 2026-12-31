@@ -4,6 +4,8 @@ import { overlay } from '../../app/overlay';
 import { useGame } from '../../app/store';
 import {
   cropInfo,
+  FIRE,
+  FUEL,
   GOOD_IDS,
   GOODS,
   HARVEST,
@@ -17,8 +19,10 @@ import {
   type GoodId,
   type JobId,
 } from '../../core/data';
+import type { HearthState } from '../../core/home/hearths';
 import type { QuickMenu as Menu } from '../../core/home/home';
 import type { Station } from '../../core/home/works';
+import type { Vec2 } from '../../core/math';
 import { lanesOf, queueTime, runsOf } from '../../core/rules/workQueue';
 import type { Stock } from '../../core/rules/stock';
 import { isRipe, sownFor } from '../../core/rules/fields';
@@ -42,7 +46,7 @@ interface Props {
   leaving: boolean;
 }
 const menus = { furnace: QueueMenu, mill: QueueMenu, chest: ChestMenu, field: FieldMenu } satisfies Record<
-  Menu['id'],
+  Exclude<Menu['id'], 'campfire'>,
   unknown
 >;
 
@@ -51,6 +55,7 @@ export function StationMenu() {
   const menu = useLive((g) => g.home.menu);
   const { shown, leaving } = useLinger(menu, LEAVE_MS);
   if (!shown) return null;
+  if (shown.id === 'campfire') return <FireMenu fire={shown.at} leaving={leaving} />;
   const Content = menus[shown.id];
   // The hero goes from bed to bed, and the menu stays.
   return (
@@ -266,6 +271,106 @@ function Rush() {
         {gems}
       </span>
     </Button>
+  );
+}
+
+// ---------- The campfire ----------
+
+/** Every tap on wood puts one more piece on the fire. */
+function FireMenu({ fire, leaving }: { fire: Vec2; leaving: boolean }) {
+  const { home } = useGame((s) => s.game);
+  const { hearths, kitchen, night } = home;
+  const hearth = useLive(() => hearths.at(fire));
+  const fuels = useLive(() => hearths.fuels);
+  const hasFood = useLive(() => kitchen.hasFood);
+  const canRest = useLive(() => night.canRest);
+  const logs = useRef<HTMLSpanElement>(null);
+  const top = hearth ? (
+    <WoodLeft hearth={hearth} ref={logs} />
+  ) : (
+    <p>
+      <b>Campfire</b>
+      <small>Burns by itself until you live here</small>
+    </p>
+  );
+  return (
+    <QuickMenu label="Campfire" leaving={leaving} top={top}>
+      {hearth && fuels.map((good) => <Fuel key={good} good={good} onFull={() => refuse(logs.current)} />)}
+      {hasFood && (
+        <QuickCard
+          label="Cook"
+          onPick={() => {
+            audio.play('open');
+            home.events.emit('kitchenOpened', undefined);
+          }}
+        >
+          <Picture id="grilled" />
+          <b>Cook</b>
+          <span className="quick-card__about">A meal</span>
+        </QuickCard>
+      )}
+      {canRest && (
+        <QuickCard label="Rest by the fire" onPick={() => night.restByFire()}>
+          <Picture id="campfire" />
+          <b>Rest</b>
+          <span className="quick-card__about">Half a day</span>
+        </QuickCard>
+      )}
+    </QuickMenu>
+  );
+}
+
+const nightsOf = (n: number) => (n === 1 ? 'One more night' : `Lasts ${n} nights`);
+
+/** The logs on the fire, how long they last, and a button for as many as fit. */
+function WoodLeft({ hearth, ref }: { hearth: HearthState; ref: Ref<HTMLSpanElement> }) {
+  const { hearths } = useGame((s) => s.game.home);
+  const wood = useLive(() => hearth.wood);
+  const canFill = useLive(() => hearths.fuels.some((good) => hearths.canAdd(good)));
+  return (
+    <>
+      <p>
+        <b>Campfire</b>
+        <small>{nightsOf(hearths.nights(hearth))}</small>
+      </p>
+      <span ref={ref} className="logs" role="img" aria-label={`${wood} of ${FIRE.holds} wood on the fire`}>
+        {Array.from({ length: FIRE.holds }, (_, i) => (
+          <i key={i} className={i < wood ? 'logs__on' : ''} />
+        ))}
+      </span>
+      {canFill && (
+        <Button cue={null} className="quick__fill" onClick={() => hearths.fill()}>
+          Fill
+        </Button>
+      )}
+    </>
+  );
+}
+
+function Fuel({ good, onFull }: { good: GoodId; onFull: () => void }) {
+  const { home, player } = useGame((s) => s.game);
+  const count = useLive(() => player.stock.count(good));
+  const isFull = useLive(() => !home.hearths.hasRoom(good));
+  const card = useRef<HTMLSpanElement>(null);
+  const { name } = GOODS[good];
+  const add = () => {
+    if (home.hearths.add(good)) return;
+    if (isFull) onFull();
+    else refuse(card.current);
+  };
+  return (
+    <QuickCard
+      label={`Put ${name.toLowerCase()} on the fire, you have ${count}`}
+      off={!count || isFull}
+      onPick={add}
+    >
+      <Picture id={good} />
+      <i className="quick-card__count">{count}</i>
+      <b>{name}</b>
+      <span ref={card} className="quick-card__about">
+        {isFull ? 'It is full' : count ? `Add ${FUEL[good]}` : 'You have none'}
+      </span>
+    </QuickCard>
   );
 }
 

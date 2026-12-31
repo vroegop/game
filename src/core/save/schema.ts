@@ -47,7 +47,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 34;
+export const SAVE_VERSION = 35;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -205,6 +205,7 @@ const home = z.object({
   autoWork: z.boolean(),
   knownPieces: z.nullable(z.array(z.enum(PIECE_IDS))),
   needsCamps: z.optional(z.boolean()),
+  hearths: z.array(z.object({ x: place, z: place, wood: amount })),
   repairs: z.partialRecord(
     z.enum(LANDMARK_IDS as [LandmarkId, ...LandmarkId[]]),
     z.object({ step: count, left: goods, blows: count }),
@@ -391,9 +392,14 @@ export const migrations: Migrations = {
     Object.assign(save.home, { knownPieces: null });
     return save;
   }),
-  // Until version 34 every furnace had the price of the first. Whoever has more of them keeps their places.
+  // Until version 34 campfires burned by themselves. They start with wood for a few days.
   33: forGames((save) => {
-    keepFurnaces(save as unknown as SaveV33);
+    Object.assign(save.home, { hearths: [] });
+    return save;
+  }),
+  // Until version 35 every furnace had the price of the first. Whoever has more of them keeps their places.
+  34: forGames((save) => {
+    keepFurnaces(save as unknown as SaveV34);
     return save;
   }),
 };
@@ -407,11 +413,11 @@ function forGames(change: (save: AnyGame) => unknown): (data: unknown) => unknow
   return (data) => (hasGame(data) ? change(data) : data);
 }
 
-interface SaveV33 {
+interface SaveV34 {
   player: { quests: { counts: Record<string, number> } };
   home: { pieces: { furnace?: object }[]; works?: object };
 }
-function keepFurnaces({ player, home }: SaveV33): void {
+function keepFurnaces({ player, home }: SaveV34): void {
   const furnaces = home.pieces.filter(({ furnace }) => furnace).length;
   if (furnaces > 1) player.quests.counts.secondfurnace = 1;
   home.works = {
