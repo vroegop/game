@@ -131,7 +131,7 @@ export const palette = {
     maple: { bark: '#e6d2bb', end: '#f08a3c', leaf: '#ffab2e' },
   },
   /** Points up, and the shine on a head. */
-  nail: ['#b9c2d6', '#dfe6f2'],
+  nail: ['#8d97b4', '#aeb8d0'],
   blade: {
     copper: ['#f59a5c', '#c9683a'],
     bronze: ['#b06e2a', '#744517'],
@@ -345,7 +345,7 @@ export const palette = {
   /** Leaves that take the place of green. */
   foliage: { snow: '#e9f2fb', blossomRound: '#ffa9cb', blossomBlock: '#ff97bd' },
   oak: { trunk: ['#7a5535', '#69472b'], leaves: ['#4f8436', '#5f9640', '#73a84a'] },
-  willow: { trunk: ['#94805f', '#83704f'], leaves: ['#a3c45c', '#b6d46c', '#c9e283'] },
+  willow: { trunk: ['#94805f', '#83704f'], leaves: ['#93b551', '#a4c65f', '#b4d36d'] },
   palm: { trunk: ['#a8794a', '#8f6238'], leaf: ['#7fb53f', '#5f9a34'], nut: '#6b3f2a' },
   snowflake: '#ffffff',
   fallingPetal: '#ffc2dc',

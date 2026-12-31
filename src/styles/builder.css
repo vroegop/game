@@ -163,6 +163,16 @@
   background: var(--card);
   transition: scale 0.2s var(--bounce);
 }
+.in-hand--many .in-hand__plate {
+  display: none;
+}
+.in-hand--many .styles {
+  gap: 6px;
+}
+.in-hand--many .style {
+  width: 44px;
+  height: 44px;
+}
 .style:active {
   scale: 0.92;
 }

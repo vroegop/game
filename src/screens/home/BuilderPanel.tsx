@@ -106,6 +106,8 @@ function takeBack(): void {
   say(problem, '', { bad: true });
 }
 
+/** More styles than this take the place of the large picture, so that nobody has to scroll. */
+const BESIDE_PLATE = 6;
 /** The piece in hand: what it is, what it takes, and what it does or in which styles it comes. */
 function InHand() {
   const builder = useLive((g) => g.home.builder);
@@ -116,7 +118,7 @@ function InHand() {
   const inRows = kind === 'edge' || kind === 'floor' || id === 'field';
   const enough = inRows && !moving ? menu.enoughFor(id) : 0;
   return (
-    <div className="in-hand">
+    <div className={`in-hand ${styles.length > BESIDE_PLATE ? 'in-hand--many' : ''}`}>
       <span className="in-hand__plate" key={id}>
         <PiecePicture id={id} />
       </span>

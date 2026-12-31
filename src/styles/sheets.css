@@ -426,6 +426,7 @@ h3.load {
   background: var(--card);
 }
 .nails > img {
+  flex: none;
   width: 48px;
   height: 48px;
 }

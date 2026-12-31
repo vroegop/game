@@ -80,22 +80,34 @@ function willow(): readonly Part[] {
       size: [at > 1 ? 0.2 : 0.27, 1.3, at > 1 ? 0.2 : 0.27],
       turn: [0, at, tilt],
     });
-  block(g, crown, { color: leaves[1], at: [0, 2.75, 0], size: [1.2, 0.8, 1.2] });
+  block(g, crown, { color: leaves[2], at: [0, 2.75, 0], size: [1, 0.85, 1] });
   const strand = new ConeGeometry(0.5, 1, 4).rotateX(Math.PI);
-  for (const [count, out, length, top] of [
-    [11, 1.2, 2.2, 2.8],
-    [6, 0.72, 1.7, 2.5],
-  ] as const)
-    for (let i = 0; i < count; i++) {
-      const turn = (i / count) * Math.PI * 2 + out;
-      const long = length * (0.85 + ((i * 7) % 4) * 0.1);
+  const ring = 6;
+  for (let i = 0; i < ring; i++) {
+    const turn = (i / ring) * Math.PI * 2;
+    const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+    // Every arm ends in a tuft, and the longest strands hang from there.
+    const y = 2.62 - (i % 2) * 0.2;
+    block(g, shapes.ball, {
+      color: leaves[1],
+      at: [cos * 0.88, y, sin * 0.88],
+      size: [0.6, 0.45, 0.6],
+      turn: [0, turn, 0],
+    });
+    for (const [off, out, long, shade] of [
+      [0, 1.22, 1.9, 1],
+      [0.36, 1.05, 1.6, 0],
+      [0.7, 1.12, 1.25, 1],
+    ] as const) {
+      const length = long + ((i * 5) % 3) * 0.14;
       block(g, strand, {
-        color: leaves[i % 3]!,
-        at: [Math.cos(turn) * out, top - long / 2, Math.sin(turn) * out],
-        size: [0.78, long, 0.42],
-        turn: [0, Math.PI / 2 - turn, 0],
+        color: leaves[shade],
+        at: [Math.cos(turn + off) * out, y + 0.12 - length / 2, Math.sin(turn + off) * out],
+        size: [0.66, length, 0.4],
+        turn: [0, Math.PI / 2 - turn - off, 0],
       });
     }
+  }
   return bake(g);
 }
 
