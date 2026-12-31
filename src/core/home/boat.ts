@@ -2,6 +2,7 @@ import {
   BOAT_IDS,
   boatInfo,
   boatWith,
+  HELM,
   STORM,
   WIND,
   isIslet,
@@ -13,7 +14,7 @@ import {
   type BoatId,
   type OuterId,
 } from '../data';
-import { angleDelta, clamp, damp, distance, type Vec2 } from '../math';
+import { angleDelta, clamp, damp, distance, lerp, type Vec2 } from '../math';
 import { Body } from '../sim/body';
 import type { HomeSim, Offer } from './home';
 import { WALKABLE } from './island';
@@ -21,6 +22,9 @@ import { inlandAt, isOnDock, JETTY, mooringOf, outerAt, shoreAt } from './sea';
 
 /** From this much further out than a boat can float, the player can step ashore. */
 const LANDING = 1.7;
+/** The player jumps this far onto a beach at most, and can always jump back from there. */
+const SHORE = 7;
+const BOARDING = SHORE + 0.3;
 /** Paces between the furthest a boat can go and the edge of the map. */
 const EDGE = 26;
 const HOP_SECONDS = 0.5;
@@ -49,7 +53,13 @@ interface Hop {
   done: () => void;
 }
 
-/** The boat of the player: steered with the same thumb stick, and it can stop anywhere. */
+/** Rowed backwards, without a sail, with half of it or with all of it. */
+export type SailSetting = -1 | 0 | 1 | 2;
+
+/**
+ * The boat of the player. The thumb sideways sets the rudder, and up or down the sail. Both stay as they are
+ * when the thumb lets go, so a voyage needs a hand only now and then.
+ */
 export class Boat {
   /** The best one that was built, or null. */
   id: BoatId | null;
@@ -65,6 +75,22 @@ export class Boat {
   offshore = false;
   readonly body: Body;
   speed = 0;
+  /** What is set, and so what the boat does until the player changes it. */
+  sail: SailSetting = 0;
+  /** Where the rudder is, from -1 for left to 1 for right, and where the player wants it. */
+  rudder = 0;
+  helm = 0;
+  /** Seconds until a thumb that stays up or down changes the sail again. */
+  private again = 0;
+  /** What was set when the thumb came down. */
+  private before: SailSetting | null = null;
+  /** Radians that it turned in circles without a hand at the helm. */
+  private circled = 0;
+  private knowsRudder = false;
+  /** The player set a sail since the game was opened. */
+  hasSailed = false;
+  /** The player took something out of the hold at sea, so the backpack does not go back in. */
+  keepsPack = false;
   /** Where the player can step ashore now. */
   landing: { at: Vec2; atDock: boolean } | null = null;
   private hop: Hop | null = null;
@@ -127,7 +153,7 @@ export class Boat {
     return (
       this.built &&
       !this.aboard &&
-      distance(this.body.position, position) < (isOnDock(position) ? this.info.berth + 0.25 : 5)
+      distance(this.body.position, position) < (isOnDock(position) ? this.info.berth + 0.25 : BOARDING)
     );
   }
 
@@ -185,6 +211,12 @@ export class Boat {
     this.body.place(mooring, mooring.heading);
     this.settle();
   }
+  /** No sail, and the rudder in the middle. */
+  private letGo(): void {
+    this.speed = this.rudder = this.helm = this.sail = 0;
+    this.again = this.circled = 0;
+    this.before = null;
+  }
   /** The game goes on where the player left it: on board. */
   resume(): void {
     if (!this.built) return;
@@ -201,8 +233,8 @@ export class Boat {
     hero.look(this.body.position);
     this.jump(this.body.position, true, () => {
       this.aboard = true;
-      this.arrived = false;
-      this.speed = 0;
+      this.arrived = this.keepsPack = false;
+      this.letGo();
       this.pushing = 0;
       hero.heading = this.body.heading;
       events.emit('boarded', undefined);
@@ -214,9 +246,13 @@ export class Boat {
     const { hero, events } = this.home;
     this.aboard = false;
     this.offshore = false;
-    this.speed = 0;
+    this.letGo();
     if (landing.atDock) this.moor();
-    else this.settle();
+    else {
+      // Its bow points to the sea, ready to leave.
+      this.body.heading = seawards(this.body.position);
+      this.settle();
+    }
     this.arrived = true;
     hero.look(landing.at);
     this.landing = null;
@@ -252,28 +288,89 @@ export class Boat {
     this.hop = { from: { ...hero.position }, to: { ...to }, height: hero.lift, time: 0, boarding, done };
   }
 
-  /** One step at sea. `amount` is how far the stick is pushed. */
-  sail(dt: number, amount: number): void {
-    const { body, home, info } = this;
+  // ---------- At the helm ----------
+
+  /** Puts the rudder in the middle. */
+  straighten(): void {
+    this.helm = 0;
+    this.home.events.emit('helmSet', undefined);
+  }
+  /** Takes in the sail, or sets it. */
+  trim(sail: SailSetting): void {
+    if (sail === this.sail) return;
+    const more = sail > this.sail;
+    this.sail = sail;
+    if (sail) this.hasSailed = true;
+    this.home.events.emit('sailSet', { sail, more });
+  }
+  /** The thumb on the stick: `across` is to the right and `up` is up on the page, both -1 to 1. */
+  private steer(dt: number, { across, up, amount }: HomeSim['input']): void {
+    if (!amount) {
+      // The crew only rows backwards while the player asks for it.
+      if (this.before !== null && this.sail < 0) this.trim(0);
+      this.before = null;
+      this.again = 0;
+      return;
+    }
+    const fresh = this.before === null;
+    this.before ??= this.sail;
+    this.circled = 0;
+    const side = Math.max(0, Math.abs(across) - HELM.straight) / (1 - HELM.straight);
+    const helm = Math.sign(across) * Math.min(1, side * 1.15);
+    if (helm !== this.helm) {
+      this.helm = helm;
+      if (fresh) this.home.events.emit('helmSet', undefined);
+    }
+    if (Math.abs(up) < HELM.pull) {
+      this.again = 0;
+      // Whoever only pulls sideways wants to go there.
+      if (this.sail === 0 && this.before === 0 && Math.abs(helm) > 0.6) this.trim(1);
+      return;
+    }
+    this.again -= dt;
+    if (this.again > 0) return;
+    this.again = HELM.again;
+    if (up > 0) this.trim(Math.min(2, this.sail + 1) as SailSetting);
+    // Taking in the sail never ends in rowing backwards: that takes another pull.
+    else if (this.sail > 0) this.trim((this.sail - 1) as SailSetting);
+    else if (this.before <= 0) this.trim(-1);
+  }
+
+  /** One step at sea. In a menu nobody is `atHelm`, and the boat drifts until it stops. */
+  move(dt: number, atHelm: boolean): void {
+    const { body, home } = this;
     const { hero, input, wind } = home;
     const { position } = body;
     this.warned -= dt;
     body.begin();
+    if (atHelm) this.steer(dt, input);
+    const sail = atHelm ? this.sail : 0;
+    const { rudder: quick } = HELM;
+    this.rudder += clamp(this.helm - this.rudder, -quick * dt, quick * dt);
+    const straight = Math.abs(this.rudder) < 0.05;
+
+    const turned = sail || Math.abs(this.speed) > 0.3 ? this.turning * dt : 0;
+    body.heading += turned;
     // Close to the shore the crew rows, so the wind keeps nobody from landing.
-    const course = this.landing ? input.heading : wind.course(input.heading, body.heading);
-    if (amount && !this.knowsWind && !this.landing && wind.isAgainst(input.heading)) {
-      this.knowsWind = true;
-      home.events.emit('windAgainst', undefined);
+    const against = sail > 0 && !this.landing && wind.isAgainst(body.heading);
+    if (against) {
+      if (straight) {
+        const side = angleDelta(wind.eye, body.heading) < 0 ? -1 : 1;
+        body.heading += side * WIND.pushes * dt;
+      }
+      if (straight && !this.knowsWind) {
+        this.knowsWind = true;
+        home.events.emit('windAgainst', undefined);
+      }
     }
-    if (amount) {
-      const most = info.turn * dt;
-      body.heading += clamp(angleDelta(body.heading, course), -most, most);
-    }
-    // A boat slows down while it turns.
-    const ahead = amount ? Math.max(0.25, Math.cos(angleDelta(body.heading, course))) : 0;
-    const drive = this.landing ? Math.max(WIND.rowing, wind.pace(body.heading)) : wind.pace(body.heading);
-    const wanted = this.pace * drive * amount * ahead;
-    this.speed = damp(this.speed, wanted, wanted > this.speed ? wind.gain(body.heading) : COASTS, dt);
+    this.noteCircles(turned, input.amount > 0);
+
+    const blows = wind.pace(body.heading);
+    const drive = this.landing ? Math.max(WIND.rowing, blows) : blows;
+    const part = sail === -1 ? HELM.back : HELM.sails[sail] * drive;
+    const wanted = this.pace * part * (1 - HELM.drag * Math.abs(this.rudder));
+    const gains = wanted > this.speed && wanted > 0;
+    this.speed = damp(this.speed, wanted, gains ? wind.gain(body.heading) : COASTS, dt);
     const length = this.speed * dt;
     let moved = false;
     for (const side of [0, 0.5, -0.5, 1, -1]) {
@@ -292,10 +389,24 @@ export class Boat {
     this.findLanding();
     this.noteCoast();
     // Steering straight at a beach is a way to land too.
-    this.pushing = amount > 0.5 && !moved && this.landing ? this.pushing + dt : 0;
+    this.pushing = sail > 0 && !moved && this.landing ? this.pushing + dt : 0;
     if (this.pushing > 0.4) this.goAshore();
   }
 
+  /** Someone who lets go of a turned rudder goes round and round. The first time they hear how to stop that. */
+  private noteCircles(turned: number, held: boolean): void {
+    if (held || this.knowsRudder) return;
+    this.circled = Math.abs(this.rudder) > 0.05 ? this.circled + Math.abs(turned) : 0;
+    if (this.circled < Math.PI * 1.5) return;
+    this.knowsRudder = true;
+    this.home.events.emit('goesRound', undefined);
+  }
+
+  /** Radians per second that the rudder turns it now. The faster it goes, the more a rudder does. */
+  get turning(): number {
+    const way = Math.min(1, Math.abs(this.speed) / (this.pace * 0.5));
+    return -this.rudder * this.info.turn * lerp(HELM.still, 1, way);
+  }
   /** Paces per second in a straight line. */
   get pace(): number {
     return this.now.speed * (this.damaged ? STORM.pace : 1);
@@ -340,7 +451,7 @@ export class Boat {
     if (isOnDock(from, 3) || distance(from, mooringOf(this.id!)) < 4.5) return { at: JETTY, atDock: true };
     if (inlandAt(from.x, from.z) < -this.info.draught - LANDING) return null;
     let best: Vec2 | null = null;
-    for (let d = 3; d <= 7; d += 0.5)
+    for (let d = 3; d <= SHORE; d += 0.5)
       for (let i = 0; i < 16; i++) {
         const angle = (i / 16) * Math.PI * 2;
         const at = { x: from.x + Math.sin(angle) * d, z: from.z + Math.cos(angle) * d };
@@ -362,7 +473,7 @@ export class Boat {
       const label = this.landing.atDock ? 'Moor at the dock' : 'Go ashore';
       return { id: 'land', label, ready: true, run: () => this.goAshore() };
     }
-    return player.rod && this.speed < 2 ? fishing.seaOffer : null;
+    return player.rod && !this.sail && this.speed < 2 ? fishing.seaOffer : null;
   }
 
   /** Whether this boat gets the player to land across the water. */
@@ -381,6 +492,16 @@ export class Boat {
 function shoreOf(id: OuterId): Vec2 {
   const [x, z] = isIslet(id) ? isletInfo(id).at : isleInfo(id).fire;
   return { x, z };
+}
+/** The way to the deepest water around a place. */
+function seawards({ x, z }: Vec2): number {
+  let [best, deepest] = [0, Infinity];
+  for (let i = 0; i < 16; i++) {
+    const heading = (i / 16) * Math.PI * 2;
+    const inland = inlandAt(x + Math.sin(heading) * 5, z + Math.cos(heading) * 5);
+    if (inland < deepest) [best, deepest] = [heading, inland];
+  }
+  return best;
 }
 /** Paces to the edge of the map. */
 const toEdge = (x: number, z: number) =>

@@ -26,6 +26,7 @@ import type {
   Loot,
   Tier,
 } from './data';
+import type { SailSetting } from './home/boat';
 import type { Bed } from './home/fields';
 import type { Neighbor } from './home/folk';
 import type { Helper, WhyNot } from './home/helpers';
@@ -211,6 +212,13 @@ export interface GameEvents {
   windTurns: undefined;
   /** The player steers straight into the wind, for the first time this session. */
   windAgainst: undefined;
+  /** More or less sail, or the crew rows backwards. */
+  sailSet: { sail: SailSetting; more: boolean };
+  helmSet: undefined;
+  /** The boat goes in circles with nobody at the helm, for the first time this session. */
+  goesRound: undefined;
+  /** The player looks at what is on board. */
+  holdOpened: undefined;
   harborGrown: { level: number };
   /** It was left on another shore, and lies at the dock again. */
   boatFetched: undefined;

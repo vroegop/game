@@ -173,6 +173,38 @@ h3.load {
   width: 42px;
   height: 42px;
 }
+.slot:disabled {
+  opacity: 0.55;
+}
+.cargo .note {
+  margin-top: 12px;
+}
+.cargo__between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 12px 0;
+}
+.cargo__between > .btn {
+  flex: 1 1 0;
+  gap: 4px;
+  padding: 0 6px;
+  font-size: 16px;
+}
+.cargo__between .icon {
+  width: 18px;
+  height: 18px;
+}
+.cargo__between .btn-plain {
+  min-width: 40px;
+}
+.cargo .tabs:not(.tabs--small) {
+  margin-bottom: 0;
+}
+.cargo .load:first-child {
+  margin-top: 0;
+}
 .ship__broken {
   margin-top: 10px;
   box-shadow: inset 0 0 0 3px var(--coral);
