@@ -28,6 +28,12 @@ run on that commit is green, and merge only if `main` has not moved in the meant
 - Things that repeat use `stage.flock`: one draw call, and only copies in view are drawn. Many kinds with a few copies
   each, such as furniture, use `stage.assortment`: one draw call per material. Things that never move
   apart are baked into one mesh (`bake`). Avoid allocating objects in `update`.
+- **Look for a KayKit model first.** Name it in `painted` in `tools/assets/manifest.ts` and it shares the material of
+  everything made in code, so it costs no draw call. `dye` in `engine/paint.ts` gives it other colors.
+- **What is made in code looks like KayKit** (`render/craft/block.ts`): smooth, with worn edges on boxes and thick cylinders and
+  a lighter top. `faceted(...)` is for cut stone, crystal and shingles, `shapes.lump` for stones, `worn: 0` for edges that
+  nobody sees, `fade: 0` for what glows. Leaves and petals are in `craft/leaves.ts`. Judge a model with
+  `npm run assets:craft -- "<name>" out.png`, which also counts triangles, and run it one at a time.
 - **Pictures of items** come from `npm run assets:pictures`, never from loose image files.
 
 ## Budgets
@@ -43,7 +49,7 @@ the world in the last picture. In the core, look for plants with `near`: there a
 
 Looking from above shows about eight times as much ground. It stays within the budget because of three flags on
 `stage.flock`: `small` things thin out, `many` copies get a coarse shape, and low things lose their shadow. Give
-new things that repeat the flag that fits.
+new things that repeat the flag that fits. An `assortment` with `farCells` shows a coarse shape of everything in it from above, as the village does.
 
 ## Add something
 
@@ -62,7 +68,7 @@ new things that repeat the flag that fits.
 - **A wood:** `TIMBER` and `TREE_KINDS` in `core/data/gathering.ts`, a good with the same id, a style for houses, a tree for `Seeds`, the
   tree itself in `render/craft/trees.ts` or a KayKit tree in other colors, then the pictures. Trees in the layout may only change their kind.
 - **Something that burns:** `FUEL` in `core/data/campfire.ts`, with how much plain wood it counts for. The menu at the fire shows it by itself.
-- **A fish:** `core/data/fishing.ts`, its colors in `palette.fishes`, its shape in `render/craft/food.ts`, then the pictures.
+- **A fish:** `core/data/fishing.ts`, its colors in `palette.fishes`, its shape in `render/craft/fish.ts`, then the pictures.
   Rarity decides how hard it is, how much food it gives and where it is likely. `isle`, `when` and `bait` narrow it down.
 - **A bait:** `BAITS` in `core/data/fishing.ts` with the good that it uses up, and fish that like it.
 - **A legend:** a fish with the rarity `legend`, a piece with `caught` in `building.ts`, and one more in the quest `legends`.
@@ -292,6 +298,8 @@ overshoots a little and settles fast.
 | Farming sets how many beds there are                     | A field that grows with the skill is something to look forward to, and it keeps the triangles within the budget.                                                                    |
 | Beds do not make a camp larger                           | Forty of them would push the border of a camp over the whole vale.                                                                                                                  |
 | Crops are part of the assortment of pieces               | They share its painted material, so a field of six crops costs no draw call.                                                                                                        |
+| Models made in code are smooth with worn edges           | Randy saw at once which flowers and mushrooms were not KayKit. Flat triangles stay only on cut stone, crystal and shingles, as KayKit does.                                         |
+| Every fish has its own shape                             | One shape in 26 colors made the fish book a color chart. Length, fins, tail and marks follow the real fish, or its story.                                                           |
 | Lambert instead of PBR materials                         | KayKit surfaces are matte, so it looks the same and costs less.                                                                                                                     |
 | Resolution adapts to frame time                          | Holds the frame rate on slow phones without a device list.                                                                                                                          |
 | Feedback goes through the share menu of the phone        | There is no server, and no address in a public repository. Testers read everything that goes along, and Google's form can keep saying that nothing is collected.                    |

@@ -48,6 +48,8 @@ tells how a release gets to Google Play.
 If the interface shows it too, add it to `src/assets/pictures.ts` and to `tools/pictures/pictures-page.ts`, and
 run `npm run assets:pictures`. Pictures are drawn from the game's own models.
 
+Models made in code are in `src/render/craft`. `npm run assets:craft -- "fish" sheet.png` renders every match to one image, with its triangles.
+
 The build merges, compresses and copies only the listed models, then generates typed IDs. A wrong asset
 or animation name is a compile error. See [docs/ASSETS.md](docs/ASSETS.md) for what the collection holds.
 

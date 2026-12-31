@@ -25,7 +25,7 @@ import { landmark } from '../../src/render/craft/ruins';
 import { crossMark, pit, wreckage } from '../../src/render/craft/shore';
 import { ship } from '../../src/render/craft/ships';
 import { stall } from '../../src/render/craft/stall';
-import { styled, type MadeStyle } from '../../src/render/craft/styles';
+import { styled } from '../../src/render/craft/styles';
 import { timber } from '../../src/render/craft/timber';
 import { treeParts } from '../../src/render/craft/trees';
 import { VILLAGE_THINGS } from '../../src/core/home/villageLayout';
@@ -53,7 +53,7 @@ function house(style: StyleId): Group {
   const group = new Group();
   for (const { id, x, z, turn } of partsOf({ x: 0, z: 0, turn: 0 })) {
     const role = id === 'door' ? 'door' : 'wall';
-    const piece = build(style === 'timber' ? timber(role) : styled(style as MadeStyle, role));
+    const piece = build(style === 'timber' ? timber(role) : styled(style, role));
     piece.position.set(x, 0, z);
     piece.rotation.y = (turn * Math.PI) / 2;
     group.add(piece);

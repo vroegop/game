@@ -178,7 +178,7 @@ async function paint(doc: Document): Promise<void> {
     const at = (v: number, size: number) => Math.min(size - 1, Math.floor((v - Math.floor(v)) * size));
     const colors = new Float32Array(uv.getCount() * 3);
     for (let i = 0; i < uv.getCount(); i++) {
-      const [u, v] = uv.getElement(i, [0, 0]) as [number, number];
+      const [u, v] = uv.getElement<[number, number]>(i, [0, 0]);
       const pixel = (at(v, info.height) * info.width + at(u, info.width)) * info.channels;
       for (let k = 0; k < 3; k++) colors[i * 3 + k] = linear(data[pixel + k]! / 255);
     }
