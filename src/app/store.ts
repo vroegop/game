@@ -6,6 +6,7 @@ import { Rng } from '../core/rng';
 import { defaultSave, type SaveData, type Settings } from '../core/save/schema';
 import { initialScreen, screenReducer, type ScreenAction, type ScreenState } from '../core/screens';
 import { clearBanner } from './messages';
+import type { SceneId } from './scenes';
 import { screenDefs, type ScreenId } from './screens';
 
 export type SheetId =
@@ -39,6 +40,8 @@ interface GameStore {
   catalog: PageId | null;
   /** The camera is up high, to look around. */
   overview: boolean;
+  /** What the camera tells now. The world goes on to the next shot, and `dark` hides a jump to another place. */
+  scene: { id: SceneId; shot: number; dark: boolean } | null;
   /** Quests opened that the player has not looked at. */
   questNews: boolean;
   /** Room for more goods that the player could buy when they last opened the backpack. */
@@ -56,6 +59,9 @@ interface GameStore {
   begin: (start: { game: Game; settings: Settings; away: AwayReport | null; returning: boolean }) => void;
   dispatchScreen: (action: ScreenAction<ScreenId>) => void;
   play: () => void;
+  /** The camera tells something, and the hero waits. */
+  playScene: (id: SceneId) => void;
+  endScene: () => void;
   /** Starts a quick move, and goes on with it when the wipe is closed or open. */
   moveTo: (key: string) => void;
   moveOn: () => void;
@@ -76,6 +82,7 @@ export const useGame = create<GameStore>((set, get) => ({
   questOpen: false,
   catalog: null,
   overview: false,
+  scene: null,
   questNews: false,
   seenUpgrades: [],
   move: null,
@@ -99,8 +106,23 @@ export const useGame = create<GameStore>((set, get) => ({
     set(action.type === 'covered' ? { screen: next, overview: false } : { screen: next });
   },
   play: () => {
-    get().game.home.play();
+    const { game } = get();
+    game.home.play();
     get().dispatchScreen({ type: 'go', to: 'home' });
+    // Whoever has done nothing yet hears why they are here.
+    if (!game.player.quests.isDone('flint') && !game.home.hasWalked) get().playScene('opening');
+  },
+  playScene: (id) => {
+    if (get().scene) return;
+    get().openSheet(null);
+    get().game.home.sheetOpen = true;
+    clearBanner();
+    set({ scene: { id, shot: 0, dark: id === 'opening' }, overview: false });
+  },
+  endScene: () => {
+    if (!get().scene) return;
+    get().game.home.sheetOpen = get().sheet !== null;
+    set({ scene: null });
   },
   moveTo: (to) => {
     get().openSheet(null);
@@ -128,6 +150,10 @@ export const useGame = create<GameStore>((set, get) => ({
   back: () => {
     const { sheet, openSheet, game, move } = get();
     if (move) return true;
+    if (get().scene) {
+      get().endScene();
+      return true;
+    }
     const { builder } = game.home;
     if (sheet) openSheet(null);
     else if (get().catalog) get().showCatalog(null);

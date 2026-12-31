@@ -228,6 +228,9 @@ const HEARS_HAMMER = 9;
 const SKILLS_AFTER_MS = 7500;
 /** A new button is told when the name of the chapter is gone. */
 const NEWS_AFTER_MS = 4000;
+/** The chapter that begins on the second morning, and how long its day number shows before the camera rises. */
+const MORNING = 1;
+const WORLD_AFTER_MS = 2200;
 
 /** Until the first copper tool, messages that can wait stay away from the next step. */
 const isLearning = () => useGame.getState().game.player.quests.learning;
@@ -622,7 +625,9 @@ function connectHome(events: Emitter<GameEvents>): void {
       cheer('map', 'The wide world', 'Now you choose. Tap your quest to see all the others');
     else {
       const { name, icon, text } = CHAPTERS[chapter]!;
-      cheer(icon, name, text);
+      const tell = () => cheer(icon, name, text);
+      if (chapter === MORNING) window.setTimeout(() => showWorld(tell), WORLD_AFTER_MS);
+      else tell();
     }
     if (chapter === BUTTONS_FROM.zoom)
       window.setTimeout(() => note('map', 'New: look from above'), NEWS_AFTER_MS);
@@ -804,18 +809,31 @@ const lowerFirst = (text: string) => text.replace(/^./, (c) => c.toLowerCase());
 /** The words about the lighthouse go first. */
 const MAP_AFTER_MS = 4300;
 /** The fog clears before the eyes of the player, unless they are doing something else already. */
-function showClearedMap(): void {
-  const { sheet, game, screen, openSheet } = useGame.getState();
+/** The second morning shows how large the isle is, and then the map is there. */
+function showWorld(then: () => void): void {
+  if (isFree()) useGame.getState().playScene('morning');
+  onceClosed(() => {
+    then();
+    window.setTimeout(() => note('map', 'New: your map'), NEWS_AFTER_MS);
+  });
+}
+/** Whether the player stands at home with nothing going on. */
+function isFree(): boolean {
+  const { sheet, scene, game, screen } = useGame.getState();
   const { home, trip } = game;
-  if (
-    sheet ||
-    trip ||
-    screen.current !== 'home' ||
-    home.input.amount ||
-    home.builder.active ||
-    home.night.now
-  )
-    return;
+  return (
+    !sheet &&
+    !scene &&
+    !trip &&
+    screen.current === 'home' &&
+    !home.input.amount &&
+    !home.builder.active &&
+    !home.night.now
+  );
+}
+function showClearedMap(): void {
+  if (!isFree()) return;
+  const { openSheet } = useGame.getState();
   openSheet('map');
 }
 
@@ -895,11 +913,12 @@ function connectSurprises(events: Emitter<GameEvents>): void {
     onceClosed(() => proud('village', name, `${text}${/[!?]$/.test(text) ? '' : '.'} ${gives}`));
   });
 }
-/** Runs at once, or when the open sheet is closed. */
+/** Runs at once, or when the open sheet is closed and the camera is back. */
 function onceClosed(run: () => void): void {
-  if (!useGame.getState().sheet) return run();
-  const off = useGame.subscribe(({ sheet }) => {
-    if (sheet) return;
+  const { sheet, scene } = useGame.getState();
+  if (!sheet && !scene) return run();
+  const off = useGame.subscribe(({ sheet, scene }) => {
+    if (sheet || scene) return;
     off();
     run();
   });
