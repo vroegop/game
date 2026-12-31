@@ -478,6 +478,13 @@ describe('game save', () => {
     expect(game.player.quests.quest('smelt').count).toBe(1);
   });
 
+  it('gives a home of version 42 the anvil as it was', () => {
+    const { player, home, settings } = defaultSave();
+    const works = { ...home.works, levels: { furnace: 2, mill: 1 } };
+    const now = fromVersion(42, { settings, player, home: { ...home, works } });
+    expect(now.home.works.levels).toEqual({ furnace: 2, mill: 1, anvil: 0 });
+  });
+
   it('brings the Great Fire to a home of version 24, away from what stands there', () => {
     const { player, home, settings } = defaultSave();
     const first = GREAT_FIRE.spots[0]!;

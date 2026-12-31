@@ -135,10 +135,12 @@ export function todoOf(home: HomeSim, id: QuestId): Todo[] {
     case 'secondfurnace':
       return [
         counted('Make your furnace larger', works.levels.furnace, stationInfo('furnace').upgrades.length),
-        line('Build another one beside it', false),
+        line('Build one at another campfire', false),
       ];
     case 'forge':
       return [line('Build an anvil', pieces.has('anvil')), line('Forge something from copper', false)];
+    case 'betteranvil':
+      return [line('Build an anvil', pieces.has('anvil')), line('Make it better', false)];
     case 'oak':
       return [
         level('woodcutting', TIMBER.oak.needs!.level),

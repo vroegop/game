@@ -20,7 +20,7 @@ import {
   REGION_IDS,
   WAYSTONE_IDS,
   SKILL_IDS,
-  STATION_IDS,
+  UPGRADED_IDS,
   TREE_KINDS,
   type CaptainId,
   type CropId,
@@ -49,7 +49,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 42;
+export const SAVE_VERSION = 43;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -206,7 +206,7 @@ const home = z.object({
   helpers: z.array(z.object({ id: helper, duties: z.array(duty), ready: z.partialRecord(duty, amount) })),
   promised: z.array(helper),
   brought: goods,
-  works: z.object({ levels: z.record(z.enum(STATION_IDS), count), furnaces: count, mill: workQueue }),
+  works: z.object({ levels: z.record(z.enum(UPGRADED_IDS), count), furnaces: count, mill: workQueue }),
   fields: z.object({ crop, can: count, forSeeds: z.boolean() }),
   wild: z.object({ plants: z.array(z.object({ crop, x: place, z: place })), first: z.array(crop) }),
   fish: z.array(count),
@@ -472,8 +472,16 @@ export const migrations: Migrations = {
       if (furnace?.queue.length) furnace.overdue = true;
     return save;
   }),
+  // Until version 43 there was only one kind of anvil.
+  42: forGames((save) => {
+    (save as unknown as SaveV42).home.works.levels.anvil = 0;
+    return save;
+  }),
 };
 
+interface SaveV42 {
+  home: { works: { levels: Record<string, number> } };
+}
 interface SaveV41 {
   home: { pieces: { furnace?: { queue: string[]; overdue?: boolean } }[] };
 }

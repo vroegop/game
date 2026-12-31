@@ -136,6 +136,7 @@ new things that repeat the flag that fits. An `assortment` with `farCells` shows
 - **Something with a queue** (a furnace, the mill, later perhaps a kitchen or a loom): its jobs and `STATIONS` entry in
   `core/data/works.ts`, where it stands in `Works.list`, and its `id` in `menus` in `StationMenu.tsx`. Waiting, gems, taking
   back, upgrades, saving and time away come with it.
+- **An upgrade of the anvil:** `ANVIL` in `core/data/works.ts`, and its look per level in `betterAnvil` in `render/craft/rare.ts`.
 - **A sign on the map:** in `MapSheet.tsx`, with `style={at(place)}`, or `towards(place)` when it may lie beyond the map. The class
   `map__at--edge` keeps it on the edge while the map is dragged, for the few that show the way.
 - **A sheet:** `screens/sheets/SheetLayer.tsx`. The Android back button closes it without extra work.
@@ -297,11 +298,13 @@ overshoots a little and settles fast.
 | Furnaces and chests open a small menu, not a sheet       | Randy wants no menu in the way of walking. It opens when the hero stands still, closes with the first step, and time of day waits meanwhile.                                        |
 | Every tap on a metal is one bar in the queue             | Randy wants to mix metals in one go. Nothing goes in by itself, also with one metal, so the furnace works the same from the first bar on.                                           |
 | A tap on the queue takes the last bar back               | A wrong tap next to a moving thumb is easily made, so it costs nothing, not even for a bar that melts already.                                                                      |
-| A second furnace is late and expensive                   | Randy's rule. It halves every wait, and then gems are worth little. First every upgrade of the first, then steel and ice crystal. Two is the most.                                  |
+| One furnace and one anvil for each campfire              | Randy's rule, as with chests. More of them takes another camp, so upgrades matter. `ONE_FOR_EACH` in `camps.ts` has the list.                                                       |
+| A better anvil saves a bar now and then                  | Randy's rule. A fifth of the bars at most, so what is sold can never bring in more than its bars are worth. `works.saveBars` rolls for every bar.                                   |
+| Another furnace is late and expensive                    | Randy's rule. It shortens every wait, and then gems are worth little. First every upgrade of the first, then steel and ice crystal.                                                 |
 | A copper bar takes a minute, and every metal two more    | Randy's times. Meanwhile the quest line leads to the anvil and to what lies around, and every card shows how long its bar takes.                                                    |
 | A longer queue comes before a second one                 | Randy's rule. A long queue is more to come back to, and does not make waiting shorter.                                                                                              |
-| Upgrades count for every furnace                         | Nobody pays twice for the same thing, and moving or taking down a furnace loses nothing.                                                                                            |
-| Paying for a second furnace opens a place for good       | Old saves with two or more keep them, and may build them again for the first price.                                                                                                 |
+| Upgrades count for every furnace and anvil               | Nobody pays twice for the same thing, a new camp starts with good tools, and moving or taking one down loses nothing.                                                               |
+| Paying for another furnace opens a place for good        | Older homes with two or more keep them where they are, and may build them again for the first price.                                                                                |
 | The mill works through a queue too                       | Grinding was instant. Wheat now goes in with a tap and flour comes to the chest, with the same rules as bars.                                                                       |
 | Levels and meals speed work up by half at most           | At level 26 the hero worked twice as fast, before meals, and it looked wrong. Levels give a quarter and meals a fifth. What comes after that is more wood and ore.                  |
 | Automatic work can be switched off                       | Randy wants to stand still without hitting a tree. It is on by default. A tap or the button then works on one tree or rock, and nothing more, so the hero never starts alone.       |

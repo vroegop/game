@@ -451,6 +451,12 @@ h3.load {
   width: 28px;
   height: 28px;
 }
+.nails--wanted {
+  box-shadow: inset 0 0 0 3px var(--gold);
+}
+.nails--best p {
+  padding-block: 6px;
+}
 .ware .btn {
   width: 100%;
 }

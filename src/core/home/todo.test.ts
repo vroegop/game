@@ -48,7 +48,7 @@ describe('the checklist of a quest', () => {
     const home = start((s) => (s.home.works.levels.furnace = 3));
     expect(todoOf(home, 'secondfurnace')).toEqual([
       { text: 'Make your furnace larger', done: false, count: 3, of: 4 },
-      { text: 'Build another one beside it', done: false },
+      { text: 'Build one at another campfire', done: false },
     ]);
   });
   it('shows every skill that a metal waits for', () => {

@@ -60,6 +60,7 @@ import {
   type StationId,
 } from '../data';
 import { FIELD } from './builder';
+import type { Camp } from './camps';
 import { HOME_QUESTS } from './folk';
 import type { HomeSim, Site } from './home';
 import { distance, type Vec2 } from '../math';
@@ -104,6 +105,8 @@ export type Step =
   | { do: 'build'; piece: PieceId }
   /** The player has what it takes, but nothing can be built where they are. */
   | { do: 'goHome' }
+  /** The same, for what each campfire has one of. */
+  | { do: 'goCamp' }
   | { do: 'bring'; to: 'furnace' | 'house' | 'gate' | 'dock' | 'greatfire' | LandmarkId }
   /** Something to do with the button at a ruin. */
   | { do: 'work'; at: 'greatfire' | LandmarkId; label: string }
@@ -114,6 +117,8 @@ export type Step =
   | { do: 'explore' }
   /** In the same menu: a longer queue. */
   | { do: 'enlarge' }
+  /** At the anvil: a better one. */
+  | { do: 'improve' }
   /** A helper builds there. Without a name everybody is busy somewhere else. */
   | { do: 'building'; at: SiteId; by: string | null }
   /** Everything is there, and nobody to build with it. */
@@ -260,7 +265,7 @@ export class Guide {
       case 'smelt':
         return missing('furnace');
       case 'secondfurnace':
-        return this.home.lockOn('furnace') ? null : 'furnace';
+        return this.home.lockOn('furnace') ? null : this.nextForFurnace;
       case 'forge':
         return missing('anvil');
       case 'furnish':
@@ -554,7 +559,13 @@ export class Guide {
       case 'largerfurnace':
         return this.enlarging();
       case 'secondfurnace':
-        return this.home.works.isLargest('furnace') ? this.toBuild('furnace') : this.enlarging();
+        return this.home.works.isLargest('furnace') ? this.toNextFurnace() : this.enlarging();
+      case 'betteranvil': {
+        const next = this.home.works.nextAnvil;
+        const way = next && (this.sourceOf(next.cost) ?? this.piece('anvil'));
+        if (this.step?.do !== 'get') this.step = { do: 'improve' };
+        return way ?? this.toBuild('anvil');
+      }
       case 'bronze':
         return gear.pick < TIER.bronze ? this.toWare('pick') : this.toWare('axe');
       case 'iron':
@@ -944,6 +955,31 @@ export class Guide {
     if (!id) return furnace;
     this.step = { do: 'explore' };
     return { type: 'place', id, at: LANDMARK_SPOTS[id] };
+  }
+
+  /** The camp for another furnace: the closest that has none. */
+  private get campForFurnace(): Camp | null {
+    const { camps, hero } = this.home;
+    const near = (camp: Camp) => distance(camp, hero.position);
+    const free = camps.used.filter((camp) => !camps.isFull(camp, 'furnace'));
+    // One with a house goes before one that still needs it.
+    return free.sort((a, b) => Number(b.open) - Number(a.open) || near(a) - near(b))[0] ?? null;
+  }
+  /** What to build next for another furnace. A new camp starts with a fire and a house. */
+  private get nextForFurnace(): PieceId | null {
+    const camp = this.campForFurnace;
+    if (!camp) return 'campfire';
+    return camp.open ? 'furnace' : this.wantedForHouse();
+  }
+  private toNextFurnace(): Landmark | null {
+    const camp = this.campForFurnace;
+    const next = this.nextForFurnace;
+    const way = camp && !camp.open ? this.toHouse(next) : this.toBuild(next);
+    if (!camp || !this.step || (this.step.do !== 'build' && this.step.do !== 'goHome')) return way;
+    // Building starts there, also when it could be built where the hero is.
+    if (distance(camp, this.home.hero.position) <= camp.radius) return null;
+    this.step = { do: 'goCamp' };
+    return { type: 'camp', at: camp };
   }
 
   /** To the furnace with what its next upgrade takes. */

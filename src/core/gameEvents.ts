@@ -116,6 +116,9 @@ export interface GameEvents {
   jobStored: { station: Station; good: GoodId };
   /** The queue of a kind of station became longer. `isLargest` after the last upgrade. */
   stationGrown: { station: Station; places: number; isLargest: boolean };
+  /** The anvil is better: each bar now has this chance to be saved. */
+  anvilGrown: { piece: Piece; saves: number; isBest: boolean };
+  barsSaved: { at: Vec2; good: GoodId; n: number };
   gemsSpent: { at: Vec2; n: number };
 
   // Energy

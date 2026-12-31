@@ -58,15 +58,32 @@ export const stationInfo = (id: StationId): StationInfo => STATIONS[id];
 export const TWIN_PLACES = 6;
 
 /**
- * The first furnace is cheap. A second one halves every wait, so it takes the best of the far islands, and comes
- * after every upgrade of the first. Who paid for it once can take it down and build it again like the first.
+ * There is one furnace at each campfire. The first is cheap. Another one makes every wait shorter, so it takes the
+ * best of the far islands, and comes after every upgrade of the first. Who paid for it once can take it down and
+ * build it again like the first.
  */
 export const SECOND_FURNACE = {
-  name: 'Second furnace',
+  name: 'Another furnace',
   cost: { stone: 40, steelbar: 10, crystal: 12 } satisfies Goods,
-  note: 'Works beside the first, with a queue of its own',
+  note: 'For another campfire, with a queue of its own',
 };
-export const MOST_FURNACES = 2;
+
+/**
+ * A better anvil sometimes saves a bar: `saves` is the chance for each bar that goes into something. An upgrade
+ * counts for the anvil at every campfire.
+ */
+export const ANVIL = {
+  larger: 'Better anvil',
+  upgrades: [
+    { saves: 0.05, cost: { stone: 15, bar: 8 } },
+    { saves: 0.1, cost: { oak: 15, bronzebar: 10 } },
+    { saves: 0.15, cost: { willow: 20, ironbar: 12 } },
+    { saves: 0.2, cost: { amberwood: 20, steelbar: 10 } },
+  ],
+} as const satisfies { larger: string; upgrades: readonly { saves: number; cost: Goods }[] };
+/** Everything that can be upgraded where it stands. */
+export const UPGRADED_IDS = [...STATION_IDS, 'anvil'] as const;
+export type UpgradedId = (typeof UPGRADED_IDS)[number];
 
 /** One gem takes this many seconds off anything that takes time. */
 export const GEM_SECONDS = 10;
