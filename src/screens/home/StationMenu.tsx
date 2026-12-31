@@ -1,4 +1,4 @@
-import { type Ref, useEffect, useRef, useState } from 'react';
+import { type ComponentProps, type Ref, useEffect, useRef, useState } from 'react';
 import { useLive } from '../../app/live';
 import { overlay } from '../../app/overlay';
 import { useGame } from '../../app/store';
@@ -36,6 +36,7 @@ import { Icon } from '../../ui/Icon';
 import { Lock, NoteLock } from '../../ui/Lock';
 import { Picture } from '../../ui/Picture';
 import { QuickCard, QuickMenu } from '../../ui/QuickMenu';
+import { ActionButton } from './ActionButton';
 import { Ring } from '../../ui/Ring';
 
 /** As long as the way out in CSS. */
@@ -67,6 +68,19 @@ export function StationMenu() {
   );
 }
 
+/** Every menu here closes the same way, and has the button for what else can be done above it. */
+function Panel(props: Omit<ComponentProps<typeof QuickMenu>, 'onClose' | 'beside'>) {
+  const { home } = useGame((s) => s.game);
+  const beside = useLive(() => home.beside);
+  return (
+    <QuickMenu
+      {...props}
+      onClose={() => home.closeMenu()}
+      beside={beside && <ActionButton key={beside.id} offer={beside} />}
+    />
+  );
+}
+
 /** Says no, without words: the thing that is in the way shakes. */
 function refuse(element?: Element | null): void {
   motion.shake(element);
@@ -93,7 +107,7 @@ function QueueMenu({ menu, leaving }: Props) {
     </>
   );
   return (
-    <QuickMenu label={works.nameOf(station)} leaving={leaving} top={top}>
+    <Panel label={works.nameOf(station)} leaving={leaving} top={top}>
       {jobs.map((job) => (
         <JobCard
           key={job}
@@ -104,7 +118,7 @@ function QueueMenu({ menu, leaving }: Props) {
         />
       ))}
       <Enlarge station={station} isWanted={step?.do === 'enlarge'} />
-    </QuickMenu>
+    </Panel>
   );
 }
 
@@ -292,45 +306,17 @@ function Rush() {
 
 /** Every tap on wood puts one more piece on the fire. */
 function FireMenu({ fire, leaving }: { fire: Vec2; leaving: boolean }) {
-  const { home } = useGame((s) => s.game);
-  const { hearths, kitchen, night } = home;
+  const { hearths } = useGame((s) => s.game.home);
   const hearth = useLive(() => hearths.at(fire));
   const fuels = useLive(() => hearths.fuels);
-  const hasFood = useLive(() => kitchen.hasFood);
-  const canRest = useLive(() => night.canRest);
   const logs = useRef<HTMLSpanElement>(null);
-  const top = hearth ? (
-    <WoodLeft hearth={hearth} ref={logs} />
-  ) : (
-    <p>
-      <b>Campfire</b>
-      <small>Burns by itself until you live here</small>
-    </p>
-  );
+  if (!hearth) return null;
   return (
-    <QuickMenu label="Campfire" leaving={leaving} top={top}>
-      {hearth && fuels.map((good) => <Fuel key={good} good={good} onFull={() => refuse(logs.current)} />)}
-      {hasFood && (
-        <QuickCard
-          label="Cook"
-          onPick={() => {
-            audio.play('open');
-            home.events.emit('kitchenOpened', undefined);
-          }}
-        >
-          <Picture id="grilled" />
-          <b>Cook</b>
-          <span className="quick-card__about">A meal</span>
-        </QuickCard>
-      )}
-      {canRest && (
-        <QuickCard label="Rest by the fire" onPick={() => night.restByFire()}>
-          <Picture id="campfire" />
-          <b>Rest</b>
-          <span className="quick-card__about">Half a day</span>
-        </QuickCard>
-      )}
-    </QuickMenu>
+    <Panel label="Campfire" leaving={leaving} top={<WoodLeft hearth={hearth} ref={logs} />}>
+      {fuels.map((good) => (
+        <Fuel key={good} good={good} onFull={() => refuse(logs.current)} />
+      ))}
+    </Panel>
   );
 }
 
@@ -405,7 +391,7 @@ function ChestMenu({ menu, leaving }: Props) {
   const good = picked && has.includes(picked) ? picked : (has[0] ?? null);
   const top = good ? <About good={good} stock={stock} /> : <p>What you gather is kept here</p>;
   return (
-    <QuickMenu label={pieceInfo(menu.piece!.id).name} leaving={leaving} top={top}>
+    <Panel label={pieceInfo(menu.piece!.id).name} leaving={leaving} top={top}>
       {has.map((id) => (
         <QuickCard
           key={id}
@@ -434,7 +420,7 @@ function ChestMenu({ menu, leaving }: Props) {
           <b>{stock.seeds}</b>
         </div>
       )}
-    </QuickMenu>
+    </Panel>
   );
 }
 const amount = (stock: Stock, good: GoodId) =>
@@ -477,7 +463,7 @@ function About({ good, stock }: { good: GoodId; stock: Stock }) {
 
 // ---------- The field ----------
 
-/** What to sow. The hero goes on by themselves, and a tap also changes what was sown a moment ago. */
+/** What to sow. The hero only sows what is picked on this visit, and a second tap on it stops that. */
 function FieldMenu({ leaving }: Props) {
   const { home } = useGame((s) => s.game);
   const { fields } = home;
@@ -487,7 +473,7 @@ function FieldMenu({ leaving }: Props) {
     return step?.do === 'sow' ? step.crop : null;
   });
   return (
-    <QuickMenu
+    <Panel
       label="Field"
       leaving={leaving}
       top={
@@ -500,7 +486,7 @@ function FieldMenu({ leaving }: Props) {
       {choices.map((crop) => (
         <Seeds key={crop} crop={crop} isWanted={crop === wanted} />
       ))}
-    </QuickMenu>
+    </Panel>
   );
 }
 
@@ -509,7 +495,7 @@ function FieldNews() {
   const { fields } = useGame((s) => s.game.home);
   useLive(() => fields.version);
   const seconds = useSeconds();
-  const { beds, can, canHolds } = fields;
+  const { beds, can, canHolds, asksForCrop: asks } = fields;
   const growing = beds.filter(({ soil }) => soil.crop && soil.left > 0);
   const ripe = beds.filter(({ soil }) => isRipe(soil)).length;
   const next = Math.min(...growing.map(({ soil }) => soil.left));
@@ -521,11 +507,13 @@ function FieldNews() {
           {beds.length} of {fields.mostBeds} beds
         </b>
         <small>
-          {ripe
-            ? `${ripe} ready to harvest`
-            : first
-              ? `${GOODS[first.soil.crop!].name} in ${shortTime(next)}`
-              : 'Choose what to sow'}
+          {asks
+            ? 'Pick what to sow'
+            : ripe
+              ? `${ripe} ready to harvest`
+              : first
+                ? `${GOODS[first.soil.crop!].name} in ${shortTime(next)}`
+                : 'Nothing grows here'}
         </small>
       </p>
       <span className={`can ${can ? '' : 'can--empty'}`} aria-label={`Water for ${can} beds`}>
@@ -542,25 +530,33 @@ function Purposes() {
   const { fields } = useGame((s) => s.game.home);
   const crop = useLive(() => fields.crop);
   const forSeeds = useLive(() => fields.forSeeds);
-  const { name } = GOODS[crop];
   return (
     <div className="purposes">
       {[false, true].map((seeds) => {
         const n = seeds ? HARVEST.seeds : HARVEST.crops;
-        const [from, to] = seeds ? [crop, seedOf(crop)] : [seedOf(crop), crop];
+        const [from, to] = seeds ? [crop, crop && seedOf(crop)] : [crop && seedOf(crop), crop];
+        const name = crop ? GOODS[crop].name.toLowerCase() : 'a crop';
         return (
           <Button
-            key={to}
+            key={`${seeds}`}
             look="plain"
             cue={null}
             aria-pressed={seeds === forSeeds}
-            aria-label={seeds ? `Plant ${name.toLowerCase()} for ${n} seeds` : `Sow a seed for ${n} crops`}
+            aria-label={seeds ? `Plant ${name} for ${n} seeds` : `Sow a seed for ${n} crops`}
             onClick={() => fields.choose(crop, seeds)}
           >
-            1<Picture id={from} />
-            <Icon name="arrow" />
-            {n}
-            <Picture id={to} />
+            {from && to ? (
+              <>
+                1<Picture id={from} />
+                <Icon name="arrow" />
+                {n}
+                <Picture id={to} />
+              </>
+            ) : seeds ? (
+              'For seeds'
+            ) : (
+              'For crops'
+            )}
           </Button>
         );
       })}
@@ -598,7 +594,7 @@ function Seeds({ crop, isWanted }: { crop: CropId; isWanted: boolean }) {
       pressed={isPicked}
       off={!knows}
       onPick={() => {
-        if (!fields.choose(crop)) refuse(card.current);
+        if (!fields.choose(isPicked ? null : crop)) refuse(card.current);
       }}
     >
       <Picture id={what} />

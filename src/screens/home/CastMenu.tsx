@@ -21,9 +21,10 @@ export function CastMenu({ offer }: { offer: Offer }) {
       </span>
     </Button>
   );
-  if (!baits.length) return cast;
+  const isShut = useLive(() => home.fishing.baitShut);
+  if (!baits.length || isShut) return cast;
   return (
-    <QuickMenu label="Bait" leaving={false} top={cast}>
+    <QuickMenu label="Bait" leaving={false} top={cast} onClose={() => home.fishing.shutBait(true)}>
       <Bait id={null} />
       {baits.map((id) => (
         <Bait key={id} id={id} />

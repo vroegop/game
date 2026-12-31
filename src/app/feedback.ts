@@ -152,8 +152,8 @@ const HINTS: Record<HintId, (about: GameEvents['hint']) => [string, string]> = {
   'empty-can': () => ['The watering can is empty', 'Walk to the river, the sea or a well to fill it'],
   'needs-better-axe': ({ tier = 1 }) => [`You need ${aTool('axe', tier)}`, 'Forge one at the anvil'],
   'no-seeds': () => {
-    const { crop, forSeeds } = useGame.getState().game.home.fields;
-    const name = GOODS[crop].name.toLowerCase();
+    const { last, forSeeds } = useGame.getState().game.home.fields;
+    const name = GOODS[last].name.toLowerCase();
     return forSeeds
       ? [`No ${name} to plant`, 'Sow seeds, or choose another crop']
       : [`No ${name} seeds left`, `Plant ${name} for more seeds, or look for wild ones`];

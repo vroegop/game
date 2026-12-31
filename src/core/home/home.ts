@@ -238,9 +238,9 @@ export interface Site extends Vec2 {
 
 /** The menu of something that the hero stands at. The player can walk on without closing it first. */
 export type QuickMenu =
-  | { id: 'chest' | 'field'; piece: Piece; station?: undefined }
+  | { id: 'chest' | 'field'; piece: Piece; station?: undefined; at?: undefined }
   /** What has a queue. The mill is no piece, because nobody built it here. */
-  | { id: StationId; piece: Piece | null; station: Station }
+  | { id: StationId; piece: Piece | null; station: Station; at?: undefined }
   | { id: 'campfire'; piece?: undefined; station?: undefined; at: Vec2 };
 
 /** What the button beside the thumb does right now. */
@@ -346,6 +346,10 @@ const STATION_REACH = 2.5;
 const BOARD_REACH = 2.1;
 /** Seconds of standing still before a menu opens. Less than `SETTLE`, or the hero would start to chop first. */
 const MENU_AFTER = 0.08;
+/** A menu that was put away opens by itself again once the hero was this far from it. */
+const LEAVES = 3.5;
+/** These come and go with every stroke of the hero, so they do not show beside the menu of the field. */
+const BETWEEN_STROKES: readonly Offer['id'][] = ['greet', 'fell', 'work', 'clear'];
 /** From this close the player sees someone leave their camp. */
 const SEES_LEAVE = 12;
 /** How far from the water flint lies. */
@@ -446,8 +450,14 @@ export class HomeSim {
   private asked: Target | null = null;
   /** What the hero leaves standing, because its goods have no room. */
   private spared: Target | null = null;
-  /** The player put the menu away. It comes back after some steps. */
+  /** The player just put a menu away. No other one takes its place before the next step. */
   private menuShut = false;
+  /** Menus that the player put away, and where. They stay away until the hero has left. */
+  private putAway: { menu: QuickMenu; at: Vec2 }[] = [];
+  /** The one of them that the hero stands at, for the button that opens it again. */
+  shutMenu: QuickMenu | null = null;
+  /** What the button would do without the open menu. It shows above the menu, so that nothing is covered. */
+  beside: Offer | null = null;
   private readonly cooldown = { stow: 0, gate: 0, seed: 15, flint: 0 };
   private groundCache: { key: string; ground: Ground } | null = null;
   /** What never moves: water, hills, landmarks and fires. */
@@ -648,6 +658,7 @@ export class HomeSim {
 
     this.wild.step(dt);
     this.fishing.watch();
+    this.fields.watch();
     this.stepLoose(dt);
     this.stow(dt);
     this.feedSites(dt);
@@ -1811,12 +1822,41 @@ export class HomeSim {
   get menu(): QuickMenu | null {
     return this.offer?.menu ?? null;
   }
-  /** Puts it away without walking. Returns false when none is open. */
+  /** Puts it away until the hero has left. Returns false when none is open. */
   closeMenu(): boolean {
-    if (!this.menu) return false;
+    const { menu } = this;
+    if (!menu) return false;
     this.menuShut = true;
+    this.putAway.push({ menu, at: { ...(menu.at ?? menu.piece ?? this.hero.position) } });
     this.updateOffer();
     return true;
+  }
+  /** Opens the menu that was put away here. */
+  reopenMenu(): void {
+    const { shutMenu } = this;
+    if (!shutMenu) return;
+    this.putAway = this.putAway.filter(({ menu }) => !sameMenu(menu, shutMenu));
+    this.menuShut = false;
+    this.still = Math.max(this.still, MENU_AFTER);
+    this.updateOffer();
+  }
+  private isPutAway(menu: QuickMenu): boolean {
+    return this.putAway.some((away) => sameMenu(away.menu, menu));
+  }
+  /** Whether the hero stands where this menu opens. */
+  private isAtMenu({ id, piece, at }: QuickMenu): boolean {
+    if (id === 'field') return this.fields.near !== null;
+    if (id === 'mill') return this.repairs.isBeside('mill');
+    if (at) return this.hearths.near !== null && samePlace(this.hearths.near, at);
+    return !!piece && this.pieces.list.includes(piece) && distance(piece, this.hero.position) < STATION_REACH;
+  }
+  private forgetPutAway(): void {
+    if (!this.putAway.length) return;
+    this.putAway = this.putAway.filter(({ menu, at }) => {
+      if (menu.id === 'field') return !this.fields.isLeft;
+      return this.isAtMenu(menu) || distance(at, this.hero.position) < LEAVES;
+    });
+    if (!this.putAway.length) this.menuShut = false;
   }
   /** What the hero stands at, when nothing to sleep or to cook at is closer. */
   private get stationFirst(): Piece | null {
@@ -1841,8 +1881,8 @@ export class HomeSim {
   }
 
   /** Runs what the action button offers. */
-  accept(): void {
-    if (this.offer?.ready) this.offer.run();
+  accept(offer = this.offer): void {
+    if (offer?.ready) offer.run();
     this.updateOffer();
   }
   /** Whether the hero is where they can see to the boat: on board, beside it, or on the dock. */
@@ -1854,19 +1894,24 @@ export class HomeSim {
     return this.dock.open && !this.boat.aboard && isOnDock(this.hero.position);
   }
   private updateOffer(): void {
-    const before = this.offer;
-    this.offer = this.findOffer();
-    const same =
-      before?.id === this.offer?.id &&
-      before?.label === this.offer?.label &&
-      before?.gems === this.offer?.gems &&
-      before?.ready === this.offer?.ready &&
-      sameFishes(before?.fishes, this.offer?.fishes) &&
-      before?.menu?.id === this.offer?.menu?.id &&
-      before?.menu?.piece === this.offer?.menu?.piece;
+    const { offer, beside, shutMenu } = this;
+    this.forgetPutAway();
+    this.offer = this.findOffer(true);
+    this.beside = this.menu && this.findBeside(this.menu);
+    this.shutMenu =
+      (this.controllable && !this.menu && this.putAway.findLast(({ menu }) => this.isAtMenu(menu))?.menu) ||
+      null;
+    const same = sameOffer(offer, this.offer) && sameOffer(beside, this.beside) && shutMenu === this.shutMenu;
     if (!same) this.events.emit('changed', undefined);
   }
-  private findOffer(): Offer | null {
+  private findBeside(menu: QuickMenu): Offer | null {
+    const offer = this.findOffer(false);
+    // Eating is in the backpack as well, and would show at every chest.
+    if (!offer?.ready || offer.fishes || offer.id === 'eat') return null;
+    return menu.id === 'field' && BETWEEN_STROKES.includes(offer.id) ? null : offer;
+  }
+  /** Without `menus` it is what the button does when no menu is open. */
+  private findOffer(menus: boolean): Offer | null {
     const { player, hero, gate } = this;
     const { stock, gear } = player;
     if (!this.controllable || this.boat.hopping) return null;
@@ -1882,15 +1927,17 @@ export class HomeSim {
       return { id: 'enter', label: 'Enter the Wildlands', ready: true, run };
     }
     const { fields } = this;
-    const underfoot = !this.asked && !this.menuShut && this.still >= MENU_AFTER && fields.under;
-    if (underfoot) {
-      const offer = fields.offer;
+    const stands = !this.asked && this.still >= MENU_AFTER;
+    const opens = menus && stands && !this.menuShut;
+    if (stands && fields.under) {
+      const offer = this.offerField(opens);
       if (offer) return offer;
     }
     const station = this.stationFirst;
     if (station) {
-      const offer = this.offerAtPiece(station);
-      if (offer || !this.menuShut) return offer;
+      const offer = this.offerAtPiece(station, opens);
+      const comes = menus && !this.menuShut && !this.putAway.some(({ menu }) => menu.piece === station);
+      if (offer || comes) return offer;
     }
     if (this.night.canSleep)
       return { id: 'sleep', label: 'Sleep', ready: true, run: () => this.night.sleep() };
@@ -1933,8 +1980,8 @@ export class HomeSim {
     if (cast) return cast;
     const rod = this.offerRod();
     if (rod?.ready) return rod;
-    const mill = !this.asked && !this.menuShut && this.still >= MENU_AFTER && this.works.millOffer;
-    if (mill) return mill;
+    const mill = opens && this.works.millOffer;
+    if (mill && !this.isPutAway(mill.menu!)) return mill;
     const repair = this.repairs.offer ?? this.greatFire.offer;
     if (repair) return repair;
     const { greatFire } = this;
@@ -1942,7 +1989,7 @@ export class HomeSim {
       const run = () => this.events.emit('boardOpened', undefined);
       return { id: 'requests', label: 'Read the board', ready: true, run };
     }
-    const fire = this.offerFireMenu();
+    const fire = opens && this.offerFireMenu();
     if (fire) return fire;
     if (kitchen.atFire && kitchen.hasFood) {
       const label = this.night.canRest ? 'Cook or rest' : 'Cook';
@@ -1951,11 +1998,11 @@ export class HomeSim {
     if (this.night.canRest)
       return { id: 'rest', label: 'Rest by the fire', ready: true, run: () => this.night.restByFire() };
     for (const place of this.placesHere) {
-      const offer = 'type' in place ? this.offerAtPlant(place) : this.offerAtPiece(place);
+      const offer = 'type' in place ? this.offerAtPlant(place) : this.offerAtPiece(place, opens);
       if (offer) return offer;
     }
-    if (!this.asked && !this.menuShut && this.still >= MENU_AFTER) {
-      const offer = fields.offer;
+    if (stands) {
+      const offer = this.offerField(opens);
       if (offer) return offer;
     }
     if (!this.autoWork && this.target && !this.asked && !hero.busy) {
@@ -1972,13 +2019,16 @@ export class HomeSim {
     const label = spared.type === 'tree' ? 'Fell anyway' : 'Break anyway';
     return { id: 'clear', label, ready: true, run: () => this.askFor(spared) };
   }
-  /** Wood for the fire, cooking and resting. */
+  private offerField(opens: boolean): Offer | null {
+    const offer = this.fields.offer;
+    return offer?.menu && (!opens || this.isPutAway(offer.menu)) ? null : offer;
+  }
+  /** Wood for a fire that needs it. Cooking and resting have the button above it. */
   private offerFireMenu(): Offer | null {
-    const { hearths, kitchen, night } = this;
-    const { near } = hearths;
-    if (!near || this.menuShut || this.asked || this.still < MENU_AFTER) return null;
-    if (!hearths.at(near) && !kitchen.hasFood && !night.canRest) return null;
+    const { near } = this.hearths;
+    if (!near || !this.hearths.at(near)) return null;
     const menu: QuickMenu = { id: 'campfire', at: near };
+    if (this.isPutAway(menu)) return null;
     return { id: 'menu', label: 'Campfire', ready: true, menu, run: () => undefined };
   }
   /** Beside the boat: repair it, or empty it after a voyage. */
@@ -2083,6 +2133,7 @@ export class HomeSim {
       const bed = this.fields.at(foot);
       if (!bed || distance(bed, this.hero.position) > TAP_REACH) return void this.closeMenu();
       this.stopWork();
+      this.putAway = this.putAway.filter(({ menu }) => menu.id !== 'field');
       if (!this.fields.askFor(bed)) return;
       this.still = 1;
       Object.assign(this.anchor, this.hero.position);
@@ -2115,7 +2166,7 @@ export class HomeSim {
     this.still = 1;
     Object.assign(this.anchor, this.hero.position);
   }
-  private offerAtPiece(piece: Piece): Offer | null {
+  private offerAtPiece(piece: Piece, opens: boolean): Offer | null {
     if (piece.id === 'anvil') {
       const run = () => this.events.emit('anvilOpened', undefined);
       return { id: 'forge', label: 'Forge', ready: true, run };
@@ -2125,7 +2176,7 @@ export class HomeSim {
       if (!fish || this.player.stock.isFull('fish')) return null;
       return { id: 'empty', label: 'Empty the fish pot', ready: true, run: () => this.emptyPot(piece) };
     }
-    if (this.menuShut || this.asked || this.still < MENU_AFTER) return null;
+    if (!opens || this.putAway.some(({ menu }) => menu.piece === piece)) return null;
     if (piece.furnace) return this.works.menuOf(this.works.stationOf(piece));
     const menu: QuickMenu = { id: 'chest', piece };
     return { id: 'menu', label: pieceInfo(piece.id).name, ready: true, menu, run: () => undefined };
@@ -2266,6 +2317,18 @@ export class HomeSim {
 
 /** Something of the craters. Planted starwood is the player's own. */
 const isStar = (p: Plant) => p.index !== null && (p.kind === 'star' || p.kind === 'starPine');
+const samePlace = (a: Vec2, b: Vec2) => a.x === b.x && a.z === b.z;
+/** Beds of one field share a menu. */
+const sameMenu = (a: QuickMenu, b: QuickMenu) =>
+  a.id === b.id && (a.id === 'field' || (a.at && b.at ? samePlace(a.at, b.at) : a.piece === b.piece));
+const sameOffer = (a: Offer | null, b: Offer | null) =>
+  a?.id === b?.id &&
+  a?.label === b?.label &&
+  a?.gems === b?.gems &&
+  a?.ready === b?.ready &&
+  sameFishes(a?.fishes, b?.fishes) &&
+  a?.menu?.id === b?.menu?.id &&
+  a?.menu?.piece === b?.menu?.piece;
 /** Whether the player would read the same chances. */
 const sameFishes = (a: readonly FishChance[] = [], b: readonly FishChance[] = []) =>
   a.length === b.length &&

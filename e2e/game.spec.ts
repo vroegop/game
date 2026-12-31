@@ -1018,6 +1018,9 @@ test('works a field with the thumb on the seeds, and harvests it after a while',
   await ask(page, (g) => g.home.hero.place({ x: -7, z: 2.4 }));
   const menu = page.getByRole('region', { name: 'Field' });
   await expect(menu).toBeVisible({ timeout: 20_000 });
+  // Nothing is picked, and nothing goes in the earth by itself.
+  await expect(menu.locator('.quick-card[aria-pressed="true"]')).toHaveCount(0);
+  await expect(menu.getByText('Pick what to sow')).toBeVisible();
   await menu.getByRole('button', { name: /^Sow potatoes/ }).tap();
   await expect(menu.getByRole('button', { name: /^Sow potatoes/ })).toHaveAttribute('aria-pressed', 'true');
   const wet = () =>
@@ -1041,6 +1044,7 @@ test('a campfire that went out has to be lit before the player can sleep', async
     settled(save, 'storm');
     save.home.surprises.next = 'none';
     save.home.hearths = [{ ...CAMP, wood: 0 }];
+    save.player.stock.chest.fish = 3;
   });
   await ask(page, (g) => {
     g.player.energy.left = 100;
@@ -1057,6 +1061,17 @@ test('a campfire that went out has to be lit before the player can sleep', async
   await expect(menu.getByRole('img', { name: '3 of 10 wood on the fire' })).toBeVisible();
   await menu.getByRole('button', { name: 'Fill' }).tap();
   await expect(menu.getByText('Lasts 5 nights')).toBeVisible();
+  // Cooking is in reach beside the wood, and also when the menu is put away.
+  const cook = page.getByRole('button', { name: /^Cook/ });
+  await expect(cook).toBeInViewport({ ratio: 1 });
+  await menu.getByRole('button', { name: 'Close campfire' }).tap();
+  await expect(menu).toHaveCount(0);
+  await expect(cook).toBeVisible();
+  await page.getByRole('button', { name: 'Open campfire' }).tap();
+  await expect(menu).toBeVisible();
+  await cook.tap({ force: true });
+  await expect(page.getByRole('dialog', { name: 'Campfire' })).toBeVisible();
+  await page.keyboard.press('Escape');
   await ask(page, (g) => g.home.hero.place(g.home.ownBed!));
   await expect(page.getByRole('button', { name: 'Sleep' })).toBeEnabled();
 });
