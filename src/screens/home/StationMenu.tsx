@@ -516,7 +516,7 @@ function FieldNews() {
                 : 'Nothing grows here'}
         </small>
       </p>
-      <span className={`can ${can ? '' : 'can--empty'}`} aria-label={`Water for ${can} beds`}>
+      <span className={`can ${can ? '' : 'can--empty'}`} aria-label={`Water for ${can} patches`}>
         <Ring part={canHolds ? can / canHolds : 0}>
           <Picture id="can" />
         </Ring>

@@ -129,11 +129,17 @@ export class BuildMenu {
     return MENU_ORDER.some((id) => !this.quick.includes(id) && this.builder.offers(id));
   }
 
-  /** How many of a piece the player can pay for. */
+  /** How many of a piece the player can pay for. Fields are free, so there it is how many are left. */
   enoughFor(id: PieceId): number {
     const { stock } = this.home.player;
     const cost = entries(this.home.saleOf(id).cost);
-    const most = pieceInfo(id).kind === 'seed' ? stock.seeds : Infinity;
+    const { fields } = this.home;
+    const most =
+      pieceInfo(id).kind === 'seed'
+        ? stock.seeds
+        : id === 'field'
+          ? Math.max(0, fields.mostBeds - fields.beds.length)
+          : Infinity;
     return Math.min(most, ...cost.map(([good, n]) => Math.floor(stock.count(good) / n)));
   }
 

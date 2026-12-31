@@ -129,7 +129,7 @@ function InHand() {
         <p className="in-hand__name">
           <b>{name}</b>
           {!moving && <Price id={id} />}
-          {enough > 0 && <small>Enough for {enough}</small>}
+          {enough > 0 && <small>{id === 'field' ? `${enough} more` : `Enough for ${enough}`}</small>}
           {moving && Object.keys(cost).length > 0 && <Cost goods={cost} later />}
         </p>
         {styles.length ? <Styles ids={styles} chosen={id} /> : <p className="in-hand__note">{note}</p>}

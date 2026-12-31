@@ -201,7 +201,9 @@ export class PiecesView implements View {
     const y = (onFloor ? FLOOR_THICKNESS : 0) + copy.drop;
     const turn = (piece.turn * Math.PI) / 2;
     const height = size * copy.height * copy.squash;
-    this.flock(copy.look).set(copy.slot, piece.x, y, piece.z, turn, size, height);
+    // Fields are drawn as a whole, see `FieldsView`.
+    if (piece.id === 'field') this.flock(copy.look).hide(copy.slot);
+    else this.flock(copy.look).set(copy.slot, piece.x, y, piece.z, turn, size, height);
     if (copy.key === piece.key) return;
     copy.key = piece.key;
     const light = LIGHTS[piece.id];
@@ -215,6 +217,7 @@ export class PiecesView implements View {
   /** Falls into place and bounces a little. */
   private drop(piece: Piece): void {
     this.sync();
+    if (piece.id === 'field') return this.dig(piece);
     this.wobble(piece, 0.42, (k, copy) => {
       copy.drop = k < 0.45 ? 2.2 * (1 - (k / 0.45) ** 2) : 0;
       return k > 0.45 ? 1 - Math.sin(((k - 0.45) / 0.55) * Math.PI * 2) * (1 - k) * 0.35 : 1;
@@ -223,6 +226,11 @@ export class PiecesView implements View {
       this.stage.shake(0.07);
       this.stage.dust({ x: piece.x, y: 0.2, z: piece.z }, 10, 0.22);
     });
+  }
+  /** Earth comes up from the ground. */
+  private dig(piece: Piece): void {
+    this.wobble(piece, 0.42, (k) => 0.45 + 0.55 * k + Math.sin(k * Math.PI) * 0.4);
+    this.stage.dust({ x: piece.x, y: 0.2, z: piece.z }, 10, 0.22);
   }
   private wobble(piece: Piece, length: number, squash: (k: number, copy: Copy) => number): void {
     this.stage.tween(length, (k) => {

@@ -28,7 +28,7 @@ export function AwaySheet({ leaving, onClose }: SheetProps) {
   if (bars) lines.push(['bar', `The furnace finished ${plural(bars, 'bar', 'bars')}`]);
   if (flour) lines.push(['flour', `The mill ground ${flour} flour`]);
   if (trees) lines.push(['tree', `${plural(trees, 'tree', 'trees')} grew up`]);
-  if (crops) lines.push(['field', `${plural(crops, 'bed is', 'beds are')} ready to harvest`]);
+  if (crops) lines.push(['field', `${plural(crops, 'patch is', 'patches are')} ready to harvest`]);
   return (
     <Sheet title="Welcome back" leaving={leaving} onClose={onClose}>
       <p className="note">While you were away:</p>

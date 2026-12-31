@@ -5,7 +5,7 @@ import {
   DirectionalLight,
   Group,
   HemisphereLight,
-  type Mesh,
+  Mesh,
   type Object3D,
   PerspectiveCamera,
   Scene,
@@ -15,7 +15,8 @@ import {
 import { CROP_IDS, ROCKS, type RockKind, type StyleId, type TreeKind } from '../../src/core/data';
 import { partsOf } from '../../src/core/home/housePlan';
 import { dock } from '../../src/render/craft/dock';
-import { farmLooks, farmPiece } from '../../src/render/craft/farm';
+import { fieldShape, type Earth, type Patch } from '../../src/render/craft/field';
+import { farmLooks, SINKS } from '../../src/render/craft/farm';
 import { arch } from '../../src/render/craft/gate';
 import { rock } from '../../src/render/craft/goods';
 import { greatFire } from '../../src/render/craft/greatFire';
@@ -34,6 +35,7 @@ import { partsOf as villageParts } from '../../src/render/home/villageView';
 import { waystone } from '../../src/render/craft/waystone';
 import { build, type Part } from '../../src/render/engine/geometry';
 import { loadModels, type Models } from '../../src/render/engine/models';
+import { paint } from '../../src/render/engine/paint';
 import { looks, palette } from '../../src/render/palette';
 
 const STYLES: readonly StyleId[] = [
@@ -74,17 +76,52 @@ function house(style: StyleId): Group {
 function subjects(models: Models): Record<string, () => Object3D> {
   const of = (parts: readonly Part[]) => () => build(parts);
   const looks = new Map(farmLooks(models));
-  const inBed = (names: string[]) => () => {
-    const group = new Group().add(build(farmPiece(models, 'field')));
-    for (const name of names) group.add(build(looks.get(name as never)!));
-    return group;
-  };
+  const patch = (x: number, z: number, earth: Earth): Patch => ({ x, z, earth, rise: 1 });
+  const inBed =
+    ([earth, ...names]: [Earth, ...string[]], shape: readonly (readonly [number, number])[] = [[0, 0]]) =>
+    () => {
+      const patches = shape.map(([x, z]) => patch(x * 2, z * 2, earth));
+      const group = new Group().add(new Mesh(fieldShape(patches), paint));
+      for (const { x, z } of patches)
+        for (const name of names) {
+          const plants = build(looks.get(name as never)!);
+          plants.position.set(x, name === 'weeds' ? 0 : -SINKS, z);
+          group.add(plants);
+        }
+      return group;
+    };
   return {
     ...Object.fromEntries(palette.petals.map((_, i) => [`flower ${i + 1}`, of(flower(i))])),
     toadstool: of(toadstool(models)),
     hearth: of(hearth(models)),
     'wild crop': () => new Group().add(build(looks.get('mound')!), build(looks.get('potatoRipe')!)),
-    weeds: inBed(['weeds']),
+    weeds: inBed(['dry', 'weeds']),
+    'field of any shape': inBed(
+      ['tilled', 'carrotRipe'],
+      [
+        [0, 0],
+        [1, 0],
+        [2, 0],
+        [0, 1],
+        [0, 2],
+        [1, 2],
+        [2, 3],
+      ],
+    ),
+    'field in every state': () =>
+      new Group().add(
+        new Mesh(
+          fieldShape([
+            patch(0, 0, 'dry'),
+            patch(2, 0, 'tilled'),
+            patch(4, 0, 'wet'),
+            patch(0, 2, 'tilled'),
+            patch(2, 2, 'wet'),
+            patch(4, 2, 'dry'),
+          ]),
+          paint,
+        ),
+      ),
     seeds: inBed(['tilled', 'seeds']),
     sprouts: inBed(['wet', 'sprouts']),
     ...Object.fromEntries(

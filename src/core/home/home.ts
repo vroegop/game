@@ -1482,7 +1482,7 @@ export class HomeSim {
     if (pieceInfo(id).outdoors && this.pieces.rooms.some((room) => inRoom(room, at)))
       return 'Not under a roof';
     if (id === 'field' && !moving && this.fields.beds.length >= this.fields.mostBeds)
-      return `${this.fields.mostBeds} beds is your limit. Farming opens more`;
+      return `${this.fields.mostBeds} patches is your limit. Farming opens more`;
     if (id === 'greatchest' && !moving && this.player.stock.great) return 'You have one already';
     if (id === 'greatfurnace' && !moving && this.works.isNextSecond) return 'Place it over your old furnace';
     return (

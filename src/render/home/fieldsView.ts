@@ -1,9 +1,13 @@
+import { BufferGeometry, Mesh } from 'three';
 import type { Bed } from '../../core/home/fields';
+import type { HomeSim } from '../../core/home/home';
 import { grownPart, isRipe } from '../../core/rules/fields';
-import type { FarmLook } from '../craft/farm';
+import { SINKS, type FarmLook } from '../craft/farm';
+import { fieldShape, type Patch } from '../craft/field';
 import { now, random } from '../engine/frame';
 import type { Copies } from '../engine/flock';
 import type { Stage, View } from '../engine/stage';
+import { paint } from '../engine/paint';
 import { palette } from '../palette';
 import type { PiecesView } from './piecesView';
 
@@ -15,7 +19,7 @@ const STEPS = 60;
 const PERFECT_SIZE = 1.22;
 
 interface Copy {
-  earth: { look: FarmLook; slot: number } | null;
+  weeds: { look: FarmLook; slot: number } | null;
   plants: { look: FarmLook; slot: number } | null;
   key: string;
   step: number;
@@ -24,17 +28,22 @@ interface Copy {
   bounce: number;
 }
 
-/** Earth and crops in the field beds. The beds themselves are pieces like any other. */
+/** The fields: patches side by side are one shape of earth, and what grows stands on it. */
 export class FieldsView implements View {
   private readonly stage: Stage;
   private readonly pieces: PiecesView;
   private readonly flocks = new Map<FarmLook, Copies>();
   private readonly copies = new Map<Bed, Copy>();
   private listed = -1;
+  private readonly earth = new Mesh(new BufferGeometry(), paint);
+  /** What the shape of the earth was made for. */
+  private laid = '';
 
   constructor(stage: Stage, pieces: PiecesView) {
     this.stage = stage;
     this.pieces = pieces;
+    this.earth.receiveShadow = true;
+    stage.root.add(this.earth);
     const { soil, crops, water } = palette;
     stage.on('tilled', ({ bed }) => {
       stage.chips.burst(over(bed, 0.4), [...soil.tilled, soil.dry], 9, { speed: 2.4, up: 3 });
@@ -76,7 +85,7 @@ export class FieldsView implements View {
     for (const bed of beds) {
       let copy = this.copies.get(bed);
       if (!copy) {
-        copy = { earth: null, plants: null, key: '', step: -1, version: -1, bounce: 1 };
+        copy = { weeds: null, plants: null, key: '', step: -1, version: -1, bounce: 1 };
         this.copies.set(bed, copy);
       }
       if (builder.moving === bed || !this.pieces.heightOf(bed)) {
@@ -92,6 +101,27 @@ export class FieldsView implements View {
       }
       if (isRipe(bed.soil) && now(bed.soil.perfect ? 5 : 0.5)) this.shine(bed);
     }
+    this.lay();
+  }
+  dispose(): void {
+    this.earth.geometry.dispose();
+  }
+
+  /** Makes the earth again when it changed. The fields that stand open up to a patch in build mode. */
+  private lay(): void {
+    const { fields, builder } = this.stage.game.home;
+    const patches: Patch[] = [];
+    for (const bed of fields.beds) {
+      const rise = builder.moving === bed ? 0 : this.pieces.heightOf(bed);
+      if (rise) patches.push(patchOf(bed, rise));
+    }
+    const planned = plannedPatch(this.stage.game.home)?.patch ?? null;
+    const key = [...patches, planned].map((p) => p && `${p.x},${p.z}${p.earth}${p.rise.toFixed(2)}`).join();
+    if (key === this.laid) return;
+    this.laid = key;
+    this.earth.geometry.dispose();
+    this.earth.geometry = fieldShape(patches, { beside: planned });
+    this.earth.visible = patches.length > 0;
   }
 
   private flock(look: FarmLook): Copies {
@@ -103,18 +133,20 @@ export class FieldsView implements View {
     return flock;
   }
   private clear(copy: Copy): void {
-    for (const part of [copy.earth, copy.plants]) if (part) this.flock(part.look).remove(part.slot);
-    copy.earth = copy.plants = null;
+    for (const part of [copy.weeds, copy.plants]) if (part) this.flock(part.look).remove(part.slot);
+    copy.weeds = copy.plants = null;
     copy.key = '';
   }
   private place(bed: Bed, copy: Copy): void {
-    const { tilled, wet, perfect } = bed.soil;
-    copy.earth = this.show(bed, copy.earth, tilled ? (wet ? 'wet' : 'tilled') : 'weeds', 1, 1);
+    const { tilled, perfect } = bed.soil;
+    copy.weeds = this.show(bed, copy.weeds, tilled ? null : 'weeds', 1, 1);
+    // Weeds never stand in rows.
+    if (copy.weeds) this.flock('weeds').set(copy.weeds.slot, bed.x, 0, bed.z, bed.x * 1.7 + bed.z * 2.9);
     const [look, size] = plantsOf(bed);
     const large = perfect ? PERFECT_SIZE : 1;
     copy.plants = this.show(bed, copy.plants, look, large, size * large * copy.bounce);
   }
-  private show(bed: Bed, was: Copy['earth'], look: FarmLook | null, size: number, height: number) {
+  private show(bed: Bed, was: Copy['weeds'], look: FarmLook | null, size: number, height: number) {
     let slot = was?.slot;
     if (was && was.look !== look) {
       this.flock(was.look).remove(was.slot);
@@ -123,7 +155,7 @@ export class FieldsView implements View {
     if (!look) return null;
     const flock = this.flock(look);
     slot ??= flock.add(bed.x, 0, bed.z);
-    flock.set(slot, bed.x, 0, bed.z, 0, size, height);
+    flock.set(slot, bed.x, look === 'weeds' ? 0 : -SINKS, bed.z, 0, size, height);
     return { look, slot };
   }
   private bounce(bed: Bed): void {
@@ -145,6 +177,23 @@ export class FieldsView implements View {
 }
 
 const over = ({ x, z }: Bed, y: number) => ({ x: x + random(-0.6, 0.6), y, z: z + random(-0.6, 0.6) });
+
+const patchOf = ({ x, z, soil }: Bed, rise = 1): Patch => ({
+  x,
+  z,
+  earth: soil.tilled ? (soil.wet ? 'wet' : 'tilled') : 'dry',
+  rise,
+});
+/** The patch in build mode, when it fits where it is, and what it would lie beside. */
+export function plannedPatch({ builder, fields }: HomeSim): { patch: Patch; others: Patch[] } | null {
+  const { active, id, problem, moving, spot } = builder;
+  if (!active || id !== 'field' || problem) return null;
+  const old = moving && fields.beds.find((bed) => bed === moving);
+  return {
+    patch: old ? { ...patchOf(old), x: spot.x, z: spot.z } : { x: spot.x, z: spot.z, earth: 'dry', rise: 1 },
+    others: fields.beds.filter((bed) => bed !== moving).map((bed) => patchOf(bed)),
+  };
+}
 
 /** What stands in a bed, and how high. Everything goes on growing until it is ripe. */
 function plantsOf({ soil }: Bed): readonly [FarmLook | null, number] {
