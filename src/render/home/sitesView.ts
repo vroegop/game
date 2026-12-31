@@ -1,23 +1,51 @@
-import { Color, type MeshLambertMaterial } from 'three';
+import { Color, Matrix4, type MeshLambertMaterial, Quaternion, Vector3 } from 'three';
 import { PROP_IDS, ROCK_KINDS, type PropId, type RockKind } from '../../core/data';
-import type { Prop } from '../../core/home/layout';
+import { type Prop, regionAt } from '../../core/home/layout';
 import { hitsNeeded, type Rock } from '../../core/home/plants';
-import { LAMP, propParts, ROCK_STEPS, rockParts, stepOf, type RockStep } from '../craft/mining';
+import {
+  formation,
+  type FormationSize,
+  hollow,
+  hollowOf,
+  LOOKS_OF_LARGE,
+  type Piece,
+  rubble,
+  wholeOf,
+} from '../craft/formation';
+import { LAMP, propParts } from '../craft/mining';
 import { glowingPaint } from '../craft/village';
-import type { Assortment } from '../engine/assortment';
+import type { Assortment, FreeCopies } from '../engine/assortment';
 import type { Copies } from '../engine/flock';
-import { ease } from '../engine/frame';
 import type { Part } from '../engine/geometry';
-import type { Stage, Tween, View } from '../engine/stage';
+import { PALE } from './groundView';
+import type { Stage, View } from '../engine/stage';
 import { palette } from '../palette';
+import { formSize, scaleOf } from './hollows';
 import { SIGNS_FROM } from './overviewView';
 
-type LookId = `${RockKind} ${RockStep | PropId}`;
+/** A formation, such as `ore large 1`. */
+type FormId = `${RockKind} ${FormationSize} ${number}`;
+type LookId =
+  | `${FormId} ${number}`
+  | `${FormId} whole`
+  | `${RockKind} ${'large' | 'small'} ${'hollow' | 'dent' | 'rubble' | 'chips'}`
+  | `${RockKind} ${PropId}`;
+
+/** One piece of a formation in the world. */
+interface Chunk {
+  readonly piece: Piece;
+  readonly parts: readonly { copies: FreeCopies; slot: number }[];
+}
 interface Shown {
-  copies: Copies;
-  slot: number;
-  step: RockStep;
-  tween: Tween | null;
+  readonly form: FormId;
+  /** All of it in one shape, until the first blow. Then there are chunks instead. */
+  readonly whole: Chunk['parts'] | null;
+  /** The pieces that are there, by their number. */
+  readonly chunks: Map<number, Chunk>;
+  /** The edge of earth around it, and the stones there or what is left of it. */
+  readonly ground: { parts: Chunk['parts']; isEmpty: boolean } | null;
+  /** The piece that the hero works on. */
+  loose: number | null;
 }
 interface ShownProp {
   copies: Copies;
@@ -25,22 +53,35 @@ interface ShownProp {
   /** Takes its light away. */
   darken: (() => void) | null;
 }
-
 /** Paces beyond the picture that are ready, so nothing appears at its edge. */
 const AHEAD = 14;
 /** Cells of the coarse shapes that show from above. */
 const FAR_CELLS = 5;
+/** Seconds that a broken piece lies there, and how long it takes to go. */
+const FALL = { stays: 0.55, goes: 0.3, gravity: 17 } as const;
+
+const tint = new Color();
+const land = new Color();
+const pose = new Matrix4();
+const step = new Matrix4();
+const spin = new Quaternion();
+const spot = new Vector3();
+const UP = new Vector3(0, 1, 0);
 
 /**
- * Everything to mine, and what miners left beside it. All kinds in every state share one painted material, so they
- * are one draw call together. Only what is close to the picture is there.
+ * Everything to mine, and what miners left beside it. A formation is as many pieces as it has loads, and the piece
+ * that breaks off is one that lies on top and close to the hero. All of it shares one painted material, so it is one
+ * draw call. Only what is close to the picture is there.
  */
 export class SitesView implements View {
   private readonly stage: Stage;
   private readonly light = { value: new Color(0) };
   private readonly material: MeshLambertMaterial;
   private readonly things: Assortment<LookId>;
+  private readonly forms = new Map<FormId, readonly Piece[]>();
   private readonly rocks = new Map<Rock, Shown>();
+  /** Which pieces of a rock are gone, for as long as the game runs. A save only knows how many. */
+  private readonly gone = new Map<Rock, Set<number>>();
   private readonly props = new Map<Prop, ShownProp>();
   private version = -1;
   /** The ground that the rocks were put on. */
@@ -51,10 +92,31 @@ export class SitesView implements View {
     this.stage = stage;
     this.material = glowingPaint(this.light);
     const looks = new Map<LookId, readonly Part[]>();
-    const dress = (parts: readonly Part[]) => parts.map(([geometry]) => [geometry, this.material] as const);
+    const { material } = this;
     for (const kind of ROCK_KINDS) {
-      for (const step of ROCK_STEPS) looks.set(`${kind} ${step}`, dress(rockParts(stage.models, kind, step)));
-      for (const id of PROP_IDS) looks.set(`${kind} ${id}`, dress(propParts(stage.models, id, kind)));
+      for (const size of ['large', 'small', 'loose'] as const) {
+        // Stars are never large.
+        if (kind === 'star' && size === 'large') continue;
+        for (let look = 0; look < (size === 'large' && kind !== 'crystal' ? LOOKS_OF_LARGE : 1); look++) {
+          const form: FormId = `${kind} ${size} ${look}`;
+          const pieces = formation(kind, size, look);
+          this.forms.set(form, pieces);
+          pieces.forEach(({ shape }, i) => looks.set(`${form} ${i}`, [[shape, material]]));
+          looks.set(`${form} whole`, [[wholeOf(pieces), material]]);
+        }
+      }
+      for (const size of ['large', 'small'] as const) {
+        const open = hollowOf(kind, size);
+        looks.set(`${kind} ${size} hollow`, [[hollow(open, false), material]]);
+        looks.set(`${kind} ${size} dent`, [[hollow(open, true), material]]);
+        looks.set(`${kind} ${size} rubble`, [[rubble(kind, size, true), material]]);
+        looks.set(`${kind} ${size} chips`, [[rubble(kind, size, false), material]]);
+      }
+      for (const id of PROP_IDS)
+        looks.set(
+          `${kind} ${id}`,
+          propParts(stage.models, id, kind).map(([geometry]) => [geometry, material] as const),
+        );
     }
     this.things = stage.assortment(looks, { farCells: FAR_CELLS });
 
@@ -120,76 +182,245 @@ export class SitesView implements View {
       this.props.set(prop, { copies, slot: copies.add(x, 0, z, turn), darken });
     }
   }
+
   /** Shows a rock as it is now. */
   private show(rock: Rock): Shown {
-    const step = stepOf(rock);
     const known = this.rocks.get(rock);
-    if (known?.step === step) return known;
-    if (known) this.release(rock, known);
-    const copies = this.things.of(`${rock.kind} ${step}`);
-    const slot = copies.add(rock.x, this.footOf(rock), rock.z, rock.turn, sizeOf(rock));
-    const shown: Shown = { copies, slot, step, tween: null };
+    if (known) {
+      const left = known.whole ? this.forms.get(known.form)!.length : known.chunks.size;
+      const isRight = left === this.piecesOf(rock) && !known.ground?.isEmpty === rock.loads > 0;
+      if (isRight) return known;
+      this.release(rock, known);
+    }
+    const gone = this.goneOf(rock, this.forms.get(formOf(rock))!);
+    return this.draw(rock, gone, !gone.size);
+  }
+  /** At the first blow a formation becomes its pieces. */
+  private open(rock: Rock): Shown | null {
+    const shown = this.rocks.get(rock);
+    if (!shown?.whole) return shown ?? null;
+    this.release(rock, shown);
+    return this.draw(rock, new Set(), false);
+  }
+  private draw(rock: Rock, gone: ReadonlySet<number>, isWhole: boolean): Shown {
+    const form = formOf(rock);
+    const pieces = this.forms.get(form)!;
+    const chunks = new Map<number, Chunk>();
+    const { x, z, turn } = rock;
+    const [y, size] = [this.footOf(rock), scaleOf(rock)];
+    const add = (look: LookId) => {
+      const copies = this.things.of(look);
+      return { copies, slot: copies.add(x, y, z, turn, size) };
+    };
+    const whole = isWhole ? [add(`${form} whole`)] : null;
+    if (!whole)
+      pieces.forEach((piece, i) => {
+        if (!gone.has(i)) chunks.set(i, { piece, parts: [add(`${form} ${i}`)] });
+      });
+    const isEmpty = rock.loads <= 0;
+    const wide = formSize(rock);
+    let ground: Shown['ground'] = null;
+    if (wide !== 'loose') {
+      const edge = add(`${rock.kind} ${wide} ${isEmpty ? 'dent' : 'hollow'}`);
+      const region = regionAt(rock.x, rock.z);
+      // Earth is lighter where there is snow or sand on it.
+      tint.set(palette.bareEarth);
+      if (PALE.includes(region)) tint.lerp(land.set(palette.regions[region].grass[0]), 0.55);
+      edge.copies.tint(edge.slot, tint);
+      ground = { parts: [edge, add(`${rock.kind} ${wide} ${isEmpty ? 'rubble' : 'chips'}`)], isEmpty };
+    }
+    const shown: Shown = { form, whole, chunks, ground, loose: null };
     this.rocks.set(rock, shown);
     return shown;
   }
-  private release(rock: Rock, { copies, slot, tween }: Shown): void {
-    this.stage.stop(tween);
-    copies.remove(slot);
+  private release(rock: Rock, { whole, chunks, ground }: Shown): void {
+    if (whole) remove(whole);
+    for (const { parts } of chunks.values()) remove(parts);
+    if (ground) remove(ground.parts);
     this.rocks.delete(rock);
+  }
+  /** How many pieces of a formation are left. */
+  private piecesOf(rock: Rock): number {
+    return Math.ceil((this.forms.get(formOf(rock))!.length * rock.loads) / rock.whole);
+  }
+  /** The pieces that are gone. Those that nobody saw break went from the top down. */
+  private goneOf(rock: Rock, pieces: readonly Piece[]): ReadonlySet<number> {
+    const missing = pieces.length - this.piecesOf(rock);
+    let gone = this.gone.get(rock);
+    // After a night there is more of it again.
+    if (!gone || gone.size > missing) gone = new Set();
+    while (gone.size < missing) gone.add(nextOf(pieces, gone, ({ rank }) => rank)!);
+    if (missing) this.gone.set(rock, gone);
+    else this.gone.delete(rock);
+    return gone;
   }
 
   // ---------- Work ----------
 
+  /** The piece to break next: high up, and on the side of the hero. */
+  private pick(rock: Rock, shown: Shown): Chunk | null {
+    const pieces = this.forms.get(shown.form)!;
+    if (shown.loose === null || !shown.chunks.has(shown.loose)) {
+      const { x, z } = this.stage.game.home.hero.position;
+      const gone = new Set(pieces.keys());
+      for (const i of shown.chunks.keys()) gone.delete(i);
+      shown.loose = nextOf(pieces, gone, ({ at, rank }) => {
+        place(at, rock);
+        return rank * 0.75 - Math.hypot(x - spot.x, z - spot.z);
+      });
+    }
+    return shown.loose === null ? null : (shown.chunks.get(shown.loose) ?? null);
+  }
   private hit(rock: Rock): void {
     const { stage } = this;
-    const at = { x: rock.x, y: 1.1, z: rock.z };
-    stage.shake(0.07);
-    stage.chips.burst(at, palette.rock[rock.kind], 10, { speed: 5 });
-    if (rock.kind !== 'stone') stage.sparks.burst(at, palette.oreSpark[rock.kind], 5, { speed: 4 });
-    const shown = this.rocks.get(rock);
-    if (!shown) return;
-    // It gives way a little with every blow, and stands firm again at the next load.
-    const size = sizeOf(rock);
-    const high = size * (0.88 + (0.12 * rock.hits) / hitsNeeded(rock));
-    this.move(rock, shown, 0.2, (k) => {
-      const squash = Math.sin(k * Math.PI);
-      return [size * (1 + squash * 0.07), high * (1 - squash * 0.1)];
+    const shown = this.open(rock);
+    const chunk = shown && this.pick(rock, shown);
+    if (!chunk) return;
+    const at = place(chunk.piece.at, rock);
+    stage.shake(0.06);
+    stage.chips.burst(at, palette.rock[rock.kind], 8, { speed: 4 });
+    if (rock.kind !== 'stone') stage.sparks.burst(at, palette.oreSpark[rock.kind], 4, { speed: 4 });
+    // It comes loose a little more with every blow.
+    const done = 1 - rock.hits / hitsNeeded(rock);
+    const away = outward(chunk.piece.at).multiplyScalar(0.05 + done * 0.1);
+    const lean = 0.03 + done * 0.1;
+    stage.tween(0.18, (k) => {
+      if (!shown.chunks.has(shown.loose ?? -1) || this.rocks.get(rock) !== shown) return;
+      const jolt = Math.sin(k * Math.PI) * 0.09;
+      this.lean(rock, chunk, away.x * (1 + jolt * 6), jolt * 0.5, away.z * (1 + jolt * 6), lean + jolt);
     });
   }
+  /** Moves one piece of a formation that stands, and leans it outward. */
+  private lean(rock: Rock, chunk: Chunk, dx: number, dy: number, dz: number, angle: number) {
+    const { at } = chunk.piece;
+    const size = scaleOf(rock);
+    spin.setFromAxisAngle(spot.set(at.z, 0, -at.x).normalize(), angle);
+    pose
+      .makeRotationY(rock.turn)
+      .multiply(step.makeScale(size, size, size))
+      .multiply(step.makeTranslation(at.x + dx, at.y + dy, at.z + dz))
+      .multiply(step.makeRotationFromQuaternion(spin))
+      .multiply(step.makeTranslation(-at.x, -at.y, -at.z));
+    const y = this.footOf(rock);
+    for (const { copies, slot } of chunk.parts) copies.pose(slot, rock.x, y, rock.z, pose);
+  }
+
   private loadBreaks(rock: Rock): void {
+    const shown = this.open(rock);
+    if (!shown) return;
+    const { stage } = this;
+    while (shown.chunks.size > this.piecesOf(rock)) this.breakOff(rock, shown);
+    stage.shake(0.14);
+  }
+  private breakOff(rock: Rock, shown: Shown): void {
+    const { stage } = this;
+    const chunk = this.pick(rock, shown);
+    if (!chunk) return shown.chunks.clear();
+    const i = shown.loose!;
+    shown.chunks.delete(i);
+    shown.loose = null;
+    const gone = this.gone.get(rock) ?? new Set();
+    this.gone.set(rock, gone.add(i));
+
+    const at = place(chunk.piece.at, rock).clone();
+    at.y += this.footOf(rock);
+    stage.chips.burst(at, palette.rock[rock.kind], 14, { speed: 5, up: 4, size: 0.16, spread: 0.4 });
+    stage.sparks.burst(at, palette.oreSpark[rock.kind], 8, { speed: 4, up: 3 });
+    stage.dust(at, 6, 0.3);
+    const away = outward(chunk.piece.at).applyAxisAngle(UP, rock.turn);
+    // Towards the hero, as if the pick pulled it out.
+    const hero = stage.game.home.hero.position;
+    away
+      .multiplyScalar(0.8)
+      .add(spot.set(hero.x - at.x, 0, hero.z - at.z).normalize())
+      .normalize();
+    this.fall(chunk, rock, at, away);
+  }
+  /** A broken piece hops off, bounces once, and is gone when its goods are. */
+  private fall(chunk: Chunk, rock: Rock, at: Vector3, away: Vector3): void {
+    const middle = chunk.piece.at;
+    const size = scaleOf(rock);
+    const floor = 0.26 * size;
+    const speed = away.clone().multiplyScalar(2.1).setY(3.4);
+    const axis = new Vector3(away.z, 0, -away.x);
+    const seconds = FALL.stays + FALL.goes;
+    let [age, turned] = [0, 0];
+    this.stage.tween(seconds, (k) => {
+      const dt = k * seconds - age;
+      age += dt;
+      speed.y -= FALL.gravity * dt;
+      at.addScaledVector(speed, dt);
+      if (at.y < floor && speed.y < 0) {
+        if (speed.y < -3) this.stage.dust({ x: at.x, y: 0.1, z: at.z }, 5, 0.3);
+        at.y = floor;
+        speed.multiplyScalar(0.45);
+        speed.y *= speed.y < -1 ? -0.8 : 0;
+      }
+      turned += dt * Math.hypot(speed.x, speed.z) * 2.4;
+      if (k >= 1) return remove(chunk.parts);
+      const wide = size * Math.min(1, (seconds - age) / FALL.goes);
+      pose
+        .makeRotationAxis(axis, turned)
+        .multiply(step.makeRotationY(rock.turn))
+        .multiply(step.makeScale(wide, wide, wide))
+        .multiply(step.makeTranslation(-middle.x, -middle.y, -middle.z));
+      for (const { copies, slot } of chunk.parts) copies.pose(slot, at.x, at.y, at.z, pose);
+    });
+  }
+  private breaks(rock: Rock): void {
     const { stage } = this;
     const { x, z, kind } = rock;
-    stage.shake(0.16);
-    stage.chips.burst({ x, y: 1.2, z }, palette.rock[kind], 18, { speed: 6, up: 5, size: 0.18, spread: 0.6 });
-    stage.sparks.burst({ x, y: 1.2, z }, palette.oreSpark[kind], 8, { speed: 4, up: 3 });
-    const before = this.rocks.get(rock)?.step;
-    const shown = this.show(rock);
-    if (before !== shown.step) stage.dust({ x, y: 0.4, z }, 12, 0.35);
-    const size = sizeOf(rock);
-    this.move(rock, shown, 0.35, (k) => {
-      const back = ease.back(k);
-      return [size * (1.12 - 0.12 * back), size * (0.8 + 0.2 * back)];
-    });
-  }
-  private breaks({ x, z, kind }: Rock): void {
-    const { stage } = this;
-    stage.shake(0.25);
-    stage.chips.burst({ x, y: 1.1, z }, palette.rock[kind], 26, { speed: 7, up: 6, size: 0.2, spread: 0.7 });
+    const shown = this.open(rock);
+    if (shown) while (shown.chunks.size) this.breakOff(rock, shown);
+    this.gone.delete(rock);
+    stage.shake(0.22);
+    stage.chips.burst({ x, y: 0.7, z }, palette.rock[kind], 22, { speed: 6, up: 5, size: 0.2, spread: 0.7 });
     stage.dust({ x, y: 0.3, z }, 14);
   }
-  /** On a slope it stands a little deeper, so that no side of it hangs in the air. */
+  /** On a slope a stone stands a little deeper, so that no side of it hangs in the air. Deposits lie level. */
   private footOf(rock: Rock): number {
-    return this.stage.footing(rock, sizeOf(rock) * 0.8);
-  }
-  /** Changes how wide and how high a rock is for a moment. */
-  private move(rock: Rock, shown: Shown, seconds: number, at: (k: number) => [number, number]): void {
-    const { stage } = this;
-    stage.stop(shown.tween);
-    shown.tween = stage.tween(seconds, (k) =>
-      shown.copies.set(shown.slot, rock.x, this.footOf(rock), rock.z, rock.turn, ...at(k)),
-    );
+    if (rock.whole > 1) return 0;
+    return this.stage.footing(rock, scaleOf(rock) * REACH_OF_FOOT);
   }
 }
 
-/** A vein gets a little smaller with every load. */
-const sizeOf = ({ size, loads, whole }: Rock) => (loads ? size * (0.88 + (0.12 * loads) / whole) : size);
+/** Most of a formation is within so many paces of its middle, before it gets its size. */
+const REACH_OF_FOOT = 1.6;
+
+const formOf = (rock: Rock): FormId => {
+  const size = formSize(rock);
+  const looks = size === 'large' && rock.kind !== 'crystal' ? LOOKS_OF_LARGE : 1;
+  return `${rock.kind} ${size} ${(rock.index ?? 0) % looks}`;
+};
+
+/** Where a place in a formation is in the world, without the height of the ground. */
+function place(at: Vector3, rock: Rock): Vector3 {
+  spot.copy(at).multiplyScalar(scaleOf(rock)).applyAxisAngle(UP, rock.turn);
+  spot.x += rock.x;
+  spot.z += rock.z;
+  return spot;
+}
+const outward = ({ x, z }: Vector3) => new Vector3(x, 0, z).normalize();
+function remove(parts: Chunk['parts']): void {
+  for (const { copies, slot } of parts) copies.remove(slot);
+}
+/** The best piece that nothing lies on. */
+function nextOf(
+  pieces: readonly Piece[],
+  gone: ReadonlySet<number>,
+  worth: (piece: Piece) => number,
+): number | null {
+  let best: number | null = null;
+  let most = -Infinity;
+  for (const isFree of [true, false]) {
+    pieces.forEach((piece, i) => {
+      if (gone.has(i) || (isFree && piece.under.some((j) => !gone.has(j)))) return;
+      const value = worth(piece);
+      if (value <= most) return;
+      most = value;
+      best = i;
+    });
+    if (best !== null) return best;
+  }
+  return best;
+}

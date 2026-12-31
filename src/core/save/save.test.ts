@@ -407,6 +407,22 @@ describe('game save', () => {
     });
     expect(items).toEqual(wearing({ axe: TIER.steel }));
   });
+  it('lays out the mining sites of version 44 again, and keeps stars and islets', () => {
+    const { player, home, settings } = defaultSave();
+    const land = () => ({ round: 0, felled: [5], mined: [30], veins: { 7: 2 }, known: true });
+    const old = {
+      ...home,
+      felled: [2],
+      mined: [3, 200],
+      veins: { 5: 4, 90: 1 },
+      outer: { frost: land(), copper: { ...land(), round: 2 } },
+    };
+    const now = fromVersion(44, { player, settings, home: old });
+    expect(now.home).toMatchObject({ felled: [2], mined: [3], veins: { 5: 4 } });
+    expect(now.home.outer.frost).toEqual({ ...land(), mined: [], veins: {} });
+    expect(now.home.outer.copper).toEqual({ ...land(), round: 2 });
+  });
+
   it('leaves the choice of quests to whoever had it in version 40, and halves what the hearth still takes', () => {
     const load = (done: string[]) => {
       const old = structuredClone(defaultSave());

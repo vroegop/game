@@ -11,10 +11,10 @@ export interface RockSpot extends Vec2 {
   /** How many times it gives something before it is empty. */
   loads: number;
 }
-/** A place to mine: veins of one kind close together, at the foot of a hill or in a patch of bare earth. */
+/** A place to mine: one large vein at the foot of a hill or in a patch of bare earth. Its middle is there. */
 export interface Site extends Vec2 {
   kind: RockKind;
-  /** From the middle to the furthest vein. */
+  /** How far everything that belongs to it reaches. */
   r: number;
   /** Bare earth, as circles that run into each other. */
   earth: readonly Round[];
@@ -44,7 +44,7 @@ interface Ground {
 }
 
 const TURN = Math.PI * 2;
-/** The camera looks from the south-east, so veins on that side of a hill are in view. */
+/** The camera looks from the south-east, so what is on that side of a hill is in view. */
 const FRONT = Math.PI / 4;
 
 /** Lays out mining sites: first against the hills that are there, then in the open land between them. */
@@ -113,30 +113,11 @@ export class Surveyor {
       this.raised.pop();
       return false;
     }
-    const { rng } = this.ground;
-    const spots = [{ ...at, size: this.size(1) }];
-    const around = rng.int(...SITE.around);
-    // An opening to walk in, on the side of the camera.
-    const from = FRONT + 0.75 + rng.range(-0.25, 0.25);
-    for (let i = 0; i < around; i++) {
-      const angle = from + (i / Math.max(1, around - 1)) * (TURN - 1.5);
-      const d = rng.range(...SITE.apart);
-      spots.push({ x: at.x + Math.cos(angle) * d, z: at.z + Math.sin(angle) * d, size: this.size() });
-    }
-    return this.found(kind, at, spots);
+    return this.found(kind, at, this.size());
   }
-  /** A site with every vein placed by hand. */
-  byHand(kind: RockKind, spots: readonly (readonly [x: number, z: number])[]): void {
-    const middle = {
-      x: spots.reduce((sum, [x]) => sum + x, 0) / spots.length,
-      z: spots.reduce((sum, [, z]) => sum + z, 0) / spots.length,
-    };
-    this.found(
-      kind,
-      middle,
-      spots.map(([x, z]) => ({ x, z, size: this.size() })),
-      0,
-    );
+  /** A site at a place that was chosen by hand. */
+  byHand(kind: RockKind, [x, z]: readonly [x: number, z: number]): void {
+    this.found(kind, { x, z }, this.size(), null, false);
   }
   /** A stone that breaks at once. */
   loose(kind: RockKind, x: number, z: number, size: number): void {
@@ -146,27 +127,18 @@ export class Surveyor {
 
   private atHill(kind: RockKind, hill: Hill): boolean {
     const { rng } = this.ground;
-    const wanted = rng.int(...SITE.atHill);
     const adit = kind !== 'stone' && rng.chance(SITE.adits) ? this.wayIn(hill) : null;
     // Nothing may stand in front of it.
     const way = adit && { ...ahead(adit, 1.5), r: 1.3 };
-    const spots: (Vec2 & { size: number })[] = [];
+    const size = this.size();
     // From the front of the hill to both sides.
     const start = FRONT + rng.range(-0.4, 0.4);
-    for (let i = 0; i < 24 && spots.length < wanted; i++) {
-      const off = Math.ceil(i / 2) * 0.16 * (i % 2 ? 1 : -1);
-      const size = this.size();
-      const at = footOf(hill, start + off, size);
+    for (let i = 0; i < 24; i++) {
+      const at = footOf(hill, start + Math.ceil(i / 2) * 0.16 * (i % 2 ? 1 : -1), size);
       if (way && distance(way, at) < way.r + size) continue;
-      if (!this.fits(at, size) || spots.some((s) => distance(s, at) < SITE.gap * (s.size + size))) continue;
-      spots.push({ ...at, size });
+      if (this.found(kind, at, size, adit)) return true;
     }
-    if (!spots.length) return false;
-    const middle = {
-      x: spots.reduce((sum, { x }) => sum + x, 0) / spots.length,
-      z: spots.reduce((sum, { z }) => sum + z, 0) / spots.length,
-    };
-    return this.found(kind, middle, spots, SITE.least, adit);
+    return false;
   }
   /** The side of a hill that the camera sees best, with free ground before it. */
   private wayIn({ faces }: Hill): Face | null {
@@ -178,22 +150,27 @@ export class Surveyor {
   private found(
     kind: RockKind,
     { x, z }: Vec2,
-    spots: readonly (Vec2 & { size: number })[],
-    least: number = SITE.least,
+    size: number,
     adit: Face | null = null,
+    isChecked = true,
   ): boolean {
     const { rng, regionAt } = this.ground;
-    const veins = least ? spots.filter((at) => this.fits(at, at.size)) : spots;
-    if (veins.length < least) return false;
-    const r = Math.max(...veins.map((vein) => Math.hypot(vein.x - x, vein.z - z) + vein.size));
-    for (const { size, ...at } of veins) {
-      this.rocks.push({ ...at, kind, size, turn: rng.next() * TURN, loads: VEIN.loads });
-      this.taken.add({ ...at, r: size });
+    if (isChecked && !this.fits({ x, z }, size)) return false;
+    const foot = size * 1.05;
+    const r = foot + SITE.strewn[1];
+    this.rocks.push({ x, z, kind, size, turn: rng.next() * TURN, loads: VEIN.large.loads });
+    this.taken.add({ x, z, r: size });
+    const earth: Round[] = [{ x, z, r: foot + 0.7 }];
+    // Most of it was dug on the side where one can stand.
+    for (const side of [-0.9, 0.1, 1]) {
+      const angle = FRONT + side + rng.range(-0.2, 0.2);
+      const d = foot * rng.range(0.5, 0.8);
+      earth.push({
+        x: x + Math.cos(angle) * d,
+        z: z + Math.sin(angle) * d,
+        r: foot * rng.range(0.65, 0.95) + 0.5,
+      });
     }
-    const earth = [
-      { x, z, r: r * 0.75 },
-      ...veins.map((vein) => ({ x: vein.x, z: vein.z, r: vein.size + rng.range(0.9, 1.6) })),
-    ];
     const props: Prop[] = [];
     if (adit) {
       const way = ahead(adit, 1.5);
@@ -207,25 +184,25 @@ export class Surveyor {
     // Small ones that broke off, along the edge.
     for (let tries = 0, left = rng.int(...SITE.loose); tries < 20 && left; tries++) {
       const angle = rng.next() * TURN;
-      const d = r + rng.range(0, 1.2);
+      const d = foot + rng.range(...SITE.strewn);
       const at = { x: x + Math.cos(angle) * d, z: z + Math.sin(angle) * d };
-      if (!this.fits(at, 1)) continue;
-      this.loose(kind, at.x, at.z, rng.range(...SITE.small));
+      const small = rng.range(...SITE.small);
+      if (!this.fits(at, small)) continue;
+      this.loose(kind, at.x, at.z, small);
       left -= 1;
     }
-    for (const { x, z } of veins) props.push({ x, z, id: 'gravel', kind, turn: rng.next() * TURN, r: 0 });
     const left = rng.shuffle<PropId>(['barrow', 'keg', 'heap']).slice(0, rng.int(...SITE.props));
     for (const id of ['lamp', ...left] as const) {
-      const size = SITE.propSize[id];
-      // On the side that no vein hides, as close to the middle as there is room.
+      const room = SITE.propSize[id];
+      // On the side that the vein does not hide, as close to it as there is room.
       for (let tries = 0; tries < 24; tries++) {
         const angle = FRONT + rng.range(0.8, 2.2) * (rng.chance(0.5) ? 1 : -1);
-        const d = r * (0.85 + tries * 0.02);
+        const d = foot + room + 0.35 + tries * 0.06;
         const at = { x: x + Math.cos(angle) * d, z: z + Math.sin(angle) * d };
-        if (!this.fits(at, size + 0.45)) continue;
+        if (!this.fits(at, room + 0.3)) continue;
         const turn = id === 'lamp' ? FRONT + rng.range(-0.6, 0.6) : rng.next() * TURN;
-        props.push({ ...at, id, kind, turn, r: size });
-        this.taken.add({ ...at, r: size + 0.45 });
+        props.push({ ...at, id, kind, turn, r: room });
+        this.taken.add({ ...at, r: room + 0.45 });
         break;
       }
     }
@@ -241,9 +218,8 @@ export class Surveyor {
       !this.taken.around({ x, z }, size * SITE.gap).length
     );
   }
-  /** The first vein of a dig is the largest. */
-  private size(k = this.ground.rng.next() * 0.7): number {
-    return VEIN.size[0] + (VEIN.size[1] - VEIN.size[0]) * k;
+  private size(): number {
+    return this.ground.rng.range(...VEIN.large.size);
   }
 
   /** The plan of a place, when no other site is too close. */
@@ -277,7 +253,7 @@ const ahead = ({ x, z, turn }: Face, d: number): Vec2 => ({
 function footOf({ x, z, foot }: Hill, angle: number, size: number): Vec2 {
   const [dx, dz] = [Math.cos(angle), Math.sin(angle)];
   let d = 0;
-  const isInside = () => foot.some((c) => Math.hypot(x + dx * d - c.x, z + dz * d - c.z) < c.r + size * 0.8);
+  const isInside = () => foot.some((c) => Math.hypot(x + dx * d - c.x, z + dz * d - c.z) < c.r + size * 0.75);
   while (isInside()) d += 0.2;
   return { x: x + dx * d, z: z + dz * d };
 }

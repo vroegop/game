@@ -127,7 +127,7 @@ const mining = (level: number, unless: 'tin' | 'iron' | 'gold' | 'crystal' | 'st
 });
 /**
  * `tier` is the pickaxe that is needed at least, and every next kind takes one blow more with that one.
- * All of it counts for one load, of which a small rock has one and a vein `VEIN.loads`.
+ * All of it counts for one load, of which a small rock has one and a vein as many as `VEIN` says.
  * `yields` is an average, before `TOOL_YIELD`. The part behind the point is a chance of one more.
  */
 export const ROCKS: Record<'stone' | 'ore' | 'tin' | 'iron' | 'gold' | 'crystal' | 'star', RockInfo> = {
@@ -148,33 +148,33 @@ export const ROCK_KINDS = Object.keys(ROCKS) as RockKind[];
  */
 export const CRATERS = { count: 6, stars: 3, trees: 6, room: 5.5 };
 /**
- * A vein is a large rock that can be mined many times. Every load takes the work and gives the goods of one small
- * rock. It gets smaller with each, and what is left of an empty one gets a load back in every night.
+ * A vein is a large formation of rock. Every load takes the work and gives the goods of one small rock, and breaks one
+ * piece off. In every night a tenth of it comes back.
  */
-export const VEIN = { loads: 10, size: [1.2, 1.65], restores: 1 } as const;
-/** Where veins stand together. All distances are in paces. */
+export const VEIN = {
+  /** The one at a mining site. */
+  large: { loads: 30, size: [2.35, 2.55] },
+  /** On an islet, and a star. */
+  small: { loads: 10, size: 1.45 },
+  restores: 0.1,
+} as const;
+/** The place around a vein. All distances are in paces. */
 export const SITE = {
-  /** Veins around the one in the middle of a dig, and how far from it. */
-  around: [3, 4],
-  apart: [3.6, 4.4],
-  /** Veins at the foot of a hill. */
-  atHill: [3, 5],
-  /** With fewer it is no site. */
-  least: 3,
-  /** Small rocks along the edge, and their size. */
+  /** Small rocks that broke off, how far from the foot of the vein, and their size. */
   loose: [2, 3],
-  small: [0.6, 0.8],
+  strewn: [0.7, 1.7],
+  small: [0.55, 0.8],
   /** Part of the hills with ore that miners dug into. */
   adits: 0.6,
   /** What they left beside a lamp, and how much room it takes. */
   props: [1, 2],
-  propSize: { adit: 0, gravel: 0, lamp: 0.3, barrow: 0.85, keg: 0.5, heap: 0.75 },
+  propSize: { adit: 0, lamp: 0.3, barrow: 0.85, keg: 0.5, heap: 0.75 },
   /** Small stones at the foot of a hill without a site. */
   atBareHill: [1, 3],
-  /** Between two veins, in sizes of them. */
+  /** Between two things to mine, in sizes of them. */
   gap: 1.15,
   /** Open ground that a dig needs, and how many trees may go for it. */
-  room: 6,
+  room: 5.5,
   fells: 12,
   /** One look for open ground in every square of this many paces. */
   look: 7,
@@ -182,7 +182,7 @@ export const SITE = {
   spread: 160,
 } as const;
 /** What miners left at a site. An `adit` is a way into a hill. */
-export const PROP_IDS = ['adit', 'barrow', 'keg', 'heap', 'lamp', 'gravel'] as const;
+export const PROP_IDS = ['adit', 'barrow', 'keg', 'heap', 'lamp'] as const;
 export type PropId = (typeof PROP_IDS)[number];
 /** What a region holds: paces between two sites, and shares of each kind. */
 export interface SitePlan {
@@ -191,18 +191,8 @@ export interface SitePlan {
 }
 /** The first things to mine, close to the camp. */
 export const FIRST_SITES = {
-  ore: [
-    [-11.8, -5.4],
-    [-9.2, -9],
-    [-15, -2.4],
-    [-13.6, -9.6],
-  ],
-  tin: [
-    [-3.4, -19.4],
-    [0.4, -21.8],
-    [-7.2, -21.2],
-    [3.8, -18.4],
-  ],
+  ore: [-12, -6.6],
+  tin: [-1.8, -20.2],
   /** Small stones that break at once. */
   loose: [
     [-7.4, -4.6],

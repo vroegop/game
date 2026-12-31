@@ -411,7 +411,7 @@ function withSites(
   const kept = new Near<Round>(KEPT_OPEN);
   const stars: RockSpot[] = rocks
     .filter(({ kind }) => kind === 'star')
-    .map((s) => ({ ...s, loads: VEIN.loads }));
+    .map((s) => ({ ...s, loads: VEIN.small.loads }));
   for (const star of stars) kept.add({ ...star, r: CRATERS.room });
   const hills = new Near<Round>(scenery.flatMap(footprint));
   const asHill = (thing: Scenery) => ({

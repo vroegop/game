@@ -51,7 +51,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 44;
+export const SAVE_VERSION = 45;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -491,8 +491,30 @@ export const migrations: Migrations = {
     toolsToItems(save as unknown as SaveV43);
     return save;
   }),
+  // Until version 45 a mining site had a few veins of ten loads. Now it has one large one of thirty.
+  44: forGames((save) => {
+    largeVeins(save as unknown as SaveV44);
+    return save;
+  }),
 };
 
+interface SaveV44 {
+  home: Mined & { outer: Record<string, Mined> };
+}
+interface Mined {
+  mined: number[];
+  veins: Record<string, number>;
+}
+/** Rocks have other numbers now, so what was mined means nothing. Only the stars and the islets are as they were. */
+function largeVeins({ home }: SaveV44): void {
+  const stars = 18;
+  home.mined = home.mined.filter((i) => i < stars);
+  home.veins = Object.fromEntries(Object.entries(home.veins).filter(([i]) => Number(i) < stars));
+  for (const id of ['golden', 'frost', 'blossom']) {
+    const land = home.outer[id];
+    if (land) Object.assign(land, { mined: [], veins: {} });
+  }
+}
 interface SaveV42 {
   home: { works: { levels: Record<string, number> } };
 }

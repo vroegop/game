@@ -7,6 +7,7 @@ import { Rng } from '../../core/rng';
 import { inRoom, snap } from '../../core/rules/grid';
 import { Near, type Round } from '../../core/rules/near';
 import { flower, toadstool } from '../craft/nature';
+import { pebbles } from '../craft/pebbles';
 import type { Flock } from '../engine/flock';
 import { frame, now, random, shaderStorm } from '../engine/frame';
 import type { Part } from '../engine/geometry';
@@ -65,7 +66,7 @@ export function decor(stage: Stage): View {
   };
   const sorts: Sort[] = [];
   const scatter = (parts: readonly Part[], sort: Omit<Sort, 'flock'>, always: Spot[] = [], cast = false) => {
-    const flock = stage.flock(parts, { room: 256, cast, small: true });
+    const flock = stage.flock(parts, { room: 256, cast, small: true, many: cast });
     sorts.push({ flock, ...sort });
     for (const spot of always) grow(flock, spot);
   };
@@ -88,11 +89,23 @@ export function decor(stage: Stage): View {
     cut = covered;
   };
   /** Along the water, where more grows. */
-  const banks = (count: number, off: number, smallest: number, largest: number): Spot[] =>
+  const banks = (
+    count: number,
+    [near, far]: readonly [number, number],
+    smallest: number,
+    largest: number,
+  ): Spot[] =>
     Array.from({ length: count }, () => {
       const point = rng.pick(HOME_RIVER.points);
-      const { x, z } = HOME_RIVER.bank(point, rng.chance(0.5) ? 1 : -1, rng.range(0.08, off));
-      return [x, 0, z, rng.range(0, Math.PI * 2), rng.range(smallest, largest)] satisfies Spot;
+      const { x, z } = HOME_RIVER.bank(point, rng.chance(0.5) ? 1 : -1, rng.range(near, far));
+      // Some lie in the water, a little deeper.
+      return [
+        x,
+        Math.min(0, HOME_RIVER.edge(x, z) - 0.05),
+        z,
+        rng.range(0, Math.PI * 2),
+        rng.range(smallest, largest),
+      ] satisfies Spot;
     }).filter(
       ([x, , z]) =>
         HOME_ISLAND.inland(x, z) > HOME_ISLAND.beach &&
@@ -166,7 +179,7 @@ export function decor(stage: Stage): View {
         dunes: 0.16,
       },
     },
-    banks(230, 0.5, 0.5, 0.95),
+    banks(230, [0.08, 0.5], 0.5, 0.95),
   );
   scatter(
     models.parts('bush'),
@@ -194,10 +207,10 @@ export function decor(stage: Stage): View {
     true,
   );
   scatter(
-    models.parts('pebble'),
+    pebbles(0),
     {
-      perPatch: 170,
-      sizes: [0.4, 0.9],
+      perPatch: 90,
+      sizes: [0.6, 1.1],
       share: {
         highlands: 1,
         pines: 0.3,
@@ -217,9 +230,10 @@ export function decor(stage: Stage): View {
         petals: 0.2,
       },
     },
-    banks(190, 0.35, 0.3, 0.75),
+    banks(110, [-0.22, 0.55], 0.6, 1.5),
     true,
   );
+  scatter(pebbles(1), { perPatch: 0, sizes: [1, 1], share: {} }, banks(110, [-0.22, 0.45], 0.6, 1.4), true);
   scatter(toadstool(stage.models), {
     perPatch: 120,
     sizes: [0.7, 1.3],

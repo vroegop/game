@@ -16,10 +16,11 @@ import type { Vec2 } from '../../core/math';
 import type { Placed } from '../../core/rules/grid';
 import { bake, build, type Part } from '../engine/geometry';
 import type { ModelId, Models } from '../engine/models';
+import { paint } from '../engine/paint';
 import { farmPiece } from './farm';
 import { fishPot, wallCatch } from './food';
+import { formation } from './formation';
 import { armourStand, gearChest } from './gear';
-import { rockParts } from './mining';
 import { hearth } from './nature';
 import { betterAnvil, clockworkChest, spiritLantern, twinFurnace, wallTrophy, largerFurnace } from './rare';
 import { styled, type MadeStyle } from './styles';
@@ -167,7 +168,8 @@ function simpleLook(
     return { parts: wholePlan, size: 1 };
   }
   if (look === 'made') throw new Error(`${id} is not made`);
-  if (look === 'crystals') return { parts: rockParts(models, 'crystal', 0), size: 0.55 };
+  if (look === 'crystals')
+    return { parts: formation('crystal', 'loose').map(({ shape }) => [shape, paint] as const), size: 1.15 };
   if ('timber' in look) return { parts: timber(look.timber), size: 1 };
   const { model, size, back } = look;
   return { parts: back ? pushedBack(models.parts(model), back / size) : models.parts(model), size };

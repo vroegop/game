@@ -7,17 +7,17 @@ import {
   Mesh,
   MeshLambertMaterial,
   ShaderMaterial,
-  LatheGeometry,
-  Vector2,
 } from 'three';
 import type { Coast } from '../../core/home/coast';
 import { FORD_LENGTH, type River, type RiverPoint } from '../../core/home/river';
 import { Rng } from '../../core/rng';
-import { block, faceted, shapes } from '../craft/block';
+import { block, shapes } from '../craft/block';
 import { lilyPad, rosette } from '../craft/leaves';
+import { steppingStone } from '../craft/pebbles';
 import { shaderTime } from '../engine/frame';
 import { bake, build, type Part } from '../engine/geometry';
 import { landHeight, NOISE } from '../engine/land';
+import { paint } from '../engine/paint';
 import type { Stage, View } from '../engine/stage';
 import { palette } from '../palette';
 
@@ -190,43 +190,33 @@ function stream(stage: Stage): ShaderMaterial {
   });
 }
 
-/** Flat stones, close enough together to walk over. */
+/** Flat stones, close enough together to walk over. No two have the same shape. */
 function stones(river: River, ford: RiverPoint, rng: Rng): Part[] {
   const group = new Group();
-  const rows = Math.round(FORD_LENGTH / 0.72);
-  const lanes = Math.ceil((ford.half * 2 + 0.5) / 0.74);
+  const [apart, wide] = [0.86, 0.9];
+  const rows = Math.round(FORD_LENGTH / apart);
+  const lanes = Math.ceil((ford.half * 2 + 0.6) / wide);
   for (let i = 0; i < rows; i++)
     for (let j = 0; j < lanes; j++) {
-      const along = ford.along + (i - (rows - 1) / 2) * 0.72 + rng.range(-0.1, 0.1) + (j % 2 ? 0.3 : 0);
+      const along = ford.along + (i - (rows - 1) / 2) * apart + rng.range(-0.1, 0.1) + (j % 2 ? 0.38 : 0);
       const p = river.points.reduce((a, b) =>
         Math.abs(b.along - along) < Math.abs(a.along - along) ? b : a,
       );
-      const across = (j - (lanes - 1) / 2) * 0.74 + rng.range(-0.08, 0.08);
+      const across = (j - (lanes - 1) / 2) * wide + rng.range(-0.1, 0.1);
       const { x, z } = river.bank(p, 1, across - p.half);
-      const size = rng.range(0.3, 0.4);
       const d = along - p.along;
-      block(group, steppingStone, {
-        color: rng.pick(palette.stone),
-        at: [x + Math.sin(p.heading) * d, -0.24 + rng.range(-0.03, 0.02), z + Math.cos(p.heading) * d],
-        size: [size, 0.5, size * rng.range(0.8, 1)],
-        turn: [rng.range(-0.05, 0.05), rng.range(0, 3), rng.range(-0.05, 0.05)],
-      });
+      const stone = new Mesh(
+        steppingStone(rng.range(0.4, 0.53), rng.pick(palette.pebbles), rng.next() < 0.22, rng),
+        paint,
+      );
+      stone.position.set(x + Math.sin(p.heading) * d, rng.range(-0.04, 0.03), z + Math.cos(p.heading) * d);
+      stone.rotation.set(rng.range(-0.04, 0.04), 0, rng.range(-0.04, 0.04));
+      stone.castShadow = stone.receiveShadow = true;
+      group.add(stone);
     }
   return bake(group);
 }
 
-/** Worn at the top, and cut off below, where nobody sees it. */
-const steppingStone = faceted(
-  new LatheGeometry(
-    [
-      [1, -0.5],
-      [0.96, 0.36],
-      [0.8, 0.5],
-      [0, 0.52],
-    ].map(([x, y]) => new Vector2(x, y)),
-    8,
-  ),
-);
 function lilies(river: River, rng: Rng): Part[] {
   const group = new Group();
   const [dark, light] = palette.river.lily;

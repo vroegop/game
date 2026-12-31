@@ -25,6 +25,7 @@ import {
   type PieceId,
   type Tier,
 } from '../../src/core/data';
+import { seaStone } from '../../src/render/craft/pebbles';
 import { block, shapes } from '../../src/render/craft/block';
 import { arch, portal } from '../../src/render/craft/gate';
 import { chart } from '../../src/render/craft/chart';
@@ -103,7 +104,8 @@ function breakwater(models: Models): Group {
     [1.8, 0.8, 1.1],
     [0, 1, 0.9],
   ] as const) {
-    const stone = models.make('rockRound', size);
+    const stone = build(seaStone());
+    stone.scale.setScalar(size * 0.75);
     stone.position.set(x, 0, z);
     stone.rotation.y = x * 2;
     group.add(stone);

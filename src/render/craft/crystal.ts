@@ -61,24 +61,3 @@ export const star = (): Group =>
       ),
     ),
   );
-/** A star that hit the ground, with rays to all sides. The first ones break last. */
-export function starRays(n: number): Group {
-  const rays: Shard[] = [[0, 0, 0.12, 0, 1.75, 0.4]];
-  for (let i = 0; i < 6; i++) {
-    const [long, short] = [i * 1.05, i % 2];
-    rays.push([0, 0, 0.75 + short * 0.45, long, 1.5 - short * 0.2, 0.26]);
-  }
-  return shards(rays.slice(0, n), palette.star, palette.starTip);
-}
-/** Crystals that broke through a rock, the tallest in the middle. */
-export function crystalShards(n: number): Group {
-  const grown: Shard[] = [
-    [0, 0, 0.06, 0, 2.15, 0.35],
-    [0.3, 0.16, 0.5, -0.5, 1.7, 0.27],
-    [-0.3, 0.2, 0.55, 3.6, 1.6, 0.26],
-    [0.04, -0.3, 0.6, 1.5, 1.5, 0.25],
-    [0.08, 0.4, 0.85, -1.4, 1.3, 0.22],
-    [-0.38, -0.16, 0.95, 2.5, 1.2, 0.2],
-  ];
-  return shards(grown.slice(0, n));
-}

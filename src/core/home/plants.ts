@@ -77,6 +77,8 @@ export const yieldOf = (t: Target, tool: Tier) =>
 /** Veins on land to live on get their loads back. Islets are renewed as a whole, and stars have to fall. */
 export const isRestored = ({ whole, kind, outer }: Rock) =>
   whole > 1 && kind !== 'star' && !(outer && isIslet(outer));
+/** Loads that come back in a night. */
+const restored = ({ whole }: Rock) => Math.ceil(whole * VEIN.restores);
 /** Saplings grow in small steps, so the player sees that something happened. */
 export const saplingSize = (s: Sapling) =>
   s.size * (0.16 + 0.6 * (Math.floor((1 - Math.max(0, s.left) / TREE.growSeconds) * 6) / 6));
@@ -170,6 +172,8 @@ export class Plants {
       .filter((prop) => !isTaken(prop, prop.r + 0.5) && (prop.id !== 'adit' || this.hasHill(prop)));
     for (const plant of [...this.list, ...this.rubble])
       if (plant.type === 'rock' && plant.index !== null && isTaken(plant, plant.r)) this.forget(plant);
+    // Trees come back where a site made room before, but not through a house.
+    for (const tree of this.trees) if (tree.index !== null && isBuiltOn(tree, 0)) this.remove(tree);
   }
 
   private hasHill(at: Vec2): boolean {
@@ -200,6 +204,10 @@ export class Plants {
     return veins;
   }
 
+  /** Everything with more than one load, also when it is empty. */
+  get deposits(): Rock[] {
+    return [...this.list, ...this.rubble].filter((p): p is Rock => p.type === 'rock' && p.whole > 1);
+  }
   get trees(): Tree[] {
     return this.list.filter((p) => p.type === 'tree');
   }
@@ -265,13 +273,13 @@ export class Plants {
   restoreVeins(isBuiltOn: (at: Vec2, r: number) => boolean): void {
     for (const p of this.list)
       if (p.type === 'rock' && p.loads < p.whole && isRestored(p))
-        p.loads = Math.min(p.whole, p.loads + VEIN.restores);
+        p.loads = Math.min(p.whole, p.loads + restored(p));
     for (const rock of this.rubble.splice(0)) {
       if (isBuiltOn(rock, rock.r)) {
         this.minedOn(rock).add(rock.index!);
         continue;
       }
-      rock.loads = VEIN.restores;
+      rock.loads = restored(rock);
       rock.hits = hitsNeeded(rock);
       this.put(rock);
     }

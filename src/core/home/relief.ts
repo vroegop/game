@@ -204,11 +204,30 @@ function cliffFeet(): Near<Round> {
       }),
   ));
 }
+let deposits: Near<Round> | null = null;
+/** What there is to mine lies in the ground, so that is level there. */
+function depositFeet(): Near<Round> {
+  return (deposits ??= new Near(
+    [homeLayout(), ...ISLE_IDS.map((id) => isleLayout(id))]
+      .flatMap(({ rocks }) => rocks)
+      .filter(({ loads }) => loads > 1)
+      .map(({ x, z, size }) => ({ x, z, r: size * 1.05 + RELIEF.aroundDeposit })),
+  ));
+}
 let cliffs: Near<Level> | null = null;
 /** The land as it is where nobody built anything. */
 export function naturalHeight(x: number, z: number, cap = capAt(roomAt(x, z))): number {
   if (cap <= 0) return 0;
-  cliffs ??= new Near(joined([...cliffFeet()], RELIEF.cliffJoins, (p) => rolling(p.x, p.z)));
+  if (!cliffs) {
+    const feet = [...cliffFeet()];
+    const heightAt = (p: Round, i: number) => {
+      const height = rolling(p.x, p.z);
+      if (i < feet.length) return height;
+      // Low enough to be level all the way to its edge.
+      return Math.min(height, Math.max(0, capAt(roomAt(p.x, p.z, p.r + FAR_INLAND) - p.r) - 0.8));
+    };
+    cliffs = new Near(joined([...feet, ...depositFeet()], RELIEF.cliffJoins, heightAt));
+  }
   const at = { x, z };
   return lower(blend(rolling(x, z), cliffs.around(at, RELIEF.cliffRunsOut), at, RELIEF.cliffRunsOut), cap);
 }
@@ -255,7 +274,9 @@ export class Relief {
     const known = places.map(({ x, z, r }) => `${x},${z},${r}`).join(';');
     if (known === this.known) return [];
     this.known = known;
-    const levels = joined(places, RELIEF.joins, ({ x, z, r }) =>
+    // What the player builds would tilt the land under the deposits around it.
+    const near = places.flatMap((place) => depositFeet().around(place, place.r + RELIEF.runsOut));
+    const levels = joined([...places, ...new Set(near)], RELIEF.joins, ({ x, z, r }) =>
       Math.min(naturalHeight(x, z), Math.max(0, capAt(roomAt(x, z, r + FAR_INLAND) - r) - 0.8)),
     );
     const sign = ({ x, z, r, height }: Level) => `${x},${z},${r},${height}`;
