@@ -856,7 +856,7 @@ test('fills the furnace with taps, scrolls the metals, and walks on with a drag 
   await menu.getByRole('button', { name: /^6 of 6 in the furnace/ }).tap();
   expect(await queue()).toBe('ore ore tin tin iron');
   // More bars fit in after an upgrade, which has a card of its own.
-  await ask(page, (g) => Object.assign(g.player.stock.chest, { stone: 15, bar: 5 }));
+  await ask(page, (g) => g.player.stock.refund({ stone: 15, bar: 5 }));
   await menu.getByRole('button', { name: 'Larger furnace: room for 9 instead of 6' }).tap();
   await expect(menu.getByRole('button', { name: /^5 of 9 in the furnace/ })).toBeVisible();
 
