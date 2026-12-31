@@ -4,8 +4,8 @@ import {
   HEARTS,
   LEVEL_XP,
   SKILL_IDS,
-  SPEED_PER_LEVEL,
   SWORD_POWER,
+  WORK,
   type Needs,
   type SkillId,
   type Tier,
@@ -24,14 +24,21 @@ export const noXp = (): Xp => ({
   combat: 0,
 });
 
+/** XP to get from a level to the next one. */
+export function xpAfter(level: number): number {
+  const { base, early, earlyGrowth, growth } = LEVEL_XP;
+  const steps = level - 1;
+  return Math.round(base * earlyGrowth ** Math.min(steps, early) * growth ** Math.max(0, steps - early));
+}
+
 /** The level for an amount of XP, and how far along the next one is (0 to 1). */
 export function levelOf(xp: number): { level: number; progress: number } {
   let level = 1;
-  let need = LEVEL_XP.base;
+  let need = xpAfter(level);
   while (xp >= need) {
     xp -= need;
     level += 1;
-    need = Math.round(LEVEL_XP.base * LEVEL_XP.growth ** (level - 1));
+    need = xpAfter(level);
   }
   return { level, progress: xp / need };
 }
@@ -39,7 +46,10 @@ export function levelOf(xp: number): { level: number; progress: number } {
 /** Whether skills are good enough for something. */
 export const meets = (xp: Xp, needs?: Needs) => !needs || levelOf(xp[needs.skill]).level >= needs.level;
 
-export const workSpeed = (xp: number) => 1 + (levelOf(xp).level - 1) * SPEED_PER_LEVEL;
+export const workSpeed = (xp: number) => 1 + Math.min(WORK.most, (levelOf(xp).level - 1) * WORK.perLevel);
+/** What to multiply the wood or ore with: more than 1 once levels no longer make work faster. */
+export const workYield = (xp: number) =>
+  1 + Math.max(0, levelOf(xp).level - 1 - WORK.most / WORK.perLevel) * WORK.extraPerLevel;
 
 /** Pieces that fit in the backpack. */
 export const carryWith = (xp: number) => CARRY.first + (levelOf(xp).level - 1) * CARRY.perLevel;

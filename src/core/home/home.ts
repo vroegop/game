@@ -991,9 +991,11 @@ export class HomeSim {
 
   /** What comes out this time. Two and a half is two or three, as often. */
   private amountFrom(target: Target): number {
-    const { gear, energy } = this.player;
+    const { player } = this;
     const isTree = target.type === 'tree';
-    const n = yieldOf(target, isTree ? gear.axe : gear.pick) * energy.perk(isTree ? 'trees' : 'rocks');
+    const n =
+      yieldOf(target, isTree ? player.gear.axe : player.gear.pick) *
+      player.yield(isTree ? 'woodcutting' : 'mining');
     return Math.floor(n + this.rng.next());
   }
 

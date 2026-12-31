@@ -3,6 +3,7 @@ import { GREAT_FIRE, type QuestId } from '../data';
 import { Game } from '../game';
 import { Rng } from '../rng';
 import { Quests } from '../rules/quests';
+import { levelOf } from '../rules/skills';
 import { Stock } from '../rules/stock';
 import { defaultSave, migrations, parseSave, SAVE_VERSION } from './schema';
 import { SaveStore, type KeyValueStorage, type SaveOptions } from './store';
@@ -309,6 +310,8 @@ describe('game save', () => {
     const now = structuredClone(old);
     // Bronze came between copper and iron since.
     Object.assign(now.player.gear, { axe: 4, armor: 4 });
+    // Levels take more XP since, so the same level is a higher number.
+    now.player.xp.mining = 1479;
     expect(fromVersion(16, structuredClone(old))).toEqual(now);
     Object.assign(old.player.gear, { axe: 6, armor: 5 });
     old.player.stock.chest = { gold: 3, crystal: 2 };
@@ -431,5 +434,19 @@ describe('game save', () => {
     expect(now.home).toMatchObject({ harbor: 0, boat: { id: 'raft', level: 0, damaged: false } });
     expect([now.settings.seaMap, now.player.xp.carrying]).toEqual([true, 0]);
     expect(fromVersion(26, old(false)).player.stock.pack).toEqual({ wood: 18, ore: 15 });
+  });
+
+  it('lets everyone of version 29 keep their levels, just as far along the next one', () => {
+    const { player, home, settings } = defaultSave();
+    // 50 and 55 XP were the first two levels, and 4920 was level 26.
+    const xp = { ...player.xp, smithing: 50, mining: 104, woodcutting: 4920, building: 77.5 };
+    const now = fromVersion(29, { settings, player: { ...player, xp }, home }).player.xp;
+    expect(levelOf(now.combat)).toEqual({ level: 1, progress: 0 });
+    expect(levelOf(now.smithing)).toEqual({ level: 2, progress: 0 });
+    expect(levelOf(now.building).level).toBe(2);
+    expect(levelOf(now.building).progress).toBeCloseTo(0.5, 1);
+    expect(levelOf(now.mining).level).toBe(2);
+    expect(levelOf(now.mining).progress).toBeGreaterThan(0.95);
+    expect(levelOf(now.woodcutting).level).toBe(26);
   });
 });
