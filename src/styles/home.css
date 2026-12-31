@@ -556,9 +556,100 @@
   color: var(--gold);
 }
 
+/* The rudder and the sail, above the button that looks from above. */
+.helm {
+  position: absolute;
+  right: var(--side);
+  bottom: calc(var(--bottom) + 152px);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 4px 4px 0;
+  border-radius: 48px;
+  background: var(--glass);
+  box-shadow: 0 0 0 2px var(--light);
+  animation: action-in 0.4s var(--bounce);
+  transition: opacity 0.24s;
+}
+.helm.leaving {
+  opacity: 0;
+}
+.helm button {
+  position: relative;
+  pointer-events: auto;
+}
+.helm svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.helm__sail {
+  width: 46px;
+  height: 80px;
+  padding: 9px 2px 9px 10px;
+}
+.helm__wheel {
+  width: 80px;
+  height: 80px;
+}
+.helm__turn {
+  position: absolute;
+  inset: 0;
+}
+.helm__mast {
+  stroke: var(--cream);
+  stroke-width: 3.5;
+}
+.helm__hull {
+  fill: var(--cream);
+}
+.helm__cloth {
+  fill: var(--gold);
+  transform-origin: 20px 9px;
+  transition: transform 0.4s var(--bounce);
+}
+.helm__sail--0 .helm__cloth,
+.helm__sail---1 .helm__cloth {
+  transform: scaleY(0.12);
+}
+.helm__sail--1 .helm__cloth {
+  transform: scaleY(0.55);
+}
+.helm__rim {
+  stroke: var(--light);
+  stroke-width: 7;
+}
+.helm__middle {
+  stroke: var(--cream);
+  stroke-width: 3;
+}
+.helm__spoke {
+  stroke: var(--cream);
+  stroke-width: 4.5;
+}
+.helm__ring {
+  stroke: var(--cream);
+  stroke-width: 6;
+}
+.helm__hub,
+.helm__top,
+.helm__mark {
+  fill: var(--gold);
+}
+.helm__mark {
+  stroke: var(--ink-deep);
+  stroke-width: 2;
+}
+
 /* The choice of bait takes the corner of the small map and the wind, which make room for it. */
 .home:has(.action--cast) {
   --lift: 126px;
+}
+.home:has(.bait-sign) {
+  --lift: 46px;
 }
 /* At sea, on the side where no other button is. Only its close button catches the thumb. */
 .minimap {

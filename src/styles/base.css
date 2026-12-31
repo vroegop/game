@@ -325,6 +325,10 @@ img {
   gap: 62px;
   transition: opacity 0.4s;
 }
+/* Above the boat, because the wheel and the map are below it. */
+.coach--sea {
+  bottom: 66%;
+}
 .coach.leaving {
   opacity: 0;
 }

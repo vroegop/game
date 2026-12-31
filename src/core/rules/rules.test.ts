@@ -31,13 +31,13 @@ describe('Stock', () => {
     const stock = new Stock({ hasChest: true, chest: { wood: 20, stone: 5 } });
     stock.holdSize = 12;
     stock.byBoat = true;
-    expect([stock.load('wood', 50), stock.inHold, stock.holdFree]).toEqual([12, 12, 0]);
+    expect([stock.load('wood', 50, 'chest'), stock.inHold, stock.holdFree]).toEqual([12, 12, 0]);
     expect(stock.count('wood')).toBe(20);
 
     stock.land = 'golden';
     expect([stock.count('wood'), stock.count('stone'), stock.hasChest]).toEqual([12, 0, false]);
     stock.setChest('golden', true);
-    expect(stock.unload('wood', Infinity)).toBe(12);
+    expect(stock.unload('wood', Infinity, 'chest')).toBe(12);
     expect(stock.stored('wood', 'golden')).toBe(12);
     stock.land = 'home';
     expect([stock.count('wood'), stock.everywhere('wood')]).toEqual([8, 20]);

@@ -1,14 +1,14 @@
-import { BoxGeometry, Group } from 'three';
-import { bake, type Part } from '../engine/geometry';
+import { Group } from 'three';
 import { palette } from '../palette';
 import { block, shapes } from './block';
+import { square, type Sail } from './sails';
 
 /** Height of the top of the logs in the model. */
 export const RAFT_TOP = 0.42;
 const { wood, woodEnd, post, sail, binding } = palette;
 
 /** Logs tied together, with a mast behind the hero. The front points to +z. */
-export function raft(): readonly Part[] {
+export function raft(): { hull: Group; sails: Sail[] } {
   const g = new Group();
   const widths = [-1.28, -0.77, -0.26, 0.26, 0.77, 1.28];
   widths.forEach((x, i) => {
@@ -31,34 +31,8 @@ export function raft(): readonly Part[] {
       size: [0.1, 3, 0.1],
       turn: [0, 0, Math.PI / 2],
     });
-  // Mast, yard and sail.
+  // The mast.
   block(g, shapes.cylinder, { color: post, ends: woodEnd, at: [0, 1.95, -1], size: [0.1, 3.5, 0.1] });
-  for (const [y, half] of [
-    [3.35, 1.3],
-    [1.5, 1.15],
-  ] as const)
-    block(g, shapes.cylinder, {
-      color: wood[1],
-      ends: woodEnd,
-      at: [0, y, -0.9],
-      size: [0.06, half * 2, 0.06],
-      turn: [0, 0, Math.PI / 2],
-    });
-  const cloth = (from: number, to: number, color: string) => {
-    const shape = new BoxGeometry(1, 1, 1, 6, 3);
-    const p = shape.getAttribute('position');
-    for (let i = 0; i < p.count; i++) {
-      const [x, y] = [p.getX(i), from + (p.getY(i) + 0.5) * (to - from)];
-      // The wind blows it out in the middle.
-      const swell = Math.cos(x * Math.PI) * Math.sin(((y - 1.5) / 1.85) * Math.PI) * 0.5;
-      p.setXYZ(i, x * (2.6 - (3.35 - y) * 0.16), y, -0.84 + swell + p.getZ(i) * 0.05);
-    }
-    shape.computeVertexNormals();
-    block(g, shape, { color, at: [0, 0, 0], size: [1, 1, 1] });
-  };
-  cloth(1.5, 2.05, sail.cloth);
-  cloth(2.05, 2.55, sail.stripe);
-  cloth(2.55, 3.35, sail.cloth);
   block(g, shapes.box, { color: sail.stripe, at: [0.25, 3.62, -1], size: [0.46, 0.22, 0.03] });
   // A small chest of supplies and a coil of rope.
   block(g, shapes.box, {
@@ -69,5 +43,6 @@ export function raft(): readonly Part[] {
   });
   block(g, shapes.box, { color: post, at: [-0.95, 0.88, -1.2], size: [0.66, 0.08, 0.56], turn: [0, 0.2, 0] });
   block(g, shapes.cylinder, { color: sail.rope, at: [1, 0.5, -1.05], size: [0.28, 0.16, 0.28] });
-  return bake(g);
+  const sails = [square(sail, { at: [0, 3.45, -1], wide: 2.6, drop: 1.75, wood: wood[1], most: 0.95 })];
+  return { hull: g, sails };
 }

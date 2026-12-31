@@ -22,6 +22,7 @@ import { findPath } from '../rules/path';
 import { levelOf } from '../rules/skills';
 import { HOME_ISLAND, ISLE_LANDS, START } from './island';
 import { isleLayout, regionAt } from './layout';
+import { letGo, pilot, stopBoat } from './testPilot';
 import {
   atDockEnd,
   DOCK,
@@ -67,11 +68,12 @@ function start(change: (state: GameState) => void = () => undefined) {
   const steer = (to: Vec2, done: () => boolean, most = 60) => {
     let t = 0;
     for (; t < most && !done(); t += DT) {
-      home.input.heading = headingTo(home.hero.position, to);
-      home.input.amount = 1;
+      const heading = headingTo(home.hero.position, to);
+      if (home.boat.aboard) pilot(home, heading);
+      else Object.assign(home.input, { heading, amount: 1 });
       game.step(DT);
     }
-    home.input.amount = 0;
+    stopBoat(home);
     expect(t).toBeLessThan(most);
   };
   const goAboard = () => {
@@ -164,16 +166,16 @@ describe('the raft', () => {
     goAboard();
     const rng = new Rng(5);
     for (let i = 0; i < 50; i++) {
-      home.input.heading = i < 14 ? -0.1 : rng.range(-3, 3);
-      home.input.amount = 1;
+      const heading = i < 26 ? -0.1 : rng.range(-3, 3);
       run(2, () => {
+        pilot(home, heading);
         if (!home.boat.aboard) return;
         const { x, z } = home.boat.body.position;
         expect(inlandAt(x, z)).toBeLessThan(-1.8);
         expect(inlandAt(x, z)).toBeGreaterThan(-54);
       });
       if (!home.boat.aboard) {
-        home.input.amount = 0;
+        letGo(home);
         run(0.5);
         home.accept();
         run(0.8);
@@ -297,9 +299,7 @@ describe('the sailboat', () => {
     home.play();
     let warned = false;
     events.on('seaTooWide', ({ boat }) => (warned ||= boat === 'sailboat'));
-    home.input.heading = -Math.PI / 2;
-    home.input.amount = 1;
-    run(20);
+    run(30, () => pilot(home, -Math.PI / 2));
     expect(warned).toBe(true);
     expect(home.hero.position.x).toBeGreaterThan(WORLD.x + 10);
   });
@@ -337,7 +337,7 @@ describe('fishing at sea', () => {
     expect(player.quests.isDone('seafish')).toBe(true);
     run(5, () => home.offer?.id === 'cast' && home.accept());
     expect(home.fishing.phase).not.toBeNull();
-    steer(middle('copper'), () => home.boat.speed > 5);
+    steer(middle('copper'), () => home.boat.speed > 1.5);
     expect(home.fishing.phase).toBeNull();
   });
   it('works from the end of the dock too', () => {

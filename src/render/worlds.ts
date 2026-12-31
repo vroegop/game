@@ -23,6 +23,7 @@ import { WindowsView } from './home/windowsView';
 import { GuideView } from './home/guideView';
 import { HelpersView } from './home/helpersView';
 import { HeroView } from './home/heroView';
+import { HelmView } from './home/helmView';
 import { HOME_FOV, HOME_SHADOW, HOME_YAW, HomeCamera } from './home/homeCamera';
 import { KitchenView } from './home/kitchenView';
 import { LooseView } from './home/looseView';
@@ -114,11 +115,14 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
         new OverviewView(stage),
         new MiniMapView(stage),
         new WindView(stage),
+        new HelmView(stage),
       ],
       steer() {
         const { x, y, amount } = controls.stick;
         home.input.heading = Math.atan2(x, y) + HOME_YAW;
         home.input.amount = amount;
+        home.input.across = x;
+        home.input.up = -y;
       },
     };
   },
