@@ -35,7 +35,7 @@ export const COMBAT_PER_LEVEL = 0.1;
 
 /** What trees, rocks and fish give stands with them, in gathering.ts and fishing.ts. */
 export const XP = {
-  smelt: { bar: 40, bronzebar: 75, ironbar: 130, steelbar: 300, goldbar: 240, froststeelbar: 500 },
+  smelt: { bar: 40, bronzebar: 75, ironbar: 170, steelbar: 360, goldbar: 280, froststeelbar: 600 },
   /** By tier. */
   forge: [0, 0, 100, 250, 600, 2500, 4000],
   build: 10,
@@ -43,7 +43,9 @@ export const XP = {
   storage: 20,
   /** A longer queue. */
   station: 40,
-  /** For every piece that the player brings to a chest or on board. Better materials are heavier. */
+  /** Trees and rocks also make strong, by this part of the XP that they give. */
+  labour: 0.1,
+  /** For every piece that the player brings to a chest, on board or to where it is used. Better materials are heavier. */
   stow: { oak: 2, tin: 2, willow: 3, iron: 3, amberwood: 4, gold: 4, blossom: 5, crystal: 5 } as Partial<
     Record<GoodId, number>
   >,

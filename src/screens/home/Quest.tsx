@@ -75,7 +75,7 @@ const TRAINING: Partial<Record<SkillId, string>> = {
   mining: 'Break rocks',
   smelting: 'Melt bars',
   smithing: 'Forge nails',
-  carrying: 'Fill chests',
+  carrying: 'Fell, mine and haul',
 };
 function Words({ step }: { step: Step }) {
   switch (step.do) {

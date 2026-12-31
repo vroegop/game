@@ -178,6 +178,16 @@ describe('woods', () => {
   });
 });
 
+describe('strength', () => {
+  it('grows from felling, and from bringing goods to where they are used', () => {
+    const { player } = start((s) => void (s.player.stock.pack = { wood: 2, oak: 2 }));
+    player.labour('mining', 100);
+    expect([player.xp.mining, player.xp.carrying]).toEqual([100, 10]);
+    expect(player.stock.pay({ wood: 2, oak: 2 })).toBe(true);
+    expect(player.xp.carrying).toBe(10 + 2 + 4);
+  });
+});
+
 describe('levels', () => {
   /** What one of everything on these islands teaches. Large rocks count for as much as they give. */
   it('can be learned from what there is before the next tier', () => {

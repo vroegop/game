@@ -56,15 +56,15 @@ const woodcutting = (level: number): Needs => ({ skill: 'woodcutting', level });
 export const TIMBER: Record<WoodId, Timber> = {
   wood: { gives: 'wood', yields: 2, hits: 8, tier: 0, xp: 40 },
   oak: { gives: 'oak', yields: 2, hits: 10, tier: TIER.copper, needs: woodcutting(10), xp: 70 },
-  willow: { gives: 'willow', yields: 2, hits: 12, tier: TIER.bronze, needs: woodcutting(20), xp: 120 },
-  amberwood: { gives: 'amberwood', yields: 2, hits: 14, tier: TIER.iron, needs: woodcutting(30), xp: 200 },
+  willow: { gives: 'willow', yields: 2, hits: 12, tier: TIER.bronze, needs: woodcutting(20), xp: 150 },
+  amberwood: { gives: 'amberwood', yields: 2, hits: 14, tier: TIER.iron, needs: woodcutting(30), xp: 250 },
   blossom: {
     gives: 'blossom',
     yields: 2,
     hits: 16,
     tier: TIER.iron,
     needs: { ...woodcutting(40), unless: 'blossom' },
-    xp: 300,
+    xp: 360,
   },
 };
 /** Trees of better wood. All others give plain wood. */

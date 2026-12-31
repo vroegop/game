@@ -38,6 +38,7 @@ import {
   MILLING,
   mealInfo,
   type BarId,
+  type OreId,
   type CropId,
   type FolkId,
   type GoodId,
@@ -133,6 +134,10 @@ export type Step =
   | { do: 'train'; skill: SkillId; level: number }
   | { do: 'nails' };
 
+/** What cannot go on with a full backpack. */
+const FILLS_PACK: readonly Step['do'][] = ['get', 'farm', 'train'];
+/** Paces that a longer way to a better tree has to be worth. */
+const PRACTICE_WAY = 45;
 /** From this close the player goes to the furnace with less than everything. */
 const AT_FURNACE = 6;
 
@@ -200,7 +205,7 @@ export class Guide {
     const { home, step } = this;
     const { boat, player } = home;
     const { stock } = player;
-    if ((step?.do !== 'get' && step?.do !== 'farm') || !stock.packFull || boat.aboard) return null;
+    if (!step || !FILLS_PACK.includes(step.do) || !stock.packFull || boat.aboard) return null;
     const chest = stock.hasChest ? this.piece('chest') : null;
     if (chest) return { landmark: chest, step: { do: 'stow', in: 'chest' } };
     if (!stock.byBoat || !stock.holdFree) return null;
@@ -569,26 +574,23 @@ export class Guide {
   /** Where a skill gets better with what the player has. */
   private train({ skill, level }: Needs): Landmark | null {
     const landmark = this.practice(skill);
-    this.step = { do: 'train', skill, level };
+    // Without room for more there is nothing to practise on.
+    if (this.step?.do !== 'grow' && (skill === 'smithing' || this.step?.do !== 'nails'))
+      this.step = { do: 'train', skill, level };
     return landmark;
   }
   private practice(skill: SkillId): Landmark | null {
-    const { player } = this.home;
     switch (skill) {
       case 'woodcutting':
-        return this.anyPlant('tree');
+        return this.practicePlant('tree');
       case 'mining':
-        return this.anyPlant('rock');
-      case 'smelting': {
-        const best = SMELT_ORDER.find(
-          (ore) => this.home.works.knows(ore) && player.stock.has(SMELT[ore].needs),
-        );
-        return this.smelting(SMELT[best ?? 'ore'].gives, 1);
-      }
+        return this.practicePlant('rock');
+      case 'smelting':
+        return this.smelting(this.practiceBar, 1);
       case 'smithing':
         return this.toNails();
       case 'carrying':
-        return this.piece('chest');
+        return this.practicePlant('rock') ?? this.practicePlant('tree');
       default:
         return null;
     }
@@ -599,10 +601,60 @@ export class Guide {
     const can = NAIL_BAR_IDS.some(
       (bar) => player.stock.count(bar) && player.meets({ skill: 'smithing', level: NAILS[bar].level }),
     );
-    if (!can) return this.smelting('bar', 1);
+    if (!can) return this.smelting(this.nailBar, 1);
     if (!this.piece('anvil')) return this.toBuild('anvil');
     this.step = { do: 'nails' };
     return this.piece('anvil');
+  }
+  /** Metals that the player can melt and knows the ore of, the best first. */
+  private get metals(): OreId[] {
+    const { works } = this.home;
+    const jobs = works.jobsAt('furnace');
+    return SMELT_ORDER.filter((ore) => jobs.includes(ore) && works.knows(ore));
+  }
+  /** The best bar that there is room for, and rather one that everything is there for. */
+  private get practiceBar(): BarId {
+    const { stock } = this.home.player;
+    const open = this.metals.filter((ore) => stock.room(SMELT[ore].gives));
+    return SMELT[open.find((ore) => stock.has(SMELT[ore].needs)) ?? open[0] ?? 'ore'].gives;
+  }
+  /** The best bar for nails that the player can melt. */
+  private get nailBar(): BarId {
+    const { player } = this.home;
+    const known = this.metals.map((ore) => SMELT[ore].gives);
+    const best = [...NAIL_BAR_IDS]
+      .reverse()
+      .find((bar) => known.includes(bar) && player.meets({ skill: 'smithing', level: NAILS[bar].level }));
+    return best ?? 'bar';
+  }
+  /**
+   * The wild tree or rock that teaches most for the way to it. When nothing of it has room, the chest comes first,
+   * because the hero leaves standing what cannot be stored. Without gems for that, a tap still fells and breaks.
+   */
+  private practicePlant(type: 'tree' | 'rock'): Landmark | null {
+    const { home } = this;
+    const { stock } = home.player;
+    const { position } = home.hero;
+    let best: Tree | Rock | null = null;
+    let most = 0;
+    let full: GoodId | null = null;
+    for (const p of home.plants.list) {
+      if (p.type !== type || p.index === null || !home.masters(p) || !home.sameLand(p, position)) continue;
+      const { gives, xp } = p.type === 'tree' ? timberOf(p.kind) : { gives: p.kind, xp: ROCKS[p.kind].xp };
+      const worth = xp / (distance(p, position) + PRACTICE_WAY);
+      if (worth <= most || HOME_RIVER.between(position, p)) continue;
+      if (!stock.room(gives)) {
+        if (stock.canUpgrade(gives)) full ??= gives;
+        continue;
+      }
+      most = worth;
+      best = p;
+    }
+    if (best) return { type: 'plant', plant: best };
+    const chest = full && this.piece('chest');
+    if (!full || !chest) return this.anyPlant(type);
+    this.step = { do: 'grow', good: full };
+    return chest;
   }
   /** The closest wild tree or rock that the player can work on. */
   private anyPlant(type: 'tree' | 'rock'): Landmark | null {
@@ -759,6 +811,21 @@ export class Guide {
     return this.sourceOf(boatInfo('raft').cost) ?? { type: 'dock', at: dock };
   }
   /** To the furnace with everything for so many bars, and until then to what is missing for all of them. */
+  /** What is done and has no room stops the furnace. A larger chest helps, or making nails of it. */
+  private toEmptyFurnace(good: GoodId | undefined): Landmark | null {
+    const { stock } = this.home.player;
+    if (!good) return null;
+    if (stock.canUpgrade(good)) {
+      this.step = { do: 'grow', good };
+      return this.piece('chest');
+    }
+    const nails = NAIL_BAR_IDS.find((bar) => bar === good);
+    const anvil = this.piece('anvil');
+    if (!nails || !anvil || !this.home.player.meets({ skill: 'smithing', level: NAILS[nails].level }))
+      return null;
+    this.step = { do: 'nails' };
+    return anvil;
+  }
   private smelting(bar: BarId, bars: number): Landmark | null {
     const { pieces, hero, player } = this.home;
     const { stock } = player;
@@ -766,6 +833,8 @@ export class Guide {
     if (!piece) return this.toBuild('furnace');
     const metal = ORE_IDS.find((ore) => SMELT[ore].gives === bar)!;
     if (!this.home.works.knows(metal)) return this.train({ skill: 'smelting', level: SMELT[metal].level });
+    const stuck = this.toEmptyFurnace(piece.furnace!.out.find((made) => !stock.room(made)));
+    if (stuck) return stuck;
     const coming = comingFrom(piece.furnace!, bar);
     if (coming >= bars) {
       this.step = { do: 'wait', at: 'furnace' };

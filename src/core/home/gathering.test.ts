@@ -179,6 +179,27 @@ describe('bronze', () => {
     expect(['bar', 'bronzebar', 'ironbar'].map((g) => player.stock.count(g as 'bar'))).toEqual([2, 2, 1]);
   });
 
+  it('shows how to go on when bars that are done have no room', () => {
+    const { home, player, run } = smithy({ ore: 2, bar: 20, wood: 1 }, TIER.bronze);
+    player.xp.smithing = 0;
+    player.quests.finish('smelt');
+    player.quests.finish('forge');
+    player.quests.pin('bronze');
+    Object.assign(player.gear, { axe: TIER.copper, pick: TIER.copper });
+    home.pieces.furnaces[0]!.furnace.out = ['bar'];
+    run(0.1);
+    expect(home.guide.next()).toMatchObject({
+      landmark: { piece: { id: 'anvil' } },
+      step: { do: 'train', skill: 'smithing' },
+    });
+    player.xp.smithing = xpFor(10);
+    player.xp.smelting = 0;
+    expect(home.guide.next()).toMatchObject({ landmark: { piece: { id: 'anvil' } }, step: { do: 'nails' } });
+    player.stock.gems = 99;
+    home.pieces.add({ id: 'chest', ...snap('thing', -6, 1, 0) });
+    expect(home.guide.next().step).toMatchObject({ do: 'grow', good: 'bar' });
+  });
+
   it('shows the way: the pickaxe for tin first, then tin', () => {
     const quests = { counts: {}, done: [], pinned: 'bronze' as const };
     const guided = (pick: Tier, chest: GameState['player']['stock']['chest']) => {

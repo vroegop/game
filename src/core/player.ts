@@ -1,4 +1,5 @@
 import {
+  isLight,
   PERKS,
   XP,
   type CropId,
@@ -7,6 +8,7 @@ import {
   type Gear,
   type Needs,
   type DeedId,
+  type GoodId,
   type QuestId,
   type SkillId,
   type Tier,
@@ -88,6 +90,7 @@ export class Player {
     this.hunts = new Hunts(state.hunts);
     this.stock.carry = carryWith(this.xp.carrying);
     this.stock.onChange = () => events.emit('changed', undefined);
+    this.stock.onCarried = (good, n) => this.carried(good, n);
     // A quest that was finished in the last moment before closing the game.
     this.checkQuests();
   }
@@ -133,6 +136,15 @@ export class Player {
     return workYield(this.xp[skill]) * this.energy.extra * perk;
   }
 
+  /** Felling and breaking make strong too, so whoever comes far enough for a metal can hold what is made of it. */
+  labour(skill: 'woodcutting' | 'mining', xp: number): void {
+    this.gain(skill, xp);
+    this.gain('carrying', xp * XP.labour);
+  }
+  /** Goods reached the place where they belong: a chest, a furnace, a house. Whoever carries a lot gets stronger. */
+  carried(good: GoodId, n = 1): void {
+    if (!isLight(good)) this.gain('carrying', n * (XP.stow[good] ?? 1));
+  }
   gain(skill: SkillId, amount: number): void {
     const before = levelOf(this.xp[skill]).level;
     this.xp[skill] += amount;

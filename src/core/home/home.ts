@@ -25,7 +25,6 @@ import {
   FISH_POT,
   type WareId,
   FORGE_BLOWS,
-  isLight,
   GOODS,
   GOOD_IDS,
   GATE,
@@ -982,7 +981,7 @@ export class HomeSim {
       plants.remove(target);
       events.emit('rockBreaks', { rock: target });
       this.scatter(target.kind, this.amountFrom(target), target);
-      player.gain('mining', ROCKS[target.kind].xp * richness(target));
+      player.labour('mining', ROCKS[target.kind].xp * richness(target));
       if (target.kind !== 'ore') player.reach(target.kind);
       return;
     }
@@ -996,7 +995,7 @@ export class HomeSim {
       events.emit('treeDown', { tree: target, away });
       const { gives, xp } = timberOf(target.kind);
       this.scatter(gives, this.amountFrom(target), target, away);
-      player.gain('woodcutting', xp);
+      player.labour('woodcutting', xp);
       player.reach('tree');
       if (gives !== 'wood') player.reach(gives);
       if (!player.gear.axe) this.makeAxe();
@@ -1126,7 +1125,7 @@ export class HomeSim {
     this.events.emit('refused', { good, packFull: this.player.stock.packFull });
   }
 
-  /** Walking past the chest empties the backpack, and so does going on board. Whoever carries a lot gets stronger. */
+  /** Walking past the chest empties the backpack, and so does going on board. */
   private stow(dt: number): void {
     const { player, boat } = this;
     const { stock } = player;
@@ -1139,7 +1138,7 @@ export class HomeSim {
     this.cooldown.stow = 0.06;
     if (chest) this.toss(good, chest, 0.7, 1.2);
     else this.toss(good, boat.astern, boat.info.deck + 0.6, 0.8);
-    if (!isLight(good)) player.gain('carrying', XP.stow[good] ?? 1);
+    player.carried(good);
   }
   /** For the eye only: goods fly from the hero to a place. */
   toss(good: GoodId, to: Vec2, y: number, height: number, delay = 0): void {
