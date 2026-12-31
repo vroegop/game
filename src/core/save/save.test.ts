@@ -424,7 +424,7 @@ describe('game save', () => {
     expect(soil.left).toBe(12.5);
   });
 
-  it('has no news in the build menu for a home of version 30, also for what opened before', () => {
+  it('has no news in the build menu for a home of version 31, also for what opened before', () => {
     const { player, home, settings } = defaultSave();
     const xp = { ...player.xp, building: 2500 };
     const old = {
@@ -432,7 +432,7 @@ describe('game save', () => {
       player: { ...player, xp, quests: { counts: {}, done: ['sleep'], pinned: 'smelt' } },
       home: { ...home, knownPieces: undefined },
     };
-    const now = fromVersion(30, old);
+    const now = fromVersion(31, old);
     expect(now.home.knownPieces).toBeNull();
     const game = new Game(now, new Rng(1));
     expect(game.save().home.knownPieces).toBeNull();
