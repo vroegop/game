@@ -202,7 +202,7 @@ function RepairPrice() {
 /** What the Great Fire still needs, also when that is more people. */
 function FirePrice() {
   const { greatFire } = useGame((s) => s.game.home);
-  const near = useLive(() => greatFire.isNear && greatFire.isOpen);
+  const near = useLive(() => greatFire.isNear && greatFire.asks);
   const left = useLive(() => entries(greatFire.left).filter(([, n]) => n > 0));
   const folk = useLive(() => greatFire.folkNeeded);
   return (

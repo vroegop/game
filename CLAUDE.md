@@ -116,6 +116,8 @@ new things that repeat the flag that fits. An `assortment` with `farCells` shows
   and `pieces.nearest` treat it as that piece.
 - **A quest:** `core/data/quests.ts` and its place in `QUEST_PATH`, where the arrow leads in `core/home/guide.ts`, and with more than
   one thing to do, its checklist in `core/home/todo.ts`.
+- **A chapter of the first hours:** `core/data/chapters.ts`. Its quests start `QUEST_PATH`, and `aside` lists what may be followed instead. News that
+  nobody asked for checks `quests.calm`, and a new button waits for its chapter in `BUTTONS_FROM`.
 - **A view:** a class with `update()` and maybe `dispose()`, added to its world in `render/worlds.ts`. Listen with
   `stage.on`, animate with `stage.tween`. The stage cleans both up.
 - **A screen or world:** `app/screens.ts` and `screens/ScreenLayer.tsx`. Screens that share a `world` glide between
@@ -166,7 +168,7 @@ overshoots a little and settles fast.
 | A tap on a quest opens it, and a button follows it       | Randy had to walk to the mill to find out what it takes. The checklist and next step show for every open quest, before the player chooses one.                                      |
 | Quests lead to landmarks and Fern before the gate        | Randy felt that the game ended after the first tools, with only waves left. Repairs and Fern were suggested almost last.                                                            |
 | The arrow always shows until the first copper tool       | It hid after the first night, just when the player had to find out about furnaces. Later it shows for a moment with every step.                                                     |
-| Few messages until the first copper tool                 | Levels, new regions and tips covered the next step. What the skills opened is told in one message afterwards.                                                                       |
+| Few messages until the first neighbour                   | Levels, new regions and tips covered the next step, 36 to 44 times in the ten minutes after the first copper tool. Levels are told together in the morning.                         |
 | A new player is sent back to the fire to build           | Far from every fire build mode starts with a campfire, and that is no first house.                                                                                                  |
 | Everything to build is on pages without scrolling        | Randy found one long row overwhelming. Eight cards fit above the thumb, a test guards it, and a full page is split.                                                                 |
 | Build mode shows one piece and four quick places         | The world stays in view while building. The menu with everything opens over it and closes with the choice, as in The Sims, Satisfactory and Valheim.                                |
@@ -174,6 +176,13 @@ overshoots a little and settles fast.
 | A page shows four closed things at most                  | They give something to work for, and more would hide what can be built now. The list of skills has all of them.                                                                     |
 | New things are marked until their page was seen          | Only what was earned counts as news. Homes from before start without any mark.                                                                                                      |
 | Furniture starts in the house until it has that kind     | That is where it gives comfort, and dragging it there every time was work without a choice.                                                                                         |
+| The first hours are five chapters                        | After the first copper tool 18 quests opened at once. Now one chapter shows, with two other quests at most and the names of what comes. Who knows the game can open the whole list. |
+| Whoever had all quests before keeps them                 | `quests.free` is set for saves with a copper tool. A new rule never takes something away.                                                                                           |
+| Another quest shows while the carrots grow               | Waiting for minutes is no fun, and the harvest calls the player back.                                                                                                               |
+| The hearth takes 20 stone, and rises with every load     | It took 40, which was the first wall in the game: up to ten minutes, after quests of one. The ashes smoke from halfway on.                                                          |
+| The Great Fire asks for nothing between chapters         | It took stone for the bowl right after the hearth, long before that quest.                                                                                                          |
+| The first days are two minutes longer                    | Players had to sleep in the middle of learning. It fades out from the fourth day on (`ENERGY.newcomer`).                                                                            |
+| Books and skills show once they have begun               | A fish book with 26 empty places before the first rod only told what the player does not have.                                                                                      |
 | Build mode starts with four pieces                       | Only a house can be built at first, so only a house shows. The first bed brings useful things, the first night furniture and styles.                                                |
 | Meals speed up work, and only comfort makes days longer  | If food gave time too, a few fish would beat a furnished house. A meal lasts until the player sleeps, so more comfort also makes every meal worth more.                             |
 | Mornings bring surprises, a lucky one each real day      | It gives a reason to come back. There are no streaks: who stays away for a week gets the same good morning.                                                                         |
@@ -308,7 +317,7 @@ overshoots a little and settles fast.
 | Hearts give furniture and gifts, no strength             | A friend is a goal of its own. Best friends take 15 requests each, which lasts for weeks.                                                                                           |
 | Poppy's quests come before the lighthouse                | A new player sees the village as the goal right after the anvil, and not only more tools.                                                                                           |
 | The Great Fire takes the first free place of three       | Older homes may stand where it belongs. The place is saved, so it never moves.                                                                                                      |
-| A new skill is suggested right after what opens it       | Randy looked for armour at the anvil and never found farming. The hoe follows the first copper tool, and `starts` puts it on top at the anvil.                                      |
+| A new skill is offered right after what opens it         | Randy looked for armour at the anvil and never found farming. The hoe is one of the three quests after the first copper tool, and `starts` puts it on top at the anvil.             |
 | The hero works a field by standing there                 | Randy wants to work the land by hand, and a tap for each of forty beds is no fun with a thumb. Till, sow, water, harvest, always the next bed.                                      |
 | Crop seeds are found, and managed like other goods       | Randy's rule. One seed gives 2 crops, a crop that is planted gives 3 seeds, and seeds have twice the room of their crop. The first ones are free.                                   |
 | Wild crops give seeds, most of them far away             | Randy wants a reason to explore islands. At home they come back only for someone who has nothing left of a crop, so nobody gets stuck.                                              |

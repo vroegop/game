@@ -128,6 +128,10 @@ export class GreatFire implements Vec2 {
     const all = total(goodsOf(this.now));
     return all ? 1 - total(this.left) / all : 0;
   }
+  /** Whether it takes material. In the first chapters it waits for the neighbours, so it never asks in between. */
+  get asks(): boolean {
+    return this.isOpen && (!this.folkNeeded || this.home.player.quests.chapter === null);
+  }
   get longerDay(): number {
     return this.isLit ? GREAT_FIRE.longerDay : 0;
   }
@@ -141,7 +145,7 @@ export class GreatFire implements Vec2 {
   /** Material flies over while the hero stands beside it, and a step is finished when they can see it. */
   update(dt: number): void {
     this.cooldown -= dt;
-    if (this.cooldown > 0 || !this.isOpen || !this.now || !('bring' in this.now)) return;
+    if (this.cooldown > 0 || !this.asks || !this.now || !('bring' in this.now)) return;
     const { home } = this;
     if (this.isNear && total(this.left)) {
       const good = home.give(this.left, this.edge, 0.9);
