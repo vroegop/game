@@ -293,6 +293,8 @@ test('takes the bow in a fight, and shoots an arrow', async ({ page }) => {
   await loaded(page);
   await page.getByRole('button', { name: 'Take your bow' }).tap();
   await expect.poll(() => ask(page, (g) => g.trip!.weapon)).toBe('bow');
+  // Without anybody in sight no arrow is wasted.
+  await expect.poll(() => ask(page, (g) => g.trip!.target !== null), { timeout: 20_000 }).toBe(true);
   await page.getByRole('button', { name: 'Strike' }).tap();
   await expect.poll(() => ask(page, (g) => g.trip!.quiver)).toBe(11);
 });
