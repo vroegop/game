@@ -12,7 +12,7 @@ import { BENCHES, BENCHES_FROM, BOARD, TO_BENCH } from '../../core/home/greatFir
 import { Rng } from '../../core/rng';
 import { bake, type Part } from '../engine/geometry';
 import { palette } from '../palette';
-import { block, shapes } from './block';
+import { block, faceted, shapes } from './block';
 import { heap, planks, pole } from './ruins';
 
 const TURN = Math.PI * 2;
@@ -154,7 +154,7 @@ function pillar(g: Group, a: number): void {
   box(1.54, 0.53, 0.16, bronze[0]);
   box(1.7, 0.47, 1.24, stone[0]);
   box(2.94, 0.62, 0.18, bronze[0]);
-  block(g, new ConeGeometry(0.36, 0.46, 4).rotateY(Math.PI / 4), {
+  block(g, faceted(new ConeGeometry(0.36, 0.46, 4).rotateY(Math.PI / 4)), {
     color: bronze[1],
     at: [x, PILLAR_TOP + 0.05, z],
     size: [1, 1, 1],

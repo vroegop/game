@@ -219,13 +219,13 @@ export function decor(stage: Stage): View {
     banks(190, 0.35, 0.3, 0.75),
     true,
   );
-  scatter(toadstool(), {
+  scatter(toadstool(stage.models), {
     perPatch: 120,
     sizes: [0.7, 1.3],
     share: { pines: 0.7, woods: 1, giants: 1, vale: 0.4, blossom: 0.4, petals: 0.4 },
   });
-  for (const petal of palette.petals)
-    scatter(flower(petal), {
+  for (const kind of palette.petals.keys())
+    scatter(flower(kind), {
       perPatch: 34,
       sizes: [0.8, 1.3],
       share: {

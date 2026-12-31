@@ -3,10 +3,10 @@ import type { CaptainId, Rank } from '../../core/data';
 import { bake, build, type Part } from '../engine/geometry';
 import type { Models } from '../engine/models';
 import { palette } from '../palette';
-import { block, repaint, shapes } from './block';
+import { block, faceted, repaint, shapes } from './block';
 
-const shaft = new CylinderGeometry(1, 0.72, 1, 5);
-const point = new CylinderGeometry(0, 1, 1, 5);
+const shaft = faceted(new CylinderGeometry(1, 0.72, 1, 5));
+const point = faceted(new CylinderGeometry(0, 1, 1, 5));
 const round = new CylinderGeometry(1, 1, 1, 20);
 const lump = new IcosahedronGeometry(1, 0);
 const drop = new OctahedronGeometry(1, 0);

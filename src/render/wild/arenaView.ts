@@ -75,7 +75,7 @@ export class ArenaView implements View {
     scatter(models.parts('grass'), 360, 0.45, 0.9);
     scatter(models.parts('grassTall'), 130, 0.35, 0.65);
     scatter(models.parts('pebble'), 60, 0.4, 1.1);
-    scatter(toadstool(), 40, 0.8, 1.6);
+    scatter(toadstool(stage.models), 40, 0.8, 1.6);
 
     this.gate.add(portal(palette.portalWild, 1.2));
     root.add(this.gate);

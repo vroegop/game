@@ -48,7 +48,7 @@ export class StrangersView implements View {
   private pitch({ id, body, fire, log }: Stranger): Camp {
     const { stage } = this;
     const figure = new Figure(stage.models, body, LOOKS_OF[id]);
-    const stones = build(hearth());
+    const stones = build(hearth(stage.models));
     stones.position.set(fire.x, 0, fire.z);
     const flame = new Flame();
     flame.object.position.set(fire.x, 0.25, fire.z);

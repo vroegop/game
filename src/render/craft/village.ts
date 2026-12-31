@@ -5,6 +5,7 @@ import {
   ConeGeometry,
   CylinderGeometry,
   Group,
+  IcosahedronGeometry,
   Matrix4,
   OctahedronGeometry,
   type MeshLambertMaterial,
@@ -17,10 +18,13 @@ import {
 import { ARCH_HALF, PAVED, VILLAGE_JETTY } from '../../core/home/villageLayout';
 import { Rng } from '../../core/rng';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { bake, loosePieces, type Part } from '../engine/geometry';
+import { bake, coarse, loosePieces, type Part } from '../engine/geometry';
 import type { Models } from '../engine/models';
 import { palette } from '../palette';
-import { block, paint, shapes } from './block';
+import { paint } from '../engine/paint';
+import { block, faceted, shapes, smooth } from './block';
+import { lantern } from './lantern';
+import { rosette, sprig } from './leaves';
 import { sheet, type Point } from './sheet';
 
 const { village, wood, woodEnd, post, binding, petals } = palette;
@@ -28,6 +32,8 @@ const TURN = Math.PI * 2;
 const drum = new CylinderGeometry(1, 1, 1, 14);
 /** For what there is a lot of. */
 const gem = new OctahedronGeometry(1, 0);
+/** Four flat sides that end in a point. */
+const point = faceted(new ConeGeometry(0.72, 1, 4));
 const whole = { at: [0, 0, 0], size: [1, 1, 1] } as const;
 
 const made = (fill: (g: Group) => void): readonly Part[] => {
@@ -120,6 +126,7 @@ export const lampPost = () =>
     block(g, shapes.cylinder, { color: iron, at: [0, 2.44, 0], size: [0.17, 0.07, 0.17] });
     block(g, new CylinderGeometry(1, 0.72, 1, 6), {
       color: glass,
+      fade: 0,
       at: [0, LAMP_HEIGHT, 0],
       size: [0.22, 0.52, 0.22],
     });
@@ -140,14 +147,13 @@ export const lampPost = () =>
       at: [0.42, 1.8, 0],
       size: [0.2, 0.2, 0.2],
     });
-    for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * TURN;
-      block(g, shapes.ball, {
-        color: i % 2 ? petals[1] : palette.crops.leaf,
-        at: [0.42 + Math.cos(a) * 0.14, 1.95, Math.sin(a) * 0.14],
-        size: [0.12, 0.11, 0.12],
-      });
-    }
+    block(g, bush, { color: palette.leaves[0], at: [0.42, 1.93, 0], size: [0.22, 0.15, 0.22], fade: 0.25 });
+    for (const [x, z] of [
+      [0.33, 0.08],
+      [0.5, 0.13],
+      [0.46, -0.1],
+    ] as const)
+      bloom(g, petals[1], [x, 2.04, z], 0.1);
   });
 
 export const bench = () =>
@@ -199,25 +205,44 @@ export const table = () =>
       block(g, shapes.cylinder, { color: palette.crops.wheat[0], at: [x, 0.88, z], size: [0.09, 0.2, 0.09] });
       block(g, shapes.cylinder, { color: palette.white, at: [x, 1, z], size: [0.1, 0.06, 0.1] });
     }
-    block(g, shapes.box, { color: village.glass, at: [0.06, 0.88, -0.24], size: [0.13, 0.2, 0.13] });
+    block(g, shapes.box, { color: village.glass, fade: 0, at: [0.06, 0.88, -0.24], size: [0.13, 0.2, 0.13] });
     block(g, shapes.box, { color: village.iron, at: [0.06, 1, -0.24], size: [0.18, 0.05, 0.18] });
   });
 
+const bush = smooth(new IcosahedronGeometry(1, 0));
+const heart = new ConeGeometry(1, 1, 4, 1, true);
+/** One flower that leans to the camera. */
+function bloom(g: Group, color: string, at: readonly [number, number, number], size: number): void {
+  const [x, y, z] = at;
+  const turn = [0.35, x * 7 + z * 5, 0] as const;
+  block(g, rosette, { color, at, size: [size, size, size], turn, fade: 0 });
+  const middle = color === petals[2] ? palette.flowerHeartOnYellow : palette.flowerHeart;
+  const small = size * 0.32;
+  block(g, heart, {
+    color: middle,
+    at: [x, y + small * 0.7, z],
+    size: [small, small * 1.2, small],
+    turn,
+    fade: 0,
+  });
+}
 /** Leaves with flowers on top of them. */
 function blooms(g: Group, rng: Rng, spots: readonly (readonly [x: number, y: number, z: number])[]): void {
   for (const [x, y, z] of spots) {
-    block(g, shapes.ball, {
+    block(g, bush, {
       color: rng.pick(palette.leaves),
       at: [x, y, z],
       size: [0.2, 0.17, 0.2],
       turn: [0, rng.next() * 3, 0],
+      fade: 0.25,
     });
-    for (let i = 0; i < 2; i++)
-      block(g, gem, {
-        color: rng.pick(petals),
-        at: [x + rng.range(-0.13, 0.13), y + 0.15, z + rng.range(-0.1, 0.13)],
-        size: [0.1, 0.085, 0.1],
-      });
+    for (const side of [-1, 1])
+      bloom(
+        g,
+        rng.pick(petals),
+        [x + side * rng.range(0.04, 0.12), y + 0.14, z + 0.05 + side * rng.range(-0.02, 0.09)],
+        0.115,
+      );
   }
 }
 export const flowerBox = () =>
@@ -237,7 +262,7 @@ export const flowerBed = () =>
     block(g, drum, { color: palette.soil.tilled[0], at: [0, 0.06, 0], size: [0.95, 0.12, 0.95] });
     for (let i = 0; i < 9; i++) {
       const a = (i / 9) * TURN;
-      block(g, gem, {
+      block(g, shapes.lump, {
         color: rng.pick(palette.stone),
         at: [Math.sin(a), 0.07, Math.cos(a)],
         size: [0.24, 0.19, 0.2],
@@ -262,7 +287,7 @@ export const fence = () =>
     for (let i = 0; i < 5; i++) {
       const x = -0.8 + i * 0.4;
       block(g, shapes.box, { color: palette.styles.oak.plaster, at: [x, 0.42, 0], size: [0.15, 0.84, 0.05] });
-      block(g, new ConeGeometry(0.72, 1, 4), {
+      block(g, point, {
         color,
         at: [x, 0.89, 0],
         size: [0.14, 0.12, 0.04],
@@ -285,7 +310,7 @@ export const laundry = () =>
           (dx, k) => [x + dx, 1.74 - row * 0.3, Math.sin(row * 1.1 + k + i) * 0.07 * row] as const,
         ),
       );
-      block(g, sheet(cloth, true), { color, ...whole });
+      block(g, sheet(cloth, { twoSided: true }), { color, ...whole });
     });
   });
 export const beehive = () =>
@@ -324,7 +349,7 @@ export const flowerStall = () =>
         [left, y!, z!],
         [right, y!, z!],
       ]);
-      block(g, sheet(rows, true), { color: awning[i % 2]!, ...whole });
+      block(g, sheet(rows, { twoSided: true }), { color: awning[i % 2]!, ...whole });
     }
     const rng = new Rng(21);
     // Steps with rows of pots.
@@ -351,7 +376,7 @@ export const flowerStall = () =>
   });
 
 /** The gate of the village, with its sign and two lanterns. People walk through it. */
-export const arch = () =>
+export const arch = (models: Models) =>
   made((g) => {
     const { glass, iron } = village;
     for (const side of [-1, 1]) {
@@ -370,10 +395,7 @@ export const arch = () =>
         at: [side * (ARCH_HALF + 0.42), 3.24, 0],
         size: [0.6, 0.06, 0.06],
       });
-      const lamp = side * (ARCH_HALF + 0.62);
-      block(g, shapes.box, { color: iron, at: [lamp, 2.98, 0], size: [0.34, 0.07, 0.34] });
-      block(g, shapes.box, { color: glass, at: [lamp, 2.74, 0], size: [0.25, 0.42, 0.25] });
-      block(g, shapes.box, { color: iron, at: [lamp, 2.5, 0], size: [0.3, 0.06, 0.3] });
+      g.add(lantern(models, [side * (ARCH_HALF + 0.62), 3.22, 0], 0.6));
     }
     block(g, shapes.box, {
       color: wood[0],
@@ -387,8 +409,8 @@ export const arch = () =>
       const x = -ARCH_HALF - 0.3 + (i / 12) * (ARCH_HALF * 2 + 0.6);
       if (Math.abs(x) < 1.35) continue;
       const at = [x, 4.12 + rng.next() * 0.08, 0.1] as const;
-      block(g, gem, { color: rng.pick(palette.leaves), at, size: [0.36, 0.24, 0.34] });
-      block(g, gem, { color: rng.pick(petals), at: [x, 4.3, 0.26], size: [0.13, 0.12, 0.13] });
+      block(g, bush, { color: rng.pick(palette.leaves), at, size: [0.36, 0.24, 0.34], fade: 0.25 });
+      bloom(g, rng.pick(petals), [x, 4.3, 0.24], 0.15);
     }
     // The sign leans back, so people read it from far. It shows a lantern above waves.
     const sign = new Group();
@@ -406,7 +428,7 @@ export const arch = () =>
           size: [0.2, 0.05 + (y < -0.4 ? 0.02 : 0), 0.13],
           turn: [Math.PI / 2, 0, 0],
         });
-    block(sign, shapes.box, { color: glass, at: [0, 0.16, face], size: [0.34, 0.46, 0.1] });
+    block(sign, shapes.box, { color: glass, fade: 0, at: [0, 0.16, face], size: [0.34, 0.46, 0.1] });
     block(sign, shapes.box, { color: iron, at: [0, 0.43, face], size: [0.5, 0.09, 0.14] });
     block(sign, shapes.box, { color: iron, at: [0, -0.1, face], size: [0.46, 0.09, 0.14] });
     block(sign, shapes.box, { color: iron, at: [0, 0.16, face + 0.04], size: [0.05, 0.46, 0.06] });
@@ -421,16 +443,18 @@ export const arch = () =>
 export const wildflowers = () =>
   made((g) => {
     const rng = new Rng(17);
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 5; i++) {
       const [a, r] = [i * 1.9, i ? 0.42 : 0];
       const [x, z] = [Math.sin(a) * r, Math.cos(a) * r];
-      block(g, new ConeGeometry(1, 1, 3, 1, true), {
+      const high = rng.range(0.36, 0.5);
+      block(g, sprig, {
         color: rng.pick(palette.leaves),
-        at: [x, 0.2, z],
-        size: [0.11, 0.4, 0.11],
-        turn: [rng.range(-0.3, 0.3), 0, rng.range(-0.3, 0.3)],
+        at: [x, 0, z],
+        size: [0.075, high, 0.075],
+        turn: [rng.range(-0.25, 0.25), a, rng.range(-0.25, 0.25)],
+        fade: 0.3,
       });
-      block(g, gem, { color: rng.pick(petals), at: [x, 0.44, z + 0.03], size: [0.12, 0.09, 0.12] });
+      bloom(g, rng.pick(petals), [x, high, z + 0.03], 0.13);
     }
   });
 export const anvil = () =>
@@ -490,7 +514,7 @@ export const wheelbarrow = () =>
 export const signpost = () =>
   made((g) => {
     block(g, shapes.box, { color: post, at: [0, 1.1, 0], size: [0.17, 2.2, 0.17] });
-    block(g, new ConeGeometry(0.72, 1, 4), {
+    block(g, point, {
       color: post,
       at: [0, 2.28, 0],
       size: [0.17, 0.18, 0.17],
@@ -499,7 +523,7 @@ export const signpost = () =>
     const board = (y: number, side: number, turn: number, color: string) => {
       const arm = new Group();
       block(arm, shapes.box, { color, at: [side * 0.5, 0, 0.1], size: [1, 0.3, 0.08] });
-      block(arm, new ConeGeometry(0.72, 1, 4), {
+      block(arm, point, {
         color,
         at: [side * 1.1, 0, 0.1],
         size: [0.21, 0.24, 0.057],
@@ -516,7 +540,7 @@ export const signpost = () =>
   });
 
 /** The planks run towards +z from the beach, and slope up at first. */
-export const jetty = () =>
+export const jetty = (models: Models) =>
   made((g) => {
     const { length, half, height } = VILLAGE_JETTY;
     const plank = 0.5;
@@ -542,14 +566,14 @@ export const jetty = () =>
           color: binding,
           at: [side * (half + 0.12), top - 0.25, along],
           size: [0.17, 0.12, 0.17],
+          worn: 0,
         });
       }
     // A lantern at the end.
     const [x, z] = [half - 0.05, length - 0.3];
-    block(g, shapes.cylinder, { color: post, at: [x, 1.4, z], size: [0.07, 2, 0.07] });
-    block(g, shapes.box, { color: village.glass, at: [x, 2.5, z], size: [0.24, 0.36, 0.24] });
-    for (const y of [2.72, 2.29])
-      block(g, shapes.box, { color: village.iron, at: [x, y, z], size: [0.34, 0.07, 0.34] });
+    block(g, shapes.cylinder, { color: post, at: [x, 1.55, z], size: [0.07, 2.5, 0.07] });
+    block(g, shapes.box, { color: post, at: [x - 0.18, 2.74, z], size: [0.56, 0.08, 0.08] });
+    g.add(lantern(models, [x - 0.36, 2.72, z], 0.5));
   });
 
 // ---------- Between the lamps ----------
@@ -578,9 +602,14 @@ export function garland(from: Vector3, to: Vector3, lights: boolean): Group {
     line.rotation.set(-tilt, heading, 0, 'YXZ');
     if (!i) continue;
     if (lights)
-      block(g, shapes.ball, { color: village.glass, at: [a.x, a.y - 0.09, a.z], size: [0.1, 0.12, 0.1] });
+      block(g, shapes.ball, {
+        color: village.glass,
+        fade: 0,
+        at: [a.x, a.y - 0.09, a.z],
+        size: [0.1, 0.12, 0.1],
+      });
     else {
-      const flag = block(g, new ConeGeometry(0.72, 1, 4), {
+      const flag = block(g, point, {
         color: village.bunting[i % village.bunting.length]!,
         at: [a.x, a.y - 0.19, a.z],
         size: [0.24, 0.36, 0.03],
@@ -612,6 +641,8 @@ export function hen(kind: number): Group {
   return g;
 }
 
+/** It stands high above the square, so it needs less detail than the player. */
+const STATUE_CELLS = 26;
 /** The player in gold, cheering. A body on a skeleton cannot stand in a batch, so its pose is made solid. */
 export function statue(models: Models): readonly Part[] {
   const figure = models.character('barbarian');
@@ -639,7 +670,7 @@ export function statue(models: Models): readonly Part[] {
     for (let i = 0; i < count; i++) colors[position[i * 3 + 1]! < 0.6 ? 1 : 0]!.toArray(tints, i * 3);
     shape.setAttribute('color', new Float32BufferAttribute(tints, 3));
     const solid = block(g, shapes.box, { color: palette.gold, ...whole });
-    solid.geometry = shape;
+    solid.geometry = coarse(shape, STATUE_CELLS);
   });
   const { basin } = village;
   g.children.forEach((part) => {

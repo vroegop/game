@@ -38,18 +38,20 @@ export function sailboat(
     [0.96, 0.8, hull],
     [1.02, 1, wood[2]],
   ] as const;
-  for (const side of [1, -1])
-    for (let k = 1; k < planks.length; k++) {
-      const line = ([share, up]: (typeof planks)[number]): Point[] =>
-        RIBS.map(([z, half, top]) => [side * half * share, up * top, z - (1 - up) * (z > 3 ? 0.5 : 0)]);
-      const [low, high] = [line(planks[k - 1]!), line(planks[k]!)];
-      block(g, sheet(side > 0 ? [high, low] : [low, high], true), { color: planks[k]![2], ...whole });
-    }
+  for (const side of [1, -1]) {
+    const lines = planks.map(([share, up]) =>
+      RIBS.map(([z, half, top]): Point => [side * half * share, up * top, z - (1 - up) * (z > 3 ? 0.5 : 0)]),
+    );
+    const colors: string[] = planks.slice(1).map(([, , color]) => color);
+    // Both sides look outward, so the order of the rows is turned for one of them.
+    if (side > 0) [lines, colors].forEach((list) => list.reverse());
+    block(g, sheet(lines, { twoSided: true, colors }), { color: hull, ...whole });
+  }
   const stern = (half: number, up: number): Point[] => [
     [half * RIBS[0][1], up * RIBS[0][2], RIBS[0][0]],
     [-half * RIBS[0][1], up * RIBS[0][2], RIBS[0][0]],
   ];
-  block(g, sheet([stern(0.35, -0.3), stern(1.02, 1)], true), { color: wood[1], ...whole });
+  block(g, sheet([stern(0.35, -0.3), stern(1.02, 1)], { twoSided: true }), { color: wood[1], ...whole });
   // Rail and deck.
   for (const side of [1, -1])
     for (let i = 1; i < RIBS.length; i++) {

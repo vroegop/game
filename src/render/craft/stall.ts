@@ -3,6 +3,7 @@ import { bake, type Part } from '../engine/geometry';
 import type { Models } from '../engine/models';
 import { palette } from '../palette';
 import { block, shapes } from './block';
+import { lantern } from './lantern';
 import { sheet, type Point } from './sheet';
 
 const { post, wood, trader, village } = palette;
@@ -37,7 +38,7 @@ export function stall(models: Models): readonly Part[] {
       [left!, y, z],
       [right!, y, z],
     ]);
-    block(g, sheet(rows, true), { color, ...whole });
+    block(g, sheet(rows, { twoSided: true }), { color, ...whole });
     // Every stripe ends in a round flap.
     const [z, y] = AWNING.at(-1)!;
     block(g, shapes.cylinder, {
@@ -59,9 +60,7 @@ export function stall(models: Models): readonly Part[] {
   block(g, shapes.box, { color: trader.cloth, at: [0.1, 0.95, 0.2], size: [0.86, 0.03, 0.7] });
   // The lantern that calls customers in the evening.
   const [lx, ly, lz] = STALL_LAMP;
-  block(g, shapes.box, { color: post, at: [lx, ly + 0.2, lz], size: [0.22, 0.06, 0.22] });
-  block(g, shapes.box, { color: palette.lighthouse.glass, at: [lx, ly, lz], size: [0.16, 0.28, 0.16] });
-  block(g, shapes.box, { color: post, at: [lx, ly - 0.17, lz], size: [0.2, 0.05, 0.2] });
+  g.add(lantern(models, [lx, ly + 0.32, lz], 0.42));
 
   const put = (id: Parameters<Models['make']>[0], at: Point, size: number, turn = 0) => {
     const thing = models.make(id, size);

@@ -1,9 +1,9 @@
-import { Box3, ConeGeometry, CylinderGeometry, Group, Vector3 } from 'three';
+import { Box3, CylinderGeometry, Group, Vector3 } from 'three';
 import { TIER, type GearId, type Tier } from '../../core/data';
 import { bake, build } from '../engine/geometry';
-import { tint, type Models, type Tint } from '../engine/models';
+import { tint, type ModelId, type Models, type Tint } from '../engine/models';
 import { palette } from '../palette';
-import { block, shapes } from './block';
+import { block, faceted, shapes } from './block';
 import { hoe, wateringCan } from './farm';
 
 /** The end of the fishing rod, where the line starts. */
@@ -26,25 +26,6 @@ const inGroup = (child: Group, turn: number) => {
   return new Group().add(child);
 };
 
-const BLADES: Partial<Record<Tier, keyof typeof palette.blade>> = {
-  [TIER.copper]: 'copper',
-  [TIER.bronze]: 'bronze',
-  [TIER.steel]: 'steel',
-  [TIER.embersteel]: 'embersteel',
-  [TIER.starmetal]: 'starmetal',
-};
-function sword(tier: Tier): Group {
-  const group = new Group();
-  const [light, dark] = palette.blade[BLADES[tier] ?? 'iron'];
-  const flat = new CylinderGeometry(1, 1, 1, 4);
-  block(group, flat, { color: light, ends: dark, at: [0, 0.82, 0], size: [0.15, 1.05, 0.045] });
-  block(group, new ConeGeometry(1, 1, 4), { color: light, at: [0, 1.48, 0], size: [0.15, 0.27, 0.045] });
-  block(group, shapes.box, { color: palette.hilt, at: [0, 0.27, 0], size: [0.52, 0.1, 0.14] });
-  block(group, shapes.cylinder, { color: palette.grip, at: [0, 0.06, 0], size: [0.05, 0.36, 0.05] });
-  block(group, shapes.ball, { color: palette.hilt, at: [0, -0.16, 0], size: [0.085, 0.085, 0.085] });
-  return build(bake(group));
-}
-
 /** Iron is the color of the model itself. */
 const METALS: Partial<Record<Tier, Tint>> = {
   [TIER.copper]: palette.copperTint,
@@ -55,6 +36,19 @@ const METALS: Partial<Record<Tier, Tint>> = {
   [TIER.starmetal]: palette.starToolTint,
 };
 
+/** The last tiers have a sword of their own. */
+const SWORDS: Partial<Record<Tier, readonly [ModelId, number]>> = {
+  [TIER.froststeel]: ['iceSword', 0.95],
+  [TIER.embersteel]: ['flameSword', 0.8],
+  [TIER.starmetal]: ['longsword', 0.66],
+};
+function sword(models: Models, tier: Tier): Group {
+  const [id, size] = SWORDS[tier] ?? ['broadsword', 1.05];
+  const one = models.make(id, size);
+  const color = METALS[tier];
+  return inGroup(color && id !== 'iceSword' ? tint(one, color, 'metal') : one, Math.PI);
+}
+
 /** The first tool: a flint in the bare hand. */
 function sharpFlint(models: Models): Group {
   const flint = tint(models.make('rockSharp'), palette.flintTint);
@@ -64,19 +58,31 @@ function sharpFlint(models: Models): Group {
   return new Group().add(flint);
 }
 
-/** A stick with a sharp stone tied to it. */
-function flintTool(models: Models, kind: 'axe' | 'pick'): Group {
+const pickHead = faceted(new CylinderGeometry(0.16, 1, 1, 5));
+/** A stick with two sharp stones tied to it. KayKit has an axe like this, and this pick is made to match. */
+function flintPick(): Group {
   const group = new Group();
   block(group, shapes.cylinder, { color: palette.stick, at: [0, 0.22, 0], size: [0.055, 1.15, 0.055] });
-  block(group, shapes.cylinder, { color: palette.binding, at: [0, 0.47, 0], size: [0.078, 0.16, 0.078] });
-  const [z, width, height] = kind === 'pick' ? [0, 0.95, 0.2] : [0.17, 0.5, 0.42];
-  const head = tint(models.make('rockSharp'), palette.flintTint);
-  const size = new Box3().setFromObject(head).getSize(new Vector3());
-  head.scale.set(width / size.x, height / size.y, 0.13 / size.z);
-  head.position.set(0, 0.66 - height / 2, z);
-  head.rotation.y = Math.PI / 2;
-  group.add(head);
-  return group;
+  const [light, dark] = palette.flintPick;
+  for (const side of [1, -1])
+    block(group, pickHead, {
+      color: side > 0 ? light : dark,
+      at: [side * 0.25, 0.6 - Math.abs(side) * 0.03, 0],
+      size: [0.1, side > 0 ? 0.52 : 0.42, 0.075],
+      turn: [0, 0, side * (-Math.PI / 2 - 0.22)],
+    });
+  for (const [y, lean] of [
+    [0.6, 0.6],
+    [0.6, -0.6],
+    [0.46, 0],
+  ] as const)
+    block(group, shapes.cylinder, {
+      color: palette.binding,
+      at: [0, y, 0],
+      size: [0.085, 0.06, 0.115],
+      turn: [0, 0, lean],
+    });
+  return build(bake(group));
 }
 
 /**
@@ -106,11 +112,10 @@ export function tool(models: Models, id: ToolId, tier: Tier = 1): Group {
     case 'sabre':
       return inGroup(models.make('sabre', 0.9), Math.PI);
     case 'sword':
-      if (tier === TIER.froststeel) return inGroup(models.make('iceSword', 0.95), Math.PI);
-      return tier > 1 ? sword(tier) : tool(models, 'axe', tier);
+      return tier > 1 ? sword(models, tier) : tool(models, 'axe', tier);
     case 'axe':
     case 'pick': {
-      if (tier < 2) return inGroup(flintTool(models, id), Math.PI / 2);
+      if (tier < 2) return id === 'pick' ? flintPick() : inGroup(models.make('stoneAxe', 1.1), Math.PI);
       const metal = models.make(id === 'axe' ? 'axe' : 'pickaxe', 1.1);
       const color = METALS[tier];
       return inGroup(color ? tint(metal, color, 'metal') : metal, Math.PI);

@@ -2,8 +2,10 @@ import { Group } from 'three';
 import { DOCK } from '../../core/home/sea';
 import { Rng } from '../../core/rng';
 import { bake, type Part } from '../engine/geometry';
+import type { Models } from '../engine/models';
 import { palette } from '../palette';
 import { block, shapes } from './block';
+import { lantern } from './lantern';
 
 const { wood, woodEnd, post, sail } = palette;
 /** Along the dock, in paces. */
@@ -41,7 +43,7 @@ export function posts(): readonly Part[] {
   return bake(g);
 }
 /** What makes it a harbor: beams, a lantern post, rope, and crates that wait for a ship. */
-export function harbor(): readonly Part[] {
+export function harbor(models: Models): readonly Part[] {
   const g = new Group();
   for (const side of [-1, 1])
     block(g, shapes.box, {
@@ -74,19 +76,14 @@ export function harbor(): readonly Part[] {
   const [x, z] = [DOCK.half + 0.16, DOCK.length - 0.25];
   block(g, shapes.cylinder, { color: post, ends: woodEnd, at: [x, 1.5, z], size: [0.11, 2.6, 0.11] });
   block(g, shapes.box, { color: post, at: [x - 0.25, 2.72, z], size: [0.75, 0.1, 0.1] });
-  block(g, shapes.box, {
-    color: palette.lighthouse.glass,
-    at: [x - 0.52, 2.38, z],
-    size: [0.26, 0.34, 0.26],
-  });
-  block(g, shapes.box, { color: post, at: [x - 0.52, 2.6, z], size: [0.36, 0.1, 0.36] });
+  g.add(lantern(models, [x - 0.52, 2.72, z], 0.55));
   return bake(g);
 }
 /** Where the lamp hangs, seen from the start of the dock. */
 export const LAMP = { along: DOCK.length - 0.25, right: DOCK.half - 0.36, height: 2.4 } as const;
 
 /** The finished dock, for its picture. */
-export function dock(): Part[] {
+export function dock(models: Models): Part[] {
   const planks = new Group();
   for (let i = 0; i < PLANKS; i++) {
     const at = (i + 0.5) * PLANK;
@@ -96,5 +93,5 @@ export function dock(): Part[] {
       size: [DOCK.half * 2 + 0.2, 0.12, PLANK * 0.9],
     });
   }
-  return [...bake(planks), ...posts(), ...harbor()];
+  return [...bake(planks), ...posts(), ...harbor(models)];
 }

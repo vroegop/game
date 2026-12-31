@@ -20,7 +20,7 @@ const MIDDLE = 1.2;
 export class WindowsView implements View {
   private readonly stage: Stage;
   private readonly pieces: PiecesView;
-  private readonly material = new MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  private readonly material = new MeshLambertMaterial({ vertexColors: true });
   private readonly light = { value: new Color() };
   private readonly flock: Flock;
   private windows: Window[] = [];
