@@ -1,5 +1,5 @@
 import type { PictureId } from '../../assets/pictures';
-import { entries, FIRE, JOBS, LANDMARKS, REPAIRS, TRADER } from '../../core/data';
+import { entries, FIRE, JOBS, LANDMARKS, REPAIRS, VILLAGE } from '../../core/data';
 import type { Neighbor } from '../../core/home/folk';
 import type { HearthState } from '../../core/home/hearths';
 import type { Helper } from '../../core/home/helpers';
@@ -109,7 +109,7 @@ function FarSigns() {
         <FarSign sign="far-greatfire" picture="greatfire" label="The Great Fire" broken={fire === 'cold'} />
       )}
       <FarSign sign="far-wreck" picture="flotsam" label="The wreck on the beach" />
-      <FarSign sign="far-trader" picture="trader" label={`${TRADER.name} the trader`} />
+      <FarSign sign="far-village" picture="village" label={VILLAGE.name} />
       <FarSign sign="far-treasure" picture="treasuremap" label="Buried treasure" />
       <div ref={overlay.ref('far-hero')} className="far-hero">
         <Icon name="here" />

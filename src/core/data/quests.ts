@@ -5,6 +5,7 @@ import type { LandmarkId } from './regions';
 import { REPAIRS } from './repairs';
 import { ROCKS, TIMBER, type RockKind } from './gathering';
 import type { WoodId } from './goods';
+import { VILLAGE, VILLAGE_STEPS } from './village';
 
 const woodLevel = (id: WoodId) => `woodcutting level ${TIMBER[id].needs?.level}`;
 const rockLevel = (id: RockKind) => `mining level ${ROCKS[id].needs?.level}`;
@@ -88,6 +89,8 @@ export type DeedId =
   /** Woke up after a storm, met the trader, and got a treasure map. */
   | 'storm'
   | 'trader'
+  /** Found the trading village. */
+  | 'village'
   | 'treasuremap'
   /** Opened something on the beach, swapped something, and dug up a treasure. */
   | 'salvage'
@@ -845,15 +848,35 @@ export const QUESTS = {
     of: 3,
     gems: 3,
   },
-  trade: {
+  village: {
     group: 'explore',
     after: 'forge',
-    needs: 'trader',
+    icon: 'village',
+    text: 'Find the village by the bay',
+    hint: 'East of home, past the Great Oak. People trade there, and their lanterns burn all night',
+    deed: 'village',
+    gems: 10,
+    gives: 'A place to trade',
+  },
+  trade: {
+    group: 'explore',
+    after: 'village',
     icon: 'trader',
     text: 'Swap something with Juno',
-    hint: 'The trader moors at your dock some mornings, and stays for a day',
+    hint: `The stall stands on the square of ${VILLAGE.name}`,
     deed: 'trade',
     gems: 3,
+  },
+  cove: {
+    group: 'explore',
+    after: 'trade',
+    icon: 'village',
+    text: `Help ${VILLAGE.name} grow`,
+    hint: 'Every trade helps. The village builds something new three times',
+    deed: 'trade',
+    of: VILLAGE_STEPS.at(-1)!.trades,
+    gems: 30,
+    gives: 'More to trade, and a statue',
   },
   dig: {
     group: 'explore',
@@ -1114,6 +1137,8 @@ export const QUEST_PATH: readonly QuestId[] = [
   'helper',
   'mendMill',
   'stones',
+  'village',
+  'trade',
   'iron',
   'willow',
   'furnish',

@@ -423,8 +423,8 @@ export class Boat {
       return false;
     }
     if (inland > -draught && inland > before) return false;
-    const { trader } = this.home.surprises;
-    if (trader.blocks({ x, z }) && !trader.blocks(position)) return false;
+    const { village } = this.home;
+    if (village.blocksBoat({ x, z }) && !village.blocksBoat(position)) return false;
     const { stones } = this.home.harbor;
     if (
       stones.some(

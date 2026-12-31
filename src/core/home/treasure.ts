@@ -122,7 +122,7 @@ export class Treasure {
     const at = { x: around.x + Math.sin(angle) * away, z: around.z + Math.cos(angle) * away };
     const inland = land.inland(at.x, at.z);
     if (inland < from || inland > to || HOME_RIVER.edge(at.x, at.z) < 2) return null;
-    if (home.isBlocked(at, OPEN_GROUND)) return null;
+    if (home.village.covers(at) || home.isBlocked(at, OPEN_GROUND)) return null;
     if (home.pieces.list.some((p) => distance(p, at) < FROM_HOME)) return null;
     // There is a way out to most sides.
     let open = 0;

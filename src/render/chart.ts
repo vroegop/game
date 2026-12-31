@@ -6,6 +6,15 @@ import { regionAt } from '../core/home/layout';
 import type { Coast, Island } from '../core/home/coast';
 import { DOCK, LANDS, onDock } from '../core/home/sea';
 import type { Plant } from '../core/home/plants';
+import {
+  isHouse,
+  PAVED,
+  SQUARE,
+  VILLAGE_BEDS,
+  VILLAGE_JETTY,
+  VILLAGE_ROADS,
+  VILLAGE_THINGS,
+} from '../core/home/villageLayout';
 import { clamp, type Vec2 } from '../core/math';
 import { Rng } from '../core/rng';
 import { inRoom } from '../core/rules/grid';
@@ -95,6 +104,7 @@ export function drawChart(canvas: HTMLCanvasElement, home: HomeSim, view: ChartV
   drawIslands(ctx, bold);
   drawRiver(ctx, bold);
   drawPlants(ctx, home, bold, view);
+  drawVillage(ctx, home, bold);
   drawBuildings(ctx, home);
 }
 /** From here on everything is drawn in paces. */
@@ -288,6 +298,56 @@ function hill(ctx: CanvasRenderingContext2D, x: number, z: number, size: number,
   ctx.lineWidth = 0.9 * bold;
   ctx.stroke();
   ctx.restore();
+}
+
+/** Roads, square, fields and roofs of the village. */
+function drawVillage(ctx: CanvasRenderingContext2D, home: HomeSim, bold: number): void {
+  const { chart, styles, soil } = palette;
+  ctx.strokeStyle = chart.trail;
+  for (const { half, line } of VILLAGE_ROADS) {
+    ctx.lineWidth = half * 2;
+    ctx.beginPath();
+    line.forEach(({ x, z }, i) => (i ? ctx.lineTo(x, z) : ctx.moveTo(x, z)));
+    ctx.stroke();
+  }
+  const { x, z, heading, length, half } = VILLAGE_JETTY;
+  ctx.lineWidth = half * 2;
+  ctx.beginPath();
+  ctx.moveTo(x, z);
+  ctx.lineTo(x + Math.sin(heading) * length, z + Math.cos(heading) * length);
+  ctx.stroke();
+  ctx.fillStyle = chart.sand;
+  ctx.beginPath();
+  ctx.arc(SQUARE.x, SQUARE.z, PAVED, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = chart.sea;
+  ctx.beginPath();
+  ctx.arc(SQUARE.x, SQUARE.z, 2, 0, Math.PI * 2);
+  ctx.fill();
+  const box = (at: Vec2 & { turn: number }, wide: number, deep: number, color: string) => {
+    ctx.save();
+    ctx.translate(at.x, at.z);
+    ctx.rotate(-at.turn);
+    ctx.fillStyle = color;
+    ctx.fillRect(-wide, -deep, wide * 2, deep * 2);
+    ctx.restore();
+  };
+  for (const bed of VILLAGE_BEDS) box(bed, 1, 1, soil.tilled[0]);
+  for (const thing of VILLAGE_THINGS) {
+    if (thing.step > home.village.level || !(isHouse(thing.id) || thing.id === 'caravan')) continue;
+    const half = thing.size * (thing.id === 'caravan' ? 0.4 : 0.52);
+    box(thing, half + 0.5 * bold, half + 0.5 * bold, INK);
+    const isGold = /Gold$|market|stables|caravan/.test(thing.id);
+    box(thing, half, half, isGold ? styles.oak.roof[0] : styles.stone.roof[0]);
+  }
+  ctx.fillStyle = chart.tree;
+  ctx.beginPath();
+  for (const { id, x, z, size } of VILLAGE_THINGS) {
+    if (!id.startsWith('tree')) continue;
+    ctx.moveTo(x + size, z);
+    ctx.arc(x, z, 1.25 * size, 0, Math.PI * 2);
+  }
+  ctx.fill();
 }
 
 function drawBuildings(ctx: CanvasRenderingContext2D, home: HomeSim): void {

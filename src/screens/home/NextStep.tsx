@@ -5,6 +5,8 @@ import {
   GOODS,
   LANDMARKS,
   pieceInfo,
+  TRADER,
+  VILLAGE,
   SKILLS,
   type LandmarkId,
   type QuestId,
@@ -136,7 +138,9 @@ function wayTo(landmark: Landmark, found: readonly LandmarkId[]): string | null 
     case 'wreck':
       return 'Break open the crates on the beach';
     case 'trader':
-      return 'Go to the trader at the dock';
+      return `Go to ${TRADER.name}'s stall in ${VILLAGE.name}`;
+    case 'village':
+      return 'Follow the arrow to the village';
     case 'treasure':
       return 'Go to the cross on your map';
     case 'greatfire':

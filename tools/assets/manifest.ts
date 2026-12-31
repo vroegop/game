@@ -18,6 +18,8 @@ const ELVES = 'KayKit Mystery Monthly Series 5 (1.1)/6 - December 2024 - Helpers
 const TOOLS = 'KayKit RPG Tools Bits 1.0/Assets/gltf';
 const PALADIN = 'KayKit Mystery Monthly Series 4 (1.1)/10 - April 2024 - Paladin/characters/gltf';
 const HOARDER = 'KayKit Mystery Monthly Series 6 (1.1)/8 - February 2026 - Hoarder/characters';
+const LOREKEEPER = 'KayKit Mystery Monthly Series 6 (1.1)/1 - July 2025 - Lorekeeper/characters';
+const WEREWOLF = 'KayKit Mystery Monthly Series 4 (1.1)/4 - October 2023 - Werewolf/characters/gltf';
 const FARMERS = 'KayKit Mystery Monthly Series 6 (1.1)/12 - June 2026 - Farmers/characters';
 
 /** Skinned characters. One file each, merged to one draw call per material. */
@@ -31,6 +33,11 @@ export const characters = {
   engineer: `${ADVENTURERS}/Engineer.glb`,
   druid: `${ADVENTURERS}/Druid.glb`,
   hoarder: `${HOARDER}/Hoarder.glb`,
+  ranger: `${ADVENTURERS}/Ranger.glb`,
+  rogue: `${ADVENTURERS}/Rogue.glb`,
+  elder: `${LOREKEEPER}/Lorekeeper.glb`,
+  /** On an ordinary day. */
+  werewolf: `${WEREWOLF}/Werewolf_Man.glb`,
   skeletonMinion: 'KayKit Skeletons 1.1/characters/gltf/Skeleton_Minion.glb',
   skeletonWarrior: 'KayKit Skeletons 1.1/characters/gltf/Skeleton_Warrior.glb',
   skeletonGolem: 'KayKit Skeletons 1.1/characters/gltf/Skeleton_Golem.glb',
@@ -62,6 +69,7 @@ export const rigs = {
       getUp: ['Rig_Medium_Simulation.glb', 'Lie_StandUp'],
       sitDown: ['Rig_Medium_Simulation.glb', 'Sit_Floor_Down'],
       sit: ['Rig_Medium_Simulation.glb', 'Sit_Floor_Idle'],
+      sitChair: ['Rig_Medium_Simulation.glb', 'Sit_Chair_Idle'],
       fishCast: ['Rig_Medium_Tools.glb', 'Fishing_Cast'],
       fishIdle: ['Rig_Medium_Tools.glb', 'Fishing_Idle'],
       fishStruggle: ['Rig_Medium_Tools.glb', 'Fishing_Struggling'],
@@ -172,6 +180,29 @@ export const kits = {
     mine: `${HEXAGON}/buildings/red/building_mine_red.gltf`,
     ship: `${HEXAGON}/units/neutral/ship.gltf`,
 
+    townhall: `${HEXAGON}/buildings/blue/building_townhall_blue.gltf`,
+    tavern: `${HEXAGON}/buildings/blue/building_tavern_blue.gltf`,
+    smithy: `${HEXAGON}/buildings/blue/building_blacksmith_blue.gltf`,
+    market: `${HEXAGON}/buildings/yellow/building_market_yellow.gltf`,
+    cottage: `${HEXAGON}/buildings/blue/building_home_A_blue.gltf`,
+    cottageGold: `${HEXAGON}/buildings/yellow/building_home_A_yellow.gltf`,
+    cottageTall: `${HEXAGON}/buildings/blue/building_home_B_blue.gltf`,
+    cottageTallGold: `${HEXAGON}/buildings/yellow/building_home_B_yellow.gltf`,
+    stables: `${HEXAGON}/buildings/yellow/building_stables_yellow.gltf`,
+    well: `${HEXAGON}/buildings/blue/building_well_blue.gltf`,
+    caravan: `${HEXAGON}/units/neutral/cart_merchant.gltf`,
+    horse: `${HEXAGON}/units/neutral/horse_B.gltf`,
+    horseBrown: `${HEXAGON}/units/neutral/horse_C.gltf`,
+    hay: `${HEXAGON}/decoration/props/haybale.gltf`,
+    vegetables: `${HEXAGON}/decoration/props/crate_long_A.gltf`,
+    fruit: `${HEXAGON}/decoration/props/crate_long_B.gltf`,
+    groceries: `${HEXAGON}/decoration/props/crate_long_C.gltf`,
+    openCrate: `${HEXAGON}/decoration/props/crate_open.gltf`,
+    cask: `${HEXAGON}/decoration/props/barrel.gltf`,
+    bucket: `${HEXAGON}/decoration/props/bucket_water.gltf`,
+    trough: `${HEXAGON}/decoration/props/trough_long.gltf`,
+    lumber: `${HEXAGON}/decoration/props/resource_lumber.gltf`,
+
     crate: `${DUNGEON}/box_small.gltf`,
     trunk: `${DUNGEON}/chest_large.gltf#chest_large`,
     trunkLid: `${DUNGEON}/chest_large.gltf#chest_large_lid`,
@@ -249,7 +280,21 @@ export const simplified: Record<string, number> = {
   treasureMap: 0.5,
   mill: 0.6,
   ship: 0.6,
+  townhall: 0.7,
+  tavern: 0.6,
+  smithy: 0.6,
+  market: 0.6,
+  stables: 0.6,
+  caravan: 0.6,
+  cottageTall: 0.8,
+  cottageTallGold: 0.8,
+  vegetables: 0.4,
+  fruit: 0.4,
+  groceries: 0.5,
 };
 
 /** Characters are small on the screen, and each one is drawn twice because of its shadow. */
-export const characterDetail = { usual: 0.5, hoarder: 0.24 } as Record<string, number> & { usual: number };
+export const characterDetail = { usual: 0.5, hoarder: 0.2, elder: 0.3, ranger: 0.3, rogue: 0.3, werewolf: 0.4 } as Record<
+  string,
+  number
+> & { usual: number };

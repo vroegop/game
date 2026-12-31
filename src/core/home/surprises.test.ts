@@ -26,9 +26,9 @@ import { SAVE_VERSION, migrations, parseSave, defaultSave } from '../save/schema
 import { HOME_RIVER } from './island';
 import { homeLayout } from './layout';
 import { PLAYER } from './pieces';
-import { inlandAt, onDock, outerAt } from './sea';
+import { outerAt } from './sea';
 import { CHEST, CRATES, place } from './surprises';
-import { STALL, TRADER_BERTH } from './trader';
+import { STALL } from './trader';
 
 const DT = 1 / 60;
 /** Someone with a house, a bed and a copper tool. */
@@ -102,19 +102,18 @@ function house(state: GameState, off = { x: 0, z: 0 }): void {
     state.home.pieces.push({ id, ...spot, ...(id === 'bed' ? { owner: PLAYER } : {}) });
   }
 }
-const withDock = (state: GameState) => {
-  state.home.dock = {};
-  state.player.quests.counts.dock = 1;
+const knowsVillage = (state: GameState) => {
+  state.home.village.known = true;
 };
 const lastWas =
   (last: 'storm' | 'trader', day = 100) =>
   (state: GameState) => {
-    withDock(state);
+    knowsVillage(state);
     Object.assign(state.home.surprises, { last, day });
   };
-/** Lets the trader come tomorrow. */
+/** Lets the trader have something new tomorrow. */
 const traderNext = (state: GameState) => {
-  withDock(state);
+  knowsVillage(state);
   Object.assign(state.home.surprises, { next: 'trader', last: 'storm', day: 99 });
 };
 
@@ -145,7 +144,7 @@ describe('mornings', () => {
     expect(JSON.stringify(home.pieces.save())).toBe(pieces);
   });
 
-  it('bring the trader on every real day, and no more to someone who naps', () => {
+  it('fill the stall of the trader on every real day, and no more to someone who naps', () => {
     const { night, home } = start(lastWas('storm'));
     // It is still the same day, and hardly any time has passed.
     for (let i = 0; i < 4; i++) expect(night().surprise).toBeNull();
@@ -174,7 +173,7 @@ describe('mornings', () => {
   });
 
   it.each([1, 2, 3])(
-    'bring the trader again to someone who plays on, never twice as late (world %i)',
+    'fill the stall again for someone who plays on, never twice as late (world %i)',
     (seed) => {
       const { night, run, player } = start(lastWas('storm'), seed);
       let nights = 0;
@@ -195,7 +194,7 @@ describe('mornings', () => {
     expect(night().surprise).toMatchObject({ lucky: true });
   });
 
-  it('only bring the trader to someone with a dock', () => {
+  it('only fill the stall for someone who found the village', () => {
     const { night } = start((s) => Object.assign(s.home.surprises, { last: 'storm', day: 1 }));
     expect(night().surprise).toBeNull();
   });
@@ -272,22 +271,28 @@ describe('after a storm', () => {
 });
 
 describe('the trader', () => {
-  it('comes in the morning, stands by the dock, and leaves when the player sleeps', () => {
+  it('stands at the stall in the village, day and night', () => {
     const { night, home, run, seen } = start(traderNext);
     expect(night().surprise).toMatchObject({ id: 'trader', lucky: true });
     const { trader } = home.surprises;
-    expect(inlandAt(STALL.x, STALL.z)).toBeGreaterThan(1.9);
-    expect(inlandAt(trader.body.position.x, trader.body.position.z)).toBeLessThan(5);
-    expect(inlandAt(TRADER_BERTH.x, TRADER_BERTH.z)).toBeLessThan(-2.4);
-    home.hero.place(onDock(-1.2, -2.4));
+    home.hero.place(home.freeSpot({ x: STALL.x + 1, z: STALL.z + 2 }));
     run(0.3);
     expect(home.offer).toMatchObject({ id: 'trade', ready: true });
     expect(trader.met).toBe(true);
     home.accept();
     expect(seen).toContain('traderTalks');
     night();
-    expect(seen).toContain('traderLeft');
-    expect(trader.today).toBeNull();
+    expect(trader.today).not.toBeNull();
+  });
+
+  it('keeps a gift until the player comes for it', () => {
+    const { night, home } = start(traderNext);
+    night();
+    const { gift, deals } = home.surprises.trader.today!;
+    expect(gift).not.toBeNull();
+    home.surprises.trader.restock(false);
+    expect(home.surprises.trader.today!.gift).toEqual(gift);
+    expect(home.surprises.trader.today!.deals).not.toBe(deals);
   });
 
   it('swaps what the player has a lot of, as often as it is for sale', () => {

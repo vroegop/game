@@ -19,7 +19,7 @@ import type { Circle } from '../rules/path';
 import type { HomeSim, Offer } from './home';
 import { HOME_RIVER } from './island';
 import { FIRES, LANDMARK_SPOTS } from './layout';
-import { DOCK, inlandAt, isletAt, outerAt } from './sea';
+import { DOCK, inlandAt, isletAt } from './sea';
 import { Trader, type TraderState } from './trader';
 import { Treasure } from './treasure';
 
@@ -86,7 +86,7 @@ export const place = ({ x, z, turn }: Vec2 & { turn: number }, [side, out]: Offs
   z: z - Math.sin(turn) * side + Math.cos(turn) * out,
 });
 
-/** Storms, the trader and buried treasure: a reason to look around in the morning. */
+/** Storms, new goods at the trader and buried treasure: a reason to look around in the morning. */
 export class Surprises {
   /** Goes up when something appears or leaves that stands in the way. */
   version = 0;
@@ -182,13 +182,8 @@ export class Surprises {
   private get isTraderDue(): boolean {
     const { since } = this.state;
     const { apart, chance } = SURPRISE;
-    if (!this.canMoor) return false;
+    if (!this.home.village.known) return false;
     return this.isNewDay || (since >= apart && this.rng.chance(Math.max(chance, since / (2 * apart))));
-  }
-  /** The trader needs the dock, and a player who wakes up near it. */
-  private get canMoor(): boolean {
-    const { dock, hero } = this.home;
-    return dock.open && !outerAt(hero.position);
   }
 
   step(dt: number): void {
@@ -214,16 +209,10 @@ export class Surprises {
 
   /** The player goes to bed. */
   nightFalls(): void {
-    const { state, trader } = this;
-    if (trader.today) {
-      trader.leave();
-      this.version += 1;
-    }
+    const { state, home } = this;
     if (this.isReady && !state.next) this.decide();
     // Midnight may have passed since the evening.
-    if (this.isReady && state.next === 'none' && this.isNewDay && this.canMoor) state.next = 'trader';
-    // Nobody is there to trade with when the player sleeps on a far island.
-    if (state.next === 'trader' && !this.canMoor) state.next = 'none';
+    if (this.isReady && state.next === 'none' && this.isNewDay && home.village.known) state.next = 'trader';
     if (state.next === 'storm') this.untilThunder = 1.2;
   }
   /** The player wakes up. Returns what came in the night. */
@@ -240,10 +229,10 @@ export class Surprises {
     }
     if (!next || next === 'none') return null;
     if (next === 'storm' && !this.washAshore(lucky)) return null;
-    if (next === 'trader') this.trader.arrive(lucky);
+    if (next === 'trader') this.trader.restock(lucky);
     Object.assign(state, { last: next, since: 0, day: this.today });
     this.version += 1;
-    home.player.reach(next);
+    if (next === 'storm') home.player.reach(next);
     const damaged = next === 'storm' && home.boat.weather();
     return { id: next, lucky, damaged, chest: next === 'storm' && this.wreck?.chest === 'closed' };
   }
@@ -256,7 +245,7 @@ export class Surprises {
   }
   get obstacles(): Circle[] {
     const { wreck } = this;
-    const list: Circle[] = this.trader.obstacles;
+    const list: Circle[] = [];
     if (!wreck) return list;
     list.push({ ...place(wreck, HULL), r: HULL_RADIUS });
     for (const i of wreck.crates) list.push({ ...place(wreck, CRATES[i]!), r: CRATE_RADIUS });
@@ -304,7 +293,7 @@ export class Surprises {
   }
   private hasRoom(spot: Vec2 & { turn: number }): boolean {
     const { home } = this;
-    if (distance(spot, DOCK) < 12 || isletAt(spot)) return false;
+    if (distance(spot, DOCK) < 12 || isletAt(spot) || home.village.covers(spot, 8)) return false;
     if (FIRES.some((fire) => distance(spot, fire) < FROM_FIRES)) return false;
     if (LANDMARK_IDS.some((id) => distance(spot, LANDMARK_SPOTS[id]) < FROM_LANDMARKS)) return false;
     return [HULL, CHEST, ...CRATES].every((offset) => {
@@ -436,12 +425,14 @@ export class Surprises {
   get calling(): { id: SurpriseId | 'treasure'; at: Vec2 } | null {
     const { wreck, trader, treasure, home } = this;
     if (wreck && !this.sawWreck && this.hasSalvage) return { id: 'storm', at: wreck };
-    if (trader.today && !trader.met) return { id: 'trader', at: trader.body.position };
+    const isClose = (at: Vec2) => distance(at, home.hero.position) < CALLS;
+    if (trader.today && !trader.met && isClose(trader.body.position))
+      return { id: 'trader', at: trader.body.position };
     const { at } = treasure;
-    return at && distance(at, home.hero.position) < CALLS ? { id: 'treasure', at } : null;
+    return at && isClose(at) ? { id: 'treasure', at } : null;
   }
 }
 /** The hour of the evening in which it storms as hard as it can before the night. */
 const STORMS = 0.62;
-/** From this far a buried treasure shows the way. Until then there is the map. */
+/** From this far the stall and a buried treasure show the way. Until then there is the map. */
 const CALLS = 45;

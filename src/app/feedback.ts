@@ -13,6 +13,8 @@ import {
   LANDMARKS,
   REPAIRS,
   REGIONS,
+  VILLAGE,
+  VILLAGE_STEPS,
   WAYSTONES,
   ENERGY,
   mealInfo,
@@ -758,8 +760,8 @@ function aboutSurprise({
 }: NonNullable<GameEvents['morning']['surprise']>): string {
   if (id === 'trader')
     return lucky
-      ? `${TRADER.name} the trader is at your dock, with a gift for you.`
-      : `${TRADER.name} the trader is at your dock until tonight.`;
+      ? `${TRADER.name} has new goods in ${VILLAGE.name}, and a gift for you.`
+      : `${TRADER.name} has new goods in ${VILLAGE.name}.`;
   if (damaged)
     return `The storm damaged your boat. It sails slowly until you repair it.${chest ? ' But there is a treasure chest on the beach!' : ''}`;
   return chest
@@ -810,7 +812,13 @@ function connectSurprises(events: Emitter<GameEvents>): void {
     audio.play('bell');
     useGame.getState().openSheet('trade');
   });
-  events.on('traderLeft', () => note('trader', `${TRADER.name} sails on`));
+  events.on('villageFound', () =>
+    proud('village', VILLAGE.name, `You can trade here. +${VILLAGE.gems} gems as a welcome`),
+  );
+  events.on('villageGrew', ({ step }) => {
+    const { name, text, gives } = VILLAGE_STEPS[step - 1]!;
+    onceClosed(() => proud('village', name, `${text}${/[!?]$/.test(text) ? '' : '.'} ${gives}`));
+  });
 }
 /** Runs at once, or when the open sheet is closed. */
 function onceClosed(run: () => void): void {

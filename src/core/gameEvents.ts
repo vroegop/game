@@ -159,8 +159,6 @@ export interface GameEvents {
   traderTalks: undefined;
   traded: { loot: Loot };
   giftTaken: { loot: Loot };
-  /** Until another morning. */
-  traderLeft: undefined;
   /** The player knows where a treasure lies. */
   mapFound: { at: Vec2 };
   /** `part` is how far the hole is, 0 to 1. */
@@ -223,6 +221,9 @@ export interface GameEvents {
   landmarkFound: { id: LandmarkId; found: number };
   /** An old stone lights up, and the player can move there from now on. */
   waystoneFound: { id: WaystoneId; found: number };
+  /** The player finds the trading village, and later trades make it grow. */
+  villageFound: undefined;
+  villageGrew: { step: number };
   movedQuickly: { from: Vec2; to: Vec2; price: number };
   repairFed: { id: LandmarkId; good: GoodId };
   repairBlow: { id: LandmarkId; at: Vec2; move: RepairMove };

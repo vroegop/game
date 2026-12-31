@@ -49,6 +49,8 @@ function pictureOf(place: Destination): PictureId {
       return landmarkPicture(place.id);
     case 'waystone':
       return 'waystone';
+    case 'village':
+      return 'village';
     case 'boat':
       return place.id;
   }

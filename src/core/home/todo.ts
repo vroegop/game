@@ -24,6 +24,7 @@ import {
   repairInfo,
   stationInfo,
   TIER,
+  VILLAGE_STEPS,
   wareInfo,
   WAYSTONES,
   type FolkId,
@@ -53,7 +54,7 @@ export interface Todo {
 
 /** Everything that belongs to a quest, with what is done already. Empty when there is only one thing to do. */
 export function todoOf(home: HomeSim, id: QuestId): Todo[] {
-  const { player, pieces, explorer, repairs, greatFire, folk, plants, works } = home;
+  const { player, pieces, explorer, repairs, greatFire, folk, plants, works, village } = home;
   const { gear, stock, quests, hunts } = player;
   const { count, of } = quests.quest(id);
   const line = (text: string, done: boolean): Todo => ({ text, done });
@@ -68,6 +69,8 @@ export function todoOf(home: HomeSim, id: QuestId): Todo[] {
   switch (id) {
     case 'mendLighthouse':
       return repairOf('lighthouse');
+    case 'cove':
+      return VILLAGE_STEPS.map(({ name, trades }) => counted(name, village.trades, trades));
     case 'mendMill':
       return repairOf('mill');
     case 'mendOak':

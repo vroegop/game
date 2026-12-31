@@ -72,6 +72,7 @@ import {
   type RepairMove,
   type Tier,
   TRADER,
+  VILLAGE,
   type CaptainId,
   type PartId,
   WAYSTONE,
@@ -131,6 +132,8 @@ import { settle, settleCamps } from './settle';
 import { Wind } from './wind';
 import { newWorks, Works, type Station, type WorksState } from './works';
 import { Strangers } from './strangers';
+import { newVillage, Village, type VillageState } from './village';
+import { isOnJetty, jettyHeight, villageObstacles } from './villageLayout';
 import { newSurprises, Surprises, type SurprisesState } from './surprises';
 import {
   isOwn,
@@ -181,6 +184,7 @@ export interface HomeState extends PlantsState {
   folk: FolkState;
   /** Storms, the trader and buried treasure. */
   surprises: SurprisesState;
+  village: VillageState;
   /** Whether the hero starts on trees and rocks by themselves. */
   autoWork: boolean;
   /** What opened in the build menu and was looked at there. Null in a home from before that was noted. */
@@ -215,6 +219,7 @@ export const newHome = (): HomeState => ({
   greatFire: null,
   folk: newFolk(),
   surprises: newSurprises(),
+  village: newVillage(),
   autoWork: true,
   knownPieces: [],
 });
@@ -383,6 +388,7 @@ export class HomeSim {
   readonly quickMoves: QuickMoves;
   readonly repairs: Repairs;
   readonly surprises: Surprises;
+  readonly village: Village;
   readonly greatFire: GreatFire;
   readonly folk: Folk;
   /** The house that the player is building. */
@@ -463,6 +469,7 @@ export class HomeSim {
       ...GATE_POSTS,
       ...HOME_RIVER.deep,
       ...this.plants.scenery.flatMap(footprint),
+      ...villageObstacles(0),
     ]);
     this.strangers = new Strangers(
       this,
@@ -471,6 +478,8 @@ export class HomeSim {
     );
     this.repairs = new Repairs(this, state.repairs);
     this.surprises = new Surprises(this, state.surprises);
+    this.fixed.add(this.surprises.trader.obstacle);
+    this.village = new Village(this, state.village);
     this.kitchen = new Kitchen(this);
     this.hearths = new Hearths(this, state.hearths);
     this.folk = new Folk(this, state.folk);
@@ -534,6 +543,7 @@ export class HomeSim {
       greatFire: this.greatFire.save(),
       folk: this.folk.save(),
       surprises: this.surprises.save(),
+      village: this.village.save(),
       autoWork: this.autoWork,
       knownPieces: this.builder.menu.save(),
     };
@@ -548,7 +558,7 @@ export class HomeSim {
     this.left = null;
     if (!left) return;
     if (left.aboard) this.boat.resume();
-    else if (this.dock.open && isOnDock(left)) hero.place(left);
+    else if ((this.dock.open && isOnDock(left)) || isOnJetty(left)) hero.place(left);
     else hero.place(this.standable(left));
     Object.assign(this.anchor, hero.position);
     this.look();
@@ -644,6 +654,7 @@ export class HomeSim {
     this.strangers.step(dt);
     this.folk.step(dt);
     this.surprises.step(dt);
+    this.village.step(dt);
   }
 
   /** On the boat, and on the way to it and back. */
@@ -787,7 +798,7 @@ export class HomeSim {
   private survey() {
     const { plants, pieces, gate } = this;
     const { moving } = this.builder;
-    const key = `${plants.version},${pieces.version},${this.repairs.version},${gate.open},${this.strangers.version},${this.folk.version},${this.greatFire.version},${this.surprises.version},${moving?.key ?? ''}`;
+    const key = `${plants.version},${pieces.version},${this.repairs.version},${gate.open},${this.strangers.version},${this.folk.version},${this.greatFire.version},${this.surprises.version},${this.village.version},${moving?.key ?? ''}`;
     if (this.groundCache?.key === key) return this.groundCache;
     const built = new Near<Circle>();
     if (!gate.open) built.add({ x: gate.x, z: gate.z, r: 0.9 });
@@ -800,6 +811,7 @@ export class HomeSim {
     for (const circle of this.folk.obstacles) built.add(circle);
     for (const circle of this.greatFire.obstacles) built.add(circle);
     for (const circle of this.surprises.obstacles) built.add(circle);
+    for (const circle of this.village.obstacles) built.add(circle);
     this.built = built;
     const inside = (x: number, z: number) => settledInland(x, z) > 1.9;
     this.groundCache = { key, ground: new Ground(0.28, this.obstacles, pieces.walls, inside) };
@@ -815,7 +827,7 @@ export class HomeSim {
   }
   /** Height of what the hero stands on. */
   floorAt(p: Vec2): number {
-    return this.dock.open ? dockHeight(p) : 0;
+    return (this.dock.open ? dockHeight(p) : 0) || jettyHeight(p);
   }
   /** Whether two places are on the same land. */
   sameLand(a: Vec2, b: Vec2): boolean {
@@ -847,7 +859,8 @@ export class HomeSim {
     for (const side of [0, 0.6, -0.6, 1.2, -1.2]) {
       const x = position.x + Math.sin(heading + side) * length * Math.cos(side);
       const z = position.z + Math.cos(heading + side) * length * Math.cos(side);
-      if (inlandAt(x, z) < WALKABLE && !(this.dock.open && isOnDock({ x, z }))) continue;
+      if (inlandAt(x, z) < WALKABLE && !(this.dock.open && isOnDock({ x, z })) && !isOnJetty({ x, z }))
+        continue;
       position.x = x;
       position.z = z;
       return;
@@ -1436,6 +1449,7 @@ export class HomeSim {
   problemWith(id: PieceId, at: Spot, moving: Piece | null = null): string {
     if (!moving && this.replaces(id, at)) return '';
     if (isletAt(at)) return 'The tide washes over islets. Build on larger land';
+    if (this.village.covers(at)) return `This land belongs to ${VILLAGE.name}`;
     if (pieceInfo(id).kind === 'plan') return this.plan.problemWith(at);
     if (pieceInfo(id).kind === 'hung') return this.problemOnWall(id, at, moving);
     if (pieceInfo(id).outdoors && this.pieces.rooms.some((room) => inRoom(room, at)))
@@ -1465,6 +1479,7 @@ export class HomeSim {
   /** Why there is no room for a piece, or an empty string. */
   problemOnSite(id: PieceId, at: Spot, moving: Piece | null = null): string {
     const { kind } = pieceInfo(id);
+    if (this.village.covers(at)) return `This land belongs to ${VILLAGE.name}`;
     if (settledInland(at.x, at.z) < BUILDABLE) return 'Too close to the sea';
     if (id === 'fishpot') {
       const water = Math.min(settledInland(at.x, at.z), HOME_RIVER.edge(at.x, at.z));

@@ -1,6 +1,7 @@
 import { GATE, pieceInfo, roleOf, WAYSTONE_IDS, waystoneAt } from '../../core/data';
 import { CAMP, HOME_RIVER } from '../../core/home/island';
 import { FIRES, footprint } from '../../core/home/layout';
+import { PAVED, SQUARE, VILLAGE_BEDS, VILLAGE_ROADS, villageObstacles } from '../../core/home/villageLayout';
 import type { Vec2 } from '../../core/math';
 import type { Wear } from '../engine/land';
 import type { Stage, View } from '../engine/stage';
@@ -34,6 +35,12 @@ export class GroundView implements View {
     for (const id of WAYSTONE_IDS) wear.dig(waystoneAt(id), 2.4, 0.9);
     // People danced around the Great Fire once.
     wear.dig(stage.game.home.greatFire, 6.2, 0.95);
+    // The village: bare earth under the square and the fields, roads, and shade beside everything.
+    wear.dig(SQUARE, PAVED + 1, 1);
+    for (const { half, line } of VILLAGE_ROADS)
+      line.slice(1).forEach((to, i) => wear.path(line[i]!, to, half, 0.95));
+    for (const bed of VILLAGE_BEDS) wear.dig(bed, 1.6, 0.8);
+    for (const at of villageObstacles(0)) wear.shade(at, at.r + 1, 0.7);
     if (!HOME_RIVER.between(CAMP, GATE)) wear.path(CAMP, GATE, 0.75, 0.7);
     wear.keep();
   }

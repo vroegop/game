@@ -48,6 +48,7 @@ export type Gait =
   | 'fishStruggle'
   | 'lie'
   | 'sit'
+  | 'sitChair'
   | 'idle'
   | 'walk'
   | 'run'

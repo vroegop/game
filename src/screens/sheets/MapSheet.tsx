@@ -12,7 +12,7 @@ import {
   questInfo,
   REGIONS,
   REPAIRS,
-  TRADER,
+  VILLAGE,
   waystoneAt,
   WAYSTONES,
   type LandmarkId,
@@ -21,6 +21,7 @@ import type { Explorer } from '../../core/home/explore';
 import { placeOf } from '../../core/home/guide';
 import { CAMP } from '../../core/home/island';
 import { LANDMARK_SPOTS } from '../../core/home/layout';
+import { SQUARE } from '../../core/home/villageLayout';
 import type { Vec2 } from '../../core/math';
 import {
   type ChartView,
@@ -95,13 +96,13 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
   };
   const { repairs } = home;
   const { hero, helpers, guide, pieces, boat, plants, strangers } = home;
-  const { surprises, greatFire, folk } = home;
+  const { surprises, greatFire, folk, village } = home;
   const { at: treasure } = surprises.treasure;
   const beds = pieces.ownBeds;
   const { pinned } = player.quests;
   const target = guide.landmark();
-  // The next landmark already has a sign of its own.
-  const goal = target && target.type !== 'place' ? placeOf(target) : null;
+  // The next landmark and the village already have a sign of their own.
+  const goal = target && target.type !== 'place' && target.type !== 'trader' ? placeOf(target) : null;
   return (
     <Sheet title="Your world" leaving={leaving} onClose={onClose}>
       <div className={`map ${view.half > WIDE ? 'map--wide' : ''}`}>
@@ -202,10 +203,14 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
             <Picture id="flotsam" label="The wreck on the beach" />
           </span>
         )}
-        {surprises.trader.today && target?.type !== 'trader' && (
-          <span className="map__sign" style={towards(surprises.trader.body.position)}>
-            <Picture id="trader" label={`${TRADER.name} the trader`} />
-          </span>
+        {village.known && (
+          <MapPlace
+            move={placeAt('village')}
+            className={target?.type === 'trader' ? 'map__sign--goal' : ''}
+            style={towards(SQUARE)}
+          >
+            <Picture id="village" label={VILLAGE.name} />
+          </MapPlace>
         )}
         {treasure && (
           <span

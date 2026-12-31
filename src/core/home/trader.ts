@@ -3,22 +3,19 @@ import { distance, type Vec2 } from '../math';
 import { traderDeals, traderOrder, type Deal, type Order } from '../rules/loot';
 import type { Circle } from '../rules/path';
 import { Body } from '../sim/body';
-import { onDock } from './sea';
 import type { Offer } from './home';
 import type { Surprises } from './surprises';
+import { VILLAGE_THINGS } from './villageLayout';
 
-/** On the sand beside the start of the dock, where nobody can build. */
-export const STALL = { ...onDock(-0.5, -4.6), turn: 0.62 } as const;
+const place = VILLAGE_THINGS.find(({ id }) => id === 'stall')!;
+/** On the square of the village. */
+export const STALL = { x: place.x, z: place.z, turn: place.turn } as const;
 const beside = (right: number, back: number): Vec2 => ({
   x: STALL.x + Math.cos(STALL.turn) * right - Math.sin(STALL.turn) * back,
   z: STALL.z - Math.sin(STALL.turn) * right - Math.cos(STALL.turn) * back,
 });
 /** In front of the awning, or nobody would see who sells here. */
 const STAND = beside(-1.95, -0.6);
-/** On the other side of the dock than the boat of the player. */
-export const TRADER_BERTH = onDock(8.2, -4);
-/** How close the boat of the player can come to it. */
-const KEEP_OFF = 3.4;
 const NOTICES = 9;
 const TALKS = 3.4;
 
@@ -26,14 +23,14 @@ export interface TraderState {
   deals: Deal[];
   /** Null when it is done, or when there was none. */
   order: Order | null;
-  /** On the first visit of a real day there is something for nothing. */
+  /** On a new real day there is something for nothing. It waits until the player comes for it. */
   gift: Loot | null;
 }
 
-/** Someone who comes by boat, stays for one day, and swaps what the player has too much of. */
+/** Someone with a stall in the village, who swaps what the player has too much of. There is something new most mornings. */
 export class Trader {
   readonly body = new Body(STAND, STALL.turn);
-  /** The player was there today. */
+  /** The player was there since there is something new. */
   met = false;
   private stay: TraderState | null;
   private readonly surprises: Surprises;
@@ -46,21 +43,13 @@ export class Trader {
     return this.stay && structuredCopy(this.stay);
   }
 
-  /** What they have today, or null when they are at sea. */
+  /** What lies on the stall, or null before the player found the village. */
   get today(): Readonly<TraderState> | null {
     return this.stay;
   }
-  get obstacles(): Circle[] {
-    if (!this.stay) return [];
-    return [
-      { ...beside(-0.6, 0), r: 0.75 },
-      { ...beside(0.6, 0), r: 0.75 },
-      { ...STAND, r: 0.5 },
-    ];
-  }
-  /** Whether their boat lies in the way of another one. */
-  blocks(at: Vec2): boolean {
-    return this.stay !== null && distance(TRADER_BERTH, at) < KEEP_OFF;
+  /** Where they stand. */
+  get obstacle(): Circle {
+    return { ...STAND, r: 0.5 };
   }
 
   /** What they say today. It changes with every visit. */
@@ -70,22 +59,24 @@ export class Trader {
     return hello[visits <= hello.length ? visits - 1 : 1 + (visits % (hello.length - 1))]!;
   }
 
-  arrive(lucky: boolean): void {
-    const { rng, taste } = this.surprises;
-    const deals = traderDeals(taste, rng);
-    const forSale = deals.some(({ get }) => get.map);
-    const gift: Loot | null = !lucky ? null : taste.hasMap || forSale ? { seeds: 3 } : { map: true };
-    this.stay = { deals, order: traderOrder(taste, rng), gift };
-    this.met = false;
+  /** The player finds the village, and everything is new. */
+  settleIn(): void {
+    if (!this.stay) this.restock(true);
   }
-  leave(): void {
-    if (!this.stay) return;
-    this.stay = null;
-    this.surprises.home.events.emit('traderLeft', undefined);
+  /** Something new lies on the stall. */
+  restock(lucky: boolean): void {
+    const { rng, taste, home } = this.surprises;
+    const { village, player } = home;
+    const deals = traderDeals(taste, rng, village.swaps);
+    const forSale = deals.some(({ get }) => get.map);
+    const old = this.stay?.gift ?? null;
+    const gift: Loot | null = !lucky ? old : taste.hasMap || forSale ? { seeds: 3 } : { map: true };
+    this.stay = { deals, order: traderOrder(taste, rng, village.pays), gift };
+    this.met = false;
+    player.reach('trader');
   }
 
   step(dt: number): void {
-    if (!this.stay) return;
     const { body, surprises } = this;
     const { position } = surprises.home.hero;
     body.begin();
@@ -102,7 +93,8 @@ export class Trader {
 
   get offer(): Offer | null {
     const { events, hero } = this.surprises.home;
-    if (!this.stay || distance(hero.position, STALL) > TALKS) return null;
+    if (!this.stay || Math.min(distance(hero.position, STALL), distance(hero.position, STAND)) > TALKS)
+      return null;
     const run = () => {
       hero.look(this.body.position);
       events.emit('traderTalks', undefined);
@@ -146,7 +138,9 @@ export class Trader {
     this.surprises.receive(loot, home.hero.position);
     this.body.perform('cheer', { speed: 1.2 });
     home.events.emit('traded', { loot });
+    const { level } = home.village;
     home.player.reach('trade');
+    home.village.grow(level);
   }
 }
 
