@@ -388,7 +388,7 @@ describe('the mill', () => {
     home.works.rush();
     expect([player.stock.count('flour'), player.stock.gems]).toEqual([1, 3]);
     expect(home.works.enlarge()).toBe(true);
-    expect(game.save().home.works.levels).toEqual({ furnace: 0, mill: 1 });
+    expect(game.save().home.works.levels).toEqual({ furnace: 0, mill: 1, anvil: 0 });
   });
   it('leaves people without wheat alone', () => {
     const { home, run } = beside((s) => (s.player.stock.chest = {}));

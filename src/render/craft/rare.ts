@@ -93,6 +93,59 @@ export function largerFurnace(models: Models, level: number): readonly Part[] {
   return bake(g);
 }
 
+/** An anvil after so many upgrades. Every level adds a part of the metal that it took. */
+export function betterAnvil(models: Models, level: number): readonly Part[] {
+  const g = new Group();
+  const { stone, blade, wood, woodEnd, parts } = palette;
+  const anvil = models.make('anvil', 1);
+  anvil.position.y = 0.1;
+  g.add(anvil);
+  // A floor of stone, with a copper edge at the front.
+  block(g, shapes.box, { color: stone[1], at: [0, 0.05, 0], size: [1.7, 0.1, 1.5] });
+  block(g, shapes.box, { color: blade.copper[0], at: [0, 0.09, 0.74], size: [1.1, 0.08, 0.1] });
+  // Bronze: a tub of water to cool what was forged.
+  if (level > 1) {
+    const [light, dark] = blade.bronze;
+    block(g, round, { color: wood[1], ends: woodEnd, at: [0.58, 0.3, 0.42], size: [0.24, 0.42, 0.24] });
+    for (const y of [0.2, 0.42])
+      block(g, round, { color: light, ends: dark, at: [0.58, y, 0.42], size: [0.26, 0.06, 0.26] });
+    block(g, round, {
+      color: palette.water[2],
+      at: [0.58, 0.5, 0.42],
+      size: [0.2, 0.04, 0.2],
+      worn: 0,
+      fade: 0,
+    });
+  }
+  // Iron: a rack with a hammer and tongs.
+  if (level > 2) {
+    const [light, dark] = blade.iron;
+    for (const x of [0.2, 0.78])
+      block(g, shapes.box, { color: wood[0], at: [x, 0.62, -0.62], size: [0.1, 1.08, 0.1] });
+    block(g, shapes.box, { color: dark, at: [0.49, 1.06, -0.62], size: [0.74, 0.1, 0.12] });
+    block(g, shapes.box, { color: wood[2], at: [0.38, 0.78, -0.54], size: [0.06, 0.44, 0.06] });
+    block(g, shapes.box, { color: light, at: [0.38, 0.58, -0.54], size: [0.24, 0.15, 0.14] });
+    for (const x of [0.6, 0.68])
+      block(g, shapes.box, { color: light, at: [x, 0.74, -0.54], size: [0.04, 0.52, 0.05] });
+  }
+  // Steel: corners on the floor, and a brazier of embers.
+  if (level > 3) {
+    const [light, dark] = blade.steel;
+    for (const x of [-0.78, 0.78])
+      for (const z of [-0.68, 0.68])
+        block(g, shapes.box, { color: light, at: [x, 0.09, z], size: [0.22, 0.16, 0.22] });
+    block(g, round, { color: dark, ends: light, at: [-0.62, 0.24, 0.34], size: [0.22, 0.28, 0.22] });
+    block(g, round, { color: light, at: [-0.62, 0.38, 0.34], size: [0.25, 0.07, 0.25] });
+    for (const [x, z, s] of [
+      [-0.68, 0.3, 0.1],
+      [-0.55, 0.32, 0.09],
+      [-0.62, 0.43, 0.09],
+    ] as const)
+      block(g, lump, { color: parts.ember[0], at: [x, 0.43, z], size: [s, s * 0.8, s], fade: 0 });
+  }
+  return bake(g);
+}
+
 /** Two stoves on one hearth, with an ember stone between them. */
 export function twinFurnace(models: Models): readonly Part[] {
   const g = new Group();

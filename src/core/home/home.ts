@@ -2288,7 +2288,7 @@ export class HomeSim {
       hero.perform('hammer', {
         speed: 1.5,
         onImpact: () => events.emit('forgeBlow', { at: anvil }),
-        onDone: () => (n < FORGE_BLOWS ? blow(n + 1) : this.finishForging(itemInfo(id))),
+        onDone: () => (n < FORGE_BLOWS ? blow(n + 1) : this.finishForging(itemInfo(id), anvil)),
       });
     };
     blow(1);
@@ -2313,6 +2313,7 @@ export class HomeSim {
           if (n < NAIL_BLOWS) return blow(n + 1);
           if (!player.stock.use(bar)) return this.takeTool('axe');
           for (let i = 0; i < gives; i++) player.stock.receive('nails');
+          this.works.saveBars({ [bar]: 1 }, anvil);
           events.emit('nailsMade', { at: anvil, n: gives, left: player.stock.count(bar) });
           player.gain('smithing', xp);
           player.reach('nails', gives);
@@ -2324,7 +2325,7 @@ export class HomeSim {
     blow(1);
     return true;
   }
-  private finishForging({ id, slot, tier, forge }: ItemInfo): void {
+  private finishForging({ id, slot, tier, forge }: ItemInfo, anvil: Vec2): void {
     const { player, hero } = this;
     // A second helmet makes no suit.
     const isNew = isArmourSlot(slot) && tier >= TIER.iron && !player.items.hasFrom(slot, TIER.iron);
@@ -2332,6 +2333,7 @@ export class HomeSim {
     this.still = 0;
     this.takeTool(isToolSlot(slot) ? slot : 'axe');
     this.events.emit('forged', { item: id, worn });
+    if (forge) this.works.saveBars(forge.cost, anvil);
     player.gain('smithing', forge?.xp ?? 0);
     player.reach('forge');
     if (slot === 'hoe') {

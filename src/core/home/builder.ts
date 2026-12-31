@@ -122,12 +122,11 @@ export class Builder {
     if (this.home.ownBed) return !!pieceInfo(id).comfort || STYLED.includes(id);
     return !FIRST_PIECES.includes(id);
   }
-  /** One chest is enough for a camp, and what comes from the Wildlands shows once the player has been there. */
+  /** One chest, furnace and anvil are enough for a camp, and what comes from the Wildlands shows once the player has been there. */
   offers(id: PieceId): boolean {
     if (this.isForLater(id)) return false;
     const { hunts, stock } = this.home.player;
     const { wonFrom, caught, cost, giftOf, outdoors } = pieceInfo(id);
-    if (id === 'furnace' && !this.home.works.canHaveMore) return false;
     if (caught) return !!this.home.player.fish[caught] && !this.home.pieces.has(id);
     if (outdoors && !this.home.player.gear.hoe) return false;
     if (wonFrom) return !!hunts.rankOf(wonFrom) && !this.home.pieces.has(id);
@@ -139,7 +138,8 @@ export class Builder {
     if (id === 'gearchest') return this.home.player.quests.did('forge');
     if (RARE_PIECES.includes(id))
       return hunts.known.length > 0 || PART_IDS.some((part) => cost[part] && stock.count(part));
-    return id !== 'chest' || !this.camp.chest || !this.home.camps.at(this.home.hero.position);
+    const { camps, hero } = this.home;
+    return !camps.isFull(this.camp, id) || !camps.at(hero.position);
   }
   /**
    * Whether the piece in hand could stand at a point of the grid. Squares lie at odd numbers, and

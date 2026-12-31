@@ -27,6 +27,7 @@ export type DeedId =
   /** Upgraded the queue of the furnace, and built a second one. */
   | 'largerfurnace'
   | 'secondfurnace'
+  | 'betteranvil'
   | 'tin'
   | 'forge:bronze'
   | 'iron'
@@ -1009,10 +1010,19 @@ export const QUESTS = {
     group: 'craft',
     after: 'crystal',
     icon: 'furnace',
-    text: 'Build a second furnace',
-    hint: 'It takes steel and ice crystal, after every upgrade of the first',
+    text: 'Build a furnace at another campfire',
+    hint: 'There is room for one at each. It takes steel and ice crystal, after every upgrade of the first',
     deed: 'secondfurnace',
     gems: 20,
+  },
+  betteranvil: {
+    group: 'craft',
+    after: 'forge',
+    icon: 'anvil',
+    text: 'Make your anvil better',
+    hint: 'A better anvil sometimes saves a bar. You find the upgrade at the anvil',
+    deed: 'betteranvil',
+    gems: 5,
   },
   bronze: {
     group: 'craft',
@@ -1156,6 +1166,7 @@ export const QUEST_PATH: readonly QuestId[] = [
   'oak',
   'nails',
   'largerfurnace',
+  'betteranvil',
   'bronze',
   'mendMill',
   'stones',

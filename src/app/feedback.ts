@@ -84,6 +84,8 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   nailsMade: ['snap', 'light'],
   jobTaken: ['back', 'light'],
   stationGrown: ['level', 'success'],
+  anvilGrown: ['level', 'success'],
+  barsSaved: ['gem', 'light'],
   gemsSpent: ['gem', 'light'],
   ghostMoved: ['snap', 'light'],
   pieceMoved: ['build', 'light'],
@@ -460,11 +462,11 @@ function connectHome(events: Emitter<GameEvents>): void {
   });
   events.on('stationGrown', ({ station: { id }, places, isLargest }) => {
     const { works } = useGame.getState().game.home;
-    if (id === 'furnace' && isLargest && works.isNextSecond && works.canHaveMore)
+    if (id === 'furnace' && isLargest && works.isNextSecond)
       return proud(
         'furnace',
         `Room for ${places} bars`,
-        'It cannot grow more. Now you can build a second furnace',
+        'It cannot grow more. Now you can build one at another campfire',
       );
     say(
       `Room for ${places}`,
@@ -474,6 +476,16 @@ function connectHome(events: Emitter<GameEvents>): void {
       },
     );
   });
+  events.on('anvilGrown', ({ saves, isBest }) =>
+    say(
+      `Saves ${percent(saves)} of your bars`,
+      isBest ? 'There is no better anvil' : 'Watch for the golden sparks',
+      {
+        picture: 'anvil',
+      },
+    ),
+  );
+  events.on('barsSaved', ({ good, n }) => got(good, `${GOODS[good].name} saved`, n));
   events.on('trophyFell', ({ piece }) =>
     say('The trophy came down', 'Hang it again from the build menu', { picture: piece.id }),
   );

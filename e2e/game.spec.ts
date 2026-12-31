@@ -156,6 +156,26 @@ test('keeps saying what to do, and names the wood for the copper bars', async ({
   await expect(step).toHaveText('Bring it to the furnace');
 });
 
+test('makes the anvil better, so that it saves bars', async ({ page }) => {
+  await start(page, ({ player, home }) => {
+    player.items.worn = { axe: { id: 'axe2' }, pick: { id: 'pick2' } };
+    player.quests = { counts: {}, done: [...FIRST_DAY, 'smelt', 'forge'], pinned: 'betteranvil' };
+    player.stock = { ...player.stock, hasChest: true, chest: { stone: 15, bar: 20 } };
+    home.pieces = [
+      { id: 'chest', ...snap('thing', 5, 3, 0) },
+      { id: 'anvil', ...snap('thing', 1, 1, 0) },
+    ];
+    home.hero = { x: 1, z: 2.6, aboard: false };
+  });
+  await page.getByRole('button', { name: 'Forge', exact: true }).tap({ force: true });
+  const sheet = page.getByRole('dialog', { name: 'Anvil' });
+  await sheet.getByRole('button', { name: /^Better anvil: saves 5% of your bars/ }).tap();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByText('Saves 5% of your bars')).toBeVisible();
+  await page.getByRole('button', { name: 'Forge', exact: true }).tap({ force: true });
+  await expect(sheet.getByText('Saves 10%, now 5%')).toBeVisible();
+});
+
 test('shows where a campfire lets the player build, and what comes first', async ({ page }) => {
   await start(page, ({ player }) => {
     player.quests.done = [...FIRST_DAY];

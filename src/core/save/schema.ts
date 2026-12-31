@@ -19,11 +19,11 @@ import {
   REGION_IDS,
   WAYSTONE_IDS,
   SKILL_IDS,
-  STATION_IDS,
   ITEM_IDS,
   SLOT_IDS,
   type ItemId,
   type SlotId,
+  UPGRADED_IDS,
   TREE_KINDS,
   type CaptainId,
   type CropId,
@@ -51,7 +51,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 43;
+export const SAVE_VERSION = 44;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -216,7 +216,7 @@ const home = z.object({
   helpers: z.array(z.object({ id: helper, duties: z.array(duty), ready: z.partialRecord(duty, amount) })),
   promised: z.array(helper),
   brought: goods,
-  works: z.object({ levels: z.record(z.enum(STATION_IDS), count), furnaces: count, mill: workQueue }),
+  works: z.object({ levels: z.record(z.enum(UPGRADED_IDS), count), furnaces: count, mill: workQueue }),
   fields: z.object({ crop, can: count, forSeeds: z.boolean() }),
   wild: z.object({ plants: z.array(z.object({ crop, x: place, z: place })), first: z.array(crop) }),
   fish: z.array(count),
@@ -482,13 +482,21 @@ export const migrations: Migrations = {
       if (furnace?.queue.length) furnace.overdue = true;
     return save;
   }),
+  // Until version 43 there was only one kind of anvil.
   42: forGames((save) => {
-    toolsToItems(save as unknown as SaveV42);
+    (save as unknown as SaveV42).home.works.levels.anvil = 0;
+    return save;
+  }),
+  43: forGames((save) => {
+    toolsToItems(save as unknown as SaveV43);
     return save;
   }),
 };
 
 interface SaveV42 {
+  home: { works: { levels: Record<string, number> } };
+}
+interface SaveV43 {
   player: {
     stock: { coins?: number };
     gear?: Record<string, number>;
@@ -498,8 +506,8 @@ interface SaveV42 {
   };
   home: { surprises: { trader: { wares?: null } | null } };
 }
-/** Until version 43 the player had one tier of every tool, and armour was one thing. It became five pieces. */
-function toolsToItems({ player, home }: SaveV42): void {
+/** Until version 44 the player had one tier of every tool, and armour was one thing. It became five pieces. */
+function toolsToItems({ player, home }: SaveV43): void {
   const { stock, gear = {}, rod = 0, quests } = player;
   const { armor = 0, ...tools } = gear;
   const worn: Record<string, { id: string }> = {};
@@ -515,7 +523,6 @@ function toolsToItems({ player, home }: SaveV42): void {
   stock.coins = 0;
   if (home.surprises.trader) home.surprises.trader.wares = null;
 }
-
 interface SaveV41 {
   home: { pieces: { furnace?: { queue: string[]; overdue?: boolean } }[] };
 }

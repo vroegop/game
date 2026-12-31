@@ -31,6 +31,7 @@ import { Icon } from '../../ui/Icon';
 import { Lock } from '../../ui/Lock';
 import { Picture } from '../../ui/Picture';
 import { Sheet } from '../../ui/Sheet';
+import { AnvilUpgrade } from './AnvilUpgrade';
 import type { SheetProps } from './SheetLayer';
 
 const PAGES = { tools: 'Tools', armour: 'Armour', jewels: 'Jewelry' } as const;
@@ -43,6 +44,8 @@ export function AnvilSheet({ leaving, onClose }: SheetProps) {
   // The first tools go before everything else.
   const isNew = useLive(() => player.quests.learning);
   const knowsGold = useLive(() => player.stock.count('goldbar') > 0 || player.quests.did('gold'));
+  // Below the tools, unless it is what the player came for.
+  const isUpgrading = useLive(() => game.home.guide.next().step?.do === 'improve');
   const [page, setPage] = useState<PageId>('tools');
   const pages = (Object.keys(PAGES) as PageId[]).filter((id) => id !== 'jewels' || knowsGold);
   return (
@@ -56,6 +59,7 @@ export function AnvilSheet({ leaving, onClose }: SheetProps) {
           ))}
         </div>
       )}
+      {isUpgrading && page === 'tools' && <AnvilUpgrade />}
       {page === 'jewels' ? (
         <div className="forge">
           {JEWEL_IDS.map((id) => (
@@ -65,7 +69,12 @@ export function AnvilSheet({ leaving, onClose }: SheetProps) {
       ) : (
         <Metals key={page} page={page} isNew={isNew} />
       )}
-      {!isNew && page === 'tools' && <Nails />}
+      {!isNew && page === 'tools' && (
+        <>
+          <Nails />
+          {!isUpgrading && <AnvilUpgrade />}
+        </>
+      )}
       {noBars && <p className="note note--center">Melt ore in a furnace to get bars.</p>}
     </Sheet>
   );

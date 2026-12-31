@@ -70,6 +70,10 @@ function Words({ step }: { step: Step }) {
       return step.at === 'furnace' ? 'Your bars are melting. Come back later' : `The ${step.at} is working`;
     case 'explore':
       return 'Look around while your copper melts';
+    case 'improve':
+      return 'Make it better at the anvil';
+    case 'goCamp':
+      return 'Go to a campfire without a furnace';
     case 'enlarge':
       return 'Tap the larger furnace';
     case 'sow':
