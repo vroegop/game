@@ -339,13 +339,16 @@ export interface GameEvents {
   boostsOffered: { wave: number };
   boostTaken: undefined;
   swung: { perfect: boolean };
-  struck: { foe: Foe; damage: number; perfect: boolean };
+  /** `weak` when it was hit by what it is weak to, and `blocked` when its shield took a part of it. */
+  struck: { foe: Foe; damage: number; perfect: boolean; weak: boolean; blocked: boolean };
   perfectStrike: { combo: number };
   shockwave: undefined;
   foeRises: { foe: Foe };
   foeWarns: { foe: Foe };
   /** A blow of a foe falls, on the hero or on empty ground. */
   foeStrikes: { foe: Foe; blow: Warning };
+  /** An arrow hit a tree or a stone. */
+  arrowStops: { at: Vec2 };
   /** A captain jumps, and one vanishes and comes back somewhere else. */
   foeLeaps: { foe: Foe };
   foeBlinks: { foe: Foe; from: Vec2 };

@@ -8,6 +8,7 @@ const FURNITURE = 'KayKit Furniture Bits 1.0/Assets/gltf';
 const FOREST = 'KayKit Forest Nature Pack 1.0/Assets/gltf';
 const DUNGEON = 'KayKit Dungeon Pack 1.1/Assets/gltf';
 const WEAPONS = 'KayKit Fantasy Weapons Bits 1.0/Assets/gltf';
+const SKELETONS = 'KayKit Skeletons 1.1/assets/gltf';
 const HALLOWEEN = 'KayKit Halloween Bits 1.0/Assets/gltf';
 const HEXAGON = 'KayKit Medieval Hexagon Pack 1.0.1/Assets/gltf';
 const RESOURCES = 'KayKit Resource Bits 1.0/Assets/gltf';
@@ -98,6 +99,9 @@ export const rigs = {
       leap: ['Rig_Medium_CombatMelee.glb', 'Melee_1H_Attack_Jump_Chop'],
       conjure: ['Rig_Medium_CombatRanged.glb', 'Ranged_Magic_Raise'],
       summon: ['Rig_Medium_CombatRanged.glb', 'Ranged_Magic_Summon'],
+      aim: ['Rig_Medium_CombatRanged.glb', 'Ranged_2H_Aiming'],
+      shoot: ['Rig_Medium_CombatRanged.glb', 'Ranged_2H_Shoot'],
+      blockHit: ['Rig_Medium_CombatMelee.glb', 'Melee_Block_Hit'],
     },
   },
   /** For the one character that is twice as large. Its clips have names of their own. */
@@ -238,6 +242,10 @@ export const kits = {
     iceSword: `${WEAPONS}/sword_G.gltf`,
     shieldRound: `${WEAPONS}/shield_A.gltf`,
     shieldLong: `${WEAPONS}/shield_B.gltf`,
+    blade: `${SKELETONS}/Skeleton_Blade.gltf`,
+    crossbow: `${SKELETONS}/Skeleton_Crossbow.gltf`,
+    boneShield: `${SKELETONS}/Skeleton_Shield_Large_A.gltf`,
+    boneArrow: `${SKELETONS}/Skeleton_Arrow.gltf`,
 
     broadsword: `${WEAPONS}/sword_B.gltf`,
     longsword: `${WEAPONS}/sword_E.gltf`,
@@ -285,6 +293,15 @@ export const kits = {
  * everything made in code, so they cost no draw call beside it, and `dye` can give them other colors.
  */
 export const painted: ReadonlySet<string> = new Set([
+  // What skeletons hold, so a whole wave of them takes one draw call for it.
+  'sabre',
+  'maul',
+  'dagger',
+  'staff',
+  'blade',
+  'crossbow',
+  'boneShield',
+  'boneArrow',
   'mushroom',
   'campfireRing',
   'campfireLogs',

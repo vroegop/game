@@ -5,12 +5,14 @@ import {
   BEST_RANK,
   BOSS_EVERY,
   CAPTAIN_IDS,
+  MIX,
   PART_DROP,
   TOUGHER,
   type BoostId,
   type CaptainId,
   type FoeKind,
   type Rank,
+  type RankId,
 } from '../data';
 import type { Rng } from '../rng';
 
@@ -37,14 +39,28 @@ export function captainAt(n: number, prey: CaptainId): CaptainId {
 /** Parts that the captain of wave n leaves behind. */
 export const partsAt = (n: number) => Math.min(PART_DROP.most, PART_DROP.base + stageOf(n));
 
+/** Who a number from 0 to 1 stands for in wave n. */
+function rankIn(n: number, roll: number): RankId {
+  const { warrior, archer, mage } = MIX;
+  const archers = n >= archer.from ? archer.share : 0;
+  const casters = archers + (n >= mage.from ? mage.share : 0);
+  if (roll < archers) return 'archer';
+  if (roll < casters) return 'mage';
+  const shields =
+    n >= warrior.from ? Math.min(warrior.most, warrior.share + (n - warrior.from) * warrior.more) : 0;
+  return roll < casters + (1 - casters) * shields ? 'warrior' : 'minion';
+}
+/** How many of a kind may stand on the field together in wave n. Beside a captain there is one at most. */
+export function togetherAt(kind: FoeKind, n: number): number {
+  if (kind !== 'archer' && kind !== 'mage') return Infinity;
+  const { together, twoFrom } = MIX[kind];
+  return n >= twoFrom && !isBossWave(n) ? together + 1 : together;
+}
+
 /** Who comes in wave n, in order. As many carry gems as the number of the wave, up to a limit. */
 export function newWave(n: number, rng: Rng, prey: CaptainId): Newcomer[] {
   const count = isBossWave(n) ? 3 + Math.floor(n / 2) : n + 2;
-  const warriors = Math.min(0.55, (n - 2) * 0.1);
-  const list = Array.from({ length: count }, (): Newcomer => ({
-    kind: rng.next() < warriors ? 'warrior' : 'minion',
-    gem: false,
-  }));
+  const list = Array.from({ length: count }, (): Newcomer => ({ kind: rankIn(n, rng.next()), gem: false }));
   const carriers = Math.min(n, count, 4 + stageOf(n));
   for (const foe of rng.shuffle(list).slice(0, carriers)) foe.gem = true;
   return isBossWave(n) ? [{ kind: 'boss', gem: true, captain: captainAt(n, prey) }, ...list] : list;

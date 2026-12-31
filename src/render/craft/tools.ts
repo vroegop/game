@@ -10,7 +10,19 @@ import { hoe, wateringCan } from './farm';
 export const ROD_TIP = [0, 2.35, 0.98] as const;
 
 export type ToolId =
-  GearId | 'hammer' | 'sabre' | 'maul' | 'dagger' | 'staff' | 'flint' | 'rod' | 'shovel' | 'can';
+  | GearId
+  | 'hammer'
+  | 'sabre'
+  | 'maul'
+  | 'dagger'
+  | 'staff'
+  | 'blade'
+  | 'crossbow'
+  | 'boneShield'
+  | 'flint'
+  | 'rod'
+  | 'shovel'
+  | 'can';
 
 const inGroup = (child: Group, turn: number) => {
   child.rotation.y = turn;
@@ -100,6 +112,13 @@ export function tool(models: Models, id: ToolId, tier: Tier = 1): Group {
       return inGroup(models.make('dagger', 1.15), Math.PI);
     case 'staff':
       return models.make('staff');
+    case 'crossbow':
+      // In the pose that aims, the side of the hand points forward.
+      return inGroup(models.make('crossbow'), Math.PI / 2);
+    case 'boneShield':
+      return models.make('boneShield', 1.05);
+    case 'blade':
+      return inGroup(models.make('blade'), Math.PI);
     case 'sabre':
       return inGroup(models.make('sabre', 0.9), Math.PI);
     case 'sword':

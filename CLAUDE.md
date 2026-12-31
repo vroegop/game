@@ -44,8 +44,9 @@ run on that commit is green, and merge only if `main` has not moved in the meant
 For a mid-range Android phone at 60 fps: under 80 draw calls, under 150k triangles including the shadow pass,
 one shadow-casting light, and at most one point light. Check with `?debug`. A small home
 uses about 45 to 65 calls and 100k to 130k triangles, and one with four houses, twelve fields and three neighbours 85 calls and 160k. With `sight.light` that is 78 and 137k,
-and 62 and 111k indoors. The worst case, a crowd in wave 14 or 15, touches 80 calls and 160k triangles for a moment, so add nothing to a
-fight that needs a draw call of its own. Weapons of foes are copies in one flock per kind (`FoesView.give`).
+and 62 and 111k indoors. A crowd in wave 14
+has about 65 calls and 130k triangles, so there is room for what the hero gets. Everything that foes hold or shoot is `painted` and shares one
+assortment (`FoesView.things`), and their eyes are part of the body (`shareGlow` in `models.ts`).
 
 The world is far larger than what is in view, so nothing may be made for all of it at once. `Land` makes squares of land around
 the camera, `decor` grows its grass in chunks, and `Wear` paints the ground in a window that follows. `stage.ground` is the part of
@@ -124,6 +125,8 @@ new things that repeat the flag that fits. An `assortment` with `farCells` shows
   call. A villager is `VILLAGER_IDS`, a day of stops in the layout and a look in the view. `village.test.ts` checks that all can be reached.
 - **A step of the village:** `VILLAGE_STEPS` in `core/data/village.ts` and what stands there in `LATER` in the layout.
 - **Furniture from the trader:** a piece with `plan: true`. It can be built once the player has the plan.
+- **A kind of skeleton:** `FOES`, `MIX` and `FOE_TIPS` in `core/data/wildlands.ts`, how it strikes in `core/wild/ranks.ts`, its look in `LOOKS` in
+  `render/wild/foesView.ts`. Its `style` says what hits it twice as hard (`WEAK_TO`). Every blow, arrow and spell shows its red first.
 - **A captain:** `core/data/captains.ts` for its numbers, words, part and piece, how it fights in `core/wild/captain.ts`,
   its look in `render/wild/foesView.ts`, and its trophy (`wonFrom`) in `building.ts` and `render/craft/rare.ts`.
 - **Something better than an older piece:** `betterThan` in `building.ts`. It is placed over the old one, and `worksAs`
@@ -339,6 +342,9 @@ overshoots a little and settles fast.
 | Halos only add light in the Wildlands                    | The camera is so close that a halo that covers would hide foes at the gate.                                                                                                                                 |
 | The forest ends in a picture around the camera           | Rows of pines, mist and sky are one draw call (`HorizonView`), and the fog has the color of the mist, so nobody sees where the trees stop.                                                                  |
 | Foes that climb up cannot be interrupted                 | A shockwave could leave one half in the ground, and the wave never ended.                                                                                                                                   |
+| Magic beats melee, arrows beat magic, melee beats arrows | Randy's rule, with double damage. Shields also halve quick blows, so a perfect strike matters there.                                                                                                        |
+| Arrows fly, and their line does not follow the hero      | Randy's rule: arrows and magic can be avoided. The red line stays where it was drawn, and one step aside is enough.                                                                                         |
+| Two archers and two mages on the field at most           | A simulated player got stuck with more, because no safe place was left.                                                                                                                                     |
 | One goal for a whole isle: its Great Fire                | Randy felt the game end after the first buildings. Six steps change one big thing in the middle of the isle, and every metal and most skills have a part in it.                                             |
 | A ruin shows its reward before the work                  | Randy could not tell that landmarks give anything. The sign, message, quest and list under the map read `gives`.                                                                                            |
 | The lighthouse also makes days longer                    | A clearer map is worth nothing once the isle is explored, and every reward should last.                                                                                                                     |

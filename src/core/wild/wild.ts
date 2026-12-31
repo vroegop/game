@@ -1,13 +1,18 @@
 import {
+  ARROW,
   BOOST_POWER,
   FOES,
   PART_IDS,
   PERFECT_POWER,
   RING,
+  SHIELDED,
   STRIKE_REACH,
+  WEAK_POWER,
+  WEAK_TO,
   XP,
   type BoostId,
   type CaptainId,
+  type Fighting,
   type PartId,
   type Rank,
 } from '../data';
@@ -30,13 +35,14 @@ import {
   partsAt,
   rankAt,
   stageOf,
-  windupAt,
+  togetherAt,
   type Newcomer,
 } from '../rules/waves';
 import { Body, MOVES, pushOut } from '../sim/body';
 import { ARENA, arenaLayout, WILD_GATE_POSTS, WILD_START } from './arena';
 import { Captain, type Field } from './captain';
 import { Foe, type Warning } from './foe';
+import { fight } from './ranks';
 
 /** Something that a foe dropped. */
 export interface Drop extends Vec2 {
@@ -46,6 +52,15 @@ export interface Drop extends Vec2 {
   age: number;
   /** The wave is over, so it comes to the hero from any distance. */
   called: boolean;
+}
+
+/** An arrow of a foe on its way. It flies on until its line ends, or something stands there. */
+export interface Arrow extends Vec2 {
+  /** Where it was one step ago, to draw in between. */
+  readonly previous: Vec2;
+  readonly heading: number;
+  /** Paces that it still flies. */
+  left: number;
 }
 
 export type Parts = Partial<Record<PartId, number>>;
@@ -85,6 +100,7 @@ export class WildSim {
   readonly hero = new Body(WILD_START, 0.35);
   readonly foes: Foe[] = [];
   readonly drops: Drop[] = [];
+  readonly arrows: Arrow[] = [];
   readonly boosts: BoostId[] = [];
   readonly input = { heading: 0, amount: 0 };
 
@@ -165,6 +181,9 @@ export class WildSim {
   private get standing(): number {
     return this.foes.filter((f) => !f.dead).length;
   }
+  private standingOf(kind: Foe['kind']): number {
+    return this.foes.filter((f) => !f.dead && f.kind === kind).length;
+  }
   get mostHearts(): number {
     return this.player.hearts;
   }
@@ -210,6 +229,7 @@ export class WildSim {
     const { hero } = this;
     hero.begin();
     for (const foe of this.foes) foe.body.begin();
+    for (const arrow of this.arrows) Object.assign(arrow.previous, { x: arrow.x, z: arrow.z });
     if (this.choice || this.crossroads) return hero.step(dt);
     this.safe = Math.max(0, this.safe - dt);
 
@@ -223,6 +243,7 @@ export class WildSim {
     this.leaveThroughGate(dt);
     this.stepDrops(dt);
     for (const foe of [...this.foes]) this.stepFoe(foe, dt);
+    for (const arrow of [...this.arrows]) this.fly(arrow, dt);
 
     const before = this.target;
     this.target = this.result ? null : this.findTarget();
@@ -271,7 +292,11 @@ export class WildSim {
     if (!this.queue.length || this.standing >= mostAtOnce(this.wave)) return;
     this.arrival -= dt;
     if (this.arrival > 0) return;
-    this.spawn(this.queue.shift()!);
+    // Whoever may not come yet lets the next one go first.
+    const next = this.queue.findIndex(({ kind }) => this.standingOf(kind) < togetherAt(kind, this.wave));
+    if (next < 0) return;
+    const [newcomer] = this.queue.splice(next, 1);
+    this.spawn(newcomer!);
     this.arrival = arrivalGap(this.wave);
   }
   private startWave(): void {
@@ -434,20 +459,25 @@ export class WildSim {
     for (const foe of [...this.foes]) {
       if (!foe.inReach) continue;
       const swept = perfect && distance(foe.body.position, position) < this.reach + 0.3;
-      if (foe === target || swept) this.hit(foe, power, perfect);
+      if (foe === target || swept) this.hit(foe, power, perfect, 'melee');
     }
     if (perfect && this.count('wave')) this.shockwave();
   }
-  private hit(foe: Foe, damage: number, perfect: boolean): void {
+  private hit(foe: Foe, power: number, perfect: boolean, by: Fighting): void {
+    const weak = !!foe.style && WEAK_TO[foe.style] === by;
+    const blocked = foe.guarded && !perfect && by !== 'magic';
+    const damage = power * (weak ? WEAK_POWER : 1) * (blocked ? SHIELDED : 1);
     foe.health -= damage;
     if (this.count('frost')) foe.cold = true;
-    this.pushBack(foe, foe.isBoss ? 1.5 : perfect ? 9 : 5);
-    this.events.emit('struck', { foe, damage, perfect });
+    this.pushBack(foe, foe.isBoss ? 1.5 : perfect ? 9 : blocked ? 2.5 : 5);
+    this.events.emit('struck', { foe, damage, perfect, weak, blocked });
     if (foe.health <= 0) return this.kill(foe);
     if (foe.captain?.vanishes(foe, this.field)) return;
     // Only a perfect strike stops a warrior in the middle of a blow, and nothing stops the captain.
     if (foe.isBoss && (!perfect || foe.striking)) return;
     if (foe.kind === 'warrior' && foe.striking && !perfect) return;
+    // Behind its shield it stands firm.
+    if (blocked) return foe.body.perform('block', { speed: 1.6 });
     foe.interrupt();
     foe.wait = foe.isBoss ? Math.max(foe.wait, 0.3) : 0.55;
     foe.body.perform(foe.moves.hurt, { speed: 1.4 });
@@ -460,6 +490,7 @@ export class WildSim {
     this.kills += 1;
     this.foesLeft -= 1;
     this.events.emit('foeFalls', { foe });
+    if (foe.kind !== 'boss') this.player.reach(`slay:${foe.kind}`);
 
     const heartsBefore = this.mostHearts;
     if (!foe.called) this.player.gain('combat', foe.isBoss ? XP.boss : XP.kill);
@@ -541,7 +572,6 @@ export class WildSim {
 
   private act(foe: Foe, dt: number): void {
     const { body } = foe;
-    const hero = this.hero.position;
     foe.wait -= dt;
     for (const warning of [...foe.warnings]) this.windUp(foe, warning, dt);
     if (this.result) {
@@ -549,21 +579,7 @@ export class WildSim {
       return;
     }
     if (foe.captain) return foe.captain.step(foe, this.field, dt);
-    if (foe.kind === 'boss' || foe.striking || body.busy) return;
-    const info = FOES[foe.kind];
-    body.look(hero);
-    if (foe.wait > 0) return body.move(foe.moves.idle);
-    if (distance(body.position, hero) > info.reach * 0.9) return this.approach(foe, dt, 1);
-    body.move(foe.moves.idle);
-    foe.warn({
-      ...body.position,
-      heading: body.heading,
-      radius: info.reach,
-      spread: 0.95,
-      time: windupAt(info.windup, this.wave),
-      swing: { move: 'slash', speed: 1.5 },
-    });
-    this.events.emit('foeWarns', { foe });
+    if (foe.kind !== 'boss') fight(foe, foe.kind, this.field, dt);
   }
   /** A step towards the hero, or backwards with a negative pace. From far away they hurry. */
   private approach(foe: Foe, dt: number, pace: number): void {
@@ -590,10 +606,28 @@ export class WildSim {
     foe.wait = rest * this.rng.range(0.8, 1.2);
     foe.captain?.landed(foe, warning, this.field);
     this.events.emit('foeStrikes', { foe, blow: warning });
+    if (warning.half) return this.shoot(warning);
     const hero = this.hero.position;
     const off = Math.abs(angleDelta(warning.heading, headingTo(warning, hero)));
     const d = distance(warning, hero);
     if (d < warning.radius + 0.15 && d >= warning.inner && off <= warning.spread) this.hurt();
+  }
+
+  private shoot({ x, z, heading, radius }: Warning): void {
+    this.arrows.push({ x, z, previous: { x, z }, heading, left: radius });
+  }
+  /** It hits whoever is in its way now, so the hero can still step aside while it flies. */
+  private fly(arrow: Arrow, dt: number): void {
+    const step = Math.min(arrow.left, ARROW.speed * dt);
+    arrow.left -= step;
+    arrow.x += Math.sin(arrow.heading) * step;
+    arrow.z += Math.cos(arrow.heading) * step;
+    const hits = !this.result && distance(arrow, this.hero.position) < ARROW.hits;
+    const stops = SCENERY.some((o) => distance(o, arrow) < o.r);
+    if (!hits && !stops && arrow.left > 0) return;
+    this.arrows.splice(this.arrows.indexOf(arrow), 1);
+    if (hits) this.hurt();
+    else if (stops) this.events.emit('arrowStops', { at: { x: arrow.x, z: arrow.z } });
   }
 
   private keepApart(foe: Foe): void {

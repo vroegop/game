@@ -7,6 +7,7 @@ import { REPAIRS } from './repairs';
 import { ROCKS, TIMBER, type RockKind } from './gathering';
 import type { WoodId } from './goods';
 import { VILLAGE, VILLAGE_STEPS } from './village';
+import type { RankId } from './wildlands';
 
 const woodLevel = (id: WoodId) => `woodcutting level ${TIMBER[id].needs?.level}`;
 const rockLevel = (id: RockKind) => `mining level ${ROCKS[id].needs?.level}`;
@@ -121,7 +122,9 @@ export type DeedId =
   | 'captains'
   | 'golden'
   | 'hang'
-  | 'rare';
+  | 'rare'
+  /** Skeletons that were beaten, by kind. */
+  | `slay:${RankId}`;
 /** For these the highest number counts, and not the sum. */
 export const BEST_DEEDS: readonly DeedId[] = [
   'wave',

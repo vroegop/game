@@ -22,6 +22,8 @@ const RESTING_PITCH = 0.42;
 const FAR = { one: 12.4, many: 14, crowd: 4 };
 /** Foes within this many paces of the hero are part of the fight. */
 const FIGHT = 6.5;
+/** Archers and mages strike from further away. */
+const FAR_FIGHT = 10.5;
 /** What the camera cares about most. */
 const WEIGHT = { foe: 1, striking: 2, target: 3 };
 /** Radians per second. Faster than this feels like being thrown around, and bends the way that the thumb steers. */
@@ -90,7 +92,8 @@ export class WildCamera implements View {
     for (const foe of trip.result ? [] : foes) {
       const { position } = foe.body;
       const away = distance(hero.position, position);
-      if (foe.dead || !foe.ready || away > FIGHT) continue;
+      const reach = foe.style === 'ranged' || foe.style === 'magic' ? FAR_FIGHT : FIGHT;
+      if (foe.dead || !foe.ready || away > reach) continue;
       const seen = (fight[n++] ??= { x: 0, z: 0, heading: 0, away: 0, weight: 0 });
       const matters =
         foe === target ? WEIGHT.target : foe.striking || foe.isBoss ? WEIGHT.striking : WEIGHT.foe;
@@ -98,7 +101,7 @@ export class WildCamera implements View {
       seen.away = away;
       seen.x = position.x;
       seen.z = position.z;
-      seen.weight = matters * clamp((FIGHT - away) / 2, 0, 1);
+      seen.weight = matters * clamp((reach - away) / 2, 0, 1);
       x += (position.x - hero.position.x) * seen.weight;
       z += (position.z - hero.position.z) * seen.weight;
       total += seen.weight;

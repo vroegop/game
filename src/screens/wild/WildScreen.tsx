@@ -5,6 +5,7 @@ import { isTyping } from '../../app/scale';
 import { overlay, THREATS } from '../../app/overlay';
 import { useGame } from '../../app/store';
 import { toolPicture } from '../../app/names';
+import { FOE_TIPS, TIPS_UNTIL } from '../../core/data';
 import type { WildSim } from '../../core/wild/wild';
 import { useGestures } from '../../platform/useGestures';
 import { Button } from '../../ui/Button';
@@ -50,7 +51,7 @@ function Trip({ trip }: { trip: WildSim }) {
       </div>
       <Strike trip={trip} />
       <Hurt />
-      {fighting && <Coach />}
+      {fighting && <Coach trip={trip} />}
       {choice && <BoostChoice trip={trip} choice={choice} />}
       {crossroads && <Crossroads trip={trip} win={crossroads} />}
       {result && <Result result={result} />}
@@ -99,15 +100,22 @@ function Hurt() {
   return times > 0 && <div key={times} className="hurt" />;
 }
 
-/** On the first trip ever: how to strike, until one was perfect. */
-function Coach() {
-  const [waiting, setWaiting] = useState(() => !useGame.getState().game.player.quests.best);
+/** On the first trip ever how to strike, until one was perfect. After that what to do about every new kind of foe. */
+function Coach({ trip }: { trip: WildSim }) {
+  const { quests } = useGame((s) => s.game.player);
+  const [waiting, setWaiting] = useState(() => !quests.best);
   useGameEvent('perfectStrike', () => setWaiting(false));
-  const { shown, leaving } = useLinger(waiting ? true : null, 400);
+  const tip = useLive(() => {
+    for (const { kind, ready, dead } of trip.foes)
+      if (kind !== 'boss' && ready && !dead && quests.times(`slay:${kind}`) < TIPS_UNTIL && FOE_TIPS[kind])
+        return FOE_TIPS[kind];
+    return null;
+  });
+  const { shown, leaving } = useLinger(waiting ? 'Strike when the rings meet' : tip, 400);
   if (!shown) return null;
   return (
-    <div className={`coach ${leaving ? 'leaving' : ''}`}>
-      <p>Strike when the rings meet</p>
+    <div className={`coach coach--wild ${leaving ? 'leaving' : ''}`}>
+      <p>{shown}</p>
     </div>
   );
 }

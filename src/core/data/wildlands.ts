@@ -8,12 +8,101 @@ export const STRIKE_REACH = 2.9;
 export const RING = { time: 1.05, from: 0.66, to: 0.93 };
 export const PERFECT_POWER = 3;
 
+/** The three ways to fight, for the hero and for foes. */
+export type Fighting = 'melee' | 'ranged' | 'magic';
+/** What hits each of them twice as hard. */
+export const WEAK_TO: Record<Fighting, Fighting> = { melee: 'magic', ranged: 'melee', magic: 'ranged' };
+export const WEAK_POWER = 2;
+
+interface FoeInfo {
+  style: Fighting;
+  hp: number;
+  speed: number;
+  /** It strikes from this close, and walks back from whoever comes closer than `keeps`. */
+  from: number;
+  keeps: number;
+  /** Radius of a blow or a spell, and how far an arrow flies. */
+  reach: number;
+  /** Seconds that the red takes to fill, and the pause after it. */
+  windup: number;
+  rest: number;
+  size: number;
+}
 export const FOES = {
-  minion: { hp: 2, speed: 2.8, reach: 1.75, windup: 0.75, rest: 0.9, size: 1 },
-  warrior: { hp: 4, speed: 2.4, reach: 1.95, windup: 0.85, rest: 1.1, size: 1.06 },
-} as const;
+  minion: {
+    style: 'melee',
+    hp: 2,
+    speed: 2.8,
+    from: 1.57,
+    keeps: 0,
+    reach: 1.75,
+    windup: 0.75,
+    rest: 0.9,
+    size: 1,
+  },
+  /** With a shield. */
+  warrior: {
+    style: 'melee',
+    hp: 4,
+    speed: 2.4,
+    from: 1.75,
+    keeps: 0,
+    reach: 1.95,
+    windup: 0.85,
+    rest: 1.1,
+    size: 1.06,
+  },
+  archer: {
+    style: 'ranged',
+    hp: 3,
+    speed: 2.5,
+    from: 8,
+    keeps: 4,
+    reach: 11,
+    windup: 1.05,
+    rest: 2,
+    size: 1,
+  },
+  mage: {
+    style: 'magic',
+    hp: 3,
+    speed: 2.2,
+    from: 7.5,
+    keeps: 4,
+    reach: 1.6,
+    windup: 1.15,
+    rest: 2.3,
+    size: 1.02,
+  },
+} as const satisfies Record<string, FoeInfo>;
+export type RankId = keyof typeof FOES;
 /** Captains have their own numbers in captains.ts. */
-export type FoeKind = keyof typeof FOES | 'boss';
+export type FoeKind = RankId | 'boss';
+export const foeInfo = (id: RankId): FoeInfo => FOES[id];
+
+/**
+ * How many of a wave shoot or cast, from which wave on, and how many of them stand on the field together.
+ * With more of them there is no safe place left.
+ */
+export const MIX = {
+  warrior: { from: 3, share: 0.1, more: 0.1, most: 0.5 },
+  archer: { from: 3, share: 0.2, together: 1, twoFrom: 6 },
+  mage: { from: 4, share: 0.16, together: 1, twoFrom: 11 },
+} as const;
+/** Seconds that archers and mages walk back before they strike anyway. */
+export const RETREAT = 1.1;
+/** An arrow flies in a straight line, so one step aside is enough. `half` is half the width of its red line. */
+export const ARROW = { speed: 13, half: 0.5, hits: 0.5 };
+/** The part of a quick blow that goes past a shield. A perfect strike breaks through it, and so does a spell. */
+export const SHIELDED = 0.5;
+
+/** What to do about each kind. It shows until the player beat a few of them. */
+export const FOE_TIPS: Partial<Record<RankId, string>> = {
+  warrior: 'Strike shields when the rings meet',
+  archer: 'Step off the red line',
+  mage: 'Leave the circle, or stop the spell',
+};
+export const TIPS_UNTIL = 2;
 /** Per wave: more health and quicker blows, down to `fastest` of the normal windup. */
 export const TOUGHER = { hp: 0.12, haste: 0.025, fastest: 0.62 };
 export const BOSS_EVERY = 5;
