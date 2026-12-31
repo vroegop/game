@@ -25,6 +25,7 @@ import {
   stationInfo,
   TIER,
   wareInfo,
+  WAYSTONES,
   type FolkId,
   type Goods,
   type LandmarkId,
@@ -103,6 +104,8 @@ export function todoOf(home: HomeSim, id: QuestId): Todo[] {
       const rest = missing ? [line(`${missing} still to find`, false)] : [];
       return [...found.map((l) => line(LANDMARKS[l].name, true)), ...rest];
     }
+    case 'stones':
+      return explorer.stones.map((id) => line(WAYSTONES[id].name, true));
     case 'restored':
       return LANDMARK_IDS.map((l) => line(LANDMARKS[l].name, repairs.isDone(l)));
     case 'islets':

@@ -57,6 +57,7 @@ export async function bootstrap(): Promise<void> {
   const seconds = savedAt ? (Date.now() - savedAt) / 1000 : 0;
   game.home.surprises.today = today();
   const away = seconds > AWAY_SECONDS ? game.away(seconds) : null;
+  if (!away) game.home.quickMoves.pass(seconds);
   // After an update the save is a converted one. It still belongs to a returning player.
   const returning = status === 'ok' || (status === 'migrated' && game.player.quests.isDone('flint'));
   useGame.getState().begin({ game, settings, away, returning });

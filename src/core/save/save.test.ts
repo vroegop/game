@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { GREAT_FIRE, TIER, type QuestId } from '../data';
+import { GREAT_FIRE, TIER, WORLD, type QuestId } from '../data';
 import { Game } from '../game';
+import { CHART_CELLS } from '../home/explore';
+import { CAMP } from '../home/island';
 import { Rng } from '../rng';
 import { Quests } from '../rules/quests';
 import { levelOf } from '../rules/skills';
@@ -201,7 +203,7 @@ describe('game save', () => {
     const { player, home, settings } = defaultSave();
     const small: Partial<typeof home> = { ...home, felled: [1, 2], mined: [4] };
     delete small.map;
-    const now = parseSave(migrations[8]!({ player, settings, home: small }));
+    const now = parseSave(migrations[36]!(migrations[8]!({ player, settings, home: small })));
     expect(now.home).toMatchObject({ felled: [], mined: [], map: { seen: '', found: [], regions: [] } });
     expect(now.home.pieces).toEqual(home.pieces);
   });
@@ -278,9 +280,36 @@ describe('game save', () => {
     const seen = [...now.home.map.seen].flatMap((d) =>
       [0, 1, 2, 3].map((bit) => (parseInt(d, 16) >> bit) & 1),
     );
-    expect(seen).toHaveLength(110 ** 2);
-    expect(seen.indexOf(1)).toBe((row + 26) * 110 + column + 30);
+    expect(seen).toHaveLength(CHART_CELLS ** 2);
+    expect(seen.indexOf(1)).toBe((row + 26 + 45) * CHART_CELLS + column + 30 + 39);
     expect(seen.filter(Boolean)).toHaveLength(1);
+  });
+
+  it('gives homes from before the islands grew quick moves, and nothing moves on their map', () => {
+    const { player, home, settings } = defaultSave();
+    const { quickMoves: _, ...old } = home;
+    const seen = new Uint8Array(110 ** 2);
+    // The square with the camp in it, where the map started 410 paces west and 438 north of the middle.
+    const camp = Math.floor((CAMP.z + 438) / 8) * 110 + Math.floor((CAMP.x + 410) / 8);
+    seen[camp] = 1;
+    const digits = Array.from({ length: seen.length / 4 }, (_, i) =>
+      [0, 1, 2, 3].reduce((all, bit) => all + (seen[i * 4 + bit]! << bit), 0).toString(16),
+    );
+    const map = { seen: digits.join(''), found: ['mill'], regions: ['vale'] };
+    const now = fromVersion(36, { player, settings, home: { ...old, map, felled: [3, 2400] } });
+    expect(now.home).toMatchObject({
+      quickMoves: { moves: 0, left: 0 },
+      map: { found: ['mill'], stones: [], regions: ['vale'] },
+      felled: [3, 2400],
+    });
+    const squares = [...now.home.map.seen].flatMap((d) =>
+      [0, 1, 2, 3].map((bit) => (parseInt(d, 16) >> bit) & 1),
+    );
+    const { x, z, cell } = WORLD;
+    expect(squares.indexOf(1)).toBe(
+      Math.floor((CAMP.z - z) / cell) * CHART_CELLS + Math.floor((CAMP.x - x) / cell),
+    );
+    expect(squares.filter(Boolean)).toHaveLength(1);
   });
 
   it('keeps the tools of version 18, where iron came right after copper', () => {

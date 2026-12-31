@@ -74,6 +74,9 @@ import {
   TRADER,
   type CaptainId,
   type PartId,
+  WAYSTONE,
+  WAYSTONE_IDS,
+  waystoneAt,
 } from '../data';
 import type { Emitter } from '../events';
 import type { GameEvents, HintId } from '../gameEvents';
@@ -116,6 +119,7 @@ import {
 import { Explorer, newExploration, type ExploreState } from './explore';
 import { clutterOf, FIRES, footprint, LANDMARK_SPOTS } from './layout';
 import { stepLoose, type Loose } from './loose';
+import { newQuickMoves, QuickMoves, type QuickMovesState } from './quickMoves';
 import { HousePlan, type PlanState } from './housePlan';
 import { Kitchen } from './kitchen';
 import { Night } from './night';
@@ -166,6 +170,7 @@ export interface HomeState extends PlantsState {
   /** Fish left at each fishing spot. */
   fish: number[];
   map: ExploreState;
+  quickMoves: QuickMovesState;
   /** The wood on campfires where the player has a home. */
   hearths: HearthState[];
   /** Landmarks that the player began to repair. */
@@ -204,6 +209,7 @@ export const newHome = (): HomeState => ({
   wild: newWild(),
   fish: newFish(),
   map: newExploration(),
+  quickMoves: newQuickMoves(),
   hearths: [],
   repairs: {},
   greatFire: null,
@@ -374,6 +380,7 @@ export class HomeSim {
   readonly kitchen: Kitchen;
   readonly hearths: Hearths;
   readonly explorer: Explorer;
+  readonly quickMoves: QuickMoves;
   readonly repairs: Repairs;
   readonly surprises: Surprises;
   readonly greatFire: GreatFire;
@@ -452,6 +459,7 @@ export class HomeSim {
     this.fixed = new Near<Circle>([
       ...CAMP_OBSTACLES,
       ...FIRES.slice(1).map((fire) => ({ ...fire, r: 0.95 })),
+      ...WAYSTONE_IDS.map((id) => ({ ...waystoneAt(id), r: WAYSTONE.radius })),
       ...GATE_POSTS,
       ...HOME_RIVER.deep,
       ...this.plants.scenery.flatMap(footprint),
@@ -482,6 +490,7 @@ export class HomeSim {
     this.layString();
     this.hero.place(this.freeSpot(START));
     this.explorer = new Explorer(this, state.map);
+    this.quickMoves = new QuickMoves(this, state.quickMoves);
     for (const helper of state.helpers) this.helpers.push(new Helper(this, helper));
     this.folk.load(state.folk);
     this.shareBeds();
@@ -519,6 +528,7 @@ export class HomeSim {
       wild: this.wild.save(),
       fish: this.fishing.save(),
       map: this.explorer.save(),
+      quickMoves: this.quickMoves.save(),
       hearths: this.hearths.save(),
       repairs: this.repairs.save(),
       greatFire: this.greatFire.save(),
@@ -674,6 +684,7 @@ export class HomeSim {
   /** What goes on by itself, also while the player is in the Wildlands. */
   pass(dt: number): void {
     this.works.pass(dt);
+    this.quickMoves.pass(dt);
     for (const sapling of this.plants.saplings) {
       sapling.left -= dt * this.repairs.growth;
       this.growUp(sapling);
@@ -693,6 +704,7 @@ export class HomeSim {
     const flourBefore = stock.everywhere('flour');
     let trees = 0;
     this.works.pass(seconds, true);
+    this.quickMoves.pass(seconds);
     for (const sapling of this.plants.saplings) {
       sapling.left -= seconds * this.repairs.growth;
       if (this.growUp(sapling)) trees += 1;
@@ -739,6 +751,20 @@ export class HomeSim {
     this.takeTool(this.player.gear.sword > 1 ? 'sword' : 'axe');
     this.stopWork();
     this.still = -1;
+    this.updateOffer();
+  }
+
+  /** A quick move ends here. */
+  arriveAt(spot: Vec2, look: Vec2): void {
+    const { hero } = this;
+    hero.stop();
+    hero.place(spot);
+    hero.look(look);
+    hero.yaw = hero.heading;
+    this.stopWork();
+    this.target = null;
+    this.still = -1;
+    this.look();
     this.updateOffer();
   }
 
@@ -1251,7 +1277,7 @@ export class HomeSim {
     const beaches: (Vec2 & { away: number })[] = [];
     for (let i = 0; i < 48; i++) {
       const angle = (i / 48) * Math.PI * 2;
-      for (let away = 3; away < 160; away += 0.8) {
+      for (let away = 3; away < 320; away += 0.8) {
         const at = {
           x: hero.position.x + Math.sin(angle) * away,
           z: hero.position.z + Math.cos(angle) * away,

@@ -1,5 +1,5 @@
-import { GATE, type RegionId } from '../../core/data';
-import { HOME_ISLAND, HOME_RIVER, onLand, SEAT, SETTLED } from '../../core/home/island';
+import { GATE, regionInfo, WAYSTONE, WAYSTONE_IDS, waystoneAt, type RegionId } from '../../core/data';
+import { HOME_ISLAND, HOME_RIVER, OLD_HOMESTEAD, onLand, SEAT } from '../../core/home/island';
 import { FIRES, footprint, regionAt } from '../../core/home/layout';
 import { FORD_LENGTH } from '../../core/home/river';
 import { Rng } from '../../core/rng';
@@ -20,39 +20,51 @@ interface Sprig extends Round {
   spot: Spot;
   slot: number;
 }
+interface Sort {
+  flock: Flock;
+  /** How many there are in a square of 100 by 100 paces where they grow best. */
+  perPatch: number;
+  sizes: readonly [smallest: number, largest: number];
+  share: Share;
+  /** Grows in patches of this many. */
+  together?: number;
+}
+
+/** What grows is worked out for squares of this many paces, when the camera gets close. */
+const CHUNK = 24;
+/** Squares around the picture that are ready, and that stay. */
+const AHEAD = 1;
+const KEPT = 3;
+const chunkKey = (i: number, j: number) => (i + 512) * 1024 + j + 512;
 
 /** Regions where nothing green grows on the hills. */
-const BARE: readonly RegionId[] = ['golden', 'frost'];
+const BARE: readonly RegionId[] = ['golden', 'frost', 'dunes', 'glacier', 'crags'];
 
 /** Grass, flowers and the boat: everything that is only there to look nice. */
 export function decor(stage: Stage): View {
   const { models, root } = stage;
   const { plants } = stage.game.home;
   const rng = new Rng(77);
-  const rocky = new Near<Round>(plants.scenery.flatMap(footprint));
+  const rocky = new Near<Round>([
+    ...plants.scenery.flatMap(footprint),
+    ...WAYSTONE_IDS.map((id) => ({ ...waystoneAt(id), r: WAYSTONE.radius })),
+  ]);
   const isOpen = (x: number, z: number) =>
     onLand(x, z, HOME_ISLAND.beach + 0.1, 0.4) &&
     !rocky.around({ x, z }, 0.2).length &&
     FIRES.every((fire) => Math.hypot(x - fire.x, z - fire.z) > 1.6) &&
     Math.hypot(x - GATE.x, z - GATE.z) > 2;
-  /** `perPatch` is how many there are in a square of 100 by 100 paces where they grow best. */
-  const spots = (perPatch: number, smallest: number, largest: number, share: Share): Spot[] => {
-    const list: Spot[] = [];
-    for (const { box } of SETTLED) {
-      const tries = (perPatch * (box.right - box.left) * (box.bottom - box.top)) / 1e4;
-      for (let i = 0; i < tries; i++) {
-        const [x, z] = [rng.range(box.left, box.right), rng.range(box.top, box.bottom)];
-        if (rng.chance(share[regionAt(x, z)] ?? 0) && isOpen(x, z))
-          list.push([x, 0, z, rng.range(0, Math.PI * 2), rng.range(smallest, largest)]);
-      }
-    }
-    return list;
-  };
   const sprigs = new Near<Sprig>();
-  const scatter = (parts: readonly Part[], list: Spot[], cast = false) => {
-    const flock = stage.flock(parts, { room: list.length, cast, small: true });
-    for (const spot of list)
-      sprigs.add({ flock, spot, slot: flock.add(...spot), x: spot[0], z: spot[2], r: 0 });
+  const grow = (flock: Flock, spot: Spot): Sprig => {
+    const sprig = { flock, spot, slot: flock.add(...spot), x: spot[0], z: spot[2], r: 0 };
+    sprigs.add(sprig);
+    return sprig;
+  };
+  const sorts: Sort[] = [];
+  const scatter = (parts: readonly Part[], sort: Omit<Sort, 'flock'>, always: Spot[] = [], cast = false) => {
+    const flock = stage.flock(parts, { room: 256, cast, small: true });
+    sorts.push({ flock, ...sort });
+    for (const spot of always) grow(flock, spot);
   };
   /** Nothing grows through a floor or a bed. */
   let mown = -1;
@@ -105,91 +117,195 @@ export function decor(stage: Stage): View {
             }),
           ),
       );
-  scatter(models.parts('grass'), [
-    ...spots(780, 0.55, 1.05, {
-      vale: 1,
-      pines: 1,
-      meadows: 1,
-      woods: 1,
-      highlands: 1,
-      blossom: 1,
-      golden: 0.16,
-    }),
-    ...heights(2, 0.6, 1),
-  ]);
-  scatter(models.parts('grassTall'), [
-    ...spots(410, 0.45, 0.8, {
-      vale: 0.7,
-      meadows: 1,
-      pines: 0.5,
-      woods: 0.5,
-      highlands: 0.3,
-      blossom: 0.6,
-      golden: 0.4,
-    }),
-    ...banks(230, 0.5, 0.5, 0.95),
-  ]);
   scatter(
-    models.parts('bush'),
-    [
-      ...spots(66, 1, 1.7, {
+    models.parts('grass'),
+    {
+      perPatch: 780,
+      sizes: [0.55, 1.05],
+      share: {
         vale: 1,
         pines: 1,
         meadows: 1,
         woods: 1,
         highlands: 1,
+        giants: 1,
+        heath: 0.8,
+        lakes: 1,
+        downs: 1,
+        crags: 0.3,
         blossom: 1,
+        petals: 1,
+        golden: 0.16,
+        dunes: 0.08,
+      },
+    },
+    heights(2, 0.6, 1),
+  );
+  scatter(
+    models.parts('grassTall'),
+    {
+      perPatch: 410,
+      sizes: [0.45, 0.8],
+      share: {
+        vale: 0.7,
+        meadows: 1,
+        pines: 0.5,
+        woods: 0.5,
+        highlands: 0.3,
+        giants: 0.7,
+        heath: 1,
+        lakes: 1,
+        downs: 0.9,
+        crags: 0.1,
+        blossom: 0.6,
+        petals: 0.6,
+        golden: 0.4,
+        dunes: 0.16,
+      },
+    },
+    banks(230, 0.5, 0.5, 0.95),
+  );
+  scatter(
+    models.parts('bush'),
+    {
+      perPatch: 66,
+      sizes: [1, 1.7],
+      share: {
+        vale: 1,
+        pines: 1,
+        meadows: 1,
+        woods: 1,
+        highlands: 1,
+        giants: 1,
+        heath: 1,
+        lakes: 0.7,
+        downs: 0.5,
+        crags: 0.3,
+        blossom: 1,
+        petals: 1,
         golden: 0.5,
-      }),
-      ...heights(1, 0.9, 1.6),
-    ],
+        dunes: 0.15,
+      },
+    },
+    heights(1, 0.9, 1.6),
     true,
   );
   scatter(
     models.parts('pebble'),
-    [
-      ...spots(170, 0.4, 0.9, {
+    {
+      perPatch: 170,
+      sizes: [0.4, 0.9],
+      share: {
         highlands: 1,
         pines: 0.3,
         vale: 0.3,
         meadows: 0.2,
         woods: 0.3,
+        giants: 0.2,
+        heath: 0.5,
+        lakes: 0.3,
+        downs: 0.1,
+        crags: 1,
         golden: 0.7,
+        dunes: 0.5,
         frost: 0.8,
+        glacier: 0.8,
         blossom: 0.2,
-      }),
-      ...banks(190, 0.35, 0.3, 0.75),
-    ],
+        petals: 0.2,
+      },
+    },
+    banks(190, 0.35, 0.3, 0.75),
     true,
   );
-  scatter(toadstool(), spots(120, 0.7, 1.3, { pines: 0.7, woods: 1, vale: 0.4, blossom: 0.4 }));
-  // Flowers grow in patches.
-  for (const petal of palette.petals) {
-    const list: Spot[] = [];
-    const patches = spots(34, 1, 1, {
-      meadows: 1,
-      blossom: 1,
-      vale: 0.5,
-      highlands: 0.12,
-      pines: 0.12,
-      woods: 0.1,
+  scatter(toadstool(), {
+    perPatch: 120,
+    sizes: [0.7, 1.3],
+    share: { pines: 0.7, woods: 1, giants: 1, vale: 0.4, blossom: 0.4, petals: 0.4 },
+  });
+  for (const petal of palette.petals)
+    scatter(flower(petal), {
+      perPatch: 34,
+      sizes: [0.8, 1.3],
+      share: {
+        meadows: 1,
+        downs: 1,
+        blossom: 1,
+        petals: 1,
+        heath: 0.8,
+        lakes: 0.5,
+        vale: 0.5,
+        highlands: 0.12,
+        pines: 0.12,
+        woods: 0.1,
+        giants: 0.05,
+      },
+      together: 7,
     });
-    for (const [x, , z] of patches)
-      for (let i = 0; i < 7; i++) {
-        const [angle, d] = [rng.range(0, Math.PI * 2), rng.range(0, 1.6)];
-        const [u, v] = [x + Math.cos(angle) * d, z + Math.sin(angle) * d];
-        if (isOpen(u, v)) list.push([u, 0, v, rng.range(0, 6.28), rng.range(0.8, 1.3)]);
+
+  /** The same place always grows the same. */
+  const sprout = (i: number, j: number): Sprig[] => {
+    const rng = new Rng(77 + chunkKey(i, j));
+    const grown: Sprig[] = [];
+    for (const { flock, perPatch, sizes, share, together } of sorts) {
+      const tries = (perPatch * CHUNK ** 2) / 1e4;
+      // A part of one is a chance.
+      for (let n = rng.next(); n < tries; n++) {
+        const [x, z] = [(i + rng.next()) * CHUNK, (j + rng.next()) * CHUNK];
+        if (!rng.chance(share[regionAt(x, z)] ?? 0) || !isOpen(x, z)) continue;
+        for (let k = 0; k < (together ?? 1); k++) {
+          const [angle, d] = together ? [rng.range(0, Math.PI * 2), rng.range(0, 1.6)] : [0, 0];
+          const [u, v] = [x + Math.cos(angle) * d, z + Math.sin(angle) * d];
+          if (together && !isOpen(u, v)) continue;
+          grown.push(grow(flock, [u, 0, v, rng.range(0, Math.PI * 2), rng.range(...sizes)]));
+        }
       }
-    scatter(flower(petal), list);
-  }
+    }
+    return grown;
+  };
+  const chunks = new Map<number, Sprig[]>();
+  const follow = () => {
+    const { left, right, top, bottom } = stage.ground;
+    const [west, east, north, south] = [left, right, top, bottom].map((v) => Math.floor(v / CHUNK)) as [
+      number,
+      number,
+      number,
+      number,
+    ];
+    // One at a time outside the picture, so that no frame has much to do.
+    let spare = 1;
+    for (let i = west - AHEAD; i <= east + AHEAD; i++)
+      for (let j = north - AHEAD; j <= south + AHEAD; j++) {
+        const key = chunkKey(i, j);
+        if (chunks.has(key)) continue;
+        const inside = i >= west && i <= east && j >= north && j <= south;
+        if (!inside && spare-- <= 0) continue;
+        const grown = sprout(i, j);
+        chunks.set(key, grown);
+        if (grown.length) mown = -1;
+      }
+    for (const [key, grown] of chunks) {
+      const [i, j] = [Math.floor(key / 1024) - 512, (key % 1024) - 512];
+      if (i >= west - KEPT && i <= east + KEPT && j >= north - KEPT && j <= south + KEPT) continue;
+      chunks.delete(key);
+      for (const sprig of grown) {
+        sprig.flock.remove(sprig.slot);
+        sprigs.remove(sprig);
+        cut.delete(sprig);
+      }
+    }
+  };
 
   const seat = models.make('woodLog', 1.05);
   seat.position.set(SEAT.x, 0, SEAT.z);
   seat.rotation.y = 0.2;
   const boat = models.make('boat', 6);
   const mooring = 2.16;
-  const off = HOME_ISLAND.coast(mooring) + 1.6;
-  boat.position.set(HOME_ISLAND.x + Math.cos(mooring) * off, -0.6, HOME_ISLAND.z + Math.sin(mooring) * off);
+  const off = OLD_HOMESTEAD.coast(mooring) + 1.6;
+  boat.position.set(
+    OLD_HOMESTEAD.x + Math.cos(mooring) * off,
+    -0.6,
+    OLD_HOMESTEAD.z + Math.sin(mooring) * off,
+  );
   boat.rotation.y = 0.6;
   root.add(seat, boat);
 
@@ -197,21 +313,21 @@ export function decor(stage: Stage): View {
     update() {
       const { time } = frame;
       const hero = stage.game.home.hero.position;
+      follow();
       mow();
       boat.position.y = -0.62 + Math.sin(time * 1.2) * 0.06;
       boat.rotation.z = Math.sin(time * 0.9) * 0.03;
       const { x, z } = hero;
-      const region = regionAt(x, z);
+      const { isle } = regionInfo(regionAt(x, z));
       // Snow and petals drift down where they belong.
-      const falling =
-        region === 'frost' ? palette.snowflake : region === 'blossom' ? palette.fallingPetal : null;
-      if (falling && now(region === 'frost' ? 26 : 9)) {
+      const falling = isle === 'frost' ? palette.snowflake : isle === 'blossom' ? palette.fallingPetal : null;
+      if (falling && now(isle === 'frost' ? 26 : 9)) {
         const at = { x: x + random(-11, 11), y: random(5, 8), z: z + random(-11, 11) };
         const velocity = [random(0.2, 0.9), random(-1.7, -1.1), random(-0.2, 0.4)] as const;
         stage.sparks.add(at, falling, { velocity, size: 0.2, life: 5, wander: 0.8 });
       }
       // Pollen by day, fireflies when it gets dark.
-      if (now(5) && region !== 'frost' && shaderStorm.value < 0.2) {
+      if (now(5) && isle !== 'frost' && shaderStorm.value < 0.2) {
         const at = { x: x + random(-9, 9), y: random(0.4, 2.6), z: z + random(-9, 9) };
         const life = random(3, 6);
         if (stage.glow > 0.6) stage.sparks.add(at, palette.firefly, { size: 0.34, life, wander: 0.9 });

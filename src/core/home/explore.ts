@@ -3,15 +3,19 @@ import {
   LANDMARK_IDS,
   QUEST_IDS,
   questInfo,
-  regionInfo,
+  isWholeIsle,
+  WAYSTONE,
+  WAYSTONE_IDS,
+  waystoneAt,
   WORLD,
+  type WaystoneId,
   type LandmarkId,
   type RegionId,
 } from '../data';
 import { distance, type Vec2 } from '../math';
 import type { HomeSim } from './home';
 import { LANDMARK_SPOTS, regionAt } from './layout';
-import { isletAt } from './sea';
+import { isletAt, outerAt } from './sea';
 
 /** The map clears up in squares of this many paces. */
 const CELL = WORLD.cell;
@@ -28,14 +32,16 @@ export interface ExploreState {
   /** The squares of the map that were seen, row by row, four in every hexadecimal digit. */
   seen: string;
   found: LandmarkId[];
+  stones: WaystoneId[];
   regions: RegionId[];
 }
-export const newExploration = (): ExploreState => ({ seen: '', found: [], regions: [] });
+export const newExploration = (): ExploreState => ({ seen: '', found: [], stones: [], regions: [] });
 
 /** What the player has seen of the world. */
 export class Explorer {
   readonly seen = new Uint8Array(CHART_CELLS ** 2);
   readonly found: LandmarkId[];
+  readonly stones: WaystoneId[];
   readonly regions: RegionId[];
   /** Goes up when more of the map is clear. */
   version = 0;
@@ -48,6 +54,7 @@ export class Explorer {
   constructor(home: HomeSim, state: ExploreState) {
     this.home = home;
     this.found = [...state.found];
+    this.stones = [...state.stones];
     this.regions = [...state.regions];
     for (let i = 0; i < this.seen.length; i++)
       this.seen[i] = (parseInt(state.seen[i >> 2] ?? '0', 16) >> (i & 3)) & 1;
@@ -60,7 +67,7 @@ export class Explorer {
       for (let bit = 0; bit < 4; bit++) digit |= (this.seen[i + bit] ?? 0) << bit;
       seen += digit.toString(16);
     }
-    return { seen, found: [...this.found], regions: [...this.regions] };
+    return { seen, found: [...this.found], stones: [...this.stones], regions: [...this.regions] };
   }
 
   /** Landmarks that are still out there, the closest first. */
@@ -71,12 +78,23 @@ export class Explorer {
     );
   }
 
+  /** Old stones on this island that nobody woke yet, the closest first. */
+  get asleep(): WaystoneId[] {
+    const { position } = this.home.hero;
+    const here = outerAt(position);
+    const away = (id: WaystoneId) => distance(waystoneAt(id), position);
+    return WAYSTONE_IDS.filter((id) => !this.stones.includes(id) && outerAt(waystoneAt(id)) === here).sort(
+      (a, b) => away(a) - away(b),
+    );
+  }
+
   step(dt: number): void {
     const { position } = this.home.hero;
     const { aboard } = this.home.boat;
     this.look(position, aboard ? SIGHT_AT_SEA : SIGHT);
     if (aboard || isletAt(position)) return;
     this.find(position);
+    this.findStone(position);
     this.name(regionAt(position.x, position.z), dt);
   }
 
@@ -124,6 +142,17 @@ export class Explorer {
     const repair = QUEST_IDS.find((q) => questInfo(q).deed === `mend:${id}`);
     if (repair && quests.pinned === 'landmarks') player.pin(repair);
   }
+  /** Its light shows the land around it. */
+  private findStone(at: Vec2): void {
+    const id = WAYSTONE_IDS.find((w) => distance(waystoneAt(w), at) < FIND_REACH);
+    if (!id || this.stones.includes(id)) return;
+    this.stones.push(id);
+    const { player, events } = this.home;
+    this.reveal(waystoneAt(id), WAYSTONE.shows);
+    player.stock.addGems(WAYSTONE.gems);
+    events.emit('waystoneFound', { id, found: this.stones.length });
+    player.reach('waystone', this.stones.length);
+  }
   /** Says where the player is after a few steps in another region. */
   private name(here: RegionId, dt: number): void {
     this.elsewhere += dt;
@@ -142,7 +171,7 @@ export class Explorer {
     this.elsewhere = 0;
     if (isNew) this.regions.push(here);
     // The first step on a far island has a message of its own.
-    if (regionInfo(here).isle) return;
+    if (isWholeIsle(here)) return;
     this.home.events.emit('regionEntered', { region: here, isNew });
   }
 }

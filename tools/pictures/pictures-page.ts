@@ -39,6 +39,7 @@ import { outfit } from '../../src/render/craft/outfit';
 import { roof } from '../../src/render/craft/roof';
 import { timber } from '../../src/render/craft/timber';
 import { treeParts } from '../../src/render/craft/trees';
+import { waystone } from '../../src/render/craft/waystone';
 import { tool } from '../../src/render/craft/tools';
 import { bake, build } from '../../src/render/engine/geometry';
 import { loadModels, type Models, tint } from '../../src/render/engine/models';
@@ -188,6 +189,8 @@ function subject(models: Models, id: PictureId): readonly [Object3D, Direction] 
       flame.object.scale.setScalar(size);
       return [new Group().add(fire, flame.object), [1, 0.45, 1.5]];
     }
+    case 'waystone':
+      return [build(waystone(true)), [0.9, 0.35, 1.2]];
     case 'board':
       return [build(bake(board(3))), [0.5, 0.25, 1.5]];
     case 'heart':

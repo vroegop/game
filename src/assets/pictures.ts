@@ -88,6 +88,7 @@ const EXTRA = [
   'bram',
   'trader',
   'greatfire',
+  'waystone',
   'board',
   'heart',
   'poppy',

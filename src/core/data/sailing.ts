@@ -177,19 +177,76 @@ export type IsletId = keyof typeof ISLETS;
 export const ISLET_IDS = Object.keys(ISLETS) as IsletId[];
 export const isletInfo = (id: IsletId): IsletInfo => ISLETS[id];
 
-interface IsleInfo {
-  name: string;
+/** An outline of land or of a lake. */
+export interface Lobe {
+  /** The middle. */
   at: readonly [x: number, z: number];
   radius: number;
   seed: number;
+}
+/**
+ * What Homestead Isle grew by, to the north and east. Trees, rocks and saves count on these numbers, so new land
+ * needs a list of its own, as this one got.
+ */
+export const HOME_LOBES: readonly Lobe[] = [
+  { at: [250, -300], radius: 135, seed: 0.9 },
+  { at: [475, -175], radius: 285, seed: 2.6 },
+  { at: [330, -520], radius: 245, seed: 4.1 },
+  { at: [690, -450], radius: 260, seed: 5.5 },
+  { at: [790, -150], radius: 205, seed: 3.2 },
+];
+export const HOME_LAKES: readonly Lobe[] = [
+  { at: [400, -205], radius: 34, seed: 1.1 },
+  { at: [500, -120], radius: 44, seed: 3.7 },
+  { at: [560, -225], radius: 27, seed: 5.2 },
+  { at: [290, -560], radius: 25, seed: 2.4 },
+  { at: [800, -160], radius: 24, seed: 0.4 },
+];
+
+/** `at` and `radius` are those of the part that boats from home reach first. It was the whole island once. */
+interface IsleInfo extends Lobe {
+  name: string;
+  /** What it grew by, away from Homestead Isle. */
+  lobes: readonly Lobe[];
   /** The fire near the shore that boats from home reach first. */
   fire: readonly [x: number, z: number];
 }
 /** Large islands far out. They are land to live on: nothing here is renewed, and everything built stays. */
 export const ISLES = {
-  golden: { name: 'The Golden Coast', at: [-165, 290], radius: 88, seed: 5.2, fire: [-139, 238] },
-  frost: { name: 'Frostfell', at: [-270, -285], radius: 94, seed: 1.9, fire: [-230, -243] },
-  blossom: { name: 'Blossom Isle', at: [300, 300], radius: 82, seed: 3.8, fire: [263, 263] },
+  golden: {
+    name: 'The Golden Coast',
+    at: [-165, 290],
+    radius: 88,
+    seed: 5.2,
+    fire: [-139, 238],
+    lobes: [
+      { at: [-300, 430], radius: 215, seed: 2.2 },
+      { at: [-190, 560], radius: 175, seed: 4.6 },
+    ],
+  },
+  frost: {
+    name: 'Frostfell',
+    at: [-270, -285],
+    radius: 94,
+    seed: 1.9,
+    fire: [-230, -243],
+    lobes: [
+      { at: [-405, -400], radius: 200, seed: 0.7 },
+      { at: [-255, -525], radius: 168, seed: 3.4 },
+      { at: [-520, -560], radius: 130, seed: 5.9 },
+    ],
+  },
+  blossom: {
+    name: 'Blossom Isle',
+    at: [300, 300],
+    radius: 82,
+    seed: 3.8,
+    fire: [263, 263],
+    lobes: [
+      { at: [415, 475], radius: 186, seed: 1.3 },
+      { at: [262, 568], radius: 163, seed: 4.9 },
+    ],
+  },
 } as const satisfies Record<string, IsleInfo>;
 export type IsleId = keyof typeof ISLES;
 export const ISLE_IDS = Object.keys(ISLES) as IsleId[];
@@ -202,7 +259,7 @@ export const isIslet = (id: OuterId): id is IsletId => id in ISLETS;
 export const outerName = (id: OuterId): string => (isIslet(id) ? isletInfo(id) : isleInfo(id)).name;
 
 /** The part of the sea that can be explored, in paces. The map clears up in squares of `cell`. */
-export const WORLD = { x: -410, z: -438, size: 880, cell: 8 } as const;
+export const WORLD = { x: -722, z: -798, size: 1760, cell: 8 } as const;
 
 /** The wind at sea. Angles are in radians. */
 export const WIND = {

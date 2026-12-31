@@ -14,6 +14,16 @@ export function useLinger<T>(value: T | null, ms: number): { shown: T | null; le
   return { shown: value ?? kept, leaving: value === null };
 }
 
+/** Reads something that time changes, every second. */
+export function useSeconds<T>(read: () => T): T {
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const timer = window.setInterval(() => setTick((n) => n + 1), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return read();
+}
+
 /** Runs something when the simulation reports an event. For small movements in the interface. */
 export function useGameEvent<K extends keyof GameEvents>(
   type: K,

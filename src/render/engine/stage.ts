@@ -82,6 +82,8 @@ export class Stage {
   readonly lamp = new PointLight(palette.pointLight, 0, 11, 1.5);
   /** How dark it is, 0 to 1. */
   glow = 0;
+  /** The part of the world in the last picture. */
+  ground = { left: 0, right: 0, top: 0, bottom: 0 };
   /** How far the camera is zoomed out, 0 to 1. The camera of the world sets it. */
   overview = 0;
   /** Set by the world, because the water takes on the color of the light. */
@@ -344,6 +346,8 @@ export class Stage {
         [top, bottom] = [Math.min(top, z), Math.max(bottom, z)];
       }
     }
+    this.ground = { left, right, top, bottom };
+    this.land?.show(this.ground);
     const first = (v: number) => Math.floor((v - MARGIN) / SQUARE);
     const last = (v: number) => Math.floor((v + MARGIN) / SQUARE);
     const squares: number[] = [];

@@ -21,6 +21,7 @@ import {
   repairInfo,
   roleOf,
   total,
+  waystoneAt,
   timberOf,
   TIMBER,
   NAILS,
@@ -85,6 +86,7 @@ export type Landmark =
   | { type: 'fire'; at: Vec2 }
   | { type: 'person'; id: PersonId; at: Vec2 }
   | { type: 'place'; id: LandmarkId; at: Vec2 }
+  | { type: 'waystone'; at: Vec2 }
   | { type: 'wreck' | 'trader' | 'treasure' | 'greatfire' | 'board'; at: Vec2 }
   /** The house that something belongs in. */
   | { type: 'home'; at: Vec2 }
@@ -167,6 +169,7 @@ export function placeOf(landmark: Landmark): Vec2 {
     case 'boat':
     case 'islet':
     case 'place':
+    case 'waystone':
     case 'wreck':
     case 'trader':
     case 'treasure':
@@ -455,6 +458,10 @@ export class Guide {
       case 'landmarks': {
         const place = this.home.explorer.missing[0];
         return place ? { type: 'place', id: place, at: LANDMARK_SPOTS[place] } : null;
+      }
+      case 'stones': {
+        const [stone] = this.home.explorer.asleep;
+        return stone ? { type: 'waystone', at: waystoneAt(stone) } : null;
       }
       case 'embers':
       case 'hearth':

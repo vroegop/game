@@ -8,7 +8,7 @@ import {
   MeshLambertMaterial,
   ShaderMaterial,
 } from 'three';
-import type { Island } from '../../core/home/coast';
+import type { Coast } from '../../core/home/coast';
 import { FORD_LENGTH, type River, type RiverPoint } from '../../core/home/river';
 import { Rng } from '../../core/rng';
 import { block, shapes } from '../craft/block';
@@ -27,7 +27,7 @@ const SEA = -0.6;
 export class RiverView implements View {
   private readonly meshes: Mesh[];
 
-  constructor(stage: Stage, island: Island, river: River) {
+  constructor(stage: Stage, island: Coast, river: River) {
     const sections = [...source(river.points[0]!), ...river.points];
     const inland = ({ x, z }: RiverPoint) => island.inland(x, z);
     const shown = sections.filter((p) => inland(p) > -4);
@@ -85,7 +85,7 @@ function ribbon(rows: number, perRow: number): number[] {
   return index;
 }
 
-function bankShape(island: Island, river: River, sections: readonly RiverPoint[]): BufferGeometry {
+function bankShape(island: Coast, river: River, sections: readonly RiverPoint[]): BufferGeometry {
   const positions: number[] = [];
   const colors: number[] = [];
   const [dry, wet] = palette.river.bank.map((c) => new Color(c)) as [Color, Color];
@@ -111,7 +111,7 @@ function bankShape(island: Island, river: River, sections: readonly RiverPoint[]
 
 const ACROSS = [-1, 0, 1];
 function waterShape(
-  island: Island,
+  island: Coast,
   river: River,
   sections: readonly RiverPoint[],
   level: (p: RiverPoint) => number,

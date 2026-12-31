@@ -207,9 +207,9 @@ describe('stars', () => {
   it('lie in craters in the Highlands, with starwood around them', () => {
     expect(stars).toHaveLength(CRATERS.count * CRATERS.stars);
     expect(stars.every(({ x, z }) => regionAt(x, z) === 'highlands')).toBe(true);
-    // Numbers in saves stay as they are when new things come last.
-    expect(homeLayout().rocks.slice(-stars.length)).toEqual(stars);
-    const trees = homeLayout().trees.slice(-CRATERS.count * CRATERS.trees);
+    // They came last before the island grew. Numbers in saves stay as they are when new things come after them.
+    expect(homeLayout().rocks.slice(377 - stars.length, 377)).toEqual(stars);
+    const trees = homeLayout().trees.slice(2500 - CRATERS.count * CRATERS.trees, 2500);
     expect(trees.every(({ kind }) => timberOf(kind).gives === 'starwood')).toBe(true);
   });
 
