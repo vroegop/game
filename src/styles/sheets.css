@@ -480,6 +480,10 @@ h3.load {
   background: none;
   box-shadow: inset 0 0 0 2px var(--card-edge);
 }
+.ware--wide {
+  grid-column: 1 / -1;
+  padding: 9px 12px;
+}
 /* One bar for every metal that can be worked. */
 .metals {
   display: grid;
@@ -1650,7 +1654,7 @@ h3.load {
 }
 .gear__stats {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 7px 4px;
   margin: 10px 0;
   text-align: center;
@@ -1678,7 +1682,7 @@ h3.load {
 }
 .gear__tools {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   gap: 7px;
 }
 /* Armour and tools have more to show than wood and stone. */

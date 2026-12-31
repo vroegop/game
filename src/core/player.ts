@@ -1,6 +1,9 @@
 import {
+  BOW_POWER,
   isLight,
   PERKS,
+  SWORD_POWER,
+  WEAPONS,
   XP,
   type CropId,
   type BarId,
@@ -12,6 +15,7 @@ import {
   type QuestId,
   type SkillId,
   type Tier,
+  type WeaponId,
 } from './data';
 import type { Emitter } from './events';
 import type { GameEvents } from './gameEvents';
@@ -28,7 +32,7 @@ import {
   maxHearts,
   meets,
   noXp,
-  strikePower,
+  weaponSkill,
   workSpeed,
   workYield,
   type Xp,
@@ -134,8 +138,10 @@ export class Player {
   get hearts(): number {
     return maxHearts(this.xp.combat, this.items.hearts) + (this.energy.has('heart') ? PERKS.heart.power : 0);
   }
-  get power(): number {
-    return strikePower(this.xp.combat, this.gear.sword) * this.items.power;
+  /** How hard a weapon hits. */
+  powerOf(weapon: WeaponId): number {
+    const base = weapon === 'bow' ? BOW_POWER[this.gear.bow] : SWORD_POWER[this.gear.sword];
+    return base * weaponSkill(this.xp[WEAPONS[weapon].skill]) * this.items.powerOf(weapon);
   }
   /** What to multiply walking with, wherever the hero walks. */
   get pace(): number {

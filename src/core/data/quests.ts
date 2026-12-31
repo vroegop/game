@@ -123,6 +123,11 @@ export type DeedId =
   | 'golden'
   | 'hang'
   | 'rare'
+  /** Made a bow, arrows, a needle, and the parts of a suit of leather. */
+  | 'bow'
+  | 'arrows'
+  | 'needle'
+  | 'leather'
   /** Skeletons that were beaten, by kind. */
   | `slay:${RankId}`;
 /** For these the highest number counts, and not the sum. */
@@ -1045,6 +1050,36 @@ export const QUESTS = {
     deed: 'iron',
     gems: 5,
   },
+  bow: {
+    group: 'craft',
+    after: 'gate',
+    icon: 'bow2',
+    text: 'Make a bow',
+    hint: 'At the anvil, from wood and two copper bars. It hits from far away',
+    deed: 'bow',
+    gems: 3,
+  },
+  arrows: {
+    group: 'craft',
+    after: 'bow',
+    icon: 'arrow',
+    text: 'Make 30 arrows',
+    hint: 'At the anvil, from wood and a bar. Every shot takes one, and you find half of them back',
+    deed: 'arrows',
+    of: 30,
+    gems: 3,
+  },
+  leather: {
+    group: 'craft',
+    after: 'arrows',
+    icon: 'leatherplate2',
+    text: 'Make a suit of leather',
+    hint: 'Five pieces for who shoots with a bow. Leather is light, and metal makes shooting slower',
+    deed: 'leather',
+    of: 5,
+    gems: 5,
+    gives: 'Arrows that hit harder',
+  },
   wave5: {
     group: 'wild',
     after: 'wave2',
@@ -1190,7 +1225,10 @@ export const QUEST_PATH: readonly QuestId[] = [
   'pyre',
   'light',
   'gate',
+  'bow',
+  'arrows',
   'wave2',
+  'leather',
   'sailboat',
   'gold',
   'jewel',

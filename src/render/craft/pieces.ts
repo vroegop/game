@@ -1,14 +1,13 @@
 import {
   pieceInfo,
   STYLED,
-  TIER,
   TROPHIES,
   type CaptainId,
   type PieceId,
   type PieceRole,
   type Rank,
   type StyleId,
-  type Tier,
+  type SuitId,
 } from '../../core/data';
 import { Group } from 'three';
 import { partsOf } from '../../core/home/housePlan';
@@ -38,10 +37,9 @@ type InStyle = `${PieceRole}${Capitalize<Exclude<StyleId, 'timber'>>}`;
 type Trophy = Extract<PieceId, `trophy${string}`>;
 type WallTrophy = Exclude<Trophy, 'trophy'>;
 type WallCatch = Extract<PieceId, `catch${string}`>;
-/** A suit on a stand, by its metal. */
-type StandLook = `armorstand${Exclude<Tier, 0 | 1>}`;
-export const standLook = (metal: Tier): LookId =>
-  metal < 2 ? 'armorstand' : `armorstand${metal as Exclude<Tier, 0 | 1>}`;
+/** A stand with something on it. */
+type StandLook = `armorstand-${SuitId}`;
+export const standLook = (suit: SuitId | null): LookId => (suit ? `armorstand-${suit}` : 'armorstand');
 /** A trophy looks better with every rank, so it has a look for each. */
 export type LookId = PieceId | `${WallTrophy}${2 | 3}` | `${'furnace' | 'anvil'}${1 | 2 | 3 | 4}` | StandLook;
 /** A furnace or an anvil after so many upgrades. */
@@ -55,6 +53,7 @@ const LOOKS: Record<Exclude<PieceId, InStyle | WallTrophy | WallCatch>, Look> = 
   chest: { model: 'chest', size: 0.78 },
   furnace: { model: 'woodstove', size: 1 },
   anvil: { model: 'anvil', size: 1 },
+  dummy: { model: 'dummy', size: 1 },
   greatfurnace: 'made',
   greatchest: 'made',
   fishpot: 'made',
@@ -144,8 +143,7 @@ function make(models: Models, id: LookId): readonly Part[] | null {
   if (id === 'spiritlamp') return spiritLantern(models);
   if (id === 'field' || id === 'well' || id === 'scarecrow') return farmPiece(models, id);
   if (id === 'gearchest') return gearChest(models);
-  const [, metal] = /^armorstand(\d)?$/.exec(id) ?? [];
-  if (id.startsWith('armorstand')) return armourStand(models, Number(metal ?? TIER.iron) as Tier);
+  if (id.startsWith('armorstand')) return armourStand(models, (id.split('-')[1] ?? 'metal4') as SuitId);
   if (id === 'fishpot') return fishPot();
   const { caught } = pieceInfo(id as PieceId) ?? {};
   if (caught) return wallCatch(caught);

@@ -32,8 +32,10 @@ import {
   type SiteId,
   type SkillId,
   type WareId,
-  itemInfo,
-  suitOf,
+  suitInfo,
+  ARROW_WOOD,
+  ARROWS,
+  type SuitId,
   type WoodId,
   ROCKS,
   ROD_COST,
@@ -159,7 +161,8 @@ export type Step =
   | { do: 'full' }
   /** A skill has to be better first. */
   | { do: 'train'; skill: SkillId; level: number }
-  | { do: 'nails' };
+  | { do: 'nails' }
+  | { do: 'arrows' };
 
 /** What cannot go on with a full backpack. */
 const FILLS_PACK: readonly Step['do'][] = ['get', 'farm', 'train'];
@@ -573,14 +576,22 @@ export class Guide {
       case 'iron':
         return this.mine('iron');
       case 'armor':
-        return this.toSuit();
+        return this.toSuit('metal4');
+      case 'leather':
+        return this.toSuit('leather2');
+      case 'bow':
+        return this.toWare('bow');
+      case 'arrows':
+        return this.toArrows();
       case 'jewel':
         return this.toCraft(this.home.craftOf('minerring'));
       case 'sell':
         return { type: 'trader', at: this.home.surprises.trader.body.position };
       case 'stand':
         if (!this.piece('gearchest')) return this.toBuild('gearchest');
-        return player.items.suits.length || player.items.suit ? this.piece('gearchest') : this.toSuit();
+        return player.items.suits.length || player.items.suit
+          ? this.piece('gearchest')
+          : this.toSuit('metal4');
       case 'blossom':
         return this.timber('blossom');
       case 'oak':
@@ -649,13 +660,12 @@ export class Guide {
     const [lock] = craft.locks;
     return lock ? this.train(lock) : this.toForge(craft.cost);
   }
-  /** The part of an iron suit that is still missing, the one that opens first. */
-  private toSuit(): Landmark | null {
+  /** The part of a suit that is still missing, the one that opens first. */
+  private toSuit(suit: SuitId): Landmark | null {
     const { items } = this.home.player;
-    const missing = suitOf(TIER.iron)
-      .map(itemInfo)
-      .filter(({ slot }) => !items.hasFrom(slot, TIER.iron))
-      .map(({ id }) => this.home.craftOf(id)!)
+    const missing = suitInfo(suit)
+      .items.filter((id) => !items.hasLike(id))
+      .map((id) => this.home.craftOf(id)!)
       .sort((a, b) => a.needs[0]!.level - b.needs[0]!.level);
     return this.toCraft(missing[0] ?? null);
   }
@@ -663,7 +673,10 @@ export class Guide {
   private train({ skill, level }: Needs): Landmark | null {
     const landmark = this.practice(skill);
     // Without room for more there is nothing to practise on.
-    if (this.step?.do !== 'grow' && (skill === 'smithing' || this.step?.do !== 'nails'))
+    if (
+      this.step?.do !== 'grow' &&
+      (skill === 'smithing' || skill === 'crafting' || this.step?.do !== 'nails')
+    )
       this.step = { do: 'train', skill, level };
     return landmark;
   }
@@ -677,6 +690,8 @@ export class Guide {
         return this.smelting(this.practiceBar, 1);
       case 'smithing':
         return this.toNails();
+      case 'crafting':
+        return this.toArrows();
       case 'carrying':
         return this.practicePlant('rock') ?? this.practicePlant('tree');
       default:
@@ -692,6 +707,18 @@ export class Guide {
     if (!can) return this.smelting(this.nailBar, 1);
     if (!this.piece('anvil')) return this.toBuild('anvil');
     this.step = { do: 'nails' };
+    return this.piece('anvil');
+  }
+  /** Wood and a bar, and the anvil. */
+  private toArrows(): Landmark | null {
+    const { player } = this.home;
+    if (player.stock.count('wood') < ARROW_WOOD) return this.sourceOf({ wood: ARROW_WOOD });
+    const can = NAIL_BAR_IDS.some(
+      (bar) => player.stock.count(bar) && player.meets({ skill: 'crafting', level: ARROWS[bar].level }),
+    );
+    if (!can) return this.smelting('bar', 1);
+    if (!this.piece('anvil')) return this.toBuild('anvil');
+    this.step = { do: 'arrows' };
     return this.piece('anvil');
   }
   /** Metals that the player can melt and knows the ore of, the best first. */
@@ -901,6 +928,7 @@ export class Guide {
       if (isPart(good)) return { type: 'gate', gate: this.home.gate };
       if (isBar(good)) return this.smelting(good, n);
       if (good === 'nails') return this.toNails();
+      if (good === 'arrow') return this.toArrows();
       if (isWood(good)) return this.timber(good);
       return isRock(good) ? this.mine(good) : null;
     }

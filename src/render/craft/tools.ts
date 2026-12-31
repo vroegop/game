@@ -2,6 +2,7 @@ import { Box3, CylinderGeometry, Group, Vector3 } from 'three';
 import { TIER, type GearId, type Tier } from '../../core/data';
 import { bake, build } from '../engine/geometry';
 import { tint, type ModelId, type Models, type Tint } from '../engine/models';
+import { dye } from '../engine/paint';
 import { palette } from '../palette';
 import { block, faceted, shapes } from './block';
 import { hoe, wateringCan } from './farm';
@@ -11,6 +12,7 @@ export const ROD_TIP = [0, 2.35, 0.98] as const;
 
 export type ToolId =
   | GearId
+  | 'bow'
   | 'hammer'
   | 'sabre'
   | 'maul'
@@ -50,6 +52,26 @@ function sword(models: Models, tier: Tier): Group {
   const one = models.make(id, size);
   const color = METALS[tier];
   return inGroup(color && id !== 'iceSword' ? tint(one, color, 'metal') : one, Math.PI);
+}
+
+/** The last three have the long bow, and every one the colors of its wood. It is for the left hand. */
+function bow(models: Models, tier: Tier): Group {
+  const isLong = tier >= TIER.froststeel;
+  const [wood, grip] = palette.bows[Math.max(TIER.copper, tier) as keyof typeof palette.bows];
+  const { bowString } = palette;
+  const parts = dye(models.parts(isLong ? 'longbow' : 'bow'), ({ r, g, b }) => {
+    if (Math.min(r, g, b) > 0.45) return bowString;
+    return r > b * 1.4 ? wood : grip;
+  });
+  // KayKit made the long one along another axis.
+  const made = build(parts);
+  if (isLong) made.scale.setScalar(0.85);
+  return inGroup(made, Math.PI * (isLong ? 1.5 : 1));
+}
+
+/** Between the fingers that draw the string. */
+export function arrowInHand(models: Models): Group {
+  return inGroup(models.make('arrow', 0.95), 0);
 }
 
 /** The first tool: a flint in the bare hand. */
@@ -96,6 +118,8 @@ export function tool(models: Models, id: ToolId, tier: Tier = 1): Group {
   switch (id) {
     case 'flint':
       return sharpFlint(models);
+    case 'bow':
+      return bow(models, tier);
     case 'rod':
       return METALS[tier] ? tint(models.make('rod'), METALS[tier]) : models.make('rod');
     case 'shovel':

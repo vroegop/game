@@ -10,7 +10,7 @@ import {
   METALS,
   NAILS,
   SLOT_IDS,
-  suitOf,
+  suitInfo,
   TIER,
   TIERS,
   total,
@@ -28,15 +28,16 @@ describe('what can be forged', () => {
     for (const slot of ARMOUR_SLOTS) expect(forgedFor(slot).map(({ tier }) => tier)).toEqual(METALS);
     for (const id of JEWEL_IDS) expect(itemInfo(id).forge!.cost.goldbar).toBeGreaterThan(0);
     for (const id of ITEM_IDS) {
-      const { slot, tier, perk } = itemInfo(id);
+      const { slot, tier, perk, make } = itemInfo(id);
       expect(SLOT_IDS).toContain(slot);
-      if (!perk) expect(itemOf(slot, tier)?.id).toBe(id);
+      if (!perk && make !== 'leather') expect(itemOf(slot, tier)?.id).toBe(id);
     }
   });
   it('takes 25 bars for a suit of iron, three to eight for each piece, and less for copper and bronze', () => {
-    const suit = (tier: (typeof METALS)[number]) => suitOf(tier).reduce((sum, id) => sum + barsIn(id), 0);
+    const suit = (tier: (typeof METALS)[number]) =>
+      suitInfo(`metal${tier}`).items.reduce((sum, id) => sum + barsIn(id), 0);
     expect(suit(TIER.iron)).toBe(25);
-    for (const id of suitOf(TIER.iron)) {
+    for (const id of suitInfo('metal4').items) {
       expect(barsIn(id)).toBeGreaterThanOrEqual(3);
       expect(barsIn(id)).toBeLessThanOrEqual(8);
     }
@@ -46,7 +47,7 @@ describe('what can be forged', () => {
   });
   it('opens piece by piece, and the whole suit no later than armour did before', () => {
     const levels = (tier: (typeof METALS)[number]) =>
-      suitOf(tier).map((id) => itemInfo(id).forge!.needs[0]!.level);
+      suitInfo(`metal${tier}`).items.map((id) => itemInfo(id).forge!.needs[0]!.level);
     expect(levels(TIER.copper)).toEqual([4, 6, 2, 5, 3]);
     expect(Math.max(...levels(TIER.iron))).toBe(25);
     expect(Math.max(...levels(TIER.starmetal))).toBe(65);
@@ -59,9 +60,10 @@ describe('what can be forged', () => {
       if (forge && nails && slot !== 'rod') expect(forge.xp / n!, id).toBeLessThan(nails.xp);
     }
   });
-  it('sells for less than its material is worth, and never for nothing', () => {
+  it('sells for less than its material is worth, and never for nothing when it cost something', () => {
     for (const id of ITEM_IDS) {
       const { worth, forge } = itemInfo(id);
+      if (forge && !total(forge.cost)) continue;
       expect(worth).toBeGreaterThan(0);
       if (forge) expect(worth).toBeGreaterThan(total(forge.cost) * 0.8);
     }
@@ -71,7 +73,7 @@ describe('what can be forged', () => {
     const suits = METALS.map((suit) => new Items(wearing({ suit })));
     expect(suits.map(({ hearts }) => hearts)).toEqual([1, 2, 3, 4, 5, 6, 7]);
     suits.reduce((worse, better) => {
-      expect(better.power).toBeGreaterThan(worse.power);
+      expect(better.powerOf('sword')).toBeGreaterThan(worse.powerOf('sword'));
       expect(better.pace).toBeGreaterThan(worse.pace);
       return better;
     });
@@ -119,11 +121,28 @@ describe('items', () => {
   });
   it('make a suit only of one metal', () => {
     const items = new Items(wearing({ suit: 4 }));
-    const { power } = items;
-    expect(items.suit).toBe(4);
+    const power = items.powerOf('sword');
+    expect(items.suit?.id).toBe('metal4');
     items.receive({ id: 'helmet5' });
     expect(items.suit).toBeNull();
-    expect(items.power).toBeLessThan(power);
+    expect(items.powerOf('sword')).toBeLessThan(power);
+  });
+  it('of leather are for the bow, and never take the place of metal by themselves', () => {
+    const items = new Items(wearing({ suit: 2, bow: 2 }));
+    expect(items.powerOf('bow')).toBe(1);
+    expect(items.draw).toBeCloseTo(0.8);
+    expect(items.receive({ id: 'leatherplate8' })).toBe('bag');
+    expect(items.hasLike('plate3')).toBe(false);
+    const archer = itemsWith(...suitInfo('leather4').items);
+    for (let i = 0; i < 5; i++) archer.wear(0);
+    expect(archer.suit?.id).toBe('leather4');
+    expect(archer.draw).toBe(1);
+    expect(archer.powerOf('sword')).toBe(1);
+    expect(archer.powerOf('bow')).toBeCloseTo(1.22);
+    const knight = new Items(wearing({ suit: 4 }));
+    expect(archer.pace).toBeGreaterThan(knight.pace);
+    expect(archer.hearts).toBeLessThan(knight.hearts);
+    expect(archer.receive({ id: 'leatherplate5' })).toBe('worn');
   });
   it('from jewelry help away from fights', () => {
     const items = itemsWith('minerring', 'forestring', 'carrierchain');
@@ -138,16 +157,16 @@ describe('items', () => {
   it('go on a stand as a whole suit, and come back from it', () => {
     const items = new Items(newItems());
     items.chest.push(
-      ...suitOf(4)
-        .slice(1)
+      ...suitInfo('metal4')
+        .items.slice(1)
         .map((id) => ({ id })),
     );
     expect(items.suits).toEqual([]);
-    expect(items.takeSuit(4)).toBeNull();
+    expect(items.takeSuit('metal4')).toBeNull();
     items.chest.push({ id: 'helmet4' }, { id: 'helmet4' });
-    expect(items.suits).toEqual([4]);
-    const suit = items.takeSuit(4)!;
-    expect(suit.map(({ id }) => id)).toEqual(suitOf(4));
+    expect(items.suits).toEqual(['metal4']);
+    const suit = items.takeSuit('metal4')!;
+    expect(suit.map(({ id }) => id)).toEqual(suitInfo('metal4').items);
     expect(items.chest).toEqual([{ id: 'helmet4' }]);
     items.returnSuit(suit);
     expect(items.chest).toHaveLength(6);

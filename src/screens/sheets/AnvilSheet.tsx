@@ -1,9 +1,19 @@
 import { useState } from 'react';
 import { useGame } from '../../app/store';
 import { useLive } from '../../app/live';
+import { percent } from '../../app/feedback';
 import { itemPicture } from '../../app/names';
 import {
   ARMOUR_SLOTS,
+  ARROWS,
+  ARROW_WOOD,
+  arrowCost,
+  entries,
+  METAL_SLOWS,
+  NEEDLE,
+  SUIT_IDS,
+  suitInfo,
+  type QuestId,
   BAR_IDS,
   GOODS,
   itemInfo,
@@ -34,8 +44,10 @@ import { Sheet } from '../../ui/Sheet';
 import { AnvilUpgrade } from './AnvilUpgrade';
 import type { SheetProps } from './SheetLayer';
 
-const PAGES = { tools: 'Tools', armour: 'Armour', jewels: 'Jewelry' } as const;
+const PAGES = { tools: 'Tools', armour: 'Armour', archery: 'Archery', jewels: 'Jewelry' } as const;
 type PageId = keyof typeof PAGES;
+
+const FOR_ARCHERS: readonly QuestId[] = ['bow', 'arrows', 'leather'];
 
 export function AnvilSheet({ leaving, onClose }: SheetProps) {
   const game = useGame((s) => s.game);
@@ -46,7 +58,9 @@ export function AnvilSheet({ leaving, onClose }: SheetProps) {
   const knowsGold = useLive(() => player.stock.count('goldbar') > 0 || player.quests.did('gold'));
   // Below the tools, unless it is what the player came for.
   const isUpgrading = useLive(() => game.home.guide.next().step?.do === 'improve');
-  const [page, setPage] = useState<PageId>('tools');
+  const [page, setPage] = useState<PageId>(() =>
+    FOR_ARCHERS.includes(player.quests.pinned) ? 'archery' : 'tools',
+  );
   const pages = (Object.keys(PAGES) as PageId[]).filter((id) => id !== 'jewels' || knowsGold);
   return (
     <Sheet title="Anvil" leaving={leaving} onClose={onClose}>
@@ -60,6 +74,12 @@ export function AnvilSheet({ leaving, onClose }: SheetProps) {
         </div>
       )}
       {isUpgrading && page === 'tools' && <AnvilUpgrade />}
+      {page === 'archery' && (
+        <>
+          <Arrows />
+          <Needle />
+        </>
+      )}
       {page === 'jewels' ? (
         <div className="forge">
           {JEWEL_IDS.map((id) => (
@@ -85,9 +105,13 @@ const barOf = (tier: Tier) => Object.keys(itemInfo(`plate${tier}` as ItemId).for
 /** What a page shows of one metal. What begins a new skill comes first, because nobody looks for it here. */
 function waresOf({ player }: Game, page: PageId, tier: Tier): ItemId[] {
   if (page === 'armour') return ARMOUR_SLOTS.map((slot) => itemOf(slot, tier)!.id);
+  if (page === 'archery') {
+    const leather = SUIT_IDS.map(suitInfo).find((suit) => suit.make === 'leather' && suit.tier === tier);
+    return [itemOf('bow', tier)!.id, ...(leather?.items ?? [])];
+  }
   const { items } = player;
   const starts = (id: ItemId) => isStart(items.tierOf(itemInfo(id).slot), id);
-  const all = WARE_IDS.filter((id) => id !== 'rod' || player.rod > 0).flatMap(
+  const all = WARE_IDS.filter((id) => id !== 'bow' && (id !== 'rod' || player.rod > 0)).flatMap(
     (id) => itemOf(id, tier)?.id ?? [],
   );
   return [...all.filter(starts), ...all.filter((id) => !starts(id))];
@@ -104,34 +128,30 @@ const wareStarts = Object.fromEntries(
 ) as Partial<Record<string, keyof typeof SKILLS>>;
 
 /** The metals that the player can work, and the next one as a goal. */
-function metalsFor({ home }: Game): Tier[] {
+function metalsFor(game: Game, page: PageId): Tier[] {
+  // Tools and armour show the same metals. What archers use asks for another skill.
+  const pages: PageId[] = page === 'archery' ? [page] : ['tools', 'armour'];
   const isOpen = (tier: Tier) =>
-    [...ARMOUR_SLOTS, ...WARE_IDS].some((slot) => {
-      const item = itemOf(slot, tier);
-      return !!item && !!home.craftOf(item.id)?.isOpen;
-    });
+    pages.some((one) => waresOf(game, one, tier).some((id) => game.home.craftOf(id)?.isOpen));
   const best = Math.max(TIER.copper, ...METALS.filter(isOpen));
   return METALS.filter((tier) => tier <= best + 1);
 }
 /** Opens at the best metal with something new that can be made now, or else at the first with something new. */
 function firstMetal(game: Game, page: PageId): Tier {
   const { home, player } = game;
-  const isNew = (id: ItemId) => {
-    const { slot, tier } = itemInfo(id);
-    return !player.items.hasFrom(slot, tier);
-  };
-  const open = metalsFor(game).filter((tier) =>
+  const isNew = (id: ItemId) => !player.items.hasLike(id);
+  const open = metalsFor(game, page).filter((tier) =>
     waresOf(game, page, tier).some((id) => isNew(id) && home.craftOf(id)?.isOpen),
   );
   const ready = open.filter((tier) =>
     waresOf(game, page, tier).some((id) => isNew(id) && player.stock.has(itemInfo(id).forge!.cost)),
   );
-  return ready.at(-1) ?? open[0] ?? metalsFor(game).at(-1)!;
+  return ready.at(-1) ?? open[0] ?? metalsFor(game, page).at(-1)!;
 }
 
 function Metals({ page, isNew }: { page: PageId; isNew: boolean }) {
   const game = useGame((s) => s.game);
-  const metals = useLive(() => metalsFor(game));
+  const metals = useLive(() => metalsFor(game, page));
   const [tier, setTier] = useState<Tier>(() => firstMetal(game, page));
   const wares = useLive(() => waresOf(game, page, tier));
   const items = useLive(() => game.player.items);
@@ -156,14 +176,22 @@ function Metals({ page, isNew }: { page: PageId; isNew: boolean }) {
       )}
       {!isNew && (
         <h3 className="load forge__title">
-          {TIERS[tier]} {page === 'armour' ? 'suit' : 'tools'}
-          <small>{page === 'armour' && `You have ${owned} of ${wares.length}`}</small>
+          {page === 'archery' ? forArchers(tier) : `${TIERS[tier]} ${page === 'armour' ? 'suit' : 'tools'}`}
+          <small>{page !== 'tools' && `You have ${owned} of ${wares.length}`}</small>
         </h3>
       )}
       <div className="forge">
         {wares.map((id) => (
           <Ware key={id} id={id} />
         ))}
+        {page === 'archery' && wares.length > 1 && (
+          <p className="ware ware--note ware--wide">
+            <small>
+              All five of one kind: arrows hit {percent(SET_POWER)} harder. Every piece of metal armour makes
+              shooting {percent(METAL_SLOWS)} slower.
+            </small>
+          </p>
+        )}
         {page === 'armour' && (
           <div className="ware ware--note">
             <Picture id="armorstand" />
@@ -178,6 +206,8 @@ function Metals({ page, isNew }: { page: PageId; isNew: boolean }) {
   );
 }
 
+const forArchers = (tier: Tier) =>
+  tier === TIER.copper ? 'Bow and leather' : `${TIERS[tier]}${tier === TIER.bronze ? ' bow' : ' studs'}`;
 const takes = ({ skill, level }: Needs) => `takes ${SKILLS[skill].name.toLowerCase()} level ${level}`;
 
 /** One tap, and the hero makes nails until the bars run out or the player walks on. */
@@ -200,17 +230,67 @@ function Nails() {
     </div>
   );
 }
-function NailButton({ bar }: { bar: NailBarId }) {
+/** The same for arrows. */
+function Arrows() {
+  const { player } = useGame((s) => s.game);
+  const count = useLive(() => player.stock.count('arrow'));
+  const bars = useLive(() =>
+    NAIL_BAR_IDS.filter((bar) => player.meets({ skill: 'crafting', level: ARROWS[bar].level })).slice(-3),
+  );
+  return (
+    <div className="nails">
+      <Picture id="arrow" />
+      <p>
+        <b>Arrows</b>
+        <small>You have {count}</small>
+        <small>Takes {ARROW_WOOD} wood</small>
+      </p>
+      {bars.map((bar) => (
+        <NailButton key={bar} bar={bar} what="arrows" />
+      ))}
+    </div>
+  );
+}
+/** Made once. Before it opens the studs already say what they wait for. */
+function Needle() {
   const { home, player } = useGame((s) => s.game);
-  const has = useLive(() => player.stock.count(bar) > 0);
-  const { gives } = NAILS[bar];
+  const has = useLive(() => home.hasNeedle);
+  const isOpen = useLive(() => player.meets({ skill: 'smithing', level: NEEDLE.level }));
+  const canPay = useLive(() => player.stock.has(NEEDLE.cost));
+  if (has) return null;
+  return (
+    <div className="nails">
+      <Picture id="needle" />
+      <p>
+        <b>Needle</b>
+        <small>{isOpen ? 'For studs on leather' : <Lock skill="smithing" level={NEEDLE.level} />}</small>
+      </p>
+      <Button
+        disabled={!isOpen || !canPay}
+        aria-label="Make a needle"
+        onClick={() => {
+          useGame.getState().openSheet(null);
+          home.makeNeedle();
+        }}
+      >
+        <Cost goods={NEEDLE.cost} />
+      </Button>
+    </div>
+  );
+}
+function NailButton({ bar, what = 'nails' }: { bar: NailBarId; what?: 'nails' | 'arrows' }) {
+  const { home, player } = useGame((s) => s.game);
+  const isArrow = what === 'arrows';
+  const has = useLive(() => player.stock.has(isArrow ? arrowCost(bar) : { [bar]: 1 }));
+  const { gives } = (isArrow ? ARROWS : NAILS)[bar];
   return (
     <Button
       disabled={!has}
-      aria-label={`Forge ${gives} nails from a ${GOODS[bar].name.toLowerCase()}`}
+      aria-label={`Forge ${gives} ${what} from a ${GOODS[bar].name.toLowerCase()}`}
       onClick={() => {
         useGame.getState().openSheet(null);
-        home.forgeNails(bar);
+        if (isArrow) home.makeArrows(bar);
+        else home.forgeNails(bar);
       }}
     >
       <Picture id={bar} />+{gives}
@@ -224,6 +304,7 @@ function Ware({ id }: { id: ItemId }) {
   const owned = useLive(() => player.items.count(id));
   const problem = useLive(() => home.forgeProblem(id));
   const { name, gives, slot } = itemInfo(id);
+  const verb = itemInfo(id).forge?.trains === 'crafting' ? 'Make' : 'Forge';
   const starts = isStart(player.items.tierOf(slot), id) ? wareStarts[slot] : undefined;
   if (!craft) return null;
   const { cost, locks, isOpen } = craft;
@@ -249,10 +330,10 @@ function Ware({ id }: { id: ItemId }) {
       <Button
         look={owned ? 'sand' : 'gold'}
         disabled={!isOpen || problem !== '' || !player.stock.has(cost)}
-        aria-label={[`Forge ${name}`, ...locks.map(takes)].join(', ')}
+        aria-label={[`${verb} ${name}`, ...locks.map(takes)].join(', ')}
         onClick={forge}
       >
-        <Cost goods={cost} />
+        {entries(cost).length ? <Cost goods={cost} /> : 'Make it'}
       </Button>
     </div>
   );

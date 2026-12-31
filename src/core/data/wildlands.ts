@@ -1,15 +1,31 @@
 import type { Tier } from './crafting';
+import type { SkillId } from './skills';
 
 export const HEARTS = { base: 5, everyLevels: 3, most: 9 } as const;
 /** By sword tier. Without a sword the axe is used. */
 export const SWORD_POWER = [1, 1, 2, 2.7, 3.4, 4.8, 6.6, 8.8, 11.5] as const satisfies Record<Tier, number>;
+/** By bow tier. It hits one foe at a time from a safe distance, so it hits less hard than a sword. */
+export const BOW_POWER = [0, 1, 1.7, 2.3, 2.9, 4.1, 5.6, 7.5, 9.8] as const satisfies Record<Tier, number>;
 export const STRIKE_REACH = 2.9;
+/** The hero's own arrows turn a little towards who they are meant for. `half` is how close they have to pass. */
+export const BOW = { reach: 11, speed: 24, half: 0.55, draw: 1.5 } as const;
+/** Part of the arrows of a wave that the hero finds back after it. */
+export const ARROWS_BACK = 0.5;
 /** The closing ring takes `time` seconds. Between `from` and `to` a strike is perfect. */
 export const RING = { time: 1.05, from: 0.66, to: 0.93 };
 export const PERFECT_POWER = 3;
 
 /** The three ways to fight, for the hero and for foes. */
 export type Fighting = 'melee' | 'ranged' | 'magic';
+/** What the hero can have in hand on a trip, and the skill that it trains. */
+export const WEAPONS = {
+  sword: { by: 'melee', skill: 'swords' },
+  bow: { by: 'ranged', skill: 'archery' },
+} as const satisfies Record<string, { by: Fighting; skill: SkillId }>;
+export type WeaponId = keyof typeof WEAPONS;
+export const WEAPON_IDS = Object.keys(WEAPONS) as WeaponId[];
+/** What a blow at the practice dummy teaches, and up to which level. */
+export const PRACTICE = { xp: 4, upTo: 5 };
 /** What hits each of them twice as hard. */
 export const WEAK_TO: Record<Fighting, Fighting> = { melee: 'magic', ranged: 'melee', magic: 'ranged' };
 export const WEAK_POWER = 2;
@@ -99,8 +115,8 @@ export const SHIELDED = 0.5;
 /** What to do about each kind. It shows until the player beat a few of them. */
 export const FOE_TIPS: Partial<Record<RankId, string>> = {
   warrior: 'Strike shields when the rings meet',
-  archer: 'Step off the red line',
-  mage: 'Leave the circle, or stop the spell',
+  archer: 'Step off the red line. Your sword hits archers hard',
+  mage: 'Leave the circle. Arrows hit mages hard',
 };
 export const TIPS_UNTIL = 2;
 /** Per wave: more health and quicker blows, down to `fastest` of the normal windup. */

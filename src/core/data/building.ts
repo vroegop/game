@@ -353,6 +353,12 @@ export const PIECES = {
     needs: { skill: 'smithing', level: 5 },
     note: 'Every smith wants one',
   },
+  dummy: {
+    name: 'Practice dummy',
+    kind: 'thing',
+    cost: { wood: 6, nails: 4 },
+    note: 'Learn to use a sword or a bow, up to level 5',
+  },
   crates: {
     name: 'Crates',
     kind: 'thing',

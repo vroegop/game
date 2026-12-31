@@ -89,6 +89,23 @@ export const NAILS = {
   embersteelbar: { gives: 14, xp: 4800, level: 50 },
 } satisfies Partial<Record<BarId, { gives: number; xp: number; level: number }>>;
 export type NailBarId = keyof typeof NAILS;
+/** Arrows take plain wood and one bar for their tips. Better metal makes more tips. The level is of crafting. */
+export const ARROWS = {
+  bar: { gives: 15, xp: 80, level: 1 },
+  bronzebar: { gives: 20, xp: 260, level: 10 },
+  ironbar: { gives: 25, xp: 520, level: 20 },
+  steelbar: { gives: 30, xp: 900, level: 30 },
+  froststeelbar: { gives: 35, xp: 2200, level: 40 },
+  embersteelbar: { gives: 40, xp: 4800, level: 50 },
+} satisfies Record<NailBarId, { gives: number; xp: number; level: number }>;
+export const ARROW_WOOD = 2;
+export const arrowCost = (bar: NailBarId): Goods => ({ wood: ARROW_WOOD, [bar]: 1 });
+/** Made once, and never used up. Studs and cloth cannot do without it. */
+export const NEEDLE = { cost: { ironbar: 1 }, level: 20, xp: 400 } as const satisfies {
+  cost: Goods;
+  level: number;
+  xp: number;
+};
 export const NAIL_BAR_IDS = Object.keys(NAILS) as NailBarId[];
 /** Hammer blows for the nails of one bar. */
 export const NAIL_BLOWS = 2;
@@ -99,6 +116,8 @@ export const NAIL_BLOWS = 2;
 export const HOLD = [1, 1, 1, 5, 10, 15, 20, 25, 30] as const satisfies Record<Tier, number>;
 
 interface Forging {
+  /** When it is not called after its metal. */
+  name?: string;
   cost: Goods;
   /** Smithing level that opens it, or a level of the `skill` of the thing. */
   level?: number;
@@ -191,10 +210,26 @@ const ROD: GearInfo = {
     4: { cost: { ironbar: 8, amberwood: 4 }, level: 35, gives: 'Big fish give up a pull sooner' },
   },
 };
+/** The bow asks for crafting, and is named after its wood. The bar is for its tips and its grip. */
+const BOW: GearInfo = {
+  name: 'bow',
+  gives: 'Hits from far away in the Wildlands',
+  skill: 'crafting',
+  starts: 'archery',
+  tiers: {
+    2: { name: 'Bow', cost: { bar: 2, wood: 10 }, gives: 'Shoots arrows in the Wildlands' },
+    3: { name: 'Oak bow', cost: { bronzebar: 3, oak: 10 }, level: 10 },
+    4: { name: 'Willow bow', cost: { ironbar: 4, willow: 12 }, level: 20 },
+    5: { name: 'Amberwood bow', cost: { steelbar: 5, amberwood: 12 }, level: 30 },
+    6: { name: 'Blossom bow', cost: { froststeelbar: 5, blossom: 12 }, level: 40 },
+    7: { name: 'Frostpine bow', cost: { embersteelbar: 5, frostpine: 14 }, level: 50 },
+    8: { name: 'Starwood bow', cost: { starbar: 6, starwood: 14 }, level: 60 },
+  },
+};
 /** Every tool that the anvil makes. Armour and jewelry are in `items.ts`, and so are the tools as items. */
-export type WareId = GearId | 'rod';
-export const WARE_IDS: readonly WareId[] = [...GEAR_IDS, 'rod'];
-export const wareInfo = (id: WareId): GearInfo => (id === 'rod' ? ROD : gearInfo(id));
+export type WareId = GearId | 'bow' | 'rod';
+export const WARE_IDS: readonly WareId[] = [...GEAR_IDS, 'bow', 'rod'];
+export const wareInfo = (id: WareId): GearInfo => (id === 'rod' ? ROD : id === 'bow' ? BOW : gearInfo(id));
 /** From which tier a rod does something. A better one does all that the older ones do. */
 export const RODS = { window: { from: 2, adds: 0.08 }, slack: { from: 3 }, strong: { from: 4 } } as const;
 /** Hammer blows it takes to forge something. */

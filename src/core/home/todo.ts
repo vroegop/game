@@ -12,8 +12,8 @@ import {
   HOLD,
   ISLE_IDS,
   itemInfo,
-  METALS,
-  suitOf,
+  SUIT_IDS,
+  suitInfo,
   ISLET_IDS,
   LANDMARK_IDS,
   LANDMARKS,
@@ -248,18 +248,20 @@ export function todoOf(home: HomeSim, id: QuestId): Todo[] {
       ];
     }
     case 'armor':
-      return suitOf(TIER.iron)
-        .map(itemInfo)
-        .map(({ name, slot }) => line(name, player.items.hasFrom(slot, TIER.iron)));
+      return suitInfo('metal4').items.map((id) => line(itemInfo(id).name, player.items.hasLike(id)));
+    case 'leather':
+      return suitInfo('leather2').items.map((id) => line(itemInfo(id).name, player.items.hasLike(id)));
     case 'jewel':
       return smithed('gold', itemInfo('minerring').forge!.needs[0]!.level);
     case 'stand': {
       const { chest, suit, suits } = player.items;
       const inChest = Math.max(
-        ...METALS.map((tier) => suitOf(tier).filter((item) => chest.some((copy) => copy.id === item)).length),
+        ...SUIT_IDS.map(
+          (id) => suitInfo(id).items.filter((item) => chest.some((copy) => copy.id === item)).length,
+        ),
       );
       return [
-        line('Forge five pieces of one metal', !!suit || suits.length > 0),
+        line('Make five pieces of one kind', !!suit || suits.length > 0),
         line(
           'Build a gear chest',
           pieces.list.some((piece) => piece.id === 'gearchest'),

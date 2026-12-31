@@ -1,14 +1,12 @@
 import {
   CARRY,
-  COMBAT_PER_LEVEL,
   HEARTS,
   LEVEL_XP,
   SKILL_IDS,
-  SWORD_POWER,
+  WEAPON_PER_LEVEL,
   WORK,
   type Needs,
   type SkillId,
-  type Tier,
 } from '../data';
 
 export type Xp = Record<SkillId, number>;
@@ -22,7 +20,10 @@ export const noXp = (): Xp => ({
   fishing: 0,
   cooking: 0,
   carrying: 0,
+  crafting: 0,
   combat: 0,
+  swords: 0,
+  archery: 0,
 });
 
 /** XP to get from a level to the next one. */
@@ -64,5 +65,5 @@ export function maxHearts(combatXp: number, armour = 0): number {
   return Math.min(HEARTS.most, grown) + armour;
 }
 
-export const strikePower = (combatXp: number, sword: Tier) =>
-  SWORD_POWER[sword] * (1 + (levelOf(combatXp).level - 1) * COMBAT_PER_LEVEL);
+/** What to multiply every hit with, by the XP of the skill for that weapon. */
+export const weaponSkill = (xp: number) => 1 + (levelOf(xp).level - 1) * WEAPON_PER_LEVEL;

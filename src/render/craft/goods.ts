@@ -4,6 +4,7 @@ import { bake, build } from '../engine/geometry';
 import { tint, type Models } from '../engine/models';
 import { dye } from '../engine/paint';
 import { palette } from '../palette';
+import { block, shapes } from './block';
 import { crystal, star } from './crystal';
 import { cropSeeds, harvestGood, harvestMeal } from './farm';
 import { fish } from './fish';
@@ -58,6 +59,8 @@ export function goods(models: Models, what: LooseId): Group {
       return tint(models.make('bar'), palette.starBarTint, 'solid');
     case 'nails':
       return nails(models);
+    case 'arrow':
+      return arrows(models);
     case 'blossom':
       return log(models, what);
     case 'gold':
@@ -150,6 +153,36 @@ function nails(models: Models): Group {
     g.add(nail);
   }
   return build(bake(g));
+}
+
+/** Three arrows, crossed. */
+function arrows(models: Models): Group {
+  const g = new Group();
+  for (const [x, y, turn] of [
+    [-0.12, 0.1, 0.3],
+    [0.12, 0.1, -0.25],
+    [0, 0.24, 0.05],
+  ] as const) {
+    const arrow = models.make('arrow', 0.9);
+    arrow.rotation.y = turn;
+    arrow.position.set(x, y, 0);
+    g.add(arrow);
+  }
+  return build(bake(g));
+}
+
+/** With its eye and some thread, which is wound around it. */
+export function needle(models: Models): Group {
+  const g = new Group();
+  const metal = palette.blade.steel[0];
+  block(g, shapes.cone, { color: metal, at: [0, 0.55, 0], size: [0.07, 1.5, 0.07], turn: [Math.PI, 0, 0] });
+  block(g, shapes.cylinder, { color: metal, at: [0, 1.38, 0], size: [0.07, 0.2, 0.07] });
+  const thread = coil(models);
+  thread.scale.setScalar(0.8);
+  thread.position.set(0.35, 0, 0.1);
+  g.add(thread);
+  g.rotation.z = -0.35;
+  return new Group().add(g);
 }
 
 /** What helpers carry: a branch from under the trees, or a small piece of something else. */

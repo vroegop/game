@@ -195,6 +195,10 @@ export interface Garment {
   tint?: Tint;
   /** `metal` colors what is grey, and `plate` also what is brown. Gold trim, belts and ribbons stay as they are. */
   how?: 'metal' | 'plate';
+  /** Leather instead: this replaces the green cloth of the rogue, and `tint` is for the buckles. */
+  hide?: string;
+  /** All of it is leather, and not only what is green. */
+  whole?: boolean;
 }
 /** Something made in code that moves along with one bone. It stands where it is on a body with its arms wide. */
 export interface Trinket {
@@ -241,8 +245,8 @@ class Wardrobe {
     });
     const bones = mesh!.skeleton.bones.map(({ name }) => name);
     mesh!.geometry = mergeGeometries([
-      ...garments.map(({ id, tint: color, how = 'metal' }) => {
-        const part = this.parts.get(id)!;
+      ...garments.map(({ id, tint: color, how = 'metal', hide, whole }) => {
+        const part = hide ? inLeather(this.parts.get(id)!, hide, whole) : this.parts.get(id)!;
         return color ? inMetal(part, color, how) : part;
       }),
       ...trinkets.flatMap(({ bone, parts }) => parts.map(([part]) => onBone(part, bones.indexOf(bone)))),
@@ -269,6 +273,24 @@ function inMetal(source: BufferGeometry, color: Tint, how: 'metal' | 'plate'): B
   copy.setAttribute('color', colors);
   return copy;
 }
+/** Every shade of green becomes the same shade of leather, or every color of what is `whole`. */
+function inLeather(source: BufferGeometry, hide: string, whole = false): BufferGeometry {
+  const leather = new Color(hide);
+  const colors = source.getAttribute('color').clone();
+  for (let i = 0; i < colors.count; i++) {
+    const [r, g, b] = [colors.getX(i), colors.getY(i), colors.getZ(i)];
+    if (!whole && (g <= r * 1.15 || g < b)) continue;
+    const shade = Math.min(1.5, whole ? Math.max(r, g, b) / BROWN : g / GREEN);
+    colors.setXYZ(i, leather.r * shade, leather.g * shade, leather.b * shade);
+  }
+  const copy = source.clone();
+  copy.setAttribute('color', colors);
+  return copy;
+}
+/** How bright the green is on most of the rogue. */
+const GREEN = 0.25;
+/** And the brown on its boots. */
+const BROWN = 0.45;
 /** The shape of a body in the pose that it has now. */
 function frozen(mesh: SkinnedMesh): BufferGeometry {
   const shape = mesh.geometry;
@@ -345,8 +367,8 @@ export class Models {
     return this.wardrobe.dress(garments, trinkets);
   }
   /** Clothes and armour as somebody stands still in them, as one shape that does not move. */
-  standing(garments: readonly Garment[]): Part {
-    const body = this.dressed(garments);
+  standing(garments: readonly Garment[], trinkets?: readonly Trinket[]): Part {
+    const body = this.dressed(garments, trinkets);
     const mixer = new AnimationMixer(body);
     mixer.clipAction(this.clip('idle')).play();
     mixer.setTime(0);

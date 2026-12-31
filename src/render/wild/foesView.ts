@@ -3,6 +3,7 @@ import type { CharacterId } from '../../assets/generated';
 import type { CaptainId, RankId } from '../../core/data';
 import { lerp, type Vec2 } from '../../core/math';
 import type { Foe, Warning } from '../../core/wild/foe';
+import type { Arrow } from '../../core/wild/wild';
 import { pops } from '../../app/pops';
 import { warningPatch } from '../craft/marks';
 import { tool, type ToolId } from '../craft/tools';
@@ -32,7 +33,7 @@ const LOOKS: Record<RankId | CaptainId, Look> = {
   skitter: { character: 'skeletonRogue', weapon: 'dagger', other: 'dagger', chest: 2, head: 3.6 },
   whisper: { character: 'skeletonMage', weapon: 'staff', chest: 2, head: 4 },
 };
-type Thing = ToolId | 'arrow';
+type Thing = ToolId | 'arrow' | 'shot';
 const HELD = [
   ...new Set(Object.values(LOOKS).flatMap(({ weapon, other }) => (other ? [weapon, other] : [weapon]))),
 ];
@@ -44,7 +45,15 @@ const ARROW_HEIGHT = 1.25;
 const flight = new Matrix4();
 /** The model points down. */
 const lying = new Matrix4().makeRotationX(-Math.PI / 2);
+const ahead = new Matrix4();
 const UP = new Vector3(0, 1, 0);
+const NONE: readonly Arrow[] = [];
+/** Arrows of one kind. `model` turns the model so that it points ahead. */
+interface Flock {
+  copies: FreeCopies;
+  slots: number[];
+  model: Matrix4;
+}
 
 /** The fallen sink into the ground in their last moments. */
 const SINKING = { seconds: 0.4, speed: 1.6 };
@@ -69,7 +78,9 @@ export class FoesView implements View {
   private readonly shown = new Map<Foe, Shown>();
   /** All weapons, shields and arrows. They share one material, so together they take one draw call. */
   private readonly things: Assortment<Thing>;
-  private readonly arrows: { copies: FreeCopies; slots: number[] };
+  private readonly arrows: Flock;
+  /** Those of the hero. */
+  private readonly shots: Flock;
   /** One for every blow that is on its way. They are used again. */
   private readonly patches: ReturnType<typeof warningPatch>[] = [];
 
@@ -81,10 +92,12 @@ export class FoesView implements View {
       new Map<Thing, readonly Part[]>([
         ...HELD.map((id) => [id, bake(tool(models, id))] as const),
         ['arrow', bake(models.make('boneArrow', 1.5))],
+        ['shot', bake(models.make('arrow', 0.95))],
       ]),
       { cast: false },
     );
-    this.arrows = { copies: this.things.of('arrow'), slots: [] };
+    this.arrows = { copies: this.things.of('arrow'), slots: [], model: lying };
+    this.shots = { copies: this.things.of('shot'), slots: [], model: ahead };
     stage.on('arrowStops', ({ at: { x, z } }) =>
       chips.burst({ x, y: ARROW_HEIGHT, z }, palette.bones, 5, { speed: 3 }),
     );
@@ -156,7 +169,12 @@ export class FoesView implements View {
       if (foe.captain && !foe.dead) this.glow(foe, figure);
     }
     for (; used < this.patches.length; used++) this.patches[used]!.visible = false;
-    this.flyArrows();
+    this.fly(this.arrows, stage.game.trip?.arrows);
+    this.fly(this.shots, stage.game.trip?.shots);
+    // A perfect arrow leaves gold in the air.
+    for (const { x, z, perfect } of stage.game.trip?.shots ?? [])
+      if (perfect && now(40))
+        stage.sparks.burst({ x, y: ARROW_HEIGHT, z }, [palette.goldLight], 1, { speed: 0.4, up: 0 });
   }
   dispose(): void {
     for (const { geometry, material } of this.patches) {
@@ -165,12 +183,10 @@ export class FoesView implements View {
     }
   }
 
-  private flyArrows(): void {
-    const { copies, slots } = this.arrows;
-    const arrows = this.stage.game.trip?.arrows ?? [];
+  private fly({ copies, slots, model }: Flock, arrows: readonly Arrow[] = NONE): void {
     arrows.forEach(({ x, z, previous, heading }, i) => {
       slots[i] ??= copies.add(0, 0, 0);
-      flight.makeRotationAxis(UP, heading).multiply(lying);
+      flight.makeRotationAxis(UP, heading).multiply(model);
       copies.pose(
         slots[i],
         lerp(previous.x, x, frame.alpha),
