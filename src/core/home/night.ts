@@ -199,6 +199,7 @@ export class Night {
     const day = energy.nights + 1;
     const surprise = home.surprises.dawn();
     const watered = surprise?.id === 'storm' && home.fields.rain();
+    home.wild.dawn();
     const gifts = home.folk.dawn();
     events.emit('morning', {
       day,

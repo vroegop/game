@@ -390,9 +390,16 @@ describe('game save', () => {
     };
     const now = fromVersion(27, old);
     expect([now.player.gear.hoe, now.player.xp.farming, now.player.crops]).toEqual([0, 0, {}]);
-    expect(now.home.fields).toEqual({ crop: 'carrot', can: 0 });
+    expect(now.home.fields).toEqual({ crop: 'carrot', can: 0, forSeeds: false });
 
-    const soil = { tilled: true, crop: 'onion' as const, left: 12.5, wet: true, perfect: false };
+    const soil = {
+      tilled: true,
+      crop: 'onion' as const,
+      left: 12.5,
+      wet: true,
+      seeds: false,
+      perfect: false,
+    };
     now.home.pieces.push({ id: 'field', key: 'c1,1', x: 3, z: 3, turn: 0, soil });
     const game = new Game(now, new Rng(1));
     game.home.fields.beds[0]!.soil.left = 7;
