@@ -373,6 +373,14 @@ export class Herds {
     );
   }
 
+  /** Herds for the map: where the player has been, and always the first one, or nobody would know that there are cows. */
+  get onMap(): readonly Herd[] {
+    const { explorer } = this.home;
+    return this.list.filter(
+      ({ at, cows }, i) => (!i || explorer.knows(at)) && cows.some((cow) => cow.stands),
+    );
+  }
+
   /** Nobody walks through a cow. */
   keepOut(p: Vec2, radius: number): void {
     for (const { cows } of this.around)

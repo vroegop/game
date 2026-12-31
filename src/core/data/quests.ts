@@ -529,7 +529,7 @@ export const QUESTS = {
     after: 'soup',
     icon: 'milk',
     text: 'Milk a cow',
-    hint: 'A herd grazes in the meadows east of your camp. Stand beside a cow and choose',
+    hint: 'A herd grazes in Mill Meadows, across the river from your camp. Your map shows where',
     deed: 'milk',
     gems: 3,
     gives: 'Milk for soup and pancakes',

@@ -137,6 +137,18 @@ describe('cows', () => {
     }
     expect(moved).toBeGreaterThan(2);
   });
+  it('are on the map where the player has been, and the first herd always', () => {
+    const { herds, home, run } = start();
+    const [first, second] = herds.list;
+    expect(herds.onMap).toEqual([first]);
+    home.hero.place({ x: second!.at.x - 8, z: second!.at.z });
+    run(1);
+    expect(herds.onMap).toEqual([first, second]);
+    for (const cow of first!.cows) cow.gone = true;
+    expect(herds.onMap).toEqual([second]);
+    herds.dawn();
+    expect(herds.onMap).toHaveLength(2);
+  });
   it('are walked around', () => {
     const { home, cow, run } = start();
     const { x, z } = cow.body.position;

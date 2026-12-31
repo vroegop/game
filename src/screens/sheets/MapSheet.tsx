@@ -200,6 +200,11 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
             <Picture id="waystone" label={WAYSTONES[id].name} />
           </MapPlace>
         ))}
+        {home.herds.onMap.map(({ at: meadow, cows }) => (
+          <span key={cows[0]!.number} className="map__sign map__sign--herd" style={towards(meadow)}>
+            <Picture id="cow" label="Cows" />
+          </span>
+        ))}
         {helpers.map((helper) => (
           <i key={helper.name} className="map__helper" style={at(helper.body.position)} title={helper.name} />
         ))}
