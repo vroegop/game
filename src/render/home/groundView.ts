@@ -3,6 +3,7 @@ import { CAMP, HOME_RIVER } from '../../core/home/island';
 import { FIRES, footprint, regionAt } from '../../core/home/layout';
 import { PAVED, SQUARE, VILLAGE_BEDS, VILLAGE_ROADS, villageObstacles } from '../../core/home/villageLayout';
 import type { Vec2 } from '../../core/math';
+import { hollowAt } from './hollows';
 import type { Wear } from '../engine/land';
 import type { Stage, View } from '../engine/stage';
 
@@ -10,7 +11,7 @@ import type { Stage, View } from '../engine/stage';
 const VISITED = ['chest', 'greatchest', 'gearchest', 'furnace', 'greatfurnace', 'anvil'];
 
 /** Snow and sand cover most of the bare earth. */
-const PALE: readonly RegionId[] = ['frost', 'glacier', 'golden', 'dunes'];
+export const PALE: readonly RegionId[] = ['frost', 'glacier', 'golden', 'dunes'];
 
 /**
  * The ground tells what happens on it: bare earth around fires and inside houses, paths between them, and
@@ -20,16 +21,34 @@ export class GroundView implements View {
   private readonly stage: Stage;
   private readonly wear: Wear;
   private version = -1;
+  private plants = -1;
+  private open = '';
 
   constructor(stage: Stage, wear: Wear) {
     this.stage = stage;
     this.wear = wear;
   }
 
+  /** Whether the ground opened or closed somewhere. */
+  private dug(): boolean {
+    const { plants } = this.stage.game.home;
+    if (plants.version === this.plants) return false;
+    this.plants = plants.version;
+    const open = plants.deposits.map(({ x, z, loads }) => (loads > 0 ? `${x},${z}` : '')).join(' ');
+    if (open === this.open) return false;
+    this.open = open;
+    return true;
+  }
   /** What stays the same, whatever the player builds. */
-  private paint(): void {
+  private paint(isEmpty: boolean): void {
     const { stage, wear } = this;
     const { plants } = stage.game.home;
+    if (!isEmpty) wear.clear();
+    for (const rock of plants.deposits) {
+      wear.dig(rock, rock.r * 1.7, PALE.includes(regionAt(rock.x, rock.z)) ? 0.45 : 1);
+      const hollow = hollowAt(rock);
+      if (hollow) wear.open(rock, rock.r * 1.3, hollow);
+    }
     for (const { x, z, size, type } of plants.list)
       wear.shade({ x, z }, type === 'rock' ? 1.7 * size : 2 * size, type === 'rock' ? 0.9 : 0.75);
     for (const thing of plants.scenery) for (const c of footprint(thing)) wear.shade(c, c.r + 1.3, 1);
@@ -56,7 +75,8 @@ export class GroundView implements View {
     const { pieces, camps } = this.stage.game.home;
     const { left, right, top, bottom } = this.stage.ground;
     const moved = this.wear.follow((left + right) / 2, (top + bottom) / 2);
-    if (moved) this.paint();
+    const isDug = this.dug();
+    if (moved || isDug) this.paint(moved);
     else if (pieces.version === this.version) return;
     this.version = pieces.version;
     const { wear } = this;

@@ -204,6 +204,10 @@ export class Plants {
     return veins;
   }
 
+  /** Everything with more than one load, also when it is empty. */
+  get deposits(): Rock[] {
+    return [...this.list, ...this.rubble].filter((p): p is Rock => p.type === 'rock' && p.whole > 1);
+  }
   get trees(): Tree[] {
     return this.list.filter((p) => p.type === 'tree');
   }

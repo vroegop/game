@@ -115,9 +115,9 @@ export const palette = {
     stone: { rock: '#bfc1cb', metal: '#dadce4' },
     ore: { rock: '#94868a', metal: '#df7f50', rare: '#4fb79c' },
     tin: { rock: '#8d9191', metal: '#f3e6c4', rare: '#d9c08e' },
-    iron: { rock: '#94675c', metal: '#8ea3c4', rare: '#d8703f' },
+    iron: { rock: '#7f6b68', metal: '#8ea3c4', rare: '#d8703f' },
     gold: { rock: '#82768c', metal: '#ffc933', rare: '#ffe68a' },
-    crystal: { rock: '#8295bd', metal: '#5fc4ff', rare: '#3f7fe8', tip: '#a8ecff' },
+    crystal: { rock: '#8295bd', metal: '#45b4ff', rare: '#2f6cf0', tip: '#9be6ff' },
     star: { rock: '#4f4374', metal: '#b79cff', rare: '#ffe9a0', inside: '#a582ff' },
   },
   /** The dark, cool foot of a formation. */

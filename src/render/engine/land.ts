@@ -11,7 +11,7 @@ import {
   Mesh,
   MeshLambertMaterial,
   RedFormat,
-  RGFormat,
+  RGBAFormat,
   ShaderMaterial,
   Vector2,
   Vector4,
@@ -255,6 +255,10 @@ function coastPicture(islands: readonly Coast[], river?: River): CoastPicture {
 const WORN_DOTS = 512;
 const WORN_HALF = (WORN_DOTS * DOT) / 2;
 const MOVES = 40;
+/** Bare, shaded, and how far a hole is away. */
+const DOT_PARTS = 4;
+/** Paces around the edge of a hole in which the picture knows how far it is. */
+const EDGE = 2;
 
 /**
  * How bare and how shaded the ground is, as a picture that can change while playing. It only shows the ground
@@ -269,8 +273,8 @@ export class Wear {
   readonly area = new Vector4(-WORN_HALF, -WORN_HALF, WORN_HALF * 2, WORN_HALF * 2);
 
   constructor() {
-    this.data = new Uint8Array(this.dots ** 2 * 2);
-    this.picture = new DataTexture(this.data, this.dots, this.dots, RGFormat);
+    this.data = new Uint8Array(this.dots ** 2 * DOT_PARTS);
+    this.picture = new DataTexture(this.data, this.dots, this.dots, RGBAFormat);
     this.picture.minFilter = this.picture.magFilter = LinearFilter;
     this.picture.needsUpdate = true;
   }
@@ -284,6 +288,9 @@ export class Wear {
     area.y = Math.round((z - WORN_HALF) / DOT) * DOT;
     this.data.fill(0);
     return true;
+  }
+  clear(): void {
+    this.data.fill(0);
   }
   /** What was painted so far stays with every reset. */
   keep(): void {
@@ -309,6 +316,22 @@ export class Wear {
   shadeAlong(from: Vec2, to: Vec2, radius: number, strength: number): void {
     this.paint(1, from, to, radius, strength);
   }
+  /** Leaves the ground away, for what lies in it. Whoever opens it draws the sides and the floor. */
+  open(at: Vec2, most: number, radiusAt: (angle: number) => number): void {
+    const { data, dots, area } = this;
+    const reach = most + EDGE;
+    const [u, v] = [at.x - area.x, at.z - area.y].map((n) => n / DOT) as [number, number];
+    const from = (n: number) => Math.max(0, Math.floor(n - reach / DOT));
+    const to = (n: number) => Math.min(dots - 1, Math.ceil(n + reach / DOT));
+    for (let j = from(v); j <= to(v); j++)
+      for (let i = from(u); i <= to(u); i++) {
+        const [x, z] = [i + 0.5 - u, j + 0.5 - v];
+        const away = Math.hypot(x, z) * DOT - radiusAt(Math.atan2(z, x));
+        const value = 255 * Math.min(1, Math.max(0, 0.5 - away / EDGE / 2));
+        const k = (j * dots + i) * DOT_PARTS + 2;
+        if (value > data[k]!) data[k] = value;
+      }
+  }
   /** Fades out toward the edge. The strongest paint wins. */
   private paint(channel: 0 | 1, from: Vec2, to: Vec2, radius: number, strength: number): void {
     const { data, dots, area } = this;
@@ -325,7 +348,7 @@ export class Wear {
         const away = Math.hypot(x - dx * k, z - dz * k) / radius;
         if (away >= 1) continue;
         const value = 255 * strength * (1 - away * away);
-        const at = (j * dots + i) * 2 + channel;
+        const at = (j * dots + i) * DOT_PARTS + channel;
         if (value > data[at]!) data[at] = value;
       }
   }
@@ -363,6 +386,9 @@ function soil(
       shader.fragmentShader.replace(
         '#include <color_fragment>',
         `#include <color_fragment>
+        vec2 spot = (vLand - uWorn.xy) / uWorn.zw;
+        // Something lies in the ground here, and draws its own sides.
+        if (texture2D(uWear, spot).b * step(max(abs(spot.x - .5), abs(spot.y - .5)), .5) > .5) discard;
         float grain = noise(vLand * 1.6) * .6 + noise(vLand * 5.) * .4;
         float shore = inland(vLand) + (noise(vLand * .5) - .5) * .7 + (grain - .5) * .25;
         float wide = noise(vLand * .23);
@@ -427,7 +453,10 @@ function water(colors: SeaColors, uniforms: ShaderMaterial['uniforms']): ShaderM
       ${INLAND}
       void main() {
         vec2 p = vWorld.xz;
-        float d = -inland(p) - .3;
+        float land = inland(p);
+        // Under the land it would fill every hole.
+        if (land > 1.2) discard;
+        float d = -land - .3;
         float n = noise(p * .55 + uTime * .22), m = noise(p * 1.7 - uTime * .3);
         vec3 c = mix(shallow, deep, smoothstep(0., 13., d + n * 2.5));
         c += foam * .1 * smoothstep(.62, .8, noise(p * .9 + vec2(uTime * .4, -uTime * .25)) * .6 + m * .4);

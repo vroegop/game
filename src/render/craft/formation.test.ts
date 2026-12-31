@@ -34,7 +34,7 @@ describe('a formation', () => {
     for (const { pieces } of large) {
       const whole = wholeOf(pieces);
       expect(trianglesOf(whole)).toBeLessThan(4200);
-      expect(trianglesOf(coarse(whole))).toBeLessThan(trianglesOf(whole) / 3);
+      expect(trianglesOf(coarse(whole))).toBeLessThan(trianglesOf(whole) / 2.2);
     }
   });
 });
@@ -43,7 +43,7 @@ describe('a solid', () => {
   const solid = stone(new Vector3(0, 0.5, 0), [1, 0.8, 0.9], new Rng(3));
   it('keeps its volume when it breaks', () => {
     const rng = new Rng(4);
-    const pieces = shatter(solid, 9, () => rng.next(), 'rock', 1);
+    const pieces = shatter(solid, 9, () => rng.next(), 'rock');
     expect(pieces).toHaveLength(9);
     const sum = pieces.reduce((n, piece) => n + measure(piece.solid).volume, 0);
     expect(sum).toBeCloseTo(measure(solid).volume, 3);

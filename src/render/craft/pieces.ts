@@ -169,7 +169,7 @@ function simpleLook(
   }
   if (look === 'made') throw new Error(`${id} is not made`);
   if (look === 'crystals')
-    return { parts: formation('crystal', 'small').map(({ shape }) => [shape, paint] as const), size: 0.62 };
+    return { parts: formation('crystal', 'loose').map(({ shape }) => [shape, paint] as const), size: 1.15 };
   if ('timber' in look) return { parts: timber(look.timber), size: 1 };
   const { model, size, back } = look;
   return { parts: back ? pushedBack(models.parts(model), back / size) : models.parts(model), size };

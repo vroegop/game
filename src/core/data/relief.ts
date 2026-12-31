@@ -23,6 +23,8 @@ export const RELIEF = {
   /** The same around a cliff, and how far the ground stays level at its foot. */
   cliffRunsOut: 8,
   cliffFoot: 1.5,
+  /** Level ground around a deposit. */
+  aroundDeposit: 3,
   /** Cliffs closer to each other than this stand on the same height. */
   cliffJoins: 5,
   /** Paces of level ground beyond the edge of a camp. It grows in steps of `inSteps`, so the land rarely changes. */

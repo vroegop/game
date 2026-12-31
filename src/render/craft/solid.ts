@@ -19,7 +19,7 @@ export type Plane<K> = Pick<Side<K>, 'out' | 'd' | 'kind'>;
 const SAME = 1e-3;
 
 /** What is left behind a plane. Nothing is an empty list. */
-export function cut<K>(solid: Solid<K>, { out, d, kind }: Plane<K>): Solid<K> {
+export function cut<K extends string>(solid: Solid<K>, { out, d, kind }: Plane<K>): Solid<K> {
   const left: Side<K>[] = [];
   const edge: Vector3[] = [];
   let isCut = false;
@@ -67,7 +67,7 @@ const middleOf = (points: readonly Vector3[]) =>
   points.reduce((sum, p) => sum.add(p), new Vector3()).divideScalar(points.length);
 
 /** A solid from its planes. */
-export function solidOf<K>(planes: readonly Plane<K>[]): Solid<K> {
+export function solidOf<K extends string>(planes: readonly Plane<K>[]): Solid<K> {
   const FAR = 20;
   const first = planes[0]!.kind;
   const box: Side<K>[] = [];
@@ -103,13 +103,17 @@ export function measure(solid: Solid<unknown>): { middle: Vector3; volume: numbe
   return { middle: volume ? middle.divideScalar(volume) : middle, volume };
 }
 
-/** Breaks a solid into pieces of about the same size, each with the place it is around. */
-export function shatter<K>(
+/**
+ * Breaks a solid into pieces, each with the place it is around. `stretch` changes how far places are from each other,
+ * so that pieces get longer in one direction. More `rounds` make them more alike.
+ */
+export function shatter<K extends string>(
   solid: Solid<K>,
   n: number,
   next: () => number,
   kind: K,
-  flat = 1,
+  stretch: (way: Vector3) => Vector3 = (way) => way,
+  rounds = 6,
 ): { at: Vector3; solid: Solid<K> }[] {
   const low = new Vector3(Infinity, Infinity, Infinity);
   const high = low.clone().negate();
@@ -129,9 +133,8 @@ export function shatter<K>(
       let cell = solid;
       seeds.forEach((other, j) => {
         if (i === j || !cell.length) return;
-        // A wall right between the two. With `flat` above 1 pieces are wider than they are high.
-        const away = other.clone().sub(at);
-        away.y *= flat ** 2;
+        // A wall right between the two.
+        const away = stretch(other.clone().sub(at));
         const half = at.clone().add(other).multiplyScalar(0.5);
         away.normalize();
         cell = cut(cell, { out: away, d: half.dot(away), kind });
@@ -139,7 +142,7 @@ export function shatter<K>(
       return cell;
     });
   // Moving every seed to the middle of its piece makes the pieces more alike.
-  for (let round = 0; round < 6; round++)
+  for (let round = 0; round < rounds; round++)
     seeds = cells().map((cell, i) => (cell.length ? measure(cell).middle : seeds[i]!));
   return cells().flatMap((cell, i) => (cell.length ? [{ at: seeds[i]!, solid: cell }] : []));
 }

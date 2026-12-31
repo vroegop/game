@@ -1068,7 +1068,7 @@ export class HomeSim {
       if (target.hits > 0) return events.emit('rockHit', { rock: target });
       const isEmpty = plants.mine(target);
       events.emit(isEmpty ? 'rockBreaks' : 'loadBreaks', { rock: target });
-      this.scatter(target.kind, this.amountFrom(target), target);
+      this.scatter(target.kind, this.amountFrom(target), target.whole > 1 ? this.besideHole(target) : target);
       player.labour('mining', ROCKS[target.kind].xp);
       if (target.kind !== 'ore') player.reach(target.kind);
       // Who tapped a vein with a full backpack gets one load, and not all of it on the ground.
@@ -1096,6 +1096,11 @@ export class HomeSim {
     });
   }
 
+  /** The edge of a deposit where the hero stands. What lies in the middle would hang over a hole. */
+  private besideHole({ x, z, r }: Target): Vec2 {
+    const angle = headingTo({ x, z }, this.hero.position);
+    return { x: x + Math.sin(angle) * (r + 0.8), z: z + Math.cos(angle) * (r + 0.8) };
+  }
   /** What comes out this time. Two and a half is two or three, as often. */
   private amountFrom(target: Target): number {
     const { player } = this;

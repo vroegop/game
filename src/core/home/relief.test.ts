@@ -111,6 +111,19 @@ describe('level ground', () => {
     relief.follow([{ x, z, r: VILLAGE.keeps }]);
     expect(spread(relief, { x, z, r: VILLAGE.keeps - 3 })).toBeLessThan(0.02);
   });
+  it('lies under every deposit, also beside a camp', () => {
+    const relief = new Relief();
+    const [ore] = homeLayout().sites.filter(({ kind }) => kind === 'ore');
+    relief.follow([campAt({ x: ore!.x + 22, z: ore!.z })]);
+    for (const { x, z, size, loads } of homeLayout().rocks) {
+      if (loads === 1) continue;
+      const heights = [0, 1, 2, 3, 4, 5].map((i) =>
+        relief.height(x + Math.cos(i) * size * 1.25, z + Math.sin(i) * size * 1.25),
+      );
+      expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(0.06);
+    }
+  });
+
   it('changes only the land around what is new', () => {
     const [first, second] = [
       { x: 139, z: -19 },
@@ -122,10 +135,15 @@ describe('level ground', () => {
     const before = spots.map(({ x, z }) => relief.height(x, z));
     expect(relief.follow([campAt(first)])).toEqual([]);
     const areas = relief.follow([campAt(first), campAt(second)]);
-    expect(areas).toHaveLength(1);
-    const [{ left, right, top, bottom }] = areas as [(typeof areas)[0]];
+    // The camp itself, and the deposits close to it.
+    expect(areas.length).toBeGreaterThan(0);
+    for (const { left, right, top, bottom } of areas) {
+      expect(Math.abs((left + right) / 2 - second.x)).toBeLessThan(60);
+      expect(Math.abs((top + bottom) / 2 - second.z)).toBeLessThan(60);
+    }
     spots.forEach(({ x, z }, i) => {
-      if (x < left || x > right || z < top || z > bottom) expect(relief.height(x, z)).toBe(before[i]);
+      const isNew = areas.some((a) => x >= a.left && x <= a.right && z >= a.top && z <= a.bottom);
+      if (!isNew) expect(relief.height(x, z)).toBe(before[i]);
     });
     // And it comes back when the camp goes.
     relief.follow([campAt(first)]);

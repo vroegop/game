@@ -74,8 +74,10 @@ export class HeroView implements View {
     const { show, part } = this.ring.material.uniforms;
     const target = home.builder.active || !home.playing ? null : home.target;
     if (target) {
+      // Around the earth at the edge of a hollow.
+      const isHollow = target.type === 'rock' && target.whole > 1;
       this.ring.position.set(target.x, 0.05, target.z);
-      this.ring.scale.setScalar(target.r + 0.42);
+      this.ring.scale.setScalar(isHollow ? target.r * 1.3 + 0.15 : target.r + 0.42);
       part!.value += (target.hits / hitsNeeded(target) - part!.value) * smooth(14);
     }
     show!.value += ((target ? 1 : 0) - show!.value) * smooth(14);

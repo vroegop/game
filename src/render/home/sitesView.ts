@@ -1,15 +1,14 @@
 import { Color, Matrix4, type MeshLambertMaterial, Quaternion, Vector3 } from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PROP_IDS, ROCK_KINDS, type PropId, type RockKind } from '../../core/data';
 import { type Prop, regionAt } from '../../core/home/layout';
 import { hitsNeeded, type Rock } from '../../core/home/plants';
 import {
-  capOf,
   formation,
   type FormationSize,
+  hollow,
+  hollowOf,
   LOOKS_OF_LARGE,
   type Piece,
-  REACH,
   rubble,
   wholeOf,
 } from '../craft/formation';
@@ -18,20 +17,21 @@ import { glowingPaint } from '../craft/village';
 import type { Assortment, FreeCopies } from '../engine/assortment';
 import type { Copies } from '../engine/flock';
 import type { Part } from '../engine/geometry';
+import { PALE } from './groundView';
 import type { Stage, View } from '../engine/stage';
 import { palette } from '../palette';
+import { formSize, scaleOf } from './hollows';
 import { SIGNS_FROM } from './overviewView';
 
 /** A formation, such as `ore large 1`. */
 type FormId = `${RockKind} ${FormationSize} ${number}`;
 type LookId =
   | `${FormId} ${number}`
-  | `${FormId} ${number} cap`
   | `${FormId} whole`
-  | `${FormId} whole cap`
-  | `${RockKind} ${PropId | 'rubble' | 'chips'}`;
+  | `${RockKind} ${'large' | 'small'} ${'hollow' | 'dent' | 'rubble' | 'chips'}`
+  | `${RockKind} ${PropId}`;
 
-/** One piece of a formation in the world, with what grows on it. */
+/** One piece of a formation in the world. */
 interface Chunk {
   readonly piece: Piece;
   readonly parts: readonly { copies: FreeCopies; slot: number }[];
@@ -42,8 +42,8 @@ interface Shown {
   readonly whole: Chunk['parts'] | null;
   /** The pieces that are there, by their number. */
   readonly chunks: Map<number, Chunk>;
-  /** Stones around it, or what is left of it. */
-  readonly ground: { copies: Copies; slot: number; isEmpty: boolean } | null;
+  /** The edge of earth around it, and the stones there or what is left of it. */
+  readonly ground: { parts: Chunk['parts']; isEmpty: boolean } | null;
   /** The piece that the hero works on. */
   loose: number | null;
 }
@@ -61,6 +61,7 @@ const FAR_CELLS = 5;
 const FALL = { stays: 0.55, goes: 0.3, gravity: 17 } as const;
 
 const tint = new Color();
+const land = new Color();
 const pose = new Matrix4();
 const step = new Matrix4();
 const spin = new Quaternion();
@@ -78,7 +79,6 @@ export class SitesView implements View {
   private readonly material: MeshLambertMaterial;
   private readonly things: Assortment<LookId>;
   private readonly forms = new Map<FormId, readonly Piece[]>();
-  private readonly known: ReadonlySet<LookId>;
   private readonly rocks = new Map<Rock, Shown>();
   /** Which pieces of a rock are gone, for as long as the game runs. A save only knows how many. */
   private readonly gone = new Map<Rock, Set<number>>();
@@ -103,21 +103,21 @@ export class SitesView implements View {
           this.forms.set(form, pieces);
           pieces.forEach(({ shape }, i) => looks.set(`${form} ${i}`, [[shape, material]]));
           looks.set(`${form} whole`, [[wholeOf(pieces), material]]);
-          if (kind === 'star' || size === 'loose') continue;
-          const caps = capOf(kind, size, look);
-          for (const [i, shape] of caps) looks.set(`${form} ${i} cap`, [[shape, material]]);
-          looks.set(`${form} whole cap`, [[mergeGeometries([...caps.values()]), material]]);
         }
       }
-      looks.set(`${kind} rubble`, [[rubble(kind, true), material]]);
-      looks.set(`${kind} chips`, [[rubble(kind, false), material]]);
+      for (const size of ['large', 'small'] as const) {
+        const open = hollowOf(kind, size);
+        looks.set(`${kind} ${size} hollow`, [[hollow(open, false), material]]);
+        looks.set(`${kind} ${size} dent`, [[hollow(open, true), material]]);
+        looks.set(`${kind} ${size} rubble`, [[rubble(kind, size, true), material]]);
+        looks.set(`${kind} ${size} chips`, [[rubble(kind, size, false), material]]);
+      }
       for (const id of PROP_IDS)
         looks.set(
           `${kind} ${id}`,
           propParts(stage.models, id, kind).map(([geometry]) => [geometry, material] as const),
         );
     }
-    this.known = new Set(looks.keys());
     this.things = stage.assortment(looks, { farCells: FAR_CELLS });
 
     stage.on('rockHit', ({ rock }) => this.hit(rock));
@@ -205,28 +205,30 @@ export class SitesView implements View {
   private draw(rock: Rock, gone: ReadonlySet<number>, isWhole: boolean): Shown {
     const form = formOf(rock);
     const pieces = this.forms.get(form)!;
-    const land = tint.set(palette.regions[regionAt(rock.x, rock.z)].grass[0]);
     const chunks = new Map<number, Chunk>();
     const { x, z, turn } = rock;
-    const [y, size] = [this.footOf(rock), sizeOf(rock)];
-    /** A part of it, and what grows there. */
-    const add = (part: number | 'whole') =>
-      ([`${form} ${part}`, `${form} ${part} cap`] as LookId[])
-        .filter((look) => this.known.has(look))
-        .map((look, isCap) => {
-          const copies = this.things.of(look);
-          const slot = copies.add(x, y, z, turn, size);
-          if (isCap) copies.tint(slot, land);
-          return { copies, slot };
-        });
-    const whole = isWhole ? add('whole') : null;
+    const [y, size] = [this.footOf(rock), scaleOf(rock)];
+    const add = (look: LookId) => {
+      const copies = this.things.of(look);
+      return { copies, slot: copies.add(x, y, z, turn, size) };
+    };
+    const whole = isWhole ? [add(`${form} whole`)] : null;
     if (!whole)
       pieces.forEach((piece, i) => {
-        if (!gone.has(i)) chunks.set(i, { piece, parts: add(i) });
+        if (!gone.has(i)) chunks.set(i, { piece, parts: [add(`${form} ${i}`)] });
       });
     const isEmpty = rock.loads <= 0;
-    const around = rock.whole > 1 ? this.things.of(`${rock.kind} ${isEmpty ? 'rubble' : 'chips'}`) : null;
-    const ground = around && { copies: around, slot: around.add(x, y * 0.4, z, turn, size), isEmpty };
+    const wide = formSize(rock);
+    let ground: Shown['ground'] = null;
+    if (wide !== 'loose') {
+      const edge = add(`${rock.kind} ${wide} ${isEmpty ? 'dent' : 'hollow'}`);
+      const region = regionAt(rock.x, rock.z);
+      // Earth is lighter where there is snow or sand on it.
+      tint.set(palette.bareEarth);
+      if (PALE.includes(region)) tint.lerp(land.set(palette.regions[region].grass[0]), 0.55);
+      edge.copies.tint(edge.slot, tint);
+      ground = { parts: [edge, add(`${rock.kind} ${wide} ${isEmpty ? 'rubble' : 'chips'}`)], isEmpty };
+    }
     const shown: Shown = { form, whole, chunks, ground, loose: null };
     this.rocks.set(rock, shown);
     return shown;
@@ -234,7 +236,7 @@ export class SitesView implements View {
   private release(rock: Rock, { whole, chunks, ground }: Shown): void {
     if (whole) remove(whole);
     for (const { parts } of chunks.values()) remove(parts);
-    ground?.copies.remove(ground.slot);
+    if (ground) remove(ground.parts);
     this.rocks.delete(rock);
   }
   /** How many pieces of a formation are left. */
@@ -247,7 +249,7 @@ export class SitesView implements View {
     let gone = this.gone.get(rock);
     // After a night there is more of it again.
     if (!gone || gone.size > missing) gone = new Set();
-    while (gone.size < missing) gone.add(nextOf(pieces, gone, (at) => at.y)!);
+    while (gone.size < missing) gone.add(nextOf(pieces, gone, ({ rank }) => rank)!);
     if (missing) this.gone.set(rock, gone);
     else this.gone.delete(rock);
     return gone;
@@ -262,9 +264,9 @@ export class SitesView implements View {
       const { x, z } = this.stage.game.home.hero.position;
       const gone = new Set(pieces.keys());
       for (const i of shown.chunks.keys()) gone.delete(i);
-      shown.loose = nextOf(pieces, gone, (at) => {
+      shown.loose = nextOf(pieces, gone, ({ at, rank }) => {
         place(at, rock);
-        return at.y * 0.75 - Math.hypot(x - spot.x, z - spot.z);
+        return rank * 0.75 - Math.hypot(x - spot.x, z - spot.z);
       });
     }
     return shown.loose === null ? null : (shown.chunks.get(shown.loose) ?? null);
@@ -291,7 +293,7 @@ export class SitesView implements View {
   /** Moves one piece of a formation that stands, and leans it outward. */
   private lean(rock: Rock, chunk: Chunk, dx: number, dy: number, dz: number, angle: number) {
     const { at } = chunk.piece;
-    const size = sizeOf(rock);
+    const size = scaleOf(rock);
     spin.setFromAxisAngle(spot.set(at.z, 0, -at.x).normalize(), angle);
     pose
       .makeRotationY(rock.turn)
@@ -337,7 +339,7 @@ export class SitesView implements View {
   /** A broken piece hops off, bounces once, and is gone when its goods are. */
   private fall(chunk: Chunk, rock: Rock, at: Vector3, away: Vector3): void {
     const middle = chunk.piece.at;
-    const size = sizeOf(rock);
+    const size = scaleOf(rock);
     const floor = 0.26 * size;
     const speed = away.clone().multiplyScalar(2.1).setY(3.4);
     const axis = new Vector3(away.z, 0, -away.x);
@@ -375,28 +377,25 @@ export class SitesView implements View {
     stage.chips.burst({ x, y: 0.7, z }, palette.rock[kind], 22, { speed: 6, up: 5, size: 0.2, spread: 0.7 });
     stage.dust({ x, y: 0.3, z }, 14);
   }
-  /** On a slope it stands a little deeper, so that no side of it hangs in the air. */
+  /** On a slope a stone stands a little deeper, so that no side of it hangs in the air. Deposits lie level. */
   private footOf(rock: Rock): number {
-    return this.stage.footing(rock, sizeOf(rock) * REACH_OF_FOOT);
+    if (rock.whole > 1) return 0;
+    return this.stage.footing(rock, scaleOf(rock) * REACH_OF_FOOT);
   }
 }
 
 /** Most of a formation is within so many paces of its middle, before it gets its size. */
 const REACH_OF_FOOT = 1.6;
 
-const kindOfSize = ({ whole }: Rock): FormationSize =>
-  whole >= 20 ? 'large' : whole > 1 ? 'small' : 'loose';
 const formOf = (rock: Rock): FormId => {
-  const size = kindOfSize(rock);
+  const size = formSize(rock);
   const looks = size === 'large' && rock.kind !== 'crystal' ? LOOKS_OF_LARGE : 1;
   return `${rock.kind} ${size} ${(rock.index ?? 0) % looks}`;
 };
-/** Formations are drawn in paces, and rocks have any size. */
-const sizeOf = (rock: Rock) => (rock.r * 1.04) / REACH[kindOfSize(rock)];
 
 /** Where a place in a formation is in the world, without the height of the ground. */
 function place(at: Vector3, rock: Rock): Vector3 {
-  spot.copy(at).multiplyScalar(sizeOf(rock)).applyAxisAngle(UP, rock.turn);
+  spot.copy(at).multiplyScalar(scaleOf(rock)).applyAxisAngle(UP, rock.turn);
   spot.x += rock.x;
   spot.z += rock.z;
   return spot;
@@ -409,14 +408,14 @@ function remove(parts: Chunk['parts']): void {
 function nextOf(
   pieces: readonly Piece[],
   gone: ReadonlySet<number>,
-  worth: (at: Vector3) => number,
+  worth: (piece: Piece) => number,
 ): number | null {
   let best: number | null = null;
   let most = -Infinity;
   for (const isFree of [true, false]) {
-    pieces.forEach(({ at, under }, i) => {
-      if (gone.has(i) || (isFree && under.some((j) => !gone.has(j)))) return;
-      const value = worth(at);
+    pieces.forEach((piece, i) => {
+      if (gone.has(i) || (isFree && piece.under.some((j) => !gone.has(j)))) return;
+      const value = worth(piece);
       if (value <= most) return;
       most = value;
       best = i;

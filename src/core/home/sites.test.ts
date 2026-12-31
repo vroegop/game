@@ -128,6 +128,8 @@ describe('a vein', () => {
     mine(world, rock, 1);
     expect([loads, rock.loads]).toEqual([1, 29]);
     expect(xp.mining - before).toBe(ROCKS.ore.xp);
+    // What does not fit lies on the ground, and never over the hole.
+    for (const l of home.loose) expect(distance(l, rock)).toBeGreaterThan(rock.r);
     // Room for all of it.
     for (let i = 0; i < 40 && rock.loads; i++) {
       delete player.stock.pack.ore;

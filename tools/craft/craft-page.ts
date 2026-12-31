@@ -21,9 +21,10 @@ import { arch } from '../../src/render/craft/gate';
 import { greatFire } from '../../src/render/craft/greatFire';
 import { propParts } from '../../src/render/craft/mining';
 import {
-  capOf,
   formation,
   LOOKS_OF_LARGE,
+  hollow,
+  hollowOf,
   rubble,
   type FormationSize,
 } from '../../src/render/craft/formation';
@@ -151,22 +152,32 @@ function subjects(models: Models): Record<string, () => Object3D> {
             Array.from({ length: size === 'large' ? LOOKS_OF_LARGE : 1 }, (_, look) => [
               `formation ${kind} ${size} ${look} ${left}`,
               () => {
-                const caps = capOf(kind, size, look);
-                const pieces = formation(kind, size, look)
-                  .map(({ shape, at }, i) => ({
-                    shapes: [shape, ...(caps.has(i) ? [caps.get(i)!] : [])],
-                    at,
-                  }))
-                  .sort((a, b) => a.at.y - b.at.y);
+                const pieces = [...formation(kind, size, look)].sort((a, b) => a.at.y - b.at.y);
                 const there = pieces.slice(0, Math.ceil(pieces.length * left));
-                return build(there.flatMap(({ shapes }) => shapes.map((shape) => [shape, paint] as const)));
+                const list = there.map(({ shape }) => shape);
+                if (size !== 'loose') {
+                  const edge = hollow(hollowOf(kind, size), false).clone();
+                  const color = edge.getAttribute('color');
+                  const earth = new Color(palette.bareEarth);
+                  for (let i = 0; i < color.count; i++)
+                    color.setXYZ(
+                      i,
+                      color.getX(i) * earth.r,
+                      color.getY(i) * earth.g,
+                      color.getZ(i) * earth.b,
+                    );
+                  list.push(edge, rubble(kind, size, false));
+                }
+                return build(list.map((shape) => [shape, paint] as const));
               },
             ]),
           ),
         ),
       ),
     ),
-    ...Object.fromEntries(ROCK_KINDS.map((kind) => [`rubble ${kind}`, of([[rubble(kind, true), paint]])])),
+    ...Object.fromEntries(
+      ROCK_KINDS.map((kind) => [`rubble ${kind}`, of([[rubble(kind, 'large', true), paint]])]),
+    ),
     ...Object.fromEntries(PROP_IDS.map((id) => [`mining ${id}`, of(propParts(models, id, 'ore'))])),
     waystone: of(waystone(false)),
     'waystone awake': of(waystone(true)),
