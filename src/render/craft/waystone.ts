@@ -12,7 +12,7 @@ export const SIGN_HEIGHT = 2;
 export function waystone(awake: boolean): readonly Part[] {
   const g = new Group();
   const { rock, moss, asleep, awake: light } = palette.waystone;
-  block(g, slab, { color: rock[0]!, at: [0, 1.65, 0], size: [0.72, 3.3, 0.5], turn: [0.03, 0.8, -0.04] });
+  block(g, slab, { color: rock[0], at: [0, 1.65, 0], size: [0.72, 3.3, 0.5], turn: [0.03, 0.8, -0.04] });
   block(g, slab, { color: moss, at: [0.02, 3.28, 0], size: [0.5, 0.12, 0.36], turn: [0.03, 0.8, -0.04] });
   for (let i = 0; i < 7; i++) {
     const a = (i / 7) * Math.PI * 2 + 0.2;

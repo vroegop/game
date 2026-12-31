@@ -233,11 +233,12 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
         >
           <Icon name="here" />
         </span>
+        <Button look="plum" className="map__look" onClick={() => setClose(!close)}>
+          <Icon name={close ? 'further' : 'closer'} />
+          {close ? 'Whole map' : 'Look closer'}
+        </Button>
       </div>
       <QuickMovesPanel chosen={chosen} onChoose={setChosen} />
-      <Button look="plum" className="map__look" onClick={() => setClose(!close)}>
-        {close ? 'See the whole map' : 'Look closer'}
-      </Button>
       <p className="note map__note">
         {treasure
           ? 'The red cross marks a buried treasure. Go there and dig.'

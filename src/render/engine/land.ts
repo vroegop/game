@@ -187,7 +187,7 @@ function slopes(island: Coast, positions: readonly number[]): number[] {
 const COAST_DOT = 1;
 const DOT = 0.5;
 /** Dots in a square that is looked at as a whole first. */
-const BLOCK = 16;
+const BLOCK = 8;
 const DEEPEST = -17;
 const INNERMOST = 9;
 /** Paces of sea around an island that the picture shows. */

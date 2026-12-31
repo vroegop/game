@@ -49,6 +49,7 @@ import {
   type IsleId,
   type LandmarkId,
   type LooseId,
+  type OuterId,
   type MealId,
   type PartId,
   type PieceId,
@@ -147,6 +148,7 @@ export type Step =
 const FILLS_PACK: readonly Step['do'][] = ['get', 'farm', 'train'];
 /** Paces that a longer way to a better tree has to be worth. */
 const PRACTICE_WAY = 45;
+const PRACTICE_REACH = 130;
 /** From this close the player goes to the furnace with less than everything. */
 const AT_FURNACE = 6;
 
@@ -675,17 +677,23 @@ export class Guide {
    * because the hero leaves standing what cannot be stored. Without gems for that, a tap still fells and breaks.
    */
   private practicePlant(type: 'tree' | 'rock'): Landmark | null {
+    const { plants, hero } = this.home;
+    // Nobody walks across the whole island to practice.
+    return this.bestPractice(type, plants.near.around(hero.position, PRACTICE_REACH)) ?? this.anyPlant(type);
+  }
+  private bestPractice(type: 'tree' | 'rock', close: readonly Plant[]): Landmark | null {
     const { home } = this;
     const { stock } = home.player;
     const { position } = home.hero;
     let best: Tree | Rock | null = null;
     let most = 0;
     let full: GoodId | null = null;
-    for (const p of home.plants.list) {
-      if (p.type !== type || p.index === null || !home.masters(p) || !home.sameLand(p, position)) continue;
+    const here = this.landHere;
+    for (const p of close) {
+      if (p.type !== type || p.index === null || p.outer !== here) continue;
       const { gives, xp } = p.type === 'tree' ? timberOf(p.kind) : { gives: p.kind, xp: ROCKS[p.kind].xp };
       const worth = xp / (distance(p, position) + PRACTICE_WAY);
-      if (worth <= most || HOME_RIVER.between(position, p)) continue;
+      if (worth <= most || !home.masters(p) || HOME_RIVER.between(position, p)) continue;
       if (!stock.room(gives)) {
         if (stock.canUpgrade(gives)) full ??= gives;
         continue;
@@ -695,7 +703,7 @@ export class Guide {
     }
     if (best) return { type: 'plant', plant: best };
     const chest = full && this.piece('chest');
-    if (!full || !chest) return this.anyPlant(type);
+    if (!full || !chest) return null;
     this.step = { do: 'grow', good: full };
     return chest;
   }
@@ -703,13 +711,14 @@ export class Guide {
   private anyPlant(type: 'tree' | 'rock'): Landmark | null {
     const { home } = this;
     const { position } = home.hero;
+    const here = this.landHere;
     const plant = home.plants.nearest(
       position,
       (p) =>
         p.type === type &&
         p.index !== null &&
+        p.outer === here &&
         home.masters(p) &&
-        home.sameLand(p, position) &&
         !HOME_RIVER.between(position, p),
     );
     return plant && plant.type !== 'sapling' ? { type: 'plant', plant } : null;
@@ -912,13 +921,15 @@ export class Guide {
     const at = fishing.next;
     return (player.rod ? null : this.sourceOf(ROD_COST)) ?? (at && { type: 'water', at });
   }
+  /** The land under the hero, as wild plants know it. There are thousands of them, so nobody measures each. */
+  private get landHere(): OuterId | undefined {
+    return outerAt(this.home.hero.position) ?? undefined;
+  }
   private tree(gives: GoodId = 'wood'): Landmark | null {
     const { plants, hero } = this.home;
+    const here = this.landHere;
     const wanted = (p: Plant) =>
-      p.type === 'tree' &&
-      p.index !== null &&
-      timberOf(p.kind).gives === gives &&
-      this.home.sameLand(p, hero.position);
+      p.type === 'tree' && p.index !== null && p.outer === here && timberOf(p.kind).gives === gives;
     // Not every wood grows on both sides of the river.
     const plant =
       plants.nearest(hero.position, (p) => wanted(p) && !HOME_RIVER.between(hero.position, p)) ??
@@ -947,8 +958,9 @@ export class Guide {
   }
   private rock(kind: RockKind): Landmark | null {
     const { plants, hero } = this.home;
+    const here = this.landHere;
     const wanted = (p: Plant) => p.type === 'rock' && p.kind === kind;
-    const plant = plants.nearest(hero.position, (p) => wanted(p) && this.home.sameLand(p, hero.position));
+    const plant = plants.nearest(hero.position, (p) => wanted(p) && p.outer === here);
     if (plant?.type === 'rock') return { type: 'plant', plant };
     // Nothing left here, so the next ones are across the water.
     const { boat } = this.home;

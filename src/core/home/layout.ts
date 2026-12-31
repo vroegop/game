@@ -21,7 +21,7 @@ import {
   type TreeKind,
   WOODS,
 } from '../data';
-import type { Vec2 } from '../math';
+import { distance, type Vec2 } from '../math';
 import { Rng } from '../rng';
 import { Near, type Round } from '../rules/near';
 import type { Coast } from './coast';
@@ -394,6 +394,7 @@ interface Expansion {
 function newLand(old: Layout, { seed, regions, land, before }: Expansion): Gardener {
   const isLand = (x: number, z: number, r: number) =>
     (before.atMost(x, z) < OLD_BEACH - r || before.inland(x, z) < OLD_BEACH - r) &&
+    distance({ x, z }, VILLAGE_GROUND) > VILLAGE_GROUND.radius + r &&
     land.inland(x, z) >= land.beach + 0.3;
   const far = new Gardener({
     rng: new Rng(seed),
@@ -402,7 +403,6 @@ function newLand(old: Layout, { seed, regions, land, before }: Expansion): Garde
     taken: [
       ...FIRES.map((fire) => ({ ...fire, r: 3.4 })),
       ...WAYSTONE_IDS.map((id) => ({ ...waystoneAt(id), r: WAYSTONE.clear })),
-      { ...VILLAGE_GROUND, r: VILLAGE_GROUND.radius },
       ...old.scenery.flatMap(footprint),
       ...old.trees.map(({ x, z }) => ({ x, z, r: 0.8 })),
       ...old.rocks.map(({ x, z, size }) => ({ x, z, r: 1.3 * size })),
