@@ -23,6 +23,7 @@ import {
   hasRoomFor,
   heartsOf,
   isGrown,
+  isHungry,
   isRare,
   newAnimal,
   passBarn,
@@ -262,6 +263,9 @@ export class Livestock {
     let n = 0;
     for (const crop of this.feeds) while (n < 20 && this.add(crop, n * 0.07)) n += 1;
     return n > 0;
+  }
+  isHungry(barn: Barn): boolean {
+    return isHungry(whoIn(barn), barn.barn);
   }
   lasts(barn: Barn): number {
     return feedLasts(whoIn(barn), barn.barn);

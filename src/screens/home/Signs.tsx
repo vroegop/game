@@ -296,12 +296,12 @@ function HearthSign({ hearth }: { hearth: HearthState }) {
   );
 }
 
-/** Above a home for animals: what waits there, or that the trough is empty. */
+/** Above a home for animals: what waits there, or that somebody is hungry. */
 function AnimalSign({ barn }: { barn: Barn }) {
   const { livestock } = useGame((s) => s.game.home);
-  const { gives, eats, loves } = livestockInfo(whoIn(barn));
+  const { gives, loves } = livestockInfo(whoIn(barn));
   const goods = useLive(() => livestock.chores(barn).goods);
-  const isHungry = useLive(() => barn.barn.animals.length > 0 && barn.barn.feed < eats);
+  const isHungry = useLive(() => livestock.isHungry(barn));
   const isOpen = useLive(() => livestock.open === barn);
   return (
     <div

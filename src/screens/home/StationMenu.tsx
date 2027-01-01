@@ -604,12 +604,15 @@ function Trough({ barn, isWanted, ref }: TroughProps) {
     () => barn.barn.feed < trough - 1 && livestock.feeds.some((crop) => player.stock.count(crop) > 0),
   );
   const lasts = livestock.lasts(barn);
+  const isHungry = livestock.isHungry(barn);
   const words = !barn.barn.animals.length
     ? who === 'cow'
       ? 'Take a wild cow home'
       : 'Nobody lives here'
     : feed < eats
-      ? 'The trough is empty'
+      ? isHungry
+        ? 'The trough is empty'
+        : 'Everybody has eaten'
       : `Food for ${shortTime(lasts)}`;
   return (
     <>
@@ -619,7 +622,7 @@ function Trough({ barn, isWanted, ref }: TroughProps) {
       </p>
       <span
         ref={ref}
-        className={`bar trough ${feed < eats ? 'trough--empty' : ''}`}
+        className={`bar trough ${isHungry ? 'trough--empty' : ''}`}
         role="img"
         aria-label={`The trough holds ${Math.round(feed)} of ${trough}`}
       >

@@ -84,7 +84,7 @@ new things that repeat the flag that fits. An `assortment` with `farCells` shows
 - **A weapon:** `WEAPONS` in `core/data/wildlands.ts` with its skill and what it beats, a slot in `items.ts`, how it works in `core/wild/wild.ts`,
   and how it is held in `render/wild/fighterView.ts`. Its button in a fight comes by itself (`trip.weapons`).
 - **A bow, or armour that is not metal:** `BOW` in `core/data/crafting.ts`, `LEATHER` and `STUDS` in `items.ts`. A suit is a make and a tier (`SuitId`),
-  and colors are in `palette.bows` and `palette.leather`. What every shot uses up is made like nails (`ARROWS`, `home.makeArrows`).
+  and colors are in `palette.bows` and `palette.leather`. What every shot uses up is made like nails (`ARROWS`, `smithy.makeArrows`).
 - **A spell:** `SPELLS` in `core/data/wildlands.ts` with its level, what it does when it lands in `burst` in `core/wild/wild.ts`, its shape in
   `render/craft/spells.ts` with colors in `palette.spells`, and its picture in `assets/pictures.ts`. Runes are `RUNES` in `crafting.ts`.
 - **A staff or cloth armour:** `STAFF` in `core/data/crafting.ts`, `CLOTH` in `items.ts`, colors in `palette.staffs` and `palette.cloth`.
