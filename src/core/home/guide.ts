@@ -81,7 +81,8 @@ import {
 import { FIELD } from './builder';
 import type { Camp } from './camps';
 import { HOME_QUESTS, type Neighbor } from './folk';
-import type { Craft, HomeSim, Site } from './home';
+import type { HomeSim, Site } from './home';
+import type { Craft } from './smithy';
 import { distance, type Vec2 } from '../math';
 import { stateOf } from '../rules/houses';
 import { inRoom, type Room } from '../rules/grid';
@@ -682,9 +683,9 @@ export class Guide {
       case 'cloth':
         return this.toLoom(1);
       case 'robe':
-        return this.home.hasNeedle ? this.toSuit('cloth4') : this.toNeedle();
+        return this.home.smithy.hasNeedle ? this.toSuit('cloth4') : this.toNeedle();
       case 'jewel':
-        return this.toCraft(this.home.craftOf('minerring'));
+        return this.toCraft(this.home.smithy.craftOf('minerring'));
       case 'sell':
         return { type: 'trader', at: this.home.surprises.trader.body.position };
       case 'stand':
@@ -753,7 +754,7 @@ export class Guide {
   }
   /** On to the next tier of something at the anvil: the levels first, then what it is made of. */
   private toWare(ware: WareId): Landmark | null {
-    return this.toCraft(this.home.nextFor(ware));
+    return this.toCraft(this.home.smithy.nextFor(ware));
   }
   private toCraft(craft: Craft | null): Landmark | null {
     if (!craft) return null;
@@ -765,7 +766,7 @@ export class Guide {
     const { items } = this.home.player;
     const missing = suitInfo(suit)
       .items.filter((id) => !items.hasLike(id))
-      .map((id) => this.home.craftOf(id)!)
+      .map((id) => this.home.smithy.craftOf(id)!)
       .sort((a, b) => a.needs[0]!.level - b.needs[0]!.level);
     return this.toCraft(missing[0] ?? null);
   }
@@ -1176,7 +1177,7 @@ export class Guide {
     const { stock, items } = player;
     if (!STONE_IDS.some((id) => stock.count(id)))
       return this.toMine(mine.stones ? 'emptycart' : mine.crew.length ? 'deeper' : 'crew');
-    if (!items.jewels.length) return this.toCraft(this.home.craftOf('plainring'));
+    if (!items.jewels.length) return this.toCraft(this.home.smithy.craftOf('plainring'));
     const anvil = this.piece('anvil');
     if (!anvil) return this.toBuild('anvil');
     this.step = { do: 'setstone' };

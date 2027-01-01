@@ -36,6 +36,7 @@ import sheepUrl from '../../assets/animals/sheep.glb?url';
 import { Animal } from './animals';
 import { bake, build, isSolidMesh, plain, type Part } from './geometry';
 import { paint } from './paint';
+import { shaded } from './shade';
 import { calm, shaderStorm, shaderTime } from './frame';
 
 export type ModelId = KitItems['world'];
@@ -179,10 +180,14 @@ function mergeCharacter(scene: Group): Group {
     const small = parts.reduce((n, p) => n + (p.geometry.index?.count ?? 0), 0) < SMALL_PART;
     if (small) for (const part of parts) part.castShadow = false;
     const [first] = parts;
-    if (!first || parts.length < 2) continue;
+    if (!first) continue;
+    if (parts.length < 2) {
+      if (!small) shaded(first.geometry);
+      continue;
+    }
     const bones = (m: SkinnedMesh) => m.skeleton.bones.map((b) => b.name).join();
     if (parts.some((p) => bones(p) !== bones(first))) continue;
-    const merged = new SkinnedMesh(mergeGeometries(parts.map((p) => p.geometry)), material);
+    const merged = new SkinnedMesh(shaded(mergeGeometries(parts.map((p) => p.geometry))), material);
     merged.castShadow = !small;
     merged.boundingSphere = AROUND_BODY.clone();
     first.parent!.add(merged);
@@ -252,14 +257,16 @@ class Wardrobe {
       if (node instanceof SkinnedMesh) mesh = node as SkinnedMesh;
     });
     const bones = mesh!.skeleton.bones.map(({ name }) => name);
-    mesh!.geometry = mergeGeometries([
-      ...garments.map(({ id, tint: color, how = 'metal', hide, cloth, whole, brim }) => {
-        const own = this.parts.get(id)!;
-        const part = hide ? inLeather(own, hide, whole) : cloth ? inCloth(own, cloth, whole, brim) : own;
-        return color ? inMetal(part, color, how) : part;
-      }),
-      ...trinkets.flatMap(({ bone, parts }) => parts.map(([part]) => onBone(part, bones.indexOf(bone)))),
-    ]);
+    mesh!.geometry = shaded(
+      mergeGeometries([
+        ...garments.map(({ id, tint: color, how = 'metal', hide, cloth, whole, brim }) => {
+          const own = this.parts.get(id)!;
+          const part = hide ? inLeather(own, hide, whole) : cloth ? inCloth(own, cloth, whole, brim) : own;
+          return color ? inMetal(part, color, how) : part;
+        }),
+        ...trinkets.flatMap(({ bone, parts }) => parts.map(([part]) => onBone(part, bones.indexOf(bone)))),
+      ]),
+    );
     return group;
   }
 }

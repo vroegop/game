@@ -2,6 +2,7 @@ import { BatchedMesh, type Color, Euler, Group, type Material, Matrix4, Quaterni
 import type { Area, Relief } from '../../core/home/relief';
 import type { Copies } from './flock';
 import { coarse, type Part } from './geometry';
+import { shadeAlone } from './shade';
 import { sight } from './sight';
 
 const matrix = new Matrix4();
@@ -20,19 +21,40 @@ export interface FreeCopies extends Copies {
 
 /** Leaves out every copy that does not show, and in the shadow pass every copy whose shadow does not. */
 class Seen extends BatchedMesh {
+  /** The simpler shape that throws the shadow, for the numbers of shapes that have one. */
+  readonly shades = new Map<number, number>();
+  /** The shape of every copy, by its number. */
+  private readonly shapes: number[] = [];
+
+  override addInstance(shape: number): number {
+    const copy = super.addInstance(shape);
+    this.shapes[copy] = shape;
+    return copy;
+  }
+  reshape(copy: number, shape: number): void {
+    this.shapes[copy] = shape;
+    this.setGeometryIdAt(copy, shape);
+  }
+
   override onBeforeRender(...[renderer, scene, camera, ...rest]: Parameters<BatchedMesh['onBeforeRender']>) {
     super.onBeforeRender(renderer, scene, sight.lens ?? camera, ...rest);
   }
   override onBeforeShadow(
     ...[renderer, object, camera, light, ...rest]: Parameters<BatchedMesh['onBeforeShadow']>
   ) {
+    const { shapes, shades } = this;
+    for (let i = 0; i < shapes.length; i++) {
+      const shade = shades.get(shapes[i]!);
+      if (shade !== undefined) this.setGeometryIdAt(i, shade);
+    }
     super.onBeforeShadow(renderer, object, camera, sight.shadows ?? light, ...rest);
+    for (let i = 0; i < shapes.length; i++) if (shades.has(shapes[i]!)) this.setGeometryIdAt(i, shapes[i]!);
   }
 }
 
 /** One material with every model that has it. */
 interface Batch {
-  mesh: BatchedMesh;
+  mesh: Seen;
   used: number;
 }
 
@@ -67,11 +89,14 @@ export class Assortment<Id extends string> {
     relief: Relief | null = null,
   ) {
     this.relief = relief;
+    const shades = new Map<Part[0], Part[0] | null>();
+    for (const [geometry] of [...models.values()].flat())
+      if (cast) shades.set(geometry, shadeAlone(geometry));
     const farOf = (geometry: Part[0]) => (farCells ? coarse(geometry, farCells) : null);
     const sizes = new Map<Material, { corners: number; indices: number }>();
     for (const [geometry, material] of [...models.values()].flat()) {
       const size = sizes.get(material) ?? { corners: 0, indices: 0 };
-      for (const shape of [geometry, farOf(geometry)]) {
+      for (const shape of [geometry, farOf(geometry), shades.get(geometry)]) {
         size.corners += shape?.getAttribute('position').count ?? 0;
         size.indices += shape?.index?.count ?? 0;
       }
@@ -94,6 +119,8 @@ export class Assortment<Id extends string> {
           const batch = this.batches.get(material)!;
           const near = batch.mesh.addGeometry(geometry);
           const far = farOf(geometry);
+          const shade = shades.get(geometry);
+          if (shade) batch.mesh.shades.set(near, batch.mesh.addGeometry(shade));
           return { batch, near, far: far ? batch.mesh.addGeometry(far) : near };
         }),
       );
@@ -173,7 +200,7 @@ export class Assortment<Id extends string> {
     if (isFar === this.isFar) return;
     this.isFar = isFar;
     for (const { part, instance } of this.copies)
-      part.batch.mesh.setGeometryIdAt(instance, isFar ? part.far : part.near);
+      part.batch.mesh.reshape(instance, isFar ? part.far : part.near);
   }
   private instanceOf(part: PlacedPart): number {
     const { mesh } = part.batch;

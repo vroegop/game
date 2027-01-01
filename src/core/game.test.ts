@@ -775,11 +775,11 @@ describe('stations', () => {
     home.hero.place({ x: -3, z: 2.6 });
     run(0.5);
     expect(home.offer?.id).toBe('forge');
-    expect(home.forge('plate4')).toBe(false);
-    expect(home.forge('pick2')).toBe(true);
+    expect(home.smithy.forge('plate4')).toBe(false);
+    expect(home.smithy.forge('pick2')).toBe(true);
     run(5);
     expect(game.player.gear.pick).toBe(2);
-    expect(home.nextFor('pick')?.id).toBe('pick3');
+    expect(home.smithy.nextFor('pick')?.id).toBe('pick3');
   });
 
   it('open a menu for whoever stands still, and walking on closes it', () => {

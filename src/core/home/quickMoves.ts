@@ -4,17 +4,19 @@ import {
   QUICK_MOVE,
   VILLAGE,
   quickMovePrice,
+  regionInfo,
   WAYSTONES,
   waystoneAt,
   type BoatId,
   type LandmarkId,
   type OuterId,
+  type RegionId,
   type WaystoneId,
 } from '../data';
 import { distance, type Vec2 } from '../math';
 import type { HomeSim } from './home';
 import { CAMP } from './island';
-import { isleFire, LANDMARK_SPOTS } from './layout';
+import { isleFire, LANDMARK_SPOTS, regionAt } from './layout';
 import { isletAt, isOnDock, outerAt } from './sea';
 import { VILLAGE_GATE } from './villageLayout';
 
@@ -40,6 +42,15 @@ const BESIDE = 1.7;
 const ROOM = 6;
 /** Whoever is this close is there already. */
 const THERE = 7;
+
+/** One is simply home. Of more, each says where it is, and has a number when two share a region. */
+function nameOfHome(regions: readonly RegionId[], i: number): string {
+  if (regions.length < 2) return 'Home';
+  const region = regions[i]!;
+  const name = `Home, ${regionInfo(region).name.replace(/^The /, '')}`;
+  const same = regions.filter((other) => other === region).length > 1;
+  return same ? `${name} ${regions.slice(0, i + 1).filter((other) => other === region).length}` : name;
+}
 
 /**
  * Quick moves to home and to every place that the player found, on the island where they are. The sea is for
@@ -86,10 +97,11 @@ export class QuickMoves {
     if (boat.aboard || isletAt(hero.position)) return [];
     const list: Destination[] = [];
     const beds = pieces.ownBeds.filter((bed) => outerAt(bed) === here);
-    for (const bed of beds) {
+    const regions = beds.map((bed) => regionAt(bed.x, bed.z));
+    for (const [i, bed] of beds.entries()) {
       // Beside the fire, because a house can be too full to arrive in.
       const { x, z } = camps.of(bed) ?? bed;
-      list.push({ type: 'home', key: `home:${bed.key}`, name: 'Home', x, z });
+      list.push({ type: 'home', key: `home:${bed.key}`, name: nameOfHome(regions, i), x, z });
     }
     if (!here && !beds.length)
       list.push({ type: 'home', key: 'home', name: 'Your camp', x: CAMP.x, z: CAMP.z });

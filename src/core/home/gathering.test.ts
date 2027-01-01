@@ -127,17 +127,17 @@ describe('bronze', () => {
     run(721, () => player.stock.count('bronzebar') === 6);
     expect(player.stock.count('bronzebar')).toBe(6);
     expect([player.stock.count('ore'), player.stock.count('tin')]).toEqual([0, 0]);
-    expect(home.nextFor('pick')).toMatchObject({
+    expect(home.smithy.nextFor('pick')).toMatchObject({
       id: 'pick3',
       cost: { bronzebar: 6, oak: 2 },
       isOpen: true,
     });
     home.hero.place({ x: -3, z: 2.6 });
-    expect(home.forge('pick3')).toBe(true);
+    expect(home.smithy.forge('pick3')).toBe(true);
     run(6);
     expect(player.gear.pick).toBe(TIER.bronze);
     expect(player.quests.did('forge:bronze')).toBe(true);
-    expect(home.nextFor('pick')).toMatchObject({
+    expect(home.smithy.nextFor('pick')).toMatchObject({
       id: 'pick4',
       cost: { ironbar: 8, willow: 3 },
       isOpen: false,

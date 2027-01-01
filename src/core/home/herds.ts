@@ -380,7 +380,7 @@ export class Herds {
   private isMeadow(at: Vec2): boolean {
     const { home } = this;
     return (
-      home.canGrowAt(at) &&
+      home.drops.canGrowAt(at) &&
       !home.camps.used.some((camp) => distance(camp, at) < camp.radius) &&
       !home.pieces.rooms.some((room) => inRoom(room, at))
     );

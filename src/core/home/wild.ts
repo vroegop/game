@@ -123,7 +123,7 @@ export class Wild {
     return null;
   }
   private isFree(at: Vec2): boolean {
-    return this.home.canGrowAt(at) && this.plants.every((plant) => distance(plant, at) > APART);
+    return this.home.drops.canGrowAt(at) && this.plants.every((plant) => distance(plant, at) > APART);
   }
   private add(crop: CropId, { x, z }: Vec2): void {
     this.plants.push({ crop, x, z });

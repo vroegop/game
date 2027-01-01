@@ -214,13 +214,13 @@ describe('an anvil', () => {
     });
     // Sure to save, to see where it happens.
     home.rng.chance = () => true;
-    expect(home.forge('axe2')).toBe(true);
+    expect(home.smithy.forge('axe2')).toBe(true);
     run(6);
     expect(player.gear.axe).toBe(2);
     expect(player.stock.count('bar')).toBe(100);
     expect(saved).toHaveLength(1);
     home.rng.chance = () => saved.length < 3;
-    home.forgeNails('bar');
+    home.smithy.forgeNails('bar');
     run(8);
     expect(saved.slice(1)).toEqual([1, 1]);
   });

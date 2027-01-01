@@ -293,7 +293,7 @@ describe('metals', () => {
 
   it('are forged with skill, and held with strength', () => {
     const stock = { bronzebar: 9, oak: 9 };
-    const locks = (levels: Levels) => smithy(TIER.copper, stock, levels).home.nextFor('pick')!;
+    const locks = (levels: Levels) => smithy(TIER.copper, stock, levels).home.smithy.nextFor('pick')!;
     expect(locks({}).locks.map(({ skill }) => skill)).toEqual(['smithing', 'carrying']);
     expect(locks({ smithing: 10 })).toMatchObject({
       locks: [{ skill: 'carrying', level: 5 }],
@@ -306,15 +306,15 @@ describe('metals', () => {
     expect(locks({ carrying: 5, smithing: 10 })).toMatchObject({ locks: [], isOpen: true });
     const { home } = smithy(TIER.copper, stock, { smithing: 10 });
     home.hero.place({ x: -3, z: 2.6 });
-    expect(home.forge('pick3')).toBe(false);
+    expect(home.smithy.forge('pick3')).toBe(false);
   });
 
   it('can be made into nails, bar after bar, until the player walks on', () => {
     const { home, player, run, seen } = smithy(TIER.copper, { bar: 3, ironbar: 1 }, {});
     const made = seen('nailsMade');
     home.hero.place({ x: -3, z: 2.6 });
-    expect(home.forgeNails('ironbar')).toBe(false);
-    expect(home.forgeNails('bar')).toBe(true);
+    expect(home.smithy.forgeNails('ironbar')).toBe(false);
+    expect(home.smithy.forgeNails('bar')).toBe(true);
     run(20, () => made.length === 2);
     // Half a bar is no loss.
     home.input.amount = 1;

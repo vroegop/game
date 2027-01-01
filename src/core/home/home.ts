@@ -7,35 +7,21 @@ import {
   ISLE_IDS,
   ISLET_IDS,
   isIslet,
-  regionInfo,
   restyles,
   SKILLS,
   timberOf,
-  NAILS,
-  NAIL_BLOWS,
-  type NailBarId,
-  type Needs,
-  TIER,
   FLINT_PICK_COST,
   FLINT_POWER,
   fishInfo,
   FISH_POT,
   type WareId,
-  type ItemId,
-  type ItemInfo,
   type SlotId,
-  forgedFor,
-  isJewelSlot,
-  isToolSlot,
-  itemInfo,
   FIRE,
-  FORGE_BLOWS,
   GOODS,
   GOOD_IDS,
   GATE,
   HELPER,
   LANDMARK_IDS,
-  type DeedId,
   type DutyId,
   FAVORS,
   folkInfo,
@@ -48,7 +34,6 @@ import {
   ROD_COST,
   ROCKS,
   MOST_LYING,
-  SEED_FALL,
   SETTLE,
   TAP_REACH,
   TAP_ROCK,
@@ -65,7 +50,6 @@ import {
   type GearId,
   type GoodId,
   type HelperId,
-  type IsleId,
   type Goods,
   type IsletId,
   type MadeId,
@@ -83,17 +67,6 @@ import {
   WAYSTONE,
   WAYSTONE_IDS,
   waystoneAt,
-  ARROWS,
-  RUNES,
-  type RuneId,
-  arrowCost,
-  ARROW_WOOD,
-  NEEDLE,
-  type WeaponId,
-  WEAPON_IDS,
-  WEAPONS,
-  PRACTICE,
-  type ArmourSlot,
 } from '../data';
 import type { Emitter } from '../events';
 import type { GameEvents, HintId } from '../gameEvents';
@@ -101,7 +74,6 @@ import { distance, distanceToLine, headingTo, lerp, type Vec2 } from '../math';
 import type { Player } from '../player';
 import type { Rng } from '../rng';
 import { gemsFor, makeTwin, newQueue } from '../rules/workQueue';
-import { levelOf } from '../rules/skills';
 import type { FishChance } from '../rules/fishing';
 import { blockWalls, inRoom, snap, type Room, type Spot } from '../rules/grid';
 import { Near } from '../rules/near';
@@ -110,10 +82,12 @@ import { helpersWant } from '../rules/helpers';
 import { newSoil, type Chore } from '../rules/fields';
 import { spoilsHouse, stateOf } from '../rules/houses';
 import { Ground, type Circle } from '../rules/path';
-import { type Action, Body, pushOut } from '../sim/body';
+import { Body, pushOut } from '../sim/body';
 import type { Timers } from '../sim/timers';
 import { Builder } from './builder';
 import { Camps } from './camps';
+import { Drops } from './drops';
+import { Smithy } from './smithy';
 import { Crew, type BuildState } from './crew';
 import { DeepMine, newMine, type MineReport, type MineState } from './deepMine';
 import { Fields, newFields, type FieldsState } from './fields';
@@ -133,13 +107,12 @@ import {
   CAMP_OBSTACLES,
   FIRST_FLINT,
   HOME_RIVER,
-  onLand,
   settledInland,
   START,
   WALKABLE,
 } from './island';
 import { Explorer, newExploration, type ExploreState } from './explore';
-import { clutterOf, FIRES, footprint, LANDMARK_SPOTS } from './layout';
+import { clutterOf, FIRES, footprint } from './layout';
 import { stepLoose, type Loose } from './loose';
 import { newQuickMoves, QuickMoves, type QuickMovesState } from './quickMoves';
 import { HousePlan, type PlanState } from './housePlan';
@@ -342,17 +315,6 @@ const WAITS_AT: readonly Offer['id'][] = [
   'dig',
 ];
 
-/** What it takes to make something at the anvil. */
-export interface Craft {
-  id: ItemId;
-  cost: Goods;
-  /** What the player has to be good enough at: to make it, and to hold it. */
-  needs: readonly Needs[];
-  /** Those of them that are still too much. */
-  locks: readonly Needs[];
-  isOpen: boolean;
-}
-
 export interface AwayReport {
   /** From the helpers. */
   brought: Goods;
@@ -390,10 +352,6 @@ const LEAVES = 3.5;
 const BETWEEN_STROKES: readonly Offer['id'][] = ['greet', 'fell', 'work', 'clear'];
 /** From this close the player sees someone leave their camp. */
 const SEES_LEAVE = 12;
-/** How far from the water flint lies. */
-const FLINT_OFF = 0.7;
-/** How far behind the fire of a landmark string lies. */
-const STRING_OFF = 1.8;
 const WALK_SPEED = 6;
 /** Floor laid outdoors is a path. */
 const PATH_SPEED = 1.25;
@@ -430,6 +388,8 @@ export class HomeSim {
   readonly fishing: Fishing;
   readonly fields: Fields;
   readonly works: Works;
+  readonly smithy: Smithy;
+  readonly drops: Drops;
   readonly wild: Wild;
   readonly herds: Herds;
   readonly livestock: Livestock;
@@ -473,12 +433,10 @@ export class HomeSim {
   private left: HomeState['hero'];
   /** Whether the player had a house a moment ago. */
   private housed = false;
-  /** What the hero makes at the anvil now, and the blow that belongs to it. */
-  private forging: { item: ItemInfo; anvil: Vec2; blow: Action | null } | null = null;
   /** Campfires where the player has a house. */
   private openCamps = 0;
   /** Seconds since the thumb left the screen. Negative while the hero needs a moment for something else. */
-  private still = -0.3;
+  still = -0.3;
   /** Where the thumb let go. Work starts from trees around this place. */
   private readonly anchor: Vec2 = { ...START };
   /** Goes up with every stop, so a hint is given once per stop. */
@@ -501,10 +459,10 @@ export class HomeSim {
   shutMenu: QuickMenu | null = null;
   /** What the button would do without the open menu. It shows above the menu, so that nothing is covered. */
   beside: Offer | null = null;
-  private readonly cooldown = { stow: 0, gate: 0, seed: 15, flint: 0 };
+  private readonly cooldown = { stow: 0, gate: 0 };
   private groundCache: { key: string; ground: Ground } | null = null;
   /** What never moves: water, hills, landmarks and fires. */
-  private readonly fixed: Near<Circle>;
+  readonly fixed: Near<Circle>;
   private built = new Near<Circle>();
 
   constructor(world: World, state: HomeState) {
@@ -564,11 +522,13 @@ export class HomeSim {
     this.fishing = new Fishing(this, state.fish);
     this.fields = new Fields(this, state.fields);
     this.works = new Works(this, state.works);
+    this.smithy = new Smithy(this);
+    this.drops = new Drops(this);
     this.wild = new Wild(this, state.wild);
     this.herds = new Herds(this, state.herds);
     this.livestock = new Livestock(this);
     settle(this);
-    this.layString();
+    this.drops.layString();
     this.hero.place(this.freeSpot(START));
     this.explorer = new Explorer(this, state.map);
     this.quickMoves = new QuickMoves(this, state.quickMoves);
@@ -667,7 +627,7 @@ export class HomeSim {
     this.time += dt;
     hero.begin();
     // The player opened build mode, moved away or did something else before the last blow.
-    if (this.forging && hero.action !== this.forging.blow) this.endForging();
+    this.smithy.update();
     this.look();
     this.hearths.update();
     this.pass(dt);
@@ -787,8 +747,7 @@ export class HomeSim {
     this.livestock.pass(dt);
     this.mine.pass(dt, this.crew.pass(dt).busy);
     for (const helper of this.helpers) helper.pass(dt);
-    this.dropSeeds(dt);
-    this.dropFlint(dt);
+    this.drops.update(dt);
   }
 
   /** One big step for the time the game was closed. */
@@ -887,7 +846,12 @@ export class HomeSim {
   private countSettled(): void {
     const { quests } = this.player;
     // Homes from before there was more than one fire.
-    const { lit } = this.greatFires;
+    const { lit, list } = this.greatFires;
+    // A step counts a moment after the last blow, and the game may be closed in between.
+    for (const { id, step } of list) {
+      const deed = id === 'home' ? 'fire' : (`fire:${id}` as const);
+      if (step > quests.times(deed)) this.player.reach(deed, step);
+    }
     if (lit > quests.times('allfires')) this.player.reach('allfires', lit);
     for (const camp of this.camps.list) {
       const land = camp.open && landAt(camp);
@@ -1218,7 +1182,7 @@ export class HomeSim {
   holdForField(chore: Chore): void {
     this.holding = chore === 'till' ? 'hoe' : chore === 'water' ? 'can' : null;
   }
-  private takeTool(tool: WareId | null): void {
+  takeTool(tool: WareId | null): void {
     const { gear, stock } = this.player;
     if (tool === 'rod') {
       this.holding = 'rod';
@@ -1281,7 +1245,7 @@ export class HomeSim {
       if (stepLoose(l, hero.position, dt)) {
         loose.splice(i, 1);
         this.events.emit('pickedUp', { what: l.what });
-        if (l.what === 'string') return this.layString();
+        if (l.what === 'string') return this.drops.layString();
         continue;
       }
       if (l.taken !== null || !mayPick || l.age < 0.55) continue;
@@ -1343,118 +1307,6 @@ export class HomeSim {
       height,
       delay,
     });
-  }
-
-  private dropSeeds(dt: number): void {
-    this.cooldown.seed -= dt;
-    if (this.cooldown.seed > 0) return;
-    this.cooldown.seed = SEED_FALL.every;
-    // Close enough for the player to come across.
-    const trees = this.plants.near
-      .around(this.hero.position, SEED_FALL.reach)
-      .filter((p): p is Tree => p.type === 'tree');
-    const lying = this.loose.filter((l) => l.what === 'seed').length;
-    if (!trees.length || !this.player.quests.reached('pick') || lying >= SEED_FALL.most) return;
-    const tree = this.rng.pick(trees);
-    const angle = this.rng.range(0, Math.PI * 2);
-    const at = { x: tree.x + Math.cos(angle) * 1.5, z: tree.z + Math.sin(angle) * 1.5 };
-    if (this.isOpen(at, 0.3)) this.lay('seed', at);
-  }
-  /** While the player still needs flint, there is always some on the river bank. */
-  private dropFlint(dt: number): void {
-    const { stock, toolsToMake } = this.player;
-    this.cooldown.flint -= dt;
-    if (this.cooldown.flint > 0) return;
-    this.cooldown.flint = 3;
-    this.layString();
-    if (stock.count('flint') < toolsToMake) this.washUp('flint', 1);
-  }
-  /**
-   * A piece of string near every landmark, for whoever has no rod yet. There is only one in the world:
-   * as soon as the player has it, the others are gone.
-   */
-  private layString(): void {
-    const { player, loose } = this;
-    if (player.rod || player.stock.count('string')) {
-      for (let i = loose.length - 1; i >= 0; i--)
-        if (loose[i]!.what === 'string' && loose[i]!.taken === null) loose.splice(i, 1);
-      return;
-    }
-    if (loose.some((l) => l.what === 'string')) return;
-    for (const id of LANDMARK_IDS) {
-      const { x, z, fire } = LANDMARK_SPOTS[id];
-      // On the open side, just behind the fire.
-      const away = distance(fire, { x, z });
-      const behind = {
-        x: fire.x + ((fire.x - x) / away) * STRING_OFF,
-        z: fire.z + ((fire.z - z) / away) * STRING_OFF,
-      };
-      const at = this.ground.freeSpot(behind, 4);
-      if (at) this.lay('string', at);
-    }
-  }
-  /** Whether something wild can come up here: dry, not in the way, and nothing stands there. */
-  canGrowAt(at: Vec2): boolean {
-    return inlandAt(at.x, at.z) > 3 && HOME_RIVER.edge(at.x, at.z) > 1.2 && !this.isBlocked(at, 0.9);
-  }
-  private isOpen(at: Vec2, bank: number): boolean {
-    return onLand(at.x, at.z, BUILDABLE, bank) && !this.fixed.around(at, 0.3).length;
-  }
-  /** Something lies on a bank, not too far from the hero. Returns how many, 0 when there are `most` already. */
-  washUp(what: GoodId, most: number): number {
-    if (this.loose.filter((l) => l.what === what && !l.own).length >= most) return 0;
-    const { hero, rng } = this;
-    const closest = distance(HOME_RIVER.nearest(hero.position), hero.position);
-    const banks = HOME_RIVER.points.filter((p) => {
-      const away = distance(p, hero.position);
-      return away > 3 && away < closest + 12;
-    });
-    for (let tries = 0; tries < 40 && banks.length; tries++) {
-      const point = rng.pick(banks);
-      const at = HOME_RIVER.bank(point, rng.chance(0.5) ? 1 : -1, FLINT_OFF);
-      const clear =
-        onLand(at.x, at.z, BUILDABLE, FLINT_OFF * 0.8) &&
-        (closest > 9 || !HOME_RIVER.between(hero.position, at)) &&
-        !this.plants.near.around(at, 0.6).length &&
-        this.fixed.around(at, 0.5).every((o) => HOME_RIVER.deep.includes(o)) &&
-        this.pieces.list.every((p) => distance(p, at) >= 1.2);
-      if (!clear) continue;
-      this.lay(what, at);
-      return 1;
-    }
-    return 0;
-  }
-
-  /** The sea leaves something of a far island on its beach, on the side closest to the hero. Returns how many. */
-  washAshore(isle: IsleId): number {
-    const { tide } = regionInfo(isle);
-    if (!tide || !this.player.quests.did(tide.good as DeedId)) return 0;
-    const { hero, rng } = this;
-    const beaches: (Vec2 & { away: number })[] = [];
-    for (let i = 0; i < 48; i++) {
-      const angle = (i / 48) * Math.PI * 2;
-      for (let away = 3; away < 320; away += 0.8) {
-        const at = {
-          x: hero.position.x + Math.sin(angle) * away,
-          z: hero.position.z + Math.cos(angle) * away,
-        };
-        if (inlandAt(at.x, at.z) > 3) continue;
-        beaches.push({ ...at, away });
-        break;
-      }
-    }
-    const closest = Math.min(...beaches.map(({ away }) => away));
-    const free = beaches.filter(
-      (at) =>
-        at.away < closest + 12 &&
-        outerAt(at) === isle &&
-        !this.isBlocked(at, 0.4) &&
-        this.loose.every((l) => distance(l, at) > 0.8),
-    );
-    const lying = this.loose.filter((l) => l.what === tide.good && outerAt(l) === isle).length;
-    const spots = rng.shuffle(free).slice(0, Math.max(0, Math.min(tide.n, tide.n * 2 - lying)));
-    for (const at of spots) this.lay(tide.good, at);
-    return spots.length;
   }
 
   // ---------- The gate and the dock ----------
@@ -2334,10 +2186,10 @@ export class HomeSim {
       return { id: 'gear', label: 'Open the gear chest', ready: true, run };
     }
     if (piece.id === 'dummy') {
-      const weapon = this.practiceWeapon;
+      const weapon = this.smithy.practiceWeapon;
       if (!weapon || this.hero.busy) return null;
       const label = `Practise with your ${weapon}`;
-      return { id: 'practise', label, ready: true, run: () => this.practise(piece) };
+      return { id: 'practise', label, ready: true, run: () => this.smithy.practise(piece) };
     }
     if (piece.pot) {
       const { fish } = piece.pot;
@@ -2391,205 +2243,6 @@ export class HomeSim {
     this.still = -1.2;
     this.events.emit('toolMade', { gear, tier: 1 });
     if (gear === 'pick') player.reach('pick');
-  }
-
-  /** What it takes to forge something, or null when nobody can. */
-  craftOf(id: ItemId): Craft | null {
-    const { forge } = itemInfo(id);
-    if (!forge) return null;
-    const { cost, needs } = forge;
-    const locks = needs.filter((need) => !this.player.meets(need));
-    return { id, cost, needs, locks, isOpen: !locks.length };
-  }
-  /** The next metal after what the player wears or works with. Null when it is the best there is. */
-  nextFor(slot: SlotId): Craft | null {
-    const next = forgedFor(slot).find((item) => this.player.items.tierOf(slot) < item.tier);
-    return next ? this.craftOf(next.id) : null;
-  }
-  /** Why something cannot be forged, apart from its price and levels, or an empty string. */
-  forgeProblem(id: ItemId): string {
-    const { items } = this.player;
-    const { forge } = itemInfo(id);
-    if (forge?.needle && !this.hasNeedle) return 'Make a needle first';
-    return items.hasRoomFor(id) ? '' : 'Your gear bag is full';
-  }
-  /** Something is paid for once it is done, so nothing is lost when the game closes halfway. */
-  forge(id: ItemId): boolean {
-    this.endForging();
-    const { hero, player, events } = this;
-    const craft = this.craftOf(id);
-    const anvil = this.pieces.nearest('anvil', hero.position);
-    if (!craft?.isOpen || !anvil || this.forgeProblem(id) || !player.stock.has(craft.cost)) return false;
-    hero.look(anvil);
-    this.holding = 'hammer';
-    // Below -2 the stick is off, so the work at the anvil is always finished.
-    this.still = -9;
-    const blow = (n: number): void => {
-      hero.perform('hammer', {
-        speed: 1.5,
-        onImpact: () => events.emit('forgeBlow', { at: anvil }),
-        onDone: () => (n < FORGE_BLOWS ? blow(n + 1) : this.endForging(true)),
-      });
-      this.forging = { item: itemInfo(id), anvil, blow: hero.action };
-    };
-    blow(1);
-    return true;
-  }
-  /**
-   * The hero makes nails of one bar after the other, until the bars run out or the player walks on. A bar is only
-   * used when its nails are done.
-   */
-  forgeNails(bar: NailBarId): boolean {
-    const { player, events } = this;
-    const { gives, xp, level } = NAILS[bar];
-    if (!player.meets({ skill: 'smithing', level })) return false;
-    return this.hammerOut({ [bar]: 1 }, true, (anvil) => {
-      for (let i = 0; i < gives; i++) player.stock.receive('nails');
-      events.emit('nailsMade', { at: anvil, n: gives, left: player.stock.count(bar) });
-      player.gain('smithing', xp);
-      player.reach('nails', gives);
-    });
-  }
-  /** The same for arrows, which take wood too. They go in the backpack, wherever the anvil stands. */
-  makeArrows(bar: NailBarId): boolean {
-    const { player, events } = this;
-    const { gives, xp, level } = ARROWS[bar];
-    if (!player.meets({ skill: 'crafting', level })) return false;
-    const cost = arrowCost(bar);
-    return this.hammerOut(cost, true, (anvil) => {
-      for (let i = 0; i < gives; i++) player.stock.pick('arrow');
-      const { stock } = player;
-      const left = Math.min(stock.count(bar), Math.floor(stock.count('wood') / ARROW_WOOD));
-      events.emit('arrowsMade', { at: anvil, n: gives, left });
-      player.gain('crafting', xp);
-      player.reach('arrows', gives);
-    });
-  }
-  makeRunes(id: RuneId): boolean {
-    const { player, events } = this;
-    const { cost, gives, xp, level } = RUNES[id];
-    if (!player.meets({ skill: 'crafting', level })) return false;
-    return this.hammerOut(cost, true, (anvil) => {
-      const { stock } = player;
-      for (let i = 0; i < gives; i++) stock.pick('rune');
-      const left = Math.min(...entries(cost).map(([good, n]) => Math.floor(stock.count(good) / n)));
-      events.emit('runesMade', { at: anvil, n: gives, left });
-      player.gain('crafting', xp);
-      player.reach('runes', gives);
-    });
-  }
-  get hasNeedle(): boolean {
-    return this.player.quests.did('needle');
-  }
-  makeNeedle(): boolean {
-    const { player, events } = this;
-    const { cost, level, xp } = NEEDLE;
-    if (this.hasNeedle || !player.meets({ skill: 'smithing', level })) return false;
-    return this.hammerOut(cost, false, () => {
-      events.emit('needleMade', undefined);
-      player.gain('crafting', xp);
-      player.reach('needle');
-      this.hero.perform('cheer', { speed: 1.2 });
-    });
-  }
-  /** Small work at the anvil. The material is used when the work is done, and with `on` it starts again. */
-  private hammerOut(cost: Goods, on: boolean, make: (anvil: Piece) => void): boolean {
-    this.endForging();
-    const { hero, player, events } = this;
-    const anvil = this.pieces.nearest('anvil', hero.position);
-    if (!anvil || !player.stock.has(cost)) return false;
-    hero.look(anvil);
-    this.holding = 'hammer';
-    const blow = (n: number): void => {
-      hero.perform('hammer', {
-        speed: 1.7,
-        onImpact: () => events.emit('forgeBlow', { at: anvil }),
-        onDone: () => {
-          if (n < NAIL_BLOWS) return blow(n + 1);
-          if (!player.stock.pay(cost)) return this.takeTool('axe');
-          // First, because what is made tells how much is left.
-          this.works.saveBars(cost, anvil);
-          make(anvil);
-          if (on && player.stock.has(cost)) blow(1);
-          else this.takeTool('axe');
-        },
-      });
-    };
-    blow(1);
-    return true;
-  }
-
-  // ---------- The practice dummy ----------
-
-  /** What the hero can still learn from it: the weapon that they know least. */
-  private get practiceWeapon(): WeaponId | null {
-    const { gear, xp } = this.player;
-    const left = WEAPON_IDS.filter(
-      (id) => gear[id] > 0 && levelOf(xp[WEAPONS[id].skill]).level < PRACTICE.upTo,
-    );
-    return left.sort((a, b) => xp[WEAPONS[a].skill] - xp[WEAPONS[b].skill])[0] ?? null;
-  }
-  /** One blow after the other, until there is nothing left to learn or the player walks on. */
-  private practise(dummy: Piece, last?: WeaponId): void {
-    const { hero, player } = this;
-    // The same weapon until it is learned: changing it with every blow would only look nervous.
-    const knows = !last || levelOf(player.xp[WEAPONS[last].skill]).level >= PRACTICE.upTo;
-    const weapon = knows ? this.practiceWeapon : last;
-    if (!weapon) return this.takeTool('axe');
-    hero.look(dummy);
-    this.holding = weapon;
-    const hit = () => {
-      this.events.emit('practised', { at: dummy, weapon });
-      player.gain(WEAPONS[weapon].skill, PRACTICE.xp);
-    };
-    const again = () => this.practise(dummy, weapon);
-    if (weapon === 'sword') hero.perform('slash', { speed: 1.5, onImpact: hit, onDone: again });
-    else if (weapon === 'staff') hero.perform('spell', { speed: 1.1, onImpact: hit, onDone: again });
-    else
-      hero.perform('draw', {
-        speed: 1.5,
-        onDone: () => {
-          hit();
-          hero.perform('loose', { onDone: again });
-        },
-      });
-  }
-  /** The item is done, also when the player went on with something else before the last blow. */
-  private endForging(watched = false): void {
-    if (!this.forging) return;
-    const { item, anvil } = this.forging;
-    this.forging = null;
-    const { id, slot, tier, make, forge } = item;
-    const { player, hero } = this;
-    if (!forge || this.forgeProblem(id) || !player.stock.pay(forge.cost)) return;
-    // A second helmet makes no suit.
-    const isMetal = make === 'metal';
-    const isNew = isMetal && tier >= TIER.iron && !player.items.hasLike(`${slot as ArmourSlot}4`);
-    const isNewLeather = make === 'leather' && !player.items.hasLike(`leather${slot as ArmourSlot}2`);
-    const isNewCloth = make === 'cloth' && !player.items.hasLike(`cloth${slot as ArmourSlot}4`);
-    const worn = player.items.receive({ id }) === 'worn';
-    this.still = 0;
-    this.takeTool(isToolSlot(slot) ? slot : 'axe');
-    this.events.emit('forged', { item: id, worn });
-    this.works.saveBars(forge.cost, anvil);
-    player.gain(forge.trains, forge.xp);
-    // Leather and cloth are no work for a smith.
-    if (make !== 'leather' && make !== 'cloth') player.reach('forge');
-    if (isNewCloth) player.reach('robe');
-    if (isNewLeather) player.reach('leather');
-    if (slot === 'bow' || slot === 'staff') player.reach(slot);
-    if (slot === 'hoe') {
-      player.reach('hoe');
-      this.fields.can = this.fields.canHolds;
-    }
-    if (tier === TIER.bronze) player.reach('forge:bronze');
-    if (tier === TIER.steel) player.reach('forge:steel');
-    if (tier === TIER.froststeel) player.reach('forge:froststeel');
-    if (tier === TIER.embersteel) player.reach('forge:embersteel');
-    if (tier === TIER.starmetal) player.reach('forge:starmetal');
-    if (isNew) player.reach('armor');
-    if (isJewelSlot(slot) && item.perk) player.reach('jewel');
-    if (watched) hero.perform('cheer', { speed: 1.2 });
   }
 
   // ---------- Gear ----------

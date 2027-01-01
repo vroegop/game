@@ -26,6 +26,7 @@ run on that commit is green, and merge only if `main` has not moved in the meant
 - **No text says north, east, south or west.** The map and the camera are turned, so say left, right, top, bottom or name a place.
 - **Loading never takes anything away because of a rule for building.** `settle.ts` only asks `problemOnGround`, and a tree or
   rock goes only when `isInWay` would have stopped the piece too. A rule for where something new may come belongs in `problemOnSite`.
+  What can hold something (`holdsSomething`) is moved and never removed, so name a new piece with contents there.
 - **All buttons use `ui/Button`**, so every tap has sound, vibration and movement. Touch targets are at least 44 px
   at the size of the design.
 - **The interface is drawn for a page of 430 by 830 px** and shrinks on smaller ones (`app/scale.ts`). Write plain px, divide
@@ -46,7 +47,7 @@ run on that commit is green, and merge only if `main` has not moved in the meant
 
 For a mid-range Android phone at 60 fps: under 80 draw calls, under 150k triangles including the shadow pass,
 one shadow-casting light, and at most one point light. Check with `?debug`. A small home
-uses about 45 to 65 calls and 100k to 130k triangles, and one with four houses, twelve fields and three neighbours 85 calls and 160k. With `sight.light` that is 78 and 137k,
+uses about 45 to 65 calls and 90k to 115k triangles, and one with four houses, twelve fields and three neighbours 85 calls and 160k. With `sight.light` that is 78 and 137k,
 and 62 and 111k indoors. A crowd in wave 14
 has about 65 calls and 130k triangles, so there is room for what the hero gets. Everything that foes hold or shoot is `painted` and shares one
 assortment (`FoesView.things`), and their eyes are part of the body (`shareGlow` in `models.ts`).
@@ -54,6 +55,9 @@ assortment (`FoesView.things`), and their eyes are part of the body (`shareGlow`
 The world is far larger than what is in view, so nothing may be made for all of it at once. `Land` makes squares of land around
 the camera, `decor` grows its grass in chunks, and `Wear` paints the ground in a window that follows. `stage.ground` is the part of
 the world in the last picture. In the core, look for plants with `near`: there are about 18,000.
+
+Shadows are drawn from a simpler shape (`engine/shade.ts`), which a flock, an assortment and a character get by themselves. A full home with
+three kinds of animals has about 100 calls and 225k triangles on High, far over the budget, so look for what can be left out before adding more.
 
 Looking from above shows about eight times as much ground. It stays within the budget because of three flags on
 `stage.flock`: `small` things thin out, `many` copies get a coarse shape, and low things lose their shadow. Give
@@ -69,13 +73,14 @@ new things that repeat the flag that fits. An `assortment` with `farCells` shows
   `core/data/unlocks.ts` collects them for the skill list and the messages.
 - **A style for houses:** `STYLES` and three pieces with a `role` and `style` in `core/data/building.ts`, their look in
   `render/craft/styles.ts`, colors in `palette.styles`. Compare parts of a house by `roleOf`, never by id.
-- **A material:** `core/data/goods.ts`, then how it lies on the ground in `render/craft/goods.ts`, then the pictures.
+- **A material:** `core/data/goods.ts` at a place in the list that fits its part (`GROUPS`, the headings in the chest), then how it lies on the ground in `render/craft/goods.ts`, then the pictures.
 - **A tier of metal:** `TIERS`, `SMELT`, `HOLD`, `NAILS` and `FORGE` in `core/data/crafting.ts`, XP for its bar in `skills.ts`, its bar in
   `goods.ts`, a quest with the deed `forge:<metal>`, tints in `palette.ts`, tools in `render/craft/tools.ts`, then the pictures. Its ore is in
   `ROCKS` in `gathering.ts`. A tier opens every ten levels, and its handles take the wood of the same level.
 - **Something to wear or to work with:** `core/data/items.ts`. Armour is a line in `ARMOUR` per slot, jewelry one in `JEWELS`, with a `perk` that
   is read with `player.perk()` where the work happens. Leave out `forge` for what is found or won, and give it with `items.receive`. A new stat, such
   as for bows or magic, is one line in `Stats`. How it looks is `render/craft/outfit.ts` on the hero and `craft/gear.ts` on its picture.
+- **Work at the anvil or the dummy:** `core/home/smithy.ts`. What comes to lie in the world by itself, such as flint and what the sea brings, is `drops.ts`.
 - **A weapon:** `WEAPONS` in `core/data/wildlands.ts` with its skill and what it beats, a slot in `items.ts`, how it works in `core/wild/wild.ts`,
   and how it is held in `render/wild/fighterView.ts`. Its button in a fight comes by itself (`trip.weapons`).
 - **A bow, or armour that is not metal:** `BOW` in `core/data/crafting.ts`, `LEATHER` and `STUDS` in `items.ts`. A suit is a make and a tier (`SuitId`),
@@ -460,6 +465,9 @@ overshoots a little and settles fast.
 | Cows for the shed come from the wild                                | It gives the herds a third choice next to milk and meat, and uses carrots. Hens and sheep come with their home.                                                                                             |
 | Only animals that were born here bring coins                        | Otherwise wild cows would be money for six carrots.                                                                                                                                                         |
 | The last coat of every animal is rare                               | It is something to hope for every morning, and hearts make it a little more likely.                                                                                                                         |
+| Every shadow has a simpler shape than what throws it                | Shadows were half of all triangles in a large home. Corners close together become one, on the surface, so nothing shades itself and nobody sees it.                                                         |
+| A long chest list has headings                                      | Almost eighty kinds in one row after the other were hard to search. Details of what was tapped stay at the top.                                                                                             |
+| Two homes are named after where they are                            | Both were called Home on the list of quick moves.                                                                                                                                                           |
 | A shadow of an animal has a coarse shape                            | It takes a quarter of the triangles of the animal, and nobody sees it (`coarse` in `engine/animals.ts`).                                                                                                    |
 | The crew digs also while the game is closed, until the cart is full | It is a reason to come back, and who stays away for a week loses nothing. The first cart takes four hours for one person, and a full one nearly fills a first chest.                                        |
 | Whoever digs gathers nothing at home                                | Another choice for helpers, and the first use for neighbours who live here.                                                                                                                                 |

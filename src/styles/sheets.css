@@ -102,6 +102,11 @@
   grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
   gap: 9px;
 }
+.slots__group {
+  margin: 14px 0 7px;
+  font: 800 15px/1.2 var(--font-body);
+  color: var(--muted);
+}
 .load {
   margin: 16px 0 9px;
 }
@@ -233,6 +238,14 @@ h3.load {
   min-height: 58px;
   margin-top: 14px;
   font-size: 15px;
+}
+/* What was tapped far down in a long list still shows what it is for. */
+.picked--stays {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  padding: 4px 0 10px;
+  background: var(--cream);
 }
 .picked p {
   flex: 1 0 100%;
@@ -514,7 +527,8 @@ h3.load {
 .forge__title {
   align-items: baseline;
 }
-.forge + .nails {
+.forge + .nails,
+.nails + .nails {
   margin: 12px 0 0;
 }
 .nails--wanted {
@@ -2356,6 +2370,7 @@ h3.load {
   margin-left: 2px;
 }
 .shaft__layer--dark {
+  --spot: 60%;
   --earth: var(--earth-dark);
   color: var(--sand);
 }

@@ -18,13 +18,16 @@ export function settle(home: HomeSim): void {
   for (const piece of [...pieces.list]) {
     if (pieceInfo(piece.id).kind === 'hung') continue;
     if (!home.problemOnGround(piece.id, piece, piece)) continue;
-    if (worksAs(piece.id, 'chest') || piece.furnace || piece.loom) moveClose(home, piece);
+    if (holdsSomething(piece)) moveClose(home, piece);
     else {
       pieces.remove(piece);
       player.stock.refund(pieceInfo(piece.id).cost);
     }
   }
 }
+/** What is in it would be lost with it. */
+const holdsSomething = ({ id, furnace, loom, barn, suit, pot }: Piece): boolean =>
+  worksAs(id, 'chest') || id === 'gearchest' || !!(furnace ?? loom ?? barn ?? suit ?? pot);
 function moveClose(home: HomeSim, piece: Piece): void {
   for (let ring = 1; ring < 12; ring++)
     for (let i = -ring; i <= ring; i++)

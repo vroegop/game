@@ -222,3 +222,16 @@ describe('animals at home', () => {
     expect(again.pieces[0]!.barn).toEqual(barn.barn);
   });
 });
+
+describe('a home for animals that stands where nothing may stand any more', () => {
+  it('moves over with everybody in it', () => {
+    const state = newGame();
+    const barn = barnOf('hen', 3, 12);
+    // In the river.
+    state.home.pieces = [{ id: 'henhouse', ...snap('thing', 17, -15, 0), barn }];
+    const { home } = new Game(structuredClone(state), new Rng(1));
+    const [moved] = home.pieces.list.filter(({ id }) => id === 'henhouse');
+    expect(moved!.key).not.toBe(state.home.pieces[0]!.key);
+    expect(moved!.barn).toMatchObject({ feed: 12, animals: barn.animals.map(({ ready }) => ({ ready })) });
+  });
+});
