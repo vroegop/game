@@ -4,7 +4,7 @@ import { TREE_FALL_SECONDS } from '../../core/home/home';
 import type { Vec2 } from '../../core/math';
 import type { Flock } from '../engine/flock';
 import type { TreeKind } from '../../core/data';
-import { leafy } from '../craft/foliage';
+import { withLeaves } from '../craft/foliage';
 import { LEAVES_OF, treeParts } from '../craft/trees';
 import type { Part } from '../engine/geometry';
 import { seeThrough } from '../engine/models';
@@ -76,7 +76,7 @@ export class PlantsView implements View {
       const shape = parts();
       flock = this.stage.flock(
         shape,
-        cast === true ? { many: true, fine: () => leafy(shape, LEAVES_OF[key as TreeKind]) } : { cast },
+        cast === true ? { many: true, ...withLeaves(shape, LEAVES_OF[key as TreeKind]) } : { cast },
       );
       this.flocks.set(key, flock);
     }

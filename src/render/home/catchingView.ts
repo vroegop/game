@@ -76,6 +76,7 @@ export class CatchingView implements View {
       feathers(at, 9);
       stage.sparks.burst({ x: at.x, y: 0.8, z: at.z }, [palette.gold, palette.goldLight], 22, { up: 4 });
     });
+    stage.on('henEscapes', ({ at }) => feathers(at, 14));
     stage.on('henDown', ({ at }) => feathers(at, 4));
     stage.on('cowRoped', ({ at: { x, z } }) => stage.dust({ x, y: 0.2, z }, 8, 0.22));
   }

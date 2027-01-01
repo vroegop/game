@@ -11,12 +11,15 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Rng } from '../../core/rng';
 import { finer } from '../engine/finer';
+import { fineReach } from '../engine/flock';
 import { loosePieces, type Part } from '../engine/geometry';
 import { copyMaterial } from '../engine/models';
 import { shadeAlone } from '../engine/shade';
 
-/** Paces from the eyes where leaves begin to draw back, and where a tree is as it is from above. */
-export const LEAFY = { full: 6, none: 10.5 };
+/** Most leaves begin to draw back at this part of the way to where only the ones are left that stay. */
+const FULL = 0.57;
+/** One in so many leaves stays however far away, and grows by this part to make up for the others. */
+const STAYS = { one: 8, grows: 0.45 };
 
 export interface Leafing {
   /** Leaves in a square of one by one pace. */
@@ -71,9 +74,18 @@ function isBare({ r, g, b }: Color): boolean {
  * A plant as somebody sees it who stands next to it: rounder, with leaves that stand out from it, so that its edge
  * is not a line. `parts` is how it looks from above. The leaves grow out as the eyes come closer.
  */
-export function leafy(parts: readonly Part[], leafing: Leafing): Part[] {
+function leafy(parts: readonly Part[], leafing: Leafing): Part[] {
   return parts.map(([source, material]) => [grown(source, material, leafing), growing(material)]);
 }
+/** The same plant from further on: as it is from above, with the leaves that stay, so that nothing jumps in between. */
+function leafyFar(parts: readonly Part[], leafing: Leafing): Part[] {
+  return parts.map(([source, material]) => [grown(source, material, leafing, true), growing(material)]);
+}
+/** Both, as options for a flock. */
+export const withLeaves = (parts: readonly Part[], leafing: Leafing) => ({
+  fine: () => leafy(parts, leafing),
+  beyond: () => leafyFar(parts, leafing),
+});
 /** Which corners belong to leaves. What hangs together is all leaves or all wood, whatever the shade makes of it. */
 function pieces(source: BufferGeometry, material: Material) {
   const all = loosePieces([[source, material]]).map(({ part: [geometry] }) => {
@@ -90,11 +102,12 @@ function grown(
   source: BufferGeometry,
   material: Material,
   { many, long, half, hangs }: Leafing,
+  isFar = false,
 ): BufferGeometry {
   // Leaves hide the corners of what they grow on. Wood shows them.
   const shape = mergeGeometries(
     pieces(source, material).map(({ geometry, isLeaf }) => {
-      const piece = isLeaf ? geometry : finer(geometry);
+      const piece = isLeaf || isFar ? geometry : finer(geometry);
       const { count } = piece.getAttribute('position');
       return piece.setAttribute(
         'leafy',
@@ -127,11 +140,14 @@ function grown(
   for (let i = 0; i < position.count; i++) if (isLeaf(i)) green.push(i);
   let count = position.count;
   let due = rng.next();
+  let grew = 0;
+  let stays = false;
   const corner = (spot: Vector3, looks: Vector3, like: number, tone: number) => {
     names.forEach((name, n) => {
       const values = added[n]!;
       if (name === 'position') values.push(spot.x, spot.y, spot.z);
       else if (name === 'normal') values.push(looks.x, looks.y, looks.z);
+      else if (name === 'leafy') values.push(stays ? 2 : 1);
       else {
         const from = shape.getAttribute(name);
         for (let k = 0; k < sizes[n]!; k++)
@@ -185,6 +201,9 @@ function grown(
           .clone()
           .addScaledVector(aside, to * 0.5)
           .normalize();
+      // Both shapes throw the same dice, so they have the same leaves at the same places.
+      stays = grew++ % STAYS.one === 0;
+      if (isFar && !stays) continue;
       const a = corner(point(0, 0, 0), looks, like, tone * 0.8);
       const b = corner(point(0.48, -1, 0.02), tilted(-1), like, tone);
       const c = corner(point(0.48, 1, 0.02), tilted(1), like, tone);
@@ -204,7 +223,8 @@ function grown(
   grows.set(outs, before * 3);
   shape.setAttribute('sprout', new BufferAttribute(grows, 3));
   shape.setIndex([...Array.from(array), ...index]);
-  return withShade(shape, source);
+  // From there on nothing throws a shadow.
+  return isFar ? shape : withShade(shape, source);
 }
 const INSIDE = 0.05;
 /** Nobody sees leaves in a shadow, so the plain shape throws it. */
@@ -250,17 +270,19 @@ function growing(source: Material): Material {
   material.side = DoubleSide;
   material.onBeforeCompile = (shader, renderer) => {
     source.onBeforeCompile(shader, renderer);
-    shader.vertexShader = `attribute vec3 sprout;\nattribute float leafy;\n${shader.vertexShader.replace(
+    shader.uniforms.uLeafy = fineReach;
+    shader.vertexShader = `uniform float uLeafy;\nattribute vec3 sprout;\nattribute float leafy;\n${shader.vertexShader.replace(
       '#include <begin_vertex>',
       `#include <begin_vertex>
       // Right before the eyes a leaf would hide half of the world.
       float beside = distance((modelMatrix * instanceMatrix * vec4(position, 1.)).xyz, cameraPosition);
       transformed -= sprout * (1. - smoothstep(.5, 2.2, beside));
-      transformed -= sprout * step(2.2, beside) * smoothstep(${LEAFY.full.toFixed(1)}, ${LEAFY.none.toFixed(1)}, distance((modelMatrix * instanceMatrix[3]).xz, cameraPosition.xz));`,
+      float draws = step(2.2, beside) * smoothstep(uLeafy * ${FULL}, uLeafy, distance((modelMatrix * instanceMatrix[3]).xz, cameraPosition.xz));
+      transformed += sprout * draws * (leafy > 1.5 ? ${STAYS.grows} : -1.);`,
     )}`;
     shader.vertexShader = shader.vertexShader.replace(
       '#include <project_vertex>',
-      '#include <project_vertex>\n vGrain = 1. + leafy;',
+      '#include <project_vertex>\n vGrain = 1. + min(leafy, 1.);',
     );
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <normal_fragment_begin>',

@@ -402,7 +402,7 @@
 .stick--sneaks::after {
   content: '';
   position: absolute;
-  inset: -36px;
+  inset: -42px;
   border: 3px dashed rgb(183 255 216 / 0.85);
   border-radius: 50%;
 }

@@ -39,6 +39,9 @@ function tapWorld(x: number, y: number): void {
   if (ground) useGame.getState().game.home.tapAt(ground.under(x, y), ground.under(x, y, TAP_HEIGHT));
 }
 
+/** With the string pulled the hunter stands still, and every finger aims. */
+const aims = () => useGame.getState().game.home.stalk.drawn !== null;
+
 /** While a ring closes around a hen, a touch anywhere grabs it, also with the other thumb. */
 function grab(): boolean {
   const { catching } = useGame.getState().game.home;
@@ -66,6 +69,7 @@ export function HomeScreen() {
         enabled={!busy}
         half={hunting}
         sneaks={hunting}
+        {...(hunting && { looks: aims })}
         {...(!hunting && { zoom, onTap: tapWorld, onTouch: grab })}
       />
       {hunting && !busy && <LookZone />}

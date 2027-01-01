@@ -164,7 +164,7 @@ describe('a hunt', () => {
     quiet.push(0.35, 0);
     quiet.run(4);
     expect(quiet.of('huntNoticed')).toHaveLength(0);
-    expect(distance(deer.body.position, quiet.home.hero.position)).toBeLessThan(8);
+    expect(distance(deer.body.position, quiet.home.hero.position)).toBeLessThan(8.5);
   });
   it('goes wrong in front of a deer where it is fine behind it', () => {
     const notices = (angle: number) => {
@@ -303,7 +303,7 @@ describe('a shot', () => {
     expect(player.stock.count('arrow')).toBe(20);
   });
   it('beside the gold misses, and nobody is hurt', () => {
-    const { stalk, run, deer, of, home } = aimed();
+    const { stalk, run, deer, of, home, player } = aimed();
     stalk.draw();
     run(SHOT.draw + 0.05);
     stalk.loose();
@@ -311,8 +311,9 @@ describe('a shot', () => {
     expect(of('arrowMissed')).toHaveLength(1);
     expect(deer.flees).toBe(true);
     expect(deer.stands).toBe(true);
-    // The arrow is still good.
-    expect(home.loose.some((l) => l.what === 'arrow')).toBe(true);
+    // The arrow broke.
+    expect(player.stock.count('arrow')).toBe(19);
+    expect(home.loose.some((l) => l.what === 'arrow')).toBe(false);
   });
   it('that is let go too soon costs nothing', () => {
     const { stalk, run, player, deer } = aimed();

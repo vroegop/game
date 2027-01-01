@@ -38,8 +38,8 @@ const NONE: readonly number[] = [];
 const FAR = 0.6;
 /** Things that reach no further than this are low on the ground. */
 const SHORT = 1.7;
-/** Cells of the coarse shape of what has a fine one. Eyes near the ground see it against the sky. */
-const STANDS_OUT = 9;
+/** Paces from the eyes in which a copy has its finest shape. Plants read it too, to let their leaves go before that. */
+export const fineReach = { value: 8 };
 const GOLDEN = 0.618034;
 /** The share of small things on a phone that is too slow for all of them. */
 const THIN = 0.5;
@@ -56,6 +56,8 @@ export interface FlockOptions {
   many?: boolean;
   /** The same parts for somebody who stands next to them. Made when that first happens. */
   fine?: () => readonly Part[];
+  /** And beyond that, for who stands on the ground. Without it, that is the plain shape. */
+  beyond?: () => readonly Part[];
 }
 
 /** From inside the forest: where the eyes are, and how far copies keep their shape and small ones are there. */
@@ -64,8 +66,6 @@ export interface CloseBy {
   z: number;
   shaped: number;
   small: number;
-  /** How far a copy has its finest shape, when there is one. */
-  fine: number;
 }
 
 /** Copies of one model that stand, move, hide and go. `y` is how high above the ground. */
@@ -116,17 +116,20 @@ export class Flock implements Copies {
   private readonly sources: readonly BufferGeometry[];
   private readonly materials: readonly Material[];
   private readonly makeFine: (() => readonly Part[]) | undefined;
+  private readonly makeBeyond: (() => readonly Part[]) | undefined;
   private fine: readonly Part[] | null = null;
+  private beyond: readonly Part[] | null = null;
 
   constructor(
     parts: readonly Part[],
-    { room = 16, cast = true, receive = true, small = false, many = false, fine }: FlockOptions = {},
+    { room = 16, cast = true, receive = true, small = false, many = false, fine, beyond }: FlockOptions = {},
     relief: Relief | null = null,
   ) {
     this.relief = relief;
     this.small = small;
     this.many = many;
     this.makeFine = fine;
+    this.makeBeyond = beyond;
     this.sources = parts.map(([source]) => source);
     this.materials = parts.map(([, material]) => material);
     this.shapes = parts.map(([source]) => {
@@ -159,9 +162,18 @@ export class Flock implements Copies {
     this.casting = this.meshes.filter((mesh) => mesh.castShadow);
   }
 
-  /** Makes its finest shape, if it has one and that was not done yet. It takes some milliseconds. */
-  sharpen(): boolean {
-    if (this.fine || !this.makeFine) return false;
+  /**
+   * Makes one of its shapes for somebody on the ground, if it has them and that was not done yet: first the one for
+   * further on, which most copies need. It takes some milliseconds.
+   */
+  sharpen(how: 'beyond' | 'fine'): boolean {
+    if (!this.makeFine) return false;
+    if (how === 'beyond') {
+      if (this.beyond) return false;
+      this.beyond = this.makeBeyond?.() ?? this.sources.map((source, i) => [source, this.materials[i]!]);
+      return true;
+    }
+    if (this.fine) return false;
     this.fine = this.makeFine().map(([shape, material]) => [
       shape.userData.shade ? shape : shadedCopy(shape),
       material,
@@ -245,7 +257,12 @@ export class Flock implements Copies {
     const share = this.small ? (1 - out / FAR) * (sight.light ? THIN : 1) : 1;
     const { all, shown } = this;
     const reach = close && this.small ? close.small ** 2 : Infinity;
-    const shaped = close && fine ? close.fine ** 2 : close && this.many ? close.shaped ** 2 : Infinity;
+    const shaped =
+      close && fine
+        ? fineReach.value ** 2
+        : close && this.many && !this.makeFine
+          ? close.shaped ** 2
+          : Infinity;
     const distant = shaped < Infinity ? (this.distant ??= this.makeDistant()) : null;
     let n = 0;
     let m = 0;
@@ -303,12 +320,8 @@ export class Flock implements Copies {
   private makeDistant() {
     const shared = this.buffer();
     const meshes = this.meshes.map(({ receiveShadow }, i) => {
-      // What looks fine from close by would change too much at once.
-      const mesh = new InstancedMesh(
-        this.makeFine ? coarse(this.sources[i]!, STANDS_OUT) : this.shapes[i]![1],
-        this.materials[i],
-        0,
-      );
+      const [shape, material] = this.beyond?.[i] ?? [this.shapes[i]![1], this.materials[i]!];
+      const mesh = new InstancedMesh(shape, material, 0);
       mesh.instanceMatrix = shared;
       mesh.receiveShadow = receiveShadow;
       mesh.frustumCulled = false;
