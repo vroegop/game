@@ -1145,7 +1145,7 @@ test.describe('in the browser of a phone with a narrow page', () => {
 
     await page.getByRole('button', { name: 'Build', exact: true }).tap();
     await page.waitForTimeout(800);
-    const panel = await page.locator('.builder').boundingBox();
+    const panel = await page.locator('.builder--open').boundingBox();
     expect(panel!.width).toBeCloseTo(360, 0);
     expect(696 - panel!.y).toBeLessThan(696 * 0.4);
   });
