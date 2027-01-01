@@ -686,6 +686,8 @@ test('shows a new player one chapter at a time, and everything to who asks for i
   await expect(sheet.getByRole('heading', { name: 'Smoke on the horizon' })).toBeVisible();
   await expect(sheet.locator('.quest-card')).toHaveCount(3);
   await sheet.getByRole('button', { name: 'I know the game. Show every quest' }).tap();
+  await sheet.getByRole('radio', { name: 'All open' }).tap();
+  await sheet.getByRole('button', { name: /^Wildlands/ }).tap();
   await expect(sheet.getByRole('button', { name: /^Repair the old gate/ })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('switch', { name: 'Automatic work' })).toBeVisible();
@@ -1079,6 +1081,7 @@ test('wears a helmet from the gear bag, hides it, and puts a suit on a stand', a
   const sheet = page.getByRole('dialog');
   await sheet.getByRole('tab', { name: 'Gear' }).tap();
   await sheet.getByRole('button', { name: 'Iron helmet' }).tap();
+  await expect(sheet.getByRole('list', { name: 'What changes' })).toContainText('armour0→9');
   await sheet.getByRole('button', { name: 'Wear it' }).tap();
   await expect(sheet.getByRole('button', { name: 'Head: Iron helmet' })).toBeVisible();
   // The hero is drawn on the page, so its picture is not empty.

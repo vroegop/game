@@ -1,13 +1,11 @@
 import {
-  BOW_POWER,
   FIGHTING,
   isGreatCape,
-  STAFF_POWER,
   isLight,
   MASTERY,
   PERKS,
   SKILL_IDS,
-  SWORD_POWER,
+  WEAPON_POWER,
   WEAPONS,
   XP,
   type CapeId,
@@ -86,8 +84,6 @@ export const newPlayer = (): PlayerState => ({
   book: newBook(),
 });
 
-const POWERS = { sword: SWORD_POWER, bow: BOW_POWER, staff: STAFF_POWER } as const;
-
 /** What the player has and knows. The same at home and in the Wildlands. */
 export class Player {
   readonly stock: Stock;
@@ -160,7 +156,7 @@ export class Player {
   /** How hard a weapon hits. */
   powerOf(weapon: WeaponId): number {
     return (
-      POWERS[weapon][this.gear[weapon]] *
+      WEAPON_POWER[weapon][this.gear[weapon]] *
       weaponSkill(this.xp[WEAPONS[weapon].skill]) *
       this.items.powerOf(weapon)
     );

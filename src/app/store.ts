@@ -41,7 +41,11 @@ export interface MenuPlace {
   /** What is picked on that page. */
   entry?: EntryId;
   skill?: SkillId;
+  /** Which goods the page with the backpack shows first. */
+  store?: StoreId;
 }
+/** Where goods can be: with the player, in the chests of the island, and on the boat. */
+export type StoreId = 'pack' | 'chest' | 'hold';
 
 interface GameStore {
   /** The simulation. Read it in the interface with `useLive`. */

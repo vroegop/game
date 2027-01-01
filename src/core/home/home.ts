@@ -15,6 +15,7 @@ import {
   fishInfo,
   FISH_POT,
   type WareId,
+  type Make,
   type SlotId,
   FIRE,
   GOODS,
@@ -2424,6 +2425,13 @@ export class HomeSim {
     const copy = items.bag[index];
     if (!copy || !items.wear(index)) return;
     this.events.emit('itemWorn', { item: copy.id });
+    this.updateOffer();
+  }
+  /** Everything in the bag for one way to fight, in one go. */
+  dress(make: Make): void {
+    const [first] = this.player.items.dress(make);
+    if (!first) return;
+    this.events.emit('itemWorn', { item: first });
     this.updateOffer();
   }
   takeOff(slot: SlotId): void {

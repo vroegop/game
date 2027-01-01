@@ -101,19 +101,20 @@ export const isWood = (good: GoodId): good is WoodId => (WOOD_IDS as readonly Go
 export const GOOD_IDS = Object.keys(GOODS) as GoodId[];
 /** Parts of a long list, each from one kind up to the next part. */
 const GROUPS = [
-  { name: 'Wood and stone', from: 'wood' },
-  { name: 'Ore and metal', from: 'ore' },
-  { name: 'Small things', from: 'amber' },
-  { name: 'From the fields', from: 'carrot' },
-  { name: 'Animals and fish', from: 'milk' },
-  { name: 'Meals', from: 'grilled' },
-] as const satisfies readonly { name: string; from: GoodId }[];
+  { name: 'Wood and stone', from: 'wood', sign: 'wood' },
+  { name: 'Ore and metal', from: 'ore', sign: 'ironbar' },
+  { name: 'Small things', from: 'amber', sign: 'amber' },
+  { name: 'From the fields', from: 'carrot', sign: 'carrot' },
+  { name: 'Animals and fish', from: 'milk', sign: 'fish' },
+  { name: 'Meals', from: 'grilled', sign: 'carrotsoup' },
+] as const satisfies readonly { name: string; from: GoodId; sign: GoodId }[];
+export type GroupName = (typeof GROUPS)[number]['name'];
 /** The same goods in parts with a name. Parts without anything are left out. */
 export const grouped = (goods: readonly GoodId[]) =>
-  GROUPS.map(({ name, from }, i) => {
+  GROUPS.map(({ name, from, sign }, i) => {
     const next = GROUPS[i + 1];
     const part = GOOD_IDS.slice(GOOD_IDS.indexOf(from), next && GOOD_IDS.indexOf(next.from));
-    return { name, goods: part.filter((good) => goods.includes(good)) };
+    return { name, sign, goods: part.filter((good) => goods.includes(good)) };
   }).filter((group) => group.goods.length);
 /** Only the captains of the Wildlands have these. There is always room for them. */
 export const PART_IDS = ['ember', 'cog', 'glass'] as const satisfies readonly GoodId[];

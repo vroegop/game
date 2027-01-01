@@ -1,0 +1,545 @@
+/* The quest list */
+.quests {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+.quests h3 {
+  margin: 0;
+  font: 400 18px/1 var(--font-display);
+  color: var(--muted);
+}
+.quests__score {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0 14px 0 auto;
+  font: 400 20px/1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+.quests__score small {
+  font: 800 calc(14px * var(--text))/1 var(--font-body);
+  color: var(--muted);
+}
+.quests__score .icon {
+  width: 22px;
+  height: 22px;
+  padding: 4px;
+  border-radius: 50%;
+  background: var(--mint-dark);
+  color: var(--white);
+}
+.quest-tabs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
+  margin-bottom: 12px;
+  padding: 4px;
+  border-radius: 18px;
+  background: var(--sand);
+}
+.quest-tabs__tab {
+  min-height: 44px;
+  border-radius: 14px;
+  font-size: calc(16px * var(--text));
+  font-weight: 800;
+}
+.quest-tabs__tab[aria-checked='true'] {
+  background: var(--ink);
+  color: var(--cream);
+}
+
+/* One quest. The details come when it is opened. */
+.quest-card {
+  border-radius: 20px;
+  background: var(--card);
+  box-shadow: inset 0 0 0 2px var(--card-edge);
+}
+.quest-card--open {
+  background: var(--card-chosen);
+  box-shadow: inset 0 0 0 3px var(--gold-dark);
+}
+.quest-card__head {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-height: 68px;
+  padding: 8px 11px;
+  text-align: left;
+}
+.quest-card .round {
+  background: var(--tray);
+}
+.quest-card .ring circle {
+  stroke: var(--card-edge);
+}
+.quest-card .ring .ring__part {
+  stroke: var(--mint-dark);
+}
+.quest-card__text {
+  flex: 1;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.quest-card__text b {
+  font: 400 17.5px/1.15 var(--font-display);
+}
+.quest-card__text small {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: calc(14px * var(--text));
+  line-height: 1.25;
+  color: var(--muted);
+}
+.quest-card--open .quest-card__text small {
+  display: block;
+}
+.quest-card__tags {
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+}
+.quest-card__tags i,
+.tag--gem {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font: 800 calc(14px * var(--text))/1 var(--font-body);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.tag--gem img {
+  width: 20px;
+  height: 20px;
+}
+.quest-card__more {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--sand-dark);
+  transition: rotate 0.25s var(--bounce);
+}
+[aria-expanded='true'] > .quest-card__more {
+  rotate: 180deg;
+}
+.quest-card__details {
+  display: grid;
+  gap: 11px;
+  padding: 2px 13px 15px;
+  scroll-margin-bottom: 16px;
+  animation: appear 0.25s;
+}
+.quest-card__next,
+.quest-card__reward {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: calc(15px * var(--text));
+  font-weight: 800;
+  line-height: 1.25;
+}
+.quest-card__next {
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: var(--sand);
+}
+.quest-card__next > b,
+.quest-card__reward > b {
+  flex: none;
+  font: 400 calc(15px * var(--text))/1 var(--font-display);
+  color: var(--muted);
+}
+.quest-card__next .cost {
+  flex-wrap: wrap;
+  vertical-align: middle;
+}
+.quest-card__reward {
+  padding: 0 12px;
+}
+
+/* The one that the player follows is dark and large, so that nobody has to look for it. */
+.quest-card--followed {
+  margin-bottom: 18px;
+  background: linear-gradient(var(--plum), var(--plum-dark));
+  box-shadow:
+    inset 0 2px 0 var(--light),
+    0 4px 0 var(--ink);
+  color: var(--cream);
+}
+.quest-card--followed > .quest-card__head {
+  gap: 13px;
+  padding: 14px 15px 4px;
+}
+.quest-card--followed .round {
+  width: 62px;
+  height: 62px;
+  background: var(--plate);
+}
+.quest-card--followed .round img {
+  width: 45px;
+  height: 45px;
+}
+.quest-card--followed .ring circle {
+  stroke: var(--ink);
+}
+.quest-card--followed .ring .ring__part {
+  stroke: var(--gold);
+}
+.quest-card--followed .quest-card__text b {
+  font-size: 22px;
+}
+.quest-card--followed .quest-card__text small {
+  color: var(--gold);
+  font-weight: 800;
+}
+.quest-card--followed > p {
+  margin: 0;
+  padding: 4px 15px 11px;
+  font-size: calc(15px * var(--text));
+  line-height: 1.3;
+  color: var(--sand);
+}
+.quest-card__count {
+  flex: none;
+  font-size: calc(14px * var(--text));
+  color: var(--sand);
+}
+.quest-card__count b {
+  font: 400 22px/1 var(--font-display);
+  color: var(--cream);
+}
+.quest-card--followed .quest-card__details {
+  padding: 0 15px 17px;
+}
+.quest-card--followed .quest-card__next {
+  background: var(--cream);
+  color: var(--ink);
+}
+.quest-card--followed .quest-card__reward {
+  padding: 0 2px;
+}
+.quest-card--followed .quest-card__reward > b {
+  color: var(--gold);
+}
+
+.todo {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: calc(15px * var(--text));
+  font-weight: 700;
+  line-height: 1.25;
+}
+.todo li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.todo li > span {
+  flex: 1;
+}
+.todo .cost {
+  flex-wrap: wrap;
+  margin-left: 5px;
+  vertical-align: middle;
+}
+.todo small {
+  font-size: calc(14px * var(--text));
+  color: var(--muted);
+}
+.todo__box {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  background: var(--cream);
+  box-shadow: inset 0 0 0 2px var(--sand-dark);
+}
+.todo__box .icon {
+  width: 17px;
+  height: 17px;
+  color: var(--white);
+}
+/* The first thing that is left. */
+.todo--now .todo__box {
+  box-shadow: inset 0 0 0 3px var(--gold-dark);
+}
+.todo--done {
+  color: var(--muted);
+}
+.todo--done .todo__box {
+  background: var(--mint-dark);
+  box-shadow: none;
+}
+.quest-card--followed :is(.todo--done, .todo small) {
+  color: var(--sand);
+}
+.quest-card--followed .todo--done > span {
+  opacity: 0.75;
+}
+.quest-card--followed .todo__box {
+  background: var(--ink);
+}
+.quest-card--followed .todo--done .todo__box {
+  background: var(--mint-dark);
+}
+
+/* A line of quests, with how much of it is done */
+.quest-line {
+  border-radius: 20px;
+  background: var(--card);
+  box-shadow: inset 0 0 0 2px var(--card-edge);
+}
+.quest-line__head {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-height: 66px;
+  padding: 7px 12px;
+  text-align: left;
+}
+.quest-line__head > img {
+  flex: none;
+  width: 46px;
+  height: 46px;
+}
+.quest-line__head > span {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 5px 8px;
+}
+.quest-line__head b {
+  font: 400 18px/1.1 var(--font-display);
+}
+.quest-line__head small {
+  font-size: calc(14px * var(--text));
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.quest-line__head .bar {
+  grid-column: 1 / -1;
+  height: 8px;
+  background: var(--card-edge);
+}
+.quest-line__head .bar i {
+  background: var(--mint-dark);
+}
+.quest-line__body {
+  display: grid;
+  gap: 7px;
+  padding: 2px 8px 10px;
+  animation: appear 0.25s;
+}
+.quest-line .quest-card {
+  background: var(--cream);
+}
+.quest-line .quest-card--open {
+  background: var(--card-chosen);
+}
+
+/* Not open yet, and one step away. */
+.quests__next {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin: 0;
+  padding: 3px 14px 3px 11px;
+  font-size: calc(14px * var(--text));
+  line-height: 1.25;
+  color: var(--muted);
+}
+.quests__next > span {
+  flex: 1;
+}
+.quests__next img {
+  width: 34px;
+  height: 34px;
+  margin: 0 7px;
+  opacity: 0.45;
+  filter: grayscale(1);
+}
+.quests__next b {
+  display: block;
+  font-size: calc(15px * var(--text));
+}
+.quests__next .icon {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  opacity: 0.5;
+}
+.quests__unknown {
+  margin: 0 0 14px;
+  font-size: calc(15px * var(--text));
+  text-align: center;
+  color: var(--muted);
+}
+.quests__all {
+  min-height: 44px;
+  width: 100%;
+  font-size: calc(15px * var(--text));
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: var(--muted);
+}
+
+/* What was done */
+.quests__sum {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.quests__sum > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 50px;
+  border-radius: 16px;
+  background: var(--card);
+  font-size: calc(15px * var(--text));
+  color: var(--muted);
+}
+.quests__sum b {
+  font: 400 24px/1 var(--font-display);
+  color: var(--ink);
+}
+.quests__sum img {
+  width: 26px;
+  height: 26px;
+}
+.quests__done {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: calc(15px * var(--text));
+  font-weight: 700;
+}
+.quests__done li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 2px 8px;
+}
+.quests__done li > img {
+  width: 34px;
+  height: 34px;
+}
+.quests__done li > span {
+  flex: 1;
+  line-height: 1.2;
+}
+.quests__done small {
+  display: block;
+  font-size: calc(14px * var(--text));
+  color: var(--muted);
+}
+.quests__done > li > .icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--mint-dark);
+}
+
+/* The chapter, as a row of steps */
+.chapter {
+  margin-bottom: 14px;
+  text-align: center;
+}
+.chapter small {
+  font-size: calc(14px * var(--text));
+  font-weight: 800;
+  color: var(--muted);
+}
+.chapter h3 {
+  margin: 2px 0 1px;
+  font: 400 25px/1.1 var(--font-display);
+}
+.chapter p {
+  margin: 0;
+  font-size: calc(15px * var(--text));
+  line-height: 1.25;
+  color: var(--muted);
+}
+.chapter ol {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.chapter li {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--card);
+  box-shadow: inset 0 0 0 2px var(--card-edge);
+}
+/* The line between two steps */
+.chapter li + li::before {
+  content: '';
+  position: absolute;
+  right: 100%;
+  width: 10px;
+  height: 4px;
+  background: var(--card-edge);
+}
+.chapter li img {
+  width: 28px;
+  height: 28px;
+  opacity: 0.4;
+  filter: grayscale(1);
+}
+.chapter li .icon {
+  position: absolute;
+  right: -5px;
+  bottom: -4px;
+  width: 18px;
+  height: 18px;
+  padding: 3px;
+  border-radius: 50%;
+  background: var(--mint-dark);
+  box-shadow: 0 0 0 2px var(--cream);
+  color: var(--white);
+}
+.chapter :is(.chapter__done, .chapter__now) img {
+  opacity: 1;
+  filter: none;
+}
+.chapter .chapter__done {
+  box-shadow: inset 0 0 0 3px var(--mint-dark);
+}
+.chapter li.chapter__done + li::before {
+  background: var(--mint-dark);
+}
+.chapter .chapter__now {
+  background: var(--card-chosen);
+  box-shadow:
+    inset 0 0 0 3px var(--gold-dark),
+    0 0 0 3px var(--gold);
+}

@@ -8,6 +8,7 @@ import { capeName, capeTitle } from '../../core/rules/mastery';
 import { Button } from '../../ui/Button';
 import { Icon } from '../../ui/Icon';
 import { Picture } from '../../ui/Picture';
+import { SheetFoot } from '../../ui/Sheet';
 
 const CAPES: readonly CapeId[] = [...SKILL_IDS, 'collector', 'keeper'];
 const isMasterOf = ({ mastery }: Player, id: CapeId) => isGreatCape(id) || mastery.isMaster(id);
@@ -23,7 +24,7 @@ export function CapeSlot({ picked, onPick }: { picked: boolean; onPick: () => vo
       aria-label={`Cape: ${cape ? capeName(cape.id, cape.isMaster) : 'nothing'}`}
       onClick={onPick}
     >
-      {cape ? <Picture id={capePicture(cape.id, cape.isMaster)} /> : <small>Cape</small>}
+      <Picture id={cape ? capePicture(cape.id, cape.isMaster) : capePicture('collector')} />
       {isNew && <i className="dot" />}
     </Button>
   );
@@ -41,38 +42,43 @@ export function Capes() {
   const isMaster = isMasterOf(player, chosen);
   return (
     <>
-      <div className="picked">
-        <p>
-          <b>{capeName(chosen, has ? isMaster : isGreatCape(chosen))}</b>
-          <small>
-            {has ? capeTitle(chosen, isMaster) || 'Five stars put gold on it' : howTo(player, chosen)}
-          </small>
-        </p>
-        {has ? (
-          <Button
-            look={worn === chosen ? 'sand' : 'gold'}
-            cue={null}
-            onClick={() => player.wearCape(worn === chosen ? null : chosen)}
-          >
-            {worn === chosen ? 'Take off' : 'Wear it'}
-          </Button>
-        ) : (
-          <Button
-            look="sand"
-            onClick={() =>
-              showMenu(
-                chosen === 'collector'
-                  ? { tab: 'book' }
-                  : isGreatCape(chosen)
-                    ? { tab: 'skills' }
-                    : { tab: 'skills', skill: chosen },
-              )
-            }
-          >
-            Show me how
-          </Button>
-        )}
-      </div>
+      <SheetFoot label="Cape">
+        <div className="foot__head">
+          <span className={`foot__plate ${has ? '' : 'foot__plate--closed'}`}>
+            <Picture id={capePicture(chosen, isMaster)} />
+          </span>
+          <p className="foot__name">
+            <b>{capeName(chosen, has ? isMaster : isGreatCape(chosen))}</b>
+            <small>
+              {has ? capeTitle(chosen, isMaster) || 'Five stars put gold on it' : howTo(player, chosen)}
+            </small>
+          </p>
+          {has ? (
+            <Button
+              look={worn === chosen ? 'sand' : 'gold'}
+              cue={null}
+              onClick={() => player.wearCape(worn === chosen ? null : chosen)}
+            >
+              {worn === chosen ? 'Take off' : 'Wear it'}
+            </Button>
+          ) : (
+            <Button
+              look="sand"
+              onClick={() =>
+                showMenu(
+                  chosen === 'collector'
+                    ? { tab: 'book' }
+                    : isGreatCape(chosen)
+                      ? { tab: 'skills' }
+                      : { tab: 'skills', skill: chosen },
+                )
+              }
+            >
+              Show me how
+            </Button>
+          )}
+        </div>
+      </SheetFoot>
       <div className="capes">
         {CAPES.map((id) => {
           const isOpen = player.hasCape(id);

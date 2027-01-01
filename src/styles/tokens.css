@@ -31,9 +31,22 @@
   --card: #f8e6c4;
   --card-edge: #ecd2a3;
   --card-chosen: #ffeebb;
+  /* The middle of a slot is lighter, so that what lies in it stands out. */
+  --tray: radial-gradient(circle at 50% 40%, var(--cream) 30%, var(--card));
   --off: #cdbfae;
   --off-edge: #a08f80;
   --off-text: #6f6277;
+
+  /* The edge of gear, by what it is made of: flint, copper, and so on up to starmetal */
+  --tier-0: var(--gold);
+  --tier-1: #a8967e;
+  --tier-2: #dd8a5b;
+  --tier-3: #b98a3e;
+  --tier-4: #9a9fad;
+  --tier-5: #6f8fc0;
+  --tier-6: #6cc6e6;
+  --tier-7: #ee5f3a;
+  --tier-8: #9a6ce0;
 
   /* The ground of the Deep Mine, from the top down */
   --grass: #7fa845;

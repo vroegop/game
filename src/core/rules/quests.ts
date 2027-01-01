@@ -10,6 +10,9 @@ import {
   type QuestId,
 } from '../data';
 
+/** How many next steps the list names. */
+const SUGGESTED = 3;
+
 export interface QuestState {
   counts: Partial<Record<DeedId, number>>;
   done: QuestId[];
@@ -92,6 +95,15 @@ export class Quests {
     );
     return [...new Set(choices.filter((id) => id !== undefined))].slice(0, 2);
   }
+  /** Good next steps when everything is open: what comes first on the path, without the quest that is followed. */
+  get suggested(): QuestId[] {
+    const isNext = (id: QuestId) => this.isOpen(id) && id !== this.pinned && !this.waiting.has(id);
+    return QUEST_PATH.filter(isNext).slice(0, SUGGESTED);
+  }
+  /** Whether a helper is at work for it. */
+  isWaiting(id: QuestId): boolean {
+    return this.waiting.has(id) && this.isOpen(id);
+  }
   quest(id: QuestId): Quest {
     const { icon, text, hint, deed, of = 1, gems = 0, gives = '' } = questInfo(id);
     const goal = id === 'beyond' ? this.best + 1 : of;
@@ -125,6 +137,10 @@ export class Quests {
   /** Whether the player got as far as this quest. */
   reached(id: QuestId): boolean {
     return this.isDone(id) || this.isOpen(id);
+  }
+  /** What is done, in the order in which it was. */
+  get done(): readonly QuestId[] {
+    return [...this.finished];
   }
   get open(): QuestId[] {
     return QUEST_IDS.filter((id) => this.isOpen(id));
