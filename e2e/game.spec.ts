@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { DebugInfo } from '../src/app/debug';
 import {
   ENTRY_IDS,
@@ -851,9 +851,13 @@ test('keeps messages off the buttons on a narrow phone', async ({ page }) => {
 test('shows how rested the player is, and what gives comfort', async ({ page }) => {
   await start(page, ({ player }) => {
     player.energy.left = 0;
-    player.stock = { ...player.stock, hasChest: true, chest: { grilled: 1 } };
+    player.stock = { ...player.stock, hasChest: true, chest: { grilled: 1, carrotsoup: 2 } };
   });
-  await page.getByRole('button', { name: 'Eat grilled fish' }).tap({ force: true });
+  await page.getByRole('button', { name: 'Eat', exact: true }).tap({ force: true });
+  const dishes = page.getByRole('region', { name: 'Dishes' });
+  await expect(dishes.getByRole('button', { name: /^Eat / })).toHaveCount(2);
+  await dishes.getByRole('button', { name: /^Eat grilled fish/ }).tap({ force: true });
+  await expect(dishes).toHaveCount(0);
   await expect(page.getByText('You work 20% faster')).toBeVisible();
   // No bed yet: tired, but as quick as ever.
   expect(await ask(page, (g) => g.player.energy.pace)).toBeCloseTo(1.2);
@@ -997,6 +1001,47 @@ test('a storm leaves a wreck on the beach', async ({ page }) => {
     .toBeGreaterThan(0);
 });
 
+test('a tap on a sign tells why it is there, and the stall says that it trades', async ({ page }) => {
+  await start(page, (save) => {
+    settled(save, 'trader');
+    save.home.village.known = true;
+    save.home.map.found = ['lighthouse'];
+    save.player.quests.done.push('village');
+    save.player.quests.counts['found:lighthouse'] = 1;
+    save.player.quests.pinned = 'mendLighthouse';
+  });
+  await ask(page, (g) => {
+    const { trader } = g.home.surprises;
+    trader.settleIn();
+    const { x, z } = trader.body.position;
+    g.home.hero.place(g.home.freeSpot({ x: x - 2.5, z: z + 4 }));
+    g.events.emit('changed', undefined);
+  });
+  /** Until its card shows: the camera may still be on its way. */
+  const tapSign = (selector: string, card: Locator) =>
+    expect(async () => {
+      const box = (await page.locator(selector).boundingBox())!;
+      await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+      await expect(card).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 20_000 });
+  // Nobody has to ask around.
+  const juno = page.getByRole('region', { name: 'Juno trades here' });
+  await tapSign('.trade-sign > div', juno);
+  await juno.getByRole('button', { name: 'Follow this quest' }).tap();
+  expect(await ask(page, (g) => g.player.quests.pinned)).toBe('trade');
+  await ask(page, (g) => g.player.pin('mendLighthouse'));
+  await juno.getByRole('button', { name: /^Close/ }).tap();
+  await expect(juno).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Look from above' }).tap();
+  const village = page.getByText(/^A village where you can trade/);
+  await tapSign('.far-sign:has(img[alt="Lantern Cove"]) .round', village);
+  const quest = page.getByRole('button', { name: 'Open quest' });
+  await tapSign('.edge:not(.news-edge) .round', quest);
+  await quest.tap();
+  await expect(page.getByRole('dialog', { name: 'Quests' })).toBeVisible();
+});
+
 test('the village welcomes the player, who trades there and comes back with a quick move', async ({
   page,
 }) => {
@@ -1009,7 +1054,9 @@ test('the village welcomes the player, who trades there and comes back with a qu
     const { position } = g.home.surprises.trader.body;
     g.home.hero.place({ x: position.x + 1.6, z: position.z + 1 });
   });
-  await expect(page.getByText(`You can trade here. +${VILLAGE.gems} gems as a welcome`)).toBeVisible();
+  await expect(
+    page.getByText(`Juno trades at the striped stall. +${VILLAGE.gems} gems as a welcome`),
+  ).toBeVisible();
   // On some days the present is seeds, because there is a map for sale.
   await ask(page, (g) => void Object.assign(g.home.surprises.trader.today!, { gift: { map: true } }));
   await page.getByRole('button', { name: 'Trade with Juno' }).tap({ force: true });
@@ -1023,7 +1070,7 @@ test('the village welcomes the player, who trades there and comes back with a qu
 
   await ask(page, (g) => g.home.hero.place(g.home.freeSpot({ x: 0, z: 3 })));
   await page.getByRole('button', { name: 'Map', exact: true }).tap({ force: true });
-  await expect(page.getByRole('img', { name: 'Buried treasure' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Buried treasure' })).toBeVisible();
   await page
     .getByRole('button', { name: new RegExp(VILLAGE.name) })
     .first()

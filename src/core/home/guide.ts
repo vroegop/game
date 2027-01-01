@@ -604,7 +604,7 @@ export class Guide {
       case 'fish':
         return this.fish();
       case 'meal':
-        if (kitchen.best) return null;
+        if (kitchen.dishes.length) return null;
         return kitchen.hasFood ? { type: 'fire', at: kitchen.fire } : this.fish();
       case 'chef':
         return kitchen.hasFood ? { type: 'fire', at: kitchen.fire } : this.fish();

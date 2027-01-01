@@ -193,7 +193,7 @@ new things that repeat the flag that fits. An `assortment` with `farCells` shows
   lies in crates and chests, are lists in the same data file.
 - **Something in the village:** a line in `core/home/villageLayout.ts` (paces to the right of the square and towards the camera),
   its look in `render/craft/village.ts` and `LOOKS` in `render/home/villageView.ts`. Use the hexagon kit or `block`, so it costs no draw
-  call. A villager is `VILLAGER_IDS`, a day of stops in the layout and a look in the view. `village.test.ts` checks that all can be reached.
+  call. A villager is `VILLAGER_IDS`, a day of stops in the layout, words in `VILLAGERS_SAY` and a look in the view. `village.test.ts` checks that all can be reached.
 - **A step of the village:** `VILLAGE_STEPS` in `core/data/village.ts` and what stands there in `LATER` in the layout.
 - **Furniture from the trader:** a piece with `plan: true`. It can be built once the player has the plan.
 - **A kind of skeleton:** `FOES`, `MIX` and `FOE_TIPS` in `core/data/wildlands.ts`, how it strikes in `core/wild/ranks.ts`, its look in `LOOKS` in
@@ -218,13 +218,16 @@ new things that repeat the flag that fits. An `assortment` with `farCells` shows
   `screens/home/StationMenu.tsx`. `ui/QuickMenu` has the touch rules: a tap picks, a swipe along the cards scrolls, and
   every other drag walks. `Panel` there gives it the close button, and shows what the action button would do (`home.beside`) above it.
   Its picture for when it is put away goes in `Reopen.tsx`. Use a sheet only for what needs reading or cannot be undone.
+  The dishes are the one that the player opens anywhere, with the button (`kitchen.choose`).
 - **Something with a queue** (a furnace, the mill, later perhaps a kitchen or a loom): its jobs and `STATIONS` entry in
   `core/data/works.ts`, where it stands in `Works.list`, and its `id` in `menus` in `StationMenu.tsx`. Waiting, gems, taking
   back, upgrades, saving and time away come with it.
 - **Something to wait for that the phone may tell:** `comingUp` in `core/home/ready.ts` and its words in `app/reminderPlan.ts`.
 - **A setting:** `settings` in `core/save/schema.ts` with a migration, `connectSettings` in `app/bootstrap.ts` and a row in `sheets/Settings.tsx`.
 - **An upgrade of the anvil:** `ANVIL` in `core/data/works.ts`, and its look per level in `betterAnvil` in `render/craft/rare.ts`.
-- **A sign on the map:** in `MapSheet.tsx`, with `style={at(place)}`, or `towards(place)` when it may lie beyond the map. The class
+- **Any sign that hangs in the world:** its words in `aboutSign` in `app/signs.ts`, by its name in the overlay. A tap on every sign says why it is there
+  (`screens/home/SignCard.tsx`), and `overlay.under` finds it, so a thumb still walks when it lands on one. The map uses the same words.
+- **A sign on the map:** a `MapPlace` in `MapSheet.tsx`, with `style={at(place)}`, or `towards(place)` when it may lie beyond the map. The class
   `map__at--edge` keeps it on the edge while the map is dragged, for the few that show the way.
 - **A sheet:** `screens/sheets/SheetLayer.tsx`. The Android back button closes it without extra work.
 
@@ -297,6 +300,8 @@ overshoots a little and settles fast.
 | Nobody builds on the land of the village                            | Randy's rule. `VILLAGE.keeps` is 46 paces around it, and build mode says whose land it is.                                                                                                               |
 | The village grows with every trade                                  | Trading gets a goal: a flower market, a caravan and a statue, with more swaps and better orders. It follows from the trades, so nothing is saved.                                                        |
 | Villagers cannot be talked to                                       | Neighbours have wishes and hearts, villagers only live there. They work by day, meet on the square in the evening and wave.                                                                              |
+| A tap on a sign opens a card, and never a sheet                     | Randy saw icons without an explanation. The card says why it is there and leaves the world in view, and one more tap opens its quest.                                                                    |
+| The stall always has a sign that says Trade                         | Randy walked to everybody before finding Juno. Villagers point to the striped stall until the first trade.                                                                                               |
 | Villagers have chance of their own                                  | Where children run would otherwise change every other random thing in the world.                                                                                                                         |
 | The village is laid out as the camera sees it                       | High houses stand at the back and low things in front, so the square is in view on a narrow page.                                                                                                        |
 | Its many lights shine as one lamp over the square                   | There is only one real light. Lamps, strings of lights and windows glow by themselves (`glowingPaint`, `glowingHouses`).                                                                                 |
@@ -468,6 +473,7 @@ overshoots a little and settles fast.
 | A wrong tap on a crop can be put right for 5 seconds                | After that the player wants another crop in the other beds, and what was sown stays.                                                                                                                     |
 | A menu that was closed stays away until the hero left               | Randy's wish. Walking a few steps along the fire brought it back. A small button opens it again without leaving.                                                                                         |
 | A menu never covers the action button                               | Randy could not cook because the wood was in the way. What the button would do shows above every menu.                                                                                                   |
+| The Eat button opens the dishes and never picks one                 | Randy's wish. There are one to three meals a day and each does something else, so which one is a choice.                                                                                                 |
 | Meals from the fields give a perk, not the most speed               | Fish stays the fastest food, so both skills are worth it. Food still never makes a day longer.                                                                                                           |
 | Farming sets how many beds there are                                | A field that grows with the skill is something to look forward to, and it keeps the triangles within the budget.                                                                                         |
 | Fields have no frame, and patches side by side are one              | Randy's wish. `craft/field.ts` makes one shape of all patches: ridges run on over a seam, and only the outside slopes into the grass. It costs half the triangles of the old beds.                       |

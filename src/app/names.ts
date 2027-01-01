@@ -74,7 +74,7 @@ export const QUEST_GROUP_PICTURES = {
 /** An oak is also a kind of wood, so the Great Oak has a picture with another name. */
 export const landmarkPicture = (id: LandmarkId): PictureId => (id === 'oak' ? 'greatoak' : id);
 
-const upperFirst = (text: string) => text.replace(/^./, (c) => c.toUpperCase());
+export const upperFirst = (text: string) => text.replace(/^./, (c) => c.toUpperCase());
 /** The cape of a skill, or one of the two great ones. */
 export const capePicture = (id: CapeId, isMaster = false): PictureId =>
   `cape${upperFirst(id)}${isMaster && !isGreatCape(id) ? 'Master' : ''}` as PictureId;

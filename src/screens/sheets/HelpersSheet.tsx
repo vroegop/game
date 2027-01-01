@@ -1,11 +1,11 @@
 import { useLive } from '../../app/live';
 import { inWords, lowerFirst } from '../../app/feedback';
 import { nameOf, STUCK } from '../../app/names';
+import { helperDoes } from '../../app/signs';
 import { useGame } from '../../app/store';
 import { siteName } from '../../core/home/crew';
 import { useClock } from '../../ui/hooks';
 import { shortTime } from '../../ui/time';
-import { livestockInfo, WAYS } from '../../core/data';
 import type { Helper } from '../../core/home/helpers';
 import { Button } from '../../ui/Button';
 import { Cost } from '../../ui/Cost';
@@ -115,7 +115,7 @@ function HelperCard({ helper }: { helper: Helper }) {
         <Picture id={helper.id} />
         <span>
           <b>{helper.name}</b>
-          <small role="status">{textFor(helper)}</small>
+          <small role="status">{helperDoes(helper)}</small>
           <BuildTime helper={helper} />
         </span>
       </div>
@@ -158,27 +158,4 @@ function BuildTime({ helper }: { helper: Helper }) {
   useClock();
   const build = useLive(() => crew.jobOf(helper));
   return build && <i className="helper__time">{shortTime(crew.timeLeft(build))}</i>;
-}
-
-function textFor({ name, activity }: Helper): string {
-  switch (activity.what) {
-    case 'free':
-      return `Can fetch something. Walk up to ${name} and choose`;
-    case 'out':
-      return `Went ${WAYS[activity.way].words} for you`;
-    case 'haul':
-      return `Is back. Walk up to ${name} and take it`;
-    case 'build':
-      return `Builds at ${siteName(activity.at)}`;
-    case 'mine':
-      return activity.waits ? 'Waits at the mine: the cart is full' : 'Digs in the Deep Mine';
-    case 'care': {
-      const herds = activity.whose.map((who) => livestockInfo(who).herd.toLowerCase());
-      return activity.why
-        ? `With your animals. ${STUCK[activity.why]}`
-        : `Looks after your ${inWords(herds)}`;
-    }
-    case 'sleep':
-      return activity.tired ? 'Asleep. Sleep too, and there is more to choose from' : 'Asleep, like you';
-  }
 }

@@ -11,13 +11,17 @@ import { frame, shaderStorm } from '../engine/frame';
 import { bake, build } from '../engine/geometry';
 import type { Stage, View } from '../engine/stage';
 import { palette } from '../palette';
+import { keepOnPage } from './edgeSign';
 import { SIGNS_FROM } from './overviewView';
 
 const DRAWN = 60;
 const DRAWN_ABOVE = 110;
-const SIGN_DISTANCE = 16;
 /** Room for them and their shadow at the edge of the page. */
 const PERSON = 3.2;
+/** How high the sign hangs: above the head, and below the arrow of a quest. */
+const SIGN = 2.7;
+/** Half as wide as that sign is, with some room, in pixels of the interface. */
+const HALF_SIGN = 88;
 /** Height of its deck above the ground. */
 const DECK = 0.52;
 
@@ -51,7 +55,7 @@ export class TraderView implements View {
 
   update(): void {
     const { stage, boat, figure } = this;
-    const { surprises, hero, wind, night } = stage.game.home;
+    const { surprises, hero, wind, night, guide, offer } = stage.game.home;
     const { trader } = surprises;
     const away = distance(STALL, hero.position);
     const drawn = away < (stage.overview ? DRAWN_ABOVE : DRAWN);
@@ -70,10 +74,11 @@ export class TraderView implements View {
       'YXZ',
     );
     this.rig.update(angleDelta(heading, wind.heading), 0);
-    const above = stage.overview > SIGNS_FROM;
+    // At the stall the button says it, and from above the sign of the quest hangs in the same place.
+    const isGoal = stage.overview > SIGNS_FROM && guide.landmark()?.type === 'trader';
+    const shows = !!trader.today && !isGoal && offer?.id !== 'trade' && !night.now;
     const { x, z } = trader.body.position;
-    const news = !!trader.today && (trader.today.gift !== null || !trader.met);
-    const calls = !above && news && away < SIGN_DISTANCE && !night.now;
-    overlay.place('trader', calls ? stage.toScreen(x, 3.3, z) : null);
+    const at = shows ? stage.toScreen(x, SIGN, z) : null;
+    overlay.place('trader', keepOnPage(at, HALF_SIGN));
   }
 }

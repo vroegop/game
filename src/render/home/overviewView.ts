@@ -2,7 +2,7 @@ import { LANDMARK_IDS } from '../../core/data';
 import { placeOf } from '../../core/home/guide';
 import type { Camp } from '../../core/home/camps';
 import { LANDMARK_SPOTS } from '../../core/home/layout';
-import { SQUARE } from '../../core/home/villageLayout';
+import { inVillage } from '../../core/home/villageLayout';
 import type { Vec2 } from '../../core/math';
 import { campSign, overlay } from '../../app/overlay';
 import { headingOnChart } from '../chart';
@@ -12,6 +12,9 @@ import { LOOKS } from './sceneryView';
 
 /** From here on, signs take the place of details. */
 export const SIGNS_FROM = 0.5;
+
+/** The sign of the village hangs over its largest house, so that the one of the stall has room. */
+const HALL = inVillage([0, -12.9]);
 
 /** How clearly the edge of a camp shows. */
 const EDGE_SHOWS = 0.55;
@@ -47,7 +50,7 @@ export class OverviewView implements View {
     const { wreck, hasSalvage, treasure } = stage.game.home.surprises;
     this.place('far-wreck', goal?.type === 'wreck' || !hasSalvage ? null : wreck, 3);
     const atVillage = goal?.type === 'village' || goal?.type === 'trader';
-    this.place('far-village', atVillage || !stage.game.home.village.known ? null : SQUARE, 6);
+    this.place('far-village', atVillage || !stage.game.home.village.known ? null : HALL, 6);
     this.place('far-treasure', goal?.type === 'treasure' ? null : treasure.at, 1.4);
     for (const fire of stage.game.home.greatFires.list) {
       const isGoal = (goal?.type === 'greatfire' || goal?.type === 'board') && goal.fire === fire.id;
