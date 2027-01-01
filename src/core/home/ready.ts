@@ -2,7 +2,7 @@ import type { HomeSim } from './home';
 import { queueTime } from '../rules/workQueue';
 
 /** Something that the player waits for. */
-export type ReadyId = 'bars' | 'flour' | 'cloth' | 'cart' | 'crops' | 'repair';
+export type ReadyId = 'bars' | 'flour' | 'cloth' | 'cart' | 'crops' | 'repair' | 'haul';
 export interface Ready {
   what: ReadyId;
   /** Seconds until all of it is done. */
@@ -19,6 +19,7 @@ export function comingUp(home: HomeSim): Ready[] {
   for (const { id, work } of home.works.list) add(MADE_IN[id], queueTime(work));
   for (const { soil } of home.fields.beds) if (soil.crop) add('crops', soil.left / home.greatFires.ripens);
   for (const build of home.crew.list) if (build.by) add('repair', home.crew.timeLeft(build));
+  for (const helper of home.helpers) add('haul', helper.timeLeft);
   add('cart', home.mine.untilFull);
   return [...last].map(([what, seconds]) => ({ what, seconds })).sort((a, b) => a.seconds - b.seconds);
 }

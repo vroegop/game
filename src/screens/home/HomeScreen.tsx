@@ -110,9 +110,9 @@ function useWelcome(): void {
   const openSheet = useGame((s) => s.openSheet);
   useEffect(() => {
     if (!away) return;
-    const { brought, bars, flour, cloth, trees, crops, built, mine, animals } = away;
+    const { back, bars, flour, cloth, trees, crops, built, mine, animals } = away;
     if (
-      total(brought) +
+      back.length +
         total(animals) +
         bars +
         flour +

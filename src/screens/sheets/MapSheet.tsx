@@ -123,6 +123,7 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
   const { surprises, greatFires, folk, village } = home;
   const { at: treasure } = surprises.treasure;
   const beds = pieces.ownBeds;
+  const outdoors = helpers.filter(({ body }) => !body.hidden);
   const { pinned } = player.quests;
   const target = guide.landmark();
   // The next landmark and the village already have a sign of their own.
@@ -222,7 +223,7 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
             </span>
           )),
         )}
-        {helpers.map((helper) => (
+        {outdoors.map((helper) => (
           <i key={helper.name} className="map__helper" style={at(helper.body.position)} title={helper.name} />
         ))}
         {greatFires.list

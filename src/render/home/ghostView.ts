@@ -8,9 +8,9 @@ import {
   type Vector2,
   type Vector3,
 } from 'three';
-import { HELPER, pieceInfo, type PieceId } from '../../core/data';
+import { pieceInfo, type PieceId } from '../../core/data';
 import { angleDelta } from '../../core/math';
-import { buildingGrid, disc, FOOTING_INK, FOOTING_SIZE, reachField } from '../craft/marks';
+import { buildingGrid, disc, FOOTING_INK, FOOTING_SIZE } from '../craft/marks';
 import { patchBeside, type Patch } from '../craft/field';
 import { lookOf, pieceLook, standLook, statueLook } from '../craft/pieces';
 import { frame, smooth } from '../engine/frame';
@@ -56,7 +56,6 @@ export class GhostView implements View {
   private readonly object = new Group();
   private readonly grid = buildingGrid();
   private readonly spot = disc(palette.ring, 0.35, 1.25);
-  private readonly reach = reachField(HELPER.reach);
   private shown: PieceId | null = null;
   private fits: boolean | null = null;
   /** The patch in hand, when that is what the player builds, and what it was joined to. */
@@ -75,7 +74,7 @@ export class GhostView implements View {
     this.grid.visible = this.object.visible = this.spot.visible = false;
     stage.stand(this.object);
     stage.lay(this.spot);
-    stage.root.add(this.grid, this.reach);
+    stage.root.add(this.grid);
   }
 
   update(): void {
@@ -84,7 +83,6 @@ export class GhostView implements View {
     show!.value += ((builder.active ? 1 : 0) - show!.value) * smooth(8);
     this.grid.visible = show!.value > 0.02;
     this.object.visible = this.spot.visible = builder.active;
-    this.showReach();
     if (!builder.active) {
       this.shown = null;
       return;
@@ -159,19 +157,6 @@ export class GhostView implements View {
     footing.needsUpdate = true;
   }
 
-  /** Where a helper with this bed would gather. */
-  private showReach(): void {
-    const { builder } = this.stage.game.home;
-    const bed = builder.active ? builder.helperBed : null;
-    const { show, turn, color } = this.reach.material.uniforms;
-    show!.value += ((bed ? 1 : 0) - show!.value) * smooth(8);
-    turn!.value = frame.time * 0.25;
-    this.reach.visible = show!.value > 0.02;
-    if (!bed) return;
-    (color!.value as Color).set(bed.trees ? palette.fits : palette.blocked);
-    this.reach.position.set(builder.spot.x, 0.05, builder.spot.z);
-    this.stage.drape(this.reach);
-  }
   /** A patch of earth opens up to the patches beside it. */
   private join(): void {
     const { earth } = this;

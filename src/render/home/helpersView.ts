@@ -1,11 +1,9 @@
 import type { CharacterId } from '../../assets/generated';
-import type { DutyId } from '../../core/data';
 import type { Helper } from '../../core/home/helpers';
 import type { PersonId } from '../../core/home/strangers';
 import { listOf } from '../../app/feedback';
 import { overlay } from '../../app/overlay';
 import { pops } from '../../app/pops';
-import { inHand } from '../craft/goods';
 import { distance } from '../../core/math';
 import { SIGNS_FROM } from './overviewView';
 import { snore } from './snore';
@@ -14,8 +12,9 @@ import { Figure } from '../engine/figure';
 import { BasketHand } from './basketHand';
 import type { Stage, View } from '../engine/stage';
 
-/** Paces between the hero and a helper with a sign. */
-const SIGN_DISTANCE = 11;
+/** Paces between the hero and a helper with a sign, and from where a full basket calls. */
+const SIGN_DISTANCE = 13;
+const CALLS_DISTANCE = 26;
 export const LOOKS_OF: Record<PersonId, CharacterId> = {
   fern: 'farmerA',
   bram: 'farmerB',
@@ -32,17 +31,15 @@ export const LOOKS_OF: Record<PersonId, CharacterId> = {
 
 export class HelpersView implements View {
   private readonly stage: Stage;
-  private readonly figures = new Map<
-    Helper,
-    { figure: Figure; holding: DutyId | 'hammer' | null; basket: BasketHand }
-  >();
+  private readonly figures = new Map<Helper, { figure: Figure; hasHammer: boolean; basket: BasketHand }>();
 
   constructor(stage: Stage) {
     this.stage = stage;
-    stage.on('helperBrought', ({ helper, goods }) => {
+    stage.on('helperGave', ({ helper, goods }) => {
       const { x, z } = helper.body.position;
       const at = stage.toScreen(x, 2.7, z);
       if (at) pops.emit('float', { ...at, text: `+${listOf(goods)}`, tone: 'plain' });
+      stage.sparks.burst({ x, y: 1.2, z }, palette.hearts, 14, { speed: 2.4, up: 3.2 });
     });
     stage.on('helperBlow', ({ at, site, helper }) => {
       const { x, z } = helper.body.position;
@@ -67,15 +64,14 @@ export class HelpersView implements View {
       let shown = this.figures.get(helper);
       if (!shown) {
         const figure = new Figure(models, helper.body, LOOKS_OF[helper.id]);
-        shown = { figure, holding: null, basket: new BasketHand(models, figure) };
+        shown = { figure, hasHammer: false, basket: new BasketHand(models, figure) };
         this.figures.set(helper, shown);
         this.stage.stand(shown.figure.object);
       }
-      const holding = helper.hasHammer ? 'hammer' : helper.carrying;
-      if (holding !== shown.holding) {
-        shown.holding = holding;
-        const thing = holding === 'hammer' ? models.make('hammer') : holding && inHand(models, holding);
-        shown.figure.hold('right', thing);
+      const { hasHammer } = helper;
+      if (hasHammer !== shown.hasHammer) {
+        shown.hasHammer = hasHammer;
+        shown.figure.hold('right', hasHammer ? models.make('hammer') : null);
       }
       if (helper.asleep) snore(this.stage, helper.body);
       shown.figure.update();
@@ -83,22 +79,19 @@ export class HelpersView implements View {
       this.placeSign(helper);
     });
   }
-  /** What they do hangs above their head, for a player who is close enough to wonder. */
+  /** Above their head hangs what they do, and a full basket calls from further away. */
   private placeSign(helper: Helper): void {
     const { stage } = this;
     const { hero } = stage.game.home;
     const { x, z } = helper.body.position;
     const sign = `helper-${helper.owner}`;
-    // What they build has a sign of its own.
+    const reach = helper.haul ? CALLS_DISTANCE : SIGN_DISTANCE;
+    // What they build has a sign of its own, and so does their menu.
     const isNear =
-      !helper.isBuilding &&
+      (!helper.isBuilding || !!helper.haul) &&
       !helper.body.hidden &&
-      (stage.overview > SIGNS_FROM || distance(helper.body.position, hero.position) < SIGN_DISTANCE);
+      stage.game.home.menu?.helper !== helper &&
+      (stage.overview > SIGNS_FROM || distance(helper.body.position, hero.position) < reach);
     overlay.place(sign, isNear ? stage.toScreen(x, 2.75, z) : null);
-    if (!isNear) return;
-    const { activity } = helper;
-    const part =
-      activity.what === 'gather' ? helper.ready[activity.duty] % 1 : activity.what === 'bring' ? 1 : 0;
-    overlay.get(sign)?.style.setProperty('--part', part.toFixed(3));
   }
 }

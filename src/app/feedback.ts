@@ -63,11 +63,12 @@ import {
   type SurpriseId,
   type Loot,
   type Tier,
+  helperInfo,
+  WAYS,
 } from '../core/data';
 import type { Emitter } from '../core/events';
 import type { GameEvents, HintId } from '../core/gameEvents';
 import { siteName } from '../core/home/crew';
-import type { WhyNot } from '../core/home/helpers';
 import type { WhyStays } from '../core/home/livestock';
 import type { SoundId, WhyNoHunt } from '../core/home/stalk';
 import { regionAt } from '../core/home/layout';
@@ -233,6 +234,8 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   giftTaken: ['chest', 'success'],
   minerSent: ['snap', 'light'],
   keeperChosen: ['snap', 'light'],
+  helperSent: ['perfect', 'light'],
+  helperGave: ['chest', 'success'],
   mineEmptied: ['chest', 'success'],
   mineTippedOut: ['crumble', 'light'],
   lunchPacked: ['perfect', 'light'],
@@ -268,13 +271,6 @@ const HINTS: Record<HintId, (about: GameEvents['hint']) => [string, string]> = {
       ? [`No ${name} to plant`, 'Sow seeds, or choose another crop']
       : [`No ${name} seeds left`, `Plant ${name} for more seeds, or look for wild ones`];
   },
-};
-
-const IDLE: Record<WhyNot, [string, PictureId]> = {
-  full: ['Storage is almost full. Use some, or make more room', 'chest'],
-  nowhere: ['Plant trees close to the house', 'seed'],
-  noChest: ['Build a chest to put things in', 'chest'],
-  locked: ['', 'bed'],
 };
 
 /** For example "3 minutes" or "4 min 20 s". */
@@ -740,9 +736,6 @@ function connectHome(events: Emitter<GameEvents>): void {
   events.on('campOpened', () =>
     proud('house', 'This camp is yours too', 'Now you can build everything around this fire'),
   );
-  events.on('chestAdvised', () =>
-    say('Build a chest here too', 'A helper needs one nearby to put things in', { picture: 'chest' }),
-  );
   events.on('regionEntered', ({ region, isNew }) => {
     if (isCalm()) note('map', REGIONS[region].name);
     else say(REGIONS[region].name, isNew ? 'A new part of your map' : '', { picture: 'map' });
@@ -923,7 +916,7 @@ function connectHome(events: Emitter<GameEvents>): void {
   });
   events.on(
     'morning',
-    ({ day, brought, washedUp, comfort, tide, ore, star, surprise, gifts, watered, born, passed }) => {
+    ({ day, back, washedUp, comfort, tide, ore, star, surprise, gifts, watered, born, passed }) => {
       const abroad = !!outerAt(useGame.getState().game.home.hero.position);
       const news = [
         surprise && aboutSurprise(surprise),
@@ -931,7 +924,7 @@ function connectHome(events: Emitter<GameEvents>): void {
         tide[0] && `The tide brought new rocks to ${ISLETS[tide[0]].name}.`,
         gifts.length > 0 && aboutGifts(gifts),
         watered && 'The rain watered your fields.',
-        entries(brought).length > 0 && `Your helpers brought ${listOf(brought)}.`,
+        back[0] && `${inWords(back.map((id) => helperInfo(id).name))} came back in the night.`,
         washedUp > 0 &&
           (abroad ? 'The sea left something on the beach.' : 'The river left something on its banks.'),
         day > 1 && !comfort && 'Furniture in your house makes your days longer.',
@@ -976,13 +969,32 @@ function connectHome(events: Emitter<GameEvents>): void {
   events.on('campfireLit', () =>
     say('The fire burns again', 'Add more wood for the next nights', { picture: 'campfire' }),
   );
-  events.on('helperIdle', ({ helper, why }) => {
-    const [text, picture] = IDLE[why];
-    say(`${helper.name} has nothing to do`, text, { bad: true, picture });
+  events.on('helperSent', ({ helper, way }) =>
+    say(
+      `${helper.name} goes ${WAYS[way].words}`,
+      `Back in ${duration(Math.round(helper.timeLeft / 10) * 10)}`,
+      {
+        picture: helper.id,
+      },
+    ),
+  );
+  events.on('helperBack', ({ helper }) => {
+    const { trip } = useGame.getState().game;
+    if (trip) return note(helper.id, `${helper.name} is back`);
+    audio.play('bell');
+    say(`${helper.name} is back`, `With ${listOf(helper.haul ?? {})} for you`, { picture: helper.id });
+  });
+  events.on('helperGave', ({ helper, over }) => {
+    if (entries(over).length)
+      say('Your storage is full', `${upperFirst(listOf(over))} lies beside ${helper.name}`, {
+        bad: true,
+        picture: 'chest',
+      });
+    else if (helper.tired) note(helper.id, `${helper.name} goes to bed until tomorrow`);
   });
   events.on('strangerTalks', () => useGame.getState().openSheet('talk'));
   events.on('helperMovedIn', ({ helper }) =>
-    proud(helper.id, `${helper.name} moves in`, 'Choose what they gather first with the button on the left'),
+    proud(helper.id, `${helper.name} moves in`, 'Walk up to them, and choose what they fetch for you'),
   );
   events.on('fireBlow', ({ move }) => {
     audio.play(move === 'mine' ? 'rock' : 'fire');

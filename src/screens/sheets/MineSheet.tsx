@@ -245,6 +245,7 @@ function Crew({ mine }: { mine: DeepMine }) {
             className="miner"
             role="switch"
             aria-checked={mine.has(id)}
+            disabled={home.isTaken(id) && !mine.has(id)}
             onClick={() => mine.send(id)}
           >
             <Picture id={id} />

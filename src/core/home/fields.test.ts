@@ -27,7 +27,6 @@ import { PLAYER } from './pieces';
 import { newSoil, type Soil } from '../rules/fields';
 import { snap } from '../rules/grid';
 import { levelOf } from '../rules/skills';
-import { helperRate } from '../rules/helpers';
 import { wearing } from '../rules/items';
 
 const DT = 1 / 60;
@@ -408,7 +407,6 @@ describe('meals from the fields', () => {
     energy.meals = ['carrotsoup', 'pumpkinpie'];
     expect(energy.perk('feet')).toBeGreaterThan(1);
     expect(player.hearts).toBe(hearts + 1);
-    expect(helperRate('wood', player.levels)).toBeGreaterThan(0);
     expect(home.kitchen.best).toBeNull();
     energy.meals = [];
     Object.assign(player.stock.chest, { carrotsoup: 1, grilled: 1 });

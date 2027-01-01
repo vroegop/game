@@ -150,6 +150,7 @@ function People({ barn }: { barn: Barn }) {
               role="switch"
               aria-checked={id === now}
               aria-label={`${nameOf(id)}${isFond ? `, loves ${herd.toLowerCase()}` : ''}. ${workText(home, id)}`}
+              disabled={home.isTaken(id) && id !== now}
               onClick={() => keepers.choose(barn, id)}
             >
               <Picture id={id} />
@@ -172,7 +173,7 @@ function People({ barn }: { barn: Barn }) {
             {lovers.length > 1 ? 'get' : 'gets'} twice as much from them.{' '}
           </>
         )}
-        Keepers gather and dig nothing meanwhile. Petting stays with you.
+        Keepers fetch and dig nothing meanwhile. Petting stays with you.
       </p>
     </section>
   );

@@ -268,7 +268,7 @@ export class HomeCamera implements View, GroundPointer {
     } else if (builder.active) {
       // The piece stands above the menu, not in the middle of the screen.
       // For the bed of a helper it moves back, to show the ground around it.
-      const [far, ahead] = builder.helperBed ? [76, 5.2] : [50, 3.4];
+      const [far, ahead] = [50, 3.4];
       Object.assign(goal, this.ghost.at, { yaw: HOME_YAW, tilt: 0.98, far: far * wide, up: 0, ahead });
     } else if (pens.editing) {
       // The whole pen with the squares around it, above the panel.

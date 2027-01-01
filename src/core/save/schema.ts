@@ -5,7 +5,6 @@ import {
   ENTRY_IDS,
   GREAT_CAPES,
   CROP_IDS,
-  DUTY_IDS,
   FEED_IDS,
   FIRE_IDS,
   FOLK_IDS,
@@ -38,7 +37,6 @@ import {
   type EntryId,
   type GreatCapeId,
   type CropId,
-  type DutyId,
   type FeedId,
   type FireId,
   type FishId,
@@ -57,6 +55,8 @@ import {
   type RegionId,
   type WaystoneId,
   type Rank,
+  WAY_IDS,
+  type WayId,
 } from '../data';
 import { newGame, type GameState } from '../game';
 import { CRATES } from '../home/surprises';
@@ -68,7 +68,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 58;
+export const SAVE_VERSION = 59;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -76,7 +76,7 @@ const place = z.number().check(z.gte(-1100), z.lte(1100));
 const good = z.enum(GOOD_IDS as [GoodId, ...GoodId[]]);
 const goods = z.partialRecord(good, count) as z.ZodMiniType<Goods>;
 const helper = z.enum(HELPER_IDS as [HelperId, ...HelperId[]]);
-const duty = z.enum(DUTY_IDS as [DutyId, ...DutyId[]]);
+const way = z.enum(WAY_IDS as [WayId, ...WayId[]]);
 const folk = z.enum(FOLK_IDS);
 const crop = z.enum(CROP_IDS as [CropId, ...CropId[]]);
 const quest = z.enum(QUEST_IDS as [QuestId, ...QuestId[]]);
@@ -290,9 +290,15 @@ const home = z.object({
   ),
   plan: z.nullable(z.object({ x: place, z: place, turn: count })),
   loose: z.array(z.object({ what: z.enum([...GOOD_IDS, 'seed']), x: place, z: place })),
-  helpers: z.array(z.object({ id: helper, duties: z.array(duty), ready: z.partialRecord(duty, amount) })),
+  helpers: z.array(
+    z.object({
+      id: helper,
+      errand: z.nullable(z.object({ way, goods, left: amount })),
+      tired: z.boolean(),
+      choices: z.array(z.object({ way, goods })),
+    }),
+  ),
   promised: z.array(helper),
-  brought: goods,
   works: z.object({ levels: z.record(z.enum(UPGRADED_IDS), count), furnaces: count, mill: workQueue }),
   fields: z.object({ crop, can: count, forSeeds: z.boolean() }),
   herds: z.object({ gone: z.array(count), milked: z.array(count) }),
@@ -688,7 +694,30 @@ export const migrations: Migrations = {
     dearerCoins(save as unknown as SaveV57);
     return save;
   }),
+  // Until version 59 helpers gathered by themselves. Now they fetch what the player chooses.
+  58: forGames((save) => {
+    errandsInstead(save as unknown as SaveV58);
+    return save;
+  }),
 };
+
+interface SaveV58 {
+  player: { stock: { chest: Record<string, number>; hasChest: boolean } };
+  home: {
+    helpers: { id: string; ready?: Record<string, number>; duties?: string[] }[];
+    brought?: unknown;
+  };
+}
+/** What they gathered and did not bring in yet goes in the chest. */
+function errandsInstead({ player: { stock }, home }: SaveV58): void {
+  for (const { ready } of home.helpers)
+    for (const [good, n] of Object.entries(ready ?? {}))
+      if (stock.hasChest && n >= 1) stock.chest[good] = (stock.chest[good] ?? 0) + Math.floor(n);
+  Object.assign(home, {
+    helpers: home.helpers.map(({ id }) => ({ id, errand: null, tired: false, choices: [] })),
+  });
+  delete home.brought;
+}
 
 interface SaveV57 {
   player: { stock: { coins: number } };

@@ -332,12 +332,13 @@ test('tells what helpers did in the meantime, and settings stick', async ({ page
     page,
     ({ player, home }) => {
       player.stock = { ...player.stock, hasChest: true };
-      home.helpers = [newHelper('fern')];
+      const errand = { way: 'woods', goods: { wood: 12 }, left: 50 } as const;
+      home.helpers = [{ ...newHelper('fern'), errand, tired: true }];
       home.pieces = [{ id: 'chest', ...snap('thing', 1, 1, 0) }];
     },
     60,
   );
-  await expect(report).toContainText('Your helpers brought');
+  await expect(report).toContainText('Fern is back');
   await report.getByRole('button', { name: 'Good' }).tap();
   await expect(report).toHaveCount(0);
 
@@ -352,20 +353,35 @@ test('tells what helpers did in the meantime, and settings stick', async ({ page
   expect((await debug(page)).drawCalls).toBeLessThan(80);
 });
 
-test('shows what a helper does, and lets the player choose what comes first', async ({ page }) => {
+test('sends a helper out with one tap, and takes what they bring with another', async ({ page }) => {
   await start(page, ({ player, home }) => {
     player.stock = { ...player.stock, hasChest: true };
     player.quests = { ...player.quests, counts: { stone: 1 } };
     home.helpers = [newHelper('fern')];
     home.pieces = [{ id: 'chest', ...snap('thing', 1, 1, 0) }];
   });
+  const visit = () =>
+    ask(page, ({ home }) => {
+      const { x, z } = home.helpers[0]!.body.position;
+      home.hero.place({ x: x + 1, z: z + 0.6 });
+    });
+  await expect.poll(() => ask(page, (g) => g.home.helpers[0]!.choices.length)).toBe(3);
+  await visit();
+  const menu = page.getByRole('region', { name: 'Fern' });
+  await expect(menu.getByRole('button', { name: /^The / })).toHaveCount(3);
+  await menu.getByRole('button', { name: /^The woods/ }).tap();
+  await expect(menu).toHaveCount(0);
   await page.getByRole('button', { name: 'Helpers' }).tap();
-  const fern = page.getByRole('region', { name: 'Fern' });
-  await expect(fern.getByRole('status')).toHaveText('Gathers branches beneath the trees');
-  await expect(fern.getByRole('button', { name: /^Iron ore/ })).toBeDisabled();
-  await fern.getByRole('button', { name: 'Stone, number 2' }).tap();
-  await expect(fern.getByRole('button', { name: 'Stone, number 1' })).toBeVisible();
-  await expect(fern.getByRole('status')).toHaveText('Looks for loose stones by the water');
+  const sheet = page.getByRole('dialog', { name: 'Helpers' });
+  await expect(sheet.getByRole('status').first()).toContainText('woods');
+  await page.keyboard.press('Escape');
+
+  await ask(page, (g) => void (g.home.helpers[0]!.errand!.left = 0.1));
+  await expect.poll(() => ask(page, (g) => !g.home.helpers[0]!.body.hidden)).toBe(true);
+  await visit();
+  await menu.getByRole('button', { name: /Take/ }).tap();
+  await expect.poll(() => ask(page, (g) => g.player.stock.count('wood'))).toBeGreaterThan(5);
+  await expect.poll(() => ask(page, (g) => g.home.helpers[0]!.asleep), { timeout: 30_000 }).toBe(true);
 });
 
 test('finds Fern by the smoke, and promises them a home', async ({ page }) => {
@@ -1626,7 +1642,7 @@ test('somebody who lives here looks after the hens, until the player calls them 
     player.quests = { counts: {}, done: [...FIRST_DAY], pinned: 'eggs' };
     player.stock.hasChest = true;
     player.stock.chest = { carrot: 30 };
-    home.helpers = [{ id: 'fern', duties: ['wood'], ready: {} }];
+    home.helpers = [newHelper('fern')];
     const hen = {
       ...{ coat: 0, pets: 0, petted: false, left: 0, ready: 1, born: false, age: 12, mother: false },
       ...{ carries: 0, rests: 0, warm: 0, happy: false, tookOver: false },

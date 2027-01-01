@@ -5,22 +5,16 @@ import { useGame } from '../../app/store';
 import { siteName } from '../../core/home/crew';
 import { useClock } from '../../ui/hooks';
 import { shortTime } from '../../ui/time';
-import { DUTIES, DUTY_IDS, GOODS, livestockInfo, type DutyId } from '../../core/data';
-import type { Helper, WhyNot } from '../../core/home/helpers';
+import { livestockInfo, WAYS } from '../../core/data';
+import type { Helper } from '../../core/home/helpers';
 import { Button } from '../../ui/Button';
+import { Cost } from '../../ui/Cost';
 import { Icon } from '../../ui/Icon';
 import { Picture } from '../../ui/Picture';
 import { Sheet } from '../../ui/Sheet';
 import type { SheetProps } from './SheetLayer';
 
-const IDLE: Record<WhyNot, string> = {
-  full: 'Nothing to do: storage is almost full',
-  nowhere: 'Nothing to do: nothing to gather near the bed',
-  noChest: 'Waits for a chest to put things in',
-  locked: 'Nothing to do',
-};
-
-/** What every helper is doing, and what they should gather first. */
+/** What every helper is doing, and what they bring. */
 export function HelpersSheet({ leaving, onClose }: SheetProps) {
   const helpers = useLive((g) => g.home.helpers);
   const hasMine = useLive((g) => g.home.mine.isOpen);
@@ -39,7 +33,7 @@ export function HelpersSheet({ leaving, onClose }: SheetProps) {
         </p>
       )}
       <p className="note helpers__note">
-        Tap what they should gather first. When there is almost enough of it, they go on with the next.
+        Once a day every helper can fetch something for you. The more you learn, the more they bring.
       </p>
     </Sheet>
   );
@@ -111,10 +105,13 @@ function AnimalsRow() {
 function HelperCard({ helper }: { helper: Helper }) {
   const { home } = useGame((s) => s.game);
   const doing = useLive(() => helper.activity);
-  const open = useLive(() => helper.duties.filter((duty) => helper.whyNot(duty) !== 'locked'));
+  // What they hold shows all the time, also while they build something first.
+  const goods = useLive(() => helper.errand?.goods);
+  const isOut = useLive(() => helper.isOut);
+  const waits = doing.what === 'free' || !!helper.haul;
   return (
     <section className="helper" aria-label={helper.name}>
-      <div className={`helper__who ${doing.what === 'idle' ? 'helper__who--idle' : ''}`}>
+      <div className={`helper__who ${waits ? 'helper__who--waits' : ''}`}>
         <Picture id={helper.id} />
         <span>
           <b>{helper.name}</b>
@@ -122,21 +119,36 @@ function HelperCard({ helper }: { helper: Helper }) {
           <BuildTime helper={helper} />
         </span>
       </div>
-      {doing.what === 'mine' || doing.what === 'care' ? (
-        <div className="helper__else">
-          <p className="note">Gathers nothing meanwhile.</p>
-          <Button look="sand" onClick={() => home.relieve(helper.id)}>
-            Gather again
-          </Button>
+      {goods && (
+        <div className="helper__haul">
+          <small>{isOut ? 'Will bring' : 'Holds for you'}</small>
+          <Cost goods={goods} later />
+          {isOut && <Way helper={helper} />}
         </div>
-      ) : (
-        <div className="helper__duties">
-          {DUTY_IDS.map((duty) => (
-            <Duty key={duty} helper={helper} duty={duty} place={open.indexOf(duty) + 1} />
-          ))}
+      )}
+      {(doing.what === 'mine' || doing.what === 'care') && (
+        <div className="helper__else">
+          <p className="note">Fetches nothing meanwhile.</p>
+          <Button look="sand" onClick={() => home.relieve(helper.id)}>
+            Call back
+          </Button>
         </div>
       )}
     </section>
+  );
+}
+
+/** How far they are on the way, and how long it still takes. */
+function Way({ helper }: { helper: Helper }) {
+  useClock();
+  const left = helper.timeLeft;
+  return (
+    <>
+      <span className="bar">
+        <i style={{ width: `${(1 - left / helper.takes) * 100}%` }} />
+      </span>
+      <b className="helper__time">{shortTime(left)}</b>
+    </>
   );
 }
 
@@ -148,14 +160,16 @@ function BuildTime({ helper }: { helper: Helper }) {
   return build && <i className="helper__time">{shortTime(crew.timeLeft(build))}</i>;
 }
 
-function textFor({ activity }: Helper): string {
+function textFor({ name, activity }: Helper): string {
   switch (activity.what) {
-    case 'gather':
-      return DUTIES[activity.duty].doing;
-    case 'bring':
-      return `Brings in ${GOODS[activity.duty].name.toLowerCase()}`;
+    case 'free':
+      return `Can fetch something. Walk up to ${name} and choose`;
+    case 'out':
+      return `Went ${WAYS[activity.way].words} for you`;
+    case 'haul':
+      return `Is back. Walk up to ${name} and take it`;
     case 'build':
-      return `Builds at ${siteName(activity.at)}. Then they gather again`;
+      return `Builds at ${siteName(activity.at)}`;
     case 'mine':
       return activity.waits ? 'Waits at the mine: the cart is full' : 'Digs in the Deep Mine';
     case 'care': {
@@ -165,39 +179,6 @@ function textFor({ activity }: Helper): string {
         : `Looks after your ${inWords(herds)}`;
     }
     case 'sleep':
-      return 'Asleep. Sleep too, and a new day starts';
-    case 'idle':
-      return IDLE[activity.why];
+      return activity.tired ? 'Asleep. Sleep too, and there is more to choose from' : 'Asleep, like you';
   }
-}
-
-/** `place` is its number on the list, or 0 when the player has not opened it yet. */
-function Duty({ helper, duty, place }: { helper: Helper; duty: DutyId; place: number }) {
-  const { name } = GOODS[duty];
-  const stock = useLive((g) => g.player.stock);
-  const whyNot = useLive(() => helper.whyNot(duty));
-  const { from, opensText } = DUTIES[duty];
-  const notes: Record<WhyNot, string> = {
-    locked: `After ${opensText}`,
-    full: 'Almost full',
-    nowhere: from === 'trees' ? 'No trees near' : 'No water near',
-    noChest: 'No chest',
-  };
-  return (
-    <Button
-      look="plain"
-      className="duty"
-      disabled={!place}
-      aria-pressed={place === 1}
-      aria-label={place ? `${name}, number ${place}` : `${name}, opens after ${opensText}`}
-      onClick={() => helper.putFirst(duty)}
-    >
-      {place > 0 && <i>{place}</i>}
-      <Picture id={duty} />
-      <b>{name}</b>
-      <small>
-        {whyNot ? notes[whyNot] : `${stock.stored(duty, helper.land)} of ${stock.limit(duty, helper.land)}`}
-      </small>
-    </Button>
-  );
 }

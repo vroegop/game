@@ -72,7 +72,7 @@ function useLatestGood(): GoodId | null {
   const [latest, setLatest] = useState<{ good: GoodId } | null>(null);
   useGameEvent('gained', ({ what }) => what !== 'seed' && setLatest({ good: what }));
   useGameEvent('jobStored', ({ good }) => setLatest({ good }));
-  useGameEvent('helperBrought', ({ goods }) => setLatest({ good: entries(goods)[0]![0] }));
+  useGameEvent('helperGave', ({ goods }) => setLatest({ good: entries(goods)[0]![0] }));
   useGameEvent('refused', ({ good }) => setLatest({ good }));
   useEffect(() => {
     if (!latest) return;

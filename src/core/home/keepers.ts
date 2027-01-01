@@ -82,6 +82,7 @@ export class Keepers {
     const { home } = this;
     if (!this.peopleFor(barn).includes(id)) return;
     const on = this.at(barn) !== id;
+    if (on && home.isTaken(id)) return;
     const care = (barn.barn.care ??= newCare(id));
     care.by = on ? id : null;
     this.told.delete(barn);
