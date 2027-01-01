@@ -28,6 +28,10 @@ import {
   UNLOCKS,
   unlocksOf,
   BAITS,
+  BOND,
+  livestockInfo,
+  type LivestockId,
+  type PieceId,
   fishInfo,
   boatInfo,
   isLegend,
@@ -67,6 +71,13 @@ import { cheer, got, note, say } from './messages';
 import { useGame } from './store';
 import { unlockName, unlockPicture } from './unlocks';
 
+/** The voices of the animals at home. */
+const CALLS = { hen: 'cluck', sheep: 'baa', cow: 'moo' } as const satisfies Record<LivestockId, SoundCue>;
+const FIRST_GIFTS: Record<LivestockId, readonly [string, string]> = {
+  hen: ['Your first eggs', 'For omelettes and cake. Full hens lay more, also while you are away'],
+  sheep: ['Your first wool', 'The loom makes cloth of it. It grows back while they eat'],
+  cow: ['Milk from your own cow', 'She has more soon, as long as there is food in the trough'],
+};
 /** What the player hears and feels. Most events need no more than this. */
 const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> = {
   treeHit: ['chop', 'light'],
@@ -136,6 +147,7 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   harvested: ['pluck', 'light'],
   wildPicked: ['pluck', 'light'],
   cowMoos: ['moo'],
+  cowInvited: ['perfect', 'success'],
   cowMilking: ['squirt', 'light'],
   cowMilked: ['perfect', 'success'],
   cowHit: ['thud', 'medium'],
@@ -464,6 +476,43 @@ function connectHome(events: Emitter<GameEvents>): void {
         picture: 'hide',
       });
   });
+  events.on('cowInvited', ({ name, first }) =>
+    first
+      ? proud('cow', `${name} moves in`, 'She waits at your shed. Fill the trough, and she gives milk')
+      : say(`${name} moves in`, 'She waits at your cow shed', { picture: 'cow' }),
+  );
+  events.on('animalCalls', ({ who }) => audio.play(CALLS[who]));
+  events.on('animalGave', ({ who, good, n, doubled, name, first }) => {
+    audio.playPickup();
+    haptic('light');
+    if (first) {
+      const [title, text] = FIRST_GIFTS[who];
+      say(title, text, { picture: good });
+    } else if (doubled) say(`${name} likes you`, `You got ${n} instead of ${n - doubled}`, { picture: good });
+  });
+  events.on('animalPetted', ({ who, name, hearts }) => {
+    audio.play(CALLS[who]);
+    haptic('light');
+    if (hearts === BOND.hearts)
+      proud('heart', 'Best friends', `${name} gives you twice as much now and then`);
+    else if (hearts) note('heart', `${name} likes you more`);
+  });
+  events.on('animalLeft', ({ name, coins }) => {
+    audio.play(coins ? 'coin' : 'back');
+    note(
+      coins ? 'coin' : 'heart',
+      coins ? `${name} moved to the village, ${coins} coins` : `${name} moved on`,
+    );
+  });
+  events.on('troughFilled', ({ delay }) =>
+    window.setTimeout(
+      () => {
+        audio.play('thud');
+        haptic('light');
+      },
+      (delay + 0.34) * 1000,
+    ),
+  );
   events.on('cropChosen', () => {
     audio.play('tap');
     haptic('light');
@@ -486,6 +535,11 @@ function connectHome(events: Emitter<GameEvents>): void {
     const { pieces, fields } = useGame.getState().game.home;
     if (piece.id === 'field' && fields.beds.length === 1)
       say('Your first field', 'Stand beside it, and you work the land by yourself', { picture: 'field' });
+    if (piece.barn)
+      sayMovedIn(
+        piece.id,
+        piece.barn.animals.map(({ name }) => name),
+      );
     if (piece.id === 'campfire')
       proud('campfire', 'A new camp', 'Build a house with your bed beside the fire');
     if (piece.id === 'greatfurnace') proud(piece.id, 'Twin furnace', 'Two bars melt at the same time now');
@@ -763,31 +817,36 @@ function connectHome(events: Emitter<GameEvents>): void {
       picture: 'house',
     });
   });
-  events.on('morning', ({ day, brought, washedUp, comfort, tide, ore, star, surprise, gifts, watered }) => {
-    const abroad = !!outerAt(useGame.getState().game.home.hero.position);
-    const news = [
-      surprise && aboutSurprise(surprise),
-      star && 'A star fell in the Highlands.',
-      tide[0] && `The tide brought new rocks to ${ISLETS[tide[0]].name}.`,
-      gifts.length > 0 && aboutGifts(gifts),
-      watered && 'The rain watered your fields.',
-      entries(brought).length > 0 && `Your helpers brought ${listOf(brought)}.`,
-      washedUp > 0 &&
-        (abroad ? 'The sea left something on the beach.' : 'The river left something on its banks.'),
-      day > 1 && !comfort && 'Furniture in your house makes your days longer.',
-    ].filter(Boolean);
-    // On a line of its own, because other news often takes the place in the message.
-    if (ore) note('mine', `${ore} ore from the mine`);
-    if (surprise?.id === 'trader') window.setTimeout(() => audio.play('bell'), 1300);
-    const better = [...learned].map(([skill, level]) => `${SKILLS[skill].name.toLowerCase()} ${level}`);
-    learned.clear();
-    const told =
-      isCalm() && !surprise
-        ? better.length > 0 && upperFirst(inWords(better.slice(0, 3)))
-        : news.slice(0, surprise ? 1 : 2).join(' ');
-    // The first mornings only tell what the player got better at.
-    cheer(surprise ? SURPRISE_PICTURES[surprise.id] : 'bed', `Day ${day}`, told || 'You feel fresh again');
-  });
+  events.on(
+    'morning',
+    ({ day, brought, washedUp, comfort, tide, ore, star, surprise, gifts, watered, born }) => {
+      const abroad = !!outerAt(useGame.getState().game.home.hero.position);
+      const news = [
+        surprise && aboutSurprise(surprise),
+        star && 'A star fell in the Highlands.',
+        tide[0] && `The tide brought new rocks to ${ISLETS[tide[0]].name}.`,
+        gifts.length > 0 && aboutGifts(gifts),
+        watered && 'The rain watered your fields.',
+        entries(brought).length > 0 && `Your helpers brought ${listOf(brought)}.`,
+        washedUp > 0 &&
+          (abroad ? 'The sea left something on the beach.' : 'The river left something on its banks.'),
+        day > 1 && !comfort && 'Furniture in your house makes your days longer.',
+      ].filter(Boolean);
+      // On a line of its own, because other news often takes the place in the message.
+      for (const { who, name, rare } of born)
+        note(who, `${name} was born${rare ? ', in a rare color!' : `, a ${livestockInfo(who).young}`}`);
+      if (ore) note('mine', `${ore} ore from the mine`);
+      if (surprise?.id === 'trader') window.setTimeout(() => audio.play('bell'), 1300);
+      const better = [...learned].map(([skill, level]) => `${SKILLS[skill].name.toLowerCase()} ${level}`);
+      learned.clear();
+      const told =
+        isCalm() && !surprise
+          ? better.length > 0 && upperFirst(inWords(better.slice(0, 3)))
+          : news.slice(0, surprise ? 1 : 2).join(' ');
+      // The first mornings only tell what the player got better at.
+      cheer(surprise ? SURPRISE_PICTURES[surprise.id] : 'bed', `Day ${day}`, told || 'You feel fresh again');
+    },
+  );
   events.on('campfireLow', ({ nights }) => {
     if (nights)
       say('Your fire burns low', 'It has wood for one more night. Stand beside it to add some', {
@@ -942,6 +1001,13 @@ const aboutGifts = (gifts: GameEvents['morning']['gifts']) =>
     })
     .join(' ');
 
+function sayMovedIn(home: PieceId, names: readonly string[]): void {
+  if (names.length)
+    say(`${inWords(names)} moved in`, 'Stand beside their home to feed them. They eat your crops', {
+      picture: home,
+    });
+  else say('A cow shed', 'Walk up to a wild cow and take it home', { picture: home });
+}
 const upperFirst = (text: string) => text.replace(/^./, (c) => c.toUpperCase());
 /** To go on with inside a sentence. */
 const lowerFirst = (text: string) => text.replace(/^./, (c) => c.toLowerCase());

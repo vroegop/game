@@ -326,6 +326,8 @@ export class Livestock {
     const { next } = this;
     if (!next) {
       this.stop();
+      const { gives } = livestockInfo(whoIn(round));
+      if (this.chores(round).goods && home.player.stock.isFull(gives)) home.refuse(gives);
       return false;
     }
     const { position } = next.body;

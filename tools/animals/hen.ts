@@ -131,7 +131,7 @@ export function hatch(): Document {
   const rest = (name: Bone): Point => {
     const { on, at } = BONES[name];
     const from = on ? BONES[on].at : [0, 0, 0];
-    return [at[0] - from[0]!, at[1] - from[1]!, at[2] - from[2]!];
+    return [at[0] - from[0], at[1] - from[1], at[2] - from[2]];
   };
   for (const [name, { on, at }] of Object.entries(BONES) as [Bone, (typeof BONES)[Bone]][]) {
     const node = doc.createNode(name).setTranslation([...rest(name)]);

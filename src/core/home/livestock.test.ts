@@ -119,6 +119,15 @@ describe('animals at home', () => {
       }
     }
   });
+  it('have a page in the build menu, with one of each home for a campfire', () => {
+    const { home } = start('hen', (s) => {
+      Object.assign(s.player.items.worn, wearing({ hoe: 2 }).worn);
+      s.player.xp.farming = xpFor(14);
+    });
+    const { open, later } = home.builder.menu.page('animals');
+    expect(open).toEqual(['sheepfold', 'cowshed']);
+    expect(later).toEqual([]);
+  });
   it('eat what the player puts in the trough, and no onions', () => {
     const { home, player, visit, livestock, barn } = start('hen', (s) => {
       s.player.stock.pack = { carrot: 2, onion: 3, wheat: 1 };

@@ -438,6 +438,30 @@ button.quick-card:active {
   min-width: 60px;
 }
 
+/* The trough of the animals. */
+.trough {
+  flex: 1;
+  max-width: 130px;
+  height: 16px;
+  margin-left: auto;
+}
+.trough--empty {
+  box-shadow: inset 0 0 0 2px var(--coral);
+}
+.quick__fill--wanted {
+  animation: breathe 1.6s ease-in-out infinite;
+}
+.quick-card__loved {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.quick-card__loved .icon {
+  width: 14px;
+  height: 14px;
+  color: var(--rose);
+}
+
 /* The button to cast, with the bait below it. */
 .quick__top .action--cast {
   flex: 1;

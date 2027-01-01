@@ -275,7 +275,7 @@ function cowShed(g: Group): void {
   for (const side of [-x, x])
     block(g, shapes.box, { color: white, at: [side, 0.6, front + 0.02], size: [0.12, 1.2, 0.12] });
   block(g, shapes.box, { color: white, at: [0, 1.42, front + 0.03], size: [0.4, 0.38, 0.07] });
-  block(g, shapes.box, { color: cow[1]!, at: [0, 1.42, front + 0.05], size: [0.29, 0.27, 0.07], worn: 0.01 });
+  block(g, shapes.box, { color: cow[1], at: [0, 1.42, front + 0.05], size: [0.29, 0.27, 0.07], worn: 0.01 });
   for (const turn of [-0.75, 0.75])
     block(g, shapes.box, {
       color: white,

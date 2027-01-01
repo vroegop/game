@@ -157,6 +157,32 @@ const CUES = {
     s.tone(165 * j, 0.85, { type: 'triangle', gain: 0.15, to: 124 * j, attack: 0.16 });
     s.tone(236 * j, 0.5, { gain: 0.05, to: 330 * j, attack: 0.1 });
   },
+  baa: (s, j) => {
+    // The voice of a sheep trembles.
+    for (let i = 0; i < 6; i++)
+      s.tone((i % 2 ? 392 : 438) * j, 0.11, {
+        type: 'sawtooth',
+        gain: 0.05 - i * 0.005,
+        to: (i % 2 ? 430 : 400) * j,
+        attack: 0.02,
+        delay: i * 0.085,
+      });
+    s.tone(415 * j, 0.55, { type: 'triangle', gain: 0.08, to: 372 * j, attack: 0.04 });
+  },
+  cluck: (s, j) => {
+    for (const [at, pitch] of [
+      [0, 620],
+      [0.13, 590],
+      [0.26, 760],
+    ] as const)
+      s.tone(pitch * j, at > 0.2 ? 0.16 : 0.07, {
+        type: 'triangle',
+        gain: 0.1,
+        to: pitch * (at > 0.2 ? 1.35 : 0.72) * j,
+        attack: 0.008,
+        delay: at,
+      });
+  },
   /** Milk in a bucket. */
   squirt: (s, j) => {
     for (let i = 0; i < 3; i++) s.noise(0.13, (1700 + i * 260) * j, { q: 2.2, gain: 0.26, delay: i * 0.24 });

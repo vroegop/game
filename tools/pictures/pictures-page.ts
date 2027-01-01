@@ -194,13 +194,16 @@ function subject(models: Models, id: PictureId): readonly [Object3D, Direction] 
   }
   const rod = /^rod([2-4])$/.exec(id);
   if (rod) return [tilted(tool(models, 'rod', Number(rod[1]) as Tier)), [1.5, 0.3, 0.2]];
+  const animal = /^(hen|sheep|cow)([1-3]?)$/.exec(id);
+  if (animal) {
+    const who = animal[1] as 'hen' | 'sheep' | 'cow';
+    const herd = new HerdMesh(models.animals[who], [palette.coats[who][Number(animal[2])]!]);
+    herd.mesh.frustumCulled = false;
+    herd.play(0, 'idle');
+    herd.update(0);
+    return [herd.object, [0.85, 0.4, 1.5]];
+  }
   switch (id) {
-    case 'cow': {
-      const cow = new HerdMesh(models.animals.cow, [palette.coats.cow[0]]);
-      cow.play(0, 'idle');
-      cow.update(0);
-      return [cow.object, [0.85, 0.4, 1.5]];
-    }
     case 'fern':
       return [models.character('farmerA'), [0.35, 0.15, 1.5]];
     case 'bram':

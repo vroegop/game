@@ -277,7 +277,7 @@ async function make(id: string, animal: Animal, folder: string): Promise<void> {
     inverses.push(...undo.premultiply(new Matrix4().makeTranslation(middle.negate())).elements);
     return joints.push(node) - 1;
   };
-  const inverses = [...skin.getInverseBindMatrices()!.getArray()!];
+  const inverses = Array.from(skin.getInverseBindMatrices()!.getArray() as ArrayLike<number>);
   const shape = animal.bare ? { corners: [], faces: [] } : read(doc, animal);
   for (const patch of animal.patches ?? []) shape.faces = spot(shape, patch);
   if (animal.head) {
