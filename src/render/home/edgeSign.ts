@@ -24,10 +24,37 @@ export function atEdge(to: Pixels): Pixels {
   const k = clamp(Math.min(roomX / Math.abs(dx || 1), roomY / Math.abs(dy || 1)), 0, 1);
   return { x: middle.x + dx * k, y: middle.y + dy * k };
 }
+/** Half the size of a sign with its arrow, and how long the places of the buttons are remembered. */
+const SIGN = 30;
+const REMEMBERS_MS = 500;
+const buttons = { boxes: [] as DOMRect[], at: -Infinity };
+function buttonBoxes(): readonly DOMRect[] {
+  const now = performance.now();
+  if (now - buttons.at > REMEMBERS_MS) {
+    buttons.at = now;
+    const all = document.querySelectorAll('.home > button, .home > .dock > button, .home > .minimap');
+    buttons.boxes = [...all].map((button) => button.getBoundingClientRect()).filter(({ width }) => width > 0);
+  }
+  return buttons.boxes;
+}
+/** Moves a sign towards the middle of the page, until no button lies over it. Otherwise nobody can tap it. */
+function besideButtons({ x, y }: Pixels): Pixels {
+  const room = SIGN * ui.scale;
+  const middle = window.innerWidth / 2;
+  const side = x < middle ? 1 : -1;
+  for (const { left, right, top, bottom } of buttonBoxes()) {
+    // What is as wide as half the page belongs to no side.
+    if (right - left > middle || y + room < top || y - room > bottom) continue;
+    if (x + room > left && x - room < right) x = side > 0 ? right + room : left - room;
+  }
+  return { x, y };
+}
+
 /** Puts a sign at the edge of the screen, with an arrow that points outside. */
 export function pointFromEdge(name: string, to: Pixels, at = atEdge(to)): void {
-  overlay.place(name, at);
-  const angle = Math.atan2(to.y - window.innerHeight / 2, to.x - window.innerWidth / 2);
+  const sign = besideButtons(at);
+  overlay.place(name, sign);
+  const angle = Math.atan2(to.y - sign.y, to.x - sign.x);
   overlay.get(name)?.style.setProperty('--angle', `${angle}rad`);
 }
 export function showOnSign(name: string, url: string): void {

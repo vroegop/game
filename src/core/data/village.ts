@@ -68,6 +68,35 @@ export const VILLAGERS = {
   notices: 4.2,
   /** The part of the day in which they go to the square. */
   evening: 0.6,
+  /** How long they talk, and how long nobody else says anything after that. */
+  talks: 4.5,
+  quiet: 1.5,
   /** Nobody works while the player is this many paces away. */
   awake: 75,
 } as const;
+
+/** What they say when the player comes by. Until the first trade everybody knows who the player is looking for. */
+export const VILLAGERS_SAY: Record<VillagerId, { toStall: string; hello: string }> = {
+  elder: {
+    toStall: 'Welcome! Juno trades with everyone. Look for the striped stall',
+    hello: 'The lanterns burn brighter since you come here',
+  },
+  smith: {
+    toStall: 'I sell nothing. Go to Juno, at the striped stall',
+    hello: 'Juno buys gear. You forge it, they sell it. Good deal!',
+  },
+  farmer: {
+    toStall: 'Too much wood or stone? Juno swaps it at the striped stall',
+    hello: 'Good soil here. Juno has the seeds',
+  },
+  keeper: {
+    toStall: 'Looking for trade? Juno has the striped stall on the square',
+    hello: 'Sit down for a while. The square is lovely in the evening',
+  },
+  gardener: {
+    toStall: "The flowers are mine. The stall with the stripes is Juno's",
+    hello: 'Every trade makes our village a little prettier',
+  },
+  girl: { toStall: 'Juno has treasure maps! At the striped stall!', hello: 'You cannot catch me!' },
+  boy: { toStall: 'Are you here for Juno? Over there, with the stripes!', hello: 'Did you bring your boat?' },
+};

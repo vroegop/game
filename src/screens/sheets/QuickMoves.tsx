@@ -11,28 +11,21 @@ import { Picture } from '../../ui/Picture';
 import { shortTime } from '../../ui/time';
 
 interface PlaceProps {
-  /** Set when the player can move there. */
-  move: { chosen: boolean; onChoose: () => void } | undefined;
+  chosen: boolean;
+  onChoose: () => void;
   className?: string;
   style: CSSProperties;
   children: ReactNode;
 }
-/** A sign on the map. The player taps one to move there. */
-export function MapPlace({ move, className = '', style, children }: PlaceProps) {
-  const sign = `map__sign ${className} ${move?.chosen ? 'map__sign--chosen' : ''}`;
-  if (!move)
-    return (
-      <span className={sign} style={style}>
-        {children}
-      </span>
-    );
+/** A sign on the map. A tap tells why it is there, and chooses it for a quick move when that goes there. */
+export function MapPlace({ chosen, onChoose, className = '', style, children }: PlaceProps) {
   return (
     <Button
       look="plain"
-      className={`map__place ${sign}`}
+      className={`map__place map__sign ${className} ${chosen ? 'map__sign--chosen' : ''}`}
       style={style}
-      aria-pressed={move.chosen}
-      onClick={move.onChoose}
+      aria-pressed={chosen}
+      onClick={onChoose}
     >
       {children}
     </Button>

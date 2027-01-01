@@ -1314,6 +1314,12 @@ h3.load {
 }
 
 /* Signs that the player can tap. A finger needs more room than the sign itself. */
+/* Nobody taps these, and a sign may lie below them. */
+.map__hero,
+.map__helper,
+.map__region {
+  pointer-events: none;
+}
 .map__place::before {
   content: '';
   position: absolute;
@@ -1357,6 +1363,43 @@ h3.load {
 }
 
 /* Quick moves under the map */
+.map-sign {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 11px;
+  align-items: center;
+  margin-top: 12px;
+  padding: 11px 13px;
+  border-radius: 18px;
+  background: var(--glass);
+  color: var(--cream);
+  animation: action-in 0.28s var(--bounce);
+}
+.map-sign > img {
+  width: 46px;
+  height: 46px;
+  padding: 3px;
+  border-radius: 50%;
+  background: var(--plate);
+}
+.map-sign b {
+  font: 400 18px/1.1 var(--font-display);
+}
+.map-sign p {
+  margin: 3px 0 0;
+  font-size: calc(15px * var(--text));
+  line-height: 1.3;
+}
+.map-sign div > .cost {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-top: 6px;
+  padding: 4px 10px;
+  border-radius: 12px;
+  background: var(--cream);
+  color: var(--ink);
+}
 .moves {
   margin-top: 12px;
   padding: 12px;

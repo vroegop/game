@@ -1,4 +1,4 @@
-import { VILLAGE, VILLAGE_STEPS, VILLAGER_IDS, VILLAGERS, type VillagerId } from '../data';
+import { VILLAGE, VILLAGE_STEPS, VILLAGER_IDS, VILLAGERS, VILLAGERS_SAY, type VillagerId } from '../data';
 import { distance, type Vec2 } from '../math';
 import { Rng } from '../rng';
 import type { Circle } from '../rules/path';
@@ -42,6 +42,8 @@ export class Villager {
   private task: 'walk' | 'there' = 'walk';
   private wait = 0;
   private greeted = false;
+  /** They said something on this visit. */
+  hasSpoken = false;
 
   constructor(home: HomeSim, id: VillagerId, rng: Rng) {
     this.home = home;
@@ -156,6 +158,10 @@ export class Village {
   /** Goes up when something new stands in the way. */
   version = 0;
   readonly people: readonly Villager[];
+  /** Who says something to the player now. */
+  speaks: { who: Villager; line: string } | null = null;
+  /** Seconds until they are done, and then until somebody else may begin. */
+  private talk = 0;
   private readonly home: HomeSim;
 
   constructor(home: HomeSim, { known }: VillageState) {
@@ -216,9 +222,36 @@ export class Village {
     const { home, people } = this;
     const away = distance(SQUARE, home.hero.position);
     if (home.playing && !this.known && away < VILLAGE.found && !home.boat.aboard) this.find();
-    if (away > VILLAGERS.awake) return;
+    if (away > VILLAGERS.awake) {
+      this.speaks = null;
+      return;
+    }
     const isEvening = home.player.energy.hour >= VILLAGERS.evening;
     for (const villager of people) villager.step(dt, isEvening);
+    this.chat(dt, away);
+  }
+  /** One after the other says one thing on every visit, when the player comes close. */
+  private chat(dt: number, away: number): void {
+    const { home, people } = this;
+    const { position } = home.hero;
+    if (away > VILLAGE.found) for (const villager of people) villager.hasSpoken = false;
+    this.talk -= dt;
+    const canHear = home.playing && !home.night.now && !home.boat.aboard;
+    if (this.speaks && (this.talk <= 0 || !canHear)) {
+      this.speaks = null;
+      this.talk = VILLAGERS.quiet;
+      home.events.emit('changed', undefined);
+    }
+    if (this.speaks || this.talk > 0 || !canHear) return;
+    const who = people.find(
+      ({ hasSpoken, body }) => !hasSpoken && distance(body.position, position) < VILLAGERS.notices,
+    );
+    if (!who) return;
+    who.hasSpoken = true;
+    const { toStall, hello } = VILLAGERS_SAY[who.id];
+    this.speaks = { who, line: this.trades ? hello : toStall };
+    this.talk = VILLAGERS.talks;
+    home.events.emit('villagerSpeaks', { id: who.id });
   }
   private find(): void {
     const { home } = this;

@@ -1,4 +1,5 @@
 import type {
+  VillagerId,
   BoatId,
   BookPageId,
   CapeId,
@@ -326,6 +327,8 @@ export interface GameEvents {
   /** The player finds the trading village, and later trades make it grow. */
   villageFound: undefined;
   villageGrew: { step: number };
+  /** Someone who lives there says something to the player. */
+  villagerSpeaks: { id: VillagerId };
   movedQuickly: { from: Vec2; to: Vec2; price: number };
   repairFed: { id: LandmarkId; good: GoodId };
   repairBlow: { id: LandmarkId; at: Vec2; move: RepairMove };

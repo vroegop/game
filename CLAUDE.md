@@ -187,7 +187,7 @@ new things that repeat the flag that fits. An `assortment` with `farCells` shows
   lies in crates and chests, are lists in the same data file.
 - **Something in the village:** a line in `core/home/villageLayout.ts` (paces to the right of the square and towards the camera),
   its look in `render/craft/village.ts` and `LOOKS` in `render/home/villageView.ts`. Use the hexagon kit or `block`, so it costs no draw
-  call. A villager is `VILLAGER_IDS`, a day of stops in the layout and a look in the view. `village.test.ts` checks that all can be reached.
+  call. A villager is `VILLAGER_IDS`, a day of stops in the layout, words in `VILLAGERS_SAY` and a look in the view. `village.test.ts` checks that all can be reached.
 - **A step of the village:** `VILLAGE_STEPS` in `core/data/village.ts` and what stands there in `LATER` in the layout.
 - **Furniture from the trader:** a piece with `plan: true`. It can be built once the player has the plan.
 - **A kind of skeleton:** `FOES`, `MIX` and `FOE_TIPS` in `core/data/wildlands.ts`, how it strikes in `core/wild/ranks.ts`, its look in `LOOKS` in
@@ -218,7 +218,9 @@ new things that repeat the flag that fits. An `assortment` with `farCells` shows
 - **Something to wait for that the phone may tell:** `comingUp` in `core/home/ready.ts` and its words in `app/reminderPlan.ts`.
 - **A setting:** `settings` in `core/save/schema.ts` with a migration, `connectSettings` in `app/bootstrap.ts` and a row in `sheets/Settings.tsx`.
 - **An upgrade of the anvil:** `ANVIL` in `core/data/works.ts`, and its look per level in `betterAnvil` in `render/craft/rare.ts`.
-- **A sign on the map:** in `MapSheet.tsx`, with `style={at(place)}`, or `towards(place)` when it may lie beyond the map. The class
+- **Any sign that hangs in the world:** its words in `aboutSign` in `app/signs.ts`, by its name in the overlay. A tap on every sign says why it is there
+  (`screens/home/SignCard.tsx`), and `overlay.under` finds it, so a thumb still walks when it lands on one. The map uses the same words.
+- **A sign on the map:** a `MapPlace` in `MapSheet.tsx`, with `style={at(place)}`, or `towards(place)` when it may lie beyond the map. The class
   `map__at--edge` keeps it on the edge while the map is dragged, for the few that show the way.
 - **A sheet:** `screens/sheets/SheetLayer.tsx`. The Android back button closes it without extra work.
 
@@ -286,6 +288,8 @@ overshoots a little and settles fast.
 | Nobody builds on the land of the village                            | Randy's rule. `VILLAGE.keeps` is 46 paces around it, and build mode says whose land it is.                                                                                                               |
 | The village grows with every trade                                  | Trading gets a goal: a flower market, a caravan and a statue, with more swaps and better orders. It follows from the trades, so nothing is saved.                                                        |
 | Villagers cannot be talked to                                       | Neighbours have wishes and hearts, villagers only live there. They work by day, meet on the square in the evening and wave.                                                                              |
+| A tap on a sign opens a card, and never a sheet                     | Randy saw icons without an explanation. The card says why it is there and leaves the world in view, and one more tap opens its quest.                                                                    |
+| The stall always has a sign that says Trade                         | Randy walked to everybody before finding Juno. Villagers point to the striped stall until the first trade.                                                                                               |
 | Villagers have chance of their own                                  | Where children run would otherwise change every other random thing in the world.                                                                                                                         |
 | The village is laid out as the camera sees it                       | High houses stand at the back and low things in front, so the square is in view on a narrow page.                                                                                                        |
 | Its many lights shine as one lamp over the square                   | There is only one real light. Lamps, strings of lights and windows glow by themselves (`glowingPaint`, `glowingHouses`).                                                                                 |

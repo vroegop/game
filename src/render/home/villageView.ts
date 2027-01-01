@@ -17,6 +17,7 @@ import {
   type VillageThing,
   type VillageTree,
 } from '../../core/home/villageLayout';
+import { overlay } from '../../app/overlay';
 import { distance, lerp, type Vec2 } from '../../core/math';
 import { Rng } from '../../core/rng';
 import type { MoveId } from '../../core/sim/body';
@@ -197,6 +198,9 @@ interface Hider {
   slot: number;
   glassSlot: number | null;
 }
+/** How high the words of a villager hang. */
+const SPEAKS = 2.5;
+
 interface Person {
   readonly figure: Figure;
   readonly solid: readonly SolidMesh[];
@@ -314,6 +318,11 @@ export class VillageView implements View {
       }
       figure.update();
     });
+    const speaker = village.speaks?.who.body.position;
+    overlay.place(
+      'villager',
+      speaker && alive && !above ? stage.toScreen(speaker.x, SPEAKS, speaker.z) : null,
+    );
     if (!drawn) return;
     const lit = Math.max(0, (stage.glow - 0.4) / 0.6);
     light.value.set(palette.window.lit).multiplyScalar(Math.min(1, lit * 1.7));

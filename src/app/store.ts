@@ -60,6 +60,8 @@ interface GameStore {
   questOpen: boolean;
   /** The open page of everything that can be built, in build mode. */
   catalog: PageId | null;
+  /** The sign that the player tapped, by its name in the overlay. A card tells why it is there. */
+  sign: string | null;
   /** The camera is up high, to look around. */
   overview: boolean;
   /** What the camera tells now. The world goes on to the next shot, and `dark` hides a jump to another place. */
@@ -106,6 +108,7 @@ export const useGame = create<GameStore>((set, get) => ({
   talkingTo: null,
   questOpen: false,
   catalog: null,
+  sign: null,
   overview: false,
   scene: null,
   questNews: false,
@@ -128,7 +131,7 @@ export const useGame = create<GameStore>((set, get) => ({
       } else game.endTrip();
     }
     // Every world opens from close by.
-    set(action.type === 'covered' ? { screen: next, overview: false } : { screen: next });
+    set(action.type === 'covered' ? { screen: next, overview: false, sign: null } : { screen: next });
   },
   play: () => {
     const { game } = get();
@@ -143,7 +146,7 @@ export const useGame = create<GameStore>((set, get) => ({
     get().openSheet(null);
     get().game.home.sheetOpen = true;
     clearBanner();
-    set({ scene: { id, shot: 0, dark: id !== 'morning' }, overview: false });
+    set({ scene: { id, shot: 0, dark: id !== 'morning' }, overview: false, sign: null });
   },
   endScene: () => {
     if (!get().scene) return;
@@ -166,7 +169,7 @@ export const useGame = create<GameStore>((set, get) => ({
     // An old message would hang over the sheet.
     if (sheet) clearBanner();
     // The report is told once.
-    set(get().sheet === 'away' ? { sheet, away: null } : { sheet });
+    set({ sheet, sign: null, ...(get().sheet === 'away' && { away: null }) });
   },
   showMenu: (menu) => {
     set({ menu });
@@ -191,6 +194,7 @@ export const useGame = create<GameStore>((set, get) => ({
     else if (builder.moving) builder.cancel();
     else if (builder.active) builder.close();
     else if (game.home.pens.editing) game.home.pens.close();
+    else if (get().sign) set({ sign: null });
     else if (game.home.closeMenu()) return true;
     else if (get().overview) set({ overview: false });
     else if (game.home.stalk.active) game.home.stalk.stop();
