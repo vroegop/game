@@ -1605,3 +1605,42 @@ test('says when the player can sleep and rest, and what works on meanwhile', asy
   await expect(page.getByText('Your furnace works on for 1 minute')).toBeVisible();
   await expect(page.getByText('One more short rest today')).toBeVisible();
 });
+
+test('hunts a deer far from home with a bow', async ({ page }) => {
+  await start(page, ({ player }) => {
+    Object.assign(player.items.worn, { bow: { id: 'bow2' } });
+    player.stock.pack = { arrow: 5 };
+  });
+  await ask(page, ({ home }) => {
+    const { x, z } = home.deer.list[1]!.at;
+    home.hero.place(home.freeSpot({ x: x + 20, z }));
+  });
+  await page.getByRole('button', { name: 'Hunt', exact: true }).tap({ force: true });
+  const lessons = page.getByRole('dialog', { name: 'How to hunt' });
+  await lessons.getByRole('button', { name: 'On the hunt' }).tap();
+  await expect(page.getByRole('img', { name: 'How well you are heard' })).toBeVisible();
+
+  // One that stands still in the open, and a thumb that lets go at the right moment.
+  await ask(page, ({ home }) => {
+    const deer = home.deer.list[1]!.deer[0]!;
+    for (const plant of [...home.plants.near.around(home.hero.position, 12)]) home.plants.remove(plant);
+    deer.body.place({ x: home.hero.position.x + 5, z: home.hero.position.z }, Math.PI / 2);
+    Object.assign(deer, { goal: null, stays: 1e6, pose: 'graze' });
+  });
+  await expect.poll(() => ask(page, (g) => g.home.stalk.canDraw)).toBe(true);
+  const bow = await page.getByRole('button', { name: /^Hold to draw/ }).boundingBox();
+  await page.mouse.move(bow!.x + bow!.width / 2, bow!.y + bow!.height / 2);
+  await page.mouse.down();
+  await page.waitForFunction(
+    () => {
+      const { stalk } = (window as unknown as DebugWindow).__game.home;
+      return stalk.ring !== null && stalk.ring < stalk.gold * 0.8;
+    },
+    null,
+    { polling: 'raf' },
+  );
+  await page.mouse.up();
+  await expect.poll(() => ask(page, (g) => g.player.quests.did('deer')), { timeout: 20_000 }).toBeTruthy();
+  await page.getByRole('button', { name: 'Stop hunting' }).tap();
+  await expect(page.getByRole('button', { name: 'Build', exact: true })).toBeVisible();
+});

@@ -11,6 +11,10 @@ const elements = new Map<string, HTMLElement>();
 /** Marks at the edge of the screen for foes that come from behind. */
 export const THREATS = 5;
 
+/** On a hunt: sounds that show at once, and deer that may look up at once. */
+export const HEARS = 4;
+export const WATCHERS = 5;
+
 /** The sign of a camp in the view from above, by the place of its fire. */
 export const campSign = ({ x, z }: Vec2) => `far-camp-${x},${z}`;
 

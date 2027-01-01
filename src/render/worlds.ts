@@ -46,6 +46,8 @@ import { StorageView } from './home/storageView';
 import { GreatFireView } from './home/greatFireView';
 import { NeighborsView } from './home/neighborsView';
 import { HerdsView } from './home/herdsView';
+import { DeerView } from './home/deerView';
+import { StalkView } from './home/stalkView';
 import { LivestockView } from './home/livestockView';
 import { StrangersView } from './home/strangersView';
 import { TraderView } from './home/traderView';
@@ -122,6 +124,7 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
         new BuildsView(stage),
         new StrangersView(stage),
         new HerdsView(stage),
+        new DeerView(stage),
         new LivestockView(stage),
         ...stage.game.home.greatFires.list.map((fire) => new GreatFireView(stage, fire)),
         new NeighborsView(stage),
@@ -136,6 +139,8 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
         camera,
         new CloudsView(stage),
         new GuideView(stage),
+        // After the camera, because its signs hang in the world.
+        new StalkView(stage),
         new NewsView(stage),
         new SpotView(stage),
         new OverviewView(stage),

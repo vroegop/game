@@ -60,6 +60,9 @@ export type Gait =
   | 'idle'
   | 'walk'
   | 'run'
+  /** Of a hunter. */
+  | 'crouch'
+  | 'sneak'
   | 'aim'
   | 'skeletonIdle'
   | 'skeletonWalk'

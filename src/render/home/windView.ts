@@ -9,7 +9,7 @@ import type { Stage, View } from '../engine/stage';
 const LINES = 15;
 const LONG = 6;
 /** How clearly they show. */
-const POWER = { sea: 0.72, dock: 0.35 };
+const POWER = { sea: 0.72, dock: 0.35, hunt: 0.6 };
 /** Seconds that a line lives. */
 const LIFE = { long: [2.6, 3.6], short: [1.5, 2.3] } as const;
 /** Paces around the boat, along and across the wind, and above the water. */
@@ -37,7 +37,13 @@ export class WindView implements View {
     const { stage, lines } = this;
     const { home } = stage.game;
     const { power, mesh, line, width } = lines;
-    const wanted = home.boat.aboard ? POWER.sea : home.onDock && home.boat.built ? POWER.dock : 0;
+    const wanted = home.boat.aboard
+      ? POWER.sea
+      : home.stalk.active
+        ? POWER.hunt
+        : home.onDock && home.boat.built
+          ? POWER.dock
+          : 0;
     power.value += (wanted - power.value) * smooth(1.6);
     mesh.visible = power.value > 0.01;
     if (!mesh.visible) return;

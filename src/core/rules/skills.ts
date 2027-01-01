@@ -18,6 +18,7 @@ export const noXp = (): Xp => ({
   building: 0,
   farming: 0,
   fishing: 0,
+  hunting: 0,
   cooking: 0,
   carrying: 0,
   crafting: 0,

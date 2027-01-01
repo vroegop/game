@@ -59,6 +59,8 @@ const LIGHTS: Partial<Record<PieceId, { y: number; side: number; size: number; c
   light: { y: 1.85, side: 0.62, size: 4.6 },
   lamp: { y: 1.6, side: 0, size: 3.4 },
   candles: { y: 1.1, side: 0, size: 2.4 },
+  antlerlamp: { y: 1.72, side: 0, size: 2.8 },
+  silverstag: { y: 1.1, side: 0, size: 2.2, color: palette.captains.whisper.glow },
   spiritlamp: { y: SPIRIT_LIGHT, side: 0, size: 6.5, color: palette.captains.whisper.glow },
 };
 /** From this far the real light goes to a lamp. A spirit lantern reaches further. */

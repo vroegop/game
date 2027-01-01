@@ -7,6 +7,7 @@ import './styles/quick.css';
 import './styles/messages.css';
 import './styles/builder.css';
 import './styles/wild.css';
+import './styles/hunt.css';
 import './styles/sheets.css';
 import './styles/feedback.css';
 import './styles/title.css';

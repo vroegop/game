@@ -61,6 +61,8 @@ export function unlockName(unlock: Unlock): string {
       return GOODS[unlock.id].name;
     case 'boost':
       return `${BOOSTS[unlock.id].name} in the Wildlands`;
+    case 'hunt':
+      return 'The white stag shows itself';
     case 'catch':
       return CATCHES[unlock.id][0];
   }

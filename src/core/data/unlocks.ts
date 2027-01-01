@@ -3,6 +3,7 @@ import { HOLD, ORE_IDS, SMELT, type OreId, type Tier } from './crafting';
 import { ROCK_KINDS, ROCKS, TIMBER, type RockKind } from './gathering';
 import { WOOD_IDS, type WoodId } from './goods';
 import { FISHING, FISHING_LEVELS, SEA_LEVEL } from './fishing';
+import { WHITE_STAG } from './hunting';
 import { CROP_IDS, CROPS, type CropId } from './farming';
 import { MEAL_IDS, MEALS, type MealId } from './food';
 import { ITEM_IDS, itemInfo, type ItemId } from './items';
@@ -22,12 +23,14 @@ export type Unlock = Needs &
     | { type: 'meal'; id: MealId }
     | { type: 'crop'; id: CropId }
     | { type: 'boost'; id: BoostId }
+    | { type: 'hunt'; id: 'whitestag' }
     | { type: 'catch'; id: 'sea' | 'more' | keyof typeof FISHING_LEVELS }
   );
 
 function collect(): Unlock[] {
   const all: Unlock[] = [
     { type: 'catch', id: 'sea', skill: 'fishing', level: SEA_LEVEL },
+    { type: 'hunt', id: 'whitestag', skill: 'hunting', level: WHITE_STAG.level },
     { type: 'catch', id: 'more', skill: 'fishing', level: FISHING.more },
   ];
   for (const id of WOOD_IDS) {

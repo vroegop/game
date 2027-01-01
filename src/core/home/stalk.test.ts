@@ -1,0 +1,286 @@
+import { describe, expect, it } from 'vitest';
+import { DEER, HUNT, QUARRIES, SHOT, WHITE_STAG } from '../data';
+import { Emitter } from '../events';
+import { Game, newGame, type GameState } from '../game';
+import type { GameEvents } from '../gameEvents';
+import { distance, headingTo, type Vec2 } from '../math';
+import { Rng } from '../rng';
+import { wearing } from '../rules/items';
+import type { Deer } from './deer';
+import { HOME_RIVER } from './island';
+import { inlandAt } from './sea';
+
+const DT = 1 / 60;
+/** Far from the first camp, by the river. */
+const WILD = { x: 70, z: -60 };
+type Seen = { [K in keyof GameEvents]: { type: K; event: GameEvents[K] } }[keyof GameEvents];
+
+function start(change: (s: GameState) => void = () => undefined) {
+  const state = newGame();
+  Object.assign(state.player.items.worn, wearing({ axe: 2, bow: 2 }).worn);
+  state.player.stock.pack.arrow = 20;
+  state.home.loose = [];
+  change(state);
+  const events = new Emitter<GameEvents>();
+  const heard: Seen[] = [];
+  for (const type of [
+    'huntRefused',
+    'huntEnds',
+    'deerHeard',
+    'twigSnaps',
+    'deerLooks',
+    'huntNoticed',
+    'deerFlees',
+    'deerFell',
+    'arrowMissed',
+    'whiteStagBows',
+  ] as const)
+    events.on(type, (event) => heard.push({ type, event } as Seen));
+  const game = new Game(state, new Rng(5), events);
+  const { home, player } = game;
+  home.playing = true;
+  home.hero.place(home.freeSpot(WILD));
+  const run = (seconds: number) => {
+    for (let t = 0; t < seconds; t += DT) game.step(DT);
+  };
+  const of = (type: keyof GameEvents) => heard.filter((e) => e.type === type);
+  /** Puts a deer in the open with the hero at a distance, at an angle from where it looks. */
+  const meet = (away: number, angle = Math.PI, deer: Deer = home.deer.list[0]!.deer[0]!) => {
+    const { x, z } = home.hero.position;
+    for (const plant of [...home.plants.near.around({ x, z }, 30)])
+      if (plant.type !== 'sapling') home.plants.remove(plant);
+    for (const group of home.deer.list) if (group !== deer.group) group.at = { x: -400, z: 0 };
+    for (const other of home.deer.all) if (other !== deer) other.body.place({ x: -400, z: 0 });
+    deer.group.at = { x, z: z + away };
+    deer.group.staysFor = 1e6;
+    deer.body.place(deer.group.at, Math.PI + angle);
+    deer.goal = null;
+    deer.pose = 'idle';
+    deer.stays = 1e6;
+    return deer;
+  };
+  const push = (amount: number, heading: number) => Object.assign(home.input, { amount, heading });
+  return { game, home, player, run, of, meet, push, stalk: home.stalk };
+}
+
+describe('deer', () => {
+  it('live by the water, far from every campfire', () => {
+    const { home } = start();
+    for (const { at } of home.deer.list) {
+      expect(inlandAt(at.x, at.z)).toBeGreaterThan(3);
+      expect(HOME_RIVER.edge(at.x, at.z)).toBeLessThan(DEER.byWater + 4);
+      for (const camp of home.camps.used) expect(distance(at, camp)).toBeGreaterThan(DEER.shy);
+    }
+  });
+  it('run from a hero who comes close, faster than anybody can follow', () => {
+    const { home, run, meet, of } = start();
+    const deer = meet(DEER.startle - 1);
+    home.input.amount = 0.5;
+    run(0.1);
+    home.input.amount = 0;
+    expect(of('deerFlees')).toHaveLength(1);
+    const from = { ...deer.body.position };
+    run(2);
+    expect(distance(from, deer.body.position)).toBeGreaterThan(6 * 2);
+    run(20);
+    expect(deer.flees).toBe(false);
+    expect(distance(from, deer.body.position)).toBeGreaterThan(18);
+  });
+  it('wade slowly through the river', () => {
+    const { home, run } = start();
+    const deer = home.deer.list[0]!.deer[0]!;
+    const point = HOME_RIVER.points.findLast((p) => distance(p, home.hero.position) < 45)!;
+    const [a, b] = [1, -1].map((side) => HOME_RIVER.bank(point, side, 3)) as [Vec2, Vec2];
+    deer.group.at = b;
+    deer.body.place(a);
+    deer.goal = b;
+    deer.pose = 'walk';
+    deer.stays = 60;
+    let deepest = 0;
+    for (let i = 0; i < 40; i++) {
+      run(0.5);
+      deepest = Math.max(deepest, deer.depth);
+    }
+    expect(deepest).toBeGreaterThan(0.9);
+    expect(distance(deer.body.position, b)).toBeLessThan(DEER.roams + 4);
+    expect(deer.depth).toBeLessThan(0.1);
+  });
+  it('are remembered until the morning, and then everybody is back', () => {
+    const { game, home } = start();
+    home.deer.list[1]!.deer[0]!.gone = true;
+    const again = new Game(game.save(), new Rng(1), new Emitter<GameEvents>()).home.deer;
+    expect(again.list[1]!.deer[0]!.gone).toBe(true);
+    again.dawn();
+    expect(again.list[1]!.deer[0]!.stands).toBe(true);
+    expect(again.white.deer[0]!.stands).toBe(false);
+  });
+});
+
+describe('a hunt', () => {
+  it('needs a bow, arrows and some distance from home', () => {
+    const { home, stalk, player } = start();
+    home.hero.place({ x: 3, z: 3 });
+    expect(stalk.start()).toBe('home');
+    home.hero.place(WILD);
+    player.stock.use('arrow', 20);
+    expect(stalk.start()).toBe('arrows');
+    const bare = start((s) => delete s.player.items.worn.bow);
+    expect(bare.stalk.start()).toBe('bow');
+  });
+  it('always starts with somebody within earshot', () => {
+    const { home, stalk, run, of } = start();
+    expect(stalk.start()).toBeNull();
+    const [nearest] = home.deer.by(home.hero.position);
+    expect(distance(nearest!.at, home.hero.position)).toBeLessThan(HUNT.near[1] + 9);
+    run(6);
+    expect(of('deerHeard').length).toBeGreaterThan(0);
+  });
+  it('costs no time of the day, and ends on the way home', () => {
+    const { home, stalk, run, player, push, of } = start();
+    stalk.start();
+    const { left } = player.energy;
+    push(1, headingTo(home.hero.position, { x: 0, z: 0 }));
+    run(4);
+    expect(player.energy.left).toBe(left);
+    home.hero.place({ x: 8, z: 3 });
+    run(0.1);
+    expect(stalk.active).toBe(false);
+    expect(of('huntEnds')).toHaveLength(1);
+  });
+  it('goes wrong for who runs, and who sneaks up from behind gets close', () => {
+    const loud = start();
+    loud.stalk.start();
+    loud.meet(16);
+    loud.push(1, 0);
+    loud.run(1.5);
+    expect(loud.of('huntNoticed')).toHaveLength(1);
+
+    const quiet = start();
+    quiet.stalk.start();
+    const deer = quiet.meet(13);
+    quiet.home.wind.heading = Math.PI;
+    quiet.push(0.35, 0);
+    quiet.run(4);
+    expect(quiet.of('huntNoticed')).toHaveLength(0);
+    expect(distance(deer.body.position, quiet.home.hero.position)).toBeLessThan(8);
+  });
+  it('goes wrong in front of a deer where it is fine behind it', () => {
+    const notices = (angle: number) => {
+      const { stalk, meet, run, push, home } = start();
+      stalk.start();
+      const deer = meet(9, angle);
+      home.wind.heading = Math.PI;
+      push(0.3, 0);
+      run(1.5);
+      return deer.alarm;
+    };
+    expect(notices(Math.PI)).toBe(0);
+    expect(notices(0)).toBeGreaterThan(0.5);
+  });
+  it('gives a second chance: who stands still is forgotten', () => {
+    const { stalk, meet, run, push, of } = start();
+    stalk.start();
+    const deer = meet(11, 0);
+    push(0.3, 0);
+    for (let i = 0; i < 300 && !of('deerLooks').length; i++) run(DT);
+    run(DT);
+    expect(deer.pose).toBe('look');
+    push(0, 0);
+    run(8);
+    expect(of('huntNoticed')).toHaveLength(0);
+    expect(deer.alarm).toBe(0);
+  });
+  it('has twigs that snap once', () => {
+    const { stalk, home, run, push, of } = start();
+    stalk.start();
+    const [twig] = stalk.cover.twigs(home.hero.position, 30);
+    home.hero.place({ x: twig!.x, z: twig!.z - 0.8 });
+    push(0.4, 0);
+    run(1.5);
+    expect(of('twigSnaps')).toHaveLength(1);
+    expect(stalk.cover.twigs(home.hero.position, 30)).not.toContain(twig);
+  });
+});
+
+describe('a shot', () => {
+  const aimed = (change?: (s: GameState) => void) => {
+    const all = start(change);
+    all.stalk.start();
+    const deer = all.meet(7, Math.PI, all.home.deer.list[1]!.deer[0]);
+    all.run(0.1);
+    return { ...all, deer };
+  };
+  it('on the gold brings a stag down at once, and the others run', () => {
+    const { stalk, run, deer, player, of, home } = aimed();
+    expect(stalk.target).toBe(deer);
+    expect(stalk.draw()).toBe(true);
+    run(SHOT.draw + SHOT.swing / 2);
+    stalk.loose();
+    run(0.5);
+    expect(of('deerFell')).toHaveLength(1);
+    expect(deer.fallen).not.toBeNull();
+    expect(player.xp.hunting).toBe(QUARRIES.stag.xp);
+    expect(player.stock.count('arrow')).toBe(19);
+    expect(player.quests.did('stag')).toBeTruthy();
+    run(3);
+    expect(deer.gone).toBe(true);
+    const has = (good: 'venison' | 'hide' | 'antler') =>
+      player.stock.count(good) + home.loose.filter((l) => l.what === good).length;
+    expect([has('venison'), has('hide'), has('antler')]).toEqual([3, 1, 1]);
+  });
+  it('beside the gold misses, and nobody is hurt', () => {
+    const { stalk, run, deer, of, home } = aimed();
+    stalk.draw();
+    run(SHOT.draw + 0.05);
+    stalk.loose();
+    run(1);
+    expect(of('arrowMissed')).toHaveLength(1);
+    expect(deer.flees).toBe(true);
+    expect(deer.stands).toBe(true);
+    // The arrow is still good.
+    expect(home.loose.some((l) => l.what === 'arrow')).toBe(true);
+  });
+  it('that is let go too soon costs nothing', () => {
+    const { stalk, run, player, deer } = aimed();
+    stalk.draw();
+    run(SHOT.draw / 2);
+    stalk.loose();
+    run(0.5);
+    expect(player.stock.count('arrow')).toBe(20);
+    expect(deer.flees).toBe(false);
+  });
+});
+
+describe('the white stag', () => {
+  it('comes on some mornings to who knows how to hunt, and is never a target', () => {
+    const { home, player, stalk, run, of } = start();
+    const isThere = () => {
+      let mornings = 0;
+      for (let day = 0; day < 40; day++) {
+        player.energy.nights += 1;
+        home.deer.dawn();
+        if (home.deer.white.deer[0]!.stands) mornings += 1;
+      }
+      return mornings;
+    };
+    expect(isThere()).toBe(0);
+    player.gain('hunting', 20_000);
+    const mornings = isThere();
+    expect(mornings).toBeGreaterThan(3);
+    expect(mornings).toBeLessThan(20);
+
+    const [stag] = home.deer.white.deer;
+    stag!.gone = false;
+    stalk.start();
+    const { x, z } = home.hero.position;
+    stag!.body.place({ x, z: z + WHITE_STAG.bows - 0.5 }, 0);
+    run(0.1);
+    expect(stalk.target?.isWhite).not.toBe(true);
+    expect(of('whiteStagBows')).toHaveLength(1);
+    run(4);
+    expect(stag!.gone).toBe(true);
+    expect(
+      player.stock.count('silverantler') + home.loose.filter((l) => l.what === 'silverantler').length,
+    ).toBe(1);
+  });
+});

@@ -148,7 +148,7 @@ export class Items {
   get pace(): number {
     return 1 + this.sum('pace');
   }
-  private get wornIds(): ItemId[] {
+  get wornIds(): ItemId[] {
     return SLOT_IDS.flatMap((slot) => this.worn[slot]?.id ?? []);
   }
 

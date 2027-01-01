@@ -60,10 +60,11 @@ import type { Emitter } from '../core/events';
 import type { GameEvents, HintId } from '../core/gameEvents';
 import { siteName } from '../core/home/crew';
 import type { WhyNot } from '../core/home/helpers';
+import type { SoundId, WhyNoHunt } from '../core/home/stalk';
 import { regionAt } from '../core/home/layout';
 import { landAt, outerAt } from '../core/home/sea';
 import { isRestored } from '../core/home/plants';
-import { distance } from '../core/math';
+import { clamp, distance, type Vec2 } from '../core/math';
 import { mealGives } from '../core/rules/energy';
 import { levelOf } from '../core/rules/skills';
 import { captainAt, givesBoost, isBossWave, rankAt, stageOf } from '../core/rules/waves';
@@ -79,7 +80,7 @@ import {
   trophyPicture,
   nameOf,
 } from './names';
-import { cheer, got, note, say } from './messages';
+import { cheer, clearBanner, got, note, say } from './messages';
 import { useGame } from './store';
 import { unlockName, unlockPicture } from './unlocks';
 
@@ -165,6 +166,19 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   cowMilked: ['perfect', 'success'],
   cowHit: ['thud', 'medium'],
   cowFell: ['moo', 'heavy'],
+  huntStarts: ['hunt', 'medium'],
+  huntRefused: ['no', 'light'],
+  huntEnds: ['back'],
+  huntDraws: ['pull', 'light'],
+  bowLowered: ['back'],
+  arrowLoosed: ['loose', 'medium'],
+  twigSnaps: ['twig', 'heavy'],
+  deerLooks: ['notice', 'medium'],
+  huntNoticed: ['bark', 'heavy'],
+  deerFell: ['perfect', 'success'],
+  arrowMissed: ['thud', 'light'],
+  whiteStagBows: ['spirit', 'success'],
+  whiteStagLeaves: ['spirit'],
   cooked: ['perfect', 'light'],
   ate: ['eat', 'light'],
   fellAsleep: ['lullaby'],
@@ -267,6 +281,8 @@ export function skillPicture(skill: SkillId): PictureId {
       return toolPicture('hoe', Math.max(2, gear.hoe) as Tier);
     case 'fishing':
       return toolPicture('rod', useGame.getState().game.player.rod);
+    case 'hunting':
+      return 'stag';
     case 'cooking':
       return 'grilled';
     case 'carrying':
@@ -320,6 +336,7 @@ export function connectFeedback(events: Emitter<GameEvents>): void {
     });
   }
   connectHome(events);
+  connectHunt(events);
   connectWild(events);
   connectSurprises(events);
 }
@@ -987,6 +1004,77 @@ function connectHome(events: Emitter<GameEvents>): void {
   events.on('anvilOpened', () => useGame.getState().openSheet('anvil'));
   events.on('huntOpened', () => useGame.getState().openSheet('hunt'));
   events.on('gateEntered', () => useGame.getState().dispatchScreen({ type: 'go', to: 'wild' }));
+}
+
+const NO_HUNT: Record<WhyNoHunt, readonly [string, string]> = {
+  home: ['Too close to home', 'Deer stay far away from campfires and the village'],
+  bow: ['You need a bow', 'Make one at the anvil'],
+  arrows: ['You have no arrows', 'Make some at the anvil, from wood and a bar'],
+  gone: ['No deer left today', 'They are back tomorrow morning'],
+  empty: ['No deer around here', 'They love the river. Look further along the water'],
+};
+const HUNT_SOUNDS: Record<SoundId, SoundCue> = { hoof: 'hoof', snort: 'snort', leaves: 'rustle' };
+/** Paces at which a sound is almost gone. */
+const SILENT_FROM = 105;
+
+function connectHunt(events: Emitter<GameEvents>): void {
+  const home = () => useGame.getState().game.home;
+  /** From the side where it is in the picture. */
+  const playAt = (cue: SoundCue, at: Vec2, more = 1) => {
+    const { x, z } = home().hero.position;
+    const [dx, dz] = [at.x - x, at.z - z];
+    const side = clamp((dx - dz) / 34, -0.9, 0.9);
+    audio.playFrom(cue, side, more * clamp(1 - Math.hypot(dx, dz) / SILENT_FROM, 0.12, 1));
+  };
+  events.on('huntStarts', ({ first }) => {
+    clearBanner();
+    audio.hush(true);
+    if (first) window.setTimeout(() => home().stalk.active && useGame.getState().openSheet('stalk'), 900);
+  });
+  events.on('huntRefused', ({ why }) =>
+    say(...NO_HUNT[why], { bad: true, picture: why === 'arrows' ? 'arrow' : 'deer' }),
+  );
+  events.on('huntEnds', ({ why }) => {
+    audio.hush(false);
+    if (why === 'home')
+      say('The hunt is over', 'No deer come this close to your fire', { picture: 'campfire' });
+  });
+  events.on('deerHeard', ({ at, sound, white }) =>
+    playAt(white ? 'gem' : HUNT_SOUNDS[sound], at, white ? 0.8 : 1),
+  );
+  events.on('deerFlees', ({ at }) => playAt('gallop', at));
+  events.on('huntNoticed', ({ by }) =>
+    say(
+      by === 'heard' ? 'It heard you' : 'It saw you',
+      by === 'heard' ? 'Push lightly, and mind the wind' : 'Come from behind, and hide in bushes',
+      {
+        bad: true,
+        picture: 'deer',
+      },
+    ),
+  );
+  events.on('arrowMissed', () =>
+    say('Missed', 'Your arrow lies there. Let go when the ring is gold', { bad: true, picture: 'arrow' }),
+  );
+  events.on('deerFell', ({ quarry, first }) => {
+    if (first) proud(quarry, `Your first ${quarry}`, 'Roast the venison, and make leather of the hide');
+  });
+  events.on('whiteStagSeen', () =>
+    window.setTimeout(
+      () =>
+        say('Somebody saw a white stag', 'Go on a hunt, and come very close to it', { picture: 'whitestag' }),
+      5200,
+    ),
+  );
+  events.on('whiteStagBows', ({ first }) =>
+    window.setTimeout(
+      () =>
+        first
+          ? proud('whitestag', 'The white stag', 'It bows to you, and leaves one of its antlers')
+          : say('The white stag knows you', 'It leaves you ten gems', { picture: 'whitestag' }),
+      1700,
+    ),
+  );
 }
 
 function connectMine(events: Emitter<GameEvents>): void {

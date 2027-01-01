@@ -15,7 +15,9 @@ import {
   UnsignedByteType,
   Vector2,
   Vector3,
+  Vector4,
 } from 'three';
+import { SIGHT, STEALTH } from '../../core/data';
 import { palette } from '../palette';
 
 const FLAT = `
@@ -217,6 +219,101 @@ export function buildingGrid() {
     1,
   );
   return Object.assign(mesh, { footing });
+}
+
+/** Deer whose sight shows at once. */
+export const EYES = 5;
+const SENSES = { size: 76, cell: 2 };
+const glsl = (n: number) => n.toFixed(4);
+
+/**
+ * What a hunter has to know, on the ground: how far their steps are heard, blown away by the wind, and how far every
+ * deer sees. It shows the same numbers as `core/rules/stalk.ts`: whoever stands in the light of a deer is seen.
+ */
+export function senses() {
+  const material = new ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: {
+      noiseColor: { value: new Color(palette.hunt.noise) },
+      calm: { value: new Color(palette.hunt.sight[0]) },
+      wary: { value: new Color(palette.hunt.sight[1]) },
+      sure: { value: new Color(palette.hunt.sight[2]) },
+      hero: { value: new Vector2() },
+      /** How far the steps are heard in calm air. */
+      noise: { value: 0 },
+      /** Where the wind blows to. */
+      wind: { value: new Vector2(0, 1) },
+      /** Of every deer its place, and the way it looks. */
+      eyes: { value: Array.from({ length: EYES }, () => new Vector4()) },
+      /** How far it sees, next to a hero in the open, and how sure it is that somebody is there. */
+      minds: { value: Array.from({ length: EYES }, () => new Vector2()) },
+      time: { value: 0 },
+      show: { value: 0 },
+    },
+    vertexShader: `
+      varying vec2 vAt;
+      void main() {
+        vec4 p = modelMatrix * vec4(position, 1.);
+        vAt = p.xz;
+        gl_Position = projectionMatrix * viewMatrix * p;
+      }`,
+    fragmentShader: `
+      uniform vec3 noiseColor, calm, wary, sure;
+      uniform vec2 hero, wind, minds[${EYES}];
+      uniform vec4 eyes[${EYES}];
+      uniform float noise, time, show;
+      varying vec2 vAt;
+      vec4 over(vec4 top, vec4 under) {
+        float a = top.a + under.a * (1. - top.a);
+        return vec4((top.rgb * top.a + under.rgb * under.a * (1. - top.a)) / max(a, .001), a);
+      }
+      float edge(float r, float at, float wide, float w) {
+        return smoothstep(at - wide - w, at - wide, r) * (1. - smoothstep(at - w, at, r));
+      }
+      void main() {
+        float w = max(fwidth(vAt.x), fwidth(vAt.y)) * 1.3;
+        vec4 ink = vec4(0.);
+        vec2 off = vAt - hero;
+        float r = length(off);
+        if (noise > .1) {
+          float along = dot(off / max(r, .001), wind);
+          float reach = noise * (along > 0. ? mix(1., ${glsl(STEALTH.windFor)}, along) : mix(1., ${glsl(STEALTH.windAgainst)}, -along));
+          float part = r / reach, inside = 1. - smoothstep(.99, 1., part);
+          // Waves run out with every step, and get weaker on the way.
+          float wave = smoothstep(.72, 1., sin((part * 2.6 - time * 1.5) * 6.2832)) * (1. - part) * .5;
+          float a = inside * (.05 + .1 * part * part + wave) + edge(r, reach, .1, w) * .85;
+          ink = vec4(noiseColor, min(a, 1.));
+        }
+        for (int i = 0; i < ${EYES}; i++) {
+          float far = minds[i].x, mind = minds[i].y;
+          if (far < .01) continue;
+          vec2 to = vAt - eyes[i].xy;
+          float d = length(to);
+          float turned = acos(clamp(dot(to / max(d, .001), eyes[i].zw), -1., 1.)) / 1.5708;
+          float soft = smoothstep(0., 1., turned < 1. ? turned : turned - 1.);
+          float reach = far * (turned < 1.
+            ? mix(${glsl(SIGHT.front)}, ${glsl(SIGHT.side)}, soft)
+            : mix(${glsl(SIGHT.side)}, ${glsl(SIGHT.back)}, soft));
+          float part = d / reach;
+          vec3 color = mind < .5 ? mix(calm, wary, mind * 2.) : mix(wary, sure, mind * 2. - 1.);
+          float inside = 1. - smoothstep(.985, 1., part);
+          // Rays from the eyes, so that it reads as a look and not as a place.
+          float rays = .5 + .5 * sin(atan(to.x, to.y) * 46.);
+          float a = inside * (.19 + .18 * (1. - part) + .05 * rays * part + .2 * mind);
+          // What it is sure of fills up from the deer on.
+          a += inside * (1. - smoothstep(mind * 1.05 - .03, mind * 1.05, part)) * step(.02, mind) * .2;
+          a += edge(d, reach, .13, w) * (.75 + .25 * mind);
+          ink = over(vec4(color, min(a, 1.)), ink);
+        }
+        ink.a *= show * (1. - smoothstep(${glsl(SENSES.size / 2 - 6)}, ${glsl(SENSES.size / 2 - 1)}, r));
+        if (ink.a < .004) discard;
+        gl_FragColor = ink;
+        #include <colorspace_fragment>
+      }`,
+  });
+  const { size, cell } = SENSES;
+  return onGround(new Mesh(new PlaneGeometry(size, size, size / cell, size / cell), material), 1);
 }
 
 /** The arrow that floats above the next goal. */

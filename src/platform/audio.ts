@@ -187,6 +187,68 @@ const CUES = {
   squirt: (s, j) => {
     for (let i = 0; i < 3; i++) s.noise(0.13, (1700 + i * 260) * j, { q: 2.2, gain: 0.26, delay: i * 0.24 });
   },
+  /** A dry twig below a foot. */
+  twig: (s, j) => {
+    s.noise(0.05, 3200 * j, { q: 1.6, gain: 1 });
+    s.tone(1250 * j, 0.05, { type: 'square', gain: 0.07, to: 420 });
+    s.noise(0.09, 1500 * j, { q: 1.2, gain: 0.5, delay: 0.045 });
+  },
+  /** Somebody goes into a bush, or something does. */
+  rustle: (s, j) => {
+    for (const [i, gain] of [0.2, 0.3, 0.16, 0.1].entries())
+      s.noise(0.15, (3600 + i * 500) * j, { q: 0.7, gain, delay: i * 0.085 });
+  },
+  hoof: (s, j) => {
+    for (const [i, delay] of [0, 0.16, 0.42, 0.57].entries()) {
+      s.noise(0.07, 620 * j, { q: 0.9, gain: 0.34, delay });
+      s.tone((i % 2 ? 128 : 150) * j, 0.11, { gain: 0.5, to: 62, delay });
+    }
+  },
+  gallop: (s, j) => {
+    for (let i = 0; i < 9; i++) {
+      const delay = i * 0.115 + (i % 3) * 0.02;
+      s.tone((120 + (i % 3) * 18) * j, 0.1, { gain: 0.55 - i * 0.045, to: 55, delay });
+      s.noise(0.07, 540 * j, { gain: 0.36 - i * 0.03, delay });
+    }
+  },
+  snort: (s, j) => {
+    s.noise(0.2, 820 * j, { q: 1.3, gain: 0.55 });
+    s.noise(0.26, 560 * j, { q: 1.6, gain: 0.45, delay: 0.17 });
+  },
+  /** A deer that saw somebody barks once, and everybody runs. */
+  bark: (s, j) => {
+    s.tone(430 * j, 0.2, { type: 'sawtooth', gain: 0.13, to: 250 * j, attack: 0.012 });
+    s.noise(0.18, 1000 * j, { q: 1.2, gain: 0.5 });
+  },
+  /** The string of a bow, pulled and let go. */
+  pull: (s) => {
+    s.tone(92, 0.5, { type: 'sawtooth', gain: 0.03, to: 168, attack: 0.08 });
+    s.noise(0.42, 900, { q: 5, gain: 0.1 });
+  },
+  loose: (s, j) => {
+    s.tone(210 * j, 0.22, { type: 'triangle', gain: 0.4, to: 96 });
+    s.noise(0.24, 2600 * j, { q: 0.9, gain: 0.34, delay: 0.02 });
+  },
+  /** One beat: somebody looks up. */
+  notice: (s) => {
+    s.tone(74, 0.2, { gain: 0.8, to: 46 });
+    s.tone(587, 0.34, { type: 'triangle', gain: 0.1, to: 554, delay: 0.02, attack: 0.02 });
+  },
+  hunt: (s) => {
+    for (const [f, delay] of [
+      [196, 0],
+      [294, 0.2],
+      [392, 0.42],
+    ] as const) {
+      s.tone(f, 0.62, { type: 'triangle', gain: 0.17, delay, attack: 0.05 });
+      s.tone(f * 2, 0.5, { gain: 0.05, delay, attack: 0.05 });
+    }
+  },
+  spirit: (s) =>
+    [659, 988, 1319, 1976, 1568].forEach((f, i) => {
+      s.tone(f, 1.5, { gain: 0.11, delay: i * 0.19, attack: 0.05 });
+      s.tone(f * 1.005, 1.3, { type: 'triangle', gain: 0.05, delay: i * 0.19, attack: 0.05 });
+    }),
   horn: (s) => {
     s.tone(147, 1.1, { type: 'sawtooth', gain: 0.08, to: 139, attack: 0.12 });
     s.tone(220, 1.1, { type: 'triangle', gain: 0.2, to: 208, attack: 0.12 });
@@ -237,6 +299,7 @@ export class AudioEngine {
   private synth: Synth | null = null;
   private music: Music | null = null;
   private levels = { sound: 1, music: 1 };
+  private hushed = false;
   private mood: Mood = 'home';
   private readonly lastPlayed = new Map<SoundCue, number>();
   private streak = { length: 0, at: -1 };
@@ -247,7 +310,7 @@ export class AudioEngine {
       this.synth = new Synth();
       this.music = new Music(this.synth);
       this.music.play(this.mood);
-      this.synth.setLevels(this.levels);
+      this.mix();
     }
     this.synth.resume();
   }
@@ -260,9 +323,22 @@ export class AudioEngine {
   /** 0 is silent, and 1 as loud as it was made to be. */
   setLevels(levels: { sound: number; music: number }): void {
     this.levels = levels;
-    this.synth?.setLevels(levels);
+    this.mix();
+  }
+  /** The music steps back for somebody who has to listen. */
+  hush(on: boolean): void {
+    this.hushed = on;
+    this.mix();
+  }
+  private mix(): void {
+    const { sound, music } = this.levels;
+    this.synth?.setLevels({ sound, music: music * (this.hushed ? 0.3 : 1) });
   }
 
+  /** Something in the world: from the left or the right, -1 to 1, and softer when it is far, 0 to 1. */
+  playFrom(cue: SoundCue, side: number, loud: number): void {
+    this.synth?.from(side, loud, () => this.play(cue));
+  }
   play(cue: SoundCue): void {
     const { synth } = this;
     if (!synth?.running) return;

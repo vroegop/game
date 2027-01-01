@@ -24,6 +24,8 @@ const TITLE_AT = { x: CAMP.x + 1, z: CAMP.z };
 const FAR_FROM_HOME = 40;
 /** Zoomed out: higher, steeper and with a wider lens, so the ground around the hero reads like a plan. */
 const OVERVIEW = { fov: 42, tilt: 1.12, far: 100 };
+/** On a hunt the camera is further back, and closer again for the shot. It looks a part of the way to what may notice the hero. */
+const HUNT = { fov: 28, tilt: 0.88, far: 73, aims: 56, towards: 0.3, most: 6 };
 /** Paces above the ground that the camera looks at. */
 const LOOKS_AT = 0.6;
 /** Half the width of the area with shadows, from close by and from above. */
@@ -280,8 +282,25 @@ export class HomeCamera implements View, GroundPointer {
       goal.far = lerp(now === 'bed' ? 34 : now ? 42 : far, OVERVIEW.far, out) * wide;
       goal.up = LOOKS_AT;
       goal.ahead = 0;
+      if (stage.game.home.stalk.active) this.hunt(wide);
     }
     goal.up += stage.heightAt(goal.x, goal.z);
+  }
+
+  /** The hero and the deer are both in the picture. */
+  private hunt(wide: number): void {
+    const { goal, stage } = this;
+    const { stalk } = stage.game.home;
+    const { fov, tilt, far, aims, towards, most } = HUNT;
+    const aiming = stalk.drawn !== null;
+    Object.assign(goal, { fov, tilt, far: (aiming ? aims : far) * wide, out: 0 });
+    const look = stalk.target ?? stalk.watcher;
+    if (!look) return;
+    const { x, z } = look.body.position;
+    const [dx, dz] = [x - goal.x, z - goal.z];
+    const part = Math.min(aiming ? 0.5 : towards, most / Math.hypot(dx, dz));
+    goal.x += dx * part;
+    goal.z += dz * part;
   }
 
   private light(): void {

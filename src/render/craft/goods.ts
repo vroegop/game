@@ -4,6 +4,7 @@ import { bake, build } from '../engine/geometry';
 import { tint, type Models } from '../engine/models';
 import { dye } from '../engine/paint';
 import { palette } from '../palette';
+import { looseAntler, venison } from './antlers';
 import { block, shapes } from './block';
 import { crystal, star } from './crystal';
 import { eggs, wool } from './barns';
@@ -103,6 +104,12 @@ export function goods(models: Models, what: LooseId): Group {
       return wool();
     case 'beef':
       return beef();
+    case 'venison':
+      return venison();
+    case 'antler':
+      return looseAntler();
+    case 'silverantler':
+      return looseAntler(true);
     case 'hide':
       return rolledHide();
     case 'fish':
@@ -142,6 +149,8 @@ export function goods(models: Models, what: LooseId): Group {
     case 'pancakes':
     case 'omelette':
     case 'cake':
+    case 'venisonroast':
+    case 'gamepie':
       return harvestMeal(models, what);
     case 'seed': {
       const seed = build(timber('seed'));

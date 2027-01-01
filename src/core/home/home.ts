@@ -95,6 +95,8 @@ import type { KeeperReport } from './keepers';
 import { DeepMine, newMine, type MineReport, type MineState } from './deepMine';
 import { Fields, newFields, type FieldsState } from './fields';
 import { newWild, Wild, type WildState } from './wild';
+import { DEER_RADIUS, DeerHerds, newDeer, type DeerState } from './deer';
+import { Stalk } from './stalk';
 import { Herds, newHerds, type Cow, type HerdsState } from './herds';
 import { BARN_IDS, isBarn, Livestock } from './livestock';
 import { Fishing, newFish } from './fishing';
@@ -169,6 +171,7 @@ export interface HomeState extends PlantsState {
   works: WorksState;
   wild: WildState;
   herds: HerdsState;
+  deer: DeerState;
   /** Fish left at each fishing spot. */
   fish: number[];
   map: ExploreState;
@@ -216,6 +219,7 @@ export const newHome = (): HomeState => ({
   works: newWorks(),
   wild: newWild(),
   herds: newHerds(),
+  deer: newDeer(),
   fish: newFish(),
   map: newExploration(),
   quickMoves: newQuickMoves(),
@@ -344,6 +348,13 @@ export interface World {
   timers: Timers;
 }
 
+/** The river, as things that stand in the way. */
+interface GroundCache {
+  key: string;
+  ground: Ground;
+  wilds?: Ground;
+}
+const WATER: ReadonlySet<Circle> = new Set<Circle>(HOME_RIVER.deep);
 const HERO_RADIUS = 0.32;
 /** From this close the hero uses a furnace, an anvil or a chest. */
 const STATION_REACH = 2.5;
@@ -397,6 +408,9 @@ export class HomeSim {
   readonly drops: Drops;
   readonly wild: Wild;
   readonly herds: Herds;
+  readonly deer: DeerHerds;
+  /** A hunt for deer, with rules of its own. */
+  readonly stalk: Stalk;
   readonly livestock: Livestock;
   readonly kitchen: Kitchen;
   readonly hearths: Hearths;
@@ -465,7 +479,7 @@ export class HomeSim {
   /** What the button would do without the open menu. It shows above the menu, so that nothing is covered. */
   beside: Offer | null = null;
   private readonly cooldown = { stow: 0, gate: 0 };
-  private groundCache: { key: string; ground: Ground } | null = null;
+  private groundCache: GroundCache | null = null;
   /** What never moves: water, hills, landmarks and fires. */
   readonly fixed: Near<Circle>;
   private built = new Near<Circle>();
@@ -531,6 +545,8 @@ export class HomeSim {
     this.drops = new Drops(this);
     this.wild = new Wild(this, state.wild);
     this.herds = new Herds(this, state.herds);
+    this.deer = new DeerHerds(this, state.deer);
+    this.stalk = new Stalk(this);
     this.livestock = new Livestock(this);
     settle(this);
     this.drops.layString();
@@ -573,6 +589,7 @@ export class HomeSim {
       works: this.works.save(),
       wild: this.wild.save(),
       herds: this.herds.save(),
+      deer: this.deer.save(),
       fish: this.fishing.save(),
       map: this.explorer.save(),
       quickMoves: this.quickMoves.save(),
@@ -642,6 +659,7 @@ export class HomeSim {
       this.stepOthers(dt);
       return this.updateOffer();
     }
+    if (this.stalk.active) return this.stepHunt(dt);
     // A voyage is a rest: only fishing costs energy at sea, or the way to far islands would take the whole day.
     // Nobody has to hurry in a menu, but the land is work.
     if (
@@ -673,6 +691,7 @@ export class HomeSim {
       }
       this.fields.fill();
     }
+    if (this.walking && this.playing) this.deer.startle();
     this.herds.keepOut(hero.position, HERO_RADIUS);
     this.keepOut(hero.position, HERO_RADIUS, 0.3);
     hero.step(dt);
@@ -693,10 +712,38 @@ export class HomeSim {
     this.updateOffer();
   }
 
+  /** On a hunt the day stands still, and there is nothing to do but to listen, sneak and shoot. */
+  private stepHunt(dt: number): void {
+    const { hero, stalk } = this;
+    this.target = this.spared = null;
+    const length = stalk.walk(this.controllable ? this.input.amount : 0, dt);
+    const { how, speed } = stalk.step;
+    this.walking = how === 'run' ? this.input.amount : 0;
+    if (length) {
+      hero.heading = this.input.heading;
+      this.advance(length);
+    }
+    if (length && hero.busy) hero.stop();
+    if (how === 'run') hero.move('run', 0.6 + (speed / WALK_SPEED) * 0.5);
+    else if (how === 'sneak') hero.move('sneak', 0.45 + speed * 0.42);
+    else hero.move(stalk.drawn === null ? 'crouch' : 'aim');
+    hero.lift = this.floorAt(hero.position);
+    this.survey();
+    this.herds.keepOut(hero.position, HERO_RADIUS);
+    this.keepOut(hero.position, HERO_RADIUS, 0.3);
+    hero.step(dt);
+    if (this.controllable) stalk.update(dt);
+    this.explorer.step(dt);
+    this.stepLoose(dt);
+    this.stepOthers(dt);
+    this.updateOffer();
+  }
+
   private stepOthers(dt: number): void {
     for (const helper of this.helpers) helper.step(dt);
     this.strangers.step(dt);
     this.herds.step(dt);
+    this.deer.step(dt);
     this.livestock.step(dt);
     this.folk.step(dt);
     this.surprises.step(dt);
@@ -891,7 +938,18 @@ export class HomeSim {
   get ground(): Ground {
     return this.survey().ground;
   }
-  private survey() {
+  /** The same for somebody who swims, and who is as wide as a deer. */
+  get wilds(): Ground {
+    const now = this.survey();
+    const inside = (x: number, z: number) => inlandAt(x, z) > 2;
+    return (now.wilds ??= new Ground(
+      DEER_RADIUS,
+      (p, reach) => this.obstacles(p, reach).filter((circle) => !WATER.has(circle)),
+      this.pieces.walls,
+      inside,
+    ));
+  }
+  private survey(): GroundCache {
     const { plants, pieces, gate } = this;
     const { moving } = this.builder;
     const key = `${plants.version},${pieces.version},${this.repairs.version},${gate.open},${this.strangers.version},${this.folk.version},${this.greatFires.version},${this.surprises.version},${this.village.version},${moving?.key ?? ''}`;
@@ -917,6 +975,14 @@ export class HomeSim {
   keepOut(p: Vec2, radius: number, byWalls = radius): void {
     pushOut(p, radius, this.obstacles(p, radius));
     blockWalls(p, byWalls, this.pieces.walls);
+  }
+  /** The same for an animal that swims. */
+  keepOutDry(p: Vec2, radius: number): void {
+    pushOut(
+      p,
+      radius,
+      this.obstacles(p, radius).filter((circle) => !WATER.has(circle)),
+    );
   }
   /** Whether something round stands here, such as a tree or a rock. */
   isBlocked(at: Vec2, radius: number): boolean {
@@ -1951,7 +2017,7 @@ export class HomeSim {
   private findOffer(menus: boolean): Offer | null {
     const { player, hero, gate } = this;
     const { stock, gear } = player;
-    if (!this.controllable || this.boat.hopping) return null;
+    if (!this.controllable || this.boat.hopping || this.stalk.active) return null;
     if (this.boat.aboard) return this.fishing.offer ?? this.boat.offer ?? this.offerMeal();
     if (gear.axe && !gear.pick && stock.has(FLINT_PICK_COST)) {
       const run = () => this.makePickaxe();

@@ -20,6 +20,7 @@ import { QuestSheet } from './QuestSheet';
 import { RestSheet } from './RestSheet';
 import { SettingsSheet } from './Settings';
 import { ShipSheet } from './ShipSheet';
+import { StalkSheet } from './StalkSheet';
 import { TalkSheet } from './TalkSheet';
 import { TradeSheet } from './TradeSheet';
 
@@ -45,6 +46,7 @@ const sheets: Record<SheetId, ComponentType<SheetProps>> = {
   trade: TradeSheet,
   away: AwaySheet,
   hunt: HuntSheet,
+  stalk: StalkSheet,
   feedback: FeedbackSheet,
   settings: SettingsSheet,
   ship: ShipSheet,

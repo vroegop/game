@@ -53,7 +53,7 @@ import { treeParts } from '../../src/render/craft/trees';
 import { waystone } from '../../src/render/craft/waystone';
 import { tool } from '../../src/render/craft/tools';
 import { bake, build } from '../../src/render/engine/geometry';
-import { loadModels, type Models, tint } from '../../src/render/engine/models';
+import { type AnimalId, loadModels, type Models, tint } from '../../src/render/engine/models';
 import { LOOKS } from '../../src/render/home/sceneryView';
 import { palette } from '../../src/render/palette';
 
@@ -203,9 +203,9 @@ function subject(models: Models, id: PictureId): readonly [Object3D, Direction] 
   }
   const rod = /^rod([2-4])$/.exec(id);
   if (rod) return [tilted(tool(models, 'rod', Number(rod[1]) as Tier)), [1.5, 0.3, 0.2]];
-  const animal = /^(hen|sheep|cow)([1-3]?)$/.exec(id);
+  const animal = /^(hen|sheep|cow|deer|stag)([1-3]?)$/.exec(id === 'whitestag' ? 'stag2' : id);
   if (animal) {
-    const who = animal[1] as 'hen' | 'sheep' | 'cow';
+    const who = animal[1] as AnimalId;
     const herd = new HerdMesh(models.animals[who], [palette.coats[who][Number(animal[2])]!]);
     herd.mesh.frustumCulled = false;
     herd.play(0, 'idle');
