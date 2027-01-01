@@ -277,7 +277,14 @@ function HearthSign({ hearth }: { hearth: HearthState }) {
 /** Above a helper who is close: what they gather, and how far the next piece is. */
 function HelperSign({ helper }: { helper: Helper }) {
   const doing = useLive(() => helper.activity);
-  const picture = 'duty' in doing ? doing.duty : doing.what === 'build' ? 'hammer' : null;
+  const picture =
+    'duty' in doing
+      ? doing.duty
+      : doing.what === 'build'
+        ? 'hammer'
+        : doing.what === 'mine' && !doing.waits
+          ? 'minecart'
+          : null;
   return (
     <div
       ref={overlay.ref(`helper-${helper.owner}`)}

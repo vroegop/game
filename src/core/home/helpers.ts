@@ -15,6 +15,7 @@ import { dutiesWith, helperRate } from '../rules/helpers';
 import { Body } from '../sim/body';
 import { placesFor } from './forage';
 import type { HomeSim } from './home';
+import { MineShift } from './mineShift';
 import { lieDown } from './night';
 import { CAMP } from './island';
 import { landAt } from './sea';
@@ -43,9 +44,11 @@ export type Activity =
   | { what: 'gather' | 'bring'; duty: DutyId }
   | { what: 'build'; at: SiteId }
   | { what: 'sleep' }
+  /** In the Deep Mine, where a full cart makes them wait. */
+  | { what: 'mine'; waits: boolean }
   | { what: 'idle'; why: WhyNot };
 
-type Task = 'rest' | 'toPlace' | 'gather' | 'toChest' | 'asleep' | 'toSite' | 'build' | 'toHome';
+type Task = 'rest' | 'toPlace' | 'gather' | 'toChest' | 'asleep' | 'toSite' | 'build' | 'toHome' | 'dig';
 
 /** Someone who lives with the player and brings in what lies around. */
 export class Helper {
@@ -68,6 +71,7 @@ export class Helper {
   /** What they went to build. */
   private site: SiteId | null = null;
   private readonly trip: Trip;
+  private readonly shift: MineShift;
   private livesAt: { bed: Vec2 | null; land: LandId } = { bed: null, land: 'home' };
 
   /** Their number among the owners of beds. */
@@ -88,6 +92,7 @@ export class Helper {
     this.body = new Body(home.freeSpot(this.bed));
     this.walker = new Walker(home, this.body, HELPER.speed);
     this.trip = new Trip(home, this.body, this.walker);
+    this.shift = new MineShift(home, this.body, this.walker, this.id);
   }
   save(): HelperState {
     return { id: this.id, duties: [...this.duties], ready: { ...this.ready } };
@@ -132,6 +137,7 @@ export class Helper {
     if (this.task === 'asleep') return { what: 'sleep' };
     const job = this.home.crew.jobOf(this);
     if (job) return { what: 'build', at: job.id };
+    if (this.home.mine.has(this.id)) return { what: 'mine', waits: this.home.mine.isFull };
     if (this.carrying) return { what: 'bring', duty: this.carrying };
     const { duty } = this;
     if (duty) return { what: 'gather', duty };
@@ -176,9 +182,9 @@ export class Helper {
     return known.list;
   }
 
-  /** Time passes. This also counts while nobody sees them walk. Whoever builds gathers nothing. */
+  /** Time passes. This also counts while nobody sees them walk. Whoever builds or digs gathers nothing. */
   pass(dt: number): void {
-    if (this.home.crew.jobOf(this)) return;
+    if (this.home.crew.jobOf(this) || this.home.mine.has(this.id)) return;
     const { duty } = this;
     if (duty) this.ready[duty] += dt * this.rate(duty);
   }
@@ -189,6 +195,7 @@ export class Helper {
   /** One big step for the time the game was closed. Goes down the list as things fill up. */
   away(seconds: number): Goods {
     const brought: Goods = {};
+    if (this.home.mine.has(this.id)) return brought;
     for (let left = seconds * HELPER.awayPace; left > 0;) {
       const { duty } = this;
       if (!duty) break;
@@ -227,6 +234,7 @@ export class Helper {
     if (this.task === 'asleep') return;
     this.carrying = null;
     body.stop();
+    this.shift.leave();
     const bed = this.home.pieces.bedOf(this.owner);
     this.task = 'asleep';
     if (bed) {
@@ -284,6 +292,9 @@ export class Helper {
       case 'toSite':
         if (this.trip.go(this.goal, 0.5, dt)) this.build(BUILDER.blows);
         return;
+      case 'dig':
+        this.shift.step(dt);
+        return;
       case 'toHome':
         if (this.trip.go(this.bed, 2, dt)) this.start('rest');
         return;
@@ -308,16 +319,32 @@ export class Helper {
     }
   }
 
-  /** Leaves everything for something to build, and goes home when it stands. */
+  /** Leaves everything for something to build or for the mine, and goes home when that is over. */
   private followCrew(): void {
-    const { crew } = this.home;
+    const { crew, mine } = this.home;
     const next = crew.jobOf(this)?.id ?? null;
+    const digs = !next && mine.has(this.id);
+    if (digs) {
+      if (this.task === 'dig') return;
+      this.site = null;
+      this.carrying = null;
+      this.shift.begin();
+      return this.start('dig');
+    }
+    if (this.task === 'dig') {
+      this.shift.leave();
+      if (!next) this.goHome();
+    }
     if (next === this.site) return;
     this.site = next;
     this.carrying = null;
     this.told = null;
     if (next) this.goal = crew.standAt(next);
     this.start(next ? 'toSite' : 'toHome');
+    this.trip.begin();
+  }
+  private goHome(): void {
+    this.start('toHome');
     this.trip.begin();
   }
   /** Some blows with the hammer, and then on to another place around it. */

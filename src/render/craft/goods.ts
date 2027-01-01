@@ -13,6 +13,7 @@ import { blossomRoast, fishPlatter, glowcap, grilledFish } from './food';
 import { emberStone, oldGear, spiritGlass } from './rare';
 import { foldedCloth } from './loom';
 import { runes } from './spells';
+import { looseStone } from './stones';
 import { timber } from './timber';
 
 /** A piece of goods as it lies on the ground. */
@@ -54,6 +55,14 @@ export function goods(models: Models, what: LooseId): Group {
     case 'frostpine':
     case 'starwood':
       return log(models, what);
+    case 'amber':
+    case 'moonstone':
+    case 'jade':
+    case 'aquamarine':
+    case 'sapphire':
+    case 'amethyst':
+    case 'diamond':
+      return looseStone(what);
     case 'star':
       return star();
     case 'embersteelbar':

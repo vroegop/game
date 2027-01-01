@@ -73,6 +73,11 @@ export type DeedId =
   /** Found one landmark, and steps of its repair. */
   | `found:${LandmarkId}`
   | `mend:${LandmarkId}`
+  /** Sent someone into the Deep Mine, emptied the cart, set a stone in jewelry, and layers that are open. */
+  | 'miners'
+  | 'cart'
+  | 'setstone'
+  | 'layer'
   /** Landmarks that work again. */
   | 'repaired'
   /** Steps of the Great Fire, neighbours that the player met and gave a home, and requests from the board. */
@@ -156,6 +161,7 @@ export const BEST_DEEDS: readonly DeedId[] = [
   'mend:mine',
   'mend:wreck',
   'repaired',
+  'layer',
   'fire',
   'hearts',
   'bestfriends',
@@ -677,6 +683,55 @@ export const QUESTS = {
     of: 4,
     gems: 10,
     gives: REPAIRS.mine.gives,
+  },
+  miners: {
+    group: 'craft',
+    after: 'mendMine',
+    icon: 'mine',
+    text: 'Send someone into the Deep Mine',
+    hint: 'Stand at the mine and look down the shaft. Your crew digs on while you are away',
+    deed: 'miners',
+    gives: 'Ore, metal and precious stones',
+  },
+  setstone: {
+    group: 'craft',
+    after: 'miners',
+    icon: 'amber',
+    text: 'Set a precious stone',
+    hint: 'In a ring or a necklace, at the anvil. Each stone does something else, and you can always take it out again',
+    deed: 'setstone',
+    gems: 5,
+  },
+  layer2: {
+    group: 'craft',
+    after: 'miners',
+    icon: 'moonstone',
+    text: 'Break through to the iron seams',
+    hint: 'Your crew digs until a wall stops them. Bring what it takes, and break it yourself',
+    deed: 'layer',
+    of: 2,
+    gems: 5,
+    gives: 'Another precious stone',
+  },
+  layer4: {
+    group: 'craft',
+    after: 'layer2',
+    icon: 'aquamarine',
+    text: 'Reach the drowned caves',
+    hint: 'Eighty metres down. Better picks and a stronger lift help your crew',
+    deed: 'layer',
+    of: 4,
+    gems: 15,
+  },
+  layer7: {
+    group: 'craft',
+    after: 'layer4',
+    icon: 'diamond',
+    text: 'Reach the endless deep',
+    hint: 'Nobody has ever been there. They say that the stones shine by themselves',
+    deed: 'layer',
+    of: 7,
+    gems: 50,
   },
   mendWreck: {
     group: 'mend',
@@ -1322,11 +1377,15 @@ export const QUEST_PATH: readonly QuestId[] = [
   'landmarks',
   'mendOak',
   'mendMine',
+  'miners',
+  'setstone',
+  'layer2',
   'mendWreck',
   'farmer',
   'bread',
   'restored',
   'brig',
+  'layer4',
   'friend',
   'favors',
   'friends',
@@ -1335,5 +1394,6 @@ export const QUEST_PATH: readonly QuestId[] = [
   'rare',
   'hunt',
   'wave10',
+  'layer7',
 ];
 export const questInfo = (id: QuestId): QuestInfo & { icon: QuestIcon; after?: QuestId } => QUESTS[id];

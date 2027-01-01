@@ -206,4 +206,6 @@ export const ORDERS: readonly { good: GoodId; n: number; after: DeedId; who: str
   },
   { good: 'amberwood', n: 6, after: 'amberwood', who: 'A concert hall wants a floor of amberwood.' },
   { good: 'nails', n: 24, after: 'nails', worth: 1, who: 'A shipyard ran out of nails. A shipyard!' },
+  { good: 'amber', n: 5, after: 'setstone', worth: 4, who: 'A scholar pays for amber with a fly in it.' },
+  { good: 'moonstone', n: 4, after: 'setstone', worth: 6, who: 'A bride wants moonstones in her hair.' },
 ];

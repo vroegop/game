@@ -12,13 +12,15 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
-import { CROP_IDS, PROP_IDS, ROCK_KINDS, type StyleId, type TreeKind } from '../../src/core/data';
+import { CROP_IDS, PROP_IDS, ROCK_KINDS, STONE_IDS, type StyleId, type TreeKind } from '../../src/core/data';
 import { partsOf } from '../../src/core/home/housePlan';
 import { dock } from '../../src/render/craft/dock';
 import { fieldShape, type Earth, type Patch } from '../../src/render/craft/field';
 import { farmLooks, SINKS } from '../../src/render/craft/farm';
 import { arch } from '../../src/render/craft/gate';
 import { greatFire } from '../../src/render/craft/greatFire';
+import { mineCart } from '../../src/render/craft/mineCart';
+import { looseStone } from '../../src/render/craft/stones';
 import { propParts } from '../../src/render/craft/mining';
 import {
   formation,
@@ -179,6 +181,13 @@ function subjects(models: Models): Record<string, () => Object3D> {
       ROCK_KINDS.map((kind) => [`rubble ${kind}`, of([[rubble(kind, 'large', true), paint]])]),
     ),
     ...Object.fromEntries(PROP_IDS.map((id) => [`mining ${id}`, of(propParts(models, id, 'ore'))])),
+    ...Object.fromEntries(STONE_IDS.map((id) => [`gemstone ${id}`, () => looseStone(id)])),
+    ...Object.fromEntries(
+      ([0, 1, 2, 3] as const).map((fill) => [
+        `minecart ${fill}`,
+        of(mineCart(fill, fill === 3 ? ['amber', 'jade', 'amethyst'] : [])),
+      ]),
+    ),
     waystone: of(waystone(false)),
     'waystone awake': of(waystone(true)),
     ...Object.fromEntries([1, 2, 3, 4].map((n) => [`better anvil ${n}`, of(betterAnvil(models, n))])),

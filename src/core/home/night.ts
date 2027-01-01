@@ -107,9 +107,10 @@ export class Night {
   private dayAfter(nights: number): number {
     return dayWith(this.comfort, nights) + this.longer;
   }
-  /** Seconds that lights on the isle add. */
+  /** Seconds that lights on the isle add, and amber. */
   private get longer(): number {
-    return this.home.greatFire.longerDay + this.home.repairs.longerDay;
+    const { greatFire, repairs, player } = this.home;
+    return greatFire.longerDay + repairs.longerDay + player.items.bonus('day');
   }
 
   /** Whether the hero can go to bed here and now. Nobody sleeps beside a fire that is out. */

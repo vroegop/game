@@ -14,6 +14,7 @@ import {
   isIslet,
   isPart,
   PART_IDS,
+  STONE_IDS,
   PARTS,
   TROPHIES,
   pieceInfo,
@@ -166,6 +167,11 @@ export type Step =
   /** A skill has to be better first. */
   | { do: 'train'; skill: SkillId; level: number }
   | { do: 'nails' }
+  /** At the mine: send someone down, get a part of the way further, or break the wall. */
+  | { do: 'crew' | 'deeper' | 'props' | 'breakwall' }
+  /** In the cart lies a stone. */
+  | { do: 'emptycart' }
+  | { do: 'setstone' }
   | { do: 'arrows' }
   | { do: 'runes' }
   | { do: 'needle' }
@@ -533,6 +539,15 @@ export class Guide {
         return this.ruin('mine');
       case 'mendWreck':
         return this.ruin('wreck');
+      case 'miners':
+        this.step = { do: 'crew' };
+        return { type: 'place', id: 'mine', at: LANDMARK_SPOTS.mine };
+      case 'setstone':
+        return this.toStone();
+      case 'layer2':
+      case 'layer4':
+      case 'layer7':
+        return this.toLayer();
       case 'restored': {
         const place = LANDMARK_IDS.find((l) => !this.home.repairs.isDone(l));
         return place ? this.ruin(place) : null;
@@ -953,6 +968,31 @@ export class Guide {
     if (step && 'bring' in step) return this.toSite(repairs.needs(id), id, landmark, repairs.near === id);
     if (step) this.step = { do: 'work', at: id, label: step.label };
     return landmark;
+  }
+
+  private toMine(todo: 'crew' | 'deeper' | 'props' | 'breakwall' | 'emptycart'): Landmark {
+    this.step = { do: todo };
+    return { type: 'place', id: 'mine', at: LANDMARK_SPOTS.mine };
+  }
+  /** A stone from the cart, something to set it in, and the anvil. */
+  private toStone(): Landmark | null {
+    const { mine, player } = this.home;
+    const { stock, items } = player;
+    if (!STONE_IDS.some((id) => stock.count(id)))
+      return this.toMine(mine.stones ? 'emptycart' : mine.crew.length ? 'deeper' : 'crew');
+    if (!items.jewels.length) return this.toCraft(this.home.craftOf('plainring'));
+    const anvil = this.piece('anvil');
+    if (!anvil) return this.toBuild('anvil');
+    this.step = { do: 'setstone' };
+    return anvil;
+  }
+  /** What the next wall takes, or the crew while they are on their way to it. */
+  private toLayer(): Landmark | null {
+    const { mine } = this.home;
+    if (mine.wall !== null) return this.toMine('breakwall');
+    if (!mine.next) return this.toMine(mine.crew.length ? 'deeper' : 'crew');
+    if (!mine.next.hasPick) return this.toWare('pick');
+    return this.sourceOf(mine.next.cost) ?? this.toMine('props');
   }
 
   /** Where to find the first thing that is missing, or null when the player has it all. */

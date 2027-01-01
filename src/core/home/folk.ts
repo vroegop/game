@@ -22,10 +22,12 @@ import { Body, type MoveId } from '../sim/body';
 import type { HomeSim } from './home';
 import { strongest } from './kitchen';
 import { HOME_RIVER, settledInland } from './island';
+import { MineShift } from './mineShift';
 import { lieDown } from './night';
 import type { Piece } from './pieces';
 import { outerAt } from './sea';
 import { Stranger } from './strangers';
+import { Trip } from './trip';
 import { Walker } from './walker';
 
 /** A request on the board: which one of the neighbour, and how much of it. */
@@ -65,7 +67,7 @@ const SEES_LEAVE = 12;
 
 export const heartsFor = (done: number) => FAVORS.hearts.filter((n) => done >= n).length;
 
-type Task = 'rest' | 'walk' | 'work' | 'toSeat' | 'sit' | 'asleep';
+type Task = 'rest' | 'walk' | 'work' | 'toSeat' | 'sit' | 'asleep' | 'mine' | 'toHome';
 
 /** Someone of the village. They walk around, work a little, and sit by the fire in the evening. They change nothing. */
 export class Neighbor {
@@ -78,6 +80,8 @@ export class Neighbor {
   last: number | null;
   private readonly home: HomeSim;
   private readonly walker: Walker;
+  private readonly shift: MineShift;
+  private readonly trip: Trip;
   private task: Task = 'rest';
   private wait: number;
   private goal: Vec2;
@@ -94,6 +98,8 @@ export class Neighbor {
     this.goal = this.door;
     this.body = new Body(home.freeSpot(this.door));
     this.walker = new Walker(home, this.body, NEIGHBOR.speed);
+    this.trip = new Trip(home, this.body, this.walker);
+    this.shift = new MineShift(home, this.body, this.walker, this.id);
   }
   save(): NeighborState {
     const { id, done, favor, last } = this;
@@ -118,6 +124,7 @@ export class Neighbor {
     const { body, bed } = this;
     if (this.asleep) return;
     body.stop();
+    this.shift.leave();
     this.start('asleep');
     if (bed) lieDown(body, bed);
     else body.perform('sitDown', { onDone: () => body.move('sit') });
@@ -140,14 +147,14 @@ export class Neighbor {
     if (!sat) {
       body.stop();
       body.move('idle');
-      this.start('rest');
+      if (!this.digs) this.start('rest');
       body.look(hero);
       body.perform('wave');
     }
     this.wait = Math.max(this.wait, 5);
   }
   cheer(): void {
-    if (this.asleep) return;
+    if (this.asleep || this.body.hidden) return;
     this.body.stop();
     this.body.move('idle');
     this.start('rest');
@@ -164,8 +171,24 @@ export class Neighbor {
       body.look(home.hero.position);
     body.step(dt);
   }
+  /** Whether they work in the Deep Mine. */
+  get digs(): boolean {
+    return this.task === 'mine';
+  }
+  /** Leaves everything for the mine, and goes home when that is over. */
+  private followCrew(): void {
+    const isMiner = this.home.mine.has(this.id);
+    if (isMiner === this.digs) return;
+    if (isMiner) this.shift.begin();
+    else {
+      this.shift.leave();
+      this.trip.begin();
+    }
+    this.start(isMiner ? 'mine' : 'toHome');
+  }
   private live(dt: number): void {
     const { body } = this;
+    this.followCrew();
     switch (this.task) {
       case 'rest':
         body.move('idle');
@@ -187,6 +210,11 @@ export class Neighbor {
       case 'work':
         this.start('rest');
         this.wait = this.home.rng.range(2, 6);
+        return;
+      case 'mine':
+        return this.shift.step(dt);
+      case 'toHome':
+        if (this.trip.go(this.door, 2, dt)) this.start('rest');
         return;
       case 'asleep':
         return;
@@ -304,7 +332,10 @@ export class Folk {
   }
   get near(): Neighbor | null {
     const { position } = this.home.hero;
-    return this.living.find((n) => !n.asleep && distance(n.body.position, position) < GREETS) ?? null;
+    return (
+      this.living.find((n) => !n.asleep && !n.body.hidden && distance(n.body.position, position) < GREETS) ??
+      null
+    );
   }
   step(dt: number): void {
     const { position } = this.home.hero;

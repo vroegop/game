@@ -21,6 +21,8 @@ export const SKILLS = {
   magic: { name: 'Magic', gives: 'Stronger spells, and new ones' },
 } as const;
 export type SkillId = keyof typeof SKILLS;
+/** They only count in the Wildlands. */
+export const FIGHTING: readonly SkillId[] = ['combat', 'swords', 'archery', 'magic'];
 /** What a skill has to be before something opens. */
 export interface Needs {
   skill: SkillId;

@@ -4,6 +4,7 @@ import {
   forgedFor,
   GEAR_BAG,
   ITEM_IDS,
+  isJewelSlot,
   itemInfo,
   itemOf,
   JEWEL_IDS,
@@ -23,14 +24,14 @@ const itemsWith = (...bag: ItemId[]) => new Items({ ...newItems(), bag: bag.map(
 const barsIn = (id: ItemId) => Object.values(itemInfo(id).forge!.cost)[0]!;
 
 describe('what can be forged', () => {
-  it('is something for every part of the body from every metal, and jewelry from gold', () => {
+  it('is something for every part of the body from every metal, and jewelry with a use from gold', () => {
     expect(METALS.map((tier) => TIERS[tier])).toEqual(TIERS.slice(2));
     for (const slot of ARMOUR_SLOTS) expect(forgedFor(slot).map(({ tier }) => tier)).toEqual(METALS);
-    for (const id of JEWEL_IDS) expect(itemInfo(id).forge!.cost.goldbar).toBeGreaterThan(0);
+    for (const id of JEWEL_IDS) expect('goldbar' in itemInfo(id).forge!.cost).toBe(!!itemInfo(id).perk);
     for (const id of ITEM_IDS) {
       const { slot, tier, perk, make } = itemInfo(id);
       expect(SLOT_IDS).toContain(slot);
-      if (!perk && (!make || make === 'metal')) expect(itemOf(slot, tier)?.id).toBe(id);
+      if (!perk && !isJewelSlot(slot) && (!make || make === 'metal')) expect(itemOf(slot, tier)?.id).toBe(id);
     }
   });
   it('takes 25 bars for a suit of iron, three to eight for each piece, and less for copper and bronze', () => {

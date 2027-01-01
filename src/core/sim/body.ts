@@ -98,6 +98,8 @@ export class Body {
   gait: Gait = 'idle';
   /** Height above the ground, such as on a bed. */
   lift = 0;
+  /** Out of sight, such as below the ground. */
+  hidden = false;
   /** Playback speed of the gait. */
   pace = 1;
   private current: RunningAction | null = null;
