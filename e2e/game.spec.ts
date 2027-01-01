@@ -709,7 +709,7 @@ test('shows what is left of a quest, and follows it from there', async ({ page }
   const sheet = page.getByRole('dialog', { name: 'Quests' });
   await expect(sheet.getByText('Build a furnace', { exact: true })).toBeVisible();
   await sheet.getByRole('button', { name: /^Make the red mill turn/ }).tap();
-  await expect(sheet.locator('.todo li')).toHaveText([
+  await expect(sheet.locator('.quest-card--open .todo li')).toHaveText([
     /Cut up the old sails/,
     /Bring.*12 wood/,
     /A helper builds with it/,
@@ -717,7 +717,7 @@ test('shows what is left of a quest, and follows it from there', async ({ page }
     /A helper builds with it/,
     /Release the brake/,
   ]);
-  await expect(sheet.locator('.quest-card__next')).toContainText('7 wood');
+  await expect(sheet.locator('.quest-card--open .quest-card__next')).toContainText('7 wood');
   await sheet.getByRole('button', { name: 'Follow this quest' }).tap();
   await expect(page.getByRole('button', { name: /^Current quest: Make the red mill turn/ })).toBeVisible();
   await expect(page.locator('.next-step')).toContainText('7 wood');
