@@ -68,7 +68,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 57;
+export const SAVE_VERSION = 58;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -223,6 +223,7 @@ const home = z.object({
         wares: z.nullable(z.array(z.object({ get: loot, coins: count, left: count }))),
         order: z.nullable(z.object({ give: goods, gems: count, index: count })),
         gift: z.nullable(loot),
+        market: z.object({ bought: goods, wanted: z.array(z.enum(GOOD_IDS as [GoodId, ...GoodId[]])) }),
       }),
     ),
     treasure: z.nullable(z.object({ x: place, z: place })),
@@ -682,7 +683,23 @@ export const migrations: Migrations = {
     agingAnimals(save as unknown as SaveV56);
     return save;
   }),
+  // Until version 58 traders bought only gear. Everything costs about four times as many coins now.
+  57: forGames((save) => {
+    dearerCoins(save as unknown as SaveV57);
+    return save;
+  }),
 };
+
+interface SaveV57 {
+  player: { stock: { coins: number } };
+  home: { surprises: { trader: { wares: null; market?: object } | null } };
+}
+/** What the player saved buys as much as before. New prices come with new things on the stall. */
+function dearerCoins({ player: { stock }, home }: SaveV57): void {
+  stock.coins *= 4;
+  const { trader } = home.surprises;
+  if (trader) Object.assign(trader, { wares: null, market: { bought: {}, wanted: [] } });
+}
 
 interface SaveV56 {
   player: { quests: { counts: Record<string, number> } };

@@ -772,6 +772,15 @@ describe('game save', () => {
     expect(now.player.quests.counts.catchsheep).toBeUndefined();
     expect(now.home.catching).toEqual({ hens: [], sheep: [] });
   });
+  it('gives the coins of version 57 the worth that they had, and the stall new prices', () => {
+    const { player, home, settings } = defaultSave();
+    const trader = { deals: [], wares: [{ get: { seeds: 3 }, coins: 20, left: 2 }], order: null, gift: null };
+    const stock = { ...player.stock, coins: 30 };
+    const old = { ...home, surprises: { ...home.surprises, trader } };
+    const now = fromVersion(57, { settings, player: { ...player, stock }, home: old as never });
+    expect(now.player.stock.coins).toBe(120);
+    expect(now.home.surprises.trader).toMatchObject({ wares: null, market: { bought: {}, wanted: [] } });
+  });
   it('keeps the book, its prizes and the cape', () => {
     const save = defaultSave();
     save.player.book = { found: ['fish:carp', 'animals:hen-3'], taken: ['page:fish', 'book:0', 'mining:3'] };

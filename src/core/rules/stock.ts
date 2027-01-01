@@ -350,6 +350,23 @@ export class Stock {
     return true;
   }
 
+  /** How much of a kind can come back to where it was: in the chest first, and the rest in the backpack. */
+  roomToReturn(good: GoodId): number {
+    return isLight(good) ? Infinity : this.roomInChest(good) + this.free;
+  }
+  /** Puts something back that was taken a moment ago, as far as there is room. */
+  putBack(good: GoodId, n: number): void {
+    const stays = Math.min(n, this.roomToReturn(good));
+    const inChest = Math.min(stays, this.roomInChest(good));
+    if (inChest) this.add(this.chestOf(this.land!), good, inChest);
+    this.add(this.pack, good, stays - inChest);
+    this.onChange();
+  }
+  private roomInChest(good: GoodId): number {
+    if (!this.hasChest || isLight(good)) return 0;
+    return Math.max(0, this.limit(good) - (this.chestOf(this.land!)[good] ?? 0));
+  }
+
   /** Straight into the backpack. Only for what weighs nothing. */
   keep(good: GoodId, n: number): void {
     this.add(this.pack, good, n);
