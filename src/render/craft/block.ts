@@ -44,7 +44,7 @@ export const shapes = {
 const roundBall = new IcosahedronGeometry(1, 2);
 const softBall = new IcosahedronGeometry(1, 1);
 
-type Triple = readonly [number, number, number];
+export type Triple = readonly [number, number, number];
 interface Block {
   color: string;
   at: Triple;

@@ -9,6 +9,7 @@ import { block, shapes } from './block';
 import { crystal, star } from './crystal';
 import { eggs, wool } from './barns';
 import { beef, milk, rolledHide } from './cow';
+import { featheredArrows, feathers, muttonLeg, rawChicken } from './game';
 import { cropSeeds, harvestGood, harvestMeal } from './farm';
 import { fish } from './fish';
 import { blossomRoast, fishPlatter, glowcap, grilledFish } from './food';
@@ -76,6 +77,14 @@ export function goods(models: Models, what: LooseId): Group {
       return nails(models);
     case 'arrow':
       return arrows(models);
+    case 'featherarrow':
+      return featheredArrows(models);
+    case 'feather':
+      return feathers();
+    case 'chicken':
+      return rawChicken(models);
+    case 'mutton':
+      return muttonLeg(models);
     case 'rune':
       return runes();
     case 'cloth':
@@ -151,6 +160,9 @@ export function goods(models: Models, what: LooseId): Group {
     case 'cake':
     case 'venisonroast':
     case 'gamepie':
+    case 'roastchicken':
+    case 'chickensoup':
+    case 'muttonstew':
       return harvestMeal(models, what);
     case 'seed': {
       const seed = build(timber('seed'));

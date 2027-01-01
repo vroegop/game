@@ -10,6 +10,7 @@ import type { Cow } from './herds';
 import type { HomeSim, Offer } from './home';
 import { settledInland } from './island';
 import { whoIn, type Barn } from './livestock';
+import { Prey } from './prey';
 import { outerAt } from './sea';
 
 /** Hens that are not there until the next morning, and where every sheep is, or how many nights it stays away. */
@@ -37,7 +38,8 @@ const AROUND = [0, 0.5, -0.5, 1, -1, 1.5, -1.5];
 const COAST = 1.9;
 
 export type HenPose = GrazePose | 'stumble';
-export class WildHen {
+export class WildHen extends Prey {
+  readonly quarry = 'hen';
   readonly number: number;
   /** Which group of hens it belongs to. */
   readonly flock: number;
@@ -46,10 +48,9 @@ export class WildHen {
   readonly body: Body;
   pose: HenPose = 'graze';
   gone: boolean;
-  goal: Vec2 | null = null;
   stays = 0;
   /** Seconds on the run, or null while it is calm. Then which way around, and when it stumbles next. */
-  flees: number | null = null;
+  ran: number | null = null;
   side: 1 | -1 = 1;
   stumblesIn = 0;
   stumbling = 0;
@@ -58,17 +59,28 @@ export class WildHen {
   calm = 0;
 
   constructor(number: number, flock: number, at: Vec2, gone: boolean) {
+    super();
     this.number = number;
     this.flock = flock;
     this.at = { ...at };
     this.gone = gone;
     this.body = new Body(at);
   }
+  get stands(): boolean {
+    return !this.gone && this.fallen === null;
+  }
+  override get flees(): boolean {
+    return this.ran !== null;
+  }
+  leave(): void {
+    this.gone = true;
+  }
   get coat(): number {
     return this.number % (YOUNG.coats - 1);
   }
 }
-export class WildSheep {
+export class WildSheep extends Prey {
+  readonly quarry = 'sheep';
   readonly number: number;
   readonly body: Body;
   pose: GrazePose = 'graze';
@@ -77,9 +89,16 @@ export class WildSheep {
   stays = 0;
 
   constructor(number: number, at: Vec2, gone: number) {
+    super();
     this.number = number;
     this.gone = gone;
     this.body = new Body(at);
+  }
+  get stands(): boolean {
+    return !this.gone && this.fallen === null;
+  }
+  leave(): void {
+    this.gone = SHEEP.returns;
   }
   get coat(): number {
     return Math.floor(this.number / 2) % (YOUNG.coats - 1);
@@ -106,6 +125,8 @@ interface Ring {
 /** Wild animals come home in three ways: a cow on a rope, a hen in the arms, and sheep that walk ahead. */
 export class Catching {
   readonly hens: readonly WildHen[];
+  /** The same hens, by where they live. */
+  readonly flocks: readonly (readonly WildHen[])[];
   readonly pairs: readonly Pair[];
   /** The hen in the arms of the hero. */
   carried: WildHen | null = null;
@@ -135,6 +156,7 @@ export class Catching {
       Array.from({ length: n }, () => new WildHen(number, flock, { x, z }, hens.includes(number++))),
     );
     for (const hen of this.hens) this.settleHen(hen);
+    this.flocks = WILD_HENS.map((_, i) => this.hens.filter(({ flock }) => flock === i));
     this.pairs = WILD_SHEEP.map(([x, z], i) => {
       const pair = [0, 1].map((k) => {
         const was = sheep[i * 2 + k];
@@ -160,6 +182,7 @@ export class Catching {
     this.letGo();
     for (const hen of this.hens) {
       hen.gone = false;
+      hen.fallen = null;
       this.settleHen(hen);
     }
     for (const pair of this.pairs) {
@@ -218,7 +241,9 @@ export class Catching {
   }
   /** Whether a pair walks ahead of the hero now. Standing still a moment is a part of that. */
   get isHerding(): boolean {
-    const { position } = this.home.hero;
+    const { hero, stalk } = this.home;
+    const { position } = hero;
+    if (stalk.active) return false;
     return this.pairs.some(
       ({ goes, sheep }) =>
         goes !== 'no' && sheep.some(({ body, gone }) => !gone && distance(body.position, position) < 12),
@@ -365,33 +390,34 @@ export class Catching {
     const { hero, walking } = this.home;
     for (const hen of this.hens) {
       hen.body.begin();
-      if (hen.gone) continue;
+      if (hen.gone || hen.isBusy(dt, this.home)) continue;
       const gap = distance(hen.body.position, hero.position);
       if (gap > LIVE) continue;
       const notices = walking > 0.5 ? HEN.notices : HEN.calmly;
-      if (hen.flees === null && awake && walking > 0.05 && gap < notices) this.startle(hen);
-      if (hen.flees !== null) this.flee(hen, gap, dt, awake);
+      if (!hen.flees && awake && walking > 0.05 && gap < notices) this.startle(hen);
+      if (hen.flees) this.flee(hen, gap, dt, awake);
       else this.roam(hen, dt);
     }
   }
   private startle(hen: WildHen): void {
-    const { hero, events, player } = this.home;
+    const { hero, events, player, stalk } = this.home;
     const { position } = hen.body;
     const away = headingTo(hero.position, position);
     const around = Math.atan2(position.x - hen.at.x, position.z - hen.at.z);
     // Around its place, on the side where the player is not.
     hen.side = angleDelta(around, away) < 0 ? -1 : 1;
-    hen.flees = hen.calm = 0;
+    hen.ran = hen.calm = 0;
     hen.goal = null;
     hen.stumblesIn = this.rng.range(HEN.stumbles.least, HEN.stumbles.most);
-    if (this.chased) return;
+    // A hunter has a bow in hand, and catches nobody.
+    if (this.chased || stalk.active) return;
     this.chased = hen;
     this.again = 0.5;
     events.emit('henFlees', { at: { ...position }, first: !player.quests.did(CAUGHT.hen) });
   }
   private calmDown(hen: WildHen): void {
-    hen.flees = null;
-    hen.stumbling = hen.fright = 0;
+    hen.ran = null;
+    hen.stumbling = hen.fright = hen.alarm = hen.looksFor = hen.held = 0;
     hen.goal = null;
     hen.pose = 'look';
     hen.stays = 1.5;
@@ -401,7 +427,7 @@ export class Catching {
   private flee(hen: WildHen, gap: number, dt: number, awake: boolean): void {
     const { body, at, side } = hen;
     const { position } = body;
-    hen.flees! += dt;
+    hen.ran! += dt;
     hen.calm = gap > HEN.lost || !awake ? hen.calm + dt : 0;
     const isHome = distance(position, at) < HEN.circle + 1.5;
     if (hen.calm > HEN.calms && isHome) return this.calmDown(hen);
@@ -462,14 +488,46 @@ export class Catching {
       this.again = HEN.again;
       return this.home.events.emit('changed', undefined);
     }
-    if (this.again) return;
+    if (this.again || this.home.stalk.active) return;
     const near = this.hens
-      .filter((hen) => hen.flees !== null && !hen.gone && gapTo(hen) < HEN.reach)
+      .filter((hen) => hen.flees && !hen.gone && gapTo(hen) < HEN.reach)
       .sort((a, b) => gapTo(a) - gapTo(b))[0];
     if (!near) return;
     this.chased = near;
     this.ring = { hen: near, left: HEN.ring };
     this.home.events.emit('henClose', { at: { ...near.body.position } });
+  }
+
+  // ---------- From a hunter ----------
+
+  /** All hens of a place run to somewhere else, and around it until they are calm again. */
+  scatterHens(hens: readonly WildHen[], from: Vec2): void {
+    const first = hens.find((hen) => hen.stands && !hen.held);
+    if (!first) return;
+    const at = { ...first.body.position };
+    const away = headingTo(from, at);
+    const to = [0, 0.5, -0.5, 1, -1, 1.5, -1.5]
+      .map((turn) => ({
+        x: at.x + Math.sin(away + turn) * HEN.flees,
+        z: at.z + Math.cos(away + turn) * HEN.flees,
+      }))
+      .find((p) => this.home.drops.canGrowAt(p) && settledInland(p.x, p.z) > HEN.circle);
+    for (const hen of hens) {
+      if (!hen.stands || hen.held) continue;
+      if (to) hen.at = { ...to };
+      this.startle(hen);
+      hen.fright = HEN.bolts * 2;
+      hen.stumblesIn += hen.fright;
+    }
+    this.home.events.emit('preyFlees', { at, who: 'hen' });
+  }
+  /** Both sheep run, straight away from a hunter. */
+  chaseOff(pair: Pair, from: Vec2): void {
+    const one = pair.sheep.find((sheep) => sheep.stands && !sheep.held);
+    if (!one) return;
+    pair.scared = SHEEP.flees;
+    pair.heading = headingTo(from, one.body.position);
+    this.home.events.emit('preyFlees', { at: { ...one.body.position }, who: 'sheep' });
   }
 
   // ---------- A cow on a rope ----------
@@ -557,7 +615,7 @@ export class Catching {
     }
   }
   private drive(pair: Pair, here: readonly WildSheep[], close: number, dt: number, awake: boolean): void {
-    const { hero, events, player } = this.home;
+    const { hero, events, player, stalk } = this.home;
     const middle = {
       x: here.reduce((sum, { body }) => sum + body.position.x, 0) / here.length,
       z: here.reduce((sum, { body }) => sum + body.position.z, 0) / here.length,
@@ -572,7 +630,7 @@ export class Catching {
     }
     pair.goes = pair.scared ? 'runs' : awake && isOn ? 'walks' : 'no';
     if (pair.goes === 'walks') pair.heading = headingTo(hero.position, middle);
-    if (was === 'no' && pair.goes !== 'no')
+    if (was === 'no' && pair.goes !== 'no' && awake)
       events.emit('sheepWalk', {
         at: middle,
         why: this.home.livestock.whyStays('sheep', middle),
@@ -580,9 +638,11 @@ export class Catching {
       });
     if (was !== 'no' && pair.goes === 'no') events.emit('changed', undefined);
     for (const sheep of here) {
+      if (sheep.isBusy(dt, this.home)) continue;
       if (pair.joins) this.join(sheep, pair, dt);
       else if (pair.goes === 'no') this.graze(sheep, dt);
-      else this.walkAhead(sheep, here.find((one) => one !== sheep) ?? null, pair, close, dt);
+      else this.walkAhead(sheep, here.find((one) => one !== sheep && one.stands) ?? null, pair, close, dt);
+      if (stalk.active) continue;
       const barn = this.welcomes('sheep', sheep.body.position, 0.42);
       if (!barn) continue;
       sheep.gone = SHEEP.returns;
@@ -612,6 +672,7 @@ export class Catching {
     const { rng } = this;
     sheep.stays -= dt;
     if (sheep.pose !== 'walk' && sheep.pose !== 'run' && sheep.stays > 0) return;
+    if (sheep.pose === 'run') sheep.alarm = 0;
     sheep.pose = rng.chance(0.75) ? 'graze' : rng.chance(0.5) ? 'idle' : 'look';
     sheep.stays = rng.range(4, 9);
   }
@@ -629,7 +690,7 @@ export class Catching {
       z += ((other.body.position.z - position.z) / gap) * pull;
     }
     let heading = Math.atan2(x, z);
-    const gate = this.gateAhead(position, pair.heading);
+    const gate = this.home.stalk.active ? null : this.gateAhead(position, pair.heading);
     if (gate) heading = headingTo(position, gate);
     // The closer the player, the faster they go, so that there is a way to steer them slowly.
     const hurry = clamp((SHEEP.stops - gap) / (SHEEP.stops - SHEEP.scared - 0.6), 0, 1);
@@ -751,9 +812,7 @@ export class Catching {
     const { explorer } = this.home;
     const places =
       who === 'hen'
-        ? WILD_HENS.map((_, i) => this.hens.filter(({ flock }) => flock === i))
-            .filter((hens) => hens.some(({ gone }) => !gone))
-            .map((hens) => hens[0]!.at)
+        ? this.flocks.filter((hens) => hens.some(({ gone }) => !gone)).map((hens) => hens[0]!.at)
         : this.pairs.flatMap(({ sheep }) => {
             const one = sheep.find(({ gone }) => !gone);
             return one ? [one.body.position] : [];

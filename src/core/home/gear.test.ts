@@ -220,6 +220,17 @@ describe('what archers use', () => {
     expect(player.stock.count('wood')).toBe(1);
     expect(player.quests.quest('arrows').count).toBe(30);
   });
+  it('puts feathers on arrows that are there', () => {
+    const { home, player, run } = start();
+    player.stock.pack.arrow = 25;
+    expect(home.smithy.featherArrows()).toBe(false);
+    player.stock.pack.feather = 5;
+    expect(home.smithy.featherArrows()).toBe(true);
+    run(12);
+    const { stock } = player;
+    expect([stock.count('arrow'), stock.count('featherarrow'), stock.count('feather')]).toEqual([5, 20, 1]);
+    expect(player.quests.times('feathered')).toBe(20);
+  });
   it('puts studs on leather only with a needle, and takes hides for every piece', () => {
     const { home, player, forge, run } = start();
     expect(home.smithy.forgeProblem('leatherplate4')).not.toBe('');

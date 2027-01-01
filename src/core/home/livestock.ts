@@ -4,7 +4,10 @@ import {
   livesIn,
   LIVESTOCK_IDS,
   livestockInfo,
+  MEAT_XP,
   pieceInfo,
+  QUARRIES,
+  entries,
   type FeedId,
   type GoodId,
   type Goods,
@@ -237,6 +240,21 @@ export class Livestock {
     if (coins) this.home.player.stock.addCoins(coins);
     this.home.events.emit('animalLeft', { at, who, name: animal.name, coins });
     return coins;
+  }
+
+  /** Meat and more of a grown one. It is gone at once, and nobody else in the wild or at home gives any without a hunt. */
+  takeMeat(barn: Barn, animal: AnimalState): boolean {
+    const { animals } = barn.barn;
+    const who = whoIn(barn);
+    if (!animals.includes(animal) || !isGrown(who, animal)) return false;
+    const { player, events } = this.home;
+    const at = { ...(this.list.find(({ state }) => state === animal)?.body.position ?? barn) };
+    animals.splice(animals.indexOf(animal), 1);
+    this.version += 1;
+    for (const [good, n] of entries(QUARRIES[who].gives)) this.home.scatter(good, n, at);
+    events.emit('animalTaken', { at, who, name: animal.name });
+    player.gain('farming', MEAT_XP);
+    return true;
   }
 
   // ---------- Time ----------

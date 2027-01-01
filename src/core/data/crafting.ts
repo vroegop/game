@@ -100,6 +100,17 @@ export const ARROWS = {
 } satisfies Record<NailBarId, { gives: number; xp: number; level: number }>;
 export const ARROW_WOOD = 2;
 export const arrowCost = (bar: NailBarId): Goods => ({ wood: ARROW_WOOD, [bar]: 1 });
+/** Feathers on ten arrows that are there already. They fly further, in a hunt and in a fight, and are shot first. */
+export const FEATHERED = {
+  cost: { arrow: 10, feather: 2 },
+  gives: 10,
+  xp: 60,
+  level: 1,
+  further: 1.25,
+} as const satisfies { cost: Goods; gives: number; xp: number; level: number; further: number };
+/** Every kind of arrow, the best one first. */
+export const ARROW_IDS = ['featherarrow', 'arrow'] as const satisfies readonly GoodId[];
+export type ArrowId = (typeof ARROW_IDS)[number];
 /** Runes are cut out of stone. A bit of ice crystal in the ink makes three times as many. The level is of crafting. */
 export const RUNES = {
   plain: { cost: { stone: 4 }, gives: 12, xp: 60, level: 1 },

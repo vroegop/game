@@ -500,7 +500,7 @@ function About({ good, stock }: { good: GoodId; stock: Stock }) {
 
 // ---------- A cow ----------
 
-/** Milk, meat or a new home. Nothing happens to the cow before the player picks one. */
+/** Milk or a new home. Its meat takes a hunt. Nothing happens to the cow before the player picks one. */
 function CowMenu({ menu, leaving }: Props) {
   const { home, player } = useGame((s) => s.game);
   const cow = menu.cow!;
@@ -514,7 +514,9 @@ function CowMenu({ menu, leaving }: Props) {
       top={
         <p>
           <b>Cow</b>
-          <small>{isMilked ? 'It has milk again tomorrow' : 'It has milk for you'}</small>
+          <small>
+            {isMilked ? 'It has milk again tomorrow' : 'It has milk for you'}. Beef and hide take a hunt
+          </small>
         </p>
       }
     >
@@ -531,11 +533,6 @@ function CowMenu({ menu, leaving }: Props) {
         </span>
       </QuickCard>
       <LassoCard cow={cow} />
-      <QuickCard label="Take its beef and its hide" onPick={() => home.herds.take(cow)}>
-        <Picture id="beef" />
-        <b>Meat</b>
-        <span className="quick-card__about">Beef and hide</span>
-      </QuickCard>
     </Panel>
   );
 }

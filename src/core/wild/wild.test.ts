@@ -9,7 +9,9 @@ import {
   WEAK_POWER,
   WEAK_TO,
   weaponAgainst,
+  BOW,
   captainInfo,
+  FEATHERED,
   type CaptainId,
   type Fighting,
   type Rank,
@@ -488,6 +490,21 @@ describe('the bow', () => {
     shoot(false);
     run(1);
     expect(wild.shotsLeft()).toBe(497);
+  });
+  it('shoots further with feathered arrows, and finds those back too', () => {
+    const { wild, first, shoot, run, game } = facing('minion', (BOW.reach * (1 + FEATHERED.further)) / 2);
+    const { stock } = game.player;
+    expect(wild.target).toBeNull();
+    stock.pack.featherarrow = 8;
+    run(DT);
+    expect(wild.target).toBe(first);
+    for (let i = 0; i < 4; i++) shoot(false);
+    expect([stock.count('featherarrow'), stock.count('arrow')]).toEqual([4, 500]);
+    wild.foesLeft = 1;
+    first.health = 0.1;
+    shoot(false);
+    run(1);
+    expect([stock.count('featherarrow'), stock.count('arrow')]).toEqual([5, 500]);
   });
   it('is slower in metal', () => {
     const seconds = (suit: Tier) => {

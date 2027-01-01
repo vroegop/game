@@ -240,7 +240,10 @@
 .heard[data-sound='hoof'] .icon:nth-child(1),
 .heard[data-sound='snort'] .icon:nth-child(2),
 .heard[data-sound='leaves'] .icon:nth-child(3),
-.heard[data-sound='bell'] .icon:nth-child(4) {
+.heard[data-sound='bell'] .icon:nth-child(4),
+.heard[data-sound='cow'] .icon:nth-child(5),
+.heard[data-sound='sheep'] .icon:nth-child(6),
+.heard[data-sound='hen'] .icon:nth-child(7) {
   display: block;
 }
 .heard[data-far='near'] {

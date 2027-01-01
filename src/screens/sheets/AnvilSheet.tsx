@@ -7,6 +7,7 @@ import { itemPicture } from '../../app/names';
 import {
   ARMOUR_SLOTS,
   ARROWS,
+  FEATHERED,
   ARROW_WOOD,
   arrowCost,
   entries,
@@ -62,7 +63,7 @@ type PageId = keyof typeof PAGES;
 
 /** Pages with a weapon, what it uses up, and the clothes for it. */
 const CRAFTS = {
-  archery: { weapon: 'bow', make: 'leather', quests: ['bow', 'arrows', 'leather'] },
+  archery: { weapon: 'bow', make: 'leather', quests: ['bow', 'arrows', 'feathers', 'leather'] },
   magic: { weapon: 'staff', make: 'cloth', quests: ['staff', 'runes', 'robe'] },
 } as const satisfies Partial<Record<PageId, { weapon: WareId; make: Make; quests: readonly QuestId[] }>>;
 type CraftPage = keyof typeof CRAFTS;
@@ -268,25 +269,49 @@ function Nails() {
     </div>
   );
 }
-/** The same for arrows. */
+/** The same for arrows, and feathers for those that are there. */
 function Arrows() {
-  const { player } = useGame((s) => s.game);
+  const { home, player } = useGame((s) => s.game);
   const count = useLive(() => player.stock.count('arrow'));
+  const feathered = useLive(() => player.stock.count('featherarrow'));
+  const feathers = useLive(() => player.stock.count('feather'));
+  const canFeather = useLive(() => player.stock.has(FEATHERED.cost));
   const bars = useLive(() =>
     NAIL_BAR_IDS.filter((bar) => player.meets({ skill: 'crafting', level: ARROWS[bar].level })).slice(-3),
   );
   return (
-    <div className="nails">
-      <Picture id="arrow" />
-      <p>
-        <b>Arrows</b>
-        <small>You have {count}</small>
-        <small>Takes {ARROW_WOOD} wood</small>
-      </p>
-      {bars.map((bar) => (
-        <NailButton key={bar} bar={bar} what="arrows" />
-      ))}
-    </div>
+    <>
+      <div className="nails">
+        <Picture id="arrow" />
+        <p>
+          <b>Arrows</b>
+          <small>You have {count}</small>
+          <small>Takes {ARROW_WOOD} wood</small>
+        </p>
+        {bars.map((bar) => (
+          <NailButton key={bar} bar={bar} what="arrows" />
+        ))}
+      </div>
+      <div className="nails nails--runes">
+        <Picture id="featherarrow" />
+        <p>
+          <b>Feathered arrows</b>
+          <small>You have {feathered}</small>
+          <small>{feathers || feathered ? 'Fly a quarter further' : 'Wild hens have feathers'}</small>
+        </p>
+        <Button
+          disabled={!canFeather}
+          aria-label={`Put feathers on ${FEATHERED.gives} arrows`}
+          onClick={() => {
+            useGame.getState().openSheet(null);
+            home.smithy.featherArrows();
+          }}
+        >
+          <Cost goods={FEATHERED.cost} />
+          <span>+{FEATHERED.gives}</span>
+        </Button>
+      </div>
+    </>
   );
 }
 /** From stone, and more of them with a bit of ice crystal. */

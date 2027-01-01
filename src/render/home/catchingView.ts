@@ -1,7 +1,8 @@
 import type { BufferGeometry } from 'three';
 import { BufferAttribute, CatmullRomCurve3, Color, type Group, Mesh, TubeGeometry, Vector3 } from 'three';
-import { HEN, LASSO, SHEEP, WILD_HENS, type LivestockId } from '../../core/data';
+import { HEN, LASSO, SHEEP, type LivestockId } from '../../core/data';
 import type { Pair, WildHen, WildSheep } from '../../core/home/catching';
+import type { Prey } from '../../core/home/prey';
 import { clamp, damp, distance, lerp, type Vec2 } from '../../core/math';
 import { loop } from '../craft/lasso';
 import { trailArrows } from '../craft/marks';
@@ -13,7 +14,7 @@ import type { Stage, View } from '../engine/stage';
 import { palette } from '../palette';
 import { drawClosing } from './closingRing';
 import type { HeroView } from './heroView';
-import { drawnFrom, enclose, follow } from './herdShape';
+import { drawnFrom, enclose, follow, sharpen, tipped } from './herdShape';
 import { STRIDE } from './livestockView';
 
 /** A hen in the arms: in front of the chest, and how high. */
@@ -24,6 +25,8 @@ const NECK = { ahead: 0.72, high: 1.28, size: 0.86, lean: 0.95 };
 const ROPE = { knots: 12, sides: 5, thick: 0.035 };
 /** Arrows lie this far in front of the sheep, and are this long and wide. */
 const ARROWS = { ahead: 2.3, long: 2.9, wide: 1.7 };
+/** How high above the ground the middle of one is that lies on its side. */
+const LIES = { hen: 0.16, sheep: 0.3 };
 /** From this far before they get a fright the arrows change their color. */
 const WARNS = 0.9;
 /** How much wool wild sheep have. */
@@ -39,7 +42,6 @@ interface Drawn<T extends WildHen | WildSheep> {
 export class CatchingView implements View {
   private readonly stage: Stage;
   private readonly hero: HeroView;
-  private readonly flocks: readonly (readonly WildHen[])[];
   private readonly hens = new Map<readonly WildHen[], Drawn<WildHen>>();
   private readonly pairs = new Map<Pair, Drawn<WildSheep>>();
   private readonly arrows = trailArrows();
@@ -56,8 +58,6 @@ export class CatchingView implements View {
   constructor(stage: Stage, hero: HeroView) {
     this.stage = stage;
     this.hero = hero;
-    const { hens } = stage.game.home.catching;
-    this.flocks = WILD_HENS.map((_, i) => hens.filter(({ flock }) => flock === i));
     stage.lay(this.arrows);
     this.arrows.visible = false;
     // The rope hangs between a hand and a neck, so it is not measured from the ground under one place.
@@ -76,6 +76,8 @@ export class CatchingView implements View {
       feathers(at, 9);
       stage.sparks.burst({ x: at.x, y: 0.8, z: at.z }, [palette.gold, palette.goldLight], 22, { up: 4 });
     });
+    stage.on('preyFell', ({ at, quarry }) => quarry === 'hen' && feathers(at, 16));
+    stage.on('preyFlees', ({ at, who }) => who === 'hen' && feathers(at, 6));
     stage.on('henEscapes', ({ at }) => feathers(at, 14));
     stage.on('henDown', ({ at }) => feathers(at, 4));
     stage.on('cowRoped', ({ at: { x, z } }) => stage.dust({ x, y: 0.2, z }, 8, 0.22));
@@ -84,7 +86,7 @@ export class CatchingView implements View {
   update(): void {
     const { catching, hero } = this.stage.game.home;
     const far = drawnFrom(this.stage);
-    for (const hens of this.flocks) {
+    for (const hens of catching.flocks) {
       const isNear =
         distance(hens[0]!.at, hero.position) < far || hens.some((hen) => hen === catching.carried);
       let drawn = this.hens.get(hens);
@@ -108,6 +110,7 @@ export class CatchingView implements View {
     const shape = new HerdMesh(
       stage.models.animals[who],
       list.map(({ coat }) => palette.coats[who][coat]!),
+      true,
     );
     list.forEach((_, i) => {
       shape.root(i).visible = false;
@@ -137,7 +140,9 @@ export class CatchingView implements View {
       root.scale.setScalar(size);
       root.position.y = 0;
       root.rotation.x = root.rotation.z = 0;
+      sharpen(stage, shape, i, hen);
       if (isCarried) return this.inArms(root, shape, i);
+      if (hen.fallen !== null) return this.lieDown(shape, i, hen, LIES.hen);
       const { pose, stumbling } = hen;
       const goal = stumbling ? 1 : 0;
       const lean = damp(this.lean.get(hen) ?? 0, goal, 14, frame.delta);
@@ -158,6 +163,15 @@ export class CatchingView implements View {
       }
     });
     if (shape.mesh.visible) shape.update(frame.delta);
+  }
+  /** It tips over to its side, and is gone a moment later. */
+  private lieDown(shape: HerdMesh, i: number, one: Prey, high: number): void {
+    const root = shape.root(i);
+    const over = tipped(one);
+    root.rotation.order = 'YXZ';
+    root.rotation.z = over * 1.45 * (i % 2 ? -1 : 1);
+    root.position.y = over * high;
+    shape.play(i, 'idle', { speed: 0.3, fade: 0.1 });
   }
   /** It sits in the arms, and looks around now and then. */
   private inArms(root: Group, shape: HerdMesh, i: number): void {
@@ -202,7 +216,12 @@ export class CatchingView implements View {
       const { pose, body, gone } = sheep;
       follow(shape, i, body, !gone);
       if (gone) return;
-      shape.root(i).scale.setScalar(0.97 + (i % 2) * 0.05);
+      const root = shape.root(i);
+      root.scale.setScalar(0.97 + (i % 2) * 0.05);
+      root.rotation.z = root.position.y = 0;
+      shape.wool(i, WOOL);
+      sharpen(this.stage, shape, i, sheep);
+      if (sheep.fallen !== null) return this.lieDown(shape, i, sheep, LIES.sheep);
       const speed =
         pose === 'walk'
           ? SHEEP.walk / (STRIDE.sheep.run * 1.15)
@@ -211,7 +230,6 @@ export class CatchingView implements View {
             : 1;
       // They trot ahead of whoever drives them.
       shape.play(i, pose === 'walk' ? 'run' : pose, { speed, fade: 0.25, from: (i * 0.37) % 1 });
-      shape.wool(i, WOOL);
       if (pose === 'run' && shape.mesh.visible && now(5)) {
         const { x, z } = body.position;
         this.stage.dust({ x: x + random(-0.2, 0.2), y: 0.08, z }, 1, 0.16);

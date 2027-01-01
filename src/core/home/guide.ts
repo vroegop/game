@@ -42,6 +42,8 @@ import {
   suitInfo,
   ARROW_WOOD,
   ARROWS,
+  FEATHERED,
+  QUARRIES,
   NEEDLE,
   RUNES,
   WEAVING,
@@ -199,7 +201,7 @@ export type Step =
   /** In the cart lies a stone. */
   | { do: 'emptycart' }
   | { do: 'setstone' }
-  | { do: 'arrows' }
+  | { do: 'arrows' | 'feathers' }
   | { do: 'runes' }
   | { do: 'needle' }
   /** At the loom, and in its menu. */
@@ -277,6 +279,11 @@ const isRock = (good: GoodId): good is RockKind => good in ROCKS;
 
 /** What the player can only find on the ground. */
 const ONLY_LOOSE: readonly LooseId[] = ['flint', 'string', 'seed'];
+
+/** Only a hunt brings these. Wool comes sooner from the sheep at home. */
+const HUNTED: readonly GoodId[] = Object.values(QUARRIES)
+  .flatMap(({ gives }) => Object.keys(gives) as GoodId[])
+  .filter((good) => good !== 'wool');
 
 /** Works out where to go next for the pinned quest. */
 export class Guide {
@@ -717,7 +724,10 @@ export class Guide {
         return this.toWare('bow');
       case 'arrows':
         return this.toArrows();
+      case 'feathers':
+        return this.toFeathers();
       case 'deerhunt':
+      case 'henhunt':
       case 'deer':
       case 'stag':
       case 'hunter':
@@ -869,6 +879,15 @@ export class Guide {
     if (!can) return this.smelting(this.nailBar, 1);
     if (!this.piece('anvil')) return this.toBuild('anvil');
     this.step = { do: 'nails' };
+    return this.piece('anvil');
+  }
+  /** Arrows and feathers, and the anvil. */
+  private toFeathers(): Landmark | null {
+    const source = this.sourceOf(FEATHERED.cost);
+    if (source) return source;
+    if (Object.keys(this.home.player.stock.missing(FEATHERED.cost)).length) return null;
+    if (!this.piece('anvil')) return this.toBuild('anvil');
+    this.step = { do: 'feathers' };
     return this.piece('anvil');
   }
   /** Wood and a bar, and the anvil. */
@@ -1270,7 +1289,8 @@ export class Guide {
       if (good === 'wood') return this.tree();
       if (good === 'fish') return this.fish();
       if (isCrop(good)) return this.toField(good);
-      if (good === 'milk' || good === 'beef' || good === 'hide') return this.cow(good === 'milk');
+      if (good === 'milk') return this.cow();
+      if (HUNTED.includes(good)) return this.toHunt();
       if (good === 'egg') return this.toAnimals('hen');
       if (good === 'wool') return this.toAnimals('sheep');
       if (good === 'flour') return this.toMill(n);
@@ -1278,6 +1298,7 @@ export class Guide {
       if (isBar(good)) return this.smelting(good, n);
       if (good === 'nails') return this.toNails();
       if (good === 'arrow') return this.toArrows();
+      if (good === 'featherarrow') return this.toFeathers();
       if (good === 'rune') return this.toRunes();
       if (good === 'cloth') return this.toLoom(n);
       if (isWood(good)) return this.timber(good);
@@ -1332,7 +1353,7 @@ export class Guide {
   private toHunt(): Landmark | null {
     const { player, stalk } = this.home;
     if (!player.gear.bow) return this.toWare('bow');
-    if (!player.stock.count('arrow')) return this.toArrows();
+    if (!player.stock.arrows) return this.toArrows();
     if (stalk.isWild()) {
       this.step = { do: 'hunt' };
       return null;
@@ -1341,9 +1362,9 @@ export class Guide {
     const at = stalk.closestWild();
     return at && { type: 'hunt', at };
   }
-  /** The closest cow, or the closest one that has milk. */
-  private cow(milk = true): Landmark | null {
-    const cow = this.home.herds.closest(milk);
+  /** The closest cow that has milk. */
+  private cow(): Landmark | null {
+    const cow = this.home.herds.closest(true);
     return cow && { type: 'herd', who: 'cow', at: cow.body.position };
   }
   /** Something of a far island: the boat, the island, and once there the thing itself. */

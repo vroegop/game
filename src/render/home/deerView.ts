@@ -7,12 +7,8 @@ import { frame, now, random } from '../engine/frame';
 import type { Halo } from '../engine/particles';
 import type { Stage, View } from '../engine/stage';
 import { palette } from '../palette';
-import { drawnFrom, enclose, follow } from './herdShape';
+import { DRAWN_ON_HUNT, drawnFrom, enclose, follow, sharpen, TALL } from './herdShape';
 
-/** On a hunt there is more in the picture. */
-const DRAWN_ON_HUNT = 64;
-/** So close to a hunter a deer shows every corner. */
-const SHARP = 9;
 /** Paces a second at which the feet of the clips stay in their place. */
 const STRIDE = { walk: COW.walk, run: 6.4, swim: 1.3 };
 /** How deep they swim, and how they lie in the water. */
@@ -39,8 +35,11 @@ export class DeerView implements View {
 
   constructor(stage: Stage) {
     this.stage = stage;
-    stage.on('deerGone', ({ at }) => stage.dust({ x: at.x, y: 0.5, z: at.z }, 20, 0.3));
-    stage.on('deerFlees', ({ at }) => stage.dust({ x: at.x, y: 0.1, z: at.z }, 14, 0.24));
+    // The same for everybody who can be hunted.
+    stage.on('preyGone', ({ at, quarry }) =>
+      stage.dust({ x: at.x, y: TALL[quarry].chest * 0.45, z: at.z }, quarry === 'hen' ? 10 : 20, 0.3),
+    );
+    stage.on('preyFlees', ({ at }) => stage.dust({ x: at.x, y: 0.1, z: at.z }, 14, 0.24));
     stage.on('whiteStagLeaves', ({ at }) => {
       const { x, z } = at;
       for (const y of [0.5, 1.2, 1.9]) stage.sparks.burst({ x, y, z }, SHINE, 26, { speed: 2.4, up: 2.6 });
@@ -70,8 +69,8 @@ export class DeerView implements View {
 
   update(): void {
     const { stage } = this;
-    const { deer, hero, stalk } = stage.game.home;
-    const far = stalk.active ? DRAWN_ON_HUNT : drawnFrom(stage);
+    const { deer, hero } = stage.game.home;
+    const far = drawnFrom(stage);
     for (const group of deer.list) {
       const first = group.deer[0]!.body.position;
       const near = Math.min(distance(group.at, hero.position), distance(first, hero.position)) < far;
@@ -93,8 +92,7 @@ export class DeerView implements View {
     );
     deer.forEach((one, i) => {
       follow(shape, i, one.body, !one.gone);
-      const away = distance(one.body.position, stage.game.home.hero.position);
-      shape.sharpen(i, stage.eyes > 0.5 && !one.gone && away < SHARP);
+      sharpen(stage, shape, i, one);
       const root = shape.root(i);
       // In the river only the back and the head are above the water.
       root.position.y = -SINKS * one.depth + Math.sin(frame.time * 2.4 + one.number) * 0.04 * one.depth;

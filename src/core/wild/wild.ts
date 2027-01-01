@@ -1,4 +1,7 @@
 import {
+  ARROW_IDS,
+  type ArrowId,
+  FEATHERED,
   ARROW,
   ARROWS_BACK,
   CHILLED,
@@ -179,7 +182,7 @@ export class WildSim {
   private casts = 0;
   private isFresh = false;
   /** Arrows shot in this wave. */
-  private spent = 0;
+  private readonly spent: Record<ArrowId, number> = { featherarrow: 0, arrow: 0 };
   private readonly wins: Win[] = [];
   private readonly field: Field;
 
@@ -254,7 +257,9 @@ export class WildSim {
     return this.boosts.filter((b) => b === boost).length;
   }
   private get reach(): number {
-    return REACH[this.weapon] + this.count('reach') * 0.8;
+    const further =
+      this.weapon === 'bow' && this.player.stock.nock === 'featherarrow' ? FEATHERED.further : 1;
+    return REACH[this.weapon] * further + this.count('reach') * 0.8;
   }
   private get power(): number {
     return this.player.powerOf(this.weapon) * (1 + this.count('blade') * 0.35);
@@ -266,7 +271,8 @@ export class WildSim {
   /** Arrows for the bow, or runes for the staff. A sword never runs out. */
   shotsLeft(weapon: WeaponId = this.weapon): number {
     const { uses } = weaponInfo(weapon);
-    return uses ? this.player.stock.count(uses) : Infinity;
+    const { stock } = this.player;
+    return !uses ? Infinity : uses === 'arrow' ? stock.arrows : stock.count(uses);
   }
   /** Spells that the player knows. */
   get spells(): SpellId[] {
@@ -464,10 +470,14 @@ export class WildSim {
   }
   /** Some arrows are still good. */
   private findArrows(): void {
-    const n = Math.floor(this.spent * ARROWS_BACK);
-    this.spent = 0;
+    let n = 0;
+    for (const id of ARROW_IDS) {
+      const back = Math.floor(this.spent[id] * ARROWS_BACK);
+      this.spent[id] = 0;
+      for (let i = 0; i < back; i++) this.player.stock.pick(id);
+      n += back;
+    }
     if (!n) return;
-    for (let i = 0; i < n; i++) this.player.stock.pick('arrow');
     this.events.emit('arrowsFound', { n });
   }
   private celebrate(): void {
@@ -585,8 +595,13 @@ export class WildSim {
     this.ringTime = 0;
     const { position } = this.hero;
     const surges = !!spell && this.count('surge') > 0 && ++this.casts % BOOST_POWER.surge === 0;
-    if (!surges && !this.player.stock.use(spell ? 'rune' : 'arrow')) return;
-    if (!spell) this.spent += 1;
+    if (spell) {
+      if (!surges && !this.player.stock.use('rune')) return;
+    } else {
+      const arrow = this.player.stock.loose();
+      if (!arrow) return;
+      this.spent[arrow] += 1;
+    }
     const power =
       this.powerNow(perfect) * (spell ? spellInfo(spell).power : 1) * (surges ? BOOST_POWER.surgePower : 1);
     const send = (at: Foe) => {

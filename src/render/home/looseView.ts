@@ -1,5 +1,6 @@
 import type { LooseId } from '../../core/data';
 import type { Loose } from '../../core/home/loose';
+import { clamp, distance } from '../../core/math';
 import type { Flock } from '../engine/flock';
 import { ease } from '../engine/frame';
 import { bake } from '../engine/geometry';
@@ -37,16 +38,21 @@ export class LooseView implements View {
   }
 
   update(): void {
+    const { eyes, game } = this.stage;
+    const hero = game.home.hero.position;
     this.gone.clear();
     for (const loose of this.shown.keys()) this.gone.add(loose);
-    for (const loose of this.stage.game.home.loose) {
+    for (const loose of game.home.loose) {
       this.gone.delete(loose);
       const flock = this.flock(loose.what);
       let slot = this.shown.get(loose);
       if (slot === undefined) this.shown.set(loose, (slot = flock.add(0, 0, 0)));
       const appear = loose.age < 0.45 && !loose.own ? ease.back(loose.age / 0.45) : 1;
       const vanish = loose.taken === null ? 1 : Math.exp(-3 * loose.taken);
-      flock.set(slot, loose.x, loose.y, loose.z, loose.turn, Math.max(0.01, appear * vanish));
+      // Right before the eyes of a hunter it goes to the bag at the hip, small and below the view.
+      const near = eyes && loose.taken !== null ? eyes * clamp(2.2 - distance(loose, hero) * 0.55, 0, 1) : 0;
+      const size = Math.max(0.01, appear * vanish * (1 - 0.75 * near));
+      flock.set(slot, loose.x, loose.y * (1 - 0.8 * near), loose.z, loose.turn, size);
     }
     for (const loose of this.gone) {
       this.flock(loose.what).remove(this.shown.get(loose)!);

@@ -1,13 +1,13 @@
-import { DEER, DEER_GROUPS, QUARRIES, VILLAGE, WHITE_STAG, entries, type QuarryId } from '../data';
-import { angleDelta, clamp, damp, distance, headingTo, type Vec2 } from '../math';
+import { DEER, DEER_GROUPS, VILLAGE, WHITE_STAG, type QuarryId } from '../data';
+import { angleDelta, damp, distance, headingTo, type Vec2 } from '../math';
 import { Rng } from '../rng';
-import type { Eyes } from '../rules/stalk';
 import { findPath } from '../rules/path';
 import { levelOf } from '../rules/skills';
 import { Body, pushOut } from '../sim/body';
 import { strideTo, type GrazePose } from './grazing';
 import type { HomeSim } from './home';
 import { HOME_RIVER } from './island';
+import { Prey } from './prey';
 import { inlandAt, isletAt, landAt } from './sea';
 import { SQUARE } from './villageLayout';
 
@@ -29,35 +29,25 @@ const WAYS = 4;
 const APART = 2.6;
 /** Radians a second. */
 const TURN = { walk: 1.7, run: 4.5 };
-/** From the arrow until only what it gives is left. */
-export const DEER_FALL_SECONDS = 1.7;
 /** Seconds that the white stag bows. */
 const BOW_SECONDS = 2.6;
 
-export class Deer {
+export class Deer extends Prey {
   readonly number: number;
   readonly quarry: QuarryId;
-  readonly isWhite: boolean;
+  override readonly isWhite: boolean;
   readonly group: DeerGroup;
   readonly body: Body;
   pose: GrazePose = 'graze';
-  /** How sure it is that somebody is there, from 0 to 1. At 1 the whole group runs. */
-  alarm = 0;
-  /** Seconds that it still looks around. */
-  looksFor = 0;
   /** How deep it is in the water, from 0 to 1. */
   depth = 0;
-  /** Seconds since it fell. Null while it stands. */
-  fallen: number | null = null;
   gone: boolean;
-  goal: Vec2 | null = null;
   /** The corners on the way there, around what stands in between. */
   way: Vec2[] = [];
   stays = 0;
-  /** An arrow is on its way, or it bows: it stands still. */
-  held = 0;
 
   constructor(number: number, quarry: QuarryId, group: DeerGroup, gone: boolean, isWhite: boolean) {
+    super();
     this.number = number;
     this.quarry = quarry;
     this.group = group;
@@ -71,16 +61,11 @@ export class Deer {
   get coat(): number {
     return this.isWhite ? 2 : this.number % 2;
   }
-  get flees(): boolean {
-    return this.pose === 'run';
+  leave(): void {
+    this.gone = true;
   }
-  get eyes(): Eyes {
-    const { pose } = this;
-    return {
-      position: this.body.position,
-      yaw: this.body.yaw,
-      head: pose === 'graze' ? 'down' : pose === 'look' ? 'looks' : 'up',
-    };
+  override get wary(): number {
+    return this.group.wary > 0 ? DEER.waryBy : 1;
   }
 }
 export interface DeerGroup {
@@ -254,7 +239,7 @@ export class DeerHerds {
       // They all follow the first one.
       this.send(deer, this.isOpen(spot) ? spot : to, 'run', way.slice(0, -1));
     });
-    this.home.events.emit('deerFlees', { at: { ...group.deer[0]!.body.position } });
+    this.home.events.emit('preyFlees', { at: { ...group.deer[0]!.body.position }, who: 'deer' });
   }
 
   /** Somewhere quiet, as far away from somebody as it takes, and how to get there. */
@@ -305,18 +290,10 @@ export class DeerHerds {
   }
   private stepDeer(deer: Deer, dt: number): void {
     const { body } = deer;
-    if (deer.fallen !== null) {
-      deer.fallen += dt;
-      if (deer.fallen >= DEER_FALL_SECONDS) this.leave(deer);
-      return;
-    }
     if (deer.gone) return;
     const isWet = HOME_RIVER.edge(body.position.x, body.position.z, 2) < 0;
     deer.depth = damp(deer.depth, isWet ? 1 : 0, 6, dt);
-    if (deer.held > 0) {
-      deer.held -= dt;
-      return;
-    }
+    if (deer.isKept(dt, this.home)) return;
     if (deer.flees && deer.goal) return this.walk(deer, deer.goal, dt);
     if (deer.looksFor > 0) {
       deer.looksFor -= dt;
@@ -408,32 +385,14 @@ export class DeerHerds {
     Object.assign(body.position, next);
   }
 
-  // ---------- What a hunter does to them ----------
+  // ---------- Whoever comes close ----------
 
-  /** An arrow flies, and this one does not get away. */
-  hold(deer: Deer, seconds: number): void {
-    deer.held = Math.max(deer.held, seconds);
-    deer.goal = null;
-  }
-  fell(deer: Deer): void {
-    deer.held = 0;
-    deer.goal = null;
-    deer.fallen = 0;
-  }
-  /** Only what it gives is left. */
-  private leave(deer: Deer): void {
-    const at = { ...deer.body.position };
-    deer.fallen = null;
-    deer.gone = true;
-    this.home.events.emit('deerGone', { at });
-    for (const [good, n] of entries(QUARRIES[deer.quarry].gives)) this.home.scatter(good, n, at);
-  }
   /** The white stag lowers its head, and then it is gone. */
   bow(deer: Deer, to: Vec2): void {
     deer.body.look(to);
     deer.body.yaw = deer.body.heading;
     deer.pose = 'graze';
-    this.hold(deer, BOW_SECONDS);
+    deer.hold(BOW_SECONDS);
     this.home.after(BOW_SECONDS, () => {
       deer.gone = true;
       this.home.events.emit('whiteStagLeaves', { at: { ...deer.body.position } });
@@ -450,10 +409,5 @@ export class DeerHerds {
             this.flee(group, position);
             break;
           }
-  }
-  /** Adds to how sure it is, and lets it look up. */
-  worry(deer: Deer, more: number, looksFor: number): void {
-    deer.alarm = clamp(deer.alarm + more, 0, 1);
-    if (looksFor) deer.looksFor = Math.max(deer.looksFor, looksFor);
   }
 }

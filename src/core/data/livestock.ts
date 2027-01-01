@@ -39,7 +39,9 @@ interface Stock {
   reach: number;
 }
 
-/** Animals that live with the player. They are never hurt here: meat only comes from the wild. */
+/** What the player learns from taking the meat of an animal in a pen. What it gives is in `QUARRIES`, as on a hunt. */
+export const MEAT_XP = 12;
+/** Animals that live with the player. */
 export const LIVESTOCK = {
   hen: {
     name: 'Hen',

@@ -23,6 +23,7 @@ import { antlerLamp, silverAntler, wallAntlers } from './antlers';
 import { masterBanner } from './capes';
 import { cabinet, exhibit, heroStatue } from './glory';
 import { loom } from './loom';
+import { pillows, sheepskin } from './game';
 import { cowRug } from './cow';
 import { farmPiece } from './farm';
 import { fourLamp, goldMirror, modelShip, roundRug } from './keepsakes';
@@ -83,6 +84,8 @@ const LOOKS: Record<Exclude<PieceId, InStyle | WallTrophy | WallCatch | Banner>,
   loom: 'made',
   armorstand: 'made',
   cowrug: 'made',
+  woolrug: 'made',
+  pillows: 'made',
   wallantlers: 'made',
   antlerlamp: 'made',
   silverstag: 'made',
@@ -182,6 +185,8 @@ function make(models: Models, id: LookId): readonly Part[] | null {
   if (id === 'field' || id === 'well' || id === 'scarecrow') return farmPiece(models, id);
   if (isBarnPiece(id)) return barnPiece(id);
   if (id === 'cowrug') return cowRug();
+  if (id === 'woolrug') return sheepskin();
+  if (id === 'pillows') return pillows(models);
   if (id === 'wallantlers') return wallAntlers();
   if (id === 'antlerlamp') return antlerLamp();
   if (id === 'silverstag') return silverAntler();

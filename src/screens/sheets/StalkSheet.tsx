@@ -23,7 +23,7 @@ export function StalkSheet({ leaving, onClose }: SheetProps) {
         <Lesson
           title="Listen"
           icon="hoof"
-          text="Signs show where a deer makes a sound. At the edge of the view it is beside or behind you."
+          text="Signs show who makes a sound, and where. At the edge of the view it is beside or behind you."
         >
           <svg viewBox="0 0 84 64">
             <circle className="lesson__wave" cx="42" cy="32" r="28" />
@@ -43,7 +43,7 @@ export function StalkSheet({ leaving, onClose }: SheetProps) {
         </Lesson>
         <Lesson
           title="Stay out of its light"
-          text="A deer sees far ahead, less beside it and hardly behind it. It sees less while it eats."
+          text="A deer sees far ahead, less beside it and hardly behind it. Cows, sheep and hens notice you later."
         >
           <svg viewBox="0 0 84 64">
             <path
@@ -74,7 +74,10 @@ export function StalkSheet({ leaving, onClose }: SheetProps) {
           </svg>
         </Lesson>
       </ol>
-      <p className="note">The day stands still while you hunt. Every deer is back the next morning.</p>
+      <p className="note">
+        The day stands still while you hunt. Most animals are back the next morning, and sheep after three
+        nights.
+      </p>
       <Button cue="tap" className="btn--wide" onClick={onClose}>
         On the hunt
       </Button>

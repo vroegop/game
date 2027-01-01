@@ -1,4 +1,4 @@
-import type { GoodId, Goods } from './goods';
+import type { GoodId } from './goods';
 
 /** Where cows graze on the isles, and how many. Saves count them in this order, so new herds come at the end. */
 export const HERDS: readonly { at: readonly [x: number, z: number]; cows: number }[] = [
@@ -19,17 +19,17 @@ export const HERDS: readonly { at: readonly [x: number, z: number]; cows: number
 ];
 
 export const COW = {
-  /** What it leaves behind. */
-  gives: { beef: 1, hide: 1 } satisfies Goods,
   milk: 'milk' satisfies GoodId,
-  /** Farming teaches how to treat an animal, and carrying home meat and a hide makes stronger. */
+  /** Farming teaches how to treat an animal. */
   milkXp: 10,
-  meatXp: 14,
   /** How far it goes from the middle of the herd, and how far it trots when somebody runs into it. */
   roams: 8,
   bumped: 4.5,
   walk: 1.15,
   run: 5.2,
+  /** From a hunter it runs faster than the hero does, and this far. */
+  panics: 6.9,
+  flees: [17, 25],
   /** From this close it stops to look at the hero. */
   notices: 4.5,
 } as const;

@@ -16,7 +16,7 @@ function start(change: (s: GameState) => void = () => undefined) {
   change(state);
   const events = new Emitter<GameEvents>();
   const heard: (keyof GameEvents)[] = [];
-  for (const type of ['cowMilked', 'cowFell', 'cowGone', 'refused'] as const)
+  for (const type of ['cowMilked', 'preyFell', 'preyGone', 'refused'] as const)
     events.on(type, () => heard.push(type));
   const game = new Game(state, new Rng(5), events);
   const { home, player } = game;
@@ -78,19 +78,6 @@ describe('cows', () => {
     expect(has('milk')).toBe(0);
     expect(cow.milked).toBe(false);
   });
-  it('fall at once for meat, and leave one beef, one hide and a little strength', () => {
-    const { herds, player, visit, cow, run, has, heard } = start();
-    const before = player.xp.carrying;
-    visit(cow);
-    expect(herds.take()).toBe(true);
-    run(1);
-    expect(cow.stands).toBe(false);
-    run(3);
-    expect(cow.gone).toBe(true);
-    expect([has('beef'), has('hide')]).toEqual([1, 1]);
-    expect(player.xp.carrying - before).toBeGreaterThanOrEqual(COW.meatXp);
-    expect(heard).toEqual(['cowFell', 'cowGone']);
-  });
   it('trot a few paces when the hero runs into one, and never for who walks by', () => {
     const into = (amount: number) => {
       const { home, cow, run } = start();
@@ -109,9 +96,8 @@ describe('cows', () => {
     expect(into(0.5)).toBeLessThan(0.5);
   });
   it('come back in the morning, and are remembered until then', () => {
-    const { herds, game, visit, cow, run } = start();
-    visit(cow);
-    herds.take();
+    const { game, cow, run } = start();
+    cow.fell();
     run(4);
     const again = new Game(game.save(), new Rng(1), new Emitter<GameEvents>());
     expect(again.home.herds.list[0]!.cows[0]!.gone).toBe(true);
@@ -119,10 +105,9 @@ describe('cows', () => {
     expect(again.home.herds.list[0]!.cows[0]!.stands).toBe(true);
   });
   it('are still there when the game closes before they are down', () => {
-    const { herds, game, visit, cow, run } = start();
-    visit(cow);
-    herds.take();
-    for (let i = 0; i < 20 * 60 && cow.stands; i++) run(DT);
+    const { game, cow, run } = start();
+    cow.fell();
+    run(0.5);
     expect([cow.stands, cow.gone]).toEqual([false, false]);
     const again = new Game(game.save(), new Rng(1), new Emitter<GameEvents>());
     expect(again.home.herds.list[0]!.cows[0]!.stands).toBe(true);

@@ -338,6 +338,20 @@ export const PIECES = {
     comfort: 1,
     note: 'Every cow has other spots',
   },
+  woolrug: {
+    name: 'Sheepskin',
+    kind: 'thing',
+    cost: { wool: 8 },
+    comfort: 2,
+    note: 'So thick that feet disappear in it',
+  },
+  pillows: {
+    name: 'Feather pillows',
+    kind: 'thing',
+    cost: { feather: 10, cloth: 2 },
+    comfort: 2,
+    note: 'A heap to fall into after a hunt',
+  },
   plant: {
     name: 'Cactus',
     kind: 'thing',
@@ -1033,7 +1047,7 @@ const SLIM: readonly PieceId[] = [
 ];
 /** Slim things leave more room to walk past, and nobody walks around a rug or a field. */
 export const pieceRadius = (id: PieceId) =>
-  id === 'rug' || id === 'cowrug' || id === 'roundrug' || id === 'field'
+  id === 'rug' || id === 'cowrug' || id === 'woolrug' || id === 'roundrug' || id === 'field'
     ? 0
     : SLIM.includes(id)
       ? 0.35

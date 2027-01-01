@@ -73,21 +73,30 @@ export const seesUntil = ({ position, yaw, head }: Eyes, at: Vec2, shown: number
 export function alarmBy([least, most]: readonly [number, number], part: number): number {
   return part < 1 ? 0 : lerp(least, most, clamp(1 - 1 / part, 0, 1));
 }
-/** What a deer makes of everything in one step. */
-export function alarmAfter(alarm: number, heard: number, seen: number, dt: number): number {
-  const more = alarmBy(ALARM.heard, heard) + alarmBy(ALARM.seen, seen);
+/** What an animal makes of everything in one step. `sure` is how fast it believes that somebody is there. */
+export function alarmAfter(alarm: number, heard: number, seen: number, dt: number, sure = 1): number {
+  const more = (alarmBy(ALARM.heard, heard) + alarmBy(ALARM.seen, seen)) * sure;
   return clamp(alarm + (more || -ALARM.calms) * dt, 0, 1);
 }
 
 // ---------- The shot ----------
 
 /** The golden part of the way of the ring. */
-export function goldFor(aim: { level: number; tier: number; away: number; walks: boolean }): number {
-  const { gold, perLevel, perTier, far, walking, reach, widest } = SHOT;
+export function goldFor(aim: {
+  level: number;
+  tier: number;
+  away: number;
+  walks: boolean;
+  /** How far this arrow goes, and how easy an animal of this size is to hit. */
+  reach?: number;
+  size?: number;
+}): number {
+  const { gold, perLevel, perTier, far, walking, widest } = SHOT;
+  const { reach = SHOT.reach, size = 1 } = aim;
   const skill = gold + (aim.level - 1) * perLevel;
   const bow = 1 + Math.max(0, aim.tier - 2) * perTier;
   const distance = lerp(1, far, clamp(aim.away / reach, 0, 1));
-  return Math.min(widest, skill * bow * distance * (aim.walks ? walking : 1));
+  return Math.min(widest, skill * bow * distance * size * (aim.walks ? walking : 1));
 }
 /** How wide the ring is, from 1 to 0 and back, so many seconds after the string was pulled. Null while it is pulled. */
 export function ringAt(seconds: number): number | null {

@@ -51,6 +51,7 @@ import type { WhyStays } from './home/livestock';
 import type { Piece } from './home/pieces';
 import type { Rock, Tree } from './home/plants';
 import type { Stranger } from './home/strangers';
+import type { Company } from './home/prey';
 import type { Noticed, SoundId, WhyNoHunt } from './home/stalk';
 import type { Station } from './home/works';
 import type { Vec2 } from './math';
@@ -138,6 +139,7 @@ export interface GameEvents {
   itemSold: { item: ItemId; coins: number };
   coinsSpent: { n: number };
   /** From one bar and some wood. `left` is for how many more there is enough. */
+  arrowsFeathered: { at: Vec2; n: number; left: number };
   arrowsMade: { at: Vec2; n: number; left: number };
   runesMade: { at: Vec2; n: number; left: number };
   needleMade: undefined;
@@ -234,9 +236,6 @@ export interface GameEvents {
   cowMilking: { at: Vec2 };
   cowMilked: { at: Vec2; first: boolean };
   cowBumped: { at: Vec2 };
-  /** It falls over, and a moment later only what it gives is left. */
-  cowFell: { at: Vec2 };
-  cowGone: { at: Vec2; first: boolean };
   // Catching: a rope for cows, a chase for hens, and sheep that walk ahead
   ropeThrown: { at: Vec2 };
   cowRoped: { at: Vec2; first: boolean };
@@ -275,6 +274,8 @@ export interface GameEvents {
   penRefused: { why: string };
   penDone: undefined;
   /** It moved to the village, which paid coins when it was born here. */
+  /** The player took the meat of one in a pen. */
+  animalTaken: { at: Vec2; who: LivestockId; name: string };
   animalLeft: { at: Vec2; who: LivestockId; name: string; coins: number };
   /** A crop flies to a trough, after `delay` seconds. */
   troughFilled: { at: Vec2; delay: number };
@@ -352,26 +353,28 @@ export interface GameEvents {
   keeperFed: { at: Vec2; delay: number };
   /** Grain for the hens, or a brush for the others. Only for the eye. */
   keeperFusses: { at: Vec2; who: LivestockId };
-  /** A hunt: how it starts and ends, and what the hunter and the deer notice. */
+  /** A hunt: how it starts and ends, and what the hunter and the animals notice. */
   huntStarts: { first: boolean };
   huntRefused: { why: WhyNoHunt };
   huntEnds: { why: 'left' | 'home' };
-  /** A group somewhere made a sound. `at` is where the hunter thinks it came from. */
-  deerHeard: { at: Vec2; away: number; sound: SoundId; white: boolean };
+  /** Somebody somewhere made a sound. `at` is where the hunter thinks it came from. */
+  preyHeard: { at: Vec2; away: number; sound: SoundId; white: boolean };
   twigSnaps: { at: Vec2 };
   /** A foot of the hunter comes down. `loud` is from 0 for the softest step to 1 for the loudest. */
   hunterSteps: { loud: number };
   /** It lifts its head, and it is sure that somebody is there. */
-  deerLooks: { at: Vec2; by: Noticed };
-  huntNoticed: { by: Noticed };
-  deerFlees: { at: Vec2 };
+  preyLooks: { at: Vec2; by: Noticed };
+  huntNoticed: { by: Noticed; quarry: QuarryId };
+  /** Everybody who grazes together runs. */
+  preyFlees: { at: Vec2; who: Company['who'] };
   huntDraws: undefined;
   bowLowered: undefined;
-  arrowLoosed: { from: Vec2; to: Vec2; seconds: number; isHit: boolean };
+  arrowLoosed: { from: Vec2; to: Vec2; seconds: number; isHit: boolean; quarry: QuarryId };
   arrowMissed: { at: Vec2; from: Vec2 };
-  deerFell: { at: Vec2; quarry: QuarryId; first: boolean };
+  /** `first` for the first one of its kind. */
+  preyFell: { at: Vec2; quarry: QuarryId; first: boolean };
   /** Only what it gives is left. */
-  deerGone: { at: Vec2 };
+  preyGone: { at: Vec2; quarry: QuarryId };
   /** It was seen this morning, it bows to who came close, and it is gone. */
   whiteStagSeen: undefined;
   whiteStagBows: { at: Vec2; first: boolean };

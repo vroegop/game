@@ -221,7 +221,7 @@ export class BowView implements View {
     // The next arrow comes from behind the shoulder.
     const fetch = clamp(since / NEXT, 0, 1);
     const gone = since < NEXT ? Math.sin(Math.min(1, fetch * 1.05) * Math.PI) : 0;
-    arrow.visible = fetch > 0.55 && this.stage.game.player.stock.count('arrow') > 0;
+    arrow.visible = fetch > 0.55 && this.stage.game.player.stock.arrows > 0;
     arrow.position.set(0.012 + gone * 0.3, 0.02 - gone * 0.5, nock.z - NOCK * SIZE + gone * 0.2);
     arrow.rotation.set(gone * 0.7, gone * -0.4, 0);
   }

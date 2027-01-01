@@ -1,12 +1,11 @@
 import type { Group } from 'three';
-import { COW } from '../../core/data';
 import type { Cow, Herd } from '../../core/home/herds';
 import { distance, lerp } from '../../core/math';
 import { HerdMesh } from '../engine/animals';
 import { frame } from '../engine/frame';
 import type { Stage, View } from '../engine/stage';
 import { palette } from '../palette';
-import { drawnFrom, enclose, follow } from './herdShape';
+import { drawnFrom, enclose, follow, sharpen } from './herdShape';
 
 /** How large the bucket is, and how far from the hero. */
 const BUCKET = 0.8;
@@ -17,7 +16,6 @@ const STRIDE = { walk: 1.08, run: 4.6 };
 interface Drawn {
   readonly herd: Herd;
   readonly shape: HerdMesh;
-  readonly gone: boolean[];
 }
 
 /** Every herd is one mesh. It is made when the hero first comes near. */
@@ -37,6 +35,7 @@ export class HerdsView implements View {
     const shape = new HerdMesh(
       this.stage.models.animals.cow,
       herd.cows.map(({ coat }) => palette.coats.cow[coat]!),
+      true,
     );
     herd.cows.forEach((cow, i) => {
       const root = shape.root(i);
@@ -46,7 +45,7 @@ export class HerdsView implements View {
       this.stage.stand(root);
     });
     this.stage.root.add(shape.mesh);
-    return { herd, shape, gone: herd.cows.map((cow) => cow.gone) };
+    return { herd, shape };
   }
 
   update(): void {
@@ -54,7 +53,9 @@ export class HerdsView implements View {
     const { herds, hero } = stage.game.home;
     const far = drawnFrom(stage);
     herds.list.forEach((herd) => {
-      const near = distance(herd.at, hero.position) < far;
+      const near =
+        Math.min(distance(herd.at, hero.position), distance(herd.cows[0]!.body.position, hero.position)) <
+        far;
       let drawn = this.drawn.get(herd);
       if (!near && !drawn) return;
       if (!drawn) this.drawn.set(herd, (drawn = this.make(herd)));
@@ -62,7 +63,7 @@ export class HerdsView implements View {
     });
     this.drawBucket(herds.milking);
   }
-  private draw({ herd, shape, gone }: Drawn, near: boolean): void {
+  private draw({ herd, shape }: Drawn, near: boolean): void {
     const { stage } = this;
     const { mesh } = shape;
     enclose(
@@ -72,14 +73,8 @@ export class HerdsView implements View {
       near,
     );
     herd.cows.forEach((cow, i) => {
-      if (cow.gone !== gone[i]) {
-        gone[i] = cow.gone;
-        const { x: ax, z: az } = cow.body.position;
-        if (cow.gone && mesh.visible) {
-          stage.dust({ x: ax, y: 0.5, z: az }, 20, 0.3);
-        }
-      }
       follow(shape, i, cow.body, !cow.gone);
+      sharpen(stage, shape, i, cow);
       this.pose(cow, i, shape);
     });
     if (mesh.visible) shape.update(frame.delta);
@@ -91,7 +86,7 @@ export class HerdsView implements View {
       return;
     }
     const { pose } = cow;
-    const speed = pose === 'walk' ? COW.walk / STRIDE.walk : pose === 'run' ? COW.run / STRIDE.run : 1;
+    const speed = pose === 'walk' || pose === 'run' ? cow.pace / STRIDE[pose] : 1;
     // Cows that graze together do not chew together.
     shape.play(i, pose, { speed, fade: 0.35, from: (cow.number * 0.37) % 1 });
   }

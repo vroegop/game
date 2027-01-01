@@ -16,6 +16,7 @@ import { dye, paint } from '../engine/paint';
 import { palette } from '../palette';
 import { block, faceted, shapes, smooth } from './block';
 import { fieldShape, ROWS, type Earth } from './field';
+import { bird, muttonLeg } from './game';
 import { slab } from './cow';
 import { cookedFish } from './fish';
 import { sprig } from './leaves';
@@ -571,6 +572,45 @@ const MEALS = {
     float(g, crops.potato, 0.14, 0.27, [0.09, 0.07, 0.08]);
     float(g, crops.carrot, 0.1, -0.28, [0.13, 0.06, 0.06]);
     herb(g, -0.3, 0.2, 0.17, 0.2);
+  },
+  roastchicken: (g: Group, models: Models) => {
+    const [light, dark] = palette.meals.chicken;
+    g.add(models.make('plate', 1.28));
+    add(g, bird(models, light, dark), [-0.02, 0.09, 0.02], [0, 0.45, 0]);
+    float(g, crops.potato, -0.3, 0.27, [0.1, 0.08, 0.09]);
+    float(g, crops.potato, -0.14, 0.36, [0.09, 0.07, 0.08]);
+    float(g, crops.carrot, 0.1, -0.35, [0.13, 0.06, 0.06]);
+    herb(g, -0.38, 0.08, 0.17, 0.16);
+  },
+  chickensoup: (g: Group, models: Models) => {
+    const [light] = palette.meals.chicken;
+    bowl(g, models, palette.meals.broth);
+    for (const [x, z, turn] of [
+      [-0.14, 0.05, 0.4],
+      [0.1, -0.15, 1.2],
+    ] as const)
+      block(g, shapes.box, {
+        color: light,
+        at: [x, 0.3, z],
+        size: [0.2, 0.09, 0.12],
+        turn: [0.1, turn, 0.12],
+        worn: 0.04,
+        fade: 0.3,
+      });
+    float(g, crops.carrot, 0.13, 0.14, [0.09, 0.05, 0.08]);
+    float(g, crops.carrot, -0.08, -0.2, [0.08, 0.05, 0.07]);
+    float(g, crops.onion, 0.24, -0.02, [0.07, 0.05, 0.07]);
+    herb(g, 0, 0.04, 0.16, 0.32);
+  },
+  muttonstew: (g: Group, models: Models) => {
+    bowl(g, models, palette.meals.mutton);
+    const bone = muttonLeg(models, palette.meals.stewed);
+    bone.scale.setScalar(0.44);
+    add(g, bone, [0.1, 0.24, 0.02], [0, 0.3, 0.3]);
+    float(g, crops.potato, -0.16, 0.16, [0.12, 0.08, 0.1]);
+    float(g, crops.potato, -0.2, -0.1, [0.1, 0.08, 0.1]);
+    float(g, crops.onion, 0.02, 0.24, [0.07, 0.05, 0.07]);
+    herb(g, -0.04, -0.22, 0.17, 0.3);
   },
   gamepie: (g: Group, models: Models) => {
     const { crustLight, gravy } = palette.meals;
