@@ -11,6 +11,10 @@ import {
   BOAT_IDS,
   FISH_IDS,
   LANDMARK_IDS,
+  LARGEST_STONE,
+  LAYERS,
+  MINE_UPGRADES,
+  STONE_IDS,
   MEAL_IDS,
   JOB_IDS,
   OUTER_IDS,
@@ -36,6 +40,9 @@ import {
   type LandmarkId,
   type Loot,
   type MealId,
+  type MineUpgradeId,
+  type SetStone,
+  type StoneId,
   type OuterId,
   type QuestId,
   type RegionId,
@@ -51,7 +58,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 48;
+export const SAVE_VERSION = 49;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -68,7 +75,14 @@ const treeKind = z.enum(TREE_KINDS);
 const captain = z.enum(CAPTAIN_IDS as [CaptainId, ...CaptainId[]]);
 const rank = z.int().check(z.gte(1), z.lte(BEST_RANK)) as unknown as z.ZodMiniType<Rank>;
 
-const item = z.object({ id: z.enum(ITEM_IDS as [ItemId, ...ItemId[]]) });
+const stone = z.object({
+  id: z.enum(STONE_IDS as [StoneId, ...StoneId[]]),
+  size: z.int().check(z.gte(1), z.lte(LARGEST_STONE)),
+}) as unknown as z.ZodMiniType<SetStone>;
+const item = z.object({ id: z.enum(ITEM_IDS as [ItemId, ...ItemId[]]), stone: z.optional(stone) });
+
+/** Steps of an upgrade of the Deep Mine. */
+const upTo = (id: MineUpgradeId) => z.int().check(z.gte(0), z.lte(MINE_UPGRADES[id].costs.length));
 
 const settings = z.object({
   music: z.boolean(),
@@ -246,6 +260,23 @@ const home = z.object({
       meanwhile: z.nullable(quest),
     }),
   ),
+  mine: z.object({
+    depth: amount,
+    open: z.int().check(z.gte(1), z.lte(LAYERS.length)),
+    at: z.int().check(z.gte(0), z.lt(LAYERS.length)),
+    crew: z.array(z.union([helper, folk])),
+    cart: goods,
+    part: amount,
+    dug: count,
+    levels: z.object({
+      picks: upTo('picks'),
+      cart: upTo('cart'),
+      lamps: upTo('lamps'),
+      lift: upTo('lift'),
+    }),
+    lunch: amount,
+    wall: z.nullable(count),
+  }),
   greatFire: z.nullable(z.object({ x: place, z: place, step: count, left: goods, blows: count })),
   folk: z.object({
     promised: z.array(folk),
@@ -514,6 +545,22 @@ export const migrations: Migrations = {
     const { player, home } = save as unknown as SaveV47;
     player.xp.magic = 0;
     home.works.levels.loom = 0;
+    return save;
+  }),
+  // Until version 49 nobody knew how deep the lost mine goes.
+  48: forGames((save) => {
+    (save.home as { mine?: object }).mine = {
+      depth: 0,
+      open: 1,
+      at: 0,
+      crew: [],
+      cart: {},
+      part: 0.75,
+      dug: 0,
+      levels: { picks: 0, cart: 0, lamps: 0, lift: 0 },
+      lunch: 0,
+      wall: null,
+    };
     return save;
   }),
 };

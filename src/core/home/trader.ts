@@ -1,4 +1,4 @@
-import { entries, GOODS, itemInfo, TRADER, type Loot } from '../data';
+import { entries, GOODS, itemInfo, stonesIn, TRADER, type Loot } from '../data';
 import { distance, type Vec2 } from '../math';
 import type { Copy } from '../rules/items';
 import { coinWares, traderDeals, traderOrder, type Deal, type Order, type Ware } from '../rules/loot';
@@ -143,7 +143,9 @@ export class Trader {
     const copy = player.items.give(index);
     if (!copy) return false;
     const { worth: coins } = itemInfo(copy.id);
-    this.sold.unshift(copy);
+    // Nobody sells a precious stone along with a ring by mistake.
+    if (copy.stone) player.stock.keep(copy.stone.id, stonesIn(copy.stone.size));
+    this.sold.unshift({ id: copy.id });
     player.stock.addCoins(coins);
     events.emit('itemSold', { item: copy.id, coins });
     player.reach('sell');

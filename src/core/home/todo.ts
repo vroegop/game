@@ -17,6 +17,7 @@ import {
   ISLET_IDS,
   LANDMARK_IDS,
   LANDMARKS,
+  LAYERS,
   mealInfo,
   MILLING,
   outerName,
@@ -58,7 +59,7 @@ export interface Todo {
 
 /** Everything that belongs to a quest, with what is done already. Empty when there is only one thing to do. */
 export function todoOf(home: HomeSim, id: QuestId): Todo[] {
-  const { player, pieces, explorer, repairs, greatFire, folk, plants, works, village } = home;
+  const { player, pieces, explorer, repairs, greatFire, folk, plants, works, village, mine } = home;
   const { gear, stock, quests, hunts } = player;
   const { count, of } = quests.quest(id);
   const line = (text: string, done: boolean): Todo => ({ text, done });
@@ -83,6 +84,18 @@ export function todoOf(home: HomeSim, id: QuestId): Todo[] {
       return repairOf('mine');
     case 'mendWreck':
       return repairOf('wreck');
+    case 'setstone':
+      return [
+        line('Bring a stone up from the mine', quests.did('cart') && mine.knownStones.length > 0),
+        line('Forge a ring or a necklace', player.items.jewels.length > 0),
+        line('Set it at the anvil', false),
+      ];
+    case 'layer2':
+    case 'layer4':
+    case 'layer7':
+      return LAYERS.slice(0, of).map(({ name }, i) =>
+        line(i <= mine.open ? name : 'Nobody knows what comes here', i < mine.open),
+      );
     case 'embers':
     case 'hearth':
     case 'bowl':

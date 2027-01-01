@@ -377,7 +377,26 @@ export const palette = {
   armor: ['#dfe8ff', '#ffffff'],
   wardrobe: { light: '#ffffff', shade: '#b08a9e', sun: '#fff1d6', rim: '#a9b8ff' },
   gearChest: { wood: '#4f6296', iron: '#a9b4cc', field: '#b8443a', cross: '#f3e6c8' },
-  /** The stones in gold jewelry. */
+  /** Precious stones: their deepest color, the one that they have, and where they catch the light. None is red like gems. */
+  stones: {
+    amber: ['#b04e06', '#ff9a1f', '#ffe08a'],
+    moonstone: ['#6f7fd0', '#bccbfa', '#ffffff'],
+    jade: ['#0c6b46', '#27b872', '#a8f5c4'],
+    aquamarine: ['#0c7f8f', '#2fd0cf', '#c6fff4'],
+    sapphire: ['#14238f', '#2f58ea', '#9dbcff'],
+    amethyst: ['#4d1a91', '#9a4be6', '#e2b8ff'],
+    diamond: ['#4b9fe0', '#a9e4ff', '#ffffff'],
+  },
+  mineCart: {
+    iron: '#5d5a6b',
+    dark: '#2b2434',
+    rim: '#7b7888',
+    stone: ['#a9a6b3', '#8f8c9c'],
+    ore: '#df7f50',
+  },
+  /** Bronze, its shade and where it shines. */
+  plainJewel: ['#c98a4b', '#8a5527', '#e9b57c'],
+  /** The stones that belong to gold jewelry. */
   jewels: {
     minerring: '#e0603c',
     forestring: '#4fae5c',

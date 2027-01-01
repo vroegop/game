@@ -14,6 +14,7 @@ import { emberStone, oldGear, spiritGlass } from './rare';
 import { betterLog } from './logs';
 import { foldedCloth } from './loom';
 import { runes } from './spells';
+import { looseStone } from './stones';
 import { timber } from './timber';
 
 /** A piece of goods as it lies on the ground. */
@@ -55,6 +56,14 @@ export function goods(models: Models, what: LooseId): Group {
     case 'frostpine':
     case 'starwood':
       return betterLog(models, what);
+    case 'amber':
+    case 'moonstone':
+    case 'jade':
+    case 'aquamarine':
+    case 'sapphire':
+    case 'amethyst':
+    case 'diamond':
+      return looseStone(what);
     case 'star':
       return star();
     case 'embersteelbar':

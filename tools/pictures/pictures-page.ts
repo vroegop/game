@@ -36,6 +36,7 @@ import { lantern } from '../../src/render/craft/lantern';
 import { spellMark } from '../../src/render/craft/spells';
 import { goods, needle } from '../../src/render/craft/goods';
 import { HerdMesh } from '../../src/render/engine/animals';
+import { mineCart, mineLift } from '../../src/render/craft/mineCart';
 import { pieceLook, type LookId } from '../../src/render/craft/pieces';
 import { board, flameOf, greatFire, heart } from '../../src/render/craft/greatFire';
 import { GreatFlame } from '../../src/render/craft/nature';
@@ -273,6 +274,10 @@ function subject(models: Models, id: PictureId): readonly [Object3D, Direction] 
       return [build(chart()), [0.25, 0.3, 1.5]];
     case 'lighthouse':
     case 'mill':
+    case 'minecart':
+      return [build(mineCart(3, ['amber', 'aquamarine', 'amethyst'])), USUAL];
+    case 'minelift':
+      return [build(mineLift()), USUAL];
     case 'mine':
       return [build(LOOKS[id].parts(models)), USUAL];
     case 'greatoak':
@@ -345,6 +350,7 @@ async function renderPictures(size: number, only = ''): Promise<Record<string, s
   renderer.setSize(size, size);
   document.body.append(renderer.domElement);
   const pictures: Record<string, string> = {};
+  let last = '';
   for (const id of PICTURE_IDS.filter((name) => new RegExp(only).test(name))) {
     const [object, direction] = subject(models, id);
     const sun = new DirectionalLight('#fff3dc', 2.6);
@@ -364,8 +370,13 @@ async function renderPictures(size: number, only = ''): Promise<Record<string, s
     const camera = new OrthographicCamera(-r, r, r, -r, 0.01, 60);
     camera.position.copy(center).add(new Vector3(...direction).setLength(20));
     camera.lookAt(center);
-    renderer.render(scene, camera);
-    pictures[id] = renderer.domElement.toDataURL('image/png');
+    // A busy computer once gave the picture before this one again, without any error.
+    for (let tries = 0; tries < 4; tries++) {
+      renderer.render(scene, camera);
+      pictures[id] = renderer.domElement.toDataURL('image/png');
+      if (pictures[id] !== last) break;
+    }
+    last = pictures[id]!;
   }
   return pictures;
 }

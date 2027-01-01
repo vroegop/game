@@ -326,6 +326,12 @@ export class Stock {
     return true;
   }
 
+  /** Straight into the backpack. Only for what weighs nothing. */
+  keep(good: GoodId, n: number): void {
+    this.add(this.pack, good, n);
+    this.onChange();
+  }
+
   // ---------- More room ----------
 
   /** The price for more room, or null without a chest and at the last step. Meals always have enough, and seeds

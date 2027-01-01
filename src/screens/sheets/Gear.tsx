@@ -1,7 +1,6 @@
 import { type PointerEvent, useRef, useState } from 'react';
 import { controls } from '../../app/controls';
 import { useLive } from '../../app/live';
-import { itemPicture } from '../../app/names';
 import { overlay } from '../../app/overlay';
 import { ui } from '../../app/scale';
 import { useGame } from '../../app/store';
@@ -14,18 +13,19 @@ import {
   JEWEL_SLOTS,
   SET_POWER,
   SLOTS,
+  stoneGives,
   WARE_IDS,
   type ItemId,
   type SlotId,
   type Make,
   type WeaponId,
 } from '../../core/data';
-import type { Items } from '../../core/rules/items';
+import type { Copy, Items } from '../../core/rules/items';
 import { maxHearts } from '../../core/rules/skills';
 import { Button } from '../../ui/Button';
 import { Icon } from '../../ui/Icon';
-import { Picture } from '../../ui/Picture';
 import { Load } from './Backpack';
+import { ItemPicture } from './ItemPicture';
 
 /** One row of the bag never looks empty. */
 const FEWEST = 4;
@@ -48,13 +48,13 @@ export function Gear() {
     <Slot
       key={id}
       slot={id}
-      item={items.worn[id]?.id}
+      item={items.worn[id]}
       picked={isPicked({ slot: id })}
       onPick={() => choose({ slot: id })}
     />
   );
   const { bag } = items;
-  const chosen = pick && 'index' in pick ? bag[pick.index]?.id : undefined;
+  const chosen = pick && 'index' in pick ? bag[pick.index] : undefined;
   return (
     <div className="gear">
       <div className="gear__stage">
@@ -84,11 +84,11 @@ export function Gear() {
         <Worn slot={pick.slot} items={items} onTakeOff={() => home.takeOff(pick.slot)} />
       ) : chosen && pick ? (
         <Carried
-          id={chosen}
+          copy={chosen}
           items={items}
           onWear={() => {
             home.wear(pick.index);
-            setPick({ slot: itemInfo(chosen).slot });
+            setPick({ slot: itemInfo(chosen.id).slot });
           }}
         />
       ) : (
@@ -98,17 +98,17 @@ export function Gear() {
       )}
       <Load title="Gear bag" n={bag.length} of={GEAR_BAG} />
       <div className="slots slots--small slots--gear">
-        {bag.map(({ id }, index) => (
+        {bag.map((copy, index) => (
           <Button
-            key={`${index}${id}`}
+            key={`${index}${copy.id}`}
             look="plain"
             className="slot"
             aria-pressed={isPicked({ index })}
-            aria-label={itemInfo(id).name}
+            aria-label={itemInfo(copy.id).name}
             onClick={() => choose({ index })}
           >
-            <Picture id={itemPicture(id)} />
-            {gains(items, id) && <Icon name="up" className="slot__better" />}
+            <ItemPicture copy={copy} />
+            {gains(items, copy.id) && <Icon name="up" className="slot__better" />}
           </Button>
         ))}
         {Array.from({ length: Math.max(0, FEWEST - bag.length) }, (_, i) => (
@@ -153,17 +153,17 @@ function Mirror() {
   );
 }
 
-function Slot(props: { slot: SlotId; item: ItemId | undefined; picked: boolean; onPick: () => void }) {
+function Slot(props: { slot: SlotId; item: Copy | undefined; picked: boolean; onPick: () => void }) {
   const { slot, item, picked, onPick } = props;
   return (
     <Button
       look="plain"
       className={`gear__slot ${item ? '' : 'gear__slot--empty'}`}
       aria-pressed={picked}
-      aria-label={`${SLOTS[slot]}: ${item ? itemInfo(item).name : 'nothing'}`}
+      aria-label={`${SLOTS[slot]}: ${item ? itemInfo(item.id).name : 'nothing'}`}
       onClick={onPick}
     >
-      {item ? <Picture id={itemPicture(item)} /> : <small>{SLOTS[slot]}</small>}
+      {item ? <ItemPicture copy={item} /> : <small>{SLOTS[slot]}</small>}
     </Button>
   );
 }
@@ -213,9 +213,13 @@ function Stats({ items }: { items: Items }) {
   );
 }
 
+/** What it does, with the stone in it. */
+const givesOf = ({ id, stone }: Copy) =>
+  [itemInfo(id).gives, stone && stoneGives(stone)].filter(Boolean).join('. ');
+
 function Worn({ slot, items, onTakeOff }: { slot: SlotId; items: Items; onTakeOff: () => void }) {
-  const id = items.worn[slot]?.id;
-  if (!id)
+  const copy = items.worn[slot];
+  if (!copy)
     return (
       <div className="picked">
         <p>
@@ -228,12 +232,12 @@ function Worn({ slot, items, onTakeOff }: { slot: SlotId; items: Items; onTakeOf
         </p>
       </div>
     );
-  const { name, gives } = itemInfo(id);
+  const { name } = itemInfo(copy.id);
   return (
     <div className="picked">
       <p>
         <b>{name}</b>
-        <small>{gives}</small>
+        <small>{givesOf(copy)}</small>
       </p>
       {!isToolSlot(slot) && (
         <Button look="sand" cue={null} disabled={!items.canTakeOff(slot)} onClick={onTakeOff}>
@@ -243,20 +247,18 @@ function Worn({ slot, items, onTakeOff }: { slot: SlotId; items: Items; onTakeOf
     </div>
   );
 }
-function Carried({ id, items, onWear }: { id: ItemId; items: Items; onWear: () => void }) {
-  const { name, gives, slot } = itemInfo(id);
+function Carried({ copy, items, onWear }: { copy: Copy; items: Items; onWear: () => void }) {
+  const { name, slot } = itemInfo(copy.id);
   const now = items.worn[slot];
-  const isSame = now?.id === id;
+  const isSame = now?.id === copy.id && !now.stone && !copy.stone;
   return (
     <div className="picked">
       <p>
         <b>{name}</b>
         <small>
-          {gives}
+          {givesOf(copy)}
           {now && (
-            <span className="picked__now">
-              {isSame ? 'The same as you wear' : `Now: ${itemInfo(now.id).gives}`}
-            </span>
+            <span className="picked__now">{isSame ? 'The same as you wear' : `Now: ${givesOf(now)}`}</span>
           )}
         </small>
       </p>

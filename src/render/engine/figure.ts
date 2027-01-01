@@ -71,7 +71,7 @@ export class Figure {
     this.action = action;
     this.gait = gait;
     this.mixer.update(frame.delta);
-    this.skin!.visible = !isHidden(object.position);
+    this.skin!.visible = !body.hidden && !isHidden(object.position);
   }
 
   private start(action: Action): void {

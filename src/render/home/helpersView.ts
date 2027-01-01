@@ -80,6 +80,7 @@ export class HelpersView implements View {
     // What they build has a sign of its own.
     const isNear =
       !helper.isBuilding &&
+      !helper.body.hidden &&
       (stage.overview > SIGNS_FROM || distance(helper.body.position, hero.position) < SIGN_DISTANCE);
     overlay.place(sign, isNear ? stage.toScreen(x, 2.75, z) : null);
     if (!isNear) return;

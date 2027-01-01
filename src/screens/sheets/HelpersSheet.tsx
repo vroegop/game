@@ -6,6 +6,7 @@ import { shortTime } from '../../ui/time';
 import { DUTIES, DUTY_IDS, GOODS, type DutyId } from '../../core/data';
 import type { Helper, WhyNot } from '../../core/home/helpers';
 import { Button } from '../../ui/Button';
+import { Icon } from '../../ui/Icon';
 import { Picture } from '../../ui/Picture';
 import { Sheet } from '../../ui/Sheet';
 import type { SheetProps } from './SheetLayer';
@@ -20,9 +21,11 @@ const IDLE: Record<WhyNot, string> = {
 /** What every helper is doing, and what they should gather first. */
 export function HelpersSheet({ leaving, onClose }: SheetProps) {
   const helpers = useLive((g) => g.home.helpers);
+  const hasMine = useLive((g) => g.home.mine.isOpen);
   const waiting = useLive((g) => g.home.crew.list.filter(({ by }) => !by));
   return (
     <Sheet title="Helpers" leaving={leaving} onClose={onClose}>
+      {hasMine && <MineRow />}
       {helpers.map((helper) => (
         <HelperCard key={helper.id} helper={helper} />
       ))}
@@ -35,6 +38,37 @@ export function HelpersSheet({ leaving, onClose }: SheetProps) {
         Tap what they should gather first. When there is almost enough of it, they go on with the next.
       </p>
     </Sheet>
+  );
+}
+
+/** The way to the crew below the ground, from anywhere. */
+function MineRow() {
+  const { mine } = useGame((s) => s.game.home);
+  useClock();
+  const { crew, load, holds, isFull, atWall, next } = mine;
+  const state = !crew.length
+    ? 'Nobody works there'
+    : isFull
+      ? 'The cart is full'
+      : atWall && next
+        ? 'A wall is in the way'
+        : `${load} of ${holds} in the cart`;
+  return (
+    <Button
+      look="plain"
+      cue="open"
+      className="mine-row"
+      aria-label={`Deep Mine. ${state}`}
+      onClick={() => useGame.getState().openSheet('mine')}
+    >
+      <Picture id="minecart" />
+      <span>
+        <b>Deep Mine</b>
+        <small className={isFull || !crew.length ? 'mine-row__asks' : ''}>{state}</small>
+      </span>
+      <i>{Math.floor(mine.depth)} m</i>
+      <Icon name="arrow" />
+    </Button>
   );
 }
 
@@ -76,6 +110,8 @@ function textFor({ activity }: Helper): string {
       return `Brings in ${GOODS[activity.duty].name.toLowerCase()}`;
     case 'build':
       return `Builds at ${siteName(activity.at)}. Then they gather again`;
+    case 'mine':
+      return activity.waits ? 'Waits at the mine: the cart is full' : 'Digs in the Deep Mine';
     case 'sleep':
       return 'Asleep. Sleep too, and a new day starts';
     case 'idle':

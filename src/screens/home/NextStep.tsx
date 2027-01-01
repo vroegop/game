@@ -105,6 +105,18 @@ function Words({ step }: { step: Step }) {
       return `${TRAINING[step.skill] ?? 'Practise'} until ${SKILLS[step.skill].name.toLowerCase()} ${step.level}`;
     case 'nails':
       return 'Forge nails at the anvil';
+    case 'crew':
+      return 'Look down the mine, and send someone in';
+    case 'deeper':
+      return 'Your crew digs. Come back later';
+    case 'props':
+      return 'Bring the wood to the mine, to hold up the roof';
+    case 'breakwall':
+      return 'Break the wall at the mine';
+    case 'emptycart':
+      return 'Empty the cart at the mine';
+    case 'setstone':
+      return 'Set the stone at the anvil';
     case 'arrows':
       return 'Make arrows at the anvil';
     case 'runes':

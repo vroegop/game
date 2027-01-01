@@ -1,5 +1,6 @@
 import {
   BOW_POWER,
+  FIGHTING,
   STAFF_POWER,
   isLight,
   PERKS,
@@ -191,7 +192,8 @@ export class Player {
   }
   gain(skill: SkillId, amount: number): void {
     const before = levelOf(this.xp[skill]).level;
-    this.xp[skill] += amount;
+    // Jewelry helps outside fights only.
+    this.xp[skill] += FIGHTING.includes(skill) ? amount : amount * (1 + this.items.bonus('learn'));
     if (skill === 'carrying') this.fitBackpack();
     const level = levelOf(this.xp[skill]).level;
     if (level > before) this.events.emit('levelUp', { skill, level, before });

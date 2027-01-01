@@ -12,6 +12,7 @@ import { HuntSheet } from './HuntSheet';
 import { KitchenSheet } from './KitchenSheet';
 import { MapSheet } from './MapSheet';
 import { MenuSheet } from './MenuSheet';
+import { MineSheet } from './MineSheet';
 import { QuestSheet } from './QuestSheet';
 import { RestSheet } from './RestSheet';
 import { ShipSheet } from './ShipSheet';
@@ -39,6 +40,7 @@ const sheets: Record<SheetId, ComponentType<SheetProps>> = {
   hunt: HuntSheet,
   feedback: FeedbackSheet,
   ship: ShipSheet,
+  mine: MineSheet,
 };
 
 /** As long as the way out in CSS. */

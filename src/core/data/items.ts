@@ -1,6 +1,7 @@
 import { FORGE, HOLD, TIER, TIERS, toolGives, WARE_IDS, wareInfo, type Tier, type WareId } from './crafting';
-import { entries, type GoodId, type Goods } from './goods';
+import { entries, total, type GoodId, type Goods } from './goods';
 import { XP, type Needs, type SkillId } from './skills';
+import type { StonePerk } from './stones';
 import { WORTH } from './surprises';
 import type { Fighting } from './wildlands';
 
@@ -50,7 +51,7 @@ export interface Stats {
   pace?: number;
 }
 /** What jewelry does, away from fights. Parts, except for `pack`, which is in pieces. */
-export type JewelPerk = 'rocks' | 'trees' | 'helpers' | 'fish' | 'harvest' | 'pack';
+export type JewelPerk = 'harvest' | StonePerk;
 
 export const ARMOUR_PER_HEART = 10;
 /** What armour is made of, and so which way to fight it is for. */
@@ -201,12 +202,27 @@ interface JewelInfo {
   slot: JewelSlot;
   cost: Goods;
   level: number;
-  perk: JewelPerk;
-  power: number;
+  /** Without one it only holds a stone. */
+  perk?: JewelPerk;
+  power?: number;
   text: string;
 }
-/** Gold is soft and useless for tools, and just right for this. */
+/** Gold is soft and useless for tools, and just right for this. The plain ones come before it, for a first stone. */
 const JEWELS = {
+  plainring: {
+    name: 'Plain ring',
+    slot: 'ring',
+    cost: { bronzebar: 2 },
+    level: 10,
+    text: 'Waits for a precious stone',
+  },
+  plainnecklace: {
+    name: 'Plain necklace',
+    slot: 'necklace',
+    cost: { bronzebar: 3 },
+    level: 13,
+    text: 'Waits for a precious stone',
+  },
   minerring: {
     name: 'Miner’s ring',
     slot: 'ring',
@@ -418,7 +434,7 @@ function collect(): Partial<Record<ItemId, ItemInfo>> {
     }
   }
   for (const id of JEWEL_IDS) {
-    const { name, slot, cost, level, perk, power, text } = JEWELS[id];
+    const { name, slot, cost, level, perk, power = 0, text }: JewelInfo = JEWELS[id];
     add({
       id,
       name,
@@ -426,8 +442,14 @@ function collect(): Partial<Record<ItemId, ItemInfo>> {
       tier: 0,
       gives: text,
       stats: {},
-      perk: { id: perk, power },
-      forge: { cost, needs: [{ skill: 'smithing', level }], xp: level * 160, trains: 'smithing' },
+      ...(perk && { perk: { id: perk, power } }),
+      forge: {
+        cost,
+        needs: [{ skill: 'smithing', level }],
+        // A plain one teaches as much as its bars do in a tool.
+        xp: perk ? level * 160 : Math.round(barXp(TIER.bronze) * total(cost)),
+        trains: 'smithing',
+      },
       worth: worthOf(cost),
     });
   }

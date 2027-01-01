@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { DebugInfo } from '../src/app/debug';
-import { folkInfo, GATE, GREAT_FIRE, VILLAGE, VILLAGE_STEPS, type FolkId } from '../src/core/data';
+import { folkInfo, GATE, GREAT_FIRE, REPAIRS, VILLAGE, VILLAGE_STEPS, type FolkId } from '../src/core/data';
 import { newHelper } from '../src/core/home/helpers';
 import type { Game } from '../src/core/game';
 import { CAMP } from '../src/core/home/island';
@@ -729,6 +729,45 @@ test('repairs a ruin with the button and what is in the chest', async ({ page })
   expect(await ask(page, (g) => g.player.stock.count('wood'))).toBe(7);
   await page.locator('.map-button').tap({ force: true });
   await expect(page.locator('.gift--has')).toContainText('One more meal every day');
+});
+
+test('sends a helper down the mine, empties the cart and sets a stone', async ({ page }) => {
+  await start(page, ({ player, home }) => {
+    player.quests = {
+      counts: { forge: 1 },
+      done: ['flint', 'tree', 'pick', 'stone', 'chest', 'room', 'bed', 'sleep', 'forge', 'mendMine'],
+      pinned: 'miners',
+    };
+    player.items.worn = { axe: { id: 'axe2' }, pick: { id: 'pick2' }, ring: { id: 'plainring' } };
+    player.stock = { ...player.stock, hasChest: true };
+    home.repairs = { mine: { step: REPAIRS.mine.steps.length, left: {}, blows: 0 } };
+    home.helpers = [newHelper('fern')];
+    home.pieces = [{ id: 'chest', ...snap('thing', 1, 1, 0) }];
+    home.mine.cart = { stone: 5, amber: 1 };
+  });
+  const quest = page.getByRole('button', { name: /^Current quest/ });
+  await expect(quest).toHaveAccessibleName(/Send someone into the Deep Mine/);
+  await page.getByRole('button', { name: 'Helpers' }).tap();
+  await page.getByRole('button', { name: /^Deep Mine/ }).tap();
+  const mine = page.getByRole('dialog', { name: 'Deep Mine' });
+  const fern = mine.getByRole('switch', { name: 'Fern' });
+  await fern.tap();
+  await expect(fern).toHaveAttribute('aria-checked', 'true');
+  await expect(mine.getByRole('status')).toContainText('full in');
+  await mine.getByRole('button', { name: 'Empty' }).tap();
+  await expect(mine.getByRole('region', { name: 'The cart' })).toContainText('0 of 60');
+  expect(await ask(page, (g) => g.player.stock.count('amber'))).toBe(1);
+  await mine.getByRole('button', { name: 'Close' }).tap();
+
+  await expect.poll(() => ask(page, (g) => g.player.quests.isDone('miners')), { timeout: 15_000 }).toBe(true);
+  await ask(page, (g) => g.events.emit('anvilOpened', undefined));
+  await page.getByRole('tab', { name: 'Jewelry' }).tap();
+  const stones = page.getByRole('region', { name: 'Precious stones' });
+  await stones.getByRole('button', { name: 'Set small amber' }).tap();
+  await expect(stones).toContainText('Small amber: days are 8 seconds longer');
+  await stones.getByRole('button', { name: 'Take out' }).tap();
+  await expect(stones).toContainText('Nothing is set in it yet');
+  expect(await ask(page, (g) => g.player.stock.count('amber'))).toBe(1);
 });
 
 test('keeps messages off the buttons on a narrow phone', async ({ page }) => {

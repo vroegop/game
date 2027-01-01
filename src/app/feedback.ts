@@ -37,6 +37,7 @@ import {
   folkInfo,
   itemInfo,
   itemOf,
+  layerInfo,
   TRADER,
   type BoatId,
   type FolkId,
@@ -161,6 +162,15 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   dug: ['dig', 'light'],
   traded: ['perfect', 'success'],
   giftTaken: ['chest', 'success'],
+  minerSent: ['snap', 'light'],
+  mineEmptied: ['chest', 'success'],
+  mineTippedOut: ['crumble', 'light'],
+  lunchPacked: ['perfect', 'light'],
+  mineImproved: ['level', 'success'],
+  mineProps: ['build', 'medium'],
+  wallBlow: ['rock', 'medium'],
+  layerOpened: ['crash', 'heavy'],
+  stoneSet: ['level', 'success'],
 };
 const aTool = (gear: WareId, tier: Tier) =>
   `${/^[EI]/.test(TIERS[tier]) ? 'an' : 'a'} ${itemOf(gear, tier)!.name.toLowerCase()}`;
@@ -859,10 +869,50 @@ function connectHome(events: Emitter<GameEvents>): void {
   events.on('gateOpened', () =>
     say('The gate is open', 'Your island stays safe while you fight', { picture: 'gate' }),
   );
+  connectMine(events);
   events.on('anvilOpened', () => useGame.getState().openSheet('anvil'));
   events.on('huntOpened', () => useGame.getState().openSheet('hunt'));
   events.on('gateEntered', () => useGame.getState().dispatchScreen({ type: 'go', to: 'wild' }));
 }
+
+function connectMine(events: Emitter<GameEvents>): void {
+  events.on('mineOpened', () => useGame.getState().openSheet('mine'));
+  events.on('mineTipped', ({ at }) => {
+    const { hero } = useGame.getState().game.home;
+    if (distance(hero.position, at) < HEARS_HAMMER) audio.play('crumble');
+  });
+  // With the sheet open the player sees all of this happen.
+  const tell = (...words: Parameters<typeof say>) => {
+    if (useGame.getState().sheet !== 'mine') say(...words);
+  };
+  events.on('mineDug', ({ good, isFirst }) => {
+    if (isFirst)
+      onceClosed(() =>
+        proud(good, 'Amber!', 'Your crew found a precious stone. Look down the mine and empty the cart'),
+      );
+  });
+  events.on('mineFull', () =>
+    tell('The mine cart is full', 'Empty it at the mine, or from the list of helpers', {
+      picture: 'minecart',
+    }),
+  );
+  events.on('mineWall', () =>
+    tell('Your crew found a wall', 'Something new lies behind it. Look down the mine', { picture: 'mine' }),
+  );
+  events.on('mineChest', ({ depth, stone }) =>
+    tell(`An old chest at ${depth} metres`, `${GOODS[stone].name}s, in your cart now`, { picture: stone }),
+  );
+  events.on('mineProps', () =>
+    onceClosed(() =>
+      say('The roof is held up', 'Go to the mine, and break the wall with your pickaxe', { picture: 'mine' }),
+    ),
+  );
+  events.on('layerOpened', ({ layer, stone, gems }) => {
+    const { name, text } = layerInfo(layer);
+    proud(stone, name, `${text}. You found ${GOODS[stone].name.toLowerCase()} and ${gems} gems`);
+  });
+}
+
 const BOAT_NEWS: Record<BoatId, string> = {
   raft: 'Go on board. Drag up for sail, and sideways for the rudder',
   sailboat: 'Now you can cross the open sea',

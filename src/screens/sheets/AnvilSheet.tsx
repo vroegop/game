@@ -47,6 +47,7 @@ import { Picture } from '../../ui/Picture';
 import { Sheet } from '../../ui/Sheet';
 import { AnvilUpgrade } from './AnvilUpgrade';
 import type { SheetProps } from './SheetLayer';
+import { StoneSetter } from './StoneSetter';
 
 const PAGES = {
   tools: 'Tools',
@@ -77,10 +78,12 @@ export function AnvilSheet({ leaving, onClose }: SheetProps) {
   const isUpgrading = useLive(() => game.home.guide.next().step?.do === 'improve');
   const [page, setPage] = useState<PageId>(
     () =>
+      (jewelSteps(game) ? 'jewels' : undefined) ??
       CRAFT_PAGES.find((id) => (CRAFTS[id].quests as readonly QuestId[]).includes(player.quests.pinned)) ??
       'tools',
   );
-  const pages = (Object.keys(PAGES) as PageId[]).filter((id) => id !== 'jewels' || knowsGold);
+  const hasMine = useLive(() => game.home.mine.isOpen);
+  const pages = (Object.keys(PAGES) as PageId[]).filter((id) => id !== 'jewels' || knowsGold || hasMine);
   return (
     <Sheet title="Anvil" leaving={leaving} onClose={onClose}>
       {!isNew && (
@@ -97,11 +100,14 @@ export function AnvilSheet({ leaving, onClose }: SheetProps) {
       {page === 'magic' && <Runes />}
       {isCraft(page) && <Needle />}
       {page === 'jewels' ? (
-        <div className="forge">
-          {JEWEL_IDS.map((id) => (
-            <Ware key={id} id={id} />
-          ))}
-        </div>
+        <>
+          {hasMine && <StoneSetter />}
+          <div className="forge">
+            {JEWEL_IDS.filter((id) => knowsGold || !itemInfo(id).perk).map((id) => (
+              <Ware key={id} id={id} />
+            ))}
+          </div>
+        </>
       ) : (
         <Metals key={page} page={page} isNew={isNew} />
       )}
@@ -115,6 +121,12 @@ export function AnvilSheet({ leaving, onClose }: SheetProps) {
     </Sheet>
   );
 }
+
+/** Whether the player comes for a stone, or for something to set it in. */
+const jewelSteps = ({ player, home }: Game) =>
+  player.quests.pinned === 'setstone' &&
+  home.mine.isOpen &&
+  (home.mine.knownStones.length > 0 || !player.items.jewels.length);
 
 const barOf = (tier: Tier) => Object.keys(itemInfo(`plate${tier}` as ItemId).forge!.cost)[0] as GoodId;
 

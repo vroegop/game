@@ -1,15 +1,7 @@
 import { Color, Group, type Object3D, SkinnedMesh } from 'three';
 import type { WardrobePart } from '../../assets/generated';
-import {
-  ARMOUR_SLOTS,
-  itemInfo,
-  TIER,
-  type ArmourSlot,
-  type ItemId,
-  type JewelId,
-  type Tier,
-} from '../../core/data';
-import type { Items } from '../../core/rules/items';
+import { ARMOUR_SLOTS, itemInfo, TIER, type ArmourSlot, type ItemId, type Tier } from '../../core/data';
+import type { Copy, Items } from '../../core/rules/items';
 import { bake } from '../engine/geometry';
 import { tint, type Garment, type ModelId, type Models, type Tint, type Trinket } from '../engine/models';
 import { palette } from '../palette';
@@ -125,9 +117,14 @@ export function dressed(models: Models, items: Items) {
   if (!isClosed) garments.push({ id: 'barbarian_face' });
   const { necklace: chain, ring: band } = items.worn;
   const trinkets: Trinket[] = ARMOUR_SLOTS.flatMap((slot) => studs(slot, items.worn[slot]?.id));
-  if (chain) trinkets.push(necklace(palette.jewels[chain.id as JewelId]));
+  if (chain) trinkets.push(necklace(stoneIn(chain)));
   if (band) trinkets.push(ring());
   return models.dressed(garments, trinkets);
+}
+/** The color on the chest: the precious stone, or what the necklace has of itself. */
+function stoneIn({ id, stone }: Copy): string {
+  if (stone) return palette.stones[stone.id][1];
+  return id === 'plainnecklace' ? palette.plainJewel[1] : palette.jewels[id as keyof typeof palette.jewels];
 }
 /** Every change of clothes makes a new shape, so the old one is thrown away. */
 export function undress(skin: Object3D): void {

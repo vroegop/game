@@ -115,6 +115,7 @@ import type { Timers } from '../sim/timers';
 import { Builder } from './builder';
 import { Camps } from './camps';
 import { Crew, type BuildState } from './crew';
+import { DeepMine, newMine, type MineReport, type MineState } from './deepMine';
 import { Fields, newFields, type FieldsState } from './fields';
 import { newWild, Wild, type WildState } from './wild';
 import { Herds, newHerds, type Cow, type HerdsState } from './herds';
@@ -201,6 +202,8 @@ export interface HomeState extends PlantsState {
   repairs: RepairsState;
   /** What helpers build, or will build. */
   builds: BuildState[];
+  /** The Deep Mine below the lost mine. */
+  mine: MineState;
   /** Null until it has a place. */
   greatFire: GreatFireState | null;
   /** The neighbours of the old village. */
@@ -242,6 +245,7 @@ export const newHome = (): HomeState => ({
   hearths: [],
   repairs: {},
   builds: [],
+  mine: newMine(),
   greatFire: null,
   folk: newFolk(),
   surprises: newSurprises(),
@@ -299,6 +303,7 @@ export interface Offer {
     | 'work'
     | 'clear'
     | 'repair'
+    | 'mine'
     | 'trade'
     | 'salvage'
     | 'dig'
@@ -330,6 +335,7 @@ const WAITS_AT: readonly Offer['id'][] = [
   'boat',
   'cast',
   'repair',
+  'mine',
   'trade',
   'salvage',
   'dig',
@@ -357,6 +363,8 @@ export interface AwayReport {
   crops: number;
   /** What helpers rebuilt. */
   built: SiteId[];
+  /** From the Deep Mine. Null without a crew. */
+  mine: MineReport | null;
 }
 
 export interface World {
@@ -427,6 +435,7 @@ export class HomeSim {
   readonly quickMoves: QuickMoves;
   readonly repairs: Repairs;
   readonly crew: Crew;
+  readonly mine: DeepMine;
   readonly surprises: Surprises;
   readonly village: Village;
   readonly greatFire: GreatFire;
@@ -532,6 +541,7 @@ export class HomeSim {
     );
     this.repairs = new Repairs(this, state.repairs);
     this.crew = new Crew(this, state.builds);
+    this.mine = new DeepMine(this, state.mine);
     if (this.crew.of('gate')) this.gate.open = false;
     this.surprises = new Surprises(this, state.surprises);
     this.fixed.add(this.surprises.trader.obstacle);
@@ -599,6 +609,7 @@ export class HomeSim {
       hearths: this.hearths.save(),
       repairs: this.repairs.save(),
       builds: this.crew.save(),
+      mine: this.mine.save(),
       greatFire: this.greatFire.save(),
       folk: this.folk.save(),
       surprises: this.surprises.save(),
@@ -766,7 +777,7 @@ export class HomeSim {
     this.fields.pass(dt);
     this.fields.giveWay();
     this.fillPots(dt);
-    this.crew.pass(dt);
+    this.mine.pass(dt, this.crew.pass(dt).busy);
     for (const helper of this.helpers) helper.pass(dt);
     this.dropSeeds(dt);
     this.dropFlint(dt);
@@ -793,13 +804,14 @@ export class HomeSim {
     const crops = this.fields.pass(seconds, true);
     this.fillPots(seconds);
     const { busy, built } = this.crew.pass(seconds);
+    const mine = this.mine.crew.length ? this.mine.pass(seconds, busy, true) : null;
     const brought: Goods = {};
     for (const helper of this.helpers)
       for (const [good, n] of entries(helper.away(seconds - (busy.get(helper) ?? 0))))
         brought[good] = (brought[good] ?? 0) + n;
     const flour = made('flour') - flourBefore;
     const cloth = made('cloth') - clothBefore;
-    return { brought, bars: countBars() - barsBefore, flour, cloth, trees, crops, built };
+    return { brought, bars: countBars() - barsBefore, flour, cloth, trees, crops, built, mine };
   }
 
   private fillPots(seconds: number): void {
@@ -949,6 +961,7 @@ export class HomeSim {
     this.fishing.stop();
     this.kitchen.stop();
     this.repairs.stop();
+    this.mine.stop();
     this.greatFire.stop();
     this.surprises.stop();
     this.fields.stop();
@@ -2084,7 +2097,7 @@ export class HomeSim {
     if (rod?.ready) return rod;
     const mill = opens && this.works.millOffer;
     if (mill && !this.isPutAway(mill.menu!)) return mill;
-    const repair = this.repairs.offer ?? this.greatFire.offer;
+    const repair = this.repairs.offer ?? this.greatFire.offer ?? this.mine.offer;
     if (repair) return repair;
     const { greatFire } = this;
     if (greatFire.hasBoard && distance(greatFire.board, hero.position) < BOARD_REACH) {
@@ -2532,7 +2545,7 @@ export class HomeSim {
     if (tier === TIER.embersteel) player.reach('forge:embersteel');
     if (tier === TIER.starmetal) player.reach('forge:starmetal');
     if (isNew) player.reach('armor');
-    if (isJewelSlot(slot)) player.reach('jewel');
+    if (isJewelSlot(slot) && item.perk) player.reach('jewel');
     if (watched) hero.perform('cheer', { speed: 1.2 });
   }
 

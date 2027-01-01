@@ -64,7 +64,7 @@ export class NeighborsView implements View {
         !this.party && !greatFire.isReady && folk.canGrant(neighbor) && !neighbor.asleep && !hero.busy;
       const near = stage.overview > SIGNS_FROM ? figure.object.visible : away < SIGN_DISTANCE;
       const { x, z } = body.position;
-      overlay.place(`folk-${id}`, calls && near ? stage.toScreen(x, 2.75, z) : null);
+      overlay.place(`folk-${id}`, calls && near && !body.hidden ? stage.toScreen(x, 2.75, z) : null);
       if (!figure.object.visible) continue;
       // From high up nobody sees whose shadow it is.
       for (const mesh of shown.solid) mesh.castShadow = stage.overview < SIGNS_FROM;

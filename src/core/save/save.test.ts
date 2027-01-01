@@ -657,4 +657,16 @@ describe('game save', () => {
     });
     expect([now.player.xp.magic, now.home.works.levels.loom]).toEqual([0, 0]);
   });
+
+  it('gives a home of version 48 a mine where nobody has dug yet', () => {
+    const { player, home, settings } = defaultSave();
+    const { mine } = fromVersion(48, { settings, player, home: { ...home, mine: undefined } }).home;
+    expect(mine).toEqual(home.mine);
+  });
+  it('keeps the stones in jewelry and the crew of the mine', () => {
+    const save = defaultSave();
+    save.player.items.worn.ring = { id: 'plainring', stone: { id: 'jade', size: 2 } };
+    save.home.mine = { ...save.home.mine, crew: ['fern', 'poppy'], cart: { ore: 3, amber: 1 }, wall: 4 };
+    expect(parseSave(JSON.parse(JSON.stringify(save)))).toEqual(save);
+  });
 });

@@ -35,6 +35,17 @@
   --off-edge: #a08f80;
   --off-text: #6f6277;
 
+  /* The ground of the Deep Mine, from the top down */
+  --grass: #7fa845;
+  --earth-1: #a5714a;
+  --earth-2: #8d6253;
+  --earth-3: #5f7350;
+  --earth-4: #3d7382;
+  --earth-5: #425a9c;
+  --earth-6: #71489c;
+  --earth-7: #39386f;
+  --earth-dark: #221438;
+
   /* See-through layers over the 3D world */
   --glass: rgb(29 18 56 / 0.8);
   --shade: rgb(20 13 46 / 0.6);
