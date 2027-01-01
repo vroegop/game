@@ -16,14 +16,18 @@ import {
   WebGLRenderer,
 } from 'three';
 import {
+  BOOK_PAGE_IDS,
   CROP_IDS,
   PROP_IDS,
   ROCK_KINDS,
+  SKILL_IDS,
   STONE_IDS,
   SUIT_IDS,
+  type CapeId,
   type StyleId,
   type TreeKind,
 } from '../../src/core/data';
+import type { Player } from '../../src/core/player';
 import { partsOf } from '../../src/core/home/housePlan';
 import { dock } from '../../src/render/craft/dock';
 import { fieldShape, type Earth, type Patch } from '../../src/render/craft/field';
@@ -57,6 +61,9 @@ import { hen } from '../../src/render/craft/village';
 import { partsOf as villageParts } from '../../src/render/home/villageView';
 import { waystone } from '../../src/render/craft/waystone';
 import { HerdMesh } from '../../src/render/engine/animals';
+import { capeParts, masterBanner } from '../../src/render/craft/capes';
+import { dressed } from '../../src/render/craft/outfit';
+import { cabinet, exhibit, heroStatue } from '../../src/render/craft/glory';
 import { build, type Part } from '../../src/render/engine/geometry';
 import { loadModels, type Models } from '../../src/render/engine/models';
 import { paint } from '../../src/render/engine/paint';
@@ -74,6 +81,11 @@ const STYLES: readonly StyleId[] = [
   'frostpine',
   'starwood',
 ];
+const behind = (make: () => Object3D) => () => {
+  const object = make();
+  object.rotation.y = Math.PI + 0.55;
+  return new Group().add(object);
+};
 /** The first house in one style, with its roof beside it. */
 function house(style: StyleId): Group {
   const group = new Group();
@@ -287,6 +299,27 @@ function subjects(models: Models): Record<string, () => Object3D> {
         ]),
       ),
     ),
+    ...Object.fromEntries(
+      ([...SKILL_IDS, 'collector', 'keeper'] satisfies CapeId[]).flatMap((id) => [
+        [`cape ${id}`, behind(of(capeParts(id, false)))],
+        [`cape ${id} master`, behind(of(capeParts(id, true)))],
+        [
+          `hero ${id}`,
+          behind(() =>
+            // As a cape hangs on somebody.
+            dressed(models, {
+              items: { worn: { plate: { id: 'plate5' } }, hideHelmet: false },
+              cape: { id, isMaster: true },
+            } as unknown as Player),
+          ),
+        ],
+        [`banner ${id}`, of(masterBanner(id))],
+      ]),
+    ),
+    ...Object.fromEntries(BOOK_PAGE_IDS.map((page) => [`exhibit ${page}`, of(exhibit(models, page))])),
+    cabinet: of([...cabinet(), ...BOOK_PAGE_IDS.flatMap((page) => exhibit(models, page))]),
+    'cabinet empty': of(cabinet()),
+    ...Object.fromEntries([1, 2, 3, 4].map((n) => [`statue ${n}`, of(heroStatue(models, n))])),
     ...Object.fromEntries(STYLES.map((style) => [`house ${style}`, () => house(style)])),
   };
 }

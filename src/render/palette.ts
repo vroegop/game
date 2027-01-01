@@ -1,3 +1,5 @@
+import type { CapeId } from '../core/data';
+
 /**
  * 3D colors. Keep them in step with src/styles/tokens.css: together they are the art direction.
  * Colors above 1 (as numbers) are for tinting a dark texture to something brighter.
@@ -249,6 +251,37 @@ export const palette = {
     glassTip: '#efe2ff',
   },
   /** Bronze, silver and gold. */
+  /** The cabinet of the collector: what its steps are lined with, and the globe on it. */
+  cabinet: { cloth: '#7a2f52', sea: '#3f9fd0', land: '#7fb653' },
+  /** Statues of the hero: stone, bronze, silver and gold. */
+  statue: [
+    { body: '#a0937f', band: '#73685a' },
+    { body: '#ad7a42', band: '#5c8a74' },
+    { body: '#e9f1ff', band: '#6f95d6' },
+    { body: '#ffcb45', band: '#e39a24' },
+  ],
+  /** Capes and banners of mastery. The sign has its color, a darker and a lighter one. */
+  capes: {
+    woodcutting: { cloth: '#4f9448', deep: '#2f6a38', sign: ['#ffe9c4', '#a8683c', '#ffffff'] },
+    mining: { cloth: '#5d76a8', deep: '#3d5180', sign: ['#ffe9c4', '#a8683c', '#ffffff'] },
+    smelting: { cloth: '#6b2f3e', deep: '#4a1e30', sign: ['#ff7a2e', '#c9482a', '#ffe08a'] },
+    smithing: { cloth: '#54495f', deep: '#372f45', sign: ['#d3d9e6', '#99a1b6', '#ffffff'] },
+    building: { cloth: '#d98b3a', deep: '#ab6026', sign: ['#fff0d2', '#7c4427', '#ffffff'] },
+    farming: { cloth: '#8fae36', deep: '#667f24', sign: ['#ffd257', '#f4f0c8', '#fff2b0'] },
+    fishing: { cloth: '#2f9dc0', deep: '#1f6f96', sign: ['#ffe9c4', '#1d4a70', '#ffffff'] },
+    cooking: { cloth: '#d9566f', deep: '#a93655', sign: ['#fff0d2', '#7a2440', '#ffffff'] },
+    carrying: { cloth: '#8f5d3f', deep: '#67402d', sign: ['#f4e3c8', '#d9a24a', '#ffffff'] },
+    crafting: { cloth: '#a866bd', deep: '#7b4593', sign: ['#ffc4d6', '#f6dcae', '#ffffff'] },
+    combat: { cloth: '#3f3350', deep: '#2a2138', sign: ['#ff5a63', '#c9303e', '#ffd0cc'] },
+    swords: { cloth: '#c23a44', deep: '#8f2536', sign: ['#ffd257', '#8a4a2c', '#f6f8ff'] },
+    archery: { cloth: '#2f7d68', deep: '#1f594c', sign: ['#f0b870', '#a8683c', '#fff6e0'] },
+    magic: { cloth: '#5b4bd0', deep: '#3d3199', sign: ['#8ff0ff', '#55b8f0', '#ffffff'] },
+    collector: { cloth: '#1f7f86', deep: '#145b66', sign: ['#ffd257', '#a05a2c', '#fff3da'] },
+    keeper: { cloth: '#fff0d6', deep: '#e9c48c', sign: ['#ff8a2e', '#e9a52e', '#fff0a0'] },
+  } as const satisfies Record<
+    CapeId,
+    { cloth: string; deep: string; sign: readonly [string, string, string] }
+  >,
   medals: [
     ['#d08a4c', '#96592b'],
     ['#dfe6f2', '#a3aec4'],

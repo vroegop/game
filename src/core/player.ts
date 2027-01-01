@@ -1,14 +1,19 @@
 import {
   BOW_POWER,
   FIGHTING,
+  isGreatCape,
   STAFF_POWER,
   isLight,
+  MASTERY,
   PERKS,
+  SKILL_IDS,
   SWORD_POWER,
   WEAPONS,
   XP,
+  type CapeId,
   type CropId,
   type BarId,
+  type Feat,
   type FishId,
   type Needs,
   type PerkId,
@@ -23,9 +28,11 @@ import type { Emitter } from './events';
 import type { GameEvents } from './gameEvents';
 import { Energy, newEnergy, type EnergyState } from './rules/energy';
 import type { CropBook } from './home/fields';
+import { Book, newBook, type BookState, type PrizeId } from './rules/book';
 import type { FishBook } from './rules/fishing';
 import { Hunts, newHunts, type HuntState } from './rules/hunts';
 import { Items, newItems, type Gear, type ItemsState } from './rules/items';
+import { Mastery, skillsFor } from './rules/mastery';
 import { newQuests, Quests, type Quest, type QuestState } from './rules/quests';
 import {
   carryWith,
@@ -46,7 +53,7 @@ export interface PlayerState {
   stock: StockState;
   /** Tools, armour and jewelry: what is worn, and all the rest. */
   items: ItemsState;
-  /** What the player caught, for the fish book. */
+  /** What the player caught, for the collection book. */
   fish: FishBook;
   /** What the player grew. */
   crops: CropBook;
@@ -54,6 +61,8 @@ export interface PlayerState {
   energy: EnergyState;
   quests: QuestState;
   hunts: HuntState;
+  /** The collection book, and prizes that were picked up. */
+  book: BookState;
 }
 export const newPlayer = (): PlayerState => ({
   stock: {
@@ -74,6 +83,7 @@ export const newPlayer = (): PlayerState => ({
   energy: newEnergy(),
   quests: newQuests(),
   hunts: newHunts(),
+  book: newBook(),
 });
 
 const POWERS = { sword: SWORD_POWER, bow: BOW_POWER, staff: STAFF_POWER } as const;
@@ -88,6 +98,8 @@ export class Player {
   readonly quests: Quests;
   readonly energy: Energy;
   readonly hunts: Hunts;
+  readonly mastery: Mastery;
+  readonly book: Book;
   private readonly events: Emitter<GameEvents>;
   private readonly timers: Timers;
   private readonly closing = new Set<QuestId>();
@@ -103,6 +115,8 @@ export class Player {
     this.quests = new Quests(state.quests);
     this.energy = new Energy(state.energy);
     this.hunts = new Hunts(state.hunts);
+    this.mastery = new Mastery(this.xp, this.quests);
+    this.book = new Book(state.book, this.mastery);
     this.fitBackpack();
     this.stock.onChange = () => events.emit('changed', undefined);
     this.items.onChange = () => {
@@ -124,6 +138,7 @@ export class Player {
       energy: this.energy.save(),
       quests: this.quests.save(),
       hunts: this.hunts.save(),
+      book: this.book.save(),
     };
   }
 
@@ -183,7 +198,9 @@ export class Player {
   }
   /** Goods reached the place where they belong: a chest, a furnace, a house. Whoever carries a lot gets stronger. */
   carried(good: GoodId, n = 1): void {
-    if (!isLight(good)) this.gain('carrying', n * (XP.stow[good] ?? 1));
+    if (isLight(good)) return;
+    this.gain('carrying', n * (XP.stow[good] ?? 1));
+    this.reach('hauled', n);
   }
   /** After anything that changes how much the player can carry. */
   fitBackpack(): void {
@@ -196,11 +213,14 @@ export class Player {
     this.xp[skill] += FIGHTING.includes(skill) ? amount : amount * (1 + this.items.bonus('learn'));
     if (skill === 'carrying') this.fitBackpack();
     const level = levelOf(this.xp[skill]).level;
-    if (level > before) this.events.emit('levelUp', { skill, level, before });
+    if (level > before) {
+      this.events.emit('levelUp', { skill, level, before });
+      this.noteStars(skill, before);
+    }
     this.events.emit('changed', undefined);
   }
 
-  /** Writes a catch in the fish book. Returns whether it is a new kind or the biggest so far. */
+  /** Writes a catch in the collection book. Returns whether it is a new kind or the biggest so far. */
   noteFish(id: FishId, size: number): 'new' | 'record' | null {
     const before = this.fish[id];
     this.fish[id] = { n: (before?.n ?? 0) + 1, best: Math.max(before?.best ?? 0, size) };
@@ -216,11 +236,72 @@ export class Player {
   /** The player did something that a quest may be about. */
   reach(deed: DeedId, n = 1): void {
     const before = this.quests.current.count;
+    const skills = skillsFor(deed);
+    const stars = skills.map((skill) => this.mastery.stars(skill));
     this.quests.hit(deed, n);
+    skills.forEach((skill, i) => this.starsGrew(skill, stars[i]!));
     if (this.quests.current.count > before) this.events.emit('questCounted', undefined);
     this.checkQuests();
     this.events.emit('changed', undefined);
   }
+  /** A level may be a star. `before` is the level that it was. */
+  private noteStars(skill: SkillId, before: number): void {
+    const level = levelOf(this.xp[skill]).level;
+    const more = (MASTERY[skill] as readonly Feat[]).filter(
+      (feat) => 'level' in feat && feat.level > before && feat.level <= level,
+    ).length;
+    if (more) this.starsGrew(skill, this.mastery.stars(skill) - more);
+  }
+  private starsGrew(skill: SkillId, before: number): void {
+    const stars = this.mastery.stars(skill);
+    if (stars <= before) return;
+    // The cape that they wear may have become the one of a master.
+    if (this.items.cape === skill) this.items.wearCape(skill);
+    this.events.emit('starWon', { skill, stars, before });
+    this.countGlory();
+  }
+  /** Quests about the book and mastery. They also count what was done before there were any. */
+  countGlory(): void {
+    const { book, mastery, quests } = this;
+    const counts = {
+      collected: book.total,
+      pages: book.fullPages.length,
+      meals: book.countOn('meals'),
+      capes: mastery.capes.length,
+      masters: mastery.masters.length,
+    } as const;
+    for (const [deed, n] of Object.entries(counts) as [keyof typeof counts, number][])
+      if (n > quests.times(deed)) this.reach(deed, n);
+  }
+
+  /** Whether the player may wear a cape. */
+  hasCape(id: CapeId): boolean {
+    if (id === 'collector') return this.book.isComplete;
+    if (id === 'keeper') return this.mastery.masters.length === SKILL_IDS.length;
+    return this.mastery.hasCape(id);
+  }
+  /** The cape on their back. One of a master has gold on it. */
+  get cape(): { id: CapeId; isMaster: boolean } | null {
+    const { cape: id } = this.items;
+    if (!id || !this.hasCape(id)) return null;
+    return { id, isMaster: isGreatCape(id) || this.mastery.isMaster(id) };
+  }
+  wearCape(id: CapeId | null): boolean {
+    if (id && !this.hasCape(id)) return false;
+    this.items.wearCape(id);
+    this.events.emit('capeWorn', { cape: id });
+    return true;
+  }
+  /** Picks up the gems for a star, a page or a part of the book. */
+  takePrize(id: PrizeId): boolean {
+    const gems = this.book.take(id);
+    if (!gems) return false;
+    this.stock.gems += gems;
+    this.events.emit('prizeTaken', { id, gems });
+    this.events.emit('changed', undefined);
+    return true;
+  }
+
   pin(id: QuestId): void {
     if (this.closing.has(this.quests.pinned)) return;
     this.quests.pin(id);
@@ -240,7 +321,12 @@ export class Player {
       'smelting',
       bars.reduce((sum, bar) => sum + XP.smelt[bar], 0),
     );
-    for (const bar of bars) if (bar === 'bar') this.reach('bar');
+    for (const bar of bars) {
+      this.reach('bars');
+      if (bar === 'bar') this.reach('bar');
+      if (bar === 'goldbar') this.reach('goldbars');
+      if (bar === 'starbar') this.reach('starbars');
+    }
   }
 
   private checkQuests(): void {

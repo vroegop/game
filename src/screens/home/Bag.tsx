@@ -14,14 +14,15 @@ const LEAVE_MS = 260;
 
 /** The backpack, which opens the menu. While goods come in, it tells how much of them there is. */
 export function Bag() {
-  const openSheet = useGame((s) => s.openSheet);
+  const showMenu = useGame((s) => s.showMenu);
   const stock = useLive((g) => g.player.stock);
   const whole = useRef<HTMLDivElement>(null);
   const gemCount = useRef<HTMLElement>(null);
   const { shown: good, leaving } = useLinger(useLatestGood(), LEAVE_MS);
   const canGrow = GOOD_IDS.filter((g) => stock.canUpgrade(g)).map((g) => `${g}${stock.limit(g)}`);
   const seen = useGame((s) => s.seenUpgrades);
-  const isNew = canGrow.some((upgrade) => !seen.includes(upgrade));
+  const prizes = useLive((g) => g.player.book.waiting.length);
+  const isNew = prizes > 0 || canGrow.some((upgrade) => !seen.includes(upgrade));
   const { gems } = stock;
   useGameEvent('pickedUp', () => motion.bump(overlay.get('bag')));
   useGameEvent('refused', () => motion.shake(whole.current));
@@ -35,7 +36,7 @@ export function Bag() {
         aria-label="Backpack, skills and settings"
         onClick={() => {
           useGame.setState({ seenUpgrades: canGrow });
-          openSheet('menu');
+          showMenu({ tab: 'bag' });
         }}
       >
         <span className="bag__good" role="status">

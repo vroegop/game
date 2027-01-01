@@ -707,8 +707,12 @@ export class WildSim {
     const push = foe.isBoss ? 1.5 : perfect ? 9 : blocked ? 2.5 : 5;
     this.pushBack(foe, by === 'melee' ? push : push * 0.6);
     this.events.emit('struck', { foe, damage, perfect, weak, blocked });
+    if (perfect && weapon === 'sword') this.player.reach('perfectblow');
     if (foe.health <= 0) {
-      if (weak) this.player.reach('feared');
+      if (weak) {
+        this.player.reach('feared');
+        this.player.reach(`fears:${weapon}`);
+      }
       return this.kill(foe, weapon);
     }
     if (foe.captain?.vanishes(foe, this.field)) return;
@@ -730,6 +734,8 @@ export class WildSim {
     this.foesLeft -= 1;
     this.events.emit('foeFalls', { foe });
     if (foe.kind !== 'boss') this.player.reach(`slay:${foe.kind}`);
+    if (!foe.called) this.player.reach(`by:${weapon}`);
+    if (foe.isBoss) this.player.reach(`boss:${weapon}`);
 
     const heartsBefore = this.mostHearts;
     if (!foe.called) {

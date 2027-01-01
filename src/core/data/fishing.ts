@@ -104,7 +104,7 @@ interface FishInfo {
   name: string;
   rarity: RarityId;
   water: 'river' | 'sea' | 'deep';
-  /** Where to find it, for the fish book. */
+  /** Where to find it, for the collection book. */
   lives: string;
   /** The smallest and the largest, in centimeters. */
   size: readonly [least: number, most: number];
@@ -117,7 +117,7 @@ interface FishInfo {
   /** Fishing level from which it bites, when that is not the level of its water or hour. */
   level?: number;
 }
-/** In the order of the fish book. Every rarity up to rare needs a fish in both waters that is always there. */
+/** In the order of the collection book. Every rarity up to rare needs a fish in both waters that is always there. */
 export const FISH = {
   perch: { name: 'Perch', rarity: 'common', water: 'river', lives: 'All along the river', size: [12, 38] },
   bream: {

@@ -449,11 +449,15 @@ export class Models {
     return this.wardrobe.dress(garments, trinkets);
   }
   /** Clothes and armour as somebody stands still in them, as one shape that does not move. */
-  standing(garments: readonly Garment[], trinkets?: readonly Trinket[]): Part {
+  standing(
+    garments: readonly Garment[],
+    trinkets?: readonly Trinket[],
+    { clip, at }: { clip: ClipId; at: number } = { clip: 'idle', at: 0 },
+  ): Part {
     const body = this.dressed(garments, trinkets);
     const mixer = new AnimationMixer(body);
-    mixer.clipAction(this.clip('idle')).play();
-    mixer.setTime(0);
+    mixer.clipAction(this.clip(clip)).play();
+    mixer.setTime(at);
     body.updateMatrixWorld(true);
     let shape: BufferGeometry | undefined;
     body.traverse((node) => {

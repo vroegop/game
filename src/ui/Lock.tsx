@@ -28,10 +28,13 @@ export function NoteLock({ children }: { children: string }) {
     </span>
   );
 }
+const BOOK_GIVES = { page: 'Fill a page of your book', quarter: 'Fill a quarter of your book' } as const;
 /** Whatever a piece still waits for. */
 export function PieceLock({ id }: { id: PieceId }) {
-  const { needs, giftOf, fourFires } = pieceInfo(id);
+  const { needs, giftOf, fourFires, masterOf, fromBook } = pieceInfo(id);
   if (fourFires) return <NoteLock>Light all four fires</NoteLock>;
+  if (masterOf) return <NoteLock>{`Master ${SKILLS[masterOf].name.toLowerCase()}`}</NoteLock>;
+  if (fromBook) return <NoteLock>{BOOK_GIVES[fromBook]}</NoteLock>;
   return needs ? <Lock {...needs} /> : <PlanLock from={giftOf} />;
 }
 /** A neighbour shows it to a friend, or else the trader has the plan for this. */

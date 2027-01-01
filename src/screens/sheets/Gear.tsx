@@ -25,24 +25,29 @@ import { maxHearts } from '../../core/rules/skills';
 import { Button } from '../../ui/Button';
 import { Icon } from '../../ui/Icon';
 import { Load } from './Backpack';
+import { Capes, CapeSlot } from './Capes';
 import { ItemPicture } from './ItemPicture';
+
+/** How far the hero is turned to show the cape. */
+const FROM_BEHIND = 2.5;
 
 /** One row of the bag never looks empty. */
 const FEWEST = 4;
 /** Radians for every pixel that a finger moves over the hero. */
 const TURN = 0.012;
 
-type Pick = { slot: SlotId } | { index: number };
+type Pick = { slot: SlotId } | { index: number } | 'cape';
 
 /** What the hero wears around a picture of them, and the bag with everything else. */
 export function Gear() {
   const { home, player } = useGame((s) => s.game);
   const items = useLive(() => player.items);
   const [pick, setPick] = useState<Pick | null>(null);
-  const isPicked = (one: Pick) =>
-    'slot' in one
-      ? !!pick && 'slot' in pick && pick.slot === one.slot
-      : !!pick && 'index' in pick && pick.index === one.index;
+  const isPicked = (one: Pick) => {
+    if (!pick || one === 'cape' || pick === 'cape') return pick === one;
+    if ('slot' in one) return 'slot' in pick && pick.slot === one.slot;
+    return 'index' in pick && pick.index === one.index;
+  };
   const choose = (one: Pick) => setPick(isPicked(one) ? null : one);
   const slot = (id: SlotId) => (
     <Slot
@@ -54,7 +59,8 @@ export function Gear() {
     />
   );
   const { bag } = items;
-  const chosen = pick && 'index' in pick ? bag[pick.index] : undefined;
+  const index = pick && pick !== 'cape' && 'index' in pick ? pick.index : null;
+  const chosen = index === null ? undefined : bag[index];
   return (
     <div className="gear">
       <div className="gear__stage">
@@ -62,6 +68,14 @@ export function Gear() {
         <Mirror />
         <div className="gear__slots">
           {JEWEL_SLOTS.map(slot)}
+          <CapeSlot
+            picked={pick === 'cape'}
+            onPick={() => {
+              choose('cape');
+              // Capes hang on the back.
+              controls.turntable = pick === 'cape' ? null : FROM_BEHIND;
+            }}
+          />
           {items.worn.helmet && (
             <Button
               look="plain"
@@ -78,43 +92,49 @@ export function Gear() {
           )}
         </div>
       </div>
-      <Stats items={items} />
-      <div className="gear__tools">{WARE_IDS.map(slot)}</div>
-      {pick && 'slot' in pick ? (
-        <Worn slot={pick.slot} items={items} onTakeOff={() => home.takeOff(pick.slot)} />
-      ) : chosen && pick ? (
-        <Carried
-          copy={chosen}
-          items={items}
-          onWear={() => {
-            home.wear(pick.index);
-            setPick({ slot: itemInfo(chosen.id).slot });
-          }}
-        />
+      {pick === 'cape' ? (
+        <Capes />
       ) : (
-        <p className="picked note">
-          Tap something to see what it does. What you forge at an anvil comes here.
-        </p>
+        <>
+          <Stats items={items} />
+          <div className="gear__tools">{WARE_IDS.map(slot)}</div>
+          {pick && 'slot' in pick ? (
+            <Worn slot={pick.slot} items={items} onTakeOff={() => home.takeOff(pick.slot)} />
+          ) : chosen && index !== null ? (
+            <Carried
+              copy={chosen}
+              items={items}
+              onWear={() => {
+                home.wear(index);
+                setPick({ slot: itemInfo(chosen.id).slot });
+              }}
+            />
+          ) : (
+            <p className="picked note">
+              Tap something to see what it does. What you forge at an anvil comes here.
+            </p>
+          )}
+          <Load title="Gear bag" n={bag.length} of={GEAR_BAG} />
+          <div className="slots slots--small slots--gear">
+            {bag.map((copy, index) => (
+              <Button
+                key={`${index}${copy.id}`}
+                look="plain"
+                className="slot"
+                aria-pressed={isPicked({ index })}
+                aria-label={itemInfo(copy.id).name}
+                onClick={() => choose({ index })}
+              >
+                <ItemPicture copy={copy} />
+                {gains(items, copy.id) && <Icon name="up" className="slot__better" />}
+              </Button>
+            ))}
+            {Array.from({ length: Math.max(0, FEWEST - bag.length) }, (_, i) => (
+              <div key={i} className="slot slot--empty" />
+            ))}
+          </div>
+        </>
       )}
-      <Load title="Gear bag" n={bag.length} of={GEAR_BAG} />
-      <div className="slots slots--small slots--gear">
-        {bag.map((copy, index) => (
-          <Button
-            key={`${index}${copy.id}`}
-            look="plain"
-            className="slot"
-            aria-pressed={isPicked({ index })}
-            aria-label={itemInfo(copy.id).name}
-            onClick={() => choose({ index })}
-          >
-            <ItemPicture copy={copy} />
-            {gains(items, copy.id) && <Icon name="up" className="slot__better" />}
-          </Button>
-        ))}
-        {Array.from({ length: Math.max(0, FEWEST - bag.length) }, (_, i) => (
-          <div key={i} className="slot slot--empty" />
-        ))}
-      </div>
     </div>
   );
 }

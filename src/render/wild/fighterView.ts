@@ -28,7 +28,7 @@ export class FighterView implements View {
     this.trip = trip;
     const { models, game } = stage;
     const { gear, items } = game.player;
-    this.figure = new Figure(models, trip.hero, dressed(models, items));
+    this.figure = new Figure(models, trip.hero, dressed(models, game.player));
     this.arms = {
       sword: {
         right: gear.sword > 1 ? tool(models, 'sword', gear.sword) : tool(models, 'axe', gear.axe),

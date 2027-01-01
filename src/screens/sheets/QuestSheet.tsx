@@ -221,6 +221,9 @@ function Card({ quest, followed, open, onToggle, onFollow }: CardProps) {
 function Details({ quest, followed, onFollow }: Pick<CardProps, 'quest' | 'followed' | 'onFollow'>) {
   const todo = useLive((g) => todoOf(g.home, quest.id));
   const next = useNextStep(quest.id);
+  const showMenu = useGame((s) => s.showMenu);
+  const { group, deed } = questInfo(quest.id);
+  const isOfBook = deed === 'collected' || deed === 'pages';
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     // New browsers return a promise here, which is no clean up.
@@ -240,6 +243,12 @@ function Details({ quest, followed, onFollow }: Pick<CardProps, 'quest' | 'follo
           <b>Next</b>
           <span>{next}</span>
         </p>
+      )}
+      {/* These lead to a page and not to a place. */}
+      {group === 'glory' && (
+        <Button look="sand" cue="open" onClick={() => showMenu({ tab: isOfBook ? 'book' : 'skills' })}>
+          {isOfBook ? 'Open your book' : 'See your skills'}
+        </Button>
       )}
       <Button look={followed ? 'sand' : 'gold'} onClick={onFollow}>
         {followed ? 'Show me the way' : 'Follow this quest'}

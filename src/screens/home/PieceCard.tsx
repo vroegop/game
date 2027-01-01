@@ -1,4 +1,4 @@
-import { trophyPicture } from '../../app/names';
+import { statuePicture, trophyPicture } from '../../app/names';
 import { useLive } from '../../app/live';
 import { captainInfo, pieceInfo, type PieceId } from '../../core/data';
 import { Cost } from '../../ui/Cost';
@@ -13,10 +13,12 @@ export function useCardName(id: PieceId): string {
   return wonFrom ? captainInfo(wonFrom).name : name;
 }
 
-/** A trophy looks as good as the captain was strong. */
+/** A trophy looks as good as the captain was strong, and a statue as full as the book. */
 export function PiecePicture({ id }: { id: PieceId }) {
   const { wonFrom } = pieceInfo(id);
   const rank = useLive(({ player }) => (wonFrom ? player.hunts.rankOf(wonFrom) : 0));
+  const stage = useLive(({ player }) => player.book.stage);
+  if (id === 'statue') return <Picture id={statuePicture(stage || 1)} />;
   return <Picture id={wonFrom ? trophyPicture(wonFrom, rank) : id} />;
 }
 

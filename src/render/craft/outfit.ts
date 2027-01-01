@@ -1,11 +1,13 @@
 import { Color, Group, type Object3D, SkinnedMesh } from 'three';
 import type { WardrobePart } from '../../assets/generated';
 import { ARMOUR_SLOTS, itemInfo, TIER, type ArmourSlot, type ItemId, type Tier } from '../../core/data';
+import type { Player } from '../../core/player';
 import type { Copy, Items } from '../../core/rules/items';
 import { bake } from '../engine/geometry';
 import { tint, type Garment, type ModelId, type Models, type Tint, type Trinket } from '../engine/models';
 import { palette } from '../palette';
 import { block, shapes } from './block';
+import { capeOn } from './capes';
 import { ornaments } from './ornaments';
 
 /** Iron is the color of the model itself. */
@@ -61,6 +63,12 @@ export function garment(slot: ArmourSlot, id?: ItemId): Garment {
   };
 }
 
+/** Every chestplate came with a cape of its own, which makes room for one of mastery. */
+export function capeOf(plate?: ItemId): Garment[] {
+  if (!plate) return [];
+  const chest = garment('plate', plate);
+  return [{ ...chest, id: chest.id.replace('chest', 'cape') as WardrobePart, whole: false }];
+}
 /** The color of a metal, for parts of armour that no model has. */
 export function metalColor(tier: Tier): string {
   const color = new Color(palette.armorIron);
@@ -116,17 +124,19 @@ function studs(slot: ArmourSlot, id: ItemId): Trinket[] {
 }
 
 /** The hero in everything that they wear now. */
-export function dressed(models: Models, items: Items) {
+export function dressed(models: Models, { items, cape }: Player) {
   const shown = (slot: ArmourSlot) =>
     slot === 'helmet' && items.hideHelmet ? undefined : items.worn[slot]?.id;
   const garments = ARMOUR_SLOTS.map((slot) => garment(slot, shown(slot)));
   const helmet = shown('helmet');
   const { tier, make } = helmet ? itemInfo(helmet) : { tier: 0 as Tier, make: null };
+  if (!cape) garments.push(...capeOf(items.worn.plate?.id));
   // Skin would show through a helmet that is closed, and a hood has a face of its own.
   const isClosed = make === 'leather' || (make === 'metal' && WINGED.includes(tier));
   if (!isClosed) garments.push({ id: 'barbarian_face' });
   const { necklace: chain, ring: band } = items.worn;
   const trinkets: Trinket[] = ARMOUR_SLOTS.flatMap((slot) => details(slot, shown(slot)));
+  if (cape) trinkets.push(capeOn(cape.id, cape.isMaster));
   if (chain) trinkets.push(necklace(stoneIn(chain)));
   if (band) trinkets.push(ring());
   return models.dressed(garments, trinkets);

@@ -14,7 +14,7 @@ import { dye, paint } from '../engine/paint';
 import { unshaded } from '../engine/shade';
 import { palette } from '../palette';
 import { block, shapes, smooth } from './block';
-import { garment, metalColor, details } from './outfit';
+import { capeOf, details, garment, metalColor } from './outfit';
 import { tool } from './tools';
 
 /** One hand of a pair of gloves, pointing up as if somebody wears it. */
@@ -121,7 +121,7 @@ function jewel(id: JewelId): Group {
 export function worn(models: Models, id: SuitId): Part {
   const { items } = suitInfo(id);
   return models.standing(
-    ARMOUR_SLOTS.map((slot, i) => garment(slot, items[i])),
+    [...ARMOUR_SLOTS.map((slot, i) => garment(slot, items[i])), ...capeOf(items[1])],
     ARMOUR_SLOTS.flatMap((slot, i) => details(slot, items[i])),
   );
 }

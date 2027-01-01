@@ -2,6 +2,8 @@ import * as z from 'zod/mini';
 import {
   BEST_RANK,
   CAPTAIN_IDS,
+  ENTRY_IDS,
+  GREAT_CAPES,
   CROP_IDS,
   DUTY_IDS,
   FEED_IDS,
@@ -31,7 +33,10 @@ import {
   type SlotId,
   UPGRADED_IDS,
   TREE_KINDS,
+  type CapeId,
   type CaptainId,
+  type EntryId,
+  type GreatCapeId,
   type CropId,
   type DutyId,
   type FeedId,
@@ -55,6 +60,7 @@ import {
 } from '../data';
 import { newGame, type GameState } from '../game';
 import { CRATES } from '../home/surprises';
+import { PRIZE_IDS, type PrizeId } from '../rules/book';
 import type { QuestState } from '../rules/quests';
 import type { Migrations } from './store';
 
@@ -62,7 +68,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 54;
+export const SAVE_VERSION = 55;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -76,6 +82,7 @@ const crop = z.enum(CROP_IDS as [CropId, ...CropId[]]);
 const quest = z.enum(QUEST_IDS as [QuestId, ...QuestId[]]);
 const treeKind = z.enum(TREE_KINDS);
 
+const CAPE_IDS: readonly CapeId[] = [...SKILL_IDS, ...(Object.keys(GREAT_CAPES) as GreatCapeId[])];
 const captain = z.enum(CAPTAIN_IDS as [CaptainId, ...CaptainId[]]);
 const rank = z.int().check(z.gte(1), z.lte(BEST_RANK)) as unknown as z.ZodMiniType<Rank>;
 
@@ -124,6 +131,7 @@ const player = z.object({
     bag: z.array(item),
     chest: z.array(item),
     hideHelmet: z.boolean(),
+    cape: z.nullable(z.enum(CAPE_IDS as [CapeId, ...CapeId[]])),
   }),
   fish: z.partialRecord(z.enum(FISH_IDS as [FishId, ...FishId[]]), z.object({ n: count, best: count })),
   crops: z.partialRecord(crop, z.object({ n: count, perfect: count })),
@@ -143,6 +151,10 @@ const player = z.object({
   hunts: z.object({
     prey: captain,
     beaten: z.partialRecord(captain, z.object({ n: count, rank })),
+  }),
+  book: z.object({
+    found: z.array(z.enum(ENTRY_IDS as [EntryId, ...EntryId[]])),
+    taken: z.array(z.enum(PRIZE_IDS as [PrizeId, ...PrizeId[]])),
   }),
 });
 
@@ -639,6 +651,11 @@ export const migrations: Migrations = {
   }),
   // Until version 54 nobody looked after the animals. Who has no keeper needs nothing new.
   53: forGames((save) => save),
+  // Until version 55 there were no capes and no collection book. What the player has is written down when the game opens.
+  54: forGames((save) => {
+    gloryOf(save as unknown as SaveV54);
+    return save;
+  }),
 };
 
 interface SaveV52 {
@@ -1158,4 +1175,21 @@ function fishBook({ player }: SaveV19): void {
     quests.counts.string = 1;
     if (quests.done.includes('sleep')) quests.done.push('string');
   } else if (quests.pinned === 'fish') quests.pinned = 'string';
+}
+
+/** Until version 55 some things were not counted. Feats start with what is certain from what was. */
+interface SaveV54 {
+  player: { items: object; book?: object; quests: { counts: Record<string, number> } };
+}
+function gloryOf({ player }: SaveV54): void {
+  Object.assign(player.items, { cape: null });
+  player.book = { found: [], taken: [] };
+  const { counts } = player.quests;
+  const sum = (...deeds: string[]) => deeds.reduce((n, deed) => n + (counts[deed] ?? 0), 0);
+  const known = {
+    load: sum('stone', 'tin', 'iron', 'gold', 'crystal', 'star'),
+    bars: sum('bar'),
+    cooked: sum('eat'),
+  };
+  for (const [deed, n] of Object.entries(known)) if (n) counts[deed] = n;
 }

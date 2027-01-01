@@ -42,7 +42,7 @@ export class HeroView implements View {
     const { game, models } = stage;
     const { hero } = game.home;
     this.dressedFor = game.player.items.version;
-    this.figure = new Figure(models, hero, dressed(models, game.player.items));
+    this.figure = new Figure(models, hero, dressed(models, game.player));
     stage.stand(this.figure.object);
     // Carried, so it is as high as the hero is.
     stage.standAt(this.figure.object.position, this.pack);
@@ -53,6 +53,7 @@ export class HeroView implements View {
       stage.sparks.burst(this.chest(), [palette.gold, palette.goldLight, palette.goldDeep], 22, { up: 6 }),
     );
     stage.on('toolMade', celebrate);
+    stage.on('capeWorn', ({ cape }) => cape && celebrate());
     stage.on('forged', ({ item, worn }) => {
       const { slot } = itemInfo(item);
       if (worn && !isToolSlot(slot)) stage.sparks.burst(this.chest(), palette.armor, 30, { speed: 6, up: 6 });
@@ -90,10 +91,11 @@ export class HeroView implements View {
   }
   /** Puts on what the player chose. */
   private getDressed(): void {
-    const { items } = this.stage.game.player;
+    const { player } = this.stage.game;
+    const { items } = player;
     if (items.version === this.dressedFor) return;
     this.dressedFor = items.version;
-    const old = this.figure.wear(dressed(this.stage.models, items));
+    const old = this.figure.wear(dressed(this.stage.models, player));
     if (old) undress(old);
   }
   private takeInHand(): void {

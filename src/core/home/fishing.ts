@@ -390,6 +390,7 @@ export class Fishing {
     const eaten = this.nextFish();
     this.streak += 1;
     const { streak } = this;
+    player.reach('streak', streak);
     const { gives, xp } = RARITIES[fishInfo(fish).rarity];
     const left = spot?.fish ?? Infinity;
     // Nobody should lose a legend to a gem.

@@ -90,6 +90,7 @@ import { Builder } from './builder';
 import { Camps } from './camps';
 import { Drops } from './drops';
 import { Smithy } from './smithy';
+import { Collector } from './collector';
 import { Crew, type BuildState } from './crew';
 import type { KeeperReport } from './keepers';
 import { DeepMine, newMine, type MineReport, type MineState } from './deepMine';
@@ -405,6 +406,8 @@ export class HomeSim {
   readonly repairs: Repairs;
   readonly crew: Crew;
   readonly mine: DeepMine;
+  /** Writes down in the book what the player finds. */
+  readonly collector: Collector;
   readonly surprises: Surprises;
   readonly village: Village;
   readonly greatFires: GreatFires;
@@ -509,6 +512,7 @@ export class HomeSim {
     this.repairs = new Repairs(this, state.repairs);
     this.crew = new Crew(this, state.builds);
     this.mine = new DeepMine(this, state.mine);
+    this.collector = new Collector(this);
     if (this.crew.of('gate')) this.gate.open = false;
     this.surprises = new Surprises(this, state.surprises);
     this.fixed.add(this.surprises.trader.obstacle);
@@ -595,6 +599,7 @@ export class HomeSim {
     // Homes from before there was comfort.
     if (this.night.comfort) this.player.reach('furnish', this.night.comfort);
     this.countSettled();
+    this.collector.catchUp();
     const { left, hero } = this;
     this.left = null;
     if (!left) return;
@@ -701,6 +706,7 @@ export class HomeSim {
     this.folk.step(dt);
     this.surprises.step(dt);
     this.village.step(dt);
+    if (this.playing) this.collector.step(dt);
   }
 
   /** On the boat, and on the way to it and back. */
@@ -831,6 +837,7 @@ export class HomeSim {
     this.takeTool(this.player.gear.sword > 1 ? 'sword' : 'axe');
     this.stopWork();
     this.still = -1;
+    this.collector.look();
     this.updateOffer();
   }
 
@@ -1164,6 +1171,7 @@ export class HomeSim {
       events.emit(isEmpty ? 'rockBreaks' : 'loadBreaks', { rock: target });
       this.scatter(target.kind, this.amountFrom(target), target.whole > 1 ? this.besideHole(target) : target);
       player.labour('mining', ROCKS[target.kind].xp);
+      player.reach('load');
       if (target.kind !== 'ore') player.reach(target.kind);
       // Who tapped a vein with a full backpack gets one load, and not all of it on the ground.
       if (target === this.asked && player.stock.isFull(target.kind)) this.asked = null;
@@ -1466,13 +1474,17 @@ export class HomeSim {
   /** What a piece still waits for, or an empty string. */
   lockOn(id: PieceId): string {
     if (id === 'furnace' && this.works.lock) return this.works.lock;
-    const { needs, plan, caught, giftOf, fourFires } = pieceInfo(id);
+    const { needs, plan, caught, giftOf, fourFires, masterOf, fromBook } = pieceInfo(id);
+    const { book, mastery } = this.player;
     if (caught && !this.player.fish[caught]) return `Catch ${fishInfo(caught).name} first`;
     if (id === 'field' && !this.player.gear.hoe) return 'Forge a hoe at the anvil first';
     if (plan && !this.surprises.hasPlan(id)) return `${TRADER.name} the trader has the plan for this`;
     if (giftOf && (this.folk.neighbor(giftOf)?.hearts ?? 0) < FAVORS.gift)
       return `${folkInfo(giftOf).name} shows you at ${FAVORS.gift} hearts`;
     if (fourFires && !this.greatFires.allLit) return 'Light all four Great Fires first';
+    if (masterOf && !mastery.isMaster(masterOf)) return `Master ${SKILLS[masterOf].name.toLowerCase()} first`;
+    if (fromBook === 'page' && !book.fullPages.length) return 'Fill a page of your book first';
+    if (fromBook === 'quarter' && !book.stage) return 'Fill a quarter of your book first';
     if (!needs || this.player.meets(needs)) return '';
     return `Opens at ${SKILLS[needs.skill].name.toLowerCase()} level ${needs.level}`;
   }

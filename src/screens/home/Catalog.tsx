@@ -120,7 +120,7 @@ function PieceCard({ card, locked, poor, chosen, wanted }: CardProps) {
   const { builder, night } = useLive((g) => g.home);
   const showCatalog = useGame((s) => s.showCatalog);
   const id = chosen ? builder.id : builder.menu.pieceOf(card);
-  const { name } = pieceInfo(card);
+  const { name, masterOf } = pieceInfo(card);
   const own = useCardName(id);
   const has = useLive(() => night.furniture.includes(card) || night.trophies.includes(card));
   const comfort = night.comfortOf(card);
@@ -145,7 +145,7 @@ function PieceCard({ card, locked, poor, chosen, wanted }: CardProps) {
       onClick={pick}
     >
       <PiecePicture id={id} />
-      <b>{builder.menu.stylesOf(card).length ? name : own}</b>
+      <b>{masterOf ? 'Master’s banner' : builder.menu.stylesOf(card).length ? name : own}</b>
       <Price id={id} />
       {comfort > 0 && !locked && (
         <i

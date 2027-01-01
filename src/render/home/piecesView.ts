@@ -2,6 +2,8 @@ import { pops } from '../../app/pops';
 import { type Mesh, type MeshLambertMaterial, Vector3 } from 'three';
 import {
   ANVIL,
+  BOOK_PAGE_IDS,
+  BOOK_STAGES,
   CELL,
   SUIT_IDS,
   PIECE_IDS,
@@ -18,7 +20,15 @@ import { inRoom, type Room } from '../../core/rules/grid';
 import { suitOf } from '../../core/rules/items';
 import { styleOf } from '../../core/rules/houses';
 import { farmLooks, type FarmLook } from '../craft/farm';
-import { gradeLook, lookOf, pieceLook, standLook, type LookId } from '../craft/pieces';
+import {
+  exhibitLook,
+  gradeLook,
+  lookOf,
+  pieceLook,
+  standLook,
+  statueLook,
+  type LookId,
+} from '../craft/pieces';
 import { SPIRIT_LIGHT } from '../craft/rare';
 import { roof } from '../craft/roof';
 import { frame, now, random, smooth } from '../engine/frame';
@@ -41,6 +51,8 @@ interface Copy {
   squash: number;
   /** It stands under a closed roof, where nobody sees it. */
   covered: boolean;
+  /** What stands on it: the full pages of the book on a cabinet. */
+  onIt: readonly { look: LookId; slot: number }[];
   /** Takes away the light that belongs to it. */
   dark: (() => void) | null;
 }
@@ -69,8 +81,11 @@ const RANKS = [1, 2, 3] as const;
 const FURNACES = [0, ...STATIONS.furnace.upgrades.map((_, i) => i + 1)].map((n) => gradeLook('furnace', n));
 const ANVILS = [0, ...ANVIL.upgrades.map((_, i) => i + 1)].map((n) => gradeLook('anvil', n));
 const STANDS = SUIT_IDS.map(standLook);
+const STATUES = BOOK_STAGES.map((_, i) => statueLook(i + 1));
 const looking = new Vector3();
 const LOW_WALL = 0.28;
+/** Sparks at a cabinet or statue are only for who is close to it, in paces. */
+const SEEN_FROM = 30;
 /** A roof is as good as solid from here on. */
 const CLOSED = 0.985;
 export const FLOOR_THICKNESS = 0.13;
@@ -79,6 +94,8 @@ const looksOf = (id: PieceId): readonly LookId[] => {
   if (id === 'furnace') return FURNACES;
   if (id === 'anvil') return ANVILS;
   if (id === 'armorstand') return STANDS;
+  if (id === 'statue') return STATUES;
+  if (id === 'showcase') return [id, ...BOOK_PAGE_IDS.map(exhibitLook)];
   return TROPHIES.includes(id) ? RANKS.map((rank) => lookOf(id, rank)) : [id];
 };
 
@@ -129,6 +146,8 @@ export class PiecesView implements View {
       stage.sparks.burst({ x, y: 1.2, z }, [palette.gold, palette.goldLight], 26, { speed: 4, up: 5 });
       stage.dust({ x, y: 0.2, z }, 10, 0.22);
     });
+    stage.on('pageFull', () => this.glory('showcase'));
+    stage.on('bookGrew', () => this.glory('statue'));
     stage.on('barsSaved', ({ at: { x, z }, good }) => {
       stage.sparks.burst({ x, y: 1.1, z }, [palette.gold, palette.goldLight], 16, { speed: 4, up: 4 });
       const at = stage.toScreen(x, 1.4, z);
@@ -152,7 +171,7 @@ export class PiecesView implements View {
     this.updateRoofs(home.hero.position, home.builder.active);
     for (const [piece, copy] of this.copies) {
       if (piece === moving) {
-        this.flock(copy.look).hide(copy.slot);
+        this.hide(copy);
         copy.key = '';
         continue;
       }
@@ -189,6 +208,7 @@ export class PiecesView implements View {
   /** How a piece looks now. */
   private lookOf({ id, suit }: Piece): LookId {
     if (suit) return standLook(suitOf(suit));
+    if (id === 'statue') return statueLook(this.stage.game.player.book.stage);
     if (id === 'furnace' || id === 'anvil') return gradeLook(id, this.stage.game.home.works.levels[id]);
     const { wonFrom } = pieceInfo(id);
     return lookOf(id, wonFrom ? this.stage.game.player.hunts.rankOf(wonFrom) : 0);
@@ -201,6 +221,9 @@ export class PiecesView implements View {
     }
     return flock;
   }
+  private hide(copy: Copy): void {
+    for (const { look, slot } of [copy, ...copy.onIt]) this.flock(look).hide(slot);
+  }
   private sync(): void {
     const { pieces } = this.stage.game.home;
     const opening = this.version < 0;
@@ -210,13 +233,14 @@ export class PiecesView implements View {
       // Everything is placed again, because a floor may have come or gone under it.
       copy.key = '';
       if (standing.has(piece) && copy.look === this.lookOf(piece)) continue;
-      this.flock(copy.look).remove(copy.slot);
+      for (const { look, slot } of [copy, ...copy.onIt]) this.flock(look).remove(slot);
       copy.dark?.();
       this.copies.delete(piece);
     }
     for (const piece of pieces.list) {
       if (this.copies.has(piece)) continue;
       const look = this.lookOf(piece);
+      const pages = piece.id === 'showcase' ? this.stage.game.player.book.fullPages : [];
       const slot = this.flock(look).add(0, 0, 0);
       this.copies.set(piece, {
         slot,
@@ -226,6 +250,7 @@ export class PiecesView implements View {
         drop: 0,
         squash: 1,
         covered: false,
+        onIt: pages.map(exhibitLook).map((on) => ({ look: on, slot: this.flock(on).add(0, 0, 0) })),
         dark: null,
       });
     }
@@ -255,14 +280,31 @@ export class PiecesView implements View {
     const turn = (piece.turn * Math.PI) / 2;
     const height = size * copy.height * copy.squash;
     // Fields are drawn as a whole, see `FieldsView`.
-    if (piece.id === 'field' || copy.covered) this.flock(copy.look).hide(copy.slot);
-    else this.flock(copy.look).set(copy.slot, piece.x, y, piece.z, turn, size, height);
+    if (piece.id === 'field' || copy.covered) this.hide(copy);
+    else
+      for (const { look, slot } of [copy, ...copy.onIt])
+        this.flock(look).set(slot, piece.x, y, piece.z, turn, size, height);
     if (copy.key === piece.key) return;
     copy.key = piece.key;
     const light = LIGHTS[piece.id];
     if (!light) return;
     copy.dark?.();
     copy.dark = stage.halo({ ...lightOf(piece), y: light.y }, light.color ?? palette.lamp, light.size);
+  }
+
+  /** A full page puts something on every cabinet, and a quarter of the book makes the statue better. */
+  private glory(id: PieceId): void {
+    const { player, home } = this.stage.game;
+    for (const [piece, copy] of [...this.copies]) {
+      if (piece.id !== id) continue;
+      if (id === 'showcase' && copy.onIt.length === player.book.fullPages.length) continue;
+      for (const { look, slot } of [copy, ...copy.onIt]) this.flock(look).remove(slot);
+      this.copies.delete(piece);
+      this.grow(piece);
+      if (distance(piece, home.hero.position) > SEEN_FROM) continue;
+      const { x, z } = piece;
+      this.stage.sparks.burst({ x, y: 1.8, z }, [palette.gold, palette.goldLight], 26, { speed: 4, up: 5 });
+    }
   }
 
   // ---------- Movement ----------

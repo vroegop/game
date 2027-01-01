@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   cardOf,
   LATER_ON_PAGE,
+  MASTERY,
   QUEST_IDS,
   PAGE_IDS,
   PAGE_SIZE,
@@ -13,6 +14,7 @@ import {
   SHELVES,
   shelfOf,
   STYLED,
+  type Feat,
   type PieceId,
 } from '../data';
 import { Game, newGame, type GameState } from '../game';
@@ -86,6 +88,19 @@ describe('the pages of the build menu', () => {
     expect(later).toHaveLength(LATER_ON_PAGE);
     expect(later[0]).toBe('trophy');
     expect(menu.page('lights').open).toContain('candles');
+  });
+});
+
+describe('the banners of masters', () => {
+  it('are one card, which opens with whatever skill is mastered first', () => {
+    const { menu, player, builder } = start();
+    expect(menu.page('glory').open).not.toContain('bannerWoodcutting');
+    for (const feat of MASTERY.mining as readonly Feat[])
+      if ('deed' in feat) player.reach(feat.deed, feat.of);
+      else player.xp.mining = xpFor(feat.level);
+    expect(menu.page('glory').open).toContain('bannerWoodcutting');
+    builder.pick('bannerWoodcutting');
+    expect(builder.id).toBe('bannerMining');
   });
 });
 
