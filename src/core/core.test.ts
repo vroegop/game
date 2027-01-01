@@ -78,15 +78,6 @@ describe('AdaptiveQuality', () => {
     expect(q.value).toBe(1);
   });
 
-  it('does not climb back to a level that failed', () => {
-    const q = new AdaptiveQuality({ min: 1, max: 2 });
-    for (let i = 0; q.value === 2 && i < 200; i++) q.sample(1 / 40);
-    const settled = q.value;
-    expect(settled).toBeLessThan(2);
-    run(q, 60, 60);
-    expect(q.value).toBe(settled);
-  });
-
   it('ignores loading hitches', () => {
     const q = new AdaptiveQuality({ min: 1, max: 2 });
     for (let i = 0; i < 10; i++) {
@@ -106,7 +97,7 @@ describe('AdaptiveQuality', () => {
   it('gives up a little sharpness first, then draws less, and only then takes the rest', () => {
     const q = new AdaptiveQuality({ min: 1, max: 2 });
     const steps: [number, boolean][] = [];
-    for (let i = 0; i < 30 * 8; i++) if (q.sample(1 / 30)) steps.push([q.value, q.light]);
+    for (let i = 0; i < 30 * 12; i++) if (q.sample(1 / 30)) steps.push([q.value, q.light]);
     expect(steps).toEqual([
       [1.75, false],
       [1.75, true],
@@ -116,19 +107,31 @@ describe('AdaptiveQuality', () => {
     ]);
   });
 
-  it('tries again after a calm time, and waits longer when that fails', () => {
+  it('is back at its best within a minute after a slow night', () => {
     const q = new AdaptiveQuality({ min: 1, max: 2 });
-    run(q, 40, 2.2);
-    expect([q.value, q.light]).toEqual([1.75, true]);
-    run(q, 60, 130);
-    expect([q.value, q.light]).toEqual([2, true]);
-    run(q, 40, 1.2);
-    expect(q.value).toBe(1.75);
-    run(q, 60, 200);
-    expect(q.value).toBe(1.75);
-    // One bad moment is forgotten in the end.
-    run(q, 60, 1000);
+    run(q, 40, 30);
+    expect([q.value, q.light]).toEqual([1, true]);
+    // Never a whole 60, as on a real phone.
+    run(q, 54, 60);
     expect([q.value, q.light]).toEqual([2, false]);
+  });
+
+  it('tries what keeps failing less and less often, and never gives up on it', () => {
+    const q = new AdaptiveQuality({ min: 1, max: 2 });
+    const tries: number[] = [];
+    let time = 0;
+    // A phone that is only fast enough with the second picture.
+    while (time < 600) {
+      const fps = q.value === 2 ? 42 : 60;
+      if (q.sample(1 / fps) && q.value === 2) tries.push(time);
+      time += 1 / fps;
+    }
+    const gaps = tries.slice(1).map((at, i) => at - tries[i]!);
+    expect(gaps[0]).toBeLessThan(12);
+    expect(gaps[1]! / gaps[0]!).toBeGreaterThan(1.4);
+    expect(Math.max(...gaps)).toBeGreaterThan(60);
+    expect(Math.max(...gaps)).toBeLessThan(70);
+    expect(tries.length).toBeLessThan(14);
   });
 });
 

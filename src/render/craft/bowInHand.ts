@@ -127,15 +127,17 @@ export function bowBefore(tier: Tier): Part[] {
   return bake(g);
 }
 
-/** An arrow along -z. */
-export function arrowBefore(): Part[] {
+/** Where an arrow breaks that hit no deer. */
+const BREAKS = -0.08;
+/** An arrow along -z, or one half of a broken one. */
+export function arrowBefore(half?: 'head' | 'tail'): Part[] {
   const g = new Group();
   const { shaft, feather, mark, steel, thread } = palette.hunterBow.arrow;
   g.add(
     sweep({
       path: [
-        [0, 0, NOCK],
-        [0, 0, -NOCK],
+        [0, 0, half === 'head' ? BREAKS : NOCK],
+        [0, 0, half === 'tail' ? BREAKS : -NOCK],
       ],
       across: [1, 0, 0],
       wide: () => 0.0135,
@@ -150,25 +152,28 @@ export function arrowBefore(): Part[] {
         [0.525, 0.575, 0.019, mark],
         [-0.56, -0.5, 0.019, thread],
       ] as const
-    ).map(([from, to, wide, color]) =>
-      sweep({
-        path: [
-          [0, 0, from],
-          [0, 0, to],
-        ],
-        across: [1, 0, 0],
-        wide: () => wide,
-        color: shaded(color, (k) => 0.85 + 0.25 * wave(k, 3)),
-        rings: 6,
-      }),
-    ),
+    )
+      .filter(([from]) => !half || from < BREAKS === (half === 'head'))
+      .map(([from, to, wide, color]) =>
+        sweep({
+          path: [
+            [0, 0, from],
+            [0, 0, to],
+          ],
+          across: [1, 0, 0],
+          wide: () => wide,
+          color: shaded(color, (k) => 0.85 + 0.25 * wave(k, 3)),
+          rings: 6,
+        }),
+      ),
   );
   // Three feathers, one of them in another color, with their barbs swept back.
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; half !== 'head' && i < 3; i++) {
     const vane = new Mesh(vaneShape(i ? feather : mark), paint);
     vane.rotation.z = Math.PI / 2 + (i * Math.PI * 2) / 3;
     g.add(vane);
   }
+  if (half === 'tail') return bake(g);
   // A leaf of steel with a ridge.
   const head = new BufferGeometry();
   const [tip, heel, wide, ridge] = [-NOCK - 0.17, -NOCK + 0.01, 0.042, 0.014];

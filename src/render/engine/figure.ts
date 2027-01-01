@@ -25,8 +25,8 @@ const around = new Quaternion();
 
 /** Turns a bone so that the next one lies in a direction of the world. */
 function aim(bone: Object3D, next: Object3D, way: Vector3, part: number): void {
-  bone.updateWorldMatrix(true, false);
-  next.updateWorldMatrix(false, false);
+  // With what lies in between, such as the wrist: an old place of it would swing the arm to and fro.
+  next.updateWorldMatrix(true, false);
   from.setFromMatrixPosition(bone.matrixWorld);
   to.setFromMatrixPosition(next.matrixWorld).sub(from).normalize();
   turn.setFromUnitVectors(to, way.normalize());

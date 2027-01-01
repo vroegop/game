@@ -1,5 +1,5 @@
 import type { Vector2 } from 'three';
-import { Group, Matrix4, Object3D, Quaternion, type Vector4, Vector3 } from 'three';
+import { Group, Matrix4, Mesh, Object3D, Quaternion, type Vector4, Vector3 } from 'three';
 import { live } from '../../app/live';
 import { HEARS, overlay, WATCHERS } from '../../app/overlay';
 import { ui } from '../../app/scale';
@@ -9,7 +9,8 @@ import type { Spot } from '../../core/home/cover';
 import type { Deer } from '../../core/home/deer';
 import { headFactor } from '../../core/rules/stalk';
 import { angleDelta, clamp, distance, headingTo, lerp, type Vec2 } from '../../core/math';
-import { leafy } from '../craft/foliage';
+import { arrowBefore } from '../craft/bowInHand';
+import { withLeaves } from '../craft/foliage';
 import { BUSHY } from '../craft/trees';
 import { thicket, twigs } from '../craft/cover';
 import { EYES, senses } from '../craft/marks';
@@ -28,6 +29,8 @@ const AGAIN = 5;
 const MATTERS = 32;
 /** Seconds that a sound shows. */
 const HEARD = 3.4;
+/** Seconds that the halves of an arrow fly, and until they are gone. They are larger, to be seen from afar. */
+const BROKEN = { flies: 0.55, lies: 2.6, size: 1.6 };
 /** Whoever is this close and in view needs no sign of what they do. */
 const IN_SIGHT = SHOT.reach + 4;
 /** Signs of what is beside the hunter or behind them lie this far from the side, in pixels, and between these parts of the page. */
@@ -61,6 +64,13 @@ export class StalkView implements View {
   private readonly lying = new Map<Spot, number>();
   private readonly field = senses();
   private readonly arrow = new Object3D();
+  /** What is left of an arrow that missed: its head and its feathers. */
+  private readonly halves = (['head', 'tail'] as const).map((half) => {
+    const object = new Group();
+    for (const part of arrowBefore(half)) object.add(new Mesh(...part));
+    object.visible = false;
+    return object;
+  });
   private readonly heard: (Heard | null)[] = Array.from({ length: HEARS }, () => null);
   private from: Vec2 | null = null;
   private known = '';
@@ -70,7 +80,7 @@ export class StalkView implements View {
   constructor(stage: Stage) {
     this.stage = stage;
     const bushes = thicket(stage.models);
-    this.bushes = stage.flock(bushes, { room: 96, fine: () => leafy(bushes, BUSHY) });
+    this.bushes = stage.flock(bushes, { room: 96, ...withLeaves(bushes, BUSHY) });
     this.twigs = stage.flock(twigs(), { room: 32, cast: false });
     this.field.frustumCulled = false;
     this.field.visible = false;
@@ -79,7 +89,7 @@ export class StalkView implements View {
     shaft.scale.setScalar(1.35);
     this.arrow.add(shaft);
     this.arrow.visible = false;
-    stage.stand(this.arrow);
+    stage.stand(this.arrow, ...this.halves);
     stage.on('deerHeard', (sound) => this.hear(sound));
     stage.on('arrowLoosed', (shot) => this.fly(shot));
     stage.on('twigSnaps', ({ at }) => {
@@ -91,7 +101,7 @@ export class StalkView implements View {
       });
       this.from = null;
     });
-    stage.on('arrowMissed', ({ at }) => stage.dust({ x: at.x, y: 0.1, z: at.z }, 9, 0.18));
+    stage.on('arrowMissed', ({ at, from }) => this.breaks(at, headingTo(from, at)));
     stage.on('huntStarts', () => {
       this.from = null;
       this.heard.fill(null);
@@ -344,6 +354,37 @@ export class StalkView implements View {
           });
       },
     );
+  }
+
+  /** It snaps where it lands. Both halves jump up, fall down and are gone after a moment. */
+  private breaks(at: Vec2, way: number): void {
+    const { stage } = this;
+    stage.dust({ x: at.x, y: 0.1, z: at.z }, 9, 0.18);
+    stage.chips.burst({ x: at.x, y: 0.3, z: at.z }, palette.hunt.twig, 10, {
+      speed: 2,
+      up: 3,
+      size: 0.09,
+      life: 0.6,
+    });
+    this.halves.forEach((half, i) => {
+      const aside = way + (i ? -2.2 : 0.7);
+      half.visible = true;
+      stage.tween(
+        BROKEN.lies,
+        (k) => {
+          const up = Math.min(1, (k * BROKEN.lies) / BROKEN.flies);
+          const gone = clamp((1 - k) * 6, 0, 1);
+          half.position.set(
+            at.x + Math.sin(aside) * up * 0.75,
+            0.06 + Math.sin(up * Math.PI) * (i ? 1.1 : 0.7),
+            at.z + Math.cos(aside) * up * 0.75,
+          );
+          half.rotation.set((1 - up) * (i ? 9 : -7), way + (i ? 2.1 : 0.5) * up, 0);
+          half.scale.setScalar(BROKEN.size * gone);
+        },
+        () => (half.visible = false),
+      );
+    });
   }
 
   // ---------- The interface ----------

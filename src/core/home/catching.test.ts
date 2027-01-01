@@ -31,6 +31,7 @@ function start(homes: readonly LivestockId[] = [], change: (s: GameState) => voi
   for (const type of [
     'henCaught',
     'henSlips',
+    'henEscapes',
     'animalCaught',
     'ropeSlips',
     'cowStays',
@@ -103,6 +104,21 @@ describe('a wild hen', () => {
     expect(catching.carried).toBeNull();
     expect(heard.filter((type) => type === 'henSlips').length).toBeGreaterThan(0);
     expect(home.player.xp.farming).toBe(6000);
+  });
+  it('jumps out of the arms when the hero catches another one, and runs', () => {
+    const { catching, hero, run, heard } = start(['hen']);
+    const [one, other] = catching.hens;
+    one!.gone = true;
+    catching.carried = one!;
+    hero.place({ x: other!.body.position.x + 1, z: other!.body.position.z });
+    catching.ring = { hen: other!, left: 0 };
+    catching.grab();
+    expect([catching.carried, other!.gone, one!.gone]).toEqual([other, true, false]);
+    expect(distance(one!.body.position, hero.position)).toBeLessThan(2);
+    run(1.5);
+    expect(distance(one!.body.position, hero.position)).toBeGreaterThan(4);
+    expect(catching.carried).toBe(other);
+    expect(heard).toContain('henEscapes');
   });
   it('runs around its own place, and calms down when nobody is after it', () => {
     const { catching, hero, walk, run, rest } = start();

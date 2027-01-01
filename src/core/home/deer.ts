@@ -185,7 +185,7 @@ export class DeerHerds {
     });
   }
   /** A place for them between two distances from somebody, as close to the water as there is. */
-  groundNear(p: Vec2, [least, most]: readonly [number, number]): Vec2 | null {
+  groundNear(group: DeerGroup, p: Vec2, [least, most]: readonly [number, number]): Vec2 | null {
     const { rng } = this;
     let best: Vec2 | null = null;
     let lowest = Infinity;
@@ -195,7 +195,8 @@ export class DeerHerds {
       const at = { x: p.x + Math.sin(angle) * far, z: p.z + Math.cos(angle) * far };
       if (!this.isQuiet(at, DEER.shy) || landAt(at) !== landAt(p)) continue;
       const water = HOME_RIVER.edge(at.x, at.z, 40);
-      const score = Math.max(0, water - DEER.byWater) + rng.range(0, 12);
+      const crowded = this.isFree(at, group) ? 0 : 60;
+      const score = Math.max(0, water - DEER.byWater) + rng.range(0, 12) + crowded;
       if (score >= lowest) continue;
       lowest = score;
       best = at;
@@ -208,6 +209,13 @@ export class DeerHerds {
   /** Dry, with nothing in the way. */
   private isOpen(at: Vec2): boolean {
     return this.home.drops.canGrowAt(at) && !isletAt(at);
+  }
+  /** Far from the other groups that somebody is left of. */
+  private isFree(at: Vec2, group: DeerGroup): boolean {
+    return this.list.every(
+      (other) =>
+        other === group || !other.deer.some(({ stands }) => stands) || distance(other.at, at) > DEER.apart,
+    );
   }
   /** Open, and far from everybody. */
   private isQuiet(at: Vec2, from: number): boolean {
@@ -231,7 +239,10 @@ export class DeerHerds {
   flee(group: DeerGroup, from: Vec2): void {
     if (group.deer.some((deer) => deer.stands && deer.flees && deer.goal)) return;
     const leader = group.deer.find((deer) => deer.stands && !deer.held);
-    const { to, way } = (leader && this.wayOut(leader.body.position, from)) ?? { to: group.at, way: [] };
+    const { to, way } = (leader && this.wayOut(group, leader.body.position, from)) ?? {
+      to: group.at,
+      way: [],
+    };
     group.at = to;
     group.wary = DEER.wary;
     group.staysFor = this.rng.range(...DEER.staysFor);
@@ -247,7 +258,7 @@ export class DeerHerds {
   }
 
   /** Somewhere quiet, as far away from somebody as it takes, and how to get there. */
-  private wayOut(at: Vec2, from: Vec2): { to: Vec2; way: Vec2[] } | null {
+  private wayOut(group: DeerGroup, at: Vec2, from: Vec2): { to: Vec2; way: Vec2[] } | null {
     const { rng } = this;
     const away = headingTo(from, at);
     let ways = 0;
@@ -257,6 +268,8 @@ export class DeerHerds {
       const far = rng.range(...DEER.flees) * (tries > 30 ? 0.7 : 1);
       const to = { x: at.x + Math.sin(away + turn) * far, z: at.z + Math.cos(away + turn) * far };
       if (!this.isQuiet(to, tries > 30 ? 30 : DEER.shy - 8) || !this.isWay(at, to)) continue;
+      // Without a better way they run to others after all.
+      if (tries <= 30 && !this.isFree(to, group)) continue;
       ways += 1;
       const way = this.find(at, to);
       // Not past the one that it runs from.
@@ -287,7 +300,7 @@ export class DeerHerds {
   private wander(group: DeerGroup): void {
     const { rng } = this;
     group.staysFor = rng.range(...DEER.staysFor);
-    const at = this.groundNear(group.at, [8, 20]);
+    const at = this.groundNear(group, group.at, [8, 20]);
     if (at && this.isWay(group.at, at)) group.at = at;
   }
   private stepDeer(deer: Deer, dt: number): void {
