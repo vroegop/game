@@ -192,6 +192,32 @@ describe('build mode', () => {
   });
 });
 
+describe('opening the game again', () => {
+  it('keeps what could not be placed in its room any more', () => {
+    const { home, game } = start((s) => {
+      s.home.pieces = [...standing(HOUSE), { id: 'stool', ...snap(PIECES.stool.kind, -1, -1, 0) }];
+    });
+    const before = home.pieces.list.length;
+    // As when the wall between two bedrooms is taken down.
+    const second = { id: 'bed', ...snap(PIECES.bed.kind, -1, -3, 0) } as const;
+    expect(home.problemOnSite('bed', second)).toBe('One bed for each house');
+    home.pieces.add({ ...second });
+    const again = new Game(game.save(), new Rng(1), new Emitter<GameEvents>()).home.pieces.list;
+    expect(again).toHaveLength(before + 1);
+  });
+  it('gives the player a free bed right after their own was taken down', () => {
+    const { home } = start((s) => {
+      const spare = standing(HOUSE, { x: 0, z: 8 });
+      for (const piece of spare) delete piece.owner;
+      s.home.pieces = [...standing(HOUSE), ...spare];
+    });
+    const [first, other] = home.pieces.ownBeds;
+    expect(other).toBeUndefined();
+    expect(home.takePiece(first!)).toBe('');
+    expect(home.pieces.ownBeds).toHaveLength(1);
+  });
+});
+
 describe('a home from before campfires', () => {
   /** A house far from every fire, one for a helper beside it, and a chest at the old camp. */
   const old = (s: GameState) => {

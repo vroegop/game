@@ -112,7 +112,8 @@ export class Herds {
   save(): HerdsState {
     const cows = this.list.flatMap((herd) => herd.cows);
     return {
-      gone: cows.filter((cow) => !cow.stands).map((cow) => cow.number),
+      // One that falls right now still has to give its meat and hide.
+      gone: cows.filter((cow) => cow.gone).map((cow) => cow.number),
       milked: cows.filter((cow) => cow.milked).map((cow) => cow.number),
     };
   }
