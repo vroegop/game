@@ -133,7 +133,7 @@ export class Keepers {
     const { gives, n } = livestockInfo(who);
     const land = this.landOf(barn);
     const { stock } = this.home.player;
-    if (!state.ready || !land || !stock.hasChestOn(land)) return false;
+    if (!state.ready || this.livestock.keepsEggs(barn) || !land || !stock.hasChestOn(land)) return false;
     return stock.room(gives, land) >= state.ready * n;
   }
   isLow({ id, barn }: Barn): boolean {
@@ -146,7 +146,12 @@ export class Keepers {
     const land: LandId | null = this.landOf(barn);
     if (!land || !stock.hasChestOn(land)) return 'noChest';
     const critters = this.livestock.of(barn);
-    if (critters.some((c) => c.state.ready) && !critters.some((c) => this.canTake(c))) return 'full';
+    if (
+      critters.some((c) => c.state.ready) &&
+      !this.livestock.keepsEggs(barn) &&
+      !critters.some((c) => this.canTake(c))
+    )
+      return 'full';
     return isHungry(whoIn(barn), barn.barn) && !this.cropFor(barn) ? 'noFeed' : null;
   }
   hasWork(barn: Barn): boolean {

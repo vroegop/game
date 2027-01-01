@@ -183,6 +183,21 @@ const CUES = {
         delay: at,
       });
   },
+  /** A hen that is startled, with its wings. */
+  flap: (s, j) => {
+    for (let i = 0; i < 5; i++) s.noise(0.05, (900 + i * 70) * j, { q: 1.1, gain: 0.3, delay: i * 0.062 });
+    for (const [at, pitch] of [
+      [0.02, 820],
+      [0.14, 980],
+      [0.25, 760],
+    ] as const)
+      s.tone(pitch * j, 0.1, { type: 'triangle', gain: 0.1, to: pitch * 1.25 * j, attack: 0.008, delay: at });
+  },
+  /** A rope through the air. */
+  lasso: (s, j) => {
+    for (let i = 0; i < 3; i++)
+      s.noise(0.16, (620 + i * 190) * j, { q: 1.5, gain: 0.34 - i * 0.05, delay: i * 0.13 });
+  },
   /** Milk in a bucket. */
   squirt: (s, j) => {
     for (let i = 0; i < 3; i++) s.noise(0.13, (1700 + i * 260) * j, { q: 2.2, gain: 0.26, delay: i * 0.24 });

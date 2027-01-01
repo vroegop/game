@@ -77,7 +77,7 @@ import type { Player } from '../player';
 import type { Rng } from '../rng';
 import { gemsFor, makeTwin, newQueue } from '../rules/workQueue';
 import type { FishChance } from '../rules/fishing';
-import { blockWalls, inRoom, snap, type Room, type Spot } from '../rules/grid';
+import { blockWalls, inRoom, snap, type Placed, type Room, type Spot } from '../rules/grid';
 import { Near } from '../rules/near';
 import type { Ashore, LandId } from '../rules/stock';
 import { helpersWant } from '../rules/helpers';
@@ -99,6 +99,7 @@ import { newWild, Wild, type WildState } from './wild';
 import { DEER_RADIUS, DeerHerds, newDeer, type DeerState } from './deer';
 import { Stalk } from './stalk';
 import { Herds, newHerds, type Cow, type HerdsState } from './herds';
+import { Catching, newCatching, type CatchingState } from './catching';
 import { BARN_IDS, isBarn, Livestock } from './livestock';
 import { Fishing, newFish } from './fishing';
 import { Folk, newFolk, type FolkState } from './folk';
@@ -124,6 +125,7 @@ import { newQuickMoves, QuickMoves, type QuickMovesState } from './quickMoves';
 import { HousePlan, type PlanState } from './housePlan';
 import { Kitchen } from './kitchen';
 import { Night } from './night';
+import { Pens } from './pens';
 import { Pieces, PLAYER, type Piece } from './pieces';
 import { Boat, type BoatState } from './boat';
 import { atDockEnd, DOCK, dockHeight, inlandAt, isletAt, isOnDock, landAt, onDock, outerAt } from './sea';
@@ -172,6 +174,7 @@ export interface HomeState extends PlantsState {
   works: WorksState;
   wild: WildState;
   herds: HerdsState;
+  catching: CatchingState;
   deer: DeerState;
   /** Fish left at each fishing spot. */
   fish: number[];
@@ -220,6 +223,7 @@ export const newHome = (): HomeState => ({
   works: newWorks(),
   wild: newWild(),
   herds: newHerds(),
+  catching: newCatching(),
   deer: newDeer(),
   fish: newFish(),
   map: newExploration(),
@@ -256,6 +260,9 @@ export type QuickMenu =
 export interface Offer {
   id:
     | 'talk'
+    /** A wild hen, and letting go of an animal. */
+    | 'grab'
+    | 'setdown'
     | 'greet'
     | 'requests'
     | 'make'
@@ -352,6 +359,8 @@ export interface World {
 /** The river, as things that stand in the way. */
 interface GroundCache {
   key: string;
+  /** Walls of houses, and fences around animals. */
+  walls: readonly Placed[];
   ground: Ground;
   wilds?: Ground;
 }
@@ -409,10 +418,12 @@ export class HomeSim {
   readonly drops: Drops;
   readonly wild: Wild;
   readonly herds: Herds;
+  readonly catching: Catching;
   readonly deer: DeerHerds;
   /** A hunt for deer, with rules of its own. */
   readonly stalk: Stalk;
   readonly livestock: Livestock;
+  readonly pens: Pens;
   readonly kitchen: Kitchen;
   readonly hearths: Hearths;
   readonly explorer: Explorer;
@@ -493,6 +504,7 @@ export class HomeSim {
     this.rng = world.rng;
     this.timers = world.timers;
     this.pieces = new Pieces(state.pieces);
+    this.pens = new Pens(this);
     const { treasure } = state.surprises;
     this.plants = new Plants(
       state,
@@ -549,6 +561,7 @@ export class HomeSim {
     this.drops = new Drops(this);
     this.wild = new Wild(this, state.wild);
     this.herds = new Herds(this, state.herds);
+    this.catching = new Catching(this, state.catching);
     this.deer = new DeerHerds(this, state.deer);
     this.stalk = new Stalk(this);
     this.livestock = new Livestock(this);
@@ -561,6 +574,7 @@ export class HomeSim {
     this.folk.load(state.folk);
     this.shareBeds();
     if (state.needsCamps) settleCamps(this);
+    this.pens.settle();
     this.housed = this.isHoused;
     this.hearths.update();
     this.checkChest();
@@ -593,6 +607,7 @@ export class HomeSim {
       works: this.works.save(),
       wild: this.wild.save(),
       herds: this.herds.save(),
+      catching: this.catching.save(),
       deer: this.deer.save(),
       fish: this.fishing.save(),
       map: this.explorer.save(),
@@ -670,16 +685,17 @@ export class HomeSim {
     if (
       this.controllable &&
       (!this.menu || this.menu.id === 'field') &&
-      (!this.boat.aboard || this.fishing.phase)
+      (!this.boat.aboard || this.fishing.phase) &&
+      !this.catching.isGoing
     )
       this.tire(dt);
     if (this.boat.hopping || this.boat.aboard) return this.stepAtSea(dt);
 
-    const amount = this.controllable && this.still > -2 ? this.input.amount : 0;
+    const amount = this.controllable && this.still > -2 && !this.catching.tripped ? this.input.amount : 0;
     this.walking = amount;
     if (amount) this.walk(amount, dt);
-    if (this.builder.active) this.fishing.stop();
-    if (this.playing && !this.builder.active) {
+    if (this.isPlanning) this.fishing.stop();
+    if (this.playing && !this.isPlanning) {
       if (amount) this.stopWork();
       else this.work(dt);
     }
@@ -713,6 +729,7 @@ export class HomeSim {
       this.repairs.step(dt);
       this.greatFireHere.update(dt);
     }
+    this.pens.step();
     this.stepOthers(dt);
     this.updateOffer();
   }
@@ -748,6 +765,7 @@ export class HomeSim {
     for (const helper of this.helpers) helper.step(dt);
     this.strangers.step(dt);
     this.herds.step(dt);
+    this.catching.step(dt);
     this.deer.step(dt);
     this.livestock.step(dt);
     this.folk.step(dt);
@@ -932,7 +950,11 @@ export class HomeSim {
   // ---------- The ground ----------
 
   private get controllable(): boolean {
-    return this.playing && !this.builder.active && !this.sheetOpen && !this.night.now;
+    return this.playing && !this.isPlanning && !this.sheetOpen && !this.night.now;
+  }
+  /** The player builds something or changes a pen, and the hero waits. */
+  get isPlanning(): boolean {
+    return this.builder.active || this.pens.editing !== null;
   }
 
   /** Everything round that stands in the way. */
@@ -952,14 +974,14 @@ export class HomeSim {
     return (now.wilds ??= new Ground(
       DEER_RADIUS,
       (p, reach) => this.obstacles(p, reach).filter((circle) => !WATER.has(circle)),
-      this.pieces.walls,
+      now.walls,
       inside,
     ));
   }
   private survey(): GroundCache {
     const { plants, pieces, gate } = this;
     const { moving } = this.builder;
-    const key = `${plants.version},${pieces.version},${this.repairs.version},${gate.open},${this.strangers.version},${this.folk.version},${this.greatFires.version},${this.surprises.version},${this.village.version},${moving?.key ?? ''}`;
+    const key = `${plants.version},${pieces.version},${this.repairs.version},${gate.open},${this.strangers.version},${this.folk.version},${this.greatFires.version},${this.surprises.version},${this.village.version},${this.pens.version},${moving?.key ?? ''}`;
     if (this.groundCache?.key === key) return this.groundCache;
     const built = new Near<Circle>();
     if (!gate.open) built.add({ x: gate.x, z: gate.z, r: 0.9 });
@@ -975,13 +997,14 @@ export class HomeSim {
     for (const circle of this.village.obstacles) built.add(circle);
     this.built = built;
     const inside = (x: number, z: number) => settledInland(x, z) > 1.9;
-    this.groundCache = { key, ground: new Ground(0.28, this.obstacles, pieces.walls, inside) };
+    const walls = [...pieces.walls, ...this.pens.walls];
+    this.groundCache = { key, walls, ground: new Ground(0.28, this.obstacles, walls, inside) };
     return this.groundCache;
   }
   /** Out of whatever stands in the way. */
   keepOut(p: Vec2, radius: number, byWalls = radius): void {
     pushOut(p, radius, this.obstacles(p, radius));
-    blockWalls(p, byWalls, this.pieces.walls);
+    blockWalls(p, byWalls, this.survey().walls);
   }
   /** The same for an animal that swims. */
   keepOutDry(p: Vec2, radius: number): void {
@@ -1080,7 +1103,8 @@ export class HomeSim {
     this.walkingTo = 0;
     this.target = null;
     // Shows what the hero would work on if the thumb let go here.
-    this.target = this.autoWork && this.fields.hasWork ? null : this.findTarget();
+    const waits = this.catching.busy || (this.autoWork && this.fields.hasWork);
+    this.target = waits ? null : this.findTarget();
   }
 
   private work(dt: number): void {
@@ -1090,11 +1114,15 @@ export class HomeSim {
     if (this.asked && !this.plants.has(this.asked)) this.asked = null;
     if (hero.busy || this.still < SETTLE || this.sheetOpen) return;
     this.spared = null;
+    if (this.catching.busy || this.catching.isGoing) {
+      this.target = null;
+      return;
+    }
     if (this.fishing.phase) {
       this.target = null;
       return;
     }
-    if (this.herds.work(dt) || this.livestock.work(dt)) {
+    if (this.livestock.work(dt)) {
       this.target = null;
       return;
     }
@@ -1347,7 +1375,7 @@ export class HomeSim {
 
   private stepLoose(dt: number): void {
     const { hero, loose } = this;
-    const mayPick = this.playing && !this.builder.active;
+    const mayPick = this.playing && !this.isPlanning;
     for (let i = loose.length - 1; i >= 0; i--) {
       const l = loose[i]!;
       if (stepLoose(l, hero.position, dt)) {
@@ -1504,8 +1532,16 @@ export class HomeSim {
     return true;
   }
   private readonly isBuiltOver = (at: Vec2, r = 1): boolean =>
-    this.pieces.list.some((piece) => distance(piece, at) < r + 1.4);
+    this.pieces.list.some((piece) => distance(piece, at) < r + 1.4) || this.isInPen(at, r);
+  /** Whether animals live so close by. */
+  private isInPen({ x, z }: Vec2, r: number): boolean {
+    const reach = CELL / 2 + r;
+    return this.pieces.barns.some(({ barn }) =>
+      barn.pen?.squares.some(([a, b]) => Math.abs(a - x) < reach && Math.abs(b - z) < reach),
+    );
+  }
   private readonly isCovered = (plant: Plant): boolean =>
+    this.isInPen(plant, plant.r) ||
     this.pieces.list.some(({ id, x, z }) => {
       const { kind } = pieceInfo(id);
       return kind !== 'hung' && isInWay(plant, kind, { x, z });
@@ -1523,10 +1559,15 @@ export class HomeSim {
   // ---------- Building ----------
 
   openBuilder(): void {
+    if (this.catching.busy) return;
+    this.rest();
+    this.builder.open(this.guide.wantedPiece());
+  }
+  /** The hero stands still while the player plans something. */
+  rest(): void {
     this.hero.stop();
     this.input.amount = 0;
     this.target = null;
-    this.builder.open(this.guide.wantedPiece());
   }
   /** The hero waits a moment, so that closing the menu does not start a chop. */
   builderClosed(): void {
@@ -1598,7 +1639,7 @@ export class HomeSim {
   }
   /** Why there is no room for a piece, or an empty string. */
   problemOnSite(id: PieceId, at: Spot, moving: Piece | null = null): string {
-    const problem = this.problemOnGround(id, at, moving);
+    const problem = this.problemOnGround(id, at, moving) || this.pens.problemWith({ ...at, id }, moving);
     if (problem || !this.pieces.rooms.length) return problem;
     const others = this.pieces.list.filter((p) => p !== moving);
     return spoilsHouse({ ...at, id }, others, this.pieces.rooms);
@@ -1679,6 +1720,7 @@ export class HomeSim {
     if (id === 'bed' && !camp?.bed) piece.owner = PLAYER;
     this.livestock.moveIn(piece);
     const closed = this.pieces.add(piece);
+    if (isBarn(piece)) this.pens.layOut(piece);
     this.checkChest();
     if (piece.furnace) this.works.furnaceBuilt();
     events.emit('built', { piece });
@@ -1755,7 +1797,9 @@ export class HomeSim {
   }
   movePiece(piece: Piece, to: Spot): void {
     const from = this.pieces.hungOn(piece);
+    const before = { x: piece.x, z: piece.z };
     const closed = this.pieces.move(piece, to);
+    if (isBarn(piece)) this.pens.follow(piece, before);
     if (from) this.takeDown(from);
     this.events.emit('pieceMoved', { piece });
     this.roomsClosed(closed);
@@ -2031,6 +2075,8 @@ export class HomeSim {
     const { stock, gear } = player;
     if (!this.controllable || this.boat.hopping || this.stalk.active) return null;
     if (this.boat.aboard) return this.fishing.offer ?? this.boat.offer ?? this.offerMeal();
+    const { catching } = this;
+    if (catching.offer || catching.busy || catching.isGoing) return catching.offer;
     if (gear.axe && !gear.pick && stock.has(FLINT_PICK_COST)) {
       const run = () => this.makePickaxe();
       return { id: 'make', label: 'Make a pickaxe', cost: FLINT_PICK_COST, ready: true, run };
@@ -2261,6 +2307,7 @@ export class HomeSim {
   tapAt(foot: Vec2, top: Vec2): void {
     if (!this.controllable || this.boat.aboard || this.boat.hopping || this.fishing.phase || this.still < 0)
       return;
+    if (this.catching.busy || this.catching.ring) return;
     const plant = this.plantUnder(foot, top);
     if (!plant) {
       const bed = this.fields.at(foot);

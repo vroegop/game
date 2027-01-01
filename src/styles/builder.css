@@ -428,3 +428,114 @@
   color: var(--white);
   font-size: calc(12px * var(--text));
 }
+
+/* The pen of the animals: how large it is, and what a tap does. */
+.pen .builder__controls .btn:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 124px;
+  font-size: 20px;
+}
+.pen .builder__controls .icon {
+  width: 24px;
+  height: 24px;
+}
+.pen__squares {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.pen__squares i {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  background: var(--gold);
+  box-shadow: inset 0 0 0 2px var(--gold-dark);
+}
+.pen__squares .pen__open {
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--card-edge);
+}
+.pen__problem {
+  color: var(--short);
+  font-weight: 800;
+}
+.pen__help {
+  display: grid;
+  gap: 5px;
+  font-size: calc(14px * var(--text));
+  line-height: 1.25;
+}
+.pen__help span:last-child {
+  color: var(--muted);
+}
+.pen__help i {
+  display: inline-block;
+  width: 20px;
+  height: 16px;
+  margin-right: 4px;
+  vertical-align: -3px;
+  border-radius: 5px;
+}
+.pen__plus {
+  background:
+    linear-gradient(var(--mint-dark), var(--mint-dark)) center / 10px 3px no-repeat,
+    linear-gradient(var(--mint-dark), var(--mint-dark)) center / 3px 10px no-repeat,
+    var(--homeward);
+}
+.pen__gate {
+  background:
+    linear-gradient(var(--gold-dark), var(--gold-dark)) center 35% / 100% 3px no-repeat,
+    linear-gradient(var(--gold-dark), var(--gold-dark)) center 75% / 100% 3px no-repeat;
+  box-shadow:
+    inset 3px 0 0 var(--gold-dark),
+    inset -3px 0 0 var(--gold-dark);
+}
+
+/* Close to the thumb while the hero stands in a pen. */
+.pen-sign {
+  position: absolute;
+  left: 50%;
+  bottom: 19%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  padding: 6px 14px 6px 7px;
+  border-radius: 22px;
+  background: var(--glass);
+  color: var(--cream);
+  translate: -50%;
+  animation: pen-sign-in 0.35s var(--bounce);
+}
+@keyframes pen-sign-in {
+  from {
+    translate: -50% 20px;
+    scale: 0.8;
+    opacity: 0;
+  }
+}
+.pen-sign img {
+  width: 38px;
+  height: 38px;
+  padding: 2px;
+  border-radius: 50%;
+  background: var(--plate);
+}
+.pen-sign b {
+  display: block;
+  font: 400 18px/1.15 var(--font-display);
+}
+.pen-sign small {
+  font-size: calc(13px * var(--text));
+}
+.pen-sign .btn {
+  min-height: 44px;
+  margin-right: -7px;
+  padding: 0 14px;
+  border-radius: 17px;
+  font-size: 18px;
+  pointer-events: auto;
+}

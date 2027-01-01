@@ -34,7 +34,7 @@ export class NewsView implements View {
       !home.playing ||
       home.isWaiting ||
       home.fishing.phase ||
-      home.builder.active ||
+      home.isPlanning ||
       home.sheetOpen ||
       home.night.now;
     const { calling } = home.surprises;

@@ -136,6 +136,8 @@ export type DeedId =
   | 'egg'
   | 'wool'
   | 'homecow'
+  | 'catchhen'
+  | 'catchsheep'
   | 'keeper'
   | 'young'
   | 'bond'
@@ -705,14 +707,24 @@ export const QUESTS = {
     after: 'nails',
     icon: 'henhouse',
     text: 'Build a hen house',
-    hint: 'Two hens move in. They eat what grows on your field, and never onions',
+    hint: 'With a fence around it, for hens from the wild. You say how large it is, and where the gate comes',
     deed: 'henhouse',
+    gems: 5,
+    gives: 'A place for hens',
+  },
+  catchhen: {
+    group: 'farm',
+    after: 'henhouse',
+    icon: 'hen',
+    text: 'Catch a wild hen',
+    hint: 'It runs around in circles, and stumbles now and then. Stay behind it, and grab it when the ring closes',
+    deed: 'catchhen',
     gems: 5,
     gives: 'Hens of your own',
   },
   eggs: {
     group: 'farm',
-    after: 'henhouse',
+    after: 'catchhen',
     icon: 'egg',
     text: 'Collect 6 eggs',
     hint: 'Fill the trough, and come back later. Hens lay while the game is closed too',
@@ -726,7 +738,7 @@ export const QUESTS = {
     after: 'eggs',
     icon: 'sheepfold',
     text: 'Shear 8 pieces of wool',
-    hint: 'Build a sheepfold, and feed your sheep. A loom makes cloth of wool',
+    hint: 'Build a sheepfold. Walk behind wild sheep, and they go ahead of you, into your pen. A loom makes cloth of wool',
     deed: 'wool',
     of: 8,
     gems: 5,
@@ -737,7 +749,7 @@ export const QUESTS = {
     after: 'eggs',
     icon: 'cowshed',
     text: 'Bring a cow home',
-    hint: 'Build a cow shed. Then stand beside a cow in the wild with six carrots',
+    hint: 'Build a cow shed. Then throw a lasso around a cow in the wild, and lead it into the pen',
     deed: 'homecow',
     gems: 10,
     gives: 'Milk right at home',
@@ -757,7 +769,7 @@ export const QUESTS = {
     after: 'eggs',
     icon: 'hen',
     text: 'Wake up to a young animal',
-    hint: 'Two grown ones, food in the trough and a free place. Some have a rare color',
+    hint: 'Leave the eggs of two hens in the nest, with room in the pen. After a few nights a chick hatches',
     deed: 'young',
     gems: 10,
   },
@@ -766,7 +778,7 @@ export const QUESTS = {
     after: 'eggs',
     icon: 'heart',
     text: 'Be best friends with an animal',
-    hint: 'Pet it once a day. Every heart makes it give twice as much more often',
+    hint: 'Pet it once a day. A best friend walks along with you in the pen',
     deed: 'bond',
     gems: 15,
   },
@@ -1703,6 +1715,7 @@ export const QUEST_PATH: readonly QuestId[] = [
   'betteranvil',
   'bronze',
   'henhouse',
+  'catchhen',
   'eggs',
   'mendMill',
   'stones',

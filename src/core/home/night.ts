@@ -211,8 +211,9 @@ export class Night {
     const watered = surprise?.id === 'storm' && home.fields.rain();
     home.wild.dawn();
     home.herds.dawn();
+    home.catching.dawn();
     home.deer.dawn();
-    const born = home.livestock.dawn();
+    const { born, passed } = home.livestock.dawn();
     const gifts = home.folk.dawn();
     events.emit('morning', {
       day,
@@ -225,6 +226,7 @@ export class Night {
       surprise,
       gifts,
       born,
+      passed,
       watered,
     });
     home.hearths.burnDown();

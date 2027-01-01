@@ -20,7 +20,6 @@ import {
   ISLET_IDS,
   LANDMARK_IDS,
   LANDMARKS,
-  INVITE,
   LAYERS,
   mealInfo,
   MILLING,
@@ -129,13 +128,23 @@ export function todoOf(home: HomeSim, id: QuestId): Todo[] {
         ),
         counted('Collect eggs', count, of),
       ];
+    case 'catchhen':
+      return [
+        line('Build a hen house', pieces.has('henhouse')),
+        line('Grab a wild hen', player.quests.did('catchhen') || !!home.catching.carried),
+        line('Carry it into the pen', false),
+      ];
     case 'sheep':
-      return [line('Build a sheepfold', pieces.has('sheepfold')), counted('Shear wool', count, of)];
+      return [
+        line('Build a sheepfold', pieces.has('sheepfold')),
+        line('Walk wild sheep into the pen', player.quests.did('catchsheep')),
+        counted('Shear wool', count, of),
+      ];
     case 'homecow':
       return [
         line('Build a cow shed', pieces.has('cowshed')),
-        line('Bring 6 carrots', stock.has(INVITE)),
-        line('Invite a cow in the wild', false),
+        line('Throw a lasso around a wild cow', !!home.catching.led),
+        line('Lead it into the pen', false),
       ];
     case 'deerhunt':
     case 'deer':

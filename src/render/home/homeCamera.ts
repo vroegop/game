@@ -252,7 +252,7 @@ export class HomeCamera implements View, GroundPointer {
 
   private aim(): void {
     const { goal, stage } = this;
-    const { hero, builder, playing } = stage.game.home;
+    const { hero, builder, pens, playing } = stage.game.home;
     goal.fov = HOME_FOV;
     goal.out = 0;
     const wide = window.innerWidth > window.innerHeight ? 0.72 : 1;
@@ -265,6 +265,24 @@ export class HomeCamera implements View, GroundPointer {
       // For the bed of a helper it moves back, to show the ground around it.
       const [far, ahead] = builder.helperBed ? [76, 5.2] : [50, 3.4];
       Object.assign(goal, this.ghost.at, { yaw: HOME_YAW, tilt: 0.98, far: far * wide, up: 0, ahead });
+    } else if (pens.editing) {
+      // The whole pen with the squares around it, above the panel.
+      const { squares } = pens.of(pens.editing) ?? { squares: [[pens.editing.x, pens.editing.z] as const] };
+      const middle = (side: 0 | 1) => {
+        const all = squares.map((square) => square[side]);
+        return (Math.min(...all) + Math.max(...all)) / 2;
+      };
+      const [x, z] = [middle(0), middle(1)];
+      const wideness = Math.max(...squares.map((square) => Math.hypot(square[0] - x, square[1] - z)));
+      Object.assign(goal, {
+        x,
+        z,
+        yaw: HOME_YAW,
+        tilt: 1.02,
+        far: (40 + wideness * 4.2) * wide,
+        up: 0,
+        ahead: 3,
+      });
     } else {
       const { now } = stage.game.home.night;
       goal.x = hero.previous.x + (hero.position.x - hero.previous.x) * frame.alpha;

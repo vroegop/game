@@ -68,7 +68,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 56;
+export const SAVE_VERSION = 57;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -253,6 +253,9 @@ const home = z.object({
       barn: z.optional(
         z.object({
           feed: count,
+          treat: count,
+          pen: z.optional(z.object({ squares: z.array(z.tuple([place, place])), gate: z.string() })),
+          hatch: z.optional(z.boolean()),
           animals: z.array(
             z.object({
               name: z.string(),
@@ -261,8 +264,14 @@ const home = z.object({
               petted: z.boolean(),
               left: amount,
               ready: count,
-              grows: amount,
+              age: count,
               born: z.boolean(),
+              mother: z.boolean(),
+              carries: count,
+              rests: count,
+              warm: count,
+              tookOver: z.boolean(),
+              happy: z.boolean(),
             }),
           ),
           care: z.optional(
@@ -286,6 +295,10 @@ const home = z.object({
   works: z.object({ levels: z.record(z.enum(UPGRADED_IDS), count), furnaces: count, mill: workQueue }),
   fields: z.object({ crop, can: count, forSeeds: z.boolean() }),
   herds: z.object({ gone: z.array(count), milked: z.array(count) }),
+  catching: z.object({
+    hens: z.array(count),
+    sheep: z.array(z.object({ x: z.number(), z: z.number(), gone: count })),
+  }),
   deer: z.object({ gone: z.array(count), white: z.boolean() }),
   wild: z.object({ plants: z.array(z.object({ crop, x: place, z: place })), first: z.array(crop) }),
   fish: z.array(count),
@@ -664,8 +677,52 @@ export const migrations: Migrations = {
     Object.assign(home, { deer: { gone: [], white: false } });
     return save;
   }),
+  // Until version 57 animals grew up in minutes and lived forever. Their pens are laid out when the game opens.
+  56: forGames((save) => {
+    agingAnimals(save as unknown as SaveV56);
+    return save;
+  }),
 };
 
+interface SaveV56 {
+  player: { quests: { counts: Record<string, number> } };
+  home: {
+    pieces: { id: string; barn?: { treat?: number; animals: Record<string, unknown>[] } }[];
+    catching?: object;
+  };
+}
+/** Nights until each kind was grown up in version 57, and the seconds that it took before. */
+const GROWN_V57: Record<string, [nights: number, seconds: number]> = {
+  henhouse: [4, 1800],
+  sheepfold: [8, 3600],
+  cowshed: [10, 5400],
+};
+function agingAnimals({ home, player }: SaveV56): void {
+  // Wild hens and sheep are all where they live.
+  home.catching = { hens: [], sheep: [] };
+  for (const { id, barn } of home.pieces) {
+    if (!barn) continue;
+    // Who has hens or sheep already does not have to catch the first one.
+    const deed = { henhouse: 'catchhen', sheepfold: 'catchsheep' }[id];
+    if (deed && barn.animals.length) player.quests.counts[deed] = 1;
+    barn.treat = 0;
+    const [nights, seconds] = GROWN_V57[id] ?? [4, 1800];
+    barn.animals.forEach((animal, i) => {
+      const left = Number(animal.grows) / seconds;
+      delete animal.grows;
+      Object.assign(animal, {
+        // Not everybody is as old, or a whole family would leave on one day.
+        age: left > 0 ? Math.floor((1 - Math.min(1, left)) * nights) : nights + i * 3,
+        mother: i % 2 === 1,
+        carries: 0,
+        rests: id === 'henhouse' ? 0 : 2,
+        warm: 0,
+        tookOver: false,
+        happy: false,
+      });
+    });
+  }
+}
 interface SaveV55 {
   player: { xp: object };
   home: object;

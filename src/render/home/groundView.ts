@@ -21,6 +21,7 @@ export class GroundView implements View {
   private readonly stage: Stage;
   private readonly wear: Wear;
   private version = -1;
+  private fenced = -1;
   private plants = -1;
   private open = '';
 
@@ -72,13 +73,14 @@ export class GroundView implements View {
   }
 
   update(): void {
-    const { pieces, camps } = this.stage.game.home;
+    const { pieces, camps, pens } = this.stage.game.home;
     const { left, right, top, bottom } = this.stage.ground;
     const moved = this.wear.follow((left + right) / 2, (top + bottom) / 2);
     const isDug = this.dug();
     if (moved || isDug) this.paint(moved);
-    else if (pieces.version === this.version) return;
+    else if (pieces.version === this.version && pens.version === this.fenced) return;
     this.version = pieces.version;
+    this.fenced = pens.version;
     const { wear } = this;
     wear.reset();
     for (const room of pieces.rooms) for (const [x, z] of room.squares) wear.dig({ x, z }, 1.7, 1);
@@ -97,6 +99,15 @@ export class GroundView implements View {
       if (!camp || HOME_RIVER.between(camp, piece)) continue;
       wear.dig(piece, 1.5, 0.8);
       wear.path(camp, piece, 0.8, 0.75);
+    }
+    for (const barn of pieces.barns) {
+      const gate = pens.of(barn)?.gate;
+      const camp = camps.of(barn);
+      if (!gate) continue;
+      wear.dig(gate, 1.3, 0.8);
+      const before = { x: gate.x + gate.out.x * 1.6, z: gate.z + gate.out.z * 1.6 };
+      wear.path(gate, before, 0.7, 0.75);
+      if (camp && !HOME_RIVER.between(camp, before)) wear.path(before, camp, 0.7, 0.6);
     }
     wear.done();
   }

@@ -66,7 +66,7 @@ export class SpotView implements View {
   update(): void {
     const { stage, mesh } = this;
     const { home } = stage.game;
-    const room = sight.light && home.playing && !home.builder.active && !stage.overview ? home.room : null;
+    const room = sight.light && home.playing && !home.isPlanning && !stage.overview ? home.room : null;
     if (room && room !== this.room) this.spot = this.around(room);
     // From one room to the next it does not get light in between.
     this.room = room;

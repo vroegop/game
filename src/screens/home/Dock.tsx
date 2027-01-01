@@ -14,6 +14,7 @@ export function Dock() {
   const { home } = useGame((s) => s.game);
   const offer = useLive(() => home.offer);
   const atBoat = useLive(() => home.atBoat);
+  const isBusy = useLive(() => home.catching.busy);
   const damaged = useLive(() => home.boat.damaged);
   const buildNow = useLive(() => home.guide.next().step?.do === 'build');
   return (
@@ -23,7 +24,7 @@ export function Dock() {
       {offer?.id === 'pull' && <BaitSign />}
       {offer && !offer.menu && !offer.fishes && <ActionButton key={offer.id} offer={offer} />}
       <Reopen />
-      {atBoat && !buildNow ? (
+      {isBusy ? null : atBoat && !buildNow ? (
         <Button look="plum" cue="open" className="build" onClick={() => openSheet('ship')}>
           <Picture id={home.boat.id ?? 'dock'} />
           Ship

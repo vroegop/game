@@ -1,4 +1,4 @@
-import { COW, entries, HERDS, INVITE, YOUNG } from '../data';
+import { COW, entries, HERDS, YOUNG } from '../data';
 import { distance, type Vec2 } from '../math';
 import { inRoom } from '../rules/grid';
 import { Rng } from '../rng';
@@ -20,6 +20,8 @@ const HALF = 0.72;
 const WIDTH = 0.52;
 /** From this close the hero can milk or strike one. */
 const REACH = 1.35;
+/** Who runs this close runs into it. */
+const BUMPS = 0.34;
 /** How far apart cows of a herd stand. */
 const APART = 2.7;
 /** Radians a second. */
@@ -34,19 +36,14 @@ export class Cow {
   readonly herd: Herd;
   readonly body: Body;
   pose: GrazePose = 'graze';
-  /** Goes up with every blow, for whoever draws it. */
-  blows = 0;
-  /** Blows that it can still take. */
-  health: number = COW.health;
   /** Seconds since it fell. Null while it stands. */
   fallen: number | null = null;
   /** Whether it is away until the morning. */
   gone: boolean;
   milked: boolean;
-  /** Where it walks to, how long it stays, and since when nobody hurt it. */
+  /** Where it walks to, and how long it stays. */
   goal: Vec2 | null = null;
   stays = 0;
-  calm = 0;
 
   constructor(number: number, herd: Herd, gone: boolean, milked: boolean) {
     this.number = number;
@@ -85,12 +82,12 @@ export interface Herd {
   cows: Cow[];
 }
 
-/** Cows in the wild. The player milks one, or attacks it for meat and its hide. */
+/** Cows in the wild. The player milks one, takes its meat and hide, or leads it home on a rope. */
 export class Herds {
   readonly list: readonly Herd[];
-  /** What the hero milks or strikes now. */
+  /** What the hero milks now, and what they take the meat of. */
   milking: Cow | null = null;
-  hunted: Cow | null = null;
+  private taking: Cow | null = null;
   /** The cow that the hero stopped at. One that comes by later does not disturb who works. */
   private met: Cow | null = null;
   private untilMoo = MOO.least;
@@ -124,7 +121,6 @@ export class Herds {
       for (const cow of herd.cows) {
         cow.gone = cow.milked = false;
         cow.fallen = null;
-        cow.health = COW.health;
       }
       this.spread(herd);
     }
@@ -152,11 +148,11 @@ export class Herds {
     return met?.stands && met.gap(this.home.hero.position) < REACH ? met : null;
   }
   get busy(): boolean {
-    return !!this.milking || !!this.hunted;
+    return !!this.milking || !!this.taking;
   }
   /** The hero walks on. */
   stop(): void {
-    this.milking = this.hunted = null;
+    this.milking = this.taking = null;
     const { position } = this.home.hero;
     this.met = null;
     let least = REACH;
@@ -200,62 +196,25 @@ export class Herds {
     });
     return true;
   }
-  /** It comes along to live with the player. Another one is in its place tomorrow. */
-  invite(cow = this.near): boolean {
-    const { player, livestock, events } = this.home;
+  /** Its meat and hide. It falls over at once, and nobody has to fight. */
+  take(cow = this.near): boolean {
     if (!cow?.stands || this.busy) return false;
-    const why = livestock.whyStays(cow.body.position);
-    if (why) events.emit('cowStays', { why });
-    if (why || !player.stock.pay(INVITE)) return false;
-    const at = { ...cow.body.position };
-    cow.gone = true;
-    this.met = null;
-    const animal = livestock.welcome(cow.coat, at);
-    events.emit('cowInvited', { at, name: animal.name, first: !player.quests.did('homecow') });
-    player.reach('homecow');
-    return true;
-  }
-  /** The hero strikes until it falls, or until the player walks away. */
-  attack(cow = this.near): boolean {
-    if (!cow?.stands || this.busy) return false;
-    this.hunted = cow;
-    return true;
-  }
-  /** Goes on with the attack. True while there is something to do. */
-  work(dt: number): boolean {
-    const { hunted: cow, home } = this;
-    if (!cow) return false;
-    if (!cow.stands) {
-      this.hunted = null;
-      return false;
-    }
-    const { hero } = home;
-    if (cow.gap(hero.position) > REACH) {
-      home.approach(cow.body.position, dt);
-      return true;
-    }
-    home.holdToStrike();
+    const { hero, player, events } = this.home;
+    this.taking = cow;
+    this.home.holdToStrike();
     hero.look(cow.body.position);
-    hero.perform(cow.blows % 2 ? 'slashBack' : 'slash', { speed: 1.25, onImpact: () => this.strike(cow) });
+    hero.perform('slash', {
+      speed: 1.25,
+      onImpact: () => {
+        if (!cow.stands || this.taking !== cow) return;
+        cow.fallen = 0;
+        cow.goal = null;
+        this.taking = this.met = null;
+        player.gain('carrying', COW.meatXp);
+        events.emit('cowFell', { at: { ...cow.body.position } });
+      },
+    });
     return true;
-  }
-  private strike(cow: Cow): void {
-    if (!cow.stands || this.hunted !== cow) return;
-    const { player, events, hero } = this.home;
-    cow.health -= 1 + Math.max(player.gear.sword, player.gear.axe) * COW.perTier;
-    cow.blows += 1;
-    cow.calm = 0;
-    cow.goal = null;
-    cow.pose = 'idle';
-    const at = { ...cow.body.position };
-    player.gain('carrying', COW.blowXp);
-    this.scare(cow, hero.position);
-    events.emit('cowHit', { at });
-    if (cow.health > 0.01) return;
-    cow.fallen = 0;
-    this.hunted = this.met = null;
-    player.gain('carrying', COW.fallXp);
-    events.emit('cowFell', { at });
   }
   /** Only what it gives is left. */
   private leave(cow: Cow): void {
@@ -267,18 +226,15 @@ export class Herds {
     for (const [good, n] of entries(COW.gives)) this.home.scatter(good, n, at);
     player.reach('cow');
   }
-  /** The others run away from a fight. */
-  private scare(hurt: Cow, from: Vec2): void {
-    for (const cow of hurt.herd.cows) {
-      if (cow === hurt || !cow.stands || (cow.pose === 'run' && cow.goal)) continue;
-      const { x, z } = cow.body.position;
-      const away = Math.atan2(x - from.x, z - from.z);
-      for (const turn of [0, 0.7, -0.7, 1.4, -1.4, 2.1, -2.1]) {
-        const to = { x: x + Math.sin(away + turn) * COW.flees, z: z + Math.cos(away + turn) * COW.flees };
-        if (!this.isMeadow(to) || !isDryWay({ x, z }, to)) continue;
-        this.send(cow, to, 'run');
-        break;
-      }
+  /** It trots a few paces away from whoever ran into it. */
+  private bump(cow: Cow, from: Vec2): void {
+    const { x, z } = cow.body.position;
+    const away = Math.atan2(x - from.x, z - from.z);
+    for (const turn of [0, 0.7, -0.7, 1.4, -1.4, 2.1, -2.1]) {
+      const to = { x: x + Math.sin(away + turn) * COW.bumped, z: z + Math.cos(away + turn) * COW.bumped };
+      if (!this.isMeadow(to) || !isDryWay({ x, z }, to)) continue;
+      this.home.events.emit('cowBumped', { at: { x, z } });
+      return this.send(cow, to, 'run');
     }
   }
 
@@ -305,10 +261,9 @@ export class Herds {
       if (cow.fallen >= COW_FALL_SECONDS) this.leave(cow);
     }
     if (!cow.stands) return;
-    cow.calm += dt;
-    if (cow.calm > COW.heals) cow.health = COW.health;
-    const { hero } = this.home;
-    if (cow === this.hunted || cow === this.milking) return;
+    const { hero, walking, catching } = this.home;
+    if (cow === this.taking || cow === this.milking || cow === catching.led) return;
+    if (walking > 0.7 && cow.pose !== 'run' && cow.gap(hero.position) < BUMPS) this.bump(cow, hero.position);
     if (cow.pose !== 'run' && distance(hero.position, body.position) < COW.notices) {
       if (cow.pose === 'walk') {
         cow.goal = null;
@@ -400,7 +355,8 @@ export class Herds {
   keepOut(p: Vec2, radius: number): void {
     for (const { cows } of this.around)
       for (const cow of cows)
-        if (cow.stands && distance(cow.body.position, p) < 3) pushOut(p, radius, cow.obstacles);
+        if (cow.stands && cow !== this.home.catching.led && distance(cow.body.position, p) < 3)
+          pushOut(p, radius, cow.obstacles);
   }
   /** The closest one that the player can walk to, for the guide. */
   closest(milk: boolean): Cow | null {

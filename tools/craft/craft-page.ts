@@ -1,5 +1,7 @@
 /** Browser side of the sheet of models made in code. Runs in headless Chromium, started by sheet.ts. */
 import { barnPiece, feed } from '../../src/render/craft/barns';
+import { penCorner, penLooks } from '../../src/render/craft/fences';
+import { lasso } from '../../src/render/craft/lasso';
 import { basket } from '../../src/render/craft/basket';
 import { pieceLook } from '../../src/render/craft/pieces';
 import { goods } from '../../src/render/craft/goods';
@@ -259,6 +261,9 @@ function subjects(models: Models): Record<string, () => Object3D> {
       (['henhouse', 'sheepfold', 'cowshed'] as const).map((id) => [id, of(barnPiece(id))]),
     ),
     feed: of(feed()),
+    ...Object.fromEntries(penLooks().map(([id, parts]) => [`pen ${id}`, of(parts)])),
+    lasso: () => lasso(),
+    'pen corner': () => penCorner(),
     ...Object.fromEntries(
       ([null, 'egg', 'wool', 'milk', 'carrot', 'wheat', 'pumpkin'] as const).map((good) => [
         `basket ${good ?? 'empty'}`,

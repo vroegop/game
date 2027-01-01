@@ -279,7 +279,7 @@ export const PIECES = {
     cost: { wood: 12, nails: 4 },
     outdoors: true,
     needs: { skill: 'farming', level: 5 },
-    note: 'Two hens move in. They lay eggs when their trough is full',
+    note: 'With a pen for wild hens. They lay eggs when their trough is full',
   },
   sheepfold: {
     name: 'Sheepfold',
@@ -287,7 +287,7 @@ export const PIECES = {
     cost: { oak: 10, nails: 6 },
     outdoors: true,
     needs: { skill: 'farming', level: 9 },
-    note: 'Two sheep move in. Their wool is as good as cotton',
+    note: 'With a pen for wild sheep. Their wool is as good as cotton',
   },
   cowshed: {
     name: 'Cow shed',

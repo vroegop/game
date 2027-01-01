@@ -66,12 +66,14 @@ export function Signs({ hidden }: { hidden: boolean }) {
         <AnimalSign key={barnSign(barn)} barn={barn} />
       ))}
       {overview && <FarSigns />}
-      <div ref={overlay.ref('cast-ring')} className="cast-ring">
-        <svg viewBox="-160 -160 320 320" aria-hidden>
-          <circle className="cast-ring__closing" />
-          <circle className="cast-ring__band" />
-        </svg>
-      </div>
+      {['cast-ring', 'grab-ring'].map((name) => (
+        <div key={name} ref={overlay.ref(name)} className={`cast-ring ${name}`}>
+          <svg viewBox="-160 -160 320 320" aria-hidden>
+            <circle className="cast-ring__closing" />
+            <circle className="cast-ring__band" />
+          </svg>
+        </div>
+      ))}
       {['news-edge', 'edge'].map((name) => (
         <div key={name} ref={overlay.ref(name)} className={`edge ${name}`}>
           <span className="round">
@@ -306,15 +308,15 @@ function AnimalSign({ barn }: { barn: Barn }) {
   // Whoever looks after them comes by soon.
   const isCaredFor = useLive(() => !!livestock.keepers.at(barn) && !livestock.keepers.whyNot(barn));
   return (
-    <div
-      ref={overlay.ref(barnSign(barn))}
-      className={`furnace-sign ${goods ? '' : 'hearth-sign'}`}
-      hidden={isOpen || isCaredFor || (!goods && !isHungry)}
-    >
-      <Ring part={0}>
-        <Picture id={goods ? gives : loves} />
-      </Ring>
-      <small>{goods || '!'}</small>
+    <div ref={overlay.ref(barnSign(barn))} className={`furnace-sign ${goods ? '' : 'hearth-sign'}`}>
+      {!isOpen && !isCaredFor && (goods > 0 || isHungry) && (
+        <>
+          <Ring part={0}>
+            <Picture id={goods ? gives : loves} />
+          </Ring>
+          <small>{goods || '!'}</small>
+        </>
+      )}
     </div>
   );
 }

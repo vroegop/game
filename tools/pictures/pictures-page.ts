@@ -42,6 +42,8 @@ import { lantern } from '../../src/render/craft/lantern';
 import { spellMark } from '../../src/render/craft/spells';
 import { goods, needle } from '../../src/render/craft/goods';
 import { HerdMesh } from '../../src/render/engine/animals';
+import { lasso } from '../../src/render/craft/lasso';
+import { penCorner } from '../../src/render/craft/fences';
 import { basket } from '../../src/render/craft/basket';
 import { mineCart, mineLift } from '../../src/render/craft/mineCart';
 import { pieceLook, type LookId } from '../../src/render/craft/pieces';
@@ -314,6 +316,10 @@ function subject(models: Models, id: PictureId): readonly [Object3D, Direction] 
       return [build(mineCart(3, ['amber', 'aquamarine', 'amethyst'])), USUAL];
     case 'basket':
       return [build(basket(models, 'egg')), USUAL];
+    case 'pen':
+      return [penCorner(), [0.45, 0.5, 1.5]];
+    case 'lasso':
+      return [lasso(), USUAL];
     case 'minelift':
       return [build(mineLift()), USUAL];
     case 'lighthouse':

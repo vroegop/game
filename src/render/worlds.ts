@@ -33,6 +33,7 @@ import { MineView } from './home/mineView';
 import { MiniMapView } from './home/miniMapView';
 import { NewsView } from './home/newsView';
 import { OverviewView } from './home/overviewView';
+import { PensView } from './home/pensView';
 import { PiecesView } from './home/piecesView';
 import { PlantsView } from './home/plantsView';
 import { SitesView } from './home/sitesView';
@@ -45,6 +46,7 @@ import { SpotView } from './home/spotView';
 import { StorageView } from './home/storageView';
 import { GreatFireView } from './home/greatFireView';
 import { NeighborsView } from './home/neighborsView';
+import { CatchingView } from './home/catchingView';
 import { HerdsView } from './home/herdsView';
 import { DeerView } from './home/deerView';
 import { StalkView } from './home/stalkView';
@@ -112,6 +114,7 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
         ground,
         pieces,
         new FieldsView(stage, pieces),
+        new PensView(stage, pieces),
         new WorksView(stage),
         new WildView(stage, pieces),
         new WindowsView(stage, pieces),
@@ -124,6 +127,7 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
         new BuildsView(stage),
         new StrangersView(stage),
         new HerdsView(stage),
+        new CatchingView(stage, hero),
         new DeerView(stage),
         new LivestockView(stage),
         ...stage.game.home.greatFires.list.map((fire) => new GreatFireView(stage, fire)),

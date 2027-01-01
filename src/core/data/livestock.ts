@@ -1,5 +1,5 @@
 import type { PieceId } from './building';
-import type { GoodId, Goods } from './goods';
+import type { GoodId } from './goods';
 
 interface Stock {
   /** What each one is called, and some of them. */
@@ -17,12 +17,16 @@ interface Stock {
   eats: number;
   /** What the trough holds. */
   trough: number;
-  /** The crop that they like best, which counts double. */
+  /** The crop that they like best. It makes them happy, and nothing else. */
   loves: GoodId;
-  /** Places in the home: at first, one more for so many farming levels, and at most. */
-  places: { first: number; levels: number; most: number };
-  /** Seconds until a young one is grown up. */
-  grows: number;
+  /** Squares of a pen that one of them needs. */
+  space: number;
+  /** Squares that a pen can have: at first, one more for so many farming levels, and at most. */
+  pen: { first: number; levels: number; most: number };
+  /** Its life in nights that the player slept: when it is grown up, when it has no more young, and when it ends. */
+  life: { grown: number; old: number; ends: number };
+  /** Nights that it carries a young one, and that it rests before, and after the last one. Hens lay eggs instead. */
+  carries: { nights: number; first: number; rests: number } | null;
   /** XP for what it gives. */
   xp: number;
   /** What the village pays for one that was born here. */
@@ -33,8 +37,6 @@ interface Stock {
   roams: number;
   radius: number;
   reach: number;
-  /** These move in together with the home. The others are invited. */
-  first: number;
 }
 
 /** Animals that live with the player. They are never hurt here: meat only comes from the wild. */
@@ -51,8 +53,10 @@ export const LIVESTOCK = {
     eats: 1,
     trough: 24,
     loves: 'wheat',
-    places: { first: 3, levels: 5, most: 6 },
-    grows: 30 * 60,
+    space: 1,
+    pen: { first: 4, levels: 2, most: 10 },
+    life: { grown: 4, old: 40, ends: 50 },
+    carries: null,
     xp: 6,
     coins: 12,
     walk: 0.75,
@@ -60,7 +64,6 @@ export const LIVESTOCK = {
     roams: 4.2,
     radius: 0.26,
     reach: 0.85,
-    first: 2,
   },
   sheep: {
     name: 'Sheep',
@@ -74,8 +77,10 @@ export const LIVESTOCK = {
     eats: 3,
     trough: 36,
     loves: 'carrot',
-    places: { first: 3, levels: 6, most: 5 },
-    grows: 60 * 60,
+    space: 2,
+    pen: { first: 8, levels: 2, most: 14 },
+    life: { grown: 8, old: 78, ends: 120 },
+    carries: { nights: 5, first: 2, rests: 5 },
     xp: 16,
     coins: 25,
     walk: 0.85,
@@ -83,7 +88,6 @@ export const LIVESTOCK = {
     roams: 5.5,
     radius: 0.5,
     reach: 1.2,
-    first: 2,
   },
   cow: {
     name: 'Cow',
@@ -97,8 +101,10 @@ export const LIVESTOCK = {
     eats: 3,
     trough: 36,
     loves: 'pumpkin',
-    places: { first: 2, levels: 6, most: 4 },
-    grows: 90 * 60,
+    space: 3,
+    pen: { first: 9, levels: 2, most: 15 },
+    life: { grown: 10, old: 95, ends: 150 },
+    carries: { nights: 7, first: 2, rests: 5 },
     xp: 10,
     coins: 40,
     walk: 1.1,
@@ -106,7 +112,6 @@ export const LIVESTOCK = {
     roams: 6.5,
     radius: 0.72,
     reach: 1.55,
-    first: 0,
   },
 } as const satisfies Record<string, Stock>;
 export type LivestockId = keyof typeof LIVESTOCK;
@@ -126,28 +131,23 @@ export const FEED = {
 } as const satisfies Partial<Record<GoodId, number>>;
 export type FeedId = keyof typeof FEED;
 export const FEED_IDS = Object.keys(FEED) as FeedId[];
-export const feedOf = (crop: FeedId, who: LivestockId) =>
-  FEED[crop] * (LIVESTOCK[who].loves === crop ? 2 : 1);
 
-/** A cow from the wild comes along for these. */
-export const INVITE: Goods = { carrot: 6 };
+/** A pen may hold so many times what it has room for. Then nobody has young ones. */
+export const CROWD = 2;
 
+/** Being friends is its own reward. */
 export const BOND = {
   /** Petting counts once a day for each animal. So often makes a heart. */
   perHeart: 3,
   hearts: 5,
   xp: 2,
-  /** How likely every heart makes it that an animal gives twice as much. */
-  double: 0.08,
+  /** Part of the friendship that goes on with the young one that takes over. */
+  handedOn: 0.5,
 };
 export const YOUNG = {
-  /** How likely a home with food, two grown ones and a place has a young one in the morning. */
-  chance: 0.35,
   /** Coats: the last one is rare. The others mostly come from the parents. */
   coats: 4,
-  rare: 0.03,
-  /** Every heart in the home makes a rare one a little more likely. */
-  rarePerHeart: 0.002,
+  rare: 0.04,
   likeParent: 0.8,
   /** A rare one is worth this many times as much. */
   rareWorth: 4,

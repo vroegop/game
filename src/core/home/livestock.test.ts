@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOND, INVITE, LIVESTOCK, LIVESTOCK_IDS, YOUNG, type GoodId, type LivestockId } from '../data';
+import { BOND, LIVESTOCK, LIVESTOCK_IDS, YOUNG, type GoodId, type LivestockId } from '../data';
 import { Emitter } from '../events';
 import { Game, newGame, type GameState } from '../game';
 import type { GameEvents } from '../gameEvents';
@@ -9,10 +9,10 @@ import { snap } from '../rules/grid';
 import { wearing } from '../rules/items';
 import {
   coinsFor,
-  dawnAt,
   heartsOf,
   isHungry,
   newAnimal,
+  newBarn,
   passBarn,
   pet,
   type BarnState,
@@ -24,7 +24,7 @@ const DT = 1 / 60;
 const xpFor = (level: number) =>
   Array.from({ length: level - 1 }, (_, i) => xpAfter(i + 1)).reduce((a, b) => a + b, 0) + 1;
 const barnOf = (who: LivestockId, n: number, feed = 0): BarnState => {
-  const barn: BarnState = { feed, animals: [] };
+  const barn: BarnState = { ...newBarn(), feed };
   const rng = new Rng(1);
   for (let i = 0; i < n; i++) barn.animals.push(newAnimal(who, 0, barn.animals, rng));
   return barn;
@@ -34,8 +34,8 @@ describe('a home for animals', () => {
   it('gives something for what was eaten, and stops when nobody comes for it', () => {
     const { every, holds, eats } = LIVESTOCK.hen;
     const barn = barnOf('hen', 2, 24);
-    expect(passBarn('hen', barn, every - 1).ready).toBe(0);
-    expect(passBarn('hen', barn, 1).ready).toBe(2);
+    expect(passBarn('hen', barn, every - 1)).toBe(0);
+    expect(passBarn('hen', barn, 1)).toBe(2);
     passBarn('hen', barn, every * 50);
     expect(barn.animals.map(({ ready }) => ready)).toEqual([holds, holds]);
     expect(barn.feed).toBe(24 - 2 * holds * eats);
@@ -52,32 +52,18 @@ describe('a home for animals', () => {
     const barn = barnOf('hen', 2);
     expect(isHungry('hen', barn)).toBe(true);
     barn.feed = 2;
-    expect(passBarn('hen', barn, 1).ready).toBe(0);
+    expect(passBarn('hen', barn, 1)).toBe(0);
     expect([barn.feed, isHungry('hen', barn)]).toEqual([0, false]);
     passBarn('hen', barn, LIVESTOCK.hen.every);
     expect(isHungry('hen', barn)).toBe(true);
   });
   it('comes to the same in one step or in many', () => {
     const [once, often] = [barnOf('hen', 3, 20), barnOf('hen', 3, 20)];
-    once.animals[2]!.grows = often.animals[2]!.grows = 700;
+    once.animals[2]!.age = often.animals[2]!.age = 0;
     passBarn('hen', once, 2000);
     for (let i = 0; i < 4000; i++) passBarn('hen', often, 0.5);
     expect(often.feed).toBe(once.feed);
     expect(often.animals.map(({ ready }) => ready)).toEqual(once.animals.map(({ ready }) => ready));
-  });
-  it('has a young one some mornings, when there are two with food and a free place', () => {
-    const rng = new Rng(3);
-    const nights = (barn: BarnState, places: number) =>
-      Array.from({ length: 200 }, () => {
-        barn.animals.length = Math.min(barn.animals.length, 2);
-        return dawnAt('hen', barn, places, rng);
-      }).filter(Boolean);
-    expect(nights(barnOf('hen', 2, 0), 3)).toHaveLength(0);
-    expect(nights(barnOf('hen', 1, 5), 3)).toHaveLength(0);
-    expect(nights(barnOf('hen', 2, 5), 2)).toHaveLength(0);
-    const born = nights(barnOf('hen', 2, 5), 3);
-    expect(born.length / 200).toBeCloseTo(YOUNG.chance, 1);
-    expect(born[0]).toMatchObject({ born: true, grows: LIVESTOCK.hen.grows });
   });
   it('makes friends with petting, a heart at a time', () => {
     const [hen] = barnOf('hen', 1).animals;
@@ -98,13 +84,13 @@ function start(who: LivestockId, change: (s: GameState) => void = () => undefine
   Object.assign(state.player.items.worn, wearing({ axe: 2 }).worn);
   state.player.xp.farming = xpFor(14);
   state.home.loose = [];
-  const { home: id, first } = LIVESTOCK[who];
-  const barn = barnOf(who, first || 2);
+  const { home: id } = LIVESTOCK[who];
+  const barn = barnOf(who, 2);
   state.home.pieces.push({ id, ...snap('thing', -7, -5, 0), barn });
   change(state);
   const events = new Emitter<GameEvents>();
   const heard: (keyof GameEvents)[] = [];
-  for (const type of ['animalGave', 'animalPetted', 'refused', 'animalLeft', 'cowInvited'] as const)
+  for (const type of ['animalGave', 'animalPetted', 'refused', 'animalLeft'] as const)
     events.on(type, () => heard.push(type));
   const game = new Game(state, new Rng(5), events);
   const { home, player } = game;
@@ -157,9 +143,9 @@ describe('animals at home', () => {
     expect(livestock.feeds).toContain('wheat');
     expect(livestock.feeds).not.toContain('onion');
     livestock.add('wheat');
-    expect(barn.barn.feed).toBe(10);
+    expect(barn.barn.feed).toBe(5);
     livestock.fill();
-    expect(barn.barn.feed).toBe(14);
+    expect(barn.barn.feed).toBe(9);
     expect(player.stock.count('carrot')).toBe(0);
   });
   it('wait for the hero, who takes what they have and pets every one', () => {
@@ -208,33 +194,25 @@ describe('animals at home', () => {
     run(0.1);
     for (const { body } of livestock.list) expect(distance(body.position, barn)).toBeLessThan(5);
   });
-  it('come with their home, and a cow comes from the wild for carrots', () => {
-    const { home, livestock, heard, barn, player } = start('cow', (s) => {
-      s.player.stock.pack = { ...INVITE };
-      s.home.pieces[0]!.barn!.animals.length = 1;
-    });
-    const [cow] = home.herds.list[0]!.cows;
-    expect(home.herds.invite(cow)).toBe(true);
-    expect([cow!.stands, barn.barn.animals.length, player.stock.count('carrot')]).toEqual([false, 2, 0]);
-    expect(barn.barn.animals[1]!.coat).toBe(cow!.coat);
-    expect(heard).toContain('cowInvited');
-    expect(livestock.list).toHaveLength(2);
+  it('come from the wild, and their home is empty until then', () => {
+    const { home, livestock, barn } = start('cow', (s) => (s.home.pieces[0]!.barn = newBarn()));
+    expect(livestock.list).toHaveLength(0);
+    const at = { x: barn.x, z: barn.z + 2 };
+    const bella = livestock.welcome(barn, 2, at, 1);
+    expect([bella.coat, bella.born, livestock.list.length]).toEqual([2, false, 1]);
+    expect(distance(livestock.list[0]!.body.position, at)).toBeLessThan(0.1);
+    expect(home.player.stock.count('carrot')).toBe(0);
   });
   it('stay in the wild without a place, and say why', () => {
-    const { home, livestock, barn, player } = start('cow');
-    const cow = home.herds.list[0]!.cows[0]!;
-    Object.assign(player.stock.pack, { carrot: 6 });
+    const { home, livestock, barn } = start('cow');
+    const at = home.herds.list[0]!.cows[0]!.body.position;
     const first = barn.barn.animals[0]!;
-    while (livestock.whyStays(cow.body.position) === null) barn.barn.animals.push({ ...first });
-    expect(livestock.whyStays(cow.body.position)).toBe('full');
+    while (livestock.whyStays('cow', at) === null) barn.barn.animals.push({ ...first });
+    expect(livestock.whyStays('cow', at)).toBe('full');
+    expect(livestock.whyStays('hen', at)).toBe('noHome');
     home.pieces.list.splice(home.pieces.list.indexOf(barn), 1);
     home.pieces.version += 1;
-    expect(livestock.whyStays(cow.body.position)).toBe('noShed');
-    let why = '';
-    home.events.on('cowStays', (event) => (why = event.why));
-    expect(home.herds.invite(cow)).toBe(false);
-    expect([cow.stands, player.stock.count('carrot')]).toEqual([true, 6]);
-    expect(why).toBe('noShed');
+    expect(livestock.whyStays('cow', at)).toBe('noHome');
   });
   it('move to the village for coins when they were born here', () => {
     const { livestock, barn, player } = start('hen');
@@ -242,7 +220,7 @@ describe('animals at home', () => {
     one!.born = true;
     expect(livestock.giveAway(barn, one!)).toBe(12);
     expect(player.stock.coins).toBe(12);
-    two!.grows = 5;
+    two!.age = 1;
     expect(livestock.giveAway(barn, two!)).toBeNull();
     expect(livestock.list).toHaveLength(1);
   });

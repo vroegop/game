@@ -20,6 +20,7 @@ import { inRoom, type Room } from '../../core/rules/grid';
 import { suitOf } from '../../core/rules/items';
 import { styleOf } from '../../core/rules/houses';
 import { farmLooks, type FarmLook } from '../craft/farm';
+import { penLooks, type PenLook } from '../craft/fences';
 import {
   exhibitLook,
   gradeLook,
@@ -107,7 +108,7 @@ export class PiecesView implements View {
   private readonly copies = new Map<Piece, Copy>();
   private readonly flocks = new Map<LookId, Copies>();
   /** Many kinds with a few of each. All walls are painted the same way, so houses in every style cost one draw call. */
-  readonly things: Assortment<LookId | FarmLook>;
+  readonly things: Assortment<LookId | FarmLook | PenLook>;
   private readonly roofs = new Map<string, Roof>();
   private readonly lowWalls = new Set<string>();
   /** Squares under a closed roof, away from the doorways. */
@@ -117,12 +118,13 @@ export class PiecesView implements View {
   constructor(stage: Stage) {
     this.stage = stage;
     this.things = stage.assortment(
-      new Map<LookId | FarmLook, readonly Part[]>([
+      new Map<LookId | FarmLook | PenLook, readonly Part[]>([
         ...PIECE_IDS.flatMap((id) => looksOf(id)).map(
           (look) => [look, pieceLook(stage.models, look).parts] as const,
         ),
-        // What grows in the fields costs no draw call this way.
+        // What grows in the fields and the fences around animals cost no draw call this way.
         ...farmLooks(stage.models),
+        ...penLooks(),
       ]),
     );
     this.sync();
@@ -170,7 +172,7 @@ export class PiecesView implements View {
     const { builder } = home;
     // The ghost stands in the place of what it will replace.
     const moving = builder.moving ?? (builder.active ? home.replaces(builder.id, builder.spot) : null);
-    this.updateRoofs(home.hero.position, home.builder.active);
+    this.updateRoofs(home.hero.position, home.isPlanning);
     for (const [piece, copy] of this.copies) {
       if (piece === moving) {
         this.hide(copy);

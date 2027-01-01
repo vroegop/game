@@ -741,6 +741,37 @@ describe('game save', () => {
       cooked: 3,
     });
   });
+  it('gives the animals of version 56 an age, and who has some did not catch them for nothing', () => {
+    const { player, home, settings } = defaultSave();
+    const animal = { name: 'Pip', coat: 0, pets: 7, petted: false, left: 0, ready: 1, born: false };
+    const place = { z: 1, turn: 0, key: 't5,1' };
+    const old = {
+      ...home,
+      catching: undefined,
+      pieces: [
+        {
+          id: 'henhouse',
+          x: 5,
+          ...place,
+          barn: {
+            feed: 4,
+            animals: [
+              { ...animal, grows: 0 },
+              { ...animal, grows: 900 },
+            ],
+          },
+        },
+        { id: 'cowshed', x: 9, ...place, key: 't9,1', barn: { feed: 0, animals: [] } },
+      ],
+    };
+    const now = fromVersion(56, { settings, player, home: old as never });
+    const [hen, chick] = now.home.pieces[0]!.barn!.animals;
+    expect(hen).toMatchObject({ name: 'Pip', pets: 7, ready: 1, age: 4, mother: false });
+    expect(chick).toMatchObject({ age: 2, mother: true });
+    expect(now.player.quests.counts).toMatchObject({ catchhen: 1 });
+    expect(now.player.quests.counts.catchsheep).toBeUndefined();
+    expect(now.home.catching).toEqual({ hens: [], sheep: [] });
+  });
   it('keeps the book, its prizes and the cape', () => {
     const save = defaultSave();
     save.player.book = { found: ['fish:carp', 'animals:hen-3'], taken: ['page:fish', 'book:0', 'mining:3'] };

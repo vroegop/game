@@ -3,6 +3,7 @@ import { distance, type Vec2 } from '../math';
 import { snap } from '../rules/grid';
 import type { HomeSim } from './home';
 import { START } from './island';
+import { isBarn } from './livestock';
 import { PLAYER, type Piece } from './pieces';
 import { isOwn } from './plants';
 
@@ -35,7 +36,9 @@ function moveClose(home: HomeSim, piece: Piece): void {
         if (Math.max(Math.abs(i), Math.abs(j)) !== ring) continue;
         const at = snap('thing', piece.x + i * CELL, piece.z + j * CELL, piece.turn);
         if (distance(at, START) < 2 || home.problemOnSite(piece.id, at, piece)) continue;
+        const from = { x: piece.x, z: piece.z };
         home.pieces.move(piece, at);
+        if (isBarn(piece)) home.pens.follow(piece, from);
         return;
       }
 }

@@ -15,21 +15,19 @@ import { HOME_RIVER } from '../../core/home/island';
 import type { Vec2 } from '../../core/math';
 import { Rng } from '../../core/rng';
 import { BAITS, type FishId } from '../../core/data';
-import { overlay } from '../../app/overlay';
 import { pops } from '../../app/pops';
 import { fishOf } from '../craft/fish';
 import { ease, frame, now, random, shaderTime, smooth } from '../engine/frame';
 import { tint } from '../engine/models';
 import type { Stage, View } from '../engine/stage';
 import { palette } from '../palette';
+import { drawClosing } from './closingRing';
 import type { HeroView } from './heroView';
 
 const WATER = -0.22;
 const SEA = -0.52;
 /** Points along the line, which hangs a little. */
 const KNOTS = 9;
-/** The ring closes from and to these sizes, in pixels. */
-const RING = { from: 150, to: 30, thinnest: 3 };
 const SPLASH = [palette.river.foam, palette.river.shallow];
 
 /** A streak shows from the second catch in a row. */
@@ -119,19 +117,13 @@ export class FishingView implements View {
     this.line.material.dispose();
   }
 
-  /** The ring closes on the band. The band is as wide as the way of the ring while a pull is perfect. */
   private drawRing({ phase, float, left, ring, window: open, warning, perfect }: Fishing): void {
-    const element = overlay.get('cast-ring');
-    if (phase !== 'ring' || !element) return overlay.place('cast-ring', null);
-    overlay.place('cast-ring', this.stage.toScreen(float.x, this.water + 0.1, float.z));
-    const [closing, band] = element.querySelectorAll('circle');
-    const pace = (RING.from - RING.to) / ring;
-    const wide = Math.max(RING.thinnest, open * pace);
-    closing?.setAttribute('r', (RING.to + left * pace).toFixed(1));
-    band?.setAttribute('r', (RING.to + wide / 2).toFixed(1));
-    band?.setAttribute('stroke-width', wide.toFixed(1));
-    element.classList.toggle('cast-ring--soon', warning);
-    element.classList.toggle('cast-ring--now', perfect);
+    const isOn = phase === 'ring';
+    drawClosing(
+      'cast-ring',
+      isOn ? this.stage.toScreen(float.x, this.water + 0.1, float.z) : null,
+      isOn ? { left, ring, window: open, soon: warning, now: perfect } : null,
+    );
   }
   private say(at: Vec2, text: string, tone: 'plain' | 'gold'): void {
     const screen = this.stage.toScreen(at.x, 1, at.z);

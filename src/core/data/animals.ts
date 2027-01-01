@@ -22,18 +22,12 @@ export const COW = {
   /** What it leaves behind. */
   gives: { beef: 1, hide: 1 } satisfies Goods,
   milk: 'milk' satisfies GoodId,
-  /** Farming teaches how to treat an animal, and a fight with one makes a little stronger. */
+  /** Farming teaches how to treat an animal, and carrying home meat and a hide makes stronger. */
   milkXp: 10,
-  blowXp: 2,
-  fallXp: 4,
-  /** Blows with bare hands or flint. Every tier of the weapon adds a part of a blow. */
-  health: 5,
-  perTier: 0.2,
-  /** Seconds in peace until it is well again. */
-  heals: 15,
-  /** How far it goes from the middle of the herd, and how far the herd runs from a fight. */
+  meatXp: 14,
+  /** How far it goes from the middle of the herd, and how far it trots when somebody runs into it. */
   roams: 8,
-  flees: 13,
+  bumped: 4.5,
   walk: 1.15,
   run: 5.2,
   /** From this close it stops to look at the hero. */

@@ -221,6 +221,68 @@ export function buildingGrid() {
   return Object.assign(mesh, { footing });
 }
 
+/** Side of the map under the pen editor, in squares. The map repeats, as the one of the building grid. */
+export const PEN_MAP = 32;
+/** How the map writes what a square is to the pen that the player changes. */
+export const PEN_INK = { none: 0, pen: 85, free: 170, taken: 255 };
+
+/** The ground of a pen while the player changes it: squares of it are golden, and those that can join have a plus. */
+export function penGrid() {
+  const map = new DataTexture(new Uint8Array(PEN_MAP ** 2), PEN_MAP, PEN_MAP, RedFormat, UnsignedByteType);
+  map.wrapS = map.wrapT = RepeatWrapping;
+  const material = new ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: {
+      pen: { value: new Color(palette.gold) },
+      free: { value: new Color(palette.fits) },
+      taken: { value: new Color(palette.blocked) },
+      map: { value: map },
+      time: { value: 0 },
+      show: { value: 0 },
+      /** Whether another square may join at all. */
+      open: { value: 1 },
+    },
+    vertexShader: `
+      varying vec2 vAt;
+      void main() {
+        vec4 p = modelMatrix * vec4(position, 1.);
+        vAt = p.xz;
+        gl_Position = projectionMatrix * viewMatrix * p;
+      }`,
+    fragmentShader: `
+      uniform vec3 pen, free, taken;
+      uniform sampler2D map;
+      uniform float time, show, open;
+      varying vec2 vAt;
+      void main() {
+        vec2 square = floor(vAt / 2.), off = vAt - square * 2. - 1.;
+        float state = texture2D(map, (square + .5) / ${PEN_MAP.toFixed(1)}).r * 3.;
+        if (state < .5) discard;
+        float w = max(fwidth(vAt.x), fwidth(vAt.y));
+        vec2 to = abs(off) - .66;
+        float d = length(max(to, 0.)) + min(max(to.x, to.y), 0.) - .2;
+        float inside = 1. - smoothstep(-w, w, d), edge = inside * smoothstep(-.11 - w, -.11, d);
+        vec4 ink;
+        if (state < 1.5) ink = vec4(pen, inside * .2 + edge * .35);
+        else if (state < 2.5) {
+          float breath = .5 + .5 * sin(time * 3.2);
+          float dash = smoothstep(.34, .42, abs(fract((off.x + off.y) * 1.6) - .5) * 2.);
+          // The camera looks from a corner, and a plus has to stand upright for it.
+          vec2 arm = abs(vec2(off.x + off.y, off.x - off.y)) * .7071;
+          float cross = 1. - smoothstep(.07, .07 + w, min(arm.x, arm.y));
+          cross *= 1. - smoothstep(.3, .3 + w, max(arm.x, arm.y));
+          ink = vec4(free, (inside * (.1 + .08 * breath) + edge * dash * .8 + cross * .95) * mix(.3, 1., open));
+        } else ink = vec4(taken, inside * .16);
+        gl_FragColor = vec4(ink.rgb, min(ink.a, 1.) * show);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const size = PEN_MAP * 2;
+  const mesh = onGround(new Mesh(new PlaneGeometry(size, size, PEN_MAP, PEN_MAP), material), 1);
+  return Object.assign(mesh, { map });
+}
+
 /** Deer whose sight shows at once. */
 export const EYES = 5;
 const SENSES = { size: 76, cell: 2 };
@@ -314,6 +376,43 @@ export function senses() {
   });
   const { size, cell } = SENSES;
   return onGround(new Mesh(new PlaneGeometry(size, size, size / cell, size / cell), material), 1);
+}
+
+/** Where sheep walk ahead: three arrows that run forward on the ground. `scare` turns them from calm to hurried. */
+export function trailArrows() {
+  const { calm, hurried } = palette.herding;
+  const material = new ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: {
+      show: { value: 0 },
+      time: { value: 0 },
+      scare: { value: 0 },
+      calm: { value: new Color(calm) },
+      hurried: { value: new Color(hurried) },
+    },
+    vertexShader: FLAT,
+    fragmentShader: `
+      uniform float show, time, scare;
+      uniform vec3 calm, hurried;
+      varying vec2 vAt;
+      void main() {
+        // One arrow for every part of the way.
+        float along = vAt.y + .5;
+        float bend = along - (.5 - abs(vAt.x)) * .22;
+        float k = fract(bend * 3. - time);
+        float line = smoothstep(.1, .2, k) * (1. - smoothstep(.5, .6, k));
+        float side = 1. - smoothstep(.3, .36, abs(vAt.x));
+        float ends = smoothstep(.02, .3, along) * (1. - smoothstep(.72, .98, along));
+        float a = line * side * ends * show * .8;
+        if (a < .01) discard;
+        gl_FragColor = vec4(mix(calm, hurried, scare), a);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const mesh = new Mesh(new PlaneGeometry(1, 1, 1, 8), material);
+  mesh.geometry.rotateZ(Math.PI);
+  return onGround(mesh, 2);
 }
 
 /** The arrow that floats above the next goal. */

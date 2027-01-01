@@ -356,7 +356,7 @@ export function entryWords(entry: EntryId, { player, home }: Game): EntryWords {
         picture: animalPicture(who, coat),
         how: isRare
           ? `Rare. Hope for a ${young} in the morning. Hearts help a little`
-          : `Comes with your ${pieceInfo(barn).name.toLowerCase()}, or is born there`,
+          : `From the wild, or born at your ${pieceInfo(barn).name.toLowerCase()}`,
         ...(isRare && { rarity: 'legend' as const }),
       };
     }

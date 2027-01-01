@@ -36,6 +36,7 @@ export function useStick(
   enabled: boolean,
   zoom?: Zoom,
   onTap?: (x: number, y: number) => void,
+  onTouch?: () => boolean,
 ): void {
   useEffect(() => {
     const element = zone.current;
@@ -89,6 +90,8 @@ export function useStick(
     element.addEventListener(
       'pointerdown',
       (e) => {
+        // A second thumb that grabs something does not zoom.
+        if (onTouch?.() && finger !== null) return;
         if (zoom) pinch.down(e.pointerId, e.clientX, e.clientY, zoom.isOut());
         if (finger !== null) return element.setPointerCapture(e.pointerId);
         take(e, { x: e.clientX, y: e.clientY });
@@ -178,5 +181,5 @@ export function useStick(
       finger = null;
       show();
     };
-  }, [zone, picture, enabled, zoom, onTap]);
+  }, [zone, picture, enabled, zoom, onTap, onTouch]);
 }

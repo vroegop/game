@@ -141,6 +141,8 @@ export class QuickMoves {
   get problem(): string {
     const { boat, hero } = this.home;
     if (boat.aboard || boat.hopping) return 'Go ashore first. Quick moves are for land';
+    if (this.home.catching.carried) return 'Put the hen down first';
+    if (this.home.catching.busy) return 'Let go of the cow first';
     return isletAt(hero.position) ? 'Quick moves work on large islands only' : '';
   }
 
@@ -148,7 +150,7 @@ export class QuickMoves {
   go(key: string): boolean {
     const { home } = this;
     const to = this.list.find((one) => one.key === key);
-    if (!to || this.problem || this.isThere(to) || home.night.now || home.builder.active) return false;
+    if (!to || this.problem || this.isThere(to) || home.night.now || home.isPlanning) return false;
     const spot = this.arrivalAt(to);
     const { price } = this;
     if (!spot || !home.player.stock.payGems(price)) return false;

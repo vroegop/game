@@ -1481,11 +1481,11 @@ test('the player chooses between milk and meat beside a cow', async ({ page }) =
     herds.stop();
   });
   const menu = page.getByRole('region', { name: 'Cow' });
-  await expect(menu.getByRole('button', { name: /^Attack/ })).toBeInViewport({ ratio: 1 });
+  await expect(menu.getByRole('button', { name: /^Take its beef/ })).toBeInViewport({ ratio: 1 });
   await menu.getByRole('button', { name: /^Milk it/ }).tap();
   await expect.poll(() => ask(page, (g) => g.player.stock.count('milk')), { timeout: 20_000 }).toBe(1);
   await expect(menu.getByText('Tomorrow', { exact: true })).toBeVisible();
-  await menu.getByRole('button', { name: /^Attack/ }).tap();
+  await menu.getByRole('button', { name: /^Take its beef/ }).tap();
   await expect(menu).toHaveCount(0);
   await expect
     .poll(() => ask(page, (g) => g.home.herds.list[0]!.cows.some((cow) => cow.gone)), { timeout: 40_000 })
@@ -1498,7 +1498,10 @@ test('animals at home give eggs, eat from their trough and get company from the 
     player.stock.hasChest = true;
     player.stock.pack = { carrot: 12 };
     player.xp.farming = 20_000;
-    const animal = { coat: 0, pets: 0, petted: false, left: 0, ready: 0, grows: 0, born: false };
+    const animal = {
+      ...{ coat: 0, pets: 0, petted: false, left: 0, ready: 0, born: false, age: 12, mother: false },
+      ...{ carries: 0, rests: 0, warm: 0, happy: false, tookOver: false },
+    };
     const [x, z] = [Math.round(CAMP.x), Math.round(CAMP.z)];
     const at = (dx: number, dz: number) => ({ x: x + dx, z: z + dz, turn: 0, key: `${x + dx},${z + dz}` });
     home.pieces.push(
@@ -1507,13 +1510,14 @@ test('animals at home give eggs, eat from their trough and get company from the 
         ...at(-5, 2),
         barn: {
           feed: 0,
+          treat: 0,
           animals: [
             { ...animal, name: 'Pip', ready: 2 },
             { ...animal, name: 'Dot', coat: 3, born: true },
           ],
         },
       },
-      { id: 'cowshed', ...at(5, -3), barn: { feed: 0, animals: [] } },
+      { id: 'cowshed', ...at(5, -3), barn: { feed: 0, treat: 0, animals: [] } },
     );
   });
   await ask(page, (g) => {
@@ -1538,18 +1542,39 @@ test('animals at home give eggs, eat from their trough and get company from the 
   await menu.getByRole('button', { name: /^Look after all/ }).tap();
   await expect.poll(() => ask(page, (g) => g.player.stock.count('egg')), { timeout: 20_000 }).toBe(2);
 
-  await ask(page, (g) => {
-    const { hero, herds } = g.home;
-    const { position, yaw } = herds.list[0]!.cows[0]!.body;
-    hero.place({ x: position.x + Math.cos(yaw) * 1.4, z: position.z - Math.sin(yaw) * 1.4 });
-    herds.stop();
+  // Another square for the hens.
+  await menu.getByRole('button', { name: /^Change the pen/ }).tap();
+  const squares = () => ask(page, (g) => g.home.livestock.barns[0]!.barn.pen!.squares.length);
+  const before = await squares();
+  await expect(page.getByText(`Room for ${before} hens`)).toBeVisible();
+  await page.getByRole('button', { name: 'Bigger' }).tap();
+  await expect.poll(squares).toBe(before + 1);
+  await page.getByRole('button', { name: 'Done' }).tap();
+
+  // A cow in front of the gate walks behind the hero into the pen.
+  await ask(page, ({ home }) => {
+    const gate = home.pens.of(home.livestock.barns[1]!)!.gate!;
+    const { body } = home.herds.list[0]!.cows[0]!;
+    const at = (k: number, side = 0) => ({
+      x: gate.x + gate.out.x * k + gate.out.z * side,
+      z: gate.z + gate.out.z * k + gate.out.x * side,
+    });
+    Object.assign(home.herds.list[0]!, { at: at(4) });
+    body.place(at(4));
+    home.hero.place(at(4, 1.4));
   });
-  await page
-    .getByRole('region', { name: 'Cow' })
-    .getByRole('button', { name: /^Take it home/ })
-    .tap();
+  await ask(page, (g) => g.home.herds.stop());
+  await page.getByRole('region', { name: 'Cow' }).getByRole('button', { name: /lasso/ }).tap();
+  await expect.poll(() => ask(page, (g) => g.home.catching.flying === 0 && !!g.home.catching.led)).toBe(true);
+  await ask(page, async ({ home }) => {
+    const gate = home.pens.of(home.livestock.barns[1]!)!.gate!;
+    for (let k = 3; k >= -2.6; k -= 0.35) {
+      home.hero.place({ x: gate.x + gate.out.x * k, z: gate.z + gate.out.z * k });
+      await new Promise((done) => setTimeout(done, 120));
+    }
+  });
   await expect.poll(() => ask(page, (g) => g.home.livestock.barns[1]!.barn.animals.length)).toBe(1);
-  await expect(page.getByText(/moves in$/)).toBeVisible();
+  await expect(page.getByText(/moves in!$/)).toBeVisible();
 });
 
 test('somebody who lives here looks after the hens, until the player calls them back', async ({ page }) => {
@@ -1558,11 +1583,14 @@ test('somebody who lives here looks after the hens, until the player calls them 
     player.stock.hasChest = true;
     player.stock.chest = { carrot: 30 };
     home.helpers = [{ id: 'fern', duties: ['wood'], ready: {} }];
-    const hen = { coat: 0, pets: 0, petted: false, left: 0, ready: 1, grows: 0, born: false };
+    const hen = {
+      ...{ coat: 0, pets: 0, petted: false, left: 0, ready: 1, born: false, age: 12, mother: false },
+      ...{ carries: 0, rests: 0, warm: 0, happy: false, tookOver: false },
+    };
     const [x, z] = [Math.round(CAMP.x), Math.round(CAMP.z)];
     const at = (dx: number, dz: number) => ({ x: x + dx, z: z + dz, turn: 0, key: `${x + dx},${z + dz}` });
     home.pieces.push(
-      { id: 'henhouse', ...at(-5, 2), barn: { feed: 0, animals: [{ ...hen, name: 'Pip' }] } },
+      { id: 'henhouse', ...at(-5, 2), barn: { feed: 0, treat: 0, animals: [{ ...hen, name: 'Pip' }] } },
       { id: 'chest', ...at(0, -4) },
     );
   });

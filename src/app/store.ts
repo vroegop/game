@@ -186,6 +186,7 @@ export const useGame = create<GameStore>((set, get) => ({
     else if (get().catalog) get().showCatalog(null);
     else if (builder.moving) builder.cancel();
     else if (builder.active) builder.close();
+    else if (game.home.pens.editing) game.home.pens.close();
     else if (game.home.closeMenu()) return true;
     else if (get().overview) set({ overview: false });
     else if (game.home.stalk.active) game.home.stalk.stop();
