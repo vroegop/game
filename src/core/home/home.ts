@@ -249,13 +249,16 @@ export interface Site extends Vec2 {
 }
 
 /** The menu of something that the hero stands at. The player can walk on without closing it first. */
-export type QuickMenu =
+export type PlaceMenu =
   | { id: 'chest' | 'field' | 'barn'; piece: Piece; station?: undefined; at?: undefined; cow?: undefined }
   /** To milk or to attack. */
   | { id: 'cow'; cow: Cow; piece?: undefined; station?: undefined; at?: undefined }
   /** What has a queue. The mill is no piece, because nobody built it here. */
   | { id: StationId; piece: Piece | null; station: Station; at?: undefined; cow?: undefined }
   | { id: 'campfire'; piece?: undefined; station?: undefined; at: Vec2; cow?: undefined };
+/** Or the dishes, which the player opens anywhere with the button. */
+export type QuickMenu =
+  PlaceMenu | { id: 'dishes'; piece?: undefined; station?: undefined; at?: undefined; cow?: undefined };
 
 /** What the button beside the thumb does right now. */
 export interface Offer {
@@ -375,7 +378,7 @@ const BOARD_REACH = 2.1;
 const MENU_AFTER = 0.08;
 /** A menu that was put away opens by itself again once the hero was this far from it. */
 const LEAVES = 3.5;
-/** These come and go with every stroke of the hero, so they do not show beside the menu of the field. */
+/** These come and go with every stroke of the hero, so they do not show beside the field and the dishes. */
 const BETWEEN_STROKES: readonly Offer['id'][] = ['greet', 'fell', 'work', 'clear'];
 /** From this close the player sees someone leave their camp. */
 const SEES_LEAVE = 12;
@@ -488,11 +491,13 @@ export class HomeSim {
   /** The player just put a menu away. No other one takes its place before the next step. */
   private menuShut = false;
   /** Menus that the player put away, and where. They stay away until the hero has left. */
-  private putAway: { menu: QuickMenu; at: Vec2 }[] = [];
+  private putAway: { menu: PlaceMenu; at: Vec2 }[] = [];
   /** The one of them that the hero stands at, for the button that opens it again. */
-  shutMenu: QuickMenu | null = null;
+  shutMenu: PlaceMenu | null = null;
   /** What the button would do without the open menu. It shows above the menu, so that nothing is covered. */
   beside: Offer | null = null;
+  /** Whether the thumb already walked or steered in the last step. */
+  private wasPushed = false;
   private readonly cooldown = { stow: 0, gate: 0 };
   private groundCache: GroundCache | null = null;
   /** What never moves: water, hills, landmarks and fires. */
@@ -674,6 +679,10 @@ export class HomeSim {
     this.look();
     this.hearths.update();
     this.pass(dt);
+    // Who opened the dishes while walking may walk on, and a new push puts them away.
+    const isPushed = this.input.amount > 0;
+    if (!this.controllable || (isPushed && !this.wasPushed)) this.kitchen.choose(false);
+    this.wasPushed = isPushed;
     if (this.night.step(dt)) {
       this.walking = 0;
       hero.step(dt);
@@ -685,7 +694,7 @@ export class HomeSim {
     // Nobody has to hurry in a menu, but the land is work.
     if (
       this.controllable &&
-      (!this.menu || this.menu.id === 'field') &&
+      (!this.menu || this.menu.id === 'field' || this.isBusyEating) &&
       (!this.boat.aboard || this.fishing.phase) &&
       !this.catching.isGoing
     )
@@ -1979,10 +1988,19 @@ export class HomeSim {
   get menu(): QuickMenu | null {
     return this.offer?.menu ?? null;
   }
+  /** The dishes are open while the hero walks or works, so the day goes on. */
+  private get isBusyEating(): boolean {
+    return this.menu?.id === 'dishes' && (this.input.amount > 0 || this.hero.busy);
+  }
   /** Puts it away until the hero has left. Returns false when none is open. */
   closeMenu(): boolean {
     const { menu } = this;
     if (!menu) return false;
+    if (menu.id === 'dishes') {
+      this.kitchen.choose(false);
+      this.updateOffer();
+      return true;
+    }
     this.menuShut = true;
     this.putAway.push({ menu, at: { ...(menu.at ?? menu.piece ?? this.hero.position) } });
     this.updateOffer();
@@ -2001,7 +2019,7 @@ export class HomeSim {
     return this.putAway.some((away) => sameMenu(away.menu, menu));
   }
   /** Whether the hero stands where this menu opens. */
-  private isAtMenu({ id, piece, at, cow }: QuickMenu): boolean {
+  private isAtMenu({ id, piece, at, cow }: PlaceMenu): boolean {
     if (cow) return this.herds.near === cow;
     if (id === 'field') return this.fields.near !== null;
     if (id === 'mill') return this.repairs.isBeside('mill');
@@ -2068,14 +2086,16 @@ export class HomeSim {
     const offer = this.findOffer(false);
     if (!offer?.ready || offer.fishes) return null;
     // Eating is in the backpack as well, and would show at every chest. A quest that asks for it needs the button.
-    if (offer.id === 'eat' && !this.kitchen.wanted) return null;
-    return menu.id === 'field' && BETWEEN_STROKES.includes(offer.id) ? null : offer;
+    if (offer.id === 'eat' && (menu.id === 'dishes' || !this.kitchen.wanted)) return null;
+    return (menu.id === 'field' || menu.id === 'dishes') && BETWEEN_STROKES.includes(offer.id) ? null : offer;
   }
   /** Without `menus` it is what the button does when no menu is open. */
   private findOffer(menus: boolean): Offer | null {
     const { player, hero, gate } = this;
     const { stock, gear } = player;
     if (!this.controllable || this.boat.hopping || this.stalk.active) return null;
+    if (menus && this.kitchen.isChoosing)
+      return { id: 'menu', label: 'Eat', ready: true, menu: { id: 'dishes' }, run: () => undefined };
     if (this.boat.aboard) return this.fishing.offer ?? this.boat.offer ?? this.offerMeal();
     const { catching } = this;
     if (catching.offer || catching.busy || catching.isGoing) return catching.offer;
@@ -2099,7 +2119,7 @@ export class HomeSim {
     const { herds } = this;
     if (herds.busy || this.livestock.busy) return null;
     if (opens && herds.near && !this.asked) {
-      const menu: QuickMenu = { id: 'cow', cow: herds.near };
+      const menu: PlaceMenu = { id: 'cow', cow: herds.near };
       if (!this.isPutAway(menu)) return { id: 'menu', label: 'Cow', ready: true, menu, run: () => undefined };
     }
     const station = this.stationFirst;
@@ -2208,7 +2228,7 @@ export class HomeSim {
   private offerFireMenu(): Offer | null {
     const { near } = this.hearths;
     if (!near || !this.hearths.at(near)) return null;
-    const menu: QuickMenu = { id: 'campfire', at: near };
+    const menu: PlaceMenu = { id: 'campfire', at: near };
     if (this.isPutAway(menu)) return null;
     return { id: 'menu', label: 'Campfire', ready: true, menu, run: () => undefined };
   }
@@ -2274,10 +2294,8 @@ export class HomeSim {
   }
   private offerMeal(): Offer | null {
     const { kitchen } = this;
-    const meal = kitchen.wanted ?? kitchen.best;
-    if (!meal) return null;
-    const label = `Eat ${GOODS[meal].name.toLowerCase()}`;
-    return { id: 'eat', label, ready: true, run: () => kitchen.eat(meal) };
+    if (!kitchen.dishes.length) return null;
+    return { id: 'eat', label: 'Eat', ready: true, run: () => kitchen.choose(true) };
   }
   /** Beside water with fish. Until the player has what it takes, it shows what is missing. */
   private offerRod(): Offer | null {
@@ -2342,6 +2360,7 @@ export class HomeSim {
   }
   /** Works on something that is left alone otherwise. */
   private askFor(target: Target): void {
+    this.kitchen.choose(false);
     this.asked = target;
     this.target = target;
     this.spared = null;
