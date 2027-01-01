@@ -11,6 +11,7 @@ import {
   ISLE_IDS,
   type IsletId,
   type OuterId,
+  type PieceKind,
   type RockKind,
   type Tier,
   type TreeKind,
@@ -138,8 +139,15 @@ export class Plants {
   /** Every place where a star can lie, with its number. */
   private readonly stars: readonly (RockSpot & { index: number })[];
 
-  /** `isBuiltOn` tells whether something of the player is this close to a place. */
-  constructor(state: PlantsState, isBuiltOn: (at: Vec2, r: number) => boolean = () => false) {
+  /**
+   * `isBuiltOn` tells whether something of the player is this close to a place, for hills and what miners left.
+   * `isCovered` tells whether something of the player stands on a tree or a rock.
+   */
+  constructor(
+    state: PlantsState,
+    isBuiltOn: (at: Vec2, r: number) => boolean = () => false,
+    isCovered: (plant: Plant) => boolean = () => false,
+  ) {
     this.felled = new Set(state.felled);
     this.mined = new Set(state.mined);
     const { trees, rocks, scenery, sites } = homeLayout();
@@ -164,16 +172,18 @@ export class Plants {
     this.sites = [...sites, ...ISLE_IDS.flatMap((id) => isleLayout(id).sites)];
 
     // Mining sites came later than many homes, and what the player has goes first.
-    const isTaken = (at: Vec2, r: number) =>
-      isBuiltOn(at, r) || state.planted.some((p) => Math.hypot(p.x - at.x, p.z - at.z) < r + 0.8);
+    const isPlanted = (at: Vec2, r: number) =>
+      state.planted.some((p) => Math.hypot(p.x - at.x, p.z - at.z) < r + 0.8);
+    const isTaken = (at: Vec2, r: number) => isBuiltOn(at, r) || isPlanted(at, r);
     this.scenery = hills.filter((hill) => !hill.late || !footprint(hill).some((c) => isTaken(c, c.r + 1)));
     this.props = this.sites
       .flatMap((site) => site.props)
       .filter((prop) => !isTaken(prop, prop.r + 0.5) && (prop.id !== 'adit' || this.hasHill(prop)));
     for (const plant of [...this.list, ...this.rubble])
-      if (plant.type === 'rock' && plant.index !== null && isTaken(plant, plant.r)) this.forget(plant);
+      if (plant.type === 'rock' && plant.index !== null && (isCovered(plant) || isPlanted(plant, plant.r)))
+        this.forget(plant);
     // Trees come back where a site made room before, but not through a house.
-    for (const tree of this.trees) if (tree.index !== null && isBuiltOn(tree, 0)) this.remove(tree);
+    for (const tree of this.trees) if (tree.index !== null && isCovered(tree)) this.remove(tree);
   }
 
   private hasHill(at: Vec2): boolean {
@@ -270,12 +280,12 @@ export class Plants {
     return true;
   }
   /** In the night veins get some loads back. What was built on an empty one ends it. */
-  restoreVeins(isBuiltOn: (at: Vec2, r: number) => boolean, times = 1): void {
+  restoreVeins(isCovered: (plant: Plant) => boolean, times = 1): void {
     for (const p of this.list)
       if (p.type === 'rock' && p.loads < p.whole && isRestored(p))
         p.loads = Math.min(p.whole, p.loads + restored(p) * times);
     for (const rock of this.rubble.splice(0)) {
-      if (isBuiltOn(rock, rock.r)) {
+      if (isCovered(rock)) {
         this.minedOn(rock).add(rock.index!);
         continue;
       }
@@ -375,4 +385,12 @@ export class Plants {
     if (plant.type === 'sapling') this.saplings.push(plant);
     this.version += 1;
   }
+}
+
+/** How much room a piece takes on the ground, from its middle. */
+export const sizeOf = (kind: PieceKind) => (kind === 'seed' ? 0.5 : kind === 'edge' ? 0.35 : 0.75);
+/** Whether a plant stands where a piece of this kind is or would come. */
+export function isInWay(plant: Plant, kind: PieceKind, at: Vec2): boolean {
+  const room = kind === 'seed' ? 0.8 : plant.type === 'rock' ? 1.15 * plant.size : 0.55;
+  return Math.hypot(plant.x - at.x, plant.z - at.z) < room + sizeOf(kind);
 }

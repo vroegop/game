@@ -91,7 +91,7 @@ export const SCENES = {
     {
       at: 'golden',
       seconds: 3,
-      text: 'It was enough for the south,',
+      text: 'It was enough for the Golden Coast,',
       from: { x: 0, z: 0, yaw: -0.3, tilt: 0.42, far: 42, up: 2.6, fov: FOV, out: 0 },
       to: { x: 0, z: 0, yaw: -0.1, tilt: 0.38, far: 36, up: 2.8, fov: FOV, out: 0 },
       hour: [0.84, 0.84],
@@ -99,7 +99,7 @@ export const SCENES = {
     {
       at: 'blossom',
       seconds: 3,
-      text: 'for the east,',
+      text: 'for Blossom Isle,',
       from: { x: 0, z: 0, yaw: 0.3, tilt: 0.42, far: 42, up: 2.8, fov: FOV, out: 0 },
       to: { x: 0, z: 0, yaw: 0.1, tilt: 0.38, far: 36, up: 3, fov: FOV, out: 0 },
       hour: [0.84, 0.84],
@@ -107,7 +107,7 @@ export const SCENES = {
     {
       at: 'frost',
       seconds: 3.4,
-      text: 'and for the cold north.',
+      text: 'and for cold Frostfell.',
       from: { x: 0, z: 0, yaw: -0.35, tilt: 0.42, far: 42, up: 2.4, fov: FOV, out: 0 },
       to: { x: 0, z: 0, yaw: -0.15, tilt: 0.37, far: 36, up: 2.6, fov: FOV, out: 0 },
       hour: [0.84, 0.84],

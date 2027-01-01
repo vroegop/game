@@ -119,6 +119,15 @@ describe('cows', () => {
     again.home.herds.dawn();
     expect(again.home.herds.list[0]!.cows[0]!.stands).toBe(true);
   });
+  it('are still there when the game closes before they are down', () => {
+    const { herds, game, visit, cow, run } = start();
+    visit(cow);
+    herds.attack();
+    for (let i = 0; i < 20 * 60 && cow.stands; i++) run(DT);
+    expect([cow.stands, cow.gone]).toEqual([false, false]);
+    const again = new Game(game.save(), new Rng(1), new Emitter<GameEvents>());
+    expect(again.home.herds.list[0]!.cows[0]!.stands).toBe(true);
+  });
   it('stay in their meadow, and out of each other', () => {
     const { herds, home, run } = start();
     const [herd] = herds.list;

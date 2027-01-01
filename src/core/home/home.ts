@@ -156,7 +156,9 @@ import { newVillage, Village, type VillageState } from './village';
 import { isOnJetty, jettyHeight, villageObstacles } from './villageLayout';
 import { newSurprises, Surprises, type SurprisesState } from './surprises';
 import {
+  isInWay,
   isOwn,
+  sizeOf,
   Plants,
   yieldOf,
   type Plant,
@@ -511,6 +513,7 @@ export class HomeSim {
     this.plants = new Plants(
       state,
       (at, r) => this.isBuiltOver(at, r) || (!!treasure && distance(treasure, at) < r + 1.5),
+      (plant) => this.isCovered(plant) || (!!treasure && distance(treasure, plant) < plant.r + 1.5),
     );
     // The craters came later than some houses.
     for (const p of [...this.plants.list]) if (isStar(p) && this.isBuiltOver(p)) this.plants.remove(p);
@@ -1528,9 +1531,14 @@ export class HomeSim {
   }
   private readonly isBuiltOver = (at: Vec2, r = 1): boolean =>
     this.pieces.list.some((piece) => distance(piece, at) < r + 1.4);
+  private readonly isCovered = (plant: Plant): boolean =>
+    this.pieces.list.some(({ id, x, z }) => {
+      const { kind } = pieceInfo(id);
+      return kind !== 'hung' && isInWay(plant, kind, { x, z });
+    });
   /** While the player sleeps, veins get a little back. */
   restoreVeins(): void {
-    this.plants.restoreVeins(this.isBuiltOver, this.greatFires.refills);
+    this.plants.restoreVeins(this.isCovered, this.greatFires.refills);
   }
   /** In the night the tide brings new rocks to islets without any. */
   highTide(): IsletId[] {
@@ -1612,6 +1620,13 @@ export class HomeSim {
   }
   /** Why there is no room for a piece, or an empty string. */
   problemOnSite(id: PieceId, at: Spot, moving: Piece | null = null): string {
+    const problem = this.problemOnGround(id, at, moving);
+    if (problem || !this.pieces.rooms.length) return problem;
+    const others = this.pieces.list.filter((p) => p !== moving);
+    return spoilsHouse({ ...at, id }, others, this.pieces.rooms);
+  }
+  /** The same without the rules for houses, which say where something new may come and not what has to go. */
+  problemOnGround(id: PieceId, at: Spot, moving: Piece | null = null): string {
     const { kind } = pieceInfo(id);
     if (this.village.covers(at)) return `This land belongs to ${VILLAGE.name}`;
     if (settledInland(at.x, at.z) < BUILDABLE) return 'Too close to the sea';
@@ -1633,11 +1648,8 @@ export class HomeSim {
       return 'Someone camps here';
     const burning = this.greatFires.nearest(at);
     if (burning.covers(at)) return `Keep room around ${burning.info.name.replace('The', 'the')}`;
-    const size = kind === 'seed' ? 0.5 : kind === 'edge' ? 0.35 : 0.75;
-    const plant = this.plants.near.around(at, 3).find((p) => {
-      const room = kind === 'seed' ? 0.8 : p.type === 'rock' ? 1.15 * p.size : 0.55;
-      return distance(p, at) < room + size;
-    });
+    const size = sizeOf(kind);
+    const plant = this.plants.near.around(at, 3).find((p) => isInWay(p, kind, at));
     if (plant?.type === 'rock') return 'Mine this rock first';
     if (plant?.type === 'sapling') return 'A tree is growing here';
     if (plant) return kind === 'seed' ? 'Too close to a tree' : 'Fell this tree first';
@@ -1648,10 +1660,7 @@ export class HomeSim {
     if (CAMP_OBSTACLES.some((o) => distance(o, at) < o.r + size - 0.15)) return 'Too close to the campfire';
     const fixed = this.fixed.around(at, size - 0.1);
     if (fixed.some((o) => FIRES.some((f) => f.x === o.x && f.z === o.z))) return 'Too close to the campfire';
-    if (fixed.some((o) => !HOME_RIVER.deep.includes(o))) return 'No room here';
-    if (!this.pieces.rooms.length) return '';
-    const others = this.pieces.list.filter((p) => p !== moving);
-    return spoilsHouse({ ...at, id }, others, this.pieces.rooms);
+    return fixed.some((o) => !HOME_RIVER.deep.includes(o)) ? 'No room here' : '';
   }
 
   /** Whether any part of a piece would hang over the water. */
@@ -1799,6 +1808,7 @@ export class HomeSim {
     this.pieces.remove(piece);
     if (piece.suit) this.player.items.returnSuit(piece.suit);
     if (hung) this.takeDown(hung);
+    if (piece.id === 'bed') this.shareBeds();
     this.checkChest();
     this.feelComfort();
     stock.refund(cost);
@@ -2480,8 +2490,9 @@ export class HomeSim {
         onDone: () => {
           if (n < NAIL_BLOWS) return blow(n + 1);
           if (!player.stock.pay(cost)) return this.takeTool('axe');
-          make(anvil);
+          // First, because what is made tells how much is left.
           this.works.saveBars(cost, anvil);
+          make(anvil);
           if (on && player.stock.has(cost)) blow(1);
           else this.takeTool('axe');
         },

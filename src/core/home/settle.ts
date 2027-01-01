@@ -13,15 +13,11 @@ import { isOwn } from './plants';
 export function settle(home: HomeSim): void {
   const { pieces, plants, player } = home;
   for (const plant of [...plants.list])
-    if (
-      plant.index !== null &&
-      (pieces.list.some((p) => distance(p, plant) < plant.r + 0.8) ||
-        plants.near.around(plant, 0.6).some((p) => p !== plant && isOwn(p)))
-    )
+    if (plant.index !== null && plants.near.around(plant, 0.6).some((p) => p !== plant && isOwn(p)))
       plants.remove(plant);
   for (const piece of [...pieces.list]) {
     if (pieceInfo(piece.id).kind === 'hung') continue;
-    if (!home.problemOnSite(piece.id, piece, piece)) continue;
+    if (!home.problemOnGround(piece.id, piece, piece)) continue;
     if (worksAs(piece.id, 'chest') || piece.furnace || piece.loom) moveClose(home, piece);
     else {
       pieces.remove(piece);

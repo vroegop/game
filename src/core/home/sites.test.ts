@@ -172,6 +172,29 @@ describe('a vein', () => {
     expect(game.save().home.mined).toEqual([rock.index]);
   });
 
+  it('stays when somebody built right beside it', () => {
+    const { home, game, ...world } = start();
+    const rock = veinOf({ home, game, ...world });
+    // As close as build mode allows, on any side.
+    const beside = [0, 1, 2, 3, 4, 5, 6, 7]
+      .flatMap((i) =>
+        Array.from({ length: 12 }, (_, k) => {
+          const [angle, far] = [(i * Math.PI) / 4, rock.r + k * 0.25];
+          return snap('thing', rock.x + Math.sin(angle) * far, rock.z + Math.cos(angle) * far, 0);
+        }),
+      )
+      .filter((at) => !home.problemOnSite('chest', at))
+      .sort((a, b) => distance(a, rock) - distance(b, rock))[0]!;
+    expect(distance(beside, rock)).toBeLessThan(rock.r + 1.4);
+    home.pieces.add({ id: 'chest', ...beside });
+    const again = start(() => undefined, game.save()).home;
+    const has = (kind: 'rock' | 'chest') =>
+      kind === 'rock'
+        ? again.plants.list.some((p) => p.type === 'rock' && p.index === rock.index && !p.outer)
+        : !!again.pieces.at(beside.key);
+    expect([has('rock'), has('chest')]).toEqual([true, true]);
+  });
+
   it('gives one load to who taps it with a full backpack', () => {
     const world = start((s) => {
       s.home.autoWork = false;

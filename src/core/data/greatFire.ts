@@ -82,7 +82,7 @@ export const GREAT_FIRES: Record<FireId, FireInfo> = {
     story: [
       'Once every isle had a Great Fire, and a keeper who never let it go out.',
       'On clear nights the four fires could see each other. No boat was ever lost.',
-      'Then, one winter, the fire in the north went dark. Nobody knew why.',
+      'Then, one winter, the fire of Frostfell went dark. Nobody knew why.',
       'The mist came in where its light had been. The other keepers were afraid, and one fire went out after the other.',
       'People left while they could still see the shore. I stay, with one ember, and write this book.',
       'It burns again! Across the water, three more are waiting.',
@@ -134,7 +134,7 @@ export const GREAT_FIRES: Record<FireId, FireInfo> = {
     ],
     story: [
       'The Sun Bowl was made of pure gold. Ships from everywhere followed its light.',
-      'When the north went dark, the first ship did not come back. Everyone blamed the keeper.',
+      'When Frostfell went dark, the first ship did not come back. Everyone blamed the keeper.',
       'So they took the gold out of the bowl, a piece for every family, to pay for the way out.',
       'Without its bowl the fire fell into the sand. They had gold, and no light to sail by.',
       'Keeper Amaro kept his piece for years. “Gold is warm only when a fire shines on it,” he wrote to me.',
@@ -228,7 +228,7 @@ export const GREAT_FIRES: Record<FireId, FireInfo> = {
         text: 'Forge the crown',
         bring: { froststeelbar: 8, goldbar: 6 },
         folk: 2,
-        done: ['A crown for the north', 'It is as cold as it is beautiful. Not for long'],
+        done: ['A crown for Frostfell', 'It is as cold as it is beautiful. Not for long'],
       },
       {
         text: 'Stack wood for the Ice Crown',
