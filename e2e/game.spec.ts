@@ -1608,11 +1608,16 @@ test('somebody who lives here looks after the hens, until the player calls them 
   await expect(sheet.getByText('Fern looks after your hens')).toBeVisible();
   await expect(sheet.getByRole('switch', { name: /^Carrots/ })).toBeChecked();
   await sheet.getByRole('button', { name: 'Close' }).tap();
-  // Fern brings the egg, and carrots from the chest.
-  await expect
-    .poll(async () => (await hens()).care?.brought.egg ?? 0, { timeout: 40_000 })
-    .toBeGreaterThan(0);
-  await expect.poll(async () => (await hens()).feed, { timeout: 40_000 }).toBeGreaterThan(0);
+  // Fern brings the egg, and carrots from the chest. All that walking took a slow computer more than a minute, so
+  // two seconds of the game pass at once every time.
+  const later = () =>
+    ask(page, (g) => {
+      for (let t = 0; t < 120; t++) g.step(1 / 60);
+      const { feed, care } = g.home.livestock.barns[0]!.barn;
+      return { egg: care?.brought.egg ?? 0, feed };
+    });
+  await expect.poll(async () => (await later()).egg, { timeout: 20_000 }).toBeGreaterThan(0);
+  await expect.poll(async () => (await later()).feed, { timeout: 20_000 }).toBeGreaterThan(0);
   await page.getByRole('button', { name: /^Helpers/ }).tap();
   await page.getByRole('button', { name: 'Gather again' }).tap();
   expect((await hens()).care?.by).toBeNull();
