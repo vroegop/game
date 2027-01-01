@@ -131,7 +131,7 @@
   border-radius: 13px;
   background: var(--glass);
   color: var(--cream);
-  font: 400 15px/1 var(--font-display);
+  font: 400 calc(15px * var(--text))/1 var(--font-display);
   font-variant-numeric: tabular-nums;
 }
 .quiver--empty {
@@ -163,7 +163,7 @@
   font: 400 18px/1 var(--font-display);
 }
 .spells small {
-  font-size: 13px;
+  font-size: calc(13px * var(--text));
 }
 .spells .btn {
   width: 62px;
@@ -245,7 +245,7 @@
   padding: 0 13px 0 9px;
   border-radius: 17px;
   background: var(--glass);
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
   color: var(--homeward);
 }
 .way-home .icon {
@@ -346,7 +346,7 @@
 }
 .boost span {
   align-self: start;
-  font-size: 15px;
+  font-size: calc(15px * var(--text));
   color: var(--muted);
 }
 
@@ -373,7 +373,7 @@
   padding: 6px 14px;
   border-radius: 14px;
   background: var(--gold);
-  font: 400 17px/1 var(--font-display);
+  font: 400 calc(17px * var(--text))/1 var(--font-display);
   rotate: -2deg;
 }
 .tally {
@@ -394,7 +394,7 @@
   font: 400 30px/1 var(--font-display);
 }
 .tally dt {
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
   color: var(--muted);
 }
 
@@ -437,7 +437,7 @@
   padding: 6px 14px 6px 8px;
   border-radius: 18px;
   background: var(--card-chosen);
-  font-size: 16px;
+  font-size: calc(16px * var(--text));
   text-align: left;
 }
 .prize img {
@@ -464,7 +464,7 @@
   min-height: 68px;
 }
 .choice small {
-  font: 700 14px/1.1 var(--font-body);
+  font: 700 calc(14px * var(--text))/1.1 var(--font-body);
 }
 .result .crossroads__next {
   display: flex;
@@ -472,7 +472,7 @@
   justify-content: center;
   gap: 6px;
   margin-top: 20px;
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
 }
 .crossroads__next img {
   width: 34px;

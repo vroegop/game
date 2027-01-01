@@ -21,9 +21,14 @@ export function TitleScreen({ leaving }: { leaving: boolean }) {
           {returning ? 'Continue' : 'Play'}
         </Button>
         <small>{best ? `Best trip: wave ${best}` : 'Sound on is nicer'}</small>
-        <Button look="plain" className="link" onClick={() => openSheet('feedback')}>
-          Give feedback
-        </Button>
+        <span className="title__links">
+          <Button look="plain" className="link" onClick={() => openSheet('feedback')}>
+            Give feedback
+          </Button>
+          <Button look="plain" className="link" onClick={() => openSheet('settings')}>
+            Settings
+          </Button>
+        </span>
       </div>
     </div>
   );

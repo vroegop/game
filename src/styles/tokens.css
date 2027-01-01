@@ -56,10 +56,17 @@
   --font-display: 'Lilita One', 'Arial Black', sans-serif;
   --font-body: 'Nunito Variable', system-ui, sans-serif;
 
+  /* Every size up to 17 px is a multiple of this, so that larger text only changes what is small. */
+  --text: 1;
+
   --bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
 
   --top: max(env(safe-area-inset-top) / var(--ui-scale, 1), 12px);
   --bottom: max(env(safe-area-inset-bottom) / var(--ui-scale, 1), 16px);
   /* Keeps the interface within reach on tablets and desktop. */
   --side: max(14px, calc(50vw / var(--ui-scale, 1) - 300px));
+}
+
+:root[data-text='large'] {
+  --text: 1.18;
 }

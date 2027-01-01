@@ -29,14 +29,14 @@
   padding: 5px 13px 5px 32px;
   border-radius: 0 20px 20px 0;
   background: var(--glass);
-  font-size: 15px;
+  font-size: calc(15px * var(--text));
   line-height: 1.15;
 }
 .quest__text b {
   text-wrap: balance;
 }
 .quest__text small {
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
   color: var(--gold);
 }
 .quest--done .ring__part {
@@ -64,14 +64,14 @@
   padding: 4px 13px;
   border-radius: 17px;
   background: var(--glass);
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
   font-weight: 700;
   line-height: 1.15;
   animation: slide 0.35s var(--bounce);
 }
 .next-step .cost {
   gap: 9px;
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
 }
 .next-step .cost i {
   white-space: pre;
@@ -169,7 +169,7 @@
   background: none;
 }
 .bag small {
-  font-size: 15px;
+  font-size: calc(15px * var(--text));
   opacity: 0.65;
 }
 /* Unfolds while goods come in. */
@@ -204,7 +204,7 @@
   padding: 2px 7px;
   border-radius: 9px;
   background: var(--ink-deep);
-  font-size: 13px;
+  font-size: calc(13px * var(--text));
   white-space: nowrap;
 }
 .bag--full .bag__load {
@@ -230,7 +230,7 @@
   padding: 0 12px 0 6px;
   border-radius: 16px;
   background: var(--glass);
-  font: 400 17px/1 var(--font-display);
+  font: 400 calc(17px * var(--text))/1 var(--font-display);
 }
 .bag__gems img {
   width: 24px;
@@ -253,7 +253,7 @@
   height: 76px;
   padding: 0;
   border-radius: 24px;
-  font-size: 15px;
+  font-size: calc(15px * var(--text));
 }
 .build img {
   width: 46px;
@@ -324,7 +324,7 @@
   border-radius: 18px;
   background: var(--glass);
   color: var(--cream);
-  font: 400 16px/1 var(--font-display);
+  font: 400 calc(16px * var(--text))/1 var(--font-display);
   white-space: nowrap;
   pointer-events: none;
   animation: action-in 0.32s var(--bounce);
@@ -369,7 +369,7 @@
   background: var(--cream);
   box-shadow: 0 3px 0 var(--sand-dark);
   color: var(--ink);
-  font-size: 17px;
+  font-size: calc(17px * var(--text));
 }
 .sign img {
   width: 27px;
@@ -389,18 +389,18 @@
   text-align: center;
 }
 .reward-sign small {
-  font-size: 13px;
+  font-size: calc(13px * var(--text));
   color: var(--muted);
 }
 .reward-sign b {
   text-wrap: balance;
-  font-size: 15px;
+  font-size: calc(15px * var(--text));
   line-height: 1.2;
 }
 .reward-sign .cost {
   gap: 9px;
   margin-top: 5px;
-  font-size: 17px;
+  font-size: calc(17px * var(--text));
 }
 .furnace-sign .round {
   translate: -50% -100%;
@@ -419,7 +419,7 @@
   padding: 2px 5px;
   border-radius: 10px;
   background: var(--ink-deep);
-  font-size: 13px;
+  font-size: calc(13px * var(--text));
   line-height: 1.1;
   text-align: center;
 }
@@ -450,7 +450,7 @@
   background: var(--ink-deep);
 }
 .build-sign small {
-  font-size: 13px;
+  font-size: calc(13px * var(--text));
   line-height: 1.2;
 }
 .build-sign b {

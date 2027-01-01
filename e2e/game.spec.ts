@@ -337,10 +337,10 @@ test('tells what helpers did in the meantime, and settings stick', async ({ page
 
   await page.getByRole('button', { name: /^Backpack/ }).tap();
   await page.getByRole('tab', { name: 'Settings' }).tap();
-  const music = page.getByRole('switch', { name: 'Music' });
-  await expect(music).toHaveAttribute('aria-checked', 'true');
-  await music.tap();
-  await expect(music).toHaveAttribute('aria-checked', 'false');
+  const vibration = page.getByRole('switch', { name: 'Vibration' });
+  await expect(vibration).toHaveAttribute('aria-checked', 'true');
+  await vibration.tap();
+  await expect(vibration).toHaveAttribute('aria-checked', 'false');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'Settings' })).toHaveCount(0);
   expect((await debug(page)).drawCalls).toBeLessThan(80);
@@ -1215,9 +1215,33 @@ test('fills the furnace with taps, scrolls the metals, and walks on with a drag 
   await swipe(page, [left + 40, middle], [left + 40, middle - 70], { restMs: 700, holdMs: 700 });
   const after = await place();
   expect(Math.hypot(after.x - before.x, after.z - before.z)).toBeGreaterThan(1);
-  // The card under the finger was not picked, although the thumb rested on it first.
+  // The thumb rested on a card before it walked, so what went into the furnace meanwhile came back.
   expect(await ore()).toBe(ores);
   await expect(menu).toHaveCount(0);
+});
+
+test('fills the furnace with one long touch, and empties it with another', async ({ page }) => {
+  await start(page, ({ player, home }) => {
+    player.stock = { ...player.stock, hasChest: true, chest: { ore: 20, wood: 20 } };
+    const furnace = { queue: [], left: 0, out: [] };
+    home.pieces = [{ id: 'furnace', ...snap('thing', 1, 1, 0), furnace }];
+  });
+  await ask(page, (g) => {
+    g.home.hero.place({ x: 1, z: 2.6 });
+    g.home.pass = () => undefined;
+  });
+  const menu = page.getByRole('region', { name: 'Furnace' });
+  const hold = async (name: RegExp) => {
+    const box = (await menu.getByRole('button', { name }).boundingBox())!;
+    const at: [number, number] = [box.x + box.width / 2, box.y + box.height / 2];
+    await swipe(page, at, at, { restMs: 2500 });
+  };
+  const queued = () => ask(page, (g) => g.home.pieces.furnaces[0]!.furnace.queue.length);
+  await hold(/^Add a copper bar/);
+  expect(await queued()).toBe(6);
+  await hold(/^6 of 6 in the furnace/);
+  expect(await queued()).toBe(0);
+  expect(await ask(page, (g) => g.player.stock.count('ore'))).toBe(20);
 });
 
 test('shows what is in the chest while the hero stands there, and makes more room', async ({ page }) => {
@@ -1234,6 +1258,72 @@ test('shows what is in the chest while the hero stands there, and makes more roo
   await expect(menu).toContainText('Room for 13 more');
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
+});
+
+test('saves a backup, and goes on with it after starting over', async ({ page }) => {
+  await start(page, ({ player }) => {
+    player.energy.nights = 11;
+    player.stock.gems = 77;
+  });
+  const settings = async () => {
+    await page.getByRole('button', { name: /^Backpack/ }).tap();
+    await page.getByRole('tab', { name: 'Settings' }).tap();
+  };
+  await settings();
+  const [file] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Save', exact: true }).tap(),
+  ]);
+  expect(file.suggestedFilename()).toMatch(/^campfire-isles-day-12-.*\.json$/);
+  await page.getByRole('button', { name: 'Start over' }).tap();
+  await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Yes, start over' }).tap()]);
+  await loaded(page);
+  expect(await ask(page, (g) => g.player.stock.gems)).not.toBe(77);
+
+  // A new phone has the settings on the title.
+  const load = async (path: string) => {
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page.getByRole('button', { name: 'Load', exact: true }).tap(),
+    ]);
+    await chooser.setFiles(path);
+  };
+  await page.getByRole('button', { name: 'Settings' }).tap();
+  await load('package.json');
+  await expect(page.getByText('This is no backup of Campfire Isles')).toBeVisible();
+  await load(await file.path());
+  await expect(page.getByText('Load day 12?')).toBeVisible();
+  await Promise.all([
+    page.waitForEvent('load'),
+    page.getByRole('button', { name: 'Load', exact: true }).tap(),
+  ]);
+  await loaded(page);
+  await expect(page.getByRole('button', { name: 'Continue' })).toBeVisible();
+  expect(await ask(page, (g) => g.player.stock.gems)).toBe(77);
+});
+
+test('changes the volume, the side of the buttons and the size of the text', async ({ page }) => {
+  await start(page, () => undefined);
+  await page.getByRole('button', { name: /^Backpack/ }).tap();
+  await page.getByRole('tab', { name: 'Settings' }).tap();
+  await page.getByRole('slider', { name: 'Music' }).fill('3');
+  await page.getByRole('switch', { name: 'Buttons at the left' }).tap();
+  const note = page.getByText('Draws less by itself').or(page.getByText('Fewer flowers and shadows'));
+  const size = () => note.evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+  const before = await size();
+  await page.getByRole('switch', { name: 'Larger text' }).tap();
+  expect(await size()).toBeGreaterThan(before * 1.1);
+  await page.keyboard.press('Escape');
+  const box = (await page.getByRole('button', { name: 'Build' }).boundingBox())!;
+  expect(box.x).toBeLessThan(60);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (JSON.parse(localStorage.getItem('CapacitorStorage.save')!) as { data: SaveData }).data.settings,
+      ),
+    )
+    .toMatchObject({ music: 3, leftHand: true, largeText: true });
 });
 
 test('hands feedback to the share menu, with what helps to find the fault', async ({ page }) => {

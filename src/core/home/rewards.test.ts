@@ -5,7 +5,7 @@ import { Game, newGame, type GameState } from '../game';
 import type { GameEvents } from '../gameEvents';
 import { snap } from '../rules/grid';
 import { Rng } from '../rng';
-import { parseSave } from '../save/schema';
+import { defaultSave, parseSave } from '../save/schema';
 import { wearing } from '../rules/items';
 
 const HOUSE: [PieceId, number, number, number][] = [
@@ -177,7 +177,7 @@ describe('pieces made of rare parts', () => {
   });
 });
 
-const settings = () => ({ music: true, sound: true, haptics: true, quality: 'auto', seaMap: true });
+const settings = () => defaultSave().settings;
 
 it('opens the hunt board only for who beat a captain', () => {
   const opened = (change?: (state: GameState) => void) => {

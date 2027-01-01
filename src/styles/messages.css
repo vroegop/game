@@ -47,7 +47,7 @@
 }
 .banner span {
   display: block;
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
 }
 .banner--bad b {
   color: var(--warn);
@@ -87,7 +87,7 @@
   padding: 6px 14px;
   border-radius: 14px;
   background: var(--glass);
-  font-size: 15px;
+  font-size: calc(15px * var(--text));
 }
 .cheer__rays {
   position: absolute;
@@ -118,7 +118,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 15px;
+  font-size: calc(15px * var(--text));
   text-shadow:
     0 1px 2px var(--ink-deep),
     0 0 6px var(--ink-deep),

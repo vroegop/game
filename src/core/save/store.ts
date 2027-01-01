@@ -27,6 +27,15 @@ export interface LoadResult<T> {
   savedAt: number | null;
 }
 
+interface Readable<T> extends LoadResult<T> {
+  status: 'ok' | 'migrated';
+}
+interface Unreadable {
+  data: null;
+  status: 'corrupt' | 'from-newer-version';
+  savedAt: null;
+}
+
 interface Envelope {
   version: number;
   savedAt: number;
@@ -64,15 +73,21 @@ export class SaveStore<T> {
   }
 
   async load(): Promise<LoadResult<T>> {
-    const { storage, key, version, migrations, parse, defaults } = this.options;
+    const { storage, key, defaults } = this.options;
     const raw = await storage.get(key);
     if (raw === null) return { data: defaults(), status: 'new', savedAt: null };
+    const read = this.read(raw);
+    if (read.status === 'from-newer-version') this.readOnly = true;
+    if (read.status === 'corrupt') await storage.set(`${key}.corrupt`, raw);
+    return read.status === 'ok' || read.status === 'migrated' ? read : { ...read, data: defaults() };
+  }
+
+  /** What a save file holds, without a change to what is stored here. */
+  read(raw: string): Readable<T> | Unreadable {
+    const { version, migrations, parse } = this.options;
     try {
       const envelope = openEnvelope(raw);
-      if (envelope.version > version) {
-        this.readOnly = true;
-        return { data: defaults(), status: 'from-newer-version', savedAt: null };
-      }
+      if (envelope.version > version) return { data: null, status: 'from-newer-version', savedAt: null };
       let data = envelope.data;
       for (let v = envelope.version; v < version; v++) data = migrations[v]!(data);
       return {
@@ -81,17 +96,30 @@ export class SaveStore<T> {
         savedAt: envelope.savedAt,
       };
     } catch {
-      await storage.set(`${key}.corrupt`, raw);
-      return { data: defaults(), status: 'corrupt', savedAt: null };
+      return { data: null, status: 'corrupt', savedAt: null };
     }
+  }
+  /** The text of a save file. */
+  write(data: T): string {
+    const { version, now } = this.options;
+    const envelope: Envelope = { version, savedAt: now(), data };
+    return JSON.stringify(envelope);
+  }
+  /** Puts a save file in the place of what is stored, which is kept under another key. Nothing is saved after it. */
+  async replace(raw: string): Promise<void> {
+    const { storage, key } = this.options;
+    this.readOnly = true;
+    await this.queue;
+    const old = await storage.get(key);
+    if (old !== null) await storage.set(`${key}.before`, old);
+    await storage.set(key, raw);
   }
 
   /** Writes run one after another, so an old state can never land on top of a new one. */
   save(data: T): Promise<void> {
     if (this.readOnly) return Promise.resolve();
-    const { storage, key, version, now } = this.options;
-    const envelope: Envelope = { version, savedAt: now(), data };
-    const raw = JSON.stringify(envelope);
+    const { storage, key } = this.options;
+    const raw = this.write(data);
     const write = this.queue.then(() => storage.set(key, raw));
     this.queue = write.catch(() => undefined);
     return write;

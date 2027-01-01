@@ -60,7 +60,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 51;
+export const SAVE_VERSION = 52;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -86,13 +86,23 @@ const item = z.object({ id: z.enum(ITEM_IDS as [ItemId, ...ItemId[]]), stone: z.
 /** Steps of an upgrade of the Deep Mine. */
 const upTo = (id: MineUpgradeId) => z.int().check(z.gte(0), z.lte(MINE_UPGRADES[id].costs.length));
 
+export const LOUDEST = 10;
+/** As loud as the game was when sound could only be on or off. */
+const LOUD = 7;
+const loudness = z.int().check(z.gte(0), z.lte(LOUDEST));
 const settings = z.object({
-  music: z.boolean(),
-  sound: z.boolean(),
+  /** How loud, in steps from 0 to LOUDEST. */
+  music: loudness,
+  sound: loudness,
   haptics: z.boolean(),
   quality: z.enum(['auto', 'high', 'low']),
   /** Whether the small map comes up at sea. */
   seaMap: z.boolean(),
+  /** The buttons for the thumb are at the left. */
+  leftHand: z.boolean(),
+  largeText: z.boolean(),
+  /** One message on the phone when something is ready. */
+  reminders: z.boolean(),
 });
 
 const player = z.object({
@@ -326,7 +336,16 @@ export const parseSave = (data: unknown): SaveData =>
   saveSchema.parse(hasGame(data) ? data : { ...newGame(), ...(data as object) });
 
 export const defaultSave = (): SaveData => ({
-  settings: { music: true, sound: true, haptics: true, quality: 'auto', seaMap: true },
+  settings: {
+    music: LOUD,
+    sound: LOUD,
+    haptics: true,
+    quality: 'auto',
+    seaMap: true,
+    leftHand: false,
+    largeText: false,
+    reminders: false,
+  },
   ...newGame(),
 });
 
@@ -594,6 +613,14 @@ export const migrations: Migrations = {
   }),
   // Until version 51 no animals lived with the player. Who has none needs nothing new.
   50: forGames((save) => save),
+  // Until version 52 sound and music were on or off.
+  51: (data) => {
+    const { settings } = data as { settings: Record<string, unknown> };
+    for (const key of ['sound', 'music'])
+      if (typeof settings[key] === 'boolean') settings[key] = settings[key] ? LOUD : 0;
+    Object.assign(settings, { leftHand: false, largeText: false, reminders: false });
+    return data;
+  },
 };
 
 interface SaveV47 {

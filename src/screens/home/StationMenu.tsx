@@ -41,7 +41,7 @@ import { haptic } from '../../platform/haptics';
 import { shortTime } from '../../ui/time';
 import { Button } from '../../ui/Button';
 import { Cost } from '../../ui/Cost';
-import { motion, useLinger } from '../../ui/hooks';
+import { motion, useHold, useLinger } from '../../ui/hooks';
 import { Icon } from '../../ui/Icon';
 import { Lock, NoteLock } from '../../ui/Lock';
 import { Picture } from '../../ui/Picture';
@@ -173,6 +173,8 @@ function JobCard({ job, isFull, isWanted, onFull }: JobProps) {
       className={isWanted && canPay && isKnown ? 'quick-card--wanted' : ''}
       off={!canPay || isFull || !isKnown}
       onPick={add}
+      onHold={() => home.works.add(job)}
+      onWalk={(times) => home.works.takeBack(times)}
     >
       <Picture id={gives} />
       <i className="quick-card__count">{count}</i>
@@ -223,7 +225,7 @@ function Enlarge({ station, isWanted }: { station: Station; isWanted: boolean })
 /** As many groups as fit beside what is worked on. */
 const MOST_RUNS = 3;
 
-/** What is worked on, what waits, and how long it takes. A tap takes the last one out again, for a tap too many. */
+/** What is worked on, what waits, and how long it takes. A tap takes the last one out again, and a hold all of them. */
 function Queue({ station, ref }: { station: Station; ref: Ref<HTMLButtonElement> }) {
   const { works } = useGame((s) => s.game.home);
   const { work } = station;
@@ -232,6 +234,10 @@ function Queue({ station, ref }: { station: Station; ref: Ref<HTMLButtonElement>
   const lanes = lanesOf(work);
   const size = works.places(station);
   const last = queue.at(-1);
+  const hold = useHold(() => {
+    works.takeBack();
+    return queue.length > 0;
+  });
   const runs = runsOf(queue.slice(lanes));
   // The last one always shows, because that is what a tap takes out.
   const shown = runs.length > MOST_RUNS ? [...runs.slice(0, MOST_RUNS - 1), runs.at(-1)!] : runs;
@@ -252,7 +258,8 @@ function Queue({ station, ref }: { station: Station; ref: Ref<HTMLButtonElement>
       className="queue"
       aria-label={label}
       aria-disabled={!last}
-      onClick={() => works.takeBack()}
+      onPointerDown={hold.start}
+      onClick={() => !hold.wasHeld() && works.takeBack()}
     >
       <span className="queue__row">
         {Array.from({ length: lanes }, (_, lane) => {
@@ -289,7 +296,7 @@ function Queue({ station, ref }: { station: Station; ref: Ref<HTMLButtonElement>
         <b>
           {queue.length} of {size}
         </b>
-        {last ? shortTime(queueTime(work)) : 'Tap to fill it'}
+        {last ? shortTime(queueTime(work)) : 'Tap or hold a card'}
       </small>
     </Button>
   );
@@ -382,6 +389,7 @@ function Fuel({ good, onFull }: { good: GoodId; onFull: () => void }) {
       label={`Put ${name.toLowerCase()} on the fire, you have ${count}`}
       off={!count || isFull}
       onPick={add}
+      onHold={() => home.hearths.add(good)}
     >
       <Picture id={good} />
       <i className="quick-card__count">{count}</i>
@@ -698,6 +706,7 @@ function Feed({ crop, barn, onFull }: { crop: FeedId; barn: Barn; onFull: () => 
       label={`Put ${name.toLowerCase()} in the trough, you have ${count}${isLoved ? '. They love it' : ''}`}
       off={!count || isFull}
       onPick={add}
+      onHold={() => home.livestock.add(crop)}
     >
       <Picture id={crop} />
       <i className={`quick-card__count ${count ? '' : 'short'}`}>{count}</i>

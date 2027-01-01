@@ -3,7 +3,7 @@ import { Share } from '@capacitor/share';
 export type ShareResult = 'shared' | 'copied' | 'cancelled' | 'failed';
 
 /** Closing the share menu is no error, but browsers and Android both report it as one. */
-const isCancel = (e: unknown) =>
+export const isCancel = (e: unknown) =>
   e instanceof Error && (e.name === 'AbortError' || /cancell?ed/i.test(e.message));
 
 /** Opens the share menu of the device. A browser without one gets the text on the clipboard. */

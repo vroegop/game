@@ -6,6 +6,9 @@ const config: CapacitorConfig = {
   appName: 'Campfire Isles',
   webDir: 'dist',
   backgroundColor: '#1d1238',
+  plugins: {
+    LocalNotifications: { smallIcon: 'ic_notice', iconColor: '#FF7A3D' },
+  },
 };
 
 export default config;

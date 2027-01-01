@@ -31,6 +31,8 @@ run on that commit is green, and merge only if `main` has not moved in the meant
   at the size of the design.
 - **The interface is drawn for a page of 430 by 830 px** and shrinks on smaller ones (`app/scale.ts`). Write plain px, divide
   `vw`, `vh` and `env()` by `--ui-scale`, and divide points of the page by `ui.scale` before placing something there.
+- **Text of 17 px and smaller is `calc(<n>px * var(--text))`**, so that it grows with the setting for larger text (a test guards it).
+  Buttons for the thumb have a place at the left too, in `styles/hand.css`. Look at a new page with both settings on, 360 px wide.
 - **Colors come from** `styles/tokens.css` (UI) and `render/palette.ts` (3D). Do not add loose hex values.
 - Things that repeat use `stage.flock`: one draw call, and only copies in view are drawn. Many kinds with a few copies
   each, such as furniture, use `stage.assortment`: one draw call per material. Things that never move
@@ -181,6 +183,8 @@ new things that repeat the flag that fits. An `assortment` with `farCells` shows
 - **Something with a queue** (a furnace, the mill, later perhaps a kitchen or a loom): its jobs and `STATIONS` entry in
   `core/data/works.ts`, where it stands in `Works.list`, and its `id` in `menus` in `StationMenu.tsx`. Waiting, gems, taking
   back, upgrades, saving and time away come with it.
+- **Something to wait for that the phone may tell:** `comingUp` in `core/home/ready.ts` and its words in `app/reminderPlan.ts`.
+- **A setting:** `settings` in `core/save/schema.ts` with a migration, `connectSettings` in `app/bootstrap.ts` and a row in `sheets/Settings.tsx`.
 - **An upgrade of the anvil:** `ANVIL` in `core/data/works.ts`, and its look per level in `betterAnvil` in `render/craft/rare.ts`.
 - **A sign on the map:** in `MapSheet.tsx`, with `style={at(place)}`, or `towards(place)` when it may lie beyond the map. The class
   `map__at--edge` keeps it on the edge while the map is dragged, for the few that show the way.
@@ -479,3 +483,8 @@ overshoots a little and settles fast.
 | A plain ring and necklace of bronze                                 | Gold jewelry takes smithing 31 and more, long after the first amber.                                                                                                                                        |
 | Synthesized sounds                                                  | KayKit has no audio. Cues have names, so recordings can replace them without touching callers.                                                                                                              |
 | Campfire Isles, `com.vroegop.campfireisles`                         | Everything grows from a campfire, on islands. The app ID is in Google Play and can never change.                                                                                                            |
+| Holding a card adds more, and walking on gives it back              | Ten taps for ten bars is work. A thumb that only rested on a card before a walk should not use up ore.                                                                                                      |
+| A backup is a plain file that the player keeps                      | There is no server and no account. Loading one keeps the old game under another key, in case it was a mistake.                                                                                              |
+| One message a day at most, and it waits until most is done          | A phone that calls for every bar gets switched off. It is off until the player wants it, and never comes at night.                                                                                          |
+| Messages come from the app only                                     | A browser shows nothing once the page is closed, so the switch is not there.                                                                                                                                |
+| Larger text changes only small text                                 | Titles are large enough, and every page still fits on 360 px. Tabs stay as they are, because seven of them just fit.                                                                                        |

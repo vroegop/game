@@ -40,7 +40,7 @@
   animation: rise 0.6s 0.25s var(--bounce) both;
 }
 .title__go small {
-  font-size: 15px;
+  font-size: calc(15px * var(--text));
   text-shadow: 0 1px 4px var(--ink-deep);
 }
 .btn--play {
@@ -92,7 +92,7 @@
 }
 .scene small {
   position: relative;
-  font: 700 14px/1 var(--font-body);
+  font: 700 calc(14px * var(--text))/1 var(--font-body);
   opacity: 0.75;
 }
 @keyframes scene-in {
@@ -111,4 +111,8 @@
     opacity: 0;
     transform: translateY(-90px) scale(0.8);
   }
+}
+.title__links {
+  display: flex;
+  gap: 26px;
 }

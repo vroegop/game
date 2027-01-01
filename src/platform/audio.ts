@@ -236,7 +236,7 @@ const SCALE = [0, 2, 4, 7, 9];
 export class AudioEngine {
   private synth: Synth | null = null;
   private music: Music | null = null;
-  private enabled = { sound: true, music: true };
+  private levels = { sound: 1, music: 1 };
   private mood: Mood = 'home';
   private readonly lastPlayed = new Map<SoundCue, number>();
   private streak = { length: 0, at: -1 };
@@ -247,7 +247,7 @@ export class AudioEngine {
       this.synth = new Synth();
       this.music = new Music(this.synth);
       this.music.play(this.mood);
-      this.synth.setLevels(this.enabled);
+      this.synth.setLevels(this.levels);
     }
     this.synth.resume();
   }
@@ -257,9 +257,10 @@ export class AudioEngine {
   resume(): void {
     this.synth?.resume();
   }
-  setEnabled(options: { sound: boolean; music: boolean }): void {
-    this.enabled = options;
-    this.synth?.setLevels(options);
+  /** 0 is silent, and 1 as loud as it was made to be. */
+  setLevels(levels: { sound: number; music: number }): void {
+    this.levels = levels;
+    this.synth?.setLevels(levels);
   }
 
   play(cue: SoundCue): void {
@@ -295,7 +296,7 @@ export class AudioEngine {
   }
   /** Call often: it writes the music for the coming moment. */
   update(night: boolean): void {
-    if (this.enabled.music) this.music?.update(night);
+    if (this.levels.music) this.music?.update(night);
   }
 }
 

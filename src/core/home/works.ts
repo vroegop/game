@@ -209,7 +209,10 @@ export class Works {
     return true;
   }
   /** Takes the last job out of the queue. What has no room in the stock lies beside the station. */
-  takeBack(): void {
+  takeBack(times = 1): void {
+    for (let i = 0; i < times; i++) this.takeLast();
+  }
+  private takeLast(): void {
     const station = this.open;
     const job = station && takeBack(station.work);
     if (!job) return;
