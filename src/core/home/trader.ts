@@ -1,10 +1,10 @@
-import { entries, GOODS, itemInfo, stonesIn, TRADER, type Loot } from '../data';
+import { COIN_WARES, entries, GOODS, TRADER, type Loot } from '../data';
 import { distance, type Vec2 } from '../math';
-import type { Copy } from '../rules/items';
 import { coinWares, traderDeals, traderOrder, type Deal, type Order, type Ware } from '../rules/loot';
 import type { Circle } from '../rules/path';
 import { Body } from '../sim/body';
 import type { Offer } from './home';
+import { Market, newMarket, type MarketState } from './market';
 import type { Surprises } from './surprises';
 import { VILLAGE_THINGS } from './villageLayout';
 
@@ -28,28 +28,31 @@ export interface TraderState {
   order: Order | null;
   /** On a new real day there is something for nothing. It waits until the player comes for it. */
   gift: Loot | null;
+  market: MarketState;
 }
+type Stall = Omit<TraderState, 'market'>;
 
 /** Someone with a stall in the village, who swaps what the player has too much of. There is something new most mornings. */
 export class Trader {
   readonly body = new Body(STAND, STALL.turn);
   /** The player was there since there is something new. */
   met = false;
-  /** What the player sold on this visit, the last one first. Until they walk away it can come back for the same price. */
-  sold: Copy[] = [];
-  private stay: TraderState | null;
+  /** Where the player sells things. */
+  readonly market: Market;
+  private stay: Stall | null;
   private readonly surprises: Surprises;
 
   constructor(surprises: Surprises, state: TraderState | null) {
     this.surprises = surprises;
     this.stay = state && structuredCopy(state);
+    this.market = new Market(surprises.home, state?.market ?? newMarket());
   }
   save(): TraderState | null {
-    return this.stay && structuredCopy(this.stay);
+    return this.stay && { ...structuredCopy(this.stay), market: this.market.save() };
   }
 
   /** What lies on the stall, or null before the player found the village. */
-  get today(): Readonly<TraderState> | null {
+  get today(): Readonly<Stall> | null {
     return this.stay;
   }
   /** Where they stand. */
@@ -76,10 +79,15 @@ export class Trader {
     const forSale = deals.some(({ get }) => get.map);
     const old = this.stay?.gift ?? null;
     const gift: Loot | null = !lucky ? old : taste.hasMap || forSale ? { seeds: 3 } : { map: true };
-    const wares = coinWares(taste, rng, deals);
-    this.stay = { deals, wares, order: traderOrder(taste, rng, village.pays), gift };
+    this.stay = { deals, wares: this.wares(deals), order: traderOrder(taste, rng, village.pays), gift };
+    this.market.refresh();
     this.met = false;
     player.reach('trader');
+  }
+
+  private wares(deals: readonly Deal[]): Ware[] {
+    const { rng, taste, home } = this.surprises;
+    return coinWares(taste, rng, deals, COIN_WARES.goods + home.village.level);
   }
 
   step(dt: number): void {
@@ -95,10 +103,13 @@ export class Trader {
       }
     } else {
       body.heading = STALL.turn;
-      if (this.sold.length) this.sold = [];
+      this.market.leave();
     }
     const { stay } = this;
-    if (stay && !stay.wares) stay.wares = coinWares(surprises.taste, surprises.rng, stay.deals);
+    if (stay && !stay.wares) {
+      stay.wares = this.wares(stay.deals);
+      this.market.refresh();
+    }
     body.step(dt);
   }
 
@@ -137,32 +148,6 @@ export class Trader {
     this.done(ware.get);
     return true;
   }
-  /** Sells something from the gear bag. */
-  sell(index: number): boolean {
-    const { player, events } = this.surprises.home;
-    const copy = player.items.give(index);
-    if (!copy) return false;
-    const { worth: coins } = itemInfo(copy.id);
-    // Nobody sells a precious stone along with a ring by mistake.
-    if (copy.stone) player.stock.keep(copy.stone.id, stonesIn(copy.stone.size));
-    this.sold.unshift({ id: copy.id });
-    player.stock.addCoins(coins);
-    events.emit('itemSold', { item: copy.id, coins });
-    player.reach('sell');
-    return true;
-  }
-  /** Something that was sold by mistake comes back. */
-  buyBack(index: number): boolean {
-    const copy = this.sold[index];
-    const { player, events } = this.surprises.home;
-    if (!copy || !player.items.roomIn('bag')) return false;
-    const { worth: coins } = itemInfo(copy.id);
-    if (!player.stock.payCoins(coins)) return false;
-    this.sold.splice(index, 1);
-    player.items.keep(copy);
-    events.emit('coinsSpent', { n: coins });
-    return true;
-  }
   fillOrder(): boolean {
     const order = this.stay?.order;
     const { home } = this.surprises;
@@ -190,7 +175,7 @@ export class Trader {
   }
 }
 
-const structuredCopy = ({ deals, wares, order, gift }: TraderState): TraderState => ({
+const structuredCopy = ({ deals, wares, order, gift }: Stall): Stall => ({
   deals: deals.map(({ give, get, left }) => ({ give: { ...give }, get: copyLoot(get), left })),
   wares: wares && wares.map((ware) => ({ ...ware, get: copyLoot(ware.get) })),
   order: order && { ...order, give: { ...order.give } },

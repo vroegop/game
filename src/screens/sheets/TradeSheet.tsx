@@ -1,18 +1,15 @@
 import { useState } from 'react';
-import { gains } from '../../app/gear';
 import { useLive } from '../../app/live';
-import { itemPicture, lootLines } from '../../app/names';
+import { lootLines } from '../../app/names';
 import { useGame } from '../../app/store';
 import {
   entries,
   GOODS,
-  itemInfo,
   ORDERS,
   pieceInfo,
   TRADER,
   VILLAGE,
   VILLAGE_STEPS,
-  type ItemId,
   type Loot,
 } from '../../core/data';
 import type { Deal } from '../../core/rules/loot';
@@ -21,6 +18,7 @@ import { Cost } from '../../ui/Cost';
 import { Icon } from '../../ui/Icon';
 import { Picture } from '../../ui/Picture';
 import { Sheet } from '../../ui/Sheet';
+import { SellPage } from './SellPage';
 import type { SheetProps } from './SheetLayer';
 
 const PAGES = { swap: 'Swap', buy: 'Buy', sell: 'Sell' } as const;
@@ -47,7 +45,7 @@ export function TradeSheet({ leaving, onClose }: SheetProps) {
     </span>
   );
   return (
-    <Sheet title={`${TRADER.name}'s stall`} leaving={leaving} onClose={onClose} aside={purse}>
+    <Sheet title={`${TRADER.name}'s stall`} leaving={leaving} onClose={onClose} aside={purse} tall>
       <div className="talk">
         <Picture id="trader" />
         <p>{SAYS[page] ?? greeting}</p>
@@ -60,7 +58,7 @@ export function TradeSheet({ leaving, onClose }: SheetProps) {
         ))}
       </div>
       {page === 'buy' && <Wares />}
-      {page === 'sell' && <Counter />}
+      {page === 'sell' && <SellPage market={trader.market} name={TRADER.name} />}
       <div className="trade" hidden={page !== 'swap'}>
         {gift && <Gift gift={gift} />}
         {deals.map((deal, i) => (
@@ -74,7 +72,7 @@ export function TradeSheet({ leaving, onClose }: SheetProps) {
         )}
       </div>
       {page === 'swap' && <Growth />}
-      <p className="note trade__bye">{TRADER.bye}</p>
+      {page !== 'sell' && <p className="note trade__bye">{TRADER.bye}</p>}
     </Sheet>
   );
 }
@@ -203,67 +201,6 @@ function Wares() {
         );
       })}
     </div>
-  );
-}
-/** What the player brought in the gear bag. A tap sells it, and until they walk on it can come back. */
-function Counter() {
-  const { home, player } = useGame((s) => s.game);
-  const { trader } = home.surprises;
-  const items = useLive(() => player.items);
-  const { bag } = items;
-  const { sold } = trader;
-  return (
-    <div className="trade">
-      {bag.length > 0 ? (
-        <div className="slots slots--small slots--gear">
-          {bag.map(({ id }, i) => (
-            <Priced key={`${i}${id}`} id={id} verb="Sell" onClick={() => trader.sell(i)} />
-          ))}
-        </div>
-      ) : (
-        <p className="note">Your gear bag is empty. Whatever you forge and do not wear goes in there.</p>
-      )}
-      {sold.length > 0 && (
-        <>
-          <h3>Take back</h3>
-          <div className="slots slots--small slots--gear">
-            {sold.map(({ id }, i) => (
-              <Priced
-                key={`${i}${id}`}
-                id={id}
-                verb="Take back"
-                disabled={player.stock.coins < itemInfo(id).worth || !items.roomIn('bag')}
-                onClick={() => trader.buyBack(i)}
-              />
-            ))}
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
-function Priced(props: { id: ItemId; verb: string; disabled?: boolean; onClick: () => void }) {
-  const { id, verb, disabled = false, onClick } = props;
-  const { name, worth, tier } = itemInfo(id);
-  // Nobody should sell what they would rather wear.
-  const isBetter = useLive((g) => verb === 'Sell' && gains(g.player.items, id));
-  return (
-    <Button
-      look="plain"
-      cue={null}
-      className="slot slot--priced"
-      data-tier={tier}
-      disabled={disabled}
-      aria-label={`${verb}: ${name} for ${worth} coins`}
-      onClick={onClick}
-    >
-      <Picture id={itemPicture(id)} />
-      <b>
-        <Picture id="coin" />
-        {worth}
-      </b>
-      {isBetter && <Icon name="up" className="slot__better" />}
-    </Button>
   );
 }
 const wordsFor = ({ give, get }: Deal) => {
