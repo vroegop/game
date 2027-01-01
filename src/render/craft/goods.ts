@@ -1,5 +1,5 @@
 import { Group } from 'three';
-import { SEEDS, type DutyId, type LooseId } from '../../core/data';
+import { SEEDS, type LooseId } from '../../core/data';
 import { bake, build } from '../engine/geometry';
 import { tint, type Models } from '../engine/models';
 import { dye } from '../engine/paint';
@@ -233,17 +233,4 @@ export function needle(models: Models): Group {
   g.add(thread);
   g.rotation.z = -0.35;
   return new Group().add(g);
-}
-
-/** What helpers carry: a branch from under the trees, or a small piece of something else. */
-export function inHand(models: Models, duty: DutyId): Group {
-  if (duty !== 'wood') {
-    const piece = goods(models, duty);
-    piece.scale.multiplyScalar(0.7);
-    return new Group().add(piece);
-  }
-  const branch = models.make('branch', 0.3);
-  branch.rotation.z = Math.PI / 2;
-  branch.position.y = 0.12;
-  return branch;
 }

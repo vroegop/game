@@ -55,7 +55,7 @@ const village = (save: SaveData) => {
   player.quests.pinned = 'landmarks';
   player.stock.upgrades = { wood: 3, stone: 3 };
   save.home.surprises.next = 'none';
-  save.home.helpers = [{ id: 'fern', duties: ['wood', 'stone', 'ore'], ready: {} }];
+  save.home.helpers = [{ id: 'fern', errand: null, tired: false, choices: [] }];
 };
 
 const SHOTS: Record<string, Shot> = {

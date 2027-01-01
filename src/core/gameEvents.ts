@@ -8,7 +8,6 @@ import type {
   GearId,
   CropId,
   ItemId,
-  DutyId,
   FireId,
   FolkId,
   HelperId,
@@ -42,11 +41,12 @@ import type {
   SurpriseId,
   Loot,
   Tier,
+  WayId,
 } from './data';
 import type { SailSetting } from './home/boat';
 import type { Bed } from './home/fields';
 import type { Neighbor } from './home/folk';
-import type { Helper, WhyNot } from './home/helpers';
+import type { Helper } from './home/helpers';
 import type { KeeperWhy } from './home/keepers';
 import type { WhyStays } from './home/livestock';
 import type { Piece } from './home/pieces';
@@ -170,10 +170,10 @@ export interface GameEvents {
   comfortChanged: { comfort: number; up: boolean };
   fellAsleep: undefined;
   satDown: undefined;
-  /** A new day. `brought` is what came from helpers since the last one, `washedUp` what lies on the banks, `ore` what the mine sent. */
+  /** A new day. `back` is who of the helpers came back in the night, `washedUp` what lies on the banks, `ore` what the mine sent. */
   morning: {
     day: number;
-    brought: Goods;
+    back: HelperId[];
     washedUp: number;
     /** A star fell in the Highlands. */
     star: boolean;
@@ -445,8 +445,6 @@ export interface GameEvents {
   playerMovedIn: undefined;
   /** The player has a house with a bed at one more campfire. */
   campOpened: undefined;
-  /** A helper will live at a campfire without a chest. */
-  chestAdvised: { bed: Piece };
   seedPlanted: { at: Vec2 };
   treeGrown: { tree: Tree; from: number };
   /** The player chose where a house comes. */
@@ -461,11 +459,12 @@ export interface GameEvents {
   /** Someone in the world has something to say. */
   strangerTalks: { stranger: Stranger<HelperId> };
   helperMovedIn: { helper: Helper };
-  /** There is nothing left that they can do. */
-  helperIdle: { helper: Helper; why: WhyNot };
-  /** The player chose what they gather first. */
-  helperSteered: { helper: Helper; duty: DutyId };
-  helperBrought: { helper: Helper; goods: Goods };
+  /** The player chose what they fetch, and they set out. */
+  helperSent: { helper: Helper; way: WayId };
+  /** They are back, and hold what they found for the player. */
+  helperBack: { helper: Helper };
+  /** The player took it. `over` is what the chest had no room for, which lies on the ground. */
+  helperGave: { helper: Helper; goods: Goods; over: Goods };
   /** A helper with no way out was set free on the nearest open spot. */
   helperFreed: { from: Vec2; to: Vec2 };
 

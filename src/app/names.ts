@@ -140,7 +140,11 @@ export function workText(home: HomeSim, id: MinerId): string {
   if (home.crew.list.some(({ by }) => by === id)) return 'Builds';
   const work = home.workOf(id);
   if (work === 'mine') return 'Digs';
-  if (!work) return isHelper(id) ? 'Gathers' : 'At home';
+  const helper = home.helpers.find((one) => one.id === id);
+  if (helper?.isOut) return 'Is out';
+  if (helper?.haul) return 'Holds goods';
+  if (helper?.tired) return 'Asleep';
+  if (!work) return isHelper(id) ? 'Is free' : 'At home';
   const herds = new Set(home.livestock.keepers.of(id).map(whoIn));
   return herds.size > 1 ? 'With animals' : `With ${livestockInfo([...herds][0]!).herd.toLowerCase()}`;
 }

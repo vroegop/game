@@ -89,7 +89,7 @@ describe('Crew', () => {
     expect(home.crew.nextTime).toBe(BUILD_TIMES[4]);
   });
 
-  it('brings the helper into view with a hammer, and sends them home to gather afterwards', () => {
+  it('brings the helper into view with a hammer, and sends them home afterwards', () => {
     const { home, run, bring, leave, events } = start(cleared('mill'));
     const [fern] = home.helpers;
     let blows = 0;
@@ -97,16 +97,14 @@ describe('Crew', () => {
     const before = { ...fern!.body.position };
     bring('mill');
     expect(fern!.activity).toEqual({ what: 'build', at: 'mill' });
-    const { wood } = fern!.ready;
     run(25);
     expect(fern!.isBuilding).toBe(true);
     expect(distance(fern!.body.position, home.crew.edgeOf('mill', fern!.body.position))).toBeLessThan(3);
     expect(blows).toBeGreaterThan(5);
-    expect(fern!.ready.wood).toBe(wood);
     leave();
     run(60);
     expect(fern!.hasHammer).toBe(false);
-    expect(fern!.activity.what).not.toBe('build');
+    expect(fern!.activity).toEqual({ what: 'free' });
     expect(distance(fern!.body.position, before)).toBeLessThan(35);
   });
 
@@ -188,9 +186,9 @@ describe('Crew', () => {
     bring('mill');
     const later = start(undefined, game.save());
     expect(later.home.crew.list).toEqual(home.crew.list);
-    const { built, brought } = later.game.away(BUILD_TIMES[0]! + 30);
+    const { built, back } = later.game.away(BUILD_TIMES[0]! + 30);
     expect(built).toEqual(['lighthouse']);
-    expect(brought).toEqual({});
+    expect(back).toEqual([]);
     expect(later.game.away(BUILD_TIMES[1]!).built).toEqual(['mill']);
     expect(later.home.crew.list).toEqual([]);
   });

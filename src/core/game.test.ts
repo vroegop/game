@@ -424,6 +424,10 @@ describe('helpers', () => {
     expect(home.pieces.homes.map((bed) => bed.owner)).toEqual([0, 1]);
     expect(distance(helper!.body.position, helper!.bed)).toBeGreaterThan(20);
     const freed = count('helperFreed');
+    // They wait with the player for as long as somebody stands there.
+    run(5);
+    expect(distance(helper!.body.position, home.hero.position)).toBeLessThan(5);
+    home.hero.place({ x: 0, z: 8 });
     run(40);
     expect(freed).toHaveLength(0);
     expect(distance(helper!.body.position, helper!.bed)).toBeLessThan(16);
@@ -445,7 +449,7 @@ describe('helpers', () => {
     expect(again.home.strangers.promised.map(({ id }) => id)).toEqual(['fern']);
   });
 
-  it('need a second house with a bed, get out through the door, and bring wood', () => {
+  it('need a second house with a bed, and get out through the door to wait', () => {
     const { home, game, give, run, count } = start(cleared);
     give({ wood: 60 });
     const closed = count('roomClosed');
@@ -470,109 +474,13 @@ describe('helpers', () => {
     expect(inRoom(theirs, helper!.body.position)).toBe(true);
 
     const before = game.player.stock.count('wood');
-    let wentOut = false;
-    run(150, () => {
-      wentOut ||= !inRoom(theirs, helper!.body.position);
-    });
-    expect(wentOut).toBe(true);
-    expect(game.player.stock.count('wood')).toBeGreaterThan(before);
-    // They never fell a tree: only the player changes the world.
-    expect(count('treeFalls')).toHaveLength(0);
-  });
-
-  it('gather only near their own bed, and say so when nothing grows there', () => {
-    const { home, game, run, count } = start((s) => {
-      cleared(s);
-      s.home.helpers = [newHelper('fern')];
-      s.home.felled = homeLayout().trees.map((_, i) => i);
-      s.home.pieces.push({ id: 'bed', owner: 1, ...snap('thing', -3, -3, 0) });
-    });
-    const lost = count('helperIdle');
+    // Out of the door, to wait by the fire.
+    run(30);
+    expect(inRoom(theirs, helper!.body.position)).toBe(false);
+    expect(helper!.activity).toEqual({ what: 'free' });
     run(60);
-    expect(lost).toMatchObject([{ why: 'nowhere' }]);
-    expect(game.player.stock.count('wood')).toBe(0);
-    home.plants.plant({ x: 1, z: -3 }, new Rng(2)).left = 0.1;
-    run(100);
-    expect(game.player.stock.count('wood')).toBeGreaterThan(0);
-  });
-
-  it('keep working while the game is closed, until there is plenty of wood', () => {
-    const { game } = start((s) => {
-      s.player.stock.hasChest = true;
-      s.home.helpers = [newHelper('fern'), newHelper('bram')];
-      s.home.planted = [{ x: 4, z: 1, kind: 'pine', size: 1, turn: 0, left: 50 }];
-      s.home.pieces = [
-        { id: 'furnace', ...snap('thing', 1, 1, 0), furnace: { queue: ['ore'], left: 8, out: [] } },
-        { id: 'chest', ...snap('thing', -1, 1, 0) },
-      ];
-    });
-    expect(game.away(36 * 4)).toEqual({
-      brought: { wood: 4 },
-      bars: 1,
-      flour: 0,
-      cloth: 0,
-      trees: 1,
-      crops: 0,
-      built: [],
-      animals: {},
-      kept: [],
-      mine: null,
-    });
-    game.away(1e6);
-    expect(game.player.stock.count('wood')).toBe(16);
-  });
-
-  /** A chest and a helper's bed in the open, and a player who knows stone and copper. */
-  const knowing = (s: GameState) => {
-    cleared(s);
-    s.player.stock.upgrades = {};
-    s.player.quests.counts = { stone: 1, bar: 1 };
-    s.home.helpers = [newHelper('fern')];
-    s.home.pieces.push({ id: 'bed', owner: 1, ...snap('thing', -3, -3, 0) });
-  };
-
-  it('go on with the next thing when there is plenty, and say so when all is full', () => {
-    const { home, game, give, run, count } = start(knowing);
-    const { stock } = game.player;
-    const helper = home.helpers[0]!;
-    const idle = count('helperIdle');
-    give({ wood: 15 });
-    run(5);
-    expect(helper.activity).toEqual({ what: 'gather', duty: 'wood' });
-    run(140);
-    expect([stock.count('wood'), stock.count('stone') > 0]).toEqual([16, true]);
-    // Nobody showed them iron yet.
-    expect(helper.whyNot('iron')).toBe('locked');
-    give({ stone: 16, ore: 16 });
-    run(60);
-    expect(helper.activity).toEqual({ what: 'idle', why: 'full' });
-    expect(idle).toMatchObject([{ why: 'full' }]);
-    // The player uses some, and they start again.
-    stock.use('stone', 5);
-    run(5);
-    expect(helper.activity).toEqual({ what: 'gather', duty: 'stone' });
-  });
-
-  it('do first what the player wants first, at once', () => {
-    const { home, game, run } = start(knowing);
-    const helper = home.helpers[0]!;
-    run(6);
-    expect(helper.activity).toEqual({ what: 'gather', duty: 'wood' });
-    helper.putFirst('iron');
-    expect(helper.duties[0]).toBe('wood');
-    helper.putFirst('ore');
-    run(1);
-    expect(helper.activity).toEqual({ what: 'gather', duty: 'ore' });
-    run(200);
-    expect(game.player.stock.count('ore')).toBeGreaterThan(0);
-    expect(game.save().home.helpers[0]!.duties).toEqual(['ore', 'wood', 'stone', 'tin', 'iron']);
-  });
-
-  it('go down their list while the game is closed', () => {
-    const { game } = start(knowing);
-    game.away(1e6);
-    expect(game.player.stock.chest).toEqual({ wood: 16, stone: 16, ore: 16 });
-    expect(game.home.helpers[0]!.activity).toEqual({ what: 'idle', why: 'full' });
+    // They take nothing by themselves.
+    expect(game.player.stock.count('wood')).toBe(before);
   });
 });
 
@@ -742,7 +650,7 @@ describe('energy', () => {
     expect(home.offer).toMatchObject({ id: 'sleep', label: 'Sleep', ready: true });
   });
 
-  it('lets helpers work on while the player is worn out, and sends them to bed together', () => {
+  it('lets helpers stay up while the player is worn out, and sends them to bed together', () => {
     const { game, home, run } = start((s) => {
       HOUSED(30)(s);
       s.home.helpers = [newHelper('fern')];
@@ -755,9 +663,7 @@ describe('energy', () => {
     run(60);
     expect(game.player.energy.left).toBe(0);
     expect(helper.asleep).toBe(false);
-    const { wood } = helper.ready;
-    run(10);
-    expect(helper.ready.wood).not.toBe(wood);
+    helper.errand = { way: 'woods', goods: { wood: 5 }, left: 0 };
 
     home.hero.place({ x: -2, z: -1.4 });
     run(0.1);

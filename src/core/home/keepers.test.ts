@@ -73,13 +73,11 @@ describe('somebody who looks after the animals', () => {
     expect(keepers.at(hens)).toBeNull();
     expect(player.quests.did('keeper')).toBe(true);
   });
-  it('gathers nothing and digs nothing meanwhile', () => {
+  it('fetches nothing and digs nothing meanwhile', () => {
     const { home, keepers, hens, fern, run } = start();
     keepers.choose(hens, 'fern');
-    const before = { ...fern.ready };
     run(5);
-    expect(fern.ready).toEqual(before);
-    expect(fern.away(HOUR)).toEqual({});
+    expect(fern.isFree).toBe(false);
     expect(fern.activity).toMatchObject({ what: 'care', whose: ['hen'], why: null });
     home.repairs.isDone = () => true;
     home.mine.send('fern');

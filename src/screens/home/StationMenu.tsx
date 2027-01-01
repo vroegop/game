@@ -1,7 +1,7 @@
 import { type ComponentProps, type Ref, useEffect, useRef, useState } from 'react';
 import { useLive } from '../../app/live';
 import { overlay } from '../../app/overlay';
-import { CAN_FILLS, percent, WATER_HELPS, workText } from '../../app/feedback';
+import { CAN_FILLS, duration, listOf, percent, WATER_HELPS, workText } from '../../app/feedback';
 import { say } from '../../app/messages';
 import { explainPrice, type Price } from '../../app/priceTip';
 import { animalPicture, nameOf, STUCK } from '../../app/names';
@@ -9,6 +9,7 @@ import { useGame } from '../../app/store';
 import {
   COW,
   cropInfo,
+  entries,
   livestockInfo,
   mealInfo,
   PERKS,
@@ -25,8 +26,10 @@ import {
   JOBS,
   stationInfo,
   seedOf,
+  WAYS,
   type CropId,
   type GoodId,
+  type Goods,
   type JobId,
   type LivestockId,
   type MealId,
@@ -71,6 +74,7 @@ const menus = {
   field: FieldMenu,
   cow: CowMenu,
   barn: BarnMenu,
+  helper: HelperMenu,
   dishes: DishesMenu,
 } satisfies Record<Exclude<Menu['id'], 'campfire'>, unknown>;
 
@@ -84,7 +88,11 @@ export function StationMenu() {
   // The hero goes from bed to bed, and the menu stays.
   return (
     <Content
-      key={shown.id === 'field' ? shown.id : (shown.piece?.key ?? shown.cow?.number ?? shown.id)}
+      key={
+        shown.id === 'field'
+          ? shown.id
+          : (shown.piece?.key ?? shown.cow?.number ?? shown.helper?.id ?? shown.id)
+      }
       menu={shown}
       leaving={leaving}
     />
@@ -636,6 +644,73 @@ function LassoCard({ cow }: { cow: Cow }) {
             : STAYS[why]}
       </span>
     </QuickCard>
+  );
+}
+
+// ---------- A helper ----------
+
+/** Three errands to choose from. Or what they brought, for the player to take. */
+function HelperMenu({ menu, leaving }: Props) {
+  const helper = menu.helper!;
+  const haul = useLive(() => helper.haul);
+  const choices = useLive(() => helper.choices);
+  // Once something is picked, the menu still has to leave the screen.
+  const [shown] = useState(() => ({ haul, choices }));
+  const goods = haul ?? (choices.length ? null : shown.haul);
+  return (
+    <Panel
+      label={helper.name}
+      leaving={leaving}
+      top={
+        <p>
+          <b>{goods ? 'Look what I found!' : 'What shall I fetch?'}</b>
+          <small>
+            {goods
+              ? helper.tired
+                ? `After this ${helper.name} sleeps until tomorrow`
+                : 'And then I can go again'
+              : `${helper.name} is back in ${duration(Math.round(helper.takes / 10) * 10)}`}
+          </small>
+        </p>
+      }
+    >
+      {goods ? (
+        <QuickCard
+          label={`Take ${listOf(goods)}`}
+          className="quick-card--errand quick-card--haul"
+          onPick={() => helper.give()}
+        >
+          <Haul goods={goods} />
+          <span className="errand__take">Take it</span>
+        </QuickCard>
+      ) : (
+        (choices.length ? choices : shown.choices).map(({ way, goods: haulOf }) => (
+          <QuickCard
+            key={way}
+            label={`${WAYS[way].name}: ${listOf(haulOf)}`}
+            className="quick-card--errand"
+            onPick={() => helper.send(way)}
+          >
+            <b>{WAYS[way].name}</b>
+            <Haul goods={haulOf} />
+          </QuickCard>
+        ))
+      )}
+    </Panel>
+  );
+}
+/** Every kind with its picture, its number and its name. */
+function Haul({ goods }: { goods: Goods }) {
+  return (
+    <span className="errand__goods">
+      {entries(goods).map(([good, n]) => (
+        <span key={good} className="errand__good">
+          <Picture id={good} />
+          <i>{n}</i>
+          <small>{GOODS[good].name}</small>
+        </span>
+      ))}
+    </span>
   );
 }
 

@@ -182,6 +182,59 @@ button.quick-card:active {
   animation: breathe 1.6s ease-in-out infinite;
 }
 
+/* What a helper can fetch, and what they brought. */
+.quick-card--errand {
+  flex: 1 1 0;
+  min-width: 0;
+  gap: 7px;
+  padding: 9px 4px 11px;
+}
+.quick-card--errand > b {
+  font: 400 calc(15px * var(--text))/1.1 var(--font-display);
+}
+.errand__goods {
+  display: grid;
+  gap: 7px;
+  width: 100%;
+}
+.errand__good {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: center;
+  align-items: center;
+  column-gap: 5px;
+}
+.errand__good img {
+  width: 36px;
+  height: 36px;
+}
+.errand__good i {
+  font: 400 21px/1 var(--font-display);
+}
+.errand__good small {
+  grid-column: 1 / -1;
+  font-size: calc(12px * var(--text));
+  font-weight: 800;
+  line-height: 1.05;
+  color: var(--muted);
+}
+.quick-card--haul {
+  background: var(--card-chosen);
+  box-shadow: inset 0 0 0 3px var(--gold-dark);
+}
+.quick-card--haul .errand__goods {
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  padding-top: 4px;
+}
+.errand__take {
+  margin-top: 5px;
+  padding: 11px 32px 12px;
+  border-radius: 15px;
+  background: var(--gold);
+  font: 400 19px/1 var(--font-display);
+}
+
 /* What to sow, and how long it takes. */
 .quick-card--crop[aria-pressed='true'] {
   background: var(--card-chosen);

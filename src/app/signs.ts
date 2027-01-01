@@ -1,6 +1,5 @@
 import type { PictureId } from '../assets/pictures';
 import {
-  DUTIES,
   entries,
   GOODS,
   GREAT_FIRES,
@@ -14,6 +13,7 @@ import {
   total,
   TRADER,
   VILLAGE,
+  WAYS,
   type DeedId,
   type FireId,
   type Goods,
@@ -23,7 +23,7 @@ import {
 import type { Game } from '../core/game';
 import { siteName, type BuildState } from '../core/home/crew';
 import { isHelper } from '../core/home/deepMine';
-import type { Helper, WhyNot } from '../core/home/helpers';
+import type { Helper } from '../core/home/helpers';
 import { whoIn, type Barn } from '../core/home/livestock';
 import type { Station } from '../core/home/works';
 import { inWords, lowerFirst } from './feedback';
@@ -257,21 +257,17 @@ function aboutSomeone(name: string, game: Game): SignWords | null {
   return helper ? { picture: helper.id, name: helper.name, why: `${helperDoes(helper)}.` } : null;
 }
 
-const IDLE: Record<WhyNot, string> = {
-  full: 'Nothing to do: storage is almost full',
-  nowhere: 'Nothing to do: nothing to gather near the bed',
-  noChest: 'Waits for a chest to put things in',
-  locked: 'Nothing to do',
-};
-/** What a helper does now, in a sentence. */
-export function helperDoes({ activity }: Helper): string {
+/** What a helper does now, and what the player can do about it. */
+export function helperDoes({ name, activity }: Helper): string {
   switch (activity.what) {
-    case 'gather':
-      return DUTIES[activity.duty].doing;
-    case 'bring':
-      return `Brings in ${GOODS[activity.duty].name.toLowerCase()}`;
+    case 'free':
+      return `Can fetch something. Walk up to ${name} and choose`;
+    case 'out':
+      return `Went ${WAYS[activity.way].words} for you`;
+    case 'haul':
+      return `Is back. Walk up to ${name} and take it`;
     case 'build':
-      return `Builds at ${siteName(activity.at)}. Then they gather again`;
+      return `Builds at ${siteName(activity.at)}`;
     case 'mine':
       return activity.waits ? 'Waits at the mine: the cart is full' : 'Digs in the Deep Mine';
     case 'care': {
@@ -281,9 +277,7 @@ export function helperDoes({ activity }: Helper): string {
         : `Looks after your ${inWords(herds)}`;
     }
     case 'sleep':
-      return 'Asleep. Sleep too, and a new day starts';
-    case 'idle':
-      return IDLE[activity.why];
+      return activity.tired ? 'Asleep. Sleep too, and there is more to choose from' : 'Asleep, like you';
   }
 }
 

@@ -6,7 +6,7 @@ export const SKILLS = {
   mining: { name: 'Mining', gives: 'Mine faster, later more ore' },
   smelting: { name: 'Smelting', gives: 'Melt better metals' },
   smithing: { name: 'Smithing', gives: 'Forge better tools and armour' },
-  building: { name: 'Building', gives: 'Helpers work faster' },
+  building: { name: 'Building', gives: 'Helpers bring back more' },
   farming: { name: 'Farming', gives: 'Work the land faster, on more land' },
   fishing: { name: 'Fishing', gives: 'More time for a perfect pull' },
   hunting: { name: 'Hunting', gives: 'Quieter steps, a steadier bow' },

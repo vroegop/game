@@ -54,7 +54,7 @@ export const CHAPTERS: readonly Chapter[] = [
     name: 'Helping hands',
     icon: 'lighthouse',
     text: 'Somebody lights a fire in the Whispering Pines',
-    quests: ['meet', 'helper', 'mendLighthouse'],
+    quests: ['meet', 'helper', 'errand', 'mendLighthouse'],
     aside: [
       ['gate', 'stones', 'village'],
       ['furnish', 'oak', 'upgrade'],

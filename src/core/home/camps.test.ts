@@ -137,21 +137,6 @@ describe('a campfire', () => {
     build([['bed', -3, -3, 0]], AWAY);
     expect(home.problemWith('bed', snap('thing', AWAY.x - 1, AWAY.z - 1, 0), own)).toMatch(/already have/);
   });
-
-  it('advises a chest with the first bed for a helper, unless there is one', () => {
-    const advice = (chest: readonly Plan[]) => {
-      const { build, seen } = start((s) => {
-        s.player.stock.hasChest = true;
-        s.home.pieces = standing([...HOUSE, ...chest]);
-      });
-      const advised = seen('chestAdvised');
-      build([['bed', 3, -3, 0]]);
-      build([['bed', 5, -3, 0]]);
-      return advised.length;
-    };
-    expect(advice([])).toBe(1);
-    expect(advice([['chest', 1, 1, 0]])).toBe(0);
-  });
 });
 
 describe('build mode', () => {
@@ -241,7 +226,6 @@ describe('a home from before campfires', () => {
     expect(distance(fire, AWAY)).toBeLessThan(CAMPFIRE.radius);
     expect(home.camps.at(AWAY)!.open).toBe(true);
     expect(why('barrel', AWAY.x - 7, AWAY.z - 1)).toBe('');
-    expect(home.helpers[0]!.whyNot('wood')).not.toBe('noChest');
     expect(home.pieces.list.some((p) => p.id === 'anvil')).toBe(true);
     expect(game.save().home.needsCamps).toBeUndefined();
   });

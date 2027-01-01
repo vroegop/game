@@ -172,6 +172,7 @@ export class DeepMine {
     const { state, home } = this;
     if (!this.isOpen || !this.people.includes(id)) return;
     const isIn = state.crew.includes(id);
+    if (!isIn && home.isTaken(id)) return;
     state.crew = isIn ? state.crew.filter((other) => other !== id) : [...this.crew, id].slice(-this.places);
     this.version += 1;
     if (!isIn) {

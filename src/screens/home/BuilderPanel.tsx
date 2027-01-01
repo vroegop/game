@@ -191,11 +191,7 @@ function Styles({ ids, chosen }: { ids: readonly PieceId[]; chosen: PieceId }) {
 function useNote(): string {
   return useLive(({ home, player }) => {
     const { id, moving, helperBed, spot } = home.builder;
-    if (helperBed) {
-      const { name, trees } = helperBed;
-      if (!trees) return `No trees here for ${name} to gather beneath`;
-      return `${name} would gather beneath ${trees} ${trees === 1 ? 'tree' : 'trees'} here`;
-    }
+    if (helperBed) return `${helperBed} will sleep here`;
     if (moving) return 'Drag it somewhere else, or turn it';
     const { comfort, cost } = pieceInfo(id);
     if (comfort || TROPHIES.includes(id)) {

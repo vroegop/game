@@ -34,10 +34,9 @@ export function AwaySheet({ leaving, onClose }: SheetProps) {
   // Closing the sheet clears the report, and the sheet still has to leave the screen.
   const [report] = useState(() => useGame.getState().away);
   if (!report) return null;
-  const { brought, bars, flour, cloth, trees, crops, built, mine, animals, kept } = report;
+  const { back, bars, flour, cloth, trees, crops, built, mine, animals, kept } = report;
   const lines: [PictureId, string][] = [];
-  for (const [good, n] of entries(brought))
-    lines.push([good, `Your helpers brought ${n} ${GOODS[good].name.toLowerCase()}`]);
+  for (const { id, goods } of back) lines.push([id, `${nameOf(id)} is back with ${listOf(goods)}`]);
   const byKeeper = new Map<KeeperId, { brought: Goods; used: Goods }>();
   for (const { id, brought: more, used } of kept) {
     const all = byKeeper.get(id) ?? { brought: {}, used: {} };

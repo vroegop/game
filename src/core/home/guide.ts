@@ -158,6 +158,8 @@ export type Step =
   | { do: 'building'; at: SiteId; by: string | null }
   /** Everything is there, and nobody to build with it. */
   | { do: 'findHelper'; name: string }
+  /** Somebody can fetch something, or has other work first. */
+  | { do: 'ask' | 'askLater'; name: string }
   /** The player's campfire is out, and it is time to sleep. */
   | { do: 'light' }
   /** The backpack is full. */
@@ -699,6 +701,13 @@ export class Guide {
       }
       case 'helper':
         return this.toHouse();
+      case 'errand': {
+        const { helpers } = this.home;
+        const helper = helpers.find((one) => one.isFree) ?? helpers[0];
+        if (!helper) return this.toHouse();
+        this.step = { do: helper.isFree ? 'ask' : 'askLater', name: helper.name };
+        return { type: 'person', id: helper.id, at: helper.body.position };
+      }
       case 'plant':
         if (stock.seeds) return this.toBuild('seed');
         return this.lying('seed') ?? this.tree();

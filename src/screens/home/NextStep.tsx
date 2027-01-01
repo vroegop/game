@@ -92,6 +92,10 @@ function Words({ step }: { step: Step }) {
       return 'Light your campfire, and then sleep';
     case 'building':
       return step.by ? `${step.by} builds at ${siteName(step.at)}` : 'It waits until a helper has time';
+    case 'ask':
+      return `Walk up to ${step.name}, and choose what to bring`;
+    case 'askLater':
+      return `${step.name} is busy. Ask when that is done`;
     case 'findHelper':
       return `It takes a helper. Find ${step.name} under the smoke`;
     case 'wait':

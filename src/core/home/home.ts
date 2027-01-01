@@ -24,7 +24,6 @@ import {
   HELPER_IDS,
   HELPER,
   LANDMARK_IDS,
-  type DutyId,
   FAVORS,
   folkInfo,
   PICKUP,
@@ -81,7 +80,6 @@ import type { FishChance } from '../rules/fishing';
 import { blockWalls, inRoom, snap, type Placed, type Room, type Spot } from '../rules/grid';
 import { Near } from '../rules/near';
 import type { Ashore, LandId } from '../rules/stock';
-import { helpersWant } from '../rules/helpers';
 import { newSoil, type Chore } from '../rules/fields';
 import { spoilsHouse, stateOf } from '../rules/houses';
 import { Ground, type Circle } from '../rules/path';
@@ -148,7 +146,6 @@ import {
   type PlantsState,
   type Sapling,
   type Target,
-  type Tree,
 } from './plants';
 
 export interface HomeState extends PlantsState {
@@ -162,8 +159,6 @@ export interface HomeState extends PlantsState {
   helpers: HelperState[];
   /** Those who wait for a home that the player promised. */
   promised: HelperId[];
-  /** What helpers brought in since the morning. */
-  brought: Goods;
   /** What the dock still needs. */
   dock: Goods;
   boat: BoatState | null;
@@ -215,7 +210,6 @@ export const newHome = (): HomeState => ({
   loose: [{ what: 'flint', ...FIRST_FLINT }],
   helpers: [],
   promised: [],
-  brought: {},
   dock: { ...DOCK_COST },
   boat: null,
   harbor: 0,
@@ -250,15 +244,39 @@ export interface Site extends Vec2 {
 
 /** The menu of something that the hero stands at. The player can walk on without closing it first. */
 export type PlaceMenu =
-  | { id: 'chest' | 'field' | 'barn'; piece: Piece; station?: undefined; at?: undefined; cow?: undefined }
+  | {
+      id: 'chest' | 'field' | 'barn';
+      piece: Piece;
+      station?: undefined;
+      at?: undefined;
+      cow?: undefined;
+      helper?: undefined;
+    }
   /** To milk or to attack. */
-  | { id: 'cow'; cow: Cow; piece?: undefined; station?: undefined; at?: undefined }
+  | { id: 'cow'; cow: Cow; piece?: undefined; station?: undefined; at?: undefined; helper?: undefined }
+  /** What to fetch, or what they brought. */
+  | { id: 'helper'; helper: Helper; piece?: undefined; station?: undefined; at?: undefined; cow?: undefined }
   /** What has a queue. The mill is no piece, because nobody built it here. */
-  | { id: StationId; piece: Piece | null; station: Station; at?: undefined; cow?: undefined }
-  | { id: 'campfire'; piece?: undefined; station?: undefined; at: Vec2; cow?: undefined };
+  | {
+      id: StationId;
+      piece: Piece | null;
+      station: Station;
+      at?: undefined;
+      cow?: undefined;
+      helper?: undefined;
+    }
+  | { id: 'campfire'; piece?: undefined; station?: undefined; at: Vec2; cow?: undefined; helper?: undefined };
 /** Or the dishes, which the player opens anywhere with the button. */
 export type QuickMenu =
-  PlaceMenu | { id: 'dishes'; piece?: undefined; station?: undefined; at?: undefined; cow?: undefined };
+  | PlaceMenu
+  | {
+      id: 'dishes';
+      piece?: undefined;
+      station?: undefined;
+      at?: undefined;
+      cow?: undefined;
+      helper?: undefined;
+    };
 
 /** What the button beside the thumb does right now. */
 export interface Offer {
@@ -335,8 +353,8 @@ const WAITS_AT: readonly Offer['id'][] = [
 ];
 
 export interface AwayReport {
-  /** From the helpers. */
-  brought: Goods;
+  /** Helpers who came back, with what they hold. */
+  back: { id: HelperId; goods: Goods }[];
   bars: number;
   flour: number;
   cloth: number;
@@ -376,6 +394,17 @@ const STATION_REACH = 2.5;
 const BOARD_REACH = 2.1;
 /** Seconds of standing still before a menu opens. Less than `SETTLE`, or the hero would start to chop first. */
 const MENU_AFTER = 0.08;
+/** What the hero can do something at. */
+const STATIONS_HERE = [
+  'furnace',
+  'anvil',
+  'chest',
+  'gearchest',
+  'fishpot',
+  'loom',
+  'dummy',
+  ...BARN_IDS,
+] as const;
 /** A menu that was put away opens by itself again once the hero was this far from it. */
 const LEAVES = 3.5;
 /** These come and go with every stroke of the hero, so they do not show beside the field and the dishes. */
@@ -443,8 +472,6 @@ export class HomeSim {
   readonly folk: Folk;
   /** The house that the player is building. */
   readonly plan: HousePlan;
-  /** What helpers brought in since the morning. */
-  brought: Goods;
 
   /** From the thumb stick: where to walk, and how fast (0 to 1). */
   /** The thumb: the way it walks and how fast. On a boat `across` is the rudder and `up` the sail. */
@@ -523,7 +550,6 @@ export class HomeSim {
     this.plan = new HousePlan(this, state.plan);
     this.gate = site(GATE, GATE.cost, state.gate);
     this.dock = site(onDock(1), DOCK_COST, state.dock);
-    this.brought = { ...state.brought };
     this.greatFires = new GreatFires(this, state.greatFires);
     for (const l of state.loose) this.lay(l.what, l);
     this.fixed = new Near<Circle>([
@@ -604,7 +630,6 @@ export class HomeSim {
       loose: this.loose.filter((l) => l.taken === null).map(({ what, x, z }) => ({ what, x, z })),
       helpers: this.helpers.map((helper) => helper.save()),
       promised: this.strangers.promised.map(({ id }) => id),
-      brought: { ...this.brought },
       dock: { ...this.dock.left },
       boat: this.boat.save(),
       harbor: this.harbor.level,
@@ -833,7 +858,7 @@ export class HomeSim {
     this.fillPots(dt);
     this.livestock.pass(dt);
     this.mine.pass(dt, this.crew.pass(dt).busy);
-    for (const helper of this.helpers) helper.pass(dt);
+    for (const helper of this.helpers) if (helper.pass(dt)) this.events.emit('helperBack', { helper });
     this.drops.update(dt);
   }
 
@@ -860,14 +885,13 @@ export class HomeSim {
     const { busy, built } = this.crew.pass(seconds);
     const { made: animals, kept } = this.livestock.away(seconds, busy);
     const mine = this.mine.crew.length ? this.mine.pass(seconds, busy, true) : null;
-    const brought: Goods = {};
-    for (const helper of this.helpers)
-      for (const [good, n] of entries(helper.away(seconds - (busy.get(helper) ?? 0))))
-        brought[good] = (brought[good] ?? 0) + n;
+    const back = this.helpers
+      .filter((helper) => helper.pass(seconds))
+      .map(({ id, haul }) => ({ id, goods: { ...haul } }));
     const flour = made('flour') - flourBefore;
     const cloth = made('cloth') - clothBefore;
     return {
-      brought,
+      back,
       bars: countBars() - barsBefore,
       flour,
       cloth,
@@ -1050,6 +1074,10 @@ export class HomeSim {
     if (this.mine.has(id)) this.mine.send(id);
     this.livestock.keepers.free(id);
     this.events.emit('changed', undefined);
+  }
+  /** A helper who fetches something, or sleeps after that, and takes no other work. */
+  isTaken(id: MinerId): boolean {
+    return !!this.helpers.find((helper) => helper.id === id)?.isTaken;
   }
   /** The work that the player gave somebody, instead of what they do by themselves. */
   workOf(id: MinerId): 'mine' | 'animals' | null {
@@ -1742,7 +1770,6 @@ export class HomeSim {
     if (id === 'field') player.reach('field');
     if (piece.suit) player.reach('stand');
     if (worksAs(id, 'chest')) player.reach('chest');
-    if (id === 'bed' && piece.owner !== PLAYER) this.adviseChest(piece);
     this.roomsClosed(closed);
     return true;
   }
@@ -1781,17 +1808,6 @@ export class HomeSim {
     player.reach(roleOf(id) ? 'restyle' : 'rare');
     this.roomsClosed([]);
     return true;
-  }
-  /** Helpers put things in a chest. The player hears so with the first bed for a helper at every campfire. */
-  private adviseChest(bed: Piece): void {
-    this.timers.after(CHEST_ADVICE_AFTER, () => {
-      const camp = this.camps.of(bed);
-      if (!camp || camp.chest || this.folk.owns(bed.owner)) return;
-      const forHelpers = camp.items.filter(
-        (p) => p.id === 'bed' && p.owner !== PLAYER && !this.folk.owns(p.owner),
-      );
-      if (forHelpers.length === 1) this.events.emit('chestAdvised', { bed });
-    });
   }
   /** The captain that comes first on the next trip. */
   hunt(id: CaptainId): void {
@@ -1949,30 +1965,22 @@ export class HomeSim {
     player.reach('furnish', change.comfort);
     events.emit('comfortChanged', change);
   }
-  /** Trees that a helper with a bed here would gather beneath. */
-  treesNear(bed: Vec2): Tree[] {
-    return this.plants.near
-      .around(bed, HELPER.reach)
-      .filter((p): p is Tree => p.type === 'tree' && distance(p, bed) < HELPER.reach);
-  }
-  /** Whether helpers may put down more of something. */
-  hasRoom(duty: DutyId, land: LandId): boolean {
-    return helpersWant(this.player.stock, duty, land) > 0;
-  }
-  /** How many more helpers should gather, next to what they have ready. */
-  wanted(duty: DutyId, land: LandId): number {
-    const ready = this.helpers.reduce(
-      (n, helper) => (helper.land === land ? n + Math.floor(helper.ready[duty]) : n),
-      0,
+  /** Who stands beside the hero and has something to ask or to give. */
+  get helperNear(): Helper | null {
+    const { position } = this.hero;
+    return (
+      this.helpers.find(
+        (helper) =>
+          (helper.isFree ? helper.choices.length > 0 : helper.haul) &&
+          !helper.asleep &&
+          !helper.body.hidden &&
+          distance(helper.body.position, position) < HELPER.asks,
+      ) ?? null
     );
-    return helpersWant(this.player.stock, duty, land) - ready;
   }
-  /** A helper puts something in the chest, as long as there is room. Returns how many. */
-  bringIn(duty: DutyId, most: number, land: LandId): number {
-    let n = 0;
-    while (n < most && this.hasRoom(duty, land) && this.player.stock.receive(duty, land)) n += 1;
-    if (n) this.brought[duty] = (this.brought[duty] ?? 0) + n;
-    return n;
+  /** Whether a piece has a menu or a button when the hero stands at it. */
+  hasOffer({ id }: Piece): boolean {
+    return (STATIONS_HERE as readonly PieceId[]).includes(id) || id === 'bed' || id === 'campfire';
   }
 
   private growUp(sapling: Sapling): boolean {
@@ -2019,8 +2027,9 @@ export class HomeSim {
     return this.putAway.some((away) => sameMenu(away.menu, menu));
   }
   /** Whether the hero stands where this menu opens. */
-  private isAtMenu({ id, piece, at, cow }: PlaceMenu): boolean {
+  private isAtMenu({ id, piece, at, cow, helper }: PlaceMenu): boolean {
     if (cow) return this.herds.near === cow;
+    if (helper) return this.helperNear === helper;
     if (id === 'field') return this.fields.near !== null;
     if (id === 'mill') return this.repairs.isBeside('mill');
     if (at) return this.hearths.near !== null && samePlace(this.hearths.near, at);
@@ -2048,11 +2057,9 @@ export class HomeSim {
   /** Stations and planted trees within reach, the closest first. */
   private get placesHere(): (Piece | Plant)[] {
     const near = (p: Vec2) => distance(p, this.hero.position);
-    const places: (Piece | Plant)[] = (
-      ['furnace', 'anvil', 'chest', 'gearchest', 'fishpot', 'loom', 'dummy', ...BARN_IDS] as const
-    )
-      .map((id) => this.pieces.nearest(id, this.hero.position))
-      .filter((p): p is Piece => p !== null && near(p) < STATION_REACH);
+    const places: (Piece | Plant)[] = STATIONS_HERE.map((id) =>
+      this.pieces.nearest(id, this.hero.position),
+    ).filter((p): p is Piece => p !== null && near(p) < STATION_REACH);
     const own = this.plants.near.around(this.hero.position, 2.4).find((p) => isOwn(p) && near(p) < 2.4);
     if (own) places.push(own);
     return places.sort((a, b) => near(a) - near(b));
@@ -2123,6 +2130,13 @@ export class HomeSim {
       if (!this.isPutAway(menu)) return { id: 'menu', label: 'Cow', ready: true, menu, run: () => undefined };
     }
     const station = this.stationFirst;
+    const helper = opens && !this.night.atBed && this.helperNear;
+    // Nobody who comes by takes the place of a menu that is open.
+    if (helper && (!station || (this.menu?.piece !== station && isCloser(hero, helper.body, station)))) {
+      const menu: PlaceMenu = { id: 'helper', helper };
+      if (!this.isPutAway(menu))
+        return { id: 'menu', label: helper.name, ready: true, menu, run: () => undefined };
+    }
     if (station) {
       const offer = this.offerAtPiece(station, opens);
       const comes = menus && !this.menuShut && !this.putAway.some(({ menu }) => menu.piece === station);
@@ -2462,11 +2476,13 @@ export class HomeSim {
 
 /** Something of the craters. Planted starwood is the player's own. */
 const isStar = (p: Plant) => p.index !== null && (p.kind === 'star' || p.kind === 'starPine');
+const isCloser = (to: Body, a: Body, b: Vec2) => distance(a.position, to.position) < distance(b, to.position);
 const samePlace = (a: Vec2, b: Vec2) => a.x === b.x && a.z === b.z;
 /** Beds of one field share a menu. */
 const sameMenu = (a: QuickMenu, b: QuickMenu) =>
   a.id === b.id &&
-  (a.id === 'field' || (a.at && b.at ? samePlace(a.at, b.at) : a.piece === b.piece && a.cow === b.cow));
+  (a.id === 'field' ||
+    (a.at && b.at ? samePlace(a.at, b.at) : a.piece === b.piece && a.cow === b.cow && a.helper === b.helper));
 /** For example "1:20". */
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 const sameOffer = (a: Offer | null, b: Offer | null) =>
@@ -2477,7 +2493,8 @@ const sameOffer = (a: Offer | null, b: Offer | null) =>
   sameFishes(a?.fishes, b?.fishes) &&
   a?.menu?.id === b?.menu?.id &&
   a?.menu?.piece === b?.menu?.piece &&
-  a?.menu?.cow === b?.menu?.cow;
+  a?.menu?.cow === b?.menu?.cow &&
+  a?.menu?.helper === b?.menu?.helper;
 /** Whether the player would read the same chances. */
 const sameFishes = (a: readonly FishChance[] = [], b: readonly FishChance[] = []) =>
   a.length === b.length &&
@@ -2494,9 +2511,6 @@ const site = ({ x, z }: Vec2, cost: Goods, left: Goods): Site => ({
 /** The tool and the level that a tree or rock takes. */
 const takes = (plant: Target) => (plant.type === 'tree' ? timberOf(plant.kind) : ROCKS[plant.kind]);
 const goodsOf = (plant: Target): GoodId => (plant.type === 'tree' ? timberOf(plant.kind).gives : plant.kind);
-
-/** After the news that a helper moved in. */
-const CHEST_ADVICE_AFTER = 1.2;
 
 /** From the last blow until the trunk hits the ground. */
 export const TREE_FALL_SECONDS = 0.85;

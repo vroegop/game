@@ -105,11 +105,11 @@ export class Crew {
     if (!build.by) events.emit('buildWaits', { id });
     if (wasPinned) events.emit('questNext', undefined);
   }
-  /** Gives everyone who is free the first thing that waits. */
+  /** Gives everyone who is free the first thing that waits. Whoever is out for the player takes it when they are back. */
   private share(): void {
     for (const build of this.list) {
       if (build.by) continue;
-      const free = this.home.helpers.find((helper) => !this.jobOf(helper));
+      const free = this.home.helpers.find((helper) => !this.jobOf(helper) && !helper.isOut);
       if (!free) return;
       build.by = free.id;
       this.home.events.emit('buildBegan', { id: build.id, helper: free, seconds: this.timeLeft(build) });

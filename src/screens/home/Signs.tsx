@@ -358,26 +358,27 @@ function AnimalSign({ barn }: { barn: Barn }) {
   );
 }
 
-/** Above a helper who is close: what they gather, and how far the next piece is. */
+/** Above a helper who is close: what they do, that they wait for the player, or what they brought. */
 function HelperSign({ helper }: { helper: Helper }) {
   const doing = useLive(() => helper.activity);
+  const first = useLive(() => helper.haul && entries(helper.haul)[0]?.[0]);
   const picture =
-    'duty' in doing
-      ? doing.duty
-      : doing.what === 'build'
-        ? 'hammer'
-        : doing.what === 'mine' && !doing.waits
-          ? 'minecart'
-          : doing.what === 'care' && !doing.why
-            ? 'basket'
-            : null;
+    first ??
+    (doing.what === 'build'
+      ? 'hammer'
+      : doing.what === 'mine' && !doing.waits
+        ? 'minecart'
+        : doing.what === 'care' && !doing.why
+          ? 'basket'
+          : null);
+  const calls = !!first || doing.what === 'free';
   return (
     <div
       ref={overlay.ref(`helper-${helper.owner}`)}
-      className={`helper-sign ${picture ? '' : 'helper-sign--idle'}`}
-      hidden={doing.what === 'sleep'}
+      className={`helper-sign ${calls ? 'helper-sign--calls' : ''}`}
+      hidden={doing.what === 'sleep' || doing.what === 'out'}
     >
-      <Ring>{picture ? <Picture id={picture} /> : <b>!</b>}</Ring>
+      <Ring part={first ? 1 : 0}>{picture ? <Picture id={picture} /> : <b>!</b>}</Ring>
     </div>
   );
 }

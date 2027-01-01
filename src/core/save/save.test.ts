@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { GREAT_FIRES, itemInfo, TIER, WORLD, type QuestId } from '../data';
 import { Game } from '../game';
 import { CHART_CELLS } from '../home/explore';
+import { newHelper } from '../home/helpers';
 import { CAMP } from '../home/island';
 import type { PlayerState } from '../player';
 import { Rng } from '../rng';
@@ -253,17 +254,25 @@ describe('game save', () => {
     expect(now.home.pieces).toEqual(home.pieces);
   });
 
-  it('gives the helpers of version 10 a list of duties, and keeps what they gathered', () => {
+  it('gives the helpers of version 10 a name, and nothing to do yet', () => {
     const { player, home, settings } = defaultSave();
     const old = { player, settings, home: { ...home, helpers: 2, logsWaiting: 2.5, brought: 7 } };
     const now = fromVersion(10, old);
-    const duties = ['wood', 'stone', 'ore', 'iron'];
-    expect(now.home.helpers).toEqual([
-      { id: 'fern', duties, ready: { wood: 2.5 } },
-      { id: 'bram', duties, ready: {} },
-    ]);
-    expect(now.home.brought).toEqual({ wood: 7 });
+    expect(now.home.helpers).toEqual([newHelper('fern'), newHelper('bram')]);
+    expect(now.home).not.toHaveProperty('brought');
     expect(now.home).not.toHaveProperty('logsWaiting');
+  });
+
+  it('puts what the helpers of version 58 had ready in the chest', () => {
+    const { player, home, settings } = defaultSave();
+    const ready = { wood: 3.7, ore: 0.9 };
+    const now = fromVersion(58, {
+      settings,
+      player: { ...player, stock: { ...player.stock, hasChest: true, chest: { wood: 5 } } },
+      home: { ...home, brought: { wood: 7 }, helpers: [{ id: 'fern', duties: ['wood'], ready }] },
+    });
+    expect(now.player.stock.chest).toEqual({ wood: 8 });
+    expect(now.home.helpers).toEqual([newHelper('fern')]);
   });
 
   it('lets landmarks that were found before version 12 be repaired', () => {

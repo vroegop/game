@@ -199,8 +199,7 @@ export class Night {
     for (const neighbor of home.folk.living) neighbor.wake();
     const isle = outerAt(hero.position);
     const washedUp = isle && !isIslet(isle) ? home.drops.washAshore(isle) : this.washUp();
-    const { brought } = home;
-    home.brought = {};
+    const back = home.helpers.filter((helper) => helper.dawn()).map(({ id }) => id);
     player.reach('sleep');
     const tide = home.highTide();
     const ore = home.repairs.morningOre();
@@ -217,7 +216,7 @@ export class Night {
     const gifts = home.folk.dawn();
     events.emit('morning', {
       day,
-      brought,
+      back,
       washedUp,
       comfort: this.comfort,
       tide,

@@ -66,6 +66,8 @@ export type DeedId =
   /** Promised someone a home. */
   | 'meet'
   | 'helper'
+  /** Sent a helper out to fetch something. */
+  | 'errand'
   | 'furnish'
   | 'string'
   | 'fish'
@@ -423,9 +425,18 @@ export const QUESTS = {
     needs: 'meet',
     icon: 'fern',
     text: 'Build a home for Fern',
-    hint: 'Walls, a doorway and a bed, near trees',
+    hint: 'Walls, a doorway and a bed',
     deed: 'helper',
     gives: 'A helper',
+  },
+  errand: {
+    group: 'home',
+    after: 'helper',
+    icon: 'basket',
+    text: 'Ask Fern to fetch something',
+    hint: 'Walk up to Fern, and choose what to bring',
+    deed: 'errand',
+    gems: 2,
   },
   gate: {
     group: 'wild',

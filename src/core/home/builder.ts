@@ -87,15 +87,15 @@ export class Builder {
   get canTakeBack(): boolean {
     return !!this.moving || (this.id === 'house' && !!this.home.plan.at);
   }
-  /** Who would live here and how many trees they would have, or null when it is not a bed for a helper. */
-  get helperBed(): { name: string; trees: number } | null {
+  /** The helper who would sleep in the bed in hand, or null when it is for somebody else. */
+  get helperBed(): string | null {
     if (this.id !== 'bed') return null;
     const { helpers, strangers, camps } = this.home;
     const { moving } = this;
     const who = moving
       ? helpers.find((helper) => helper.owner === moving.owner)
       : camps.at(this.spot)?.bed && strangers.promised[0];
-    return who ? { name: who.name, trees: this.home.treesNear(this.spot).length } : null;
+    return who ? who.name : null;
   }
   /** The suit on the stand in hand: the one that was chosen, or the best in the gear chest. */
   get suit(): SuitId | null {

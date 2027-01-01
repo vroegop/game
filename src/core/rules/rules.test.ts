@@ -12,7 +12,6 @@ import {
   placesOf,
   runsOf,
 } from './workQueue';
-import { dutiesWith, helpersWant } from './helpers';
 import { levelOf, maxHearts, weaponSkill, workSpeed, workYield, xpAfter } from './skills';
 import { Stock } from './stock';
 import { windupAt, kept, isBossWave, newWave, offerBoosts } from './waves';
@@ -273,13 +272,4 @@ describe('waves', () => {
   it('costs half of everything to be overwhelmed', () => {
     expect([kept(7, true), kept(7, false), kept(0, false)]).toEqual([7, 4, 0]);
   });
-});
-
-it('helpers rest without a chest and when there is plenty of wood', () => {
-  expect(helpersWant(new Stock(), 'wood')).toBe(0);
-  const stock = new Stock({ hasChest: true, chest: { stone: 20, wood: 10 } });
-  expect([helpersWant(stock, 'wood'), helpersWant(stock, 'stone'), helpersWant(stock, 'ore')]).toEqual([
-    6, 0, 16,
-  ]);
-  expect(dutiesWith('ore', ['stone', 'wood'])).toEqual(['ore', 'stone', 'wood', 'tin', 'iron']);
 });

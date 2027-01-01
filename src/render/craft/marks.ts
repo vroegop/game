@@ -72,29 +72,6 @@ export function dial() {
   return onGround(new Mesh(new PlaneGeometry(2.1, 2.1), material), 2);
 }
 
-/** The ground that a helper gathers on: a soft field with a dashed edge. */
-export function reachField(radius: number) {
-  const material = new ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    uniforms: { color: { value: new Color(palette.fits) }, show: { value: 0 }, turn: { value: 0 } },
-    vertexShader: FLAT,
-    fragmentShader: `
-      uniform vec3 color;
-      uniform float show, turn;
-      varying vec2 vAt;
-      void main() {
-        float r = length(vAt), edge = ${radius.toFixed(2)};
-        float line = smoothstep(edge - .22, edge - .16, r) * (1. - smoothstep(edge - .04, edge, r));
-        float dash = smoothstep(.3, .36, abs(fract(atan(vAt.x, vAt.y) / 6.28318 * 44. + turn) - .5) * 2.);
-        float field = 1. - smoothstep(edge - .1, edge, r);
-        gl_FragColor = vec4(color, (line * dash * .95 + field * .13) * show);
-        #include <colorspace_fragment>
-      }`,
-  });
-  return onGround(new Mesh(new PlaneGeometry(radius * 2, radius * 2, radius, radius), material), 1);
-}
-
 /**
  * Red ground that fills up while a blow is on its way. With an `inner` part it is a ring, safe in the middle. With
  * `line` it is the way of an arrow, as long as the patch is high and as wide as it is wide.

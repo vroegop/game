@@ -11,7 +11,6 @@ import {
   repairInfo,
   STONE_IDS,
   stonesIn,
-  total,
 } from '../data';
 import { Emitter } from '../events';
 import { Game, newGame } from '../game';
@@ -22,6 +21,7 @@ import { wearing } from '../rules/items';
 import { atMine, CART, newMine, type MineState } from './deepMine';
 import { Neighbor } from './folk';
 import { newHelper } from './helpers';
+import { CAMP } from './island';
 import { LANDMARK_SPOTS } from './layout';
 
 const HOUR = 3600;
@@ -133,11 +133,10 @@ describe('The crew', () => {
     expect(moments.mine.cart).toEqual(night.mine.cart);
     expect(moments.mine.depth).toBeCloseTo(night.mine.depth);
   });
-  it('gathers nothing while it digs, and a building site goes first', () => {
+  it('fetches nothing while it digs, and a building site goes first', () => {
     const { home, mine } = start({ crew: ['fern'] });
     const [fern] = home.helpers;
-    fern!.pass(1000);
-    expect(total(fern!.ready)).toBe(0);
+    expect(fern!.isFree).toBe(false);
     expect(fern!.activity).toEqual({ what: 'mine', waits: false });
     home.repairs.stepOf('mill');
     home.crew.begin('mill');
@@ -184,6 +183,8 @@ describe('The crew', () => {
     home.mine.send('poppy');
     run(1);
     for (const body of bodies) expect(body.hidden).toBe(false);
+    // Whoever can fetch something waits for a player who stands there, and walks home after that.
+    home.hero.place(CAMP);
     run(20);
     expect(distance(bodies[0]!.position, CART)).toBeGreaterThan(9);
   });
