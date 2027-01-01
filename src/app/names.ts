@@ -5,10 +5,12 @@ import {
   forgedFor,
   itemOf,
   GOODS,
+  isGreatCape,
   MEDALS,
   pieceInfo,
   timberOf,
   trophyOf,
+  type CapeId,
   type CaptainId,
   type FireId,
   type LandmarkId,
@@ -41,6 +43,14 @@ export const FIRE_PICTURES = {
 
 /** An oak is also a kind of wood, so the Great Oak has a picture with another name. */
 export const landmarkPicture = (id: LandmarkId): PictureId => (id === 'oak' ? 'greatoak' : id);
+
+const upperFirst = (text: string) => text.replace(/^./, (c) => c.toUpperCase());
+/** The cape of a skill, or one of the two great ones. */
+export const capePicture = (id: CapeId, isMaster = false): PictureId =>
+  `cape${upperFirst(id)}${isMaster && !isGreatCape(id) ? 'Master' : ''}` as PictureId;
+/** The statue of the hero after so many quarters of the book. */
+export const statuePicture = (stage: number): PictureId =>
+  stage > 1 ? (`statue${stage}` as PictureId) : 'statue';
 
 /** What a tree is known by, as far as it matters to a player: which wood it gives. */
 export function treePicture(kind: TreeKind): PictureId {

@@ -37,8 +37,8 @@ const isRepeated = (id: PieceId) =>
   id !== 'campfire' && !STATIONS.includes(id) && pieceInfo(id).kind !== 'hung';
 /** What was not there from the start, so that it is news when it opens. */
 const isEarned = (id: PieceId) => {
-  const { needs, plan, giftOf, wonFrom, caught } = pieceInfo(id);
-  return !!(needs || plan || giftOf || wonFrom || caught) || RARE_PIECES.includes(id);
+  const { needs, plan, giftOf, wonFrom, caught, masterOf, fromBook } = pieceInfo(id);
+  return !!(needs || plan || giftOf || wonFrom || caught || masterOf || fromBook) || RARE_PIECES.includes(id);
 };
 
 /** What the build menu shows. Walls, doorways and floors are one card each, and their style is a second choice. */
@@ -66,6 +66,11 @@ export class BuildMenu {
     return this.builder.offers(id) && !this.home.lockOn(id);
   }
 
+  /** A card is open as soon as one of its kinds is, such as the banner of any skill. */
+  private hasOpen(card: PieceId): boolean {
+    return this.isOpen(this.pieceOf(card));
+  }
+
   /** Fills the quick places: what the quest asks for, what was built last, and then what a home starts with. */
   arrange(wanted: PieceId | null): void {
     // In an older home nothing is news on the first look.
@@ -76,7 +81,7 @@ export class BuildMenu {
     const first = wanted && cardOf(wanted);
     const built = this.home.pieces.list.map(({ id }) => id).filter(isRepeated);
     const cards = [...(first ? [first] : []), ...built.reverse().map(cardOf), ...QUICK_START];
-    const chosen = [...new Set(cards)].filter((id) => this.isOpen(id)).slice(0, QUICK_SIZE);
+    const chosen = [...new Set(cards)].filter((id) => this.hasOpen(id)).slice(0, QUICK_SIZE);
     // In the order of the menu, so that most things stay where the thumb expects them.
     const place = (id: PieceId) => (id === first ? -1 : MENU_ORDER.indexOf(id));
     this.quick = chosen.sort((a, b) => place(a) - place(b));
@@ -93,6 +98,7 @@ export class BuildMenu {
   /** What a card stands for now. The quest may ask for a certain style. */
   pieceOf(card: PieceId): PieceId {
     const role = roleOf(card);
+    if (pieceInfo(card).masterOf) return variantsOf(card).find((id) => this.isOpen(id)) ?? card;
     if (!role) return card;
     const wanted = this.home.guide.wantedPiece();
     if (wanted && wanted !== card && cardOf(wanted) === card) return wanted;
@@ -111,9 +117,9 @@ export class BuildMenu {
   page(page: PageId): { open: PieceId[]; later: PieceId[] } {
     const ids = PAGES[page].ids.filter((id) => this.builder.offers(id));
     return {
-      open: ids.filter((id) => this.isOpen(id)),
+      open: ids.filter((id) => this.hasOpen(id)),
       later: ids
-        .filter((id) => !this.isOpen(id))
+        .filter((id) => !this.hasOpen(id))
         .sort((a, b) => this.wait(a) - this.wait(b))
         .slice(0, LATER_ON_PAGE),
     };

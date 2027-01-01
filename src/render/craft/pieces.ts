@@ -2,10 +2,12 @@ import {
   pieceInfo,
   STYLED,
   TROPHIES,
+  type BookPageId,
   type CaptainId,
   type PieceId,
   type PieceRole,
   type Rank,
+  type SkillId,
   type StyleId,
   type SuitId,
 } from '../../core/data';
@@ -17,6 +19,8 @@ import { bake, build, type Part } from '../engine/geometry';
 import type { ModelId, Models } from '../engine/models';
 import { paint } from '../engine/paint';
 import { barnPiece, isBarnPiece } from './barns';
+import { masterBanner } from './capes';
+import { cabinet, exhibit, heroStatue } from './glory';
 import { loom } from './loom';
 import { cowRug } from './cow';
 import { farmPiece } from './farm';
@@ -37,6 +41,7 @@ type Look =
   | 'crystals'
   | 'plan'
   | 'made';
+type Banner = `banner${Capitalize<SkillId>}`;
 type InStyle = `${PieceRole}${Capitalize<Exclude<StyleId, 'timber'>>}`;
 type Trophy = Extract<PieceId, `trophy${string}`>;
 type WallTrophy = Exclude<Trophy, 'trophy'>;
@@ -45,14 +50,25 @@ type WallCatch = Extract<PieceId, `catch${string}`>;
 type StandLook = `armorstand-${SuitId}`;
 export const standLook = (suit: SuitId | null): LookId => (suit ? `armorstand-${suit}` : 'armorstand');
 /** A trophy looks better with every rank, so it has a look for each. */
-export type LookId = PieceId | `${WallTrophy}${2 | 3}` | `${'furnace' | 'anvil'}${1 | 2 | 3 | 4}` | StandLook;
+export type LookId =
+  | PieceId
+  | `${WallTrophy}${2 | 3}`
+  | `${'furnace' | 'anvil'}${1 | 2 | 3 | 4}`
+  | `statue${2 | 3 | 4}`
+  | `exhibit-${BookPageId}`
+  | StandLook;
 /** A furnace or an anvil after so many upgrades. */
 export const gradeLook = (id: 'furnace' | 'anvil', level: number): LookId =>
   level ? `${id}${Math.min(level, 4) as 1 | 2 | 3 | 4}` : id;
+/** The statue of the hero after so many quarters of the book. The plan shows the first one. */
+export const statueLook = (stage: number): LookId =>
+  stage > 1 ? `statue${Math.min(stage, 4) as 2 | 3 | 4}` : 'statue';
+/** What a full page of the book puts on the cabinet. */
+export const exhibitLook = (page: BookPageId): LookId => `exhibit-${page}`;
 export const lookOf = (id: PieceId, rank: Rank | 0): LookId =>
   isTrophy(id) && rank > 1 ? `${id}${rank as 2 | 3}` : id;
 const isTrophy = (id: PieceId): id is WallTrophy => TROPHIES.includes(id);
-const LOOKS: Record<Exclude<PieceId, InStyle | WallTrophy | WallCatch>, Look> = {
+const LOOKS: Record<Exclude<PieceId, InStyle | WallTrophy | WallCatch | Banner>, Look> = {
   house: 'plan',
   chest: { model: 'chest', size: 0.78 },
   furnace: { model: 'woodstove', size: 1 },
@@ -123,6 +139,8 @@ const LOOKS: Record<Exclude<PieceId, InStyle | WallTrophy | WallCatch>, Look> = 
   sled: { model: 'sled', size: 1 },
   moonbasin: { model: 'moonBasin', size: 1 },
   fourlamp: 'made',
+  showcase: 'made',
+  statue: 'made',
 };
 
 /** All or some of the walls of a planned house, as one mesh around its middle. */
@@ -147,7 +165,7 @@ export function pieceLook(models: Models, id: LookId): { parts: readonly Part[];
     made.set(id, parts);
     return { parts, size: 1 };
   }
-  return simpleLook(models, id as Exclude<PieceId, WallTrophy | WallCatch>);
+  return simpleLook(models, id as Exclude<PieceId, WallTrophy | WallCatch | Banner>);
 }
 const made = new Map<LookId, readonly Part[]>();
 /** What is put together from several models. */
@@ -168,6 +186,11 @@ function make(models: Models, id: LookId): readonly Part[] | null {
   if (id === 'goldmirror') return goldMirror(models);
   if (id === 'roundrug') return roundRug(models);
   if (id === 'fourlamp') return fourLamp();
+  if (id === 'showcase') return cabinet();
+  if (id.startsWith('exhibit-')) return exhibit(models, id.slice(8) as BookPageId);
+  if (id.startsWith('statue')) return heroStatue(models, Number(id.slice(6) || 1));
+  const { masterOf } = pieceInfo(id as PieceId) ?? {};
+  if (masterOf) return masterBanner(masterOf);
   const { caught } = pieceInfo(id as PieceId) ?? {};
   if (caught) return wallCatch(caught);
   const [, captain, rank = '1'] = /^trophy([A-Z][a-z]+)([23]?)$/.exec(id) ?? [];
@@ -175,7 +198,7 @@ function make(models: Models, id: LookId): readonly Part[] | null {
 }
 function simpleLook(
   models: Models,
-  id: Exclude<PieceId, WallTrophy | WallCatch>,
+  id: Exclude<PieceId, WallTrophy | WallCatch | Banner>,
 ): { parts: readonly Part[]; size: number } {
   if (isStyled(id)) {
     const { style, role } = pieceInfo(id);

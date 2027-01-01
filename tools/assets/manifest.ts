@@ -64,12 +64,12 @@ const ARMOR = ['helmet', 'chest', 'gloves', 'legs', 'boots'] as const;
 export const wardrobes = {
   hero: {
     barbarian: { file: `${ADVENTURERS}/Barbarian.glb`, parts: ['face', ...ARMOR] },
-    knight: { file: `${ADVENTURERS}/Knight.glb`, parts: ARMOR },
-    paladin: { file: `${PALADIN}/Paladin_with_Helmet.glb`, parts: ARMOR },
+    knight: { file: `${ADVENTURERS}/Knight.glb`, parts: [...ARMOR, 'cape'] },
+    paladin: { file: `${PALADIN}/Paladin_with_Helmet.glb`, parts: [...ARMOR, 'cape'] },
     /** Leather. The hood comes with a face of its own. */
-    rogue: { file: `${ADVENTURERS}/Rogue_Hooded.glb`, parts: ARMOR },
+    rogue: { file: `${ADVENTURERS}/Rogue_Hooded.glb`, parts: [...ARMOR, 'cape'] },
     /** Cloth. */
-    mage: { file: `${ADVENTURERS}/Mage.glb`, parts: ARMOR },
+    mage: { file: `${ADVENTURERS}/Mage.glb`, parts: [...ARMOR, 'cape'] },
   },
 } satisfies Record<string, Record<string, { file: string; parts: readonly string[] }>>;
 

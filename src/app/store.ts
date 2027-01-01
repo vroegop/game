@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { Game, newGame } from '../core/game';
 import type { AwayReport } from '../core/home/home';
-import type { FolkId, PageId } from '../core/data';
+import type { BookPageId, EntryId, FolkId, PageId, SkillId } from '../core/data';
 import { Rng } from '../core/rng';
 import { defaultSave, type SaveData, type Settings } from '../core/save/schema';
 import { initialScreen, screenReducer, type ScreenAction, type ScreenState } from '../core/screens';
@@ -31,12 +31,23 @@ export type SheetId =
   | 'ship'
   | 'mine';
 
+export type MenuTab = 'bag' | 'gear' | 'skills' | 'book' | 'settings';
+/** Where the menu is open: a tab, and maybe one page of the book or one skill. */
+export interface MenuPlace {
+  tab: MenuTab;
+  page?: BookPageId;
+  /** What is picked on that page. */
+  entry?: EntryId;
+  skill?: SkillId;
+}
+
 interface GameStore {
   /** The simulation. Read it in the interface with `useLive`. */
   game: Game;
   settings: Settings;
   screen: ScreenState<ScreenId>;
   sheet: SheetId | null;
+  menu: MenuPlace;
   /** The neighbour that the player talks to. */
   talkingTo: FolkId | null;
   /** The words beside the quest picture are open. */
@@ -71,6 +82,8 @@ interface GameStore {
   moveTo: (key: string) => void;
   moveOn: () => void;
   openSheet: (sheet: SheetId | null) => void;
+  /** Opens the menu at a tab, or goes to another place in it. */
+  showMenu: (menu: MenuPlace) => void;
   /** Opens a page of the build menu, or closes it. What was on the last page is no news after that. */
   showCatalog: (page: PageId | null) => void;
   /** Closes the top layer. False when there is nothing left to close. */
@@ -83,6 +96,7 @@ export const useGame = create<GameStore>((set, get) => ({
   settings: defaultSave().settings,
   screen: initialScreen<ScreenId>('title'),
   sheet: null,
+  menu: { tab: 'bag' },
   talkingTo: null,
   questOpen: false,
   catalog: null,
@@ -148,20 +162,25 @@ export const useGame = create<GameStore>((set, get) => ({
     // The report is told once.
     set(get().sheet === 'away' ? { sheet, away: null } : { sheet });
   },
+  showMenu: (menu) => {
+    set({ menu });
+    if (get().sheet !== 'menu') get().openSheet('menu');
+  },
   showCatalog: (page) => {
     const { catalog, game } = get();
     if (catalog && catalog !== page) game.home.builder.menu.seen(catalog);
     set({ catalog: page });
   },
   back: () => {
-    const { sheet, openSheet, game, move } = get();
+    const { sheet, openSheet, game, move, menu } = get();
     if (move) return true;
     if (get().scene) {
       get().endScene();
       return true;
     }
     const { builder } = game.home;
-    if (sheet) openSheet(null);
+    if (sheet === 'menu' && (menu.page || menu.skill)) set({ menu: { tab: menu.tab } });
+    else if (sheet) openSheet(null);
     else if (get().catalog) get().showCatalog(null);
     else if (builder.moving) builder.cancel();
     else if (builder.active) builder.close();

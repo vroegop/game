@@ -52,6 +52,7 @@ export class Kitchen {
         events.emit('gained', { what: meal, n: 1 });
         player.gain('cooking', MEALS[meal].xp);
         player.reach('cooking', this.level);
+        player.reach('cooked');
         if (meal === 'bread') player.reach('bread');
         this.cook(meal);
       },

@@ -147,7 +147,13 @@ function Styles({ ids, chosen }: { ids: readonly PieceId[]; chosen: PieceId }) {
     <div
       className="styles"
       role="radiogroup"
-      aria-label={pieceInfo(chosen).kind === 'seed' ? 'Kind of tree' : 'Made of'}
+      aria-label={
+        pieceInfo(chosen).masterOf
+          ? 'Banner of'
+          : pieceInfo(chosen).kind === 'seed'
+            ? 'Kind of tree'
+            : 'Made of'
+      }
     >
       {ids.map((id) => {
         const lock = lockOn(id);

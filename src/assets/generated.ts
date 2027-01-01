@@ -68,7 +68,7 @@ export const kitUrls = {
 export type CharacterId = keyof typeof characterUrls;
 export type WardrobeId = keyof typeof wardrobeUrls;
 /** A part of somebody in the wardrobe. */
-export type WardrobePart = 'barbarian_face' | 'barbarian_helmet' | 'barbarian_chest' | 'barbarian_gloves' | 'barbarian_legs' | 'barbarian_boots' | 'knight_helmet' | 'knight_chest' | 'knight_gloves' | 'knight_legs' | 'knight_boots' | 'paladin_helmet' | 'paladin_chest' | 'paladin_gloves' | 'paladin_legs' | 'paladin_boots' | 'rogue_helmet' | 'rogue_chest' | 'rogue_gloves' | 'rogue_legs' | 'rogue_boots' | 'mage_helmet' | 'mage_chest' | 'mage_gloves' | 'mage_legs' | 'mage_boots';
+export type WardrobePart = 'barbarian_face' | 'barbarian_helmet' | 'barbarian_chest' | 'barbarian_gloves' | 'barbarian_legs' | 'barbarian_boots' | 'knight_helmet' | 'knight_chest' | 'knight_gloves' | 'knight_legs' | 'knight_boots' | 'knight_cape' | 'paladin_helmet' | 'paladin_chest' | 'paladin_gloves' | 'paladin_legs' | 'paladin_boots' | 'paladin_cape' | 'rogue_helmet' | 'rogue_chest' | 'rogue_gloves' | 'rogue_legs' | 'rogue_boots' | 'rogue_cape' | 'mage_helmet' | 'mage_chest' | 'mage_gloves' | 'mage_legs' | 'mage_boots' | 'mage_cape';
 export type RigId = keyof typeof rigUrls;
 export type KitId = keyof typeof kitUrls;
 

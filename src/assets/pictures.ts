@@ -3,6 +3,10 @@ import {
   ITEM_IDS,
   GOOD_IDS,
   PIECE_IDS,
+  SKILL_IDS,
+  GREAT_CAPES,
+  type GreatCapeId,
+  type SkillId,
   type FishId,
   type QuestIcon,
   type GoodId,
@@ -12,6 +16,10 @@ import {
 
 /** Things without an own place in the data: tools per tier, and signs for quests and boosts. */
 const EXTRA = [
+  'book',
+  'statue2',
+  'statue3',
+  'statue4',
   'can',
   'hen',
   'hen1',
@@ -96,8 +104,17 @@ const EXTRA = [
   'spellLightning',
 ] as const;
 
+/** Capes of mastery: `capeMining`, and `capeMiningMaster` with the gold on it. */
+type CapePicture =
+  `cape${Capitalize<SkillId>}` | `cape${Capitalize<SkillId>}Master` | `cape${Capitalize<GreatCapeId>}`;
+const named = (id: string) => `cape${id[0]!.toUpperCase()}${id.slice(1)}`;
+const CAPES = [
+  ...SKILL_IDS.flatMap((id) => [named(id), `${named(id)}Master`]),
+  ...Object.keys(GREAT_CAPES).map(named),
+] as CapePicture[];
+
 export type PictureId =
-  Exclude<ItemId, 'rod1'> | GoodId | FishId | PieceId | QuestIcon | (typeof EXTRA)[number];
+  Exclude<ItemId, 'rod1'> | GoodId | FishId | PieceId | QuestIcon | CapePicture | (typeof EXTRA)[number];
 /** Drawn from the game's own models by `npm run assets:pictures`. */
 export const PICTURE_IDS = [
   ...new Set<PictureId>([
@@ -106,6 +123,7 @@ export const PICTURE_IDS = [
     ...FISH_IDS,
     ...PIECE_IDS,
     ...EXTRA,
+    ...CAPES,
   ]),
 ];
 

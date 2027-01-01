@@ -34,6 +34,7 @@ import {
   NAIL_BAR_IDS,
   isWood,
   ORE_IDS,
+  type BookPageId,
   type Needs,
   type SiteId,
   type SkillId,
@@ -185,6 +186,9 @@ export type Step =
   | { do: 'full' }
   /** A skill has to be better first. */
   | { do: 'train'; skill: SkillId; level: number }
+  /** The feat of a skill that is closest, and places in the book that are still empty. */
+  | { do: 'feat'; skill: SkillId; text: string; count: number; of: number }
+  | { do: 'book'; page: BookPageId; left: number }
   | { do: 'nails' }
   /** At the mine: send someone down, get a part of the way further, or break the wall. */
   | { do: 'crew' | 'deeper' | 'props' | 'breakwall' }
@@ -549,6 +553,17 @@ export class Guide {
         return this.toField('pumpkin');
       case 'legends':
         return null;
+      case 'page':
+      case 'bookquarter':
+      case 'bookhalf':
+      case 'bookmost':
+      case 'bookfull':
+        return this.toBook();
+      case 'cape':
+      case 'master':
+      case 'master5':
+      case 'masterall':
+        return this.toFeat();
       case 'string':
         return this.lying('string');
       case 'fish':
@@ -780,6 +795,19 @@ export class Guide {
     )
       this.step = { do: 'train', skill, level };
     return landmark;
+  }
+  /** The page that is closest to full. */
+  private toBook(): null {
+    const { next } = this.home.player.book;
+    if (next) this.step = { do: 'book', page: next.page, left: next.left };
+    return null;
+  }
+  private toFeat(): null {
+    const { mastery } = this.home.player;
+    const skill = mastery.closest;
+    const feat = skill && mastery.nextFeat(skill);
+    if (feat) this.step = { do: 'feat', skill, text: feat.text, count: feat.count, of: feat.of };
+    return null;
   }
   private practice(skill: SkillId): Landmark | null {
     switch (skill) {

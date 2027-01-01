@@ -13,8 +13,9 @@ const PARTS = {
   chest: [
     { of: /_Body$/, cut: 'waist', side: 1 },
     { of: /_Arm(Left|Right)$/, cut: 'elbow', side: -1, closed: true },
-    { of: /_Cape$/ },
   ],
+  /** On its own, because the hero can choose another one. */
+  cape: [{ of: /_Cape$/ }],
   gloves: [{ of: /_Arm(Left|Right)$/, cut: 'elbow', side: 1, closed: true }],
   legs: [
     { of: /_Body$/, cut: 'waist', side: -1, closed: true },

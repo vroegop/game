@@ -1,5 +1,12 @@
 import type { PictureId } from '../assets/pictures';
 import {
+  ALL_STARS,
+  BOOK_STAGES,
+  bookPage,
+  CAPE_STARS,
+  GREAT_CAPES,
+  MASTERS,
+  type BookPageId,
   BUTTONS_FROM,
   CALM_UNTIL,
   captainInfo,
@@ -64,19 +71,23 @@ import { landAt, outerAt } from '../core/home/sea';
 import { isRestored } from '../core/home/plants';
 import { distance } from '../core/math';
 import { mealGives } from '../core/rules/energy';
+import { capeName } from '../core/rules/mastery';
 import { levelOf } from '../core/rules/skills';
 import { captainAt, givesBoost, isBossWave, rankAt, stageOf } from '../core/rules/waves';
 import { audio, type SoundCue } from '../platform/audio';
 import { haptic, type HapticCue } from '../platform/haptics';
 import {
+  capePicture,
   captainName,
   FIRE_PICTURES,
   itemPicture,
   landmarkPicture,
   lootWords,
+  statuePicture,
   toolPicture,
   trophyPicture,
 } from './names';
+import { entryWords, EXHIBIT_NAMES, PAGE_PICTURES } from './book';
 import { cheer, got, note, say } from './messages';
 import { useGame } from './store';
 import { unlockName, unlockPicture } from './unlocks';
@@ -182,6 +193,8 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   chestOpened: ['chest', 'success'],
   gemsWashed: ['gem', 'light'],
   dug: ['dig', 'light'],
+  capeWorn: ['snap', 'medium'],
+  prizeTaken: ['gem', 'success'],
   traded: ['perfect', 'success'],
   giftTaken: ['chest', 'success'],
   minerSent: ['snap', 'light'],
@@ -318,6 +331,7 @@ export function connectFeedback(events: Emitter<GameEvents>): void {
   connectHome(events);
   connectWild(events);
   connectSurprises(events);
+  connectGlory(events);
 }
 
 function connectHome(events: Emitter<GameEvents>): void {
@@ -425,7 +439,7 @@ function connectHome(events: Emitter<GameEvents>): void {
     const { name, rarity } = fishInfo(fish);
     audio.play('perfect');
     if (isLegend(fish)) proud(fish, name, `${size} cm. The only one there is. Hang it on a wall at home`);
-    else if (news === 'new') say(name, `${size} cm, the first in your fish book`, { picture: fish });
+    else if (news === 'new') say(name, `${size} cm, the first in your book`, { picture: fish });
     else if (RARITIES[rarity].pulls > 1)
       say(name, `${size} cm. ${news ? 'Your biggest!' : `${RARITIES[rarity].name} catch!`}`, {
         picture: fish,
@@ -1139,6 +1153,78 @@ function connectSurprises(events: Emitter<GameEvents>): void {
   events.on('villageGrew', ({ step }) => {
     const { name, text, gives } = VILLAGE_STEPS[step - 1]!;
     onceClosed(() => proud('village', name, `${text}${/[!?]$/.test(text) ? '' : '.'} ${gives}`));
+  });
+}
+/** Things that say by themselves that they are new: a level, a big message, or the legend itself. */
+const TOLD: readonly BookPageId[] = ['fish', 'places', 'friends', 'fires', 'trophies'];
+/** Stars, capes and the collection book. What was done is enough to get them, and the gems wait in the menu. */
+function connectGlory(events: Emitter<GameEvents>): void {
+  events.on('starWon', ({ skill, stars, before }) => {
+    const { player } = useGame.getState().game;
+    const won = (n: number) => before < n && stars >= n;
+    const name = SKILLS[skill].name.toLowerCase();
+    if (won(ALL_STARS)) {
+      onceClosed(() =>
+        proud(
+          capePicture(skill, true),
+          MASTERS[skill],
+          'You mastered this skill. A cape with gold and a banner to build are yours',
+        ),
+      );
+      if (player.hasCape('keeper'))
+        onceClosed(() =>
+          proud(
+            capePicture('keeper'),
+            GREAT_CAPES.keeper.title,
+            'You mastered every skill there is. Its cape is yours',
+          ),
+        );
+    } else if (won(CAPE_STARS))
+      onceClosed(() =>
+        proud(
+          capePicture(skill),
+          capeName(skill, false),
+          'Wear it on your gear page. Gems wait at your skills',
+        ),
+      );
+    else if (!isCalm()) note(skillPicture(skill), `Star ${stars} of ${ALL_STARS} in ${name}`);
+  });
+  events.on('collected', ({ ids }) => {
+    if (isCalm()) return;
+    const quiet = ids.filter((id) => !TOLD.includes(id.split(':')[0] as BookPageId));
+    const { game } = useGame.getState();
+    const [only] = quiet;
+    if (!only) return;
+    if (quiet.length > 1) return note('book', `${quiet.length} new things in your book`);
+    const { name, picture } = entryWords(only, game);
+    note(picture, `${name}: new in your book`);
+  });
+  events.on('pageFull', ({ page }) =>
+    onceClosed(() =>
+      proud(
+        PAGE_PICTURES[page],
+        `${bookPage(page).name}: all ${bookPage(page).ids.length}`,
+        `A page of your book is full! ${bookPage(page).gems} gems wait there, and ${EXHIBIT_NAMES[page]} for your cabinet`,
+      ),
+    ),
+  );
+  events.on('bookGrew', ({ stage }) => {
+    const { name, gems } = BOOK_STAGES[stage - 1]!;
+    onceClosed(() =>
+      proud(
+        statuePicture(stage),
+        name,
+        `${stage === 1 ? 'You can build a statue of yourself now' : 'Your statue has changed'}. ${gems} gems wait in your book`,
+      ),
+    );
+    if (stage === BOOK_STAGES.length)
+      onceClosed(() =>
+        proud(
+          capePicture('collector'),
+          GREAT_CAPES.collector.title,
+          'You found everything there is. Its cape is yours',
+        ),
+      );
   });
 }
 /** Runs at once, or when the open sheet is closed and the camera is back. */

@@ -16,12 +16,14 @@ import {
   FIRE_IDS,
   FISH_IDS,
   GOOD_IDS,
+  isGreatCape,
   isToolSlot,
   ITEM_IDS,
   itemInfo,
   PIECE_IDS,
   pieceInfo,
   STYLED,
+  type CapeId,
   type FishId,
   type GoodId,
   type PieceId,
@@ -30,8 +32,10 @@ import {
 import { seaStone } from '../../src/render/craft/pebbles';
 import { block, shapes } from '../../src/render/craft/block';
 import { arch, portal } from '../../src/render/craft/gate';
+import { capeParts } from '../../src/render/craft/capes';
 import { chart } from '../../src/render/craft/chart';
 import { dock } from '../../src/render/craft/dock';
+import { book } from '../../src/render/craft/glory';
 import { pictureOfField } from '../../src/render/craft/farm';
 import { fishOf } from '../../src/render/craft/fish';
 import { lantern } from '../../src/render/craft/lantern';
@@ -211,7 +215,19 @@ function subject(models: Models, id: PictureId): readonly [Object3D, Direction] 
     herd.update(0);
     return [herd.object, [0.85, 0.4, 1.5]];
   }
+  const cape = /^cape([A-Z][a-z]+)(Master)?$/.exec(id);
+  if (cape) {
+    const which = cape[1]!.toLowerCase() as CapeId;
+    const made = build(capeParts(which, !!cape[2] || isGreatCape(which)));
+    made.rotation.y = Math.PI;
+    return [new Group().add(made), [0.3, 0.35, 1.5]];
+  }
+  if (/^statue[2-4]$/.test(id)) return [build(pieceLook(models, id as LookId).parts), [0.55, 0.4, 1.5]];
+  if (id === 'statue' || id === 'showcase' || id.startsWith('banner'))
+    return [build(pieceLook(models, id as LookId).parts), [0.55, 0.4, 1.5]];
   switch (id) {
+    case 'book':
+      return [book(), [0.5, 0.9, 1.5]];
     case 'fern':
       return [models.character('farmerA'), [0.35, 0.15, 1.5]];
     case 'bram':

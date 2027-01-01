@@ -70,7 +70,7 @@ export class WardrobeView implements View {
     const at = this.mixer?.time ?? 0;
     this.close(false);
     this.dressedFor = items.version;
-    this.skin = dressed(models, items);
+    this.skin = dressed(models, game.player);
     this.turntable.add(this.skin);
     this.mixer = new AnimationMixer(this.skin);
     this.mixer.clipAction(models.clip('idle')).play();

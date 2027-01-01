@@ -193,7 +193,7 @@ describe('game save', () => {
         stock: { chestLevel: 2, pack: { wood: 5 }, chest: { wood: 45, stone: 10 }, seeds: 0, gems: 7 },
       },
     };
-    const loaded = parseSave(migrations[43]!(migrations[26]!(migrations[2]!(old))));
+    const loaded = parseSave(migrations[52]!(migrations[43]!(migrations[26]!(migrations[2]!(old)))));
     expect(loaded.player.stock).toMatchObject({ hasChest: true, gems: 7, chest: { wood: 50, stone: 10 } });
     const now = new Stock(loaded.player.stock);
     expect([now.limit('wood'), now.limit('stone'), now.count('wood')]).toEqual([80, 40, 50]);
@@ -714,6 +714,29 @@ describe('game save', () => {
     const save = defaultSave();
     save.player.items.worn.ring = { id: 'plainring', stone: { id: 'jade', size: 2 } };
     save.home.mine = { ...save.home.mine, crew: ['fern', 'poppy'], cart: { ore: 3, amber: 1 }, wall: 4 };
+    expect(parseSave(JSON.parse(JSON.stringify(save)))).toEqual(save);
+  });
+  it('gives a home of version 52 an empty book, and counts what is certain', () => {
+    const { player, home, settings } = defaultSave();
+    const items = { ...player.items, cape: undefined };
+    const quests = { ...player.quests, counts: { stone: 7, star: 2, bar: 4, eat: 3 } };
+    const now = fromVersion(52, { settings, player: { ...player, items, quests, book: undefined }, home });
+    expect(now.player.book).toEqual({ found: [], taken: [] });
+    expect(now.player.items.cape).toBeNull();
+    expect(now.player.quests.counts).toEqual({
+      stone: 7,
+      star: 2,
+      bar: 4,
+      eat: 3,
+      load: 9,
+      bars: 4,
+      cooked: 3,
+    });
+  });
+  it('keeps the book, its prizes and the cape', () => {
+    const save = defaultSave();
+    save.player.book = { found: ['fish:carp', 'animals:hen-3'], taken: ['page:fish', 'book:0', 'mining:3'] };
+    save.player.items.cape = 'keeper';
     expect(parseSave(JSON.parse(JSON.stringify(save)))).toEqual(save);
   });
 });
