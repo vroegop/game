@@ -410,15 +410,25 @@ const firstLook = (stock: Stock, has: readonly GoodId[]): GoodId | null =>
   has[0] ??
   null;
 
+/** More kinds than this take two rows. */
+const ONE_ROW = 5;
+
 /** A quick look at what is there, with the button for more room. The backpack has the rest. */
 function ChestMenu({ menu, leaving }: Props) {
+  const showMenu = useGame((s) => s.showMenu);
   const stock = useLive((g) => g.player.stock);
   const has = GOOD_IDS.filter((good) => stock.stored(good) > 0 || stock.upgrades[good]);
   const [picked, setPicked] = useState(() => firstLook(stock, has));
   const good = picked && has.includes(picked) ? picked : (has[0] ?? null);
   const top = good ? <About good={good} stock={stock} /> : <p>What you gather is kept here</p>;
   return (
-    <Panel label={pieceInfo(menu.piece!.id).name} leaving={leaving} top={top}>
+    <Panel
+      label={pieceInfo(menu.piece!.id).name}
+      leaving={leaving}
+      top={top}
+      double={has.length > ONE_ROW}
+      more={{ label: 'Everything in the chest', onOpen: () => showMenu({ tab: 'bag', store: 'chest' }) }}
+    >
       {has.map((id) => (
         <QuickCard
           key={id}
@@ -438,7 +448,7 @@ function ChestMenu({ menu, leaving }: Props) {
               <i style={{ width: `${(stock.stored(id) / stock.limit(id)) * 100}%` }} />
             </span>
           )}
-          {stock.canUpgrade(id) && <i className="dot" />}
+          {stock.canUpgrade(id) && <Icon name="up" className="slot__better" />}
         </QuickCard>
       ))}
       {stock.seeds > 0 && (

@@ -54,14 +54,25 @@ export function MenuSheet({ leaving, onClose }: SheetProps) {
     const body = panel.current?.closest('.sheet__body');
     if (body) body.scrollTop = 0;
   }, [tab, page, skill]);
-  const gems = (tab === 'skills' || tab === 'book') && (
-    <span className="purse" aria-label={`You have ${player.stock.gems} gems`}>
+  const { gems, coins } = player.stock;
+  const purse = tab !== 'settings' && (
+    <span
+      className="purse"
+      role="img"
+      aria-label={`You have ${gems} gems${coins ? ` and ${coins} coins` : ''}`}
+    >
       <Picture id="gem" />
-      {player.stock.gems}
+      {gems.toLocaleString('en')}
+      {coins > 0 && (
+        <>
+          <Picture id="coin" />
+          {coins.toLocaleString('en')}
+        </>
+      )}
     </span>
   );
   return (
-    <Sheet title={name} leaving={leaving} onClose={onClose} aside={gems}>
+    <Sheet title={name} leaving={leaving} onClose={onClose} aside={purse} tall>
       <div className="tabs" role="tablist">
         {shown.map((id) => (
           <Button
@@ -76,7 +87,7 @@ export function MenuSheet({ leaving, onClose }: SheetProps) {
           </Button>
         ))}
       </div>
-      <div ref={panel} role="tabpanel" aria-label={name}>
+      <div ref={panel} className="menu-page" role="tabpanel" aria-label={name}>
         <Page />
       </div>
     </Sheet>

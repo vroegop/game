@@ -1,0 +1,399 @@
+/* The hero stands in a dark room with one light, so that what they wear stands out. */
+.gear__stage {
+  display: grid;
+  grid-template-columns: 58px 1fr 58px;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 24px;
+  background:
+    radial-gradient(ellipse 46% 9% at 50% 74%, rgb(255 200 61 / 0.3), transparent),
+    radial-gradient(ellipse 60% 62% at 50% 44%, rgb(255 170 110 / 0.34), transparent),
+    linear-gradient(var(--plum), var(--ink-deep));
+  box-shadow: inset 0 2px 0 var(--light);
+  color: var(--cream);
+}
+.gear__slots {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.gear__hero {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  touch-action: pan-y;
+  cursor: grab;
+}
+.gear__slot {
+  --rim: var(--card-edge);
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 54px;
+  border-radius: 15px;
+  background: var(--tray);
+  box-shadow:
+    inset 0 0 0 3px var(--rim),
+    inset 0 -4px 0 2px var(--rim);
+  transition: scale 0.2s var(--bounce);
+}
+.gear__slot:active {
+  scale: 0.93;
+}
+.gear__slot > img {
+  width: 46px;
+  height: 46px;
+}
+.gear__slot--empty {
+  background: rgb(20 13 46 / 0.35);
+  box-shadow: inset 0 0 0 2px var(--light);
+}
+/* Nothing here yet: only the shape of what fits. */
+.gear__slot--empty > img {
+  width: 38px;
+  height: 38px;
+  opacity: 0.28;
+  filter: brightness(0) invert(1);
+}
+.slot--shape > img {
+  opacity: 0.16;
+  filter: brightness(0);
+}
+.gear__slot[aria-pressed='true'] {
+  outline: 3px solid var(--gold);
+  outline-offset: 1px;
+}
+.gear__helmet {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  min-height: 62px;
+  margin-top: auto;
+}
+.gear__helmet small {
+  font-size: calc(12px * var(--text));
+  line-height: 1.1;
+  color: var(--sand);
+}
+.gear__tools {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 5px;
+}
+.gear__tools .gear__slot {
+  height: 48px;
+}
+.gear__tools .gear__slot > img {
+  width: 40px;
+  height: 40px;
+}
+.gear__tools .gear__slot--empty > img {
+  width: 32px;
+  height: 32px;
+}
+
+/* What all of it does */
+.gear__stats {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
+  margin: 11px 0 9px;
+  padding: 0;
+  list-style: none;
+}
+.gear__stats li {
+  display: grid;
+  justify-items: center;
+}
+.gear__stats img {
+  width: 27px;
+  height: 27px;
+}
+.gear__stats b {
+  font: 400 19px/1.1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+.gear__stats small {
+  font-size: calc(13px * var(--text));
+  line-height: 1.1;
+  color: var(--muted);
+}
+.gear__suit {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 9px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: var(--card);
+  font-size: calc(14px * var(--text));
+  line-height: 1.2;
+  color: var(--muted);
+}
+.gear__suit b {
+  color: var(--ink);
+}
+.gear__suit--full,
+.gear__suit--full b {
+  background: var(--mint-dark);
+  color: var(--white);
+}
+.suit-pips {
+  display: inline-flex;
+  flex: none;
+  gap: 3px;
+}
+.suit-pips i {
+  width: 9px;
+  height: 13px;
+  border-radius: 4px;
+  background: var(--card-edge);
+}
+.suit-pips .suit-pips__on {
+  background: var(--mint-dark);
+}
+.gear__suit--full .suit-pips__on,
+.foot .suit-pips__on {
+  background: var(--gold);
+}
+.foot .suit-pips i:not(.suit-pips__on) {
+  background: var(--light);
+}
+.gear__dress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-size: calc(15px * var(--text));
+  font-weight: 800;
+  color: var(--muted);
+}
+.gear__dress .btn {
+  flex: 1;
+  min-height: 46px;
+  padding: 0 8px;
+  font-size: 18px;
+  text-transform: capitalize;
+}
+.gear__dress img {
+  width: 30px;
+  height: 30px;
+}
+
+/* Armour and tools have more to show than wood and stone. */
+.slots--gear .slot {
+  min-height: 68px;
+}
+.slots--gear .slot > img {
+  width: 54px;
+  height: 54px;
+}
+.slots--gear .slot--none > img {
+  width: 42px;
+  height: 42px;
+}
+.slots--gear .slot--none small {
+  font-size: calc(12px * var(--text));
+  line-height: 1;
+  color: var(--muted);
+}
+
+/* At the bottom */
+.foot__plate--empty > img {
+  opacity: 0.25;
+  filter: brightness(0);
+}
+.foot__plate--closed > img {
+  opacity: 0.5;
+  filter: grayscale(1);
+}
+.foot p {
+  margin: 0;
+}
+.deltas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.deltas li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+  padding: 0 10px 0 5px;
+  border-radius: 12px;
+  background: var(--cream);
+  color: var(--ink);
+  font-size: calc(15px * var(--text));
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.deltas img {
+  width: 26px;
+  height: 26px;
+}
+.deltas small {
+  font-size: calc(13px * var(--text));
+  color: var(--muted);
+}
+.deltas i {
+  font-style: normal;
+  opacity: 0.5;
+}
+.deltas b {
+  font: 400 18px/1 var(--font-display);
+}
+.deltas__up b {
+  color: var(--mint-dark);
+}
+.deltas__down b {
+  color: var(--short);
+}
+.foot__now {
+  color: var(--sand);
+}
+.foot__suit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--sand);
+}
+.foot__others {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  overflow-x: auto;
+  margin: 0 -4px;
+  padding: 4px;
+}
+.foot__others > small {
+  flex: none;
+  font-size: calc(14px * var(--text));
+  color: var(--gold);
+}
+.foot__other {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: var(--tray);
+  box-shadow: inset 0 0 0 3px var(--rim);
+}
+.foot__other > img {
+  width: 40px;
+  height: 40px;
+}
+.foot__buttons {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 9px;
+}
+
+/* The gear chest, with a tray for every suit */
+.gear-chest__all {
+  width: 100%;
+  min-height: 46px;
+  margin-bottom: 12px;
+  font-size: 18px;
+}
+.suit {
+  margin-bottom: 10px;
+  padding: 9px 10px 11px;
+  border-radius: 20px;
+  background: var(--card);
+  box-shadow: inset 0 0 0 2px var(--card-edge);
+}
+.suit--whole {
+  background: var(--card-chosen);
+  box-shadow: inset 0 0 0 3px var(--gold-dark);
+}
+.suit header {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 46px;
+  margin-bottom: 7px;
+}
+.suit h3 {
+  margin: 0;
+  font: 400 19px/1.1 var(--font-display);
+}
+.suit header .btn {
+  --depth: 3px;
+  min-height: 44px;
+  padding: 0 13px;
+  font-size: calc(17px * var(--text));
+}
+.suit header .suit-pips {
+  margin-right: auto;
+}
+.suit header .btn > img {
+  width: 28px;
+  height: 28px;
+}
+.gear-chest__note {
+  margin: 0 0 4px;
+}
+
+/* What gear is made of shows in its edge. */
+[data-tier='0'] {
+  --rim: var(--tier-0);
+}
+[data-tier='1'] {
+  --rim: var(--tier-1);
+}
+[data-tier='2'] {
+  --rim: var(--tier-2);
+}
+[data-tier='3'] {
+  --rim: var(--tier-3);
+}
+[data-tier='4'] {
+  --rim: var(--tier-4);
+}
+[data-tier='5'] {
+  --rim: var(--tier-5);
+}
+[data-tier='6'] {
+  --rim: var(--tier-6);
+}
+[data-tier='7'] {
+  --rim: var(--tier-7);
+}
+[data-tier='8'] {
+  --rim: var(--tier-8);
+}
+
+/* On a card of the anvil there is room for little more than the numbers. */
+.ware .deltas {
+  justify-content: center;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+.ware .deltas li {
+  min-height: 28px;
+  padding: 0 8px;
+  font-size: calc(14px * var(--text));
+}
+.ware .deltas small {
+  min-height: 0;
+}
+.ware .deltas b {
+  font-size: calc(16px * var(--text));
+}
+.ware .deltas img {
+  display: none;
+}
+:is(.slot, .gear__slot) {
+  scroll-margin: 14px;
+}

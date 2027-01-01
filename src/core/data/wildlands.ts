@@ -9,6 +9,7 @@ export const SWORD_POWER = [1, 1, 2, 2.7, 3.4, 4.8, 6.6, 8.8, 11.5] as const sat
 export const BOW_POWER = [0, 1, 1.7, 2.3, 2.9, 4.1, 5.6, 7.5, 9.8] as const satisfies Record<Tier, number>;
 /** By staff tier. A spell also reaches who stands around its target. */
 export const STAFF_POWER = [0, 1, 1.5, 2.1, 2.7, 3.8, 5.2, 7, 9.1] as const satisfies Record<Tier, number>;
+export const WEAPON_POWER = { sword: SWORD_POWER, bow: BOW_POWER, staff: STAFF_POWER } as const;
 export const STRIKE_REACH = 2.9;
 /** The hero's own arrows turn a little towards who they are meant for. `half` is how close they have to pass. */
 export const BOW = { reach: 11, speed: 24, half: 0.55, draw: 1.5 } as const;

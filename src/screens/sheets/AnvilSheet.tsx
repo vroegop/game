@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { changesWith } from '../../app/gear';
 import { useGame } from '../../app/store';
 import { useLive } from '../../app/live';
 import { percent } from '../../app/feedback';
@@ -46,6 +47,7 @@ import { Lock } from '../../ui/Lock';
 import { Picture } from '../../ui/Picture';
 import { Sheet } from '../../ui/Sheet';
 import { AnvilUpgrade } from './AnvilUpgrade';
+import { Deltas } from './ItemFoot';
 import type { SheetProps } from './SheetLayer';
 import { StoneSetter } from './StoneSetter';
 
@@ -377,6 +379,7 @@ function Ware({ id }: { id: ItemId }) {
   const { name, gives, slot } = itemInfo(id);
   const verb = itemInfo(id).forge?.trains === 'crafting' ? 'Make' : 'Forge';
   const starts = isStart(player.items.tierOf(slot), id) ? wareStarts[slot] : undefined;
+  const changes = useLive(() => (owned ? [] : changesWith(player.items, { id }, player.xp.combat)));
   if (!craft) return null;
   const { cost, locks, isOpen } = craft;
   const forge = () => {
@@ -398,6 +401,7 @@ function Ware({ id }: { id: ItemId }) {
       <small>
         {locks.length ? locks.map((need) => <Lock key={need.skill} {...need} />) : problem || gives}
       </small>
+      {changes.length > 0 && <Deltas changes={changes} />}
       <Button
         look={owned ? 'sand' : 'gold'}
         disabled={!isOpen || problem !== '' || !player.stock.has(cost)}

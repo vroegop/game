@@ -214,7 +214,7 @@ export function pieceHow(id: PieceId): string {
 
 const isOre = (id: string): id is RockKind => id in ROCKS;
 const isWood = (id: string): id is WoodId => id in TIMBER;
-function material(id: string): EntryWords {
+export function material(id: string): EntryWords {
   if (isWood(id)) {
     const { needs } = TIMBER[id];
     return {

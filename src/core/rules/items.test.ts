@@ -173,3 +173,45 @@ describe('items', () => {
     expect(items.chest).toHaveLength(6);
   });
 });
+
+describe('choosing what to wear', () => {
+  it('shows what something would change, and changes nothing', () => {
+    const items = new Items({ ...wearing({ suit: TIER.iron }), bag: [{ id: 'plate5' }] });
+    const other = items.tryOn({ id: 'plate5' });
+    expect(other.sum('armour')).toBeGreaterThan(items.sum('armour'));
+    // One piece of steel breaks up the suit of iron.
+    expect([items.suit?.id, other.suit]).toEqual(['metal4', null]);
+    expect(items.worn.plate).toEqual({ id: 'plate4' });
+  });
+  it('lists what the bag has for a slot, the best first', () => {
+    const items = itemsWith('plate2', 'boots3', 'plate5', 'leatherplate4');
+    expect(items.bagFor('plate').map((i) => items.bag[i]!.id)).toEqual(['plate5', 'leatherplate4', 'plate2']);
+    expect(items.bagFor('ring')).toEqual([]);
+  });
+  it('dresses for another way to fight in one go, and never in something worse', () => {
+    const bag: ItemId[] = ['leatherhelmet2', 'leatherhelmet4', 'leatherboots4', 'boots3', 'leatherplate2'];
+    const items = new Items({ ...wearing({ suit: TIER.iron }), bag: bag.map((id) => ({ id })) });
+    expect(items.dress('metal')).toEqual([]);
+    expect(items.dress('leather')).toEqual(['leatherhelmet4', 'leatherplate2', 'leatherboots4']);
+    expect(items.worn.legs).toEqual({ id: 'legs4' });
+    expect(items.bag).toHaveLength(bag.length);
+    expect(items.dress('metal')).toEqual(['helmet4', 'plate4', 'boots4']);
+  });
+  it('knows which suit is closest', () => {
+    expect(new Items(newItems()).nearestSuit).toBeNull();
+    const items = new Items(wearing({ suit: TIER.iron, gloves: TIER.copper }));
+    expect(items.nearestSuit).toMatchObject({ n: 4, suit: { id: 'metal4' } });
+  });
+  it('brings a suit from the chest, one of each, as far as the bag has room', () => {
+    const chest = [...suitInfo('metal3').items, 'helmet3' as const].map((id) => ({ id }));
+    const items = new Items({ ...newItems(), chest });
+    expect(items.fetchSuit('metal3')).toBe(5);
+    expect(items.chest).toEqual([{ id: 'helmet3' }]);
+    const full = new Items({
+      ...newItems(),
+      chest,
+      bag: Array.from({ length: GEAR_BAG - 2 }, () => ({ id: 'boots2' as const })),
+    });
+    expect(full.fetchSuit('metal3')).toBe(2);
+  });
+});

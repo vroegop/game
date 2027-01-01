@@ -97,6 +97,20 @@
 .quick__row:empty {
   display: none;
 }
+.quick__row--double {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: auto auto;
+  grid-auto-columns: 58px;
+}
+.quick__row--double .quick-card--good {
+  gap: 2px;
+  padding: 4px 6px 7px;
+}
+.quick__row--double .quick-card--good > img {
+  width: 36px;
+  height: 36px;
+}
 .quick__row--left {
   --left: 26px;
 }

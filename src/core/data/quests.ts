@@ -525,7 +525,7 @@ export const QUESTS = {
     after: 'bowl',
     icon: 'torben',
     text: 'Meet the smith of old',
-    hint: 'New smoke rises from the highlands in the northeast',
+    hint: 'New smoke rises from the Highlands, where the iron lies',
     deed: 'met:torben',
   },
   homeTorben: {
