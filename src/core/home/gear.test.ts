@@ -8,7 +8,8 @@ import {
   RUNES,
   suitInfo,
   WEAVING,
-  WORTH,
+  coinsForGood,
+  priceOfGoods,
   type ItemId,
 } from '../data';
 import { Emitter } from '../events';
@@ -20,6 +21,7 @@ import { levelOf } from '../rules/skills';
 import { wearing } from '../rules/items';
 import { newQueue } from '../rules/workQueue';
 import { homeLayout } from './layout';
+import { newMarket } from './market';
 import { todoOf } from './todo';
 
 const DT = 1 / 60;
@@ -173,20 +175,21 @@ describe('coins', () => {
       ],
       order: null,
       gift: null,
+      market: newMarket(),
     };
   };
   it('come from selling a copy, which can be taken back for the same', () => {
     const { home, player } = start(stocked);
-    const { trader } = home.surprises;
+    const { market } = home.surprises.trader;
     const { worth } = itemInfo('helmet4');
-    expect(trader.sell(1)).toBe(true);
+    expect(market.sellItem(1)).toBe(true);
     expect(player.stock.coins).toBe(10 + worth);
     expect(player.items.bag).toEqual(copies(['axe3', 'minerring']));
     expect(player.quests.did('sell')).toBe(true);
-    expect(trader.buyBack(0)).toBe(true);
+    expect(market.takeBack(0)).toBe(true);
     expect(player.stock.coins).toBe(10);
     expect(player.items.count('helmet4')).toBe(1);
-    expect(trader.sell(9)).toBe(false);
+    expect(market.sellItem(9)).toBe(false);
   });
   it('buy what is on the counter, as often as it is there and as far as they go', () => {
     const { home, player } = start(stocked);
@@ -203,8 +206,10 @@ describe('coins', () => {
     // The best anvil saves one bar in five.
     for (const { worth, forge } of ITEM_IDS.map(itemInfo)) {
       if (!forge) continue;
-      const material = entries(forge.cost).reduce((sum, [good, n]) => sum + (WORTH[good] ?? 1) * n, 0);
-      expect(worth).toBeLessThanOrEqual(Math.ceil(material * 0.8));
+      expect(worth).toBeLessThanOrEqual(Math.ceil(priceOfGoods(forge.cost) * 0.8));
+      // And it always brings more than the bars would.
+      const raw = entries(forge.cost).reduce((sum, [good, n]) => sum + coinsForGood(good) * n, 0);
+      expect(worth).toBeGreaterThan(raw);
     }
   });
 });

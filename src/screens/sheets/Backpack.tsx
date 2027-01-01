@@ -3,6 +3,8 @@ import { useLive } from '../../app/live';
 import { cameFrom, mealDoes, wordsOf } from '../../app/goods';
 import { type StoreId, useGame } from '../../app/store';
 import {
+  canSell,
+  coinsForGood,
   GOOD_IDS,
   GOODS,
   grouped,
@@ -27,7 +29,7 @@ import { MealsLeft } from './KitchenSheet';
 /** The grid never looks emptier than two rows. */
 const FEWEST_SLOTS = 10;
 /** With more kinds than this it helps to choose a part of them. */
-const LONG = 15;
+export const LONG = 15;
 /** So many pictures of uses fit beside each other. The rest is a number. */
 const MOST_USES = 7;
 
@@ -85,25 +87,7 @@ export function Backpack() {
         </div>
       )}
       {stores.length === 1 && <Load title="You carry" n={stock.inPack} of={stock.carry} />}
-      {isLong && (
-        <div className="parts" role="radiogroup" aria-label="What to show">
-          <Button look="plain" role="radio" aria-checked={!part} onClick={() => setGroup(null)}>
-            All
-          </Button>
-          {groups.map(({ name, sign }) => (
-            <Button
-              key={name}
-              look="plain"
-              role="radio"
-              aria-checked={name === part?.name}
-              aria-label={name}
-              onClick={() => setGroup(name)}
-            >
-              <Picture id={sign} />
-            </Button>
-          ))}
-        </div>
-      )}
+      {isLong && <Parts groups={groups} chosen={part?.name ?? null} onPick={setGroup} />}
       {isLong && !part ? (
         groups.map(({ name, goods: some }) => (
           <section key={name}>
@@ -132,6 +116,34 @@ export function Backpack() {
         <p className="note storage__note">{STORES[store].empty}</p>
       )}
     </>
+  );
+}
+
+/** Jumps to a part of a long list of goods. */
+export function Parts(props: {
+  groups: ReturnType<typeof grouped>;
+  chosen: GroupName | null;
+  onPick: (group: GroupName | null) => void;
+}) {
+  const { groups, chosen, onPick } = props;
+  return (
+    <div className="parts" role="radiogroup" aria-label="What to show">
+      <Button look="plain" role="radio" aria-checked={!chosen} onClick={() => onPick(null)}>
+        All
+      </Button>
+      {groups.map(({ name, sign }) => (
+        <Button
+          key={name}
+          look="plain"
+          role="radio"
+          aria-checked={name === chosen}
+          aria-label={name}
+          onClick={() => onPick(name)}
+        >
+          <Picture id={sign} />
+        </Button>
+      ))}
+    </div>
   );
 }
 
@@ -270,6 +282,12 @@ function About({ good, stock }: { good: GoodId; stock: Stock }) {
               <li>
                 <Picture id="sailboat" />
                 <span>{aboard} on board</span>
+              </li>
+            )}
+            {home.village.known && canSell(good) && (
+              <li aria-label={`Sells for ${coinsForGood(good)} coins each`}>
+                <Picture id="coin" />
+                <span>{coinsForGood(good)} each</span>
               </li>
             )}
           </ul>
