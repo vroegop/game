@@ -27,7 +27,7 @@ const SHORN = 0.44;
 const SHADOW_CELLS = 9;
 
 /** What `tools/animals` gives every animal. */
-export type AnimalClip = 'idle' | 'look' | 'graze' | 'walk' | 'run' | 'hurt' | 'fall';
+export type AnimalClip = 'idle' | 'look' | 'graze' | 'walk' | 'run' | 'leap' | 'hurt' | 'fall';
 /** A color for every part, in the order of `REGIONS` in tools/animals. */
 export type Coat = readonly string[];
 

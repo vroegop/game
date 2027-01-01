@@ -178,6 +178,56 @@ const icons = {
       />
     </>
   ),
+  ear: (
+    <path
+      d="M7 10.500a5.300 5.300 0 0 1 10.600 0c0 3.700-3.600 4.300-3.900 7.400-.2 2-1.500 3.100-3 3.100-1.600 0-2.800-1.100-2.900-2.700M10.200 11a2.200 2.200 0 0 1 4.300.3c0 1.700-1.700 2-2.300 3.400"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.600"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  ),
+  eye: (
+    <>
+      <path
+        d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.600"
+        strokeLinejoin="round"
+      />
+      <circle cx="12" cy="12" r="3.500" fill="currentColor" />
+    </>
+  ),
+  hoof: (
+    <path
+      d="M11 3.500c-3.500 1-5.800 5-5.800 9.500 0 3 1 5.700 2.400 7.300.6.700 1.700.5 2-.4zM13 3.500c3.500 1 5.800 5 5.800 9.500 0 3-1 5.700-2.400 7.300-.6.700-1.700.5-2-.4z"
+      fill="currentColor"
+    />
+  ),
+  breath: line(
+    'M4 8.500h9.500a2.800 2.800 0 1 0-2.700-3.600M4 13h14a2.800 2.800 0 1 1-2.700 3.600M4 17.500h6.500',
+  ),
+  leaf: (
+    <>
+      <path
+        d="M20.500 3.500c-9-.5-15.500 3-15.500 10 0 1.700.5 3 1.300 4 1.100.9 2.500 1.300 4.200 1.300 7 0 10.500-6.300 10-15.300z"
+        fill="currentColor"
+      />
+      <path
+        d="M4 21.500C7 16 10.500 12 15 9"
+        fill="none"
+        stroke="var(--ink-deep)"
+        strokeWidth="1.800"
+        strokeLinecap="round"
+      />
+    </>
+  ),
+  wave: line(
+    'M3 9c2-2.500 4-2.500 6 0s4 2.500 6 0 4-2.500 6 0M3 15.500c2-2.500 4-2.500 6 0s4 2.500 6 0 4-2.500 6 0',
+  ),
+  help: line('M8.300 8.800a3.800 3.800 0 1 1 5.700 3.400c-1.300.8-2 1.500-2 3M12 19.300v.1'),
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof icons;

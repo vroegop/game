@@ -9,6 +9,7 @@ import {
   STONE_IDS,
   SUIT_IDS,
   suitInfo,
+  WILD_ONES,
   WOOD_IDS,
   type BarId,
   type BookPageId,
@@ -89,6 +90,10 @@ export class Collector {
     add(
       'animals',
       pieces.barns.flatMap((barn) => barn.barn.animals.map(({ coat }) => `${whoIn(barn)}-${coat}`)),
+    );
+    add(
+      'animals',
+      WILD_ONES.filter((id) => quests.did(id)),
     );
     const had = (id: GoodId) => stock.everywhere(id) > 0;
     add(

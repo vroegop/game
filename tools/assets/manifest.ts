@@ -84,6 +84,9 @@ export const rigs = {
       idle: ['Rig_Medium_General.glb', 'Idle_A'],
       walk: ['Rig_Medium_MovementBasic.glb', 'Walking_A'],
       run: ['Rig_Medium_MovementBasic.glb', 'Running_A'],
+      /** Of a hunter. */
+      crouch: ['Rig_Medium_MovementAdvanced.glb', 'Crouching'],
+      sneak: ['Rig_Medium_MovementAdvanced.glb', 'Sneaking'],
       chopping: ['Rig_Medium_Tools.glb', 'Chopping'],
       pickaxing: ['Rig_Medium_Tools.glb', 'Pickaxing'],
       digging: ['Rig_Medium_Tools.glb', 'Digging'],

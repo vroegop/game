@@ -27,6 +27,7 @@ export type SheetId =
   | 'trade'
   | 'away'
   | 'hunt'
+  | 'stalk'
   | 'feedback'
   | 'settings'
   | 'ship'
@@ -187,6 +188,7 @@ export const useGame = create<GameStore>((set, get) => ({
     else if (builder.active) builder.close();
     else if (game.home.closeMenu()) return true;
     else if (get().overview) set({ overview: false });
+    else if (game.home.stalk.active) game.home.stalk.stop();
     else return false;
     return true;
   },

@@ -49,6 +49,7 @@ export const PAGES = {
     name: 'Friends',
     ids: ['modelship', 'goldmirror', 'roundrug', 'mushroombasket', 'sled', 'moonbasin', 'fourlamp'],
   },
+  hunting: { name: 'Hunting', ids: ['wallantlers', 'antlerlamp', 'silverstag'] },
   trophies: {
     name: 'Trophies',
     ids: [
@@ -77,7 +78,7 @@ export const SHELVES = {
     picture: 'armchair',
     pages: ['living', 'kitchen', 'lights', 'work', 'decor', 'friends'],
   },
-  trophies: { name: 'Trophies', picture: 'trophyGrumm', pages: ['trophies', 'glory'] },
+  trophies: { name: 'Trophies', picture: 'trophyGrumm', pages: ['trophies', 'hunting', 'glory'] },
 } as const satisfies Record<string, { name: string; picture: PieceId; pages: readonly PageId[] }>;
 export type ShelfId = keyof typeof SHELVES;
 export const SHELF_IDS = Object.keys(SHELVES) as ShelfId[];

@@ -547,6 +547,50 @@ const MEALS = {
     herb(g, 0.36, 0.24, 0.2, 0.12);
     herb(g, 0.4, 0.2, 0.17, 0.12);
   },
+  venisonroast: (g: Group, models: Models) => {
+    const [light, dark] = palette.meals.venison;
+    g.add(models.make('plate', 1.28));
+    block(g, shapes.ball, { color: light, at: [-0.05, 0.28, 0], size: [0.3, 0.17, 0.2] });
+    for (const x of [-0.2, -0.05, 0.1])
+      block(g, shapes.cylinder, {
+        color: dark,
+        at: [x, 0.285, 0],
+        size: [0.172 - Math.abs(x + 0.05) * 0.2, 0.03, 0.205 - Math.abs(x + 0.05) * 0.2],
+        turn: [0, 0, Math.PI / 2],
+        worn: 0,
+      });
+    block(g, shapes.cylinder, {
+      color: palette.venison.fat,
+      at: [0.31, 0.3, 0],
+      size: [0.035, 0.24, 0.035],
+      turn: [0, 0, Math.PI / 2],
+    });
+    for (const z of [-0.03, 0.03])
+      block(g, shapes.ball, { color: palette.venison.fat, at: [0.44, 0.31, z], size: [0.045, 0.045, 0.045] });
+    float(g, crops.potato, -0.1, 0.3, [0.1, 0.08, 0.09]);
+    float(g, crops.potato, 0.14, 0.27, [0.09, 0.07, 0.08]);
+    float(g, crops.carrot, 0.1, -0.28, [0.13, 0.06, 0.06]);
+    herb(g, -0.3, 0.2, 0.17, 0.2);
+  },
+  gamepie: (g: Group, models: Models) => {
+    const { crustLight, gravy } = palette.meals;
+    pie(g, models, gravy);
+    // A lid of pastry with antlers on it.
+    block(g, disc, { color: crustLight, at: [0, 0.33, 0], size: [0.4, 0.05, 0.4] });
+    for (const side of [-1, 1])
+      for (const [x, z, long, turn] of [
+        [0.12, 0, 0.17, 0.9],
+        [0.17, 0.05, 0.08, -0.3],
+        [0.21, -0.1, 0.08, -0.2],
+      ] as const)
+        block(g, shapes.ball, {
+          color: gravy,
+          at: [x * side, 0.36, z],
+          size: [long * 0.9, 0.022, 0.028],
+          turn: [0, turn * side, 0],
+          fade: 0,
+        });
+  },
   creamsoup: (g: Group, models: Models) => {
     bowl(g, models, palette.meals.creamsoup);
     float(g, crops.potato, -0.14, 0.06, [0.13, 0.09, 0.11]);

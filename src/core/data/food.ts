@@ -8,6 +8,7 @@ export const PERKS = {
   trees: { text: 'More from every tree', power: 1.25 },
   helpers: { text: 'Helpers work twice as fast', power: 2 },
   pack: { text: 'Carry ten more', power: 10 },
+  quiet: { text: 'Quieter steps on a hunt', power: 0.8 },
   heart: { text: 'One more heart in the Wildlands', power: 1 },
 } as const;
 export type PerkId = keyof typeof PERKS;
@@ -74,6 +75,22 @@ export const MEALS = {
   bread: { name: 'Fresh bread', level: 12, cost: { flour: 2 }, boost: 0.12, perk: 'helpers', xp: 100 },
   pancakes: { name: 'Pancakes', level: 14, cost: { milk: 1, flour: 1 }, boost: 0.16, perk: 'feet', xp: 110 },
   omelette: { name: 'Omelette', level: 6, cost: { egg: 2 }, boost: 0.15, perk: 'rocks', xp: 70 },
+  venisonroast: {
+    name: 'Roast venison',
+    level: 6,
+    cost: { venison: 1 },
+    boost: 0.17,
+    perk: 'feet',
+    xp: 75,
+  },
+  gamepie: {
+    name: 'Hunter’s pie',
+    level: 11,
+    cost: { venison: 1, onion: 1, flour: 1 },
+    boost: 0.19,
+    perk: 'quiet',
+    xp: 120,
+  },
   pumpkinpie: {
     name: 'Pumpkin pie',
     level: 18,

@@ -34,7 +34,9 @@ import {
   TRADER,
   VILLAGE,
   WAYSTONES,
+  WHITE_STAG,
   WILD,
+  type WILD_ONES,
   type BookPageId,
   type CropId,
   type EntryId,
@@ -168,6 +170,22 @@ const REGION_PICTURES: Record<RegionId, PictureId> = {
   dunes: 'goldbar',
   glacier: 'crystal',
   petals: 'bonsai',
+};
+
+type WildOne = (typeof WILD_ONES)[number];
+const WILD_WORDS: Record<WildOne, EntryWords> = {
+  deer: {
+    name: 'Deer',
+    picture: 'deer',
+    how: 'They graze by the water, far from every campfire. Hunt with a bow',
+  },
+  stag: { name: 'Stag', picture: 'stag', how: 'Walks alone, or with two deer. Hunt with a bow' },
+  whitestag: {
+    name: 'White stag',
+    picture: 'whitestag',
+    how: `Shows itself on some mornings. Hunting ${WHITE_STAG.level}`,
+    rarity: 'legend',
+  },
 };
 
 const level = ({ skill, level }: Needs) => `${SKILLS[skill].name} ${level}`;
@@ -328,6 +346,7 @@ export function entryWords(entry: EntryId, { player, home }: Game): EntryWords {
       };
     }
     case 'animals': {
+      if (id in WILD_WORDS) return WILD_WORDS[id as WildOne];
       const [who, coat] = numbered(id) as [LivestockId, number];
       const { young, home: barn } = livestockInfo(who);
       const names = COAT_NAMES[who];

@@ -121,6 +121,8 @@ export type Landmark =
   /** A wild crop, for its seeds. */
   | { type: 'wild'; crop: CropId; at: Vec2 }
   | { type: 'cow'; at: Vec2 }
+  /** Where deer may be. */
+  | { type: 'hunt'; at: Vec2 }
   /** Where something can be built. */
   | { type: 'camp'; at: Vec2 };
 
@@ -206,7 +208,9 @@ export type Step =
   /** At any home for animals: somebody should look after it. */
   | { do: 'keeper'; who: LivestockId }
   /** Beside a cow in the wild. */
-  | { do: 'invite' };
+  | { do: 'invite' }
+  /** Far from home, or already there: the button for a hunt. */
+  | { do: 'goHunt' | 'hunt' };
 
 /** A Great Fire as a place to go to. */
 export type FireSite = `fire:${FireId}`;
@@ -232,6 +236,7 @@ export function placeOf(landmark: Landmark): Vec2 {
     case 'plan':
     case 'wild':
     case 'cow':
+    case 'hunt':
     case 'water':
     case 'fire':
     case 'person':
@@ -696,6 +701,13 @@ export class Guide {
         return this.toWare('bow');
       case 'arrows':
         return this.toArrows();
+      case 'deerhunt':
+      case 'deer':
+      case 'stag':
+      case 'hunter':
+        return this.toHunt();
+      case 'whitestag':
+        return this.home.deer.white.deer[0]!.stands ? this.toHunt() : null;
       case 'staff':
         return this.toWare('staff');
       case 'runes':
@@ -1299,6 +1311,18 @@ export class Guide {
     if (source) return source;
     this.step = { do: 'invite' };
     return { type: 'cow', at: cow.body.position };
+  }
+  private toHunt(): Landmark | null {
+    const { player, stalk } = this.home;
+    if (!player.gear.bow) return this.toWare('bow');
+    if (!player.stock.count('arrow')) return this.toArrows();
+    if (stalk.isWild()) {
+      this.step = { do: 'hunt' };
+      return null;
+    }
+    this.step = { do: 'goHunt' };
+    const at = stalk.closestWild();
+    return at && { type: 'hunt', at };
   }
   /** The closest cow, or the closest one that has milk. */
   private cow(milk = true): Landmark | null {

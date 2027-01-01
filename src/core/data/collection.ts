@@ -21,6 +21,8 @@ export const COAT_NAMES: Record<LivestockId, readonly [string, string, string, s
   sheep: ['Dark-faced sheep', 'White sheep', 'Brown sheep', 'Pink sheep'],
   cow: ['Spotted cow', 'Brown cow', 'Sandy cow', 'Purple cow'],
 };
+/** Who lives in the wild only. Each is the deed that brings it into the book. */
+export const WILD_ONES = ['deer', 'stag', 'whitestag'] as const;
 /** One place for the trading village, between the landmarks. */
 export const COVE = 'cove';
 
@@ -36,11 +38,11 @@ export const BOOK = {
   fish: { name: 'Fish', gems: 40, ids: FISH_IDS },
   crops: { name: 'Crops', gems: 20, ids: CROP_IDS },
   meals: { name: 'Meals', gems: 30, ids: MEAL_IDS },
-  /** Such as `hen-3`. */
+  /** Such as `hen-3`, and those that only live in the wild. */
   animals: {
     name: 'Animals',
     gems: 40,
-    ids: LIVESTOCK_IDS.flatMap((who) => each(YOUNG.coats).map((coat) => `${who}-${coat}`)),
+    ids: [...LIVESTOCK_IDS.flatMap((who) => each(YOUNG.coats).map((coat) => `${who}-${coat}`)), ...WILD_ONES],
   },
   materials: { name: 'Wood and metal', gems: 30, ids: [...WOOD_IDS, ...ROCK_KINDS, ...BAR_IDS] },
   stones: { name: 'Precious stones', gems: 30, ids: STONE_IDS },

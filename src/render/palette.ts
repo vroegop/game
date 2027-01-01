@@ -269,6 +269,7 @@ export const palette = {
     building: { cloth: '#d98b3a', deep: '#ab6026', sign: ['#fff0d2', '#7c4427', '#ffffff'] },
     farming: { cloth: '#8fae36', deep: '#667f24', sign: ['#ffd257', '#f4f0c8', '#fff2b0'] },
     fishing: { cloth: '#2f9dc0', deep: '#1f6f96', sign: ['#ffe9c4', '#1d4a70', '#ffffff'] },
+    hunting: { cloth: '#56643a', deep: '#3b4729', sign: ['#f3e2c2', '#9a6a3c', '#fff6e0'] },
     cooking: { cloth: '#d9566f', deep: '#a93655', sign: ['#fff0d2', '#7a2440', '#ffffff'] },
     carrying: { cloth: '#8f5d3f', deep: '#67402d', sign: ['#f4e3c8', '#d9a24a', '#ffffff'] },
     crafting: { cloth: '#a866bd', deep: '#7b4593', sign: ['#ffc4d6', '#f6dcae', '#ffffff'] },
@@ -362,6 +363,8 @@ export const palette = {
     creamsoup: '#fff0cf',
     beefstew: '#7d4128',
     steak: ['#8a4a2c', '#4a2618'],
+    venison: ['#9c5a34', '#6e3a22'],
+    gravy: '#8a4a2c',
     pancake: ['#f4c878', '#c67c38'],
     butter: '#ffe680',
     syrup: '#9a4a1e',
@@ -393,6 +396,17 @@ export const palette = {
       ['#5b4a5c', '#40324a', '#7c6a78', '#f2a33c', '', '#e2453f', '#1d1420', '#ffffff', ''],
       ['#ffd24d', '#ef9b2c', '#ffe88f', '#f08a3c', '', '#ff5a5a', '#1d1420', '#ffffff', ''],
     ],
+    // Coat, spots, belly and tail, nose, hooves, antlers.
+    deer: [
+      ['#c67a42', '#ffeccb', '#f8e3c2', '#6b4038', '#4a3034', '', '#1d1420', '#ffffff', ''],
+      ['#b0683c', '#f6dfba', '#f1d8b4', '#5c3733', '#432b31', '', '#1d1420', '#ffffff', ''],
+    ],
+    stag: [
+      ['#a35f38', '#a35f38', '#eed3aa', '#563431', '#3f2a30', '#f0dcb4', '#1d1420', '#ffffff', ''],
+      ['#8d5136', '#8d5136', '#e2c49c', '#4b2e2d', '#3a272d', '#e6cfa4', '#1d1420', '#ffffff', ''],
+      // The white stag.
+      ['#f4f1ff', '#f4f1ff', '#ffffff', '#a79bc4', '#8d84b4', '#cfe9ff', '#2b2a52', '#ffffff', ''],
+    ],
   },
   /** Where the player's animals live. */
   barns: {
@@ -416,6 +430,24 @@ export const palette = {
   wool: { ball: '#fff3e0', thread: '#ecc9a0' },
   hide: { fur: '#f6ead9', spots: '#40303a', inside: '#c9966a' },
   milk: { bottle: '#fffaf0', glass: '#cfe6ee', cork: '#c48a52' },
+  venison: { meat: '#a8383f', vein: '#f0d3a8', fat: '#f6e0c4' },
+  whiteStag: { glow: '#bfe2ff', shine: '#dff1ff' },
+  /** What shows on the ground during a hunt: how far the hero is heard, and how far a deer sees, from calm to sure. */
+  hunt: {
+    noise: '#dff3ff',
+    sight: ['#fff0c2', '#ffae3d', '#ff4d3a'],
+    berries: ['#e2455c', '#c9344f'],
+    twig: ['#d9bd92', '#c4a377', '#a98557'],
+  },
+  antler: {
+    horn: '#f0dcb4',
+    silver: '#cfe6ff',
+    shield: ['#9a5f37', '#6b3d27'],
+    stone: ['#8f95aa', '#a6acbf'],
+    moss: '#8fc04f',
+    candle: '#fff3d6',
+    flame: '#ffc35a',
+  },
   beef: { meat: '#d8434a', vein: '#f3a9a0', fat: '#ffe6d0' },
   flour: { sack: '#fff3da' },
   seedBag: { cloth: '#b98250' },

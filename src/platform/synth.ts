@@ -21,6 +21,8 @@ export class Synth {
   private readonly music: GainNode;
   private readonly hiss: AudioBuffer;
   private storm: ReturnType<Synth['startStorm']> | null = null;
+  /** Where effects go while they are placed. */
+  private place: AudioNode | null = null;
 
   constructor() {
     const { context } = this;
@@ -54,6 +56,20 @@ export class Synth {
     this.music.gain.setTargetAtTime(0.32 * music, this.time, 0.3);
   }
 
+  /** Plays what `make` makes from a side, -1 to 1, and as loud as something at that distance, 0 to 1. */
+  from(side: number, loud: number, make: () => void): void {
+    if (!this.running) return;
+    const { context } = this;
+    const pan = context.createStereoPanner();
+    const volume = context.createGain();
+    pan.pan.value = side;
+    volume.gain.value = loud;
+    volume.connect(pan).connect(this.sound);
+    this.place = volume;
+    make();
+    this.place = null;
+  }
+
   tone(frequency: number, length: number, options: ToneOptions = {}): void {
     if (!this.running) return;
     const { type = 'sine', gain = 0.3, to, delay = 0, attack = 0.004, bus = 'sound' } = options;
@@ -67,7 +83,7 @@ export class Synth {
     volume.gain.setValueAtTime(0.0001, start);
     volume.gain.exponentialRampToValueAtTime(gain, start + attack);
     volume.gain.exponentialRampToValueAtTime(0.0001, end);
-    oscillator.connect(volume).connect(this[bus]);
+    oscillator.connect(volume).connect(bus === 'sound' ? (this.place ?? this.sound) : this.music);
     oscillator.start(start);
     oscillator.stop(end + 0.02);
   }
@@ -85,7 +101,10 @@ export class Synth {
     filter.Q.value = q;
     volume.gain.setValueAtTime(gain, start);
     volume.gain.exponentialRampToValueAtTime(0.001, start + length);
-    source.connect(filter).connect(volume).connect(this.sound);
+    source
+      .connect(filter)
+      .connect(volume)
+      .connect(this.place ?? this.sound);
     source.start(start, Math.random() * 0.4);
     source.stop(start + length + 0.02);
   }

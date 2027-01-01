@@ -40,7 +40,11 @@ export interface Animal {
   /** KayKit heads are large, so heads grow a little. */
   head?: { bone: string; by: number };
   /** Round spots in another color, in the measures of the pack: middle and how far they reach. */
-  patches?: readonly { at: Point; reach: Point }[];
+  patches?: readonly { at: Point; reach: Point; region?: Region }[];
+  /** Small round spots on both flanks: how high, how far back, and how large. */
+  dots?: readonly (readonly [y: number, z: number, size: number])[];
+  /** A hard part that hangs on a bone by itself, such as antlers. `thick` makes it sturdier, in the measures of the pack. */
+  hung?: { mesh: string; bone: string; region: Region; thick: number };
   /** Round things to add. */
   extra?: readonly Round[];
   /** Moves in the game, and what they are called in the pack. */
@@ -73,6 +77,18 @@ const tuft = (bone: string, at: Point, size: number): Round => ({
 
 /** Wool on the head stays when the sheep is shorn. */
 const tuftOn = (at: Point, reach: Point): Round => ({ region: 'coat', bone: 'Head', at, reach });
+
+/** The light part around the tail of a deer. */
+const RUMP = { at: [0, 2.3, -1.75] as Point, reach: [0.6, 0.55, 0.42] as Point, region: 'light' as const };
+const DEER_CLIPS = {
+  idle: 'Idle',
+  look: 'Idle_2',
+  graze: 'Eating',
+  walk: 'Walk',
+  run: 'Gallop',
+  leap: 'Gallop_Jump',
+  fall: 'Death',
+};
 
 const teat = (x: number, z: number) =>
   ({ region: 'udder', bone: 'Torso', at: [x, 1.42, z], reach: [0.075, 0.17, 0.075] }) as const;
@@ -212,5 +228,47 @@ export const ANIMALS: Record<string, Animal> = {
       },
     ],
     clips: { idle: 'Idle', look: 'Idle_2', graze: 'Eating', walk: 'Walk', run: 'Gallop' },
+  },
+  deer: {
+    file: 'Deer.gltf',
+    size: 0.4,
+    regions: {
+      Main: 'coat',
+      Main_Light: 'light',
+      Main_Dark: 'nose',
+      Hooves: 'hoof',
+      Eye_Lighter: 'light',
+      Eye_Black: 'eye',
+      Eye_White: 'white',
+    },
+    head: { bone: 'Head', by: 1.24 },
+    patches: [RUMP],
+    dots: [
+      [2.66, -1.22, 0.11],
+      [2.4, -1.05, 0.1],
+      [2.72, -0.86, 0.12],
+      [2.42, -0.68, 0.12],
+      [2.74, -0.48, 0.09],
+      [2.42, -0.28, 0.12],
+      [2.72, -0.08, 0.12],
+      [2.42, 0.14, 0.11],
+      [2.72, 0.34, 0.11],
+    ],
+    clips: DEER_CLIPS,
+  },
+  stag: {
+    file: 'Stag.gltf',
+    size: 0.47,
+    regions: {
+      Material: 'coat',
+      'Material.001': 'hoof',
+      'Material.003': 'light',
+      'Material.010': 'nose',
+      'Material.011': 'eye',
+    },
+    head: { bone: 'Head', by: 1.16 },
+    patches: [RUMP],
+    hung: { mesh: 'Stag_Horns', bone: 'Head', region: 'horn', thick: 0.05 },
+    clips: DEER_CLIPS,
   },
 };

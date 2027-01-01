@@ -8,7 +8,7 @@ import { NodeIO, type Document, type Node } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { dedup, meshopt, prune, resample, unpartition } from '@gltf-transform/functions';
 import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
-import { Euler, IcosahedronGeometry, MathUtils, Matrix4, Quaternion, Vector3 } from 'three';
+import { Euler, IcosahedronGeometry, MathUtils, Matrix4, Quaternion, Ray, Vector3 } from 'three';
 import { ROOT } from '../assets/source.ts';
 import { ANIMALS, REGIONS, type Animal, type Point, type Region, type Round } from './animals.ts';
 import { hatch, HEN } from './hen.ts';
@@ -84,7 +84,10 @@ function between(a: Corner, b: Corner, k: number): Corner {
 }
 
 /** Cuts the coat along the edge of a round spot, so that the edge is clean, and colors what is inside. */
-function spot({ corners, faces }: Shape, { at, reach }: NonNullable<Animal['patches']>[number]): Face[] {
+function spot(
+  { corners, faces }: Shape,
+  { at, reach, region = 'patch' }: NonNullable<Animal['patches']>[number],
+): Face[] {
   const middle = new Vector3(...at);
   const size = new Vector3(...reach);
   const depth = corners.map((c) => {
@@ -116,7 +119,7 @@ function spot({ corners, faces }: Shape, { at, reach }: NonNullable<Animal['patc
       if (ring.length < 3 || ring.every((c) => depth[c] === 0)) return [];
       return ring.slice(2).map((c, i) => ({
         corners: [ring[0]!, ring[i + 1]!, c] as Face['corners'],
-        region: side < 0 ? ('patch' as const) : ('coat' as const),
+        region: side < 0 ? region : ('coat' as const),
       }));
     });
     return parts.length ? parts : [face];
@@ -168,6 +171,87 @@ function open(rounds: readonly Round[], own: Round): (at: Vector3) => boolean {
     );
 }
 
+/** Lays a small flat spot on the skin of each flank. Cutting it out would need a corner inside it, and those are far apart. */
+function dot(shape: Shape, [y, z, size]: NonNullable<Animal['dots']>[number]): void {
+  const faces = [...shape.faces];
+  const hit = new Vector3();
+  for (const side of [1, -1]) {
+    const ray = new Ray(new Vector3(side * 9, y, z), new Vector3(-side, 0, 0));
+    let best: { at: Vector3; normal: Vector3; hangs: Corner['hangs'] } | null = null;
+    for (const { corners } of faces) {
+      const [a, b, c] = corners.map((i) => shape.corners[i]!) as [Corner, Corner, Corner];
+      if (!ray.intersectTriangle(a.at, b.at, c.at, true, hit)) continue;
+      if (best && Math.abs(best.at.x) > Math.abs(hit.x)) continue;
+      const near = [a, b, c].sort((p, q) => p.at.distanceTo(hit) - q.at.distanceTo(hit))[0]!;
+      const normal = b.at.clone().sub(a.at).cross(c.at.clone().sub(a.at)).normalize();
+      best = { at: hit.clone(), normal, hangs: near.hangs };
+    }
+    if (!best) throw new Error(`No skin for a dot at ${y}, ${z}`);
+    const { at, normal, hangs } = best;
+    const turn = new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), normal);
+    const ring = Array.from({ length: 7 }, (_, i) => {
+      const angle = (i / 7) * Math.PI * 2;
+      const place = new Vector3(Math.cos(angle) * size, Math.sin(angle) * size, 0.012);
+      return shape.corners.push({ at: place.applyQuaternion(turn).add(at), hangs }) - 1;
+    });
+    const middle = shape.corners.push({ at: at.clone().addScaledVector(normal, 0.05), hangs }) - 1;
+    ring.forEach((corner, i) =>
+      shape.faces.push({ corners: [middle, corner, ring[(i + 1) % ring.length]!], region: 'patch' }),
+    );
+  }
+}
+
+/** Adds a part that is no skin of its own. Its corners go out a little, because thin things look poor from high up. */
+function hang(
+  shape: Shape,
+  doc: Document,
+  { mesh, region, thick }: NonNullable<Animal['hung']>,
+  joint: number,
+  toBody: Matrix4,
+): void {
+  const node = doc
+    .getRoot()
+    .listNodes()
+    .find((one) => one.getName() === mesh)!;
+  const place = new Matrix4()
+    .compose(
+      new Vector3(...node.getTranslation()),
+      new Quaternion(...node.getRotation()),
+      new Vector3(...node.getScale()),
+    )
+    .premultiply(toBody);
+  const first = shape.corners.length;
+  const own: Shape = { corners: shape.corners, faces: [] };
+  const known = new Map<string, number>();
+  for (const prim of node.getMesh()!.listPrimitives()) {
+    const position = prim.getAttribute('POSITION')!;
+    const index = Array.from({ length: position.getCount() }, (_, i) => {
+      const at = new Vector3().fromArray(position.getElement(i, [])).applyMatrix4(place);
+      const key = at
+        .toArray()
+        .map((v) => v.toFixed(3))
+        .join();
+      if (!known.has(key)) known.set(key, own.corners.push({ at, hangs: new Map([[joint, 1]]) }) - 1);
+      return known.get(key)!;
+    });
+    const indices = prim.getIndices()!;
+    for (let i = 0; i < indices.getCount(); i += 3) {
+      const corners = [0, 1, 2].map((k) => index[indices.getScalar(i + k)]!) as Face['corners'];
+      if (new Set(corners).size === 3) own.faces.push({ corners, region });
+    }
+  }
+  const out = new Map<number, Vector3>();
+  for (const { corners } of own.faces) {
+    const [p, q, r] = corners.map((c) => own.corners[c]!.at) as [Vector3, Vector3, Vector3];
+    const normal = q.clone().sub(p).cross(r.clone().sub(p));
+    for (const c of corners) out.set(c, (out.get(c) ?? new Vector3()).add(normal));
+  }
+  for (let c = first; c < own.corners.length; c++)
+    own.corners[c]!.at.addScaledVector(out.get(c)?.normalize() ?? new Vector3(), thick);
+  shape.faces.push(...own.faces);
+  node.dispose();
+}
+
 /** Smooth normals with edges where faces meet at a sharp angle, and a lighter top as KayKit has. */
 function finish({ corners, faces }: Shape) {
   const normals = faces.map(({ corners: [a, b, c] }) => {
@@ -211,8 +295,13 @@ function finish({ corners, faces }: Shape) {
   return out;
 }
 
-/** Leaves out triangles that nobody misses, but never around the eyes. */
-function lighter(shape: Record<string, number[]>, detail = DETAIL, error = 0.01): Record<string, number[]> {
+/** Leaves out triangles that nobody misses, but never around the eyes or in small spots. */
+function lighter(
+  shape: Record<string, number[]>,
+  detail = DETAIL,
+  error = 0.01,
+  keeps: readonly Region[] = [],
+): Record<string, number[]> {
   const { position, normal, color, indices } = shape as Record<
     'position' | 'normal' | 'color' | 'indices',
     number[]
@@ -230,7 +319,12 @@ function lighter(shape: Record<string, number[]>, detail = DETAIL, error = 0.01)
     new Float32Array(normal),
     3,
     [0.3, 0.3, 0.3],
-    new Uint8Array(places.map((p) => (eyes.some((eye) => eye.distanceTo(p) < near) ? 1 : 0))),
+    new Uint8Array(
+      places.map((p, i) => {
+        const isKept = keeps.some((region) => color[i * 4 + 1] === REGIONS.indexOf(region) * 16);
+        return isKept || eyes.some((eye) => eye.distanceTo(p) < near) ? 1 : 0;
+      }),
+    ),
     Math.floor((indices.length / 3) * detail) * 3,
     error,
   );
@@ -279,7 +373,12 @@ async function make(id: string, animal: Animal, folder: string): Promise<void> {
   };
   const inverses = Array.from(skin.getInverseBindMatrices()!.getArray() as ArrayLike<number>);
   const shape = animal.bare ? { corners: [], faces: [] } : read(doc, animal);
+  if (animal.hung) {
+    const bone = jointOf(animal.hung.bone);
+    hang(shape, doc, animal.hung, bone, new Matrix4().fromArray(inverses, bone * 16).invert());
+  }
   for (const patch of animal.patches ?? []) shape.faces = spot(shape, patch);
+  for (const one of animal.dots ?? []) dot(shape, one);
   if (animal.head) {
     const { bone, by } = animal.head;
     const head = jointOf(bone);
@@ -300,7 +399,7 @@ async function make(id: string, animal: Animal, folder: string): Promise<void> {
   skin.getInverseBindMatrices()!.setArray(new Float32Array(inverses));
 
   // One mesh with one material, so one draw call.
-  const done = lighter(finish(shape), animal.detail, animal.bare && 0.03);
+  const done = lighter(finish(shape), animal.detail, animal.bare && 0.03, animal.dots && ['patch']);
   const buffer = root.listBuffers()[0]!;
   const add = (type: 'SCALAR' | 'VEC3' | 'VEC4', array: Float32Array | Uint16Array | Uint8Array) =>
     doc.createAccessor().setType(type).setArray(array).setBuffer(buffer);

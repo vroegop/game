@@ -59,6 +59,13 @@ export const MASTERY = {
     { text: 'Catch all 5 legends', deed: 'legend', of: 5 },
     { level: 55 },
   ],
+  hunting: [
+    { level: 10 },
+    { text: 'Bring home 40 deer and stags', deed: 'deer', of: 40 },
+    { text: 'Bring home 15 stags', deed: 'stag', of: 15 },
+    { text: 'Have the white stag bow to you 3 times', deed: 'whitestag', of: 3 },
+    { level: 25 },
+  ],
   cooking: [
     { level: 15 },
     { text: 'Cook 60 meals', deed: 'cooked', of: 60 },
@@ -126,6 +133,7 @@ export const MASTERS: Record<SkillId, string> = {
   building: 'Master builder',
   farming: 'Master farmer',
   fishing: 'Master fisher',
+  hunting: 'Master hunter',
   cooking: 'Master cook',
   carrying: 'Strong as an ox',
   crafting: 'Master crafter',

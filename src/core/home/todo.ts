@@ -137,6 +137,13 @@ export function todoOf(home: HomeSim, id: QuestId): Todo[] {
         line('Bring 6 carrots', stock.has(INVITE)),
         line('Invite a cow in the wild', false),
       ];
+    case 'deerhunt':
+    case 'deer':
+      return [
+        line('Make a bow', player.gear.bow > 0),
+        line('Carry arrows', stock.count('arrow') > 0),
+        line(id === 'deer' ? 'Hit a deer or a stag' : 'Start a hunt far from home', false),
+      ];
     case 'homePoppy':
       return wishesOf('poppy');
     case 'homeTorben':

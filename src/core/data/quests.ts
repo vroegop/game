@@ -126,6 +126,11 @@ export type DeedId =
   | 'wild'
   | 'milk'
   | 'cow'
+  /** Went on a hunt, and what an arrow hit there. The white stag bowed. */
+  | 'hunt'
+  | 'deer'
+  | 'stag'
+  | 'whitestag'
   /** Animals at home: their houses, what they gave, one from the wild, a young one, and the most hearts of one. */
   | 'henhouse'
   | 'egg'
@@ -228,6 +233,7 @@ export const QUEST_GROUPS = {
   explore: 'Explore',
   mend: 'Landmarks to repair',
   home: 'Home',
+  hunt: 'The hunt',
   wild: 'Wildlands',
   river: 'River and kitchen',
   glory: 'Mastery and your book',
@@ -1377,6 +1383,55 @@ export const QUESTS = {
     gems: 5,
     gives: 'Arrows that hit harder',
   },
+  deerhunt: {
+    group: 'hunt',
+    after: 'arrows',
+    icon: 'deer',
+    text: 'Go on a hunt',
+    hint: 'Walk far away from home with your bow. The button for a hunt shows up there',
+    deed: 'hunt',
+    gems: 3,
+  },
+  deer: {
+    group: 'hunt',
+    after: 'deerhunt',
+    icon: 'venison',
+    text: 'Bring home a deer',
+    hint: 'Listen, sneak up from behind against the wind, and let go when the ring is on the gold',
+    deed: 'deer',
+    gems: 5,
+    gives: 'Venison and a hide',
+  },
+  stag: {
+    group: 'hunt',
+    after: 'deer',
+    icon: 'stag',
+    text: 'Bring home a stag',
+    hint: 'They walk alone, or with two deer. Their antlers make fine furniture',
+    deed: 'stag',
+    gems: 5,
+    gives: 'Antlers',
+  },
+  hunter: {
+    group: 'hunt',
+    after: 'stag',
+    icon: 'bow4',
+    text: 'Bring home 15 deer and stags',
+    hint: 'A better bow and more practice make the golden ring wider',
+    deed: 'deer',
+    of: 15,
+    gems: 15,
+  },
+  whitestag: {
+    group: 'hunt',
+    after: 'stag',
+    icon: 'whitestag',
+    text: 'Get close to the white stag',
+    hint: 'From hunting level 10 it shows itself on some mornings. Leave your bow where it is, and do not let it notice you',
+    deed: 'whitestag',
+    gems: 15,
+    gives: 'A silver antler',
+  },
   staff: {
     group: 'craft',
     after: 'bow',
@@ -1673,6 +1728,8 @@ export const QUEST_PATH: readonly QuestId[] = [
   'arrows',
   'wave2',
   'leather',
+  'deerhunt',
+  'deer',
   'staff',
   'runes',
   'feared',
@@ -1715,6 +1772,7 @@ export const QUEST_PATH: readonly QuestId[] = [
   'brig',
   'bookquarter',
   'layer4',
+  'stag',
   'friend',
   'favors',
   'friends',

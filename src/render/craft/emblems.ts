@@ -90,6 +90,20 @@ const SIGNS: Record<CapeId, (pen: Pen) => void> = {
       .tip([0, 0.2], [0.13, 0.16], { shade: 1 })
       .dot([-0.27, 0.05], [0.05, 0.05], { shade: 1, front: 2 })
       .put(bowed, [-0.24, 0], [0.14, 0.14], { turn: -Math.PI / 2 - 0.05, shade: 2, front: 1 }),
+  hunting: (pen) => {
+    pen
+      .tip([0, -0.22], [0.13, 0.36], { turn: Math.PI })
+      .dot([0, -0.1], [0.15, 0.17])
+      .dot([0, -0.35], [0.065, 0.05], { shade: 1, front: 1 });
+    for (const side of [1, -1])
+      pen
+        .dot([side * 0.2, -0.02], [0.11, 0.05], { turn: side * 0.35, shade: 1 })
+        .dot([side * 0.07, -0.1], [0.025, 0.03], { shade: 1, front: 2 })
+        .bar([side * 0.14, 0.14], [0.065, 0.3], { turn: -side * 0.75, shade: 2 })
+        .bar([side * 0.28, 0.3], [0.06, 0.32], { turn: side * 0.12, shade: 2 })
+        .bar([side * 0.14, 0.27], [0.05, 0.24], { turn: side * 0.1, shade: 2 })
+        .bar([side * 0.36, 0.22], [0.05, 0.2], { turn: -side * 0.9, shade: 2 });
+  },
   cooking: (pen) =>
     pen
       .bar([0, -0.14], [0.62, 0.42])

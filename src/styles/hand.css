@@ -32,6 +32,15 @@
     right: calc(var(--side) + 2px);
   }
 
+  .hunt-button {
+    right: auto;
+    left: var(--side);
+  }
+  .draw {
+    right: auto;
+    left: calc(var(--side) + 6px);
+  }
+
   .zone--left {
     right: 0;
     left: 50%;

@@ -31,8 +31,10 @@ import {
 } from '../../assets/generated';
 import { MOVES, type MoveId } from '../../core/sim/body';
 import cowUrl from '../../assets/animals/cow.glb?url';
+import deerUrl from '../../assets/animals/deer.glb?url';
 import henUrl from '../../assets/animals/hen.glb?url';
 import sheepUrl from '../../assets/animals/sheep.glb?url';
+import stagUrl from '../../assets/animals/stag.glb?url';
 import { Animal } from './animals';
 import { bake, build, isSolidMesh, plain, type Part } from './geometry';
 import { paint } from './paint';
@@ -391,7 +393,7 @@ function onBone(source: BufferGeometry, bone: number): BufferGeometry {
 }
 
 /** All models and animations, ready to use. */
-export type AnimalId = 'cow' | 'sheep' | 'hen';
+export type AnimalId = 'cow' | 'sheep' | 'hen' | 'deer' | 'stag';
 
 export class Models {
   private readonly kit: Record<string, Part[]> = {};
@@ -414,6 +416,8 @@ export class Models {
       cow: new Animal(animals.cow),
       sheep: new Animal(animals.sheep),
       hen: new Animal(animals.hen),
+      deer: new Animal(animals.deer),
+      stag: new Animal(animals.stag),
     };
     this.wardrobe = new Wardrobe(wardrobe);
     const windy = new Map<string, MeshLambertMaterial>();
@@ -488,7 +492,7 @@ export function loadModels(): Promise<Models> {
   loading ??= (async () => {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     const ids = Object.keys(characterUrls) as CharacterId[];
-    const [kit, medium, large, clothes, cow, sheep, hen, ...people] = await Promise.all(
+    const [kit, medium, large, clothes, cow, sheep, hen, deer, stag, ...people] = await Promise.all(
       [
         kitUrls.world,
         rigUrls.medium,
@@ -497,6 +501,8 @@ export function loadModels(): Promise<Models> {
         cowUrl,
         sheepUrl,
         henUrl,
+        deerUrl,
+        stagUrl,
         ...ids.map((id) => characterUrls[id]),
       ].map((url) => loader.loadAsync(url)),
     );
@@ -505,6 +511,8 @@ export function loadModels(): Promise<Models> {
       cow: cow!,
       sheep: sheep!,
       hen: hen!,
+      deer: deer!,
+      stag: stag!,
     });
   })();
   return loading;

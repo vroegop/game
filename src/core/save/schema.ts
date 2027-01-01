@@ -68,7 +68,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 55;
+export const SAVE_VERSION = 56;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -286,6 +286,7 @@ const home = z.object({
   works: z.object({ levels: z.record(z.enum(UPGRADED_IDS), count), furnaces: count, mill: workQueue }),
   fields: z.object({ crop, can: count, forSeeds: z.boolean() }),
   herds: z.object({ gone: z.array(count), milked: z.array(count) }),
+  deer: z.object({ gone: z.array(count), white: z.boolean() }),
   wild: z.object({ plants: z.array(z.object({ crop, x: place, z: place })), first: z.array(crop) }),
   fish: z.array(count),
   map: z.object({
@@ -656,8 +657,19 @@ export const migrations: Migrations = {
     gloryOf(save as unknown as SaveV54);
     return save;
   }),
+  // Until version 56 there were no deer.
+  55: forGames((save) => {
+    const { player, home } = save as SaveV55;
+    Object.assign(player.xp, { hunting: 0 });
+    Object.assign(home, { deer: { gone: [], white: false } });
+    return save;
+  }),
 };
 
+interface SaveV55 {
+  player: { xp: object };
+  home: object;
+}
 interface SaveV52 {
   player: { energy: object };
 }

@@ -1,6 +1,7 @@
 /** Browser side of the sheet of models made in code. Runs in headless Chromium, started by sheet.ts. */
 import { barnPiece, feed } from '../../src/render/craft/barns';
 import { basket } from '../../src/render/craft/basket';
+import { pieceLook } from '../../src/render/craft/pieces';
 import { goods } from '../../src/render/craft/goods';
 import {
   Box3,
@@ -215,6 +216,12 @@ function subjects(models: Models): Record<string, () => Object3D> {
     ),
     waystone: of(waystone(false)),
     'waystone awake': of(waystone(true)),
+    ...Object.fromEntries(
+      (['wallantlers', 'antlerlamp', 'silverstag'] as const).map((id) => [
+        id,
+        of(pieceLook(models, id).parts),
+      ]),
+    ),
     ...Object.fromEntries([1, 2, 3, 4].map((n) => [`better anvil ${n}`, of(betterAnvil(models, n))])),
     wreckage: of(wreckage()),
     pit: of(pit()),
@@ -259,10 +266,22 @@ function subjects(models: Models): Record<string, () => Object3D> {
       ]),
     ),
     ...Object.fromEntries(
-      (['egg', 'wool', 'omelette', 'cake'] as const).map((id) => [`good ${id}`, () => goods(models, id)]),
+      (
+        [
+          'egg',
+          'wool',
+          'omelette',
+          'cake',
+          'venison',
+          'antler',
+          'silverantler',
+          'venisonroast',
+          'gamepie',
+        ] as const
+      ).map((id) => [`good ${id}`, () => goods(models, id)]),
     ),
     ...Object.fromEntries(
-      (['cow', 'sheep', 'hen'] as const).flatMap((id) =>
+      (['cow', 'sheep', 'hen', 'deer', 'stag'] as const).flatMap((id) =>
         (
           [
             ['idle', 0],

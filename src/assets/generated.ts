@@ -73,7 +73,7 @@ export type RigId = keyof typeof rigUrls;
 export type KitId = keyof typeof kitUrls;
 
 export interface RigClips {
-  medium: 'idle' | 'walk' | 'run' | 'chopping' | 'pickaxing' | 'digging' | 'hammering' | 'pickUp' | 'interact' | 'hit' | 'cheer' | 'lieDown' | 'lie' | 'getUp' | 'sitDown' | 'sit' | 'sitChair' | 'fishCast' | 'fishIdle' | 'fishStruggle' | 'fishCatch' | 'working' | 'sitUp' | 'wave' | 'sliceDiagonal' | 'sliceHorizontal' | 'chopAttack' | 'slam' | 'skeletonIdle' | 'skeletonWalk' | 'skeletonRise' | 'skeletonFall' | 'taunt' | 'leap' | 'conjure' | 'summon' | 'aim' | 'shoot' | 'bowDraw' | 'bowRelease' | 'magicShoot' | 'blockHit';
+  medium: 'idle' | 'walk' | 'run' | 'crouch' | 'sneak' | 'chopping' | 'pickaxing' | 'digging' | 'hammering' | 'pickUp' | 'interact' | 'hit' | 'cheer' | 'lieDown' | 'lie' | 'getUp' | 'sitDown' | 'sit' | 'sitChair' | 'fishCast' | 'fishIdle' | 'fishStruggle' | 'fishCatch' | 'working' | 'sitUp' | 'wave' | 'sliceDiagonal' | 'sliceHorizontal' | 'chopAttack' | 'slam' | 'skeletonIdle' | 'skeletonWalk' | 'skeletonRise' | 'skeletonFall' | 'taunt' | 'leap' | 'conjure' | 'summon' | 'aim' | 'shoot' | 'bowDraw' | 'bowRelease' | 'magicShoot' | 'blockHit';
   large: 'golemIdle' | 'golemWalk' | 'golemHurt' | 'golemFall' | 'golemRoar' | 'golemSlam';
 }
 

@@ -165,6 +165,10 @@ function Words({ step }: { step: Step }) {
       return `Stand beside the ${pieceInfo(livestockInfo(step.who).home).name.toLowerCase()} and tap Keeper`;
     case 'invite':
       return 'Stand beside a cow, and invite it home';
+    case 'goHunt':
+      return 'Walk far from home, along the river';
+    case 'hunt':
+      return 'Tap Hunt';
     case 'open':
       return `${pieceInfo(step.piece).name}: ${step.lock.toLowerCase()}`;
     case 'nearWater':
@@ -211,6 +215,8 @@ function wayTo(landmark: Landmark, found: readonly LandmarkId[]): string | null 
       return `Look for wild ${GOODS[landmark.crop].name.toLowerCase()}`;
     case 'cow':
       return 'Go to the cows and stand beside one';
+    case 'hunt':
+      return 'Walk far from home, along the river';
     case 'wreck':
       return 'Break open the crates on the beach';
     case 'trader':

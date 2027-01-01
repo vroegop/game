@@ -13,6 +13,7 @@ import { BuilderPanel } from './BuilderPanel';
 import { Dock } from './Dock';
 import { Helm } from './Helm';
 import { HelpersButton } from './HelpersButton';
+import { HuntButton, HuntHud } from './HuntHud';
 import { MapButton } from './MapButton';
 import { WindDial } from './WindDial';
 import { MiniMap } from './MiniMap';
@@ -46,30 +47,34 @@ export function HomeScreen() {
   const resting = useLive((g) => g.home.night.now !== null);
   const scene = useGame((s) => s.scene !== null);
   const busy = building || resting || scene || sheet !== null;
+  const hunting = useLive((g) => g.home.stalk.active);
+  const away = busy || hunting;
   useWelcome();
   return (
     <>
-      <StickZone enabled={!busy} zoom={zoom} onTap={tapWorld} />
+      <StickZone enabled={!busy} sneaks={hunting} {...(!hunting && { zoom, onTap: tapWorld })} />
       {building && <GhostZone />}
-      <Signs hidden={busy} />
-      <div className={`home ${busy ? 'home--away' : ''}`} inert={busy}>
+      <Signs hidden={away} />
+      <div className={`home ${away ? 'home--away' : ''}`} inert={away}>
         <Quest />
         <Sun />
         <MapButton />
         <WorkSwitch />
         <HelpersButton />
         <Bag />
-        <Feed />
+        {!hunting && <Feed />}
         <WindDial />
         <MiniMap />
         <Helm />
         <ZoomButton />
+        <HuntButton />
         <Dock />
       </div>
+      <HuntHud hidden={busy} />
       <BuilderPanel />
       <RestNote />
       <Scene />
-      {!busy && <Coach />}
+      {!away && <Coach />}
       {!busy && <FishingCoach />}
       {!busy && <HelmCoach />}
     </>
