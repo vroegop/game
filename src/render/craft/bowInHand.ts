@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, Color, Group, Mesh } from 'three';
-import { itemInfo, type ItemId, TIER, type Tier } from '../../core/data';
+import { TIER, type Tier } from '../../core/data';
 import { bake, type Part } from '../engine/geometry';
 import { paint } from '../engine/paint';
 import { palette } from '../palette';
@@ -30,7 +30,7 @@ export function bowBefore(tier: Tier): Part[] {
   const g = new Group();
   const [wood, grip] = palette.bows[Math.max(TIER.copper, tier) as keyof typeof palette.bows];
   const metal = metalColor(tier);
-  const { horn, hornDeep } = palette.hunterArms;
+  const { horn, hornDeep } = palette.hunterBow;
   for (const up of [1, -1]) {
     // A limb: thick at the grip, flat and thin towards its end, where it curls away from the archer.
     const limb: Spot[] = [
@@ -130,7 +130,7 @@ export function bowBefore(tier: Tier): Part[] {
 /** An arrow along -z. */
 export function arrowBefore(): Part[] {
   const g = new Group();
-  const { shaft, feather, mark, steel, thread } = palette.hunterArms.arrow;
+  const { shaft, feather, mark, steel, thread } = palette.hunterBow.arrow;
   g.add(
     sweep({
       path: [
@@ -228,254 +228,6 @@ function vaneShape(color: string): BufferGeometry {
   vane.setAttribute('color', new BufferAttribute(new Float32Array(colors), 3));
   vane.setIndex(index);
   return vane;
-}
-
-/** What is worn on a hand or an arm: its color, and whether it is hard. */
-export interface Worn {
-  color: string;
-  isMetal: boolean;
-}
-export function wornOn(id: ItemId | undefined): Worn | null {
-  if (!id) return null;
-  const { make, tier } = itemInfo(id);
-  if (make === 'leather')
-    return { color: palette.leather[tier as keyof typeof palette.leather], isMetal: false };
-  if (make === 'cloth') return { color: palette.cloth[tier as keyof typeof palette.cloth], isMetal: false };
-  return { color: metalColor(tier), isMetal: true };
-}
-
-/**
- * A hand with its arm, which goes off towards the elbow along +z. `side` is 1 for the right hand. Fingers close around
- * something upright at the origin when it holds a bow, and hook around a string when it pulls.
- */
-export function armBefore(side: 1 | -1, glove: Worn | null, sleeve: Worn | null, pulls: boolean): Part[] {
-  const g = new Group();
-  const { skin, blush, nail } = palette.hunterArms;
-  const hand = glove?.color ?? skin;
-  const warm = new Color(glove ? glove.color : blush);
-  /** Skin is a little red at the joints, and a glove is worn there. */
-  const flesh = (joints: readonly number[]) => (along: number, around: number) => {
-    const near = Math.max(0, ...joints.map((at) => 1 - Math.abs(along - at) / 0.11));
-    const lit = 1 + 0.07 * Math.sin(around * Math.PI * 2);
-    return new Color(hand)
-      .lerp(warm, glove ? 0 : near * 0.5)
-      .multiplyScalar(lit * (glove ? 1 - near * 0.16 : 1));
-  };
-  /** Places are for the right hand, and the left one is its mirror. */
-  const mirrored = (spots: readonly Spot[]) => spots.map(([x, y, z]): Spot => [x * side, y, z]);
-  const finger = (spots: readonly Spot[], wide: number) =>
-    g.add(
-      sweep({
-        path: mirrored(spots),
-        across: [0, 1, 0],
-        // Thicker at the joints.
-        wide: (k) => wide * (between(1.06, 0.98, 1.04, 0.92, 0.96, 0.84)(k) + (glove ? 0.1 : 0)),
-        color: flesh([0.02, 0.38, 0.7]),
-        rings: 11,
-        sides: 8,
-      }),
-    );
-  const fingers = [
-    [0.07, 0.024, 1],
-    [0.022, 0.0255, 1.07],
-    [-0.027, 0.0245, 1.02],
-    [-0.073, 0.0205, 0.88],
-  ] as const;
-  for (const [i, [y, wide, long]] of fingers.entries()) {
-    if (!pulls)
-      // Around the grip: along its outer side, across the front and back on the inner side.
-      finger(
-        [
-          [0.088, y * 0.94, 0.052],
-          [0.094, y, -0.012 * long],
-          [0.05, y * 1.02, -0.082 * long],
-          [-0.018, y, -0.088 * long],
-          [-0.066, y * 0.98, -0.052],
-          [-0.068, y * 0.97, -0.012],
-        ],
-        wide,
-      );
-    else if (i < 3)
-      // Three fingers hook the string with their first joint.
-      finger(
-        [
-          [0.118, y * 0.95, 0.062],
-          [0.1, y, 0.004],
-          [0.045, y * 1.02, -0.034 * long],
-          [-0.006, y, -0.032 * long],
-          [-0.032, y, -0.002],
-          [-0.018, y, 0.026],
-        ],
-        wide,
-      );
-    // The small one is folded into the hand.
-    else
-      finger(
-        [
-          [0.116, y * 0.95, 0.07],
-          [0.098, y, 0.022],
-          [0.052, y, 0.014],
-          [0.034, y, 0.048],
-          [0.056, y, 0.066],
-        ],
-        wide,
-      );
-  }
-  const out = pulls ? 0.03 : 0;
-  const thumb: Spot[] = pulls
-    ? [
-        [0.085, 0.07, 0.12],
-        [0.052, 0.098, 0.078],
-        [0.016, 0.094, 0.05],
-        [-0.016, 0.072, 0.032],
-      ]
-    : [
-        [0.03, 0.05, 0.118],
-        [-0.028, 0.082, 0.082],
-        [-0.064, 0.092, 0.026],
-        [-0.07, 0.09, -0.038],
-      ];
-  g.add(
-    sweep({
-      path: mirrored(thumb),
-      across: [0, 1, 0],
-      wide: (k) => between(0.036, 0.031, 0.027, 0.028, 0.022)(k) * (glove ? 1.1 : 1),
-      color: flesh([0.45]),
-      rings: 9,
-      sides: 10,
-    }),
-  );
-  if (!glove) {
-    const [x, y, z] = thumb.at(-1)!;
-    const nailBed = block(g, shapes.ball, {
-      color: nail,
-      at: [(x - (pulls ? 0 : 0.016)) * side, y + (pulls ? 0.018 : 0.008), z + 0.004],
-      size: [0.011, 0.014, 0.019],
-      fade: 0,
-    });
-    nailBed.rotation.y = pulls ? 0.6 * side : 0;
-  }
-  // The back of the hand, from the knuckles to the wrist.
-  g.add(
-    sweep({
-      path: mirrored([
-        [0.078 + out, -0.002, 0.045],
-        [0.072 + out, 0, 0.095],
-        [0.062 + out, 0, 0.15],
-        [0.06 + out, 0, 0.215],
-      ]),
-      across: [0, 1, 0],
-      wide: (k) => between(0.088, 0.098, 0.088, 0.064, 0.056)(k) * (glove ? 1.08 : 1),
-      thick: (k) => between(0.03, 0.043, 0.049, 0.045, 0.046)(k) * (glove ? 1.1 : 1),
-      // Hollows between the bones that run to the fingers.
-      color: (k, a) => flesh([0])(k, a).multiplyScalar(1 - 0.06 * (1 - k) * wave(a, 9)),
-      rings: 8,
-      sides: 16,
-    }),
-  );
-  forearm(g, side, out, glove, sleeve);
-  return bake(g);
-}
-
-/** The arm below the hand, with whatever is worn on it. */
-function forearm(g: Group, side: 1 | -1, out: number, glove: Worn | null, sleeve: Worn | null): void {
-  const { skin, leather, strap, stitch } = palette.hunterArms;
-  const x = (0.06 + out) * side;
-  const around = (
-    from: number,
-    to: number,
-    wide: (along: number) => number,
-    color: (along: number, around: number) => Color,
-    rings = 10,
-  ) =>
-    g.add(
-      sweep({
-        path: [
-          [x, 0, from],
-          [x * 1.05, -0.004, (from + to) / 2],
-          [x * 1.1, -0.012, to],
-        ],
-        across: [0, 1, 0],
-        wide,
-        thick: (k) => wide(k) * 0.9,
-        color,
-        rings,
-        sides: 18,
-      }),
-    );
-  const rim = (at: number, wide: number, color: string, long = 0.012) =>
-    around(
-      at - long,
-      at + long,
-      () => wide,
-      shaded(color, (_, a) => 1 + 0.12 * Math.sin(a * 6.28)),
-      2,
-    );
-
-  if (glove) {
-    // The cuff of the glove gets wider, and ends in a rolled edge.
-    around(
-      0.19,
-      0.37,
-      between(0.066, 0.078, 0.098),
-      shaded(glove.color, (k) => 0.84 + 0.2 * k),
-    );
-    rim(0.375, 0.103, glove.color);
-    rim(0.215, 0.072, glove.isMetal ? glove.color : strap, 0.014);
-  }
-  if (sleeve?.isMetal) {
-    // Plates that lie over each other, each with a bright edge.
-    [0.3, 0.46, 0.62].forEach((from, i) => {
-      const wide = 0.088 + i * 0.012;
-      around(
-        from,
-        from + 0.19,
-        between(wide + 0.006, wide),
-        shaded(sleeve.color, (k) => 1.05 - 0.35 * k),
-      );
-      rim(from, wide + 0.01, sleeve.color, 0.009);
-    });
-    return;
-  }
-  // A strong arm gets wider towards the elbow.
-  around(
-    0.2,
-    0.95,
-    between(0.055, 0.063, 0.082, 0.094),
-    shaded(sleeve ? sleeve.color : skin, (k) => 1.02 - 0.12 * k),
-  );
-  if (sleeve) {
-    // Cloth lies in folds, deeper where it ends.
-    around(
-      0.3,
-      0.95,
-      (k) => between(0.094, 0.098, 0.108, 0.118)(k) + 0.006 * (1 - k * 0.6) * Math.sin(k * 42),
-      shaded(sleeve.color, (k, a) => 0.9 + 0.12 * Math.sin(k * 42 + 0.9 + Math.sin(a * 12.6) * 0.5)),
-      28,
-    );
-    rim(0.3, 0.101, stitch, 0.01);
-    return;
-  }
-  if (glove) return;
-  // A bracer, as archers wear: leather with a seam, held by straps.
-  around(
-    0.235,
-    0.56,
-    between(0.07, 0.078, 0.092, 0.1),
-    shaded(leather, (k, a) => 0.92 + 0.1 * Math.sin(a * 6.28) + 0.05 * Math.sin(k * 23 + a * 19)),
-    18,
-  );
-  rim(0.238, 0.077, stitch, 0.01);
-  rim(0.558, 0.107, stitch, 0.01);
-  for (const at of [0.31, 0.4, 0.49]) {
-    rim(at, 0.0665 + at * 0.073, strap, 0.016);
-    // A small buckle on top of each.
-    block(g, shapes.box, {
-      color: palette.hunterArms.buckle,
-      at: [x * 1.04 - side * 0.02, 0.0665 + at * 0.073, at],
-      size: [0.03, 0.012, 0.042],
-    });
-  }
 }
 
 /** One half of the string: as thin as it is, and one pace long along +y from its foot. */

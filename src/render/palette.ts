@@ -440,15 +440,8 @@ export const palette = {
     thicket: ['#3f8f34', '#57a63c', '#2f7a30', '#74bb45'],
     twig: ['#d9bd92', '#c4a377', '#a98557'],
   },
-  /** The hands and arms that a hunter sees, without gloves and sleeves. */
-  hunterArms: {
-    skin: '#f2b58c',
-    blush: '#e58a6c',
-    nail: '#ffd9c2',
-    leather: '#8a5a36',
-    strap: '#5d3a24',
-    stitch: '#c79a63',
-    buckle: '#e8c46a',
+  /** The ends of the bow and the arrow, as a hunter sees them from close by. */
+  hunterBow: {
     horn: '#f3e6c8',
     hornDeep: '#6a4a38',
     arrow: { shaft: '#d9a869', feather: '#fff6e6', mark: '#e0503f', steel: '#c3cfe2', thread: '#7a4a34' },
