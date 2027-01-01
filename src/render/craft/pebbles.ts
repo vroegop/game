@@ -1,5 +1,6 @@
 import { type BufferGeometry, Color, Vector3 } from 'three';
 import { Rng } from '../../core/rng';
+import { finer } from '../engine/finer';
 import type { Part } from '../engine/geometry';
 import { paint } from '../engine/paint';
 import { palette } from '../palette';
@@ -24,6 +25,27 @@ export function pebbles(look: number): readonly Part[] {
     ],
   ];
 }
+
+/** The same stones without any edge left, for who looks at them from close by. */
+export const worn = (stones: readonly Part[]): Part[] =>
+  stones.map(([source, material]) => {
+    const shape = source.clone();
+    const [position, normal] = [shape.getAttribute('position'), shape.getAttribute('normal')];
+    // All sides that meet somewhere share their light there.
+    const looks = new Map<string, Vector3>();
+    const placeOf = Array.from({ length: position.count }, (_, i) => {
+      const place = [0, 1, 2].map((k) => position.getComponent(i, k).toFixed(3)).join();
+      if (!looks.has(place)) looks.set(place, new Vector3());
+      looks.get(place)!.add(new Vector3().fromBufferAttribute(normal, i));
+      return place;
+    });
+    for (const look of looks.values()) look.normalize();
+    placeOf.forEach((place, i) => {
+      const { x, y, z } = looks.get(place)!;
+      normal.setXYZ(i, x, y, z);
+    });
+    return [finer(shape), material];
+  });
 
 /** A large round stone of a harbor, about as wide as it is high. */
 export function seaStone(): readonly Part[] {

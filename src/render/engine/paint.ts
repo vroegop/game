@@ -9,6 +9,10 @@ import type { Part } from './geometry';
  */
 export const paint = detailed(new MeshLambertMaterial({ name: 'paint', vertexColors: true }));
 
+/** The same for stones in a mesh of their own, which show their grain from close by as everything in a flock does. */
+export const stonework = detailed(new MeshLambertMaterial({ name: 'stonework', vertexColors: true }));
+stonework.defines = { GRAIN: '' };
+
 const at = new Color();
 const to = new Color();
 const bright = (c: Color) => 0.3 * c.r + 0.6 * c.g + 0.1 * c.b;

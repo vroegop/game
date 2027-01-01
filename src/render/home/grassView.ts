@@ -11,7 +11,7 @@ import { meadow } from './meadow';
 
 /** The meadow is made in squares of this many paces, and this many tufts where it grows best. */
 const PATCH = 6;
-const TUFTS = 66;
+const TUFTS = 84;
 /** Patches that are made in one frame, the closest first. */
 const AT_ONCE = 3;
 const REACH = GRASS_REACH.none + PATCH * 0.75;

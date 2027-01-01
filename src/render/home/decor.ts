@@ -6,10 +6,10 @@ import { villageGround } from '../../core/home/villageLayout';
 import { Rng } from '../../core/rng';
 import { inRoom, snap } from '../../core/rules/grid';
 import { Near, type Round } from '../../core/rules/near';
-import { type Leafing, leafy } from '../craft/foliage';
+import { leafy } from '../craft/foliage';
 import { BUSHY } from '../craft/trees';
 import { flower, toadstool } from '../craft/nature';
-import { pebbles } from '../craft/pebbles';
+import { pebbles, worn } from '../craft/pebbles';
 import type { Flock } from '../engine/flock';
 import { frame, now, random, shaderStorm } from '../engine/frame';
 import type { Part } from '../engine/geometry';
@@ -106,10 +106,9 @@ export function decor(stage: Stage): View {
     sort: Omit<Sort, 'flock'>,
     always: Spot[] = [],
     cast = false,
-    fine?: Leafing,
+    fine?: () => readonly Part[],
   ) => {
-    const close = fine && { fine: () => leafy(parts, fine) };
-    const flock = stage.flock(parts, { room: 256, cast, small: true, many: cast, ...close });
+    const flock = stage.flock(parts, { room: 256, cast, small: true, many: cast, ...(fine && { fine }) });
     sorts.push({ flock, ...sort });
     for (const spot of always) grow(flock, spot);
   };
@@ -233,7 +232,7 @@ export function decor(stage: Stage): View {
     },
     heights(1, 0.9, 1.6),
     true,
-    BUSHY,
+    () => leafy(models.parts('bush'), BUSHY),
   );
   scatter(
     pebbles(0),
@@ -261,8 +260,15 @@ export function decor(stage: Stage): View {
     },
     banks(110, [-0.22, 0.55], 0.6, 1.5),
     true,
+    () => worn(pebbles(0)),
   );
-  scatter(pebbles(1), { perPatch: 0, sizes: [1, 1], share: {} }, banks(110, [-0.22, 0.45], 0.6, 1.4), true);
+  scatter(
+    pebbles(1),
+    { perPatch: 0, sizes: [1, 1], share: {} },
+    banks(110, [-0.22, 0.45], 0.6, 1.4),
+    true,
+    () => worn(pebbles(1)),
+  );
   scatter(toadstool(stage.models), {
     perPatch: 120,
     sizes: [0.7, 1.3],

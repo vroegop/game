@@ -162,7 +162,10 @@ export class Flock implements Copies {
   /** Makes its finest shape, if it has one and that was not done yet. It takes some milliseconds. */
   sharpen(): boolean {
     if (this.fine || !this.makeFine) return false;
-    this.fine = this.makeFine();
+    this.fine = this.makeFine().map(([shape, material]) => [
+      shape.userData.shade ? shape : shadedCopy(shape),
+      material,
+    ]);
     return true;
   }
 

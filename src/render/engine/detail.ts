@@ -144,8 +144,12 @@ export function withDetail(shader: WebGLProgramParametersWithUniforms): void {
       '#include <begin_vertex>',
       `#include <begin_vertex>
       // Only what stands in the world by the hundred has it. Animals, people and what is in the hand do not.
+        // GRAIN is for a mesh of its own that should have it too.
         mat4 stands = modelMatrix;
         vGrain = 0.;
+        #ifdef GRAIN
+          vGrain = 1.;
+        #endif
         #ifdef USE_INSTANCING
           stands = modelMatrix * instanceMatrix;
           vGrain = 1.;
@@ -206,7 +210,7 @@ export function withDetail(shader: WebGLProgramParametersWithUniforms): void {
           }
           if (isGrey > .01) {
             float slab = textureGrad(uStone, flat2 * .17, wx * .17, wy * .17).r;
-            grain *= mix(1., 1. + (slab - .5) * 1.5 * (1. - isTop * .6) + large * .5, isGrey);
+            grain *= mix(1., 1. + (slab - .5) * 1.5 * (1. - isTop * .35) + large * .5, isGrey);
             relief = slab * isGrey * .06 * seen;
           }
           diffuseColor.rgb = mix(c, c * grain, seen);
@@ -223,7 +227,7 @@ export function withDetail(shader: WebGLProgramParametersWithUniforms): void {
           float det = dot(dx, r1);
           // Where one side of a thing meets the next, the picture jumps.
           vec2 rise = vec2(dFdx(relief), dFdy(relief));
-          rise *= step(max(abs(rise.x), abs(rise.y)), .012);
+          rise *= 1. - smoothstep(.15, .4, max(abs(rise.x) / length(dx), abs(rise.y) / length(dy)));
           vec3 slope = sign(det) * (rise.x * r1 + rise.y * r2);
           normal = normalize(abs(det) * normal - slope);
         }`,

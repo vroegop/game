@@ -22,6 +22,7 @@ import type { River } from '../../core/home/river';
 import { carve, type Corner } from './carve';
 import { palette } from '../palette';
 import type { Vec2 } from '../../core/math';
+import { upClose } from './detail';
 import { shaderStorm, shaderTime } from './frame';
 
 export const NOISE = `
@@ -370,6 +371,7 @@ function soil(
     Object.assign(shader.uniforms, coast, {
       uTime: shaderTime,
       uStorm: shaderStorm,
+      uClose: upClose,
       uSand: { value: new Color(sand) },
       uWear: { value: wear.picture },
       uWorn: { value: wear.area },
@@ -382,7 +384,7 @@ function soil(
         '#include <begin_vertex>\n vLand = position.xz; vHigh = position.y; vLeans = normal.xz;',
       );
     shader.fragmentShader =
-      `uniform float uTime, uStorm; uniform vec3 uSand, uEarth; uniform sampler2D uWear; uniform vec4 uWorn; varying vec2 vLand; varying float vHigh; varying vec2 vLeans; ${NOISE} ${INLAND}\n` +
+      `uniform float uTime, uStorm, uClose; uniform vec3 uSand, uEarth; uniform sampler2D uWear; uniform vec4 uWorn; varying vec2 vLand; varying float vHigh; varying vec2 vLeans; ${NOISE} ${INLAND}\n` +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
         `#include <color_fragment>
@@ -404,6 +406,12 @@ function soil(
         vec2 off = fract(vLand * 1.7) - .5 - (vec2(hash(leaf + 7.), hash(leaf + 13.)) - .5) * .7;
         float dab = 1. - smoothstep(.07, .13, length(off * vec2(1., 1. + seed)));
         diffuseColor.rgb *= 1. + dab * (step(.55, seed) * .16 - step(seed, .2) * .1);
+        // Short grass, for eyes close to the ground.
+        float beside = uClose * (1. - smoothstep(3., 15., length(vViewPosition)));
+        if (beside > 0.) {
+          float tufts = noise(vLand * 6.3 + 2. * noise(vLand * 1.9)) * .6 + noise(vLand.yx * 17.) * .4;
+          diffuseColor.rgb *= 1. + beside * ((smoothstep(.3, .7, tufts) - .5) * .2 + (noise(vLand * 2.1) - .5) * .16);
+        }
         vec2 worn = (vLand + (grain - .5) * .5 - uWorn.xy) / uWorn.zw;
         vec2 wear = texture2D(uWear, worn).rg * step(max(abs(worn.x - .5), abs(worn.y - .5)), .5);
         diffuseColor.rgb *= mix(vec3(1.), vec3(.6, .68, .7), wear.g);

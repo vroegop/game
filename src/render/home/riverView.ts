@@ -17,7 +17,7 @@ import { steppingStone } from '../craft/pebbles';
 import { shaderTime } from '../engine/frame';
 import { bake, build, type Part } from '../engine/geometry';
 import { landHeight, NOISE } from '../engine/land';
-import { paint } from '../engine/paint';
+import { stonework } from '../engine/paint';
 import type { Stage, View } from '../engine/stage';
 import { palette } from '../palette';
 
@@ -207,7 +207,7 @@ function stones(river: River, ford: RiverPoint, rng: Rng): Part[] {
       const d = along - p.along;
       const stone = new Mesh(
         steppingStone(rng.range(0.4, 0.53), rng.pick(palette.pebbles), rng.next() < 0.22, rng),
-        paint,
+        stonework,
       );
       stone.position.set(x + Math.sin(p.heading) * d, rng.range(-0.04, 0.03), z + Math.cos(p.heading) * d);
       stone.rotation.set(rng.range(-0.04, 0.04), 0, rng.range(-0.04, 0.04));
