@@ -7,7 +7,16 @@ import { distance } from '../math';
 import { Rng } from '../rng';
 import { snap } from '../rules/grid';
 import { wearing } from '../rules/items';
-import { coinsFor, dawnAt, heartsOf, newAnimal, passBarn, pet, type BarnState } from '../rules/livestock';
+import {
+  coinsFor,
+  dawnAt,
+  heartsOf,
+  isHungry,
+  newAnimal,
+  passBarn,
+  pet,
+  type BarnState,
+} from '../rules/livestock';
 import { xpAfter } from '../rules/skills';
 import { defaultSave, parseSave } from '../save/schema';
 
@@ -38,6 +47,15 @@ describe('a home for animals', () => {
     barn.feed = 3;
     passBarn('sheep', barn, LIVESTOCK.sheep.every);
     expect(barn.animals.map(({ ready }) => ready)).toEqual([1, 1]);
+  });
+  it('is only hungry when somebody would eat, and not right after the last bite', () => {
+    const barn = barnOf('hen', 2);
+    expect(isHungry('hen', barn)).toBe(true);
+    barn.feed = 2;
+    expect(passBarn('hen', barn, 1).ready).toBe(0);
+    expect([barn.feed, isHungry('hen', barn)]).toEqual([0, false]);
+    passBarn('hen', barn, LIVESTOCK.hen.every);
+    expect(isHungry('hen', barn)).toBe(true);
   });
   it('comes to the same in one step or in many', () => {
     const [once, often] = [barnOf('hen', 3, 20), barnOf('hen', 3, 20)];

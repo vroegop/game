@@ -1423,7 +1423,8 @@ test('animals at home give eggs, eat from their trough and get company from the 
   const menu = page.getByRole('region', { name: 'Hen house' });
   await expect(menu.getByText('The trough is empty')).toBeVisible();
   await menu.getByRole('button', { name: /^Put carrots in the trough/ }).tap();
-  await expect(menu.getByText(/^Food for/)).toBeVisible();
+  // One carrot is a meal for two hens.
+  await expect(menu.getByText('Everybody has eaten')).toBeVisible();
   await expect.poll(() => ask(page, (g) => g.player.stock.count('carrot'))).toBe(11);
 
   await menu.getByRole('button', { name: /^Your hens/ }).tap();

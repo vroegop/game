@@ -57,11 +57,17 @@ export function placesAt(who: LivestockId, farming: number, opens: number): numb
   return Math.min(most, first + Math.floor(Math.max(0, farming - opens) / levels));
 }
 
+/** Who would eat now: an empty belly, and room for more of what they give. */
+const wantsFood = (who: LivestockId, animal: AnimalState) =>
+  isGrown(animal) && animal.left <= 0 && animal.ready < livestockInfo(who).holds;
+/** Somebody waits for food. An empty trough alone is fine: they may have eaten all of it a moment ago. */
+export const isHungry = (who: LivestockId, { feed, animals }: BarnState) =>
+  feed < livestockInfo(who).eats && animals.some((animal) => wantsFood(who, animal));
 /** Whoever has an empty belly and room for more eats. */
 function eat(who: LivestockId, barn: BarnState): void {
-  const { holds, every, eats } = livestockInfo(who);
+  const { every, eats } = livestockInfo(who);
   for (const animal of barn.animals) {
-    if (!isGrown(animal) || animal.left > 0 || animal.ready >= holds || barn.feed < eats) continue;
+    if (!wantsFood(who, animal) || barn.feed < eats) continue;
     barn.feed -= eats;
     animal.left = every;
   }
