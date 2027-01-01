@@ -21,6 +21,7 @@ import {
 import type { DeepMine } from '../../core/home/deepMine';
 import { Button } from '../../ui/Button';
 import { Cost } from '../../ui/Cost';
+import { PriceButton } from '../../ui/PriceButton';
 import { useClock } from '../../ui/hooks';
 import { Icon } from '../../ui/Icon';
 import { Picture } from '../../ui/Picture';
@@ -128,7 +129,6 @@ function Shaft({ mine }: { mine: DeepMine }) {
 /** What it takes to get further, once the crew cannot. */
 function Wall({ mine }: { mine: DeepMine }) {
   const { next, wall } = mine;
-  const canPay = useLive(({ player: { stock } }) => !!next && stock.has(next.cost));
   if (!next) return null;
   if (wall !== null)
     return (
@@ -152,13 +152,14 @@ function Wall({ mine }: { mine: DeepMine }) {
             : `It takes your own pickaxe, of ${TIERS[pick].toLowerCase()} or better`}
         </small>
       </p>
-      <Button
-        disabled={!canPay || !next.hasPick}
+      <PriceButton
+        price={{ goods: next.cost }}
+        disabled={!next.hasPick}
         aria-label="Bring what holds up the roof"
         onClick={() => mine.propUp()}
       >
         <Cost goods={next.cost} />
-      </Button>
+      </PriceButton>
     </div>
   );
 }
@@ -261,9 +262,15 @@ function Crew({ mine }: { mine: DeepMine }) {
             {GOODS[meal].name}: {percent(pace - 1)} faster for {lasts / 3600} hours
           </small>
         </p>
-        <Button disabled={!canPack} cue={null} onClick={() => mine.packLunch()} aria-label="Pack lunch">
+        <PriceButton
+          price={{ goods: { [meal]: 1 } }}
+          disabled={!canPack}
+          cue={null}
+          onClick={() => mine.packLunch()}
+          aria-label="Pack lunch"
+        >
           <Cost goods={{ [meal]: 1 }} />
-        </Button>
+        </PriceButton>
       </div>
       {!stews && !lunch && <p className="note mine__tip">Cook it from potatoes at a campfire.</p>}
     </section>
@@ -286,7 +293,6 @@ function Upgrade({ id, mine }: { id: MineUpgradeId; mine: DeepMine }) {
   const { name, values } = mineUpgrade(id);
   const level = mine.levelOf(id);
   const cost = mine.nextOf(id);
-  const canPay = useLive(({ player: { stock } }) => !!cost && stock.has(cost));
   return (
     <div className="ware">
       <Picture id={PICTURES[id]} />
@@ -298,9 +304,9 @@ function Upgrade({ id, mine }: { id: MineUpgradeId; mine: DeepMine }) {
       </span>
       <small>{cost ? GIVES[id](values[level]!, values[level + 1]!) : 'As good as it gets'}</small>
       {cost ? (
-        <Button disabled={!canPay} cue={null} aria-label={name} onClick={() => mine.improve(id)}>
+        <PriceButton price={{ goods: cost }} cue={null} aria-label={name} onClick={() => mine.improve(id)}>
           <Cost goods={cost} />
-        </Button>
+        </PriceButton>
       ) : (
         <span className="ware__best">
           <Icon name="check" />

@@ -185,6 +185,31 @@ test('makes the anvil better, so that it saves bars', async ({ page }) => {
   await expect(sheet.getByText('Saves 10%, now 5%')).toBeVisible();
 });
 
+test('names what is missing when something costs too much', async ({ page }) => {
+  await start(page, ({ player, home }) => {
+    player.quests = { counts: {}, done: [...FIRST_DAY, 'smelt', 'forge'], pinned: 'betteranvil' };
+    player.stock = { ...player.stock, hasChest: true, chest: { wood: 8, bar: 1, stone: 6 } };
+    home.pieces = [
+      { id: 'chest', ...snap('thing', 5, 3, 0) },
+      { id: 'anvil', ...snap('thing', 1, 1, 0) },
+    ];
+    home.hero = { x: 1, z: 2.6, aboard: false };
+  });
+  await page.getByRole('button', { name: 'Forge', exact: true }).tap({ force: true });
+  const sheet = page.getByRole('dialog', { name: 'Anvil' });
+  await sheet.getByRole('tab', { name: 'Magic' }).tap();
+  // Playwright waits for a button that is switched off, but a thumb does not.
+  await sheet.getByRole('button', { name: /^(Make|Forge) Staff/ }).tap({ force: true });
+  const card = page.locator('.price-card');
+  await expect(card).toContainText('1 more copper bar');
+  await expect(card).toContainText('1 of 2');
+  await expect(card).toContainText('Wood');
+  // The back button closes the card first.
+  await page.keyboard.press('Escape');
+  await expect(card).toHaveCount(0);
+  await expect(sheet).toBeVisible();
+});
+
 test('shows where a campfire lets the player build, and what comes first', async ({ page }) => {
   await start(page, ({ player }) => {
     player.quests.done = [...FIRST_DAY];

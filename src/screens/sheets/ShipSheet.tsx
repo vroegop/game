@@ -6,6 +6,7 @@ import { percent } from '../../app/feedback';
 import type { PictureId } from '../../assets/pictures';
 import { Button } from '../../ui/Button';
 import { Cost } from '../../ui/Cost';
+import { PriceButton } from '../../ui/PriceButton';
 import { Picture } from '../../ui/Picture';
 import { Sheet } from '../../ui/Sheet';
 import { Cargo } from './Cargo';
@@ -77,9 +78,15 @@ function About() {
             <b>Damaged by the storm</b>
             <small>It sails at half speed until you repair it</small>
           </span>
-          <Button cue={null} disabled={!canMend} aria-label="Repair" onClick={() => home.boat.mend()}>
+          <PriceButton
+            cue={null}
+            price={{ goods: mend }}
+            disabled={!canMend}
+            aria-label="Repair"
+            onClick={() => home.boat.mend()}
+          >
             <Cost goods={mend} />
-          </Button>
+          </PriceButton>
         </div>
       )}
     </>
@@ -96,7 +103,6 @@ function Deal(props: {
   buy: () => void;
 }) {
   const { picture, name, text, cost, ready, buy } = props;
-  const canPay = useLive((g) => g.player.stock.has(cost));
   return (
     <div className="dish">
       <Picture id={picture} />
@@ -104,9 +110,10 @@ function Deal(props: {
         <b>{name}</b>
         <small>{text}</small>
       </span>
-      <Button
+      <PriceButton
         cue={null}
-        disabled={!ready || !canPay}
+        price={{ goods: cost }}
+        disabled={!ready}
         aria-label={name}
         onClick={() => {
           useGame.getState().openSheet(null);
@@ -114,7 +121,7 @@ function Deal(props: {
         }}
       >
         <Cost goods={cost} />
-      </Button>
+      </PriceButton>
     </div>
   );
 }

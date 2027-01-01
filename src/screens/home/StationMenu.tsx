@@ -3,6 +3,7 @@ import { useLive } from '../../app/live';
 import { overlay } from '../../app/overlay';
 import { CAN_FILLS, percent, WATER_HELPS, workText } from '../../app/feedback';
 import { say } from '../../app/messages';
+import { explainPrice, type Price } from '../../app/priceTip';
 import { animalPicture, nameOf, STUCK } from '../../app/names';
 import { useGame } from '../../app/store';
 import {
@@ -45,13 +46,14 @@ import { haptic } from '../../platform/haptics';
 import { shortTime } from '../../ui/time';
 import { Button } from '../../ui/Button';
 import { Cost } from '../../ui/Cost';
-import { motion, useHold, useLinger } from '../../ui/hooks';
+import { useHold, useLinger } from '../../ui/hooks';
 import { Icon } from '../../ui/Icon';
 import { Lock, NoteLock } from '../../ui/Lock';
 import { Picture } from '../../ui/Picture';
 import { QuickCard, QuickMenu } from '../../ui/QuickMenu';
 import { MealsLeft } from '../sheets/KitchenSheet';
 import { ActionButton } from './ActionButton';
+import { refuse } from '../../ui/refuse';
 import { Ring } from '../../ui/Ring';
 
 /** As long as the way out in CSS. */
@@ -102,11 +104,11 @@ function Panel(props: Omit<ComponentProps<typeof QuickMenu>, 'onClose' | 'beside
   );
 }
 
-/** Says no, without words: the thing that is in the way shakes. */
-function refuse(element?: Element | null): void {
-  motion.shake(element);
-  audio.play('no');
-  haptic('medium');
+/** Too expensive: the price shakes, and a card names what is missing. */
+function tooPoor(element: Element | null, price: Price): void {
+  refuse(element);
+  const card = element?.closest('button');
+  if (card) explainPrice(card, price);
 }
 
 // ---------- The furnace, the mill and the loom ----------
@@ -164,8 +166,9 @@ function JobCard({ job, isFull, isWanted, onFull }: JobProps) {
   const name = job === 'woolcloth' ? 'Wool cloth' : GOODS[gives].name;
   const add = () => {
     if (home.works.add(job)) return;
-    if (canPay && isKnown) onFull();
-    else refuse(price.current);
+    if (!isKnown) refuse(price.current);
+    else if (canPay) onFull();
+    else tooPoor(price.current, { goods: needs });
   };
   return (
     <QuickCard
@@ -213,7 +216,7 @@ function Enlarge({ station, isWanted }: { station: Station; isWanted: boolean })
       label={`${larger}: room for ${next.places} instead of ${places}`}
       className={`quick-card--larger ${isWanted && canPay ? 'quick-card--wanted' : ''}`}
       off={!canPay}
-      onPick={() => !home.works.enlarge() && refuse(price.current)}
+      onPick={() => !home.works.enlarge() && tooPoor(price.current, { goods: next.cost })}
     >
       <Picture id={station.id} />
       <i className="quick-card__count">
@@ -323,7 +326,7 @@ function Rush() {
       className="quick__rush"
       aria-label={`Finish everything now for ${gems} gems`}
       aria-disabled={!canPay}
-      onClick={() => (canPay ? home.works.rush() : refuse(button.current))}
+      onClick={() => (canPay ? home.works.rush() : tooPoor(button.current, { gems }))}
     >
       Finish
       <span>
@@ -546,7 +549,7 @@ function About({ good, stock }: { good: GoodId; stock: Stock }) {
           cue={null}
           className="quick__grow"
           aria-disabled={!canGrow}
-          onClick={() => (canGrow ? home.expand(good) : refuse(button.current))}
+          onClick={() => (canGrow ? home.expand(good) : tooPoor(button.current, next))}
         >
           Room for {next.limit}
           <Cost goods={next.cost} gems={next.gems} />

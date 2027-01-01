@@ -6,6 +6,7 @@ import { Rng } from '../core/rng';
 import { defaultSave, type SaveData, type Settings } from '../core/save/schema';
 import { initialScreen, screenReducer, type ScreenAction, type ScreenState } from '../core/screens';
 import { clearBanner } from './messages';
+import { closePriceTip } from './priceTip';
 import type { SceneId } from './scenes';
 import { screenDefs, type ScreenId } from './screens';
 
@@ -182,7 +183,7 @@ export const useGame = create<GameStore>((set, get) => ({
   },
   back: () => {
     const { sheet, openSheet, game, move, menu } = get();
-    if (move) return true;
+    if (move || closePriceTip()) return true;
     if (get().scene) {
       get().endScene();
       return true;

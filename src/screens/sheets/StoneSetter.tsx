@@ -5,6 +5,7 @@ import { GOODS, itemInfo, stoneGives, stoneName, type StoneId } from '../../core
 import type { JewelAt } from '../../core/rules/items';
 import { Button } from '../../ui/Button';
 import { Cost } from '../../ui/Cost';
+import { PriceButton } from '../../ui/PriceButton';
 import { Icon } from '../../ui/Icon';
 import { Picture } from '../../ui/Picture';
 import { ItemPicture } from './ItemPicture';
@@ -88,14 +89,14 @@ function StoneRow({ id, at, isIn }: { id: StoneId; at: JewelAt; isIn: boolean })
         <small>You have {count}</small>
       </p>
       {next ? (
-        <Button
+        <PriceButton
           cue={null}
-          disabled={count < next.cost}
+          price={{ goods: { [id]: next.cost } }}
           aria-label={`Set ${stoneName({ id, size: next.size }).toLowerCase()}`}
           onClick={() => home.mine.setStone(at, id)}
         >
           <Cost goods={{ [id]: next.cost }} />
-        </Button>
+        </PriceButton>
       ) : (
         <Icon name="check" />
       )}

@@ -15,6 +15,7 @@ import {
 import type { Deal } from '../../core/rules/loot';
 import { Button } from '../../ui/Button';
 import { Cost } from '../../ui/Cost';
+import { PriceButton } from '../../ui/PriceButton';
 import { Icon } from '../../ui/Icon';
 import { Picture } from '../../ui/Picture';
 import { Sheet } from '../../ui/Sheet';
@@ -127,10 +128,9 @@ function Gift({ gift }: { gift: Loot }) {
 }
 
 function Swap({ deal, onSwap }: { deal: Deal; onSwap: () => void }) {
-  const { home, player } = useGame((s) => s.game);
+  const { home } = useGame((s) => s.game);
   const { trader } = home.surprises;
   const problem = useLive(() => trader.problemWith(deal));
-  const canPay = useLive(() => player.stock.has(deal.give));
   const { plan } = deal.get;
   const [line] = lootLines(deal.get);
   const { picture, n, name } = line!;
@@ -147,14 +147,15 @@ function Swap({ deal, onSwap }: { deal: Deal; onSwap: () => void }) {
       <b>{n > 1 ? `${n} ${name.toLowerCase()}` : name}</b>
       <small>{deal.left ? problem || words : plan ? 'You can build it now' : 'Until next time'}</small>
       {deal.left ? (
-        <Button
-          disabled={problem !== '' || !canPay}
+        <PriceButton
+          price={{ goods: deal.give }}
+          disabled={problem !== ''}
           aria-label={`Swap ${wordsFor(deal)}`}
           cue="toggle"
           onClick={onSwap}
         >
           <Cost goods={deal.give} />
-        </Button>
+        </PriceButton>
       ) : (
         <Done>Yours</Done>
       )}
@@ -163,10 +164,9 @@ function Swap({ deal, onSwap }: { deal: Deal; onSwap: () => void }) {
 }
 /** Small things for coins. They change with the other goods. */
 function Wares() {
-  const { home, player } = useGame((s) => s.game);
+  const { home } = useGame((s) => s.game);
   const { trader } = home.surprises;
   const wares = useLive(() => trader.today?.wares);
-  const coins = useLive(() => player.stock.coins);
   return (
     <div className="trade">
       {wares?.map((ware, i) => {
@@ -186,14 +186,15 @@ function Wares() {
             <b>{what}</b>
             <small>{ware.left ? problem || words : plan ? 'You can build it now' : 'Until next time'}</small>
             {ware.left ? (
-              <Button
-                disabled={problem !== '' || coins < ware.coins}
+              <PriceButton
+                price={{ coins: ware.coins }}
+                disabled={problem !== ''}
                 aria-label={`Buy ${what} for ${ware.coins} coins`}
                 cue={null}
                 onClick={() => trader.buy(i)}
               >
                 <Cost coins={ware.coins} />
-              </Button>
+              </PriceButton>
             ) : (
               <Done>Yours</Done>
             )}
@@ -210,10 +211,9 @@ const wordsFor = ({ give, get }: Deal) => {
 };
 
 function Wanted({ give, gems, index }: { give: Deal['give']; gems: number; index: number }) {
-  const { home, player } = useGame((s) => s.game);
+  const { home } = useGame((s) => s.game);
   const { trader } = home.surprises;
   const isDone = useLive(() => !trader.today?.order);
-  const canPay = useLive(() => player.stock.has(give));
   return (
     <div className={`deal ${isDone ? 'deal--done' : ''}`}>
       <Picture id="gem" />
@@ -222,13 +222,13 @@ function Wanted({ give, gems, index }: { give: Deal['give']; gems: number; index
       {isDone ? (
         <Done>Thank you!</Done>
       ) : (
-        <Button
-          disabled={!canPay}
+        <PriceButton
+          price={{ goods: give }}
           aria-label={`Fill the order for ${gems} gems`}
           onClick={() => trader.fillOrder()}
         >
           <Cost goods={give} />
-        </Button>
+        </PriceButton>
       )}
     </div>
   );

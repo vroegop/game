@@ -20,6 +20,7 @@ import { usesNow } from '../../core/home/uses';
 import type { Stock } from '../../core/rules/stock';
 import { Button } from '../../ui/Button';
 import { Cost } from '../../ui/Cost';
+import { PriceButton } from '../../ui/PriceButton';
 import { Icon } from '../../ui/Icon';
 import { Picture } from '../../ui/Picture';
 import { SheetFoot } from '../../ui/Sheet';
@@ -292,15 +293,16 @@ function About({ good, stock }: { good: GoodId; stock: Stock }) {
           </ul>
         </div>
         {next && !throwing && (
-          <Button
+          <PriceButton
             className="foot__grow"
             cue={null}
+            price={next.cost ? { goods: next.cost, gems: next.gems } : {}}
             disabled={!stock.canUpgrade(good)}
             onClick={() => home.expand(good)}
           >
             Room for {next.limit}
             <Cost goods={next.cost} gems={next.gems} />
-          </Button>
+          </PriceButton>
         )}
         {isMeal(good) && !throwing && <EatButton meal={good} />}
       </div>

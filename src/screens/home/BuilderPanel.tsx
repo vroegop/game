@@ -20,6 +20,7 @@ import { Cost } from '../../ui/Cost';
 import { useLinger } from '../../ui/hooks';
 import { Icon } from '../../ui/Icon';
 import { Picture } from '../../ui/Picture';
+import { PriceButton } from '../../ui/PriceButton';
 import { Catalog } from './Catalog';
 import { PiecePicture, Price, useCardName } from './PieceCard';
 
@@ -67,6 +68,9 @@ function Tip() {
 function Controls() {
   const builder = useLive((g) => g.home.builder);
   const { moving, id, kind, canTakeBack, canTurn, canPlace, problem, shortage } = builder;
+  // A tap names what is missing, unless the place is wrong.
+  const { cost } = useLive((g) => g.home.saleOf(id));
+  const price = problem || !shortage ? {} : { goods: cost };
   const label =
     problem ||
     shortage ||
@@ -91,10 +95,16 @@ function Controls() {
           <Icon name="turn" />
         </Button>
       )}
-      <Button cue="snap" className="builder__confirm" disabled={!canPlace} onClick={() => builder.confirm()}>
+      <PriceButton
+        cue="snap"
+        className="builder__confirm"
+        price={price}
+        disabled={!canPlace}
+        onClick={() => builder.confirm()}
+      >
         {canPlace && <Icon name="check" />}
         {label}
-      </Button>
+      </PriceButton>
     </div>
   );
 }

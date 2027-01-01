@@ -29,6 +29,8 @@ run on that commit is green, and merge only if `main` has not moved in the meant
   What can hold something (`holdsSomething`) is moved and never removed, so name a new piece with contents there.
 - **All buttons use `ui/Button`**, so every tap has sound, vibration and movement. Touch targets are at least 44 px
   at the size of the design.
+- **Whatever has a price uses `ui/PriceButton`**, never `disabled` for what the player cannot pay. A tap then opens a card that names what is
+  missing and where it comes from (`explainPrice`). A card in a quick menu does the same with `tooPoor`.
 - **The interface is drawn for a page of 430 by 830 px** and shrinks on smaller ones (`app/scale.ts`). Write plain px, divide
   `vw`, `vh` and `env()` by `--ui-scale`, and divide points of the page by `ui.scale` before placing something there.
 - **Text of 17 px and smaller is `calc(<n>px * var(--text))`**, so that it grows with the setting for larger text (a test guards it).
@@ -406,6 +408,8 @@ overshoots a little and settles fast.
 | The mill works through a queue too                                  | Grinding was instant. Wheat now goes in with a tap and flour comes to the chest, with the same rules as bars.                                                                                            |
 | Levels and meals speed work up by half at most                      | At level 26 the hero worked twice as fast, before meals, and it looked wrong. Levels give a quarter and meals a fifth. What comes after that is more wood and ore.                                       |
 | Every wood has a log of its own shape                               | Seven logs in seven browns looked the same in a price. Leaves, flowers, snow or a star tell them apart at 26 px.                                                                                         |
+| Every ore has its own shape too                                     | Randy could not tell tin from iron. Iron is tall and blue with rust, tin low and brown with pale lumps (`craft/ores.ts`).                                                                                |
+| A price that is too high opens a card with names                    | Randy's wish. Red numbers said how much is missing, but not of what. The card lies beside the button and never covers it.                                                                                |
 | Spells show in a fight only with the staff in hand                  | They took room from the thumb of whoever fights with a sword. Between waves they always show, because that is when to choose.                                                                            |
 | Automatic work can be switched off                                  | Randy wants to stand still without hitting a tree. It is on by default. A tap or the button then works on one tree or rock, and nothing more, so the hero never starts alone.                            |
 | Island materials come back in two ways                              | A seed grows into a tree of the island, and the sea leaves ore on the beach after a night there. That is a reason to live there.                                                                         |

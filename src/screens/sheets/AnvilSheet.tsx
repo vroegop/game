@@ -43,6 +43,7 @@ import {
 import type { Game } from '../../core/game';
 import { Button } from '../../ui/Button';
 import { Cost } from '../../ui/Cost';
+import { PriceButton } from '../../ui/PriceButton';
 import { Icon } from '../../ui/Icon';
 import { Lock } from '../../ui/Lock';
 import { Picture } from '../../ui/Picture';
@@ -275,7 +276,6 @@ function Arrows() {
   const count = useLive(() => player.stock.count('arrow'));
   const feathered = useLive(() => player.stock.count('featherarrow'));
   const feathers = useLive(() => player.stock.count('feather'));
-  const canFeather = useLive(() => player.stock.has(FEATHERED.cost));
   const bars = useLive(() =>
     NAIL_BAR_IDS.filter((bar) => player.meets({ skill: 'crafting', level: ARROWS[bar].level })).slice(-3),
   );
@@ -299,8 +299,8 @@ function Arrows() {
           <small>You have {feathered}</small>
           <small>{feathers || feathered ? 'Fly a quarter further' : 'Wild hens have feathers'}</small>
         </p>
-        <Button
-          disabled={!canFeather}
+        <PriceButton
+          price={{ goods: FEATHERED.cost }}
           aria-label={`Put feathers on ${FEATHERED.gives} arrows`}
           onClick={() => {
             useGame.getState().openSheet(null);
@@ -309,7 +309,7 @@ function Arrows() {
         >
           <Cost goods={FEATHERED.cost} />
           <span>+{FEATHERED.gives}</span>
-        </Button>
+        </PriceButton>
       </div>
     </>
   );
@@ -321,7 +321,6 @@ function Runes() {
   const kinds = useLive(() =>
     RUNE_IDS.filter((id) => player.meets({ skill: 'crafting', level: RUNES[id].level })),
   );
-  const canPay = useLive(() => kinds.map((id) => player.stock.has(RUNES[id].cost)));
   return (
     <div className="nails nails--runes">
       <Picture id="rune" />
@@ -330,10 +329,10 @@ function Runes() {
         <small>You have {count}</small>
         <small>Every spell takes one</small>
       </p>
-      {kinds.map((id, i) => (
-        <Button
+      {kinds.map((id) => (
+        <PriceButton
           key={id}
-          disabled={!canPay[i]}
+          price={{ goods: RUNES[id].cost }}
           aria-label={`Make ${RUNES[id].gives} runes`}
           onClick={() => {
             useGame.getState().openSheet(null);
@@ -342,7 +341,7 @@ function Runes() {
         >
           <Cost goods={RUNES[id].cost} />
           <span>+{RUNES[id].gives}</span>
-        </Button>
+        </PriceButton>
       ))}
     </div>
   );
@@ -352,7 +351,6 @@ function Needle() {
   const { home, player } = useGame((s) => s.game);
   const has = useLive(() => home.smithy.hasNeedle);
   const isOpen = useLive(() => player.meets({ skill: 'smithing', level: NEEDLE.level }));
-  const canPay = useLive(() => player.stock.has(NEEDLE.cost));
   if (has) return null;
   return (
     <div className="nails">
@@ -360,11 +358,12 @@ function Needle() {
       <p>
         <b>Needle</b>
         <small>
-          {isOpen ? 'For cloth, and for studs on leather' : <Lock skill="smithing" level={NEEDLE.level} />}
+          {isOpen ? 'One iron bar. For cloth and studs' : <Lock skill="smithing" level={NEEDLE.level} />}
         </small>
       </p>
-      <Button
-        disabled={!isOpen || !canPay}
+      <PriceButton
+        price={{ goods: NEEDLE.cost }}
+        disabled={!isOpen}
         aria-label="Make a needle"
         onClick={() => {
           useGame.getState().openSheet(null);
@@ -372,18 +371,17 @@ function Needle() {
         }}
       >
         <Cost goods={NEEDLE.cost} />
-      </Button>
+      </PriceButton>
     </div>
   );
 }
 function NailButton({ bar, what = 'nails' }: { bar: NailBarId; what?: 'nails' | 'arrows' }) {
-  const { home, player } = useGame((s) => s.game);
+  const { home } = useGame((s) => s.game);
   const isArrow = what === 'arrows';
-  const has = useLive(() => player.stock.has(isArrow ? arrowCost(bar) : { [bar]: 1 }));
   const { gives } = (isArrow ? ARROWS : NAILS)[bar];
   return (
-    <Button
-      disabled={!has}
+    <PriceButton
+      price={{ goods: isArrow ? arrowCost(bar) : { [bar]: 1 } }}
       aria-label={`Forge ${gives} ${what} from a ${GOODS[bar].name.toLowerCase()}`}
       onClick={() => {
         useGame.getState().openSheet(null);
@@ -392,7 +390,7 @@ function NailButton({ bar, what = 'nails' }: { bar: NailBarId; what?: 'nails' | 
       }}
     >
       <Picture id={bar} />+{gives}
-    </Button>
+    </PriceButton>
   );
 }
 
@@ -427,14 +425,15 @@ function Ware({ id }: { id: ItemId }) {
         {locks.length ? locks.map((need) => <Lock key={need.skill} {...need} />) : problem || gives}
       </small>
       {changes.length > 0 && <Deltas changes={changes} />}
-      <Button
+      <PriceButton
         look={owned ? 'sand' : 'gold'}
-        disabled={!isOpen || problem !== '' || !player.stock.has(cost)}
+        price={{ goods: cost }}
+        disabled={!isOpen || problem !== ''}
         aria-label={[`${verb} ${name}`, ...locks.map(takes)].join(', ')}
         onClick={forge}
       >
         {entries(cost).length ? <Cost goods={cost} /> : 'Make it'}
-      </Button>
+      </PriceButton>
     </div>
   );
 }

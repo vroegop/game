@@ -124,6 +124,11 @@ export const palette = {
     crystal: { rock: '#8295bd', metal: '#45b4ff', rare: '#2f6cf0', tip: '#9be6ff' },
     star: { rock: '#4f4374', metal: '#b79cff', rare: '#ffe9a0', inside: '#a582ff' },
   },
+  /** A piece of ore in the hand, with the colors of its deposit. */
+  ores: {
+    tin: { rock: '#6d6462', light: '#ffeec2', pale: '#dcc592' },
+    iron: { rock: '#566382', rust: '#d8703f', deep: '#a44a2c' },
+  },
   /** The dark, cool foot of a formation. */
   veinShade: '#3d3358',
   /** The way into a hill: the rock around it, and what one sees inside. */
@@ -144,7 +149,6 @@ export const palette = {
   binding: '#e3c58c',
   flintPick: ['#a5adc0', '#8f97ac'],
   flintTint: '#b9c2d6',
-  ironTint: '#e8f0ff',
   ironBarTint: '#9298a3',
   steelBarTint: '#c3d2ea',
   froststeelBarTint: '#8ccdf0',
@@ -154,7 +158,6 @@ export const palette = {
   copperTint: [2.9, 1.08, 0.42],
   bronzeToolTint: [1.9, 0.8, 0.26],
   bronzeBarTint: '#935a22',
-  tinTint: [2.1, 1.75, 1.3],
   steelToolTint: [1.75, 1.95, 2.3],
   copperArmorTint: [2.0, 0.78, 0.36],
   bronzeArmorTint: [1.35, 0.72, 0.2],
