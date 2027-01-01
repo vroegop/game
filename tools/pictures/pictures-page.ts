@@ -272,12 +272,12 @@ function subject(models: Models, id: PictureId): readonly [Object3D, Direction] 
       return [models.make('sabre'), USUAL];
     case 'map':
       return [build(chart()), [0.25, 0.3, 1.5]];
-    case 'lighthouse':
-    case 'mill':
     case 'minecart':
       return [build(mineCart(3, ['amber', 'aquamarine', 'amethyst'])), USUAL];
     case 'minelift':
       return [build(mineLift()), USUAL];
+    case 'lighthouse':
+    case 'mill':
     case 'mine':
       return [build(LOOKS[id].parts(models)), USUAL];
     case 'greatoak':
@@ -350,7 +350,6 @@ async function renderPictures(size: number, only = ''): Promise<Record<string, s
   renderer.setSize(size, size);
   document.body.append(renderer.domElement);
   const pictures: Record<string, string> = {};
-  let last = '';
   for (const id of PICTURE_IDS.filter((name) => new RegExp(only).test(name))) {
     const [object, direction] = subject(models, id);
     const sun = new DirectionalLight('#fff3dc', 2.6);
@@ -370,13 +369,8 @@ async function renderPictures(size: number, only = ''): Promise<Record<string, s
     const camera = new OrthographicCamera(-r, r, r, -r, 0.01, 60);
     camera.position.copy(center).add(new Vector3(...direction).setLength(20));
     camera.lookAt(center);
-    // A busy computer once gave the picture before this one again, without any error.
-    for (let tries = 0; tries < 4; tries++) {
-      renderer.render(scene, camera);
-      pictures[id] = renderer.domElement.toDataURL('image/png');
-      if (pictures[id] !== last) break;
-    }
-    last = pictures[id]!;
+    renderer.render(scene, camera);
+    pictures[id] = renderer.domElement.toDataURL('image/png');
   }
   return pictures;
 }
