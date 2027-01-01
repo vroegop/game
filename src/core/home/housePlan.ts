@@ -159,7 +159,7 @@ export class HousePlan {
     if (!this.at) return;
     if (!left.length) return this.remove();
     this.wait -= dt;
-    if (this.wait > 0 || !home.playing || home.builder.active || !this.isNear(home.hero.position)) return;
+    if (this.wait > 0 || !home.playing || home.isPlanning || !this.isNear(home.hero.position)) return;
     const next = left.find((part) => !home.problemWith(part.id, part));
     if (!next || !home.player.stock.has(pieceInfo(next.id).cost)) return;
     this.wait = EVERY;

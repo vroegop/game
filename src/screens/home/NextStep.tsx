@@ -13,6 +13,7 @@ import {
   SKILLS,
   type FireId,
   type LandmarkId,
+  type LivestockId,
   type QuestId,
   type SkillId,
 } from '../../core/data';
@@ -163,8 +164,10 @@ function Words({ step }: { step: Step }) {
       return `Your ${livestockInfo(step.who).herd.toLowerCase()} are busy. Come back later`;
     case 'keeper':
       return `Stand beside the ${pieceInfo(livestockInfo(step.who).home).name.toLowerCase()} and tap Keeper`;
-    case 'invite':
-      return 'Stand beside a cow, and invite it home';
+    case 'catch':
+      return CATCH[step.who];
+    case 'bringin':
+      return BRING_IN[step.who];
     case 'goHunt':
       return 'Walk far from home, along the river';
     case 'hunt':
@@ -178,6 +181,21 @@ function Words({ step }: { step: Step }) {
   }
 }
 
+const CATCH: Record<LivestockId, string> = {
+  hen: 'Chase a hen, and grab it when the ring closes',
+  sheep: 'Walk behind the sheep. They go ahead of you',
+  cow: 'Stand beside a cow and tap Lasso',
+};
+const BRING_IN: Record<LivestockId, string> = {
+  hen: 'Carry it into the pen',
+  sheep: 'Push them through the gate of the pen',
+  cow: 'Lead it through the gate, into the pen',
+};
+const FIND: Record<LivestockId, string> = {
+  hen: 'Follow the arrow to wild hens',
+  sheep: 'Follow the arrow to wild sheep',
+  cow: 'Go to the cows and stand beside one',
+};
 /** Where the arrow leads, when that says enough. */
 function wayTo(landmark: Landmark, found: readonly LandmarkId[]): string | null {
   switch (landmark.type) {
@@ -213,8 +231,10 @@ function wayTo(landmark: Landmark, found: readonly LandmarkId[]): string | null 
       return 'Follow the arrow to an old stone';
     case 'wild':
       return `Look for wild ${GOODS[landmark.crop].name.toLowerCase()}`;
-    case 'cow':
-      return 'Go to the cows and stand beside one';
+    case 'herd':
+      return FIND[landmark.who];
+    case 'pen':
+      return 'Go to the pen';
     case 'hunt':
       return 'Walk far from home, along the river';
     case 'wreck':

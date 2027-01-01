@@ -37,9 +37,9 @@ import {
   BAITS,
   BOND,
   KEEPER,
+  livesIn,
   livestockInfo,
   type LivestockId,
-  type PieceId,
   fishInfo,
   boatInfo,
   isLegend,
@@ -67,6 +67,7 @@ import type { Emitter } from '../core/events';
 import type { GameEvents, HintId } from '../core/gameEvents';
 import { siteName } from '../core/home/crew';
 import type { WhyNot } from '../core/home/helpers';
+import type { WhyStays } from '../core/home/livestock';
 import type { SoundId, WhyNoHunt } from '../core/home/stalk';
 import { regionAt } from '../core/home/layout';
 import { landAt, outerAt } from '../core/home/sea';
@@ -171,12 +172,24 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   harvested: ['pluck', 'light'],
   wildPicked: ['pluck', 'light'],
   cowMoos: ['moo'],
-  cowInvited: ['perfect', 'success'],
+  ropeThrown: ['lasso', 'light'],
+  cowRoped: ['snap', 'medium'],
+  ropeSlips: ['back', 'light'],
+  cowBumped: ['moo', 'light'],
+  henFlees: ['flap', 'light'],
+  henStumbles: ['cluck'],
+  henClose: ['notice', 'light'],
+  henSlips: ['flap', 'heavy'],
+  henCaught: ['perfect', 'success'],
+  henDown: ['cluck', 'light'],
+  sheepWalk: ['baa', 'light'],
+  sheepScared: ['baa', 'medium'],
+  animalCaught: ['perfect', 'success'],
+  catchRefused: ['no', 'medium'],
   cowStays: ['no', 'medium'],
   cowMilking: ['squirt', 'light'],
   cowMilked: ['perfect', 'success'],
-  cowHit: ['thud', 'medium'],
-  cowFell: ['moo', 'heavy'],
+  cowFell: ['thud', 'medium'],
   huntStarts: ['hunt', 'medium'],
   huntRefused: ['no', 'light'],
   huntEnds: ['back'],
@@ -524,39 +537,70 @@ function connectHome(events: Emitter<GameEvents>): void {
         picture: 'hide',
       });
   });
-  events.on('cowInvited', ({ name, first }) =>
-    first
-      ? proud('cow', `${name} moves in`, 'She waits at your shed. Fill the trough, and she gives milk')
-      : say(`${name} moves in`, 'She waits at your cow shed', { picture: 'cow' }),
-  );
-  events.on('cowStays', ({ why }) => {
-    const { game } = useGame.getState();
-    const lock = game.home.lockOn('cowshed');
-    const [title, text] = {
-      noShed: [
-        'A cow needs a cow shed',
-        lock ? `${lock}. Work on your field to get there` : 'Build one at a campfire, under Animals',
-      ],
-      far: ['Your cow shed is too far away', 'Cows do not cross the sea. Build a cow shed on this island'],
-      full: ['Your cow shed is full', 'More places come with farming levels'],
-    }[why] as [string, string];
-    say(title, text, { picture: 'cowshed', bad: true });
+  events.on('cowRoped', ({ first }) => {
+    if (first) say('On the rope!', 'Walk to the pen. The cow comes along behind you', { picture: 'lasso' });
   });
+  events.on('cowStays', ({ why }) => sayStays('cow', why));
+  events.on('henFlees', ({ first }) => {
+    if (first && !told.has('hen'))
+      say('After it!', 'It runs in circles, and stumbles now and then. That is when you catch up', {
+        picture: 'hen',
+      });
+    told.add('hen');
+  });
+  events.on('henSlips', () => note('hen', 'Too early! It got away'));
+  events.on('henCaught', ({ why, first }) => {
+    if (why) return sayStays('hen', why, true);
+    if (first) proud('hen', 'Got it!', 'Carry it into the pen of your hen house');
+    else note('hen', 'Got it! Carry it to the pen');
+  });
+  events.on('sheepWalk', ({ why, first }) => {
+    if (!first || told.has('sheep')) return;
+    told.add('sheep');
+    if (why === 'noHome')
+      return say('Wild sheep', 'They walk ahead of you. Build a sheepfold, and bring them into its pen', {
+        picture: 'sheep',
+      });
+    if (!why)
+      say('Sheep walk away from you', 'Stay behind them, and push them towards your pen', {
+        picture: 'sheep',
+      });
+  });
+  events.on('sheepScared', ({ first }) => first && note('sheep', 'Too close! Keep some distance'));
+  events.on('animalCaught', ({ who, name, first, isCrowded }) => {
+    const { name: kind, herd } = livestockInfo(who);
+    if (first) return proud(who, `${name} moves in!`, FIRST_CAUGHT[who]);
+    if (isCrowded)
+      return say(`${name} moves in`, `Too many ${herd.toLowerCase()} for young ones. A larger pen helps`, {
+        picture: who,
+      });
+    note(who, `${kind} ${name} moves in`);
+  });
+  events.on('catchRefused', ({ why }) =>
+    note('pen', why === 'full' ? 'This pen is full. Make it bigger' : 'Hens do not live in this pen'),
+  );
   events.on('animalCalls', ({ who }) => audio.play(CALLS[who]));
-  events.on('animalGave', ({ who, good, n, doubled, name, first }) => {
+  events.on('animalGave', ({ who, good, first }) => {
     audio.playPickup();
     haptic('light');
     if (first) {
       const [title, text] = FIRST_GIFTS[who];
       say(title, text, { picture: good });
-    } else if (doubled) say(`${name} likes you`, `You got ${n} instead of ${n - doubled}`, { picture: good });
+    }
   });
   events.on('animalPetted', ({ who, name, hearts }) => {
     audio.play(CALLS[who]);
     haptic('light');
-    if (hearts === BOND.hearts)
-      proud('heart', 'Best friends', `${name} gives you twice as much now and then`);
+    if (hearts === BOND.hearts) proud('heart', 'Best friends', `${name} walks along with you in the pen now`);
     else if (hearts) note('heart', `${name} likes you more`);
+  });
+  events.on('penChanged', ({ what }) => {
+    audio.play(what === 'removed' ? 'back' : 'snap');
+    haptic('light');
+  });
+  events.on('penRefused', () => {
+    audio.play('no');
+    haptic('light');
   });
   events.on('animalLeft', ({ name, coins }) => {
     audio.play(coins ? 'coin' : 'back');
@@ -596,11 +640,8 @@ function connectHome(events: Emitter<GameEvents>): void {
     const { pieces, fields } = useGame.getState().game.home;
     if (piece.id === 'field' && fields.beds.length === 1)
       say('Your first field', 'Stand beside it, and you work the land by yourself', { picture: 'field' });
-    if (piece.barn)
-      sayMovedIn(
-        piece.id,
-        piece.barn.animals.map(({ name }) => name),
-      );
+    const who = livesIn(piece.id);
+    if (who) say(`A ${pieceInfo(piece.id).name.toLowerCase()}`, EMPTY_HOME[who], { picture: piece.id });
     if (piece.id === 'campfire')
       proud('campfire', 'A new camp', 'Build a house with your bed beside the fire');
     if (piece.id === 'greatfurnace') proud(piece.id, 'Twin furnace', 'Two bars melt at the same time now');
@@ -882,7 +923,7 @@ function connectHome(events: Emitter<GameEvents>): void {
   });
   events.on(
     'morning',
-    ({ day, brought, washedUp, comfort, tide, ore, star, surprise, gifts, watered, born }) => {
+    ({ day, brought, washedUp, comfort, tide, ore, star, surprise, gifts, watered, born, passed }) => {
       const abroad = !!outerAt(useGame.getState().game.home.hero.position);
       const news = [
         surprise && aboutSurprise(surprise),
@@ -898,6 +939,8 @@ function connectHome(events: Emitter<GameEvents>): void {
       // On a line of its own, because other news often takes the place in the message.
       for (const { who, name, rare } of born)
         note(who, `${name} was born${rare ? ', in a rare color!' : `, a ${livestockInfo(who).young}`}`);
+      for (const { who, name, heir } of passed)
+        note(who, `Old ${name} fell asleep for good. ${heir} takes over`);
       if (ore) note('mine', `${ore} ore from the mine`);
       if (surprise?.id === 'trader') window.setTimeout(() => audio.play('bell'), 1300);
       const better = [...learned].map(([skill, level]) => `${SKILLS[skill].name.toLowerCase()} ${level}`);
@@ -1171,12 +1214,35 @@ const aboutGifts = (gifts: GameEvents['morning']['gifts']) =>
     })
     .join(' ');
 
-function sayMovedIn(home: PieceId, names: readonly string[]): void {
-  if (names.length)
-    say(`${inWords(names)} moved in`, 'Stand beside their home to feed them. They eat your crops', {
-      picture: home,
-    });
-  else say('A cow shed', 'Walk up to a wild cow and take it home', { picture: home });
+/** What a home for animals is for, right after it was built. */
+const EMPTY_HOME: Record<LivestockId, string> = {
+  hen: 'Catch wild hens, and carry them into the pen',
+  sheep: 'Walk behind wild sheep, and push them into the pen',
+  cow: 'Lead a wild cow into the pen with a lasso',
+};
+const FIRST_CAUGHT: Record<LivestockId, string> = {
+  hen: 'Fill the trough, and it lays eggs. Two can have chicks',
+  sheep: 'Fill the trough, and you can shear wool. Two can have lambs',
+  cow: 'Fill the trough, and she gives milk. Two can have calves',
+};
+/** What was explained since the game opened, so that nobody hears it with every try. */
+const told = new Set<LivestockId>();
+/** Why an animal from the wild cannot come home. `isHeld` when the player has it already. */
+function sayStays(who: LivestockId, why: WhyStays, isHeld = false): void {
+  const { home, herd, name } = livestockInfo(who);
+  const house = pieceInfo(home).name.toLowerCase();
+  const lock = useGame.getState().game.home.lockOn(home);
+  const title = {
+    noHome: `A ${name.toLowerCase()} needs a ${house}`,
+    far: `Your ${house} is too far away`,
+    full: `The pen of your ${herd.toLowerCase()} is full`,
+  }[why];
+  const text = {
+    noHome: lock ? `${lock}. Work on your field to get there` : 'Build one at a campfire, under Animals',
+    far: `${herd} do not cross the sea. Build a ${house} on this island`,
+    full: 'Make the pen larger first. Farming levels give more squares',
+  }[why];
+  say(title, text, { picture: home, bad: !isHeld });
 }
 const upperFirst = (text: string) => text.replace(/^./, (c) => c.toUpperCase());
 /** To go on with inside a sentence. */
@@ -1202,7 +1268,7 @@ function isFree(): boolean {
     !trip &&
     screen.current === 'home' &&
     !home.input.amount &&
-    !home.builder.active &&
+    !home.isPlanning &&
     !home.night.now
   );
 }

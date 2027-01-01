@@ -17,6 +17,7 @@ import { HuntButton, HuntHud } from './HuntHud';
 import { MapButton } from './MapButton';
 import { WindDial } from './WindDial';
 import { MiniMap } from './MiniMap';
+import { PenPanel, PenSign } from './PenPanel';
 import { Quest } from './Quest';
 import { Sun } from './Sun';
 import { Scene } from './Scene';
@@ -38,21 +39,34 @@ function tapWorld(x: number, y: number): void {
   if (ground) useGame.getState().game.home.tapAt(ground.under(x, y), ground.under(x, y, TAP_HEIGHT));
 }
 
+/** While a ring closes around a hen, a touch anywhere grabs it, also with the other thumb. */
+function grab(): boolean {
+  const { catching } = useGame.getState().game.home;
+  if (!catching.ring) return false;
+  catching.grab();
+  return true;
+}
+
 /** The camera first swoops down to the hero. */
 const WELCOME_MS = 900;
 
 export function HomeScreen() {
   const building = useLive((g) => g.home.builder.active);
+  const planning = useLive((g) => g.home.isPlanning);
   const sheet = useGame((s) => s.sheet);
   const resting = useLive((g) => g.home.night.now !== null);
   const scene = useGame((s) => s.scene !== null);
-  const busy = building || resting || scene || sheet !== null;
+  const busy = planning || resting || scene || sheet !== null;
   const hunting = useLive((g) => g.home.stalk.active);
   const away = busy || hunting;
   useWelcome();
   return (
     <>
-      <StickZone enabled={!busy} sneaks={hunting} {...(!hunting && { zoom, onTap: tapWorld })} />
+      <StickZone
+        enabled={!busy}
+        sneaks={hunting}
+        {...(!hunting && { zoom, onTap: tapWorld, onTouch: grab })}
+      />
       {building && <GhostZone />}
       <Signs hidden={away} />
       <div className={`home ${away ? 'home--away' : ''}`} inert={away}>
@@ -72,10 +86,13 @@ export function HomeScreen() {
       </div>
       <HuntHud hidden={busy} />
       <BuilderPanel />
+      <PenPanel />
       <RestNote />
       <Scene />
       {!away && <Coach />}
       {!busy && <FishingCoach />}
+      {!away && <CatchCoach />}
+      {!busy && <PenRoom />}
       {!busy && <HelmCoach />}
     </>
   );
@@ -147,6 +164,29 @@ function HelmCoach() {
       <p>Up for sail, sideways to steer</p>
     </div>
   );
+}
+
+/** Explains what the player does with a wild animal, until the first of its kind lives at home. */
+function CatchCoach() {
+  const text = useLive(({ home: { catching, pens }, player: { quests } }) => {
+    if (pens.inside) return null;
+    if (catching.ring && !quests.did('catchhen')) return 'Tap when the ring is on the gold';
+    if (catching.isHerding && !quests.did('catchsheep')) return 'Stay behind them, and not too close';
+    return null;
+  });
+  const { shown, leaving } = useLinger(text, 400);
+  if (!shown) return null;
+  return (
+    <div className={`coach coach--high ${leaving ? 'leaving' : ''}`}>
+      <p>{shown}</p>
+    </div>
+  );
+}
+
+/** How many fit in the pen that the hero stands in, close to the thumb. Its menu says the same. */
+function PenRoom() {
+  const inside = useLive(({ home }) => (home.livestock.open ? null : home.pens.inside));
+  return inside && <PenSign key={inside.key} barn={inside} />;
 }
 
 /** Explains the ring until the first fish. */

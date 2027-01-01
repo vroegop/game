@@ -16,6 +16,9 @@ import { LOOKS } from './sceneryView';
 /** Pixels between the middle of the quest sign and what it points at. */
 const SIGN_ABOVE = 42;
 
+/** How high the sign hangs above animals. */
+const HERD_HEIGHT = { hen: 1.5, sheep: 2.1, cow: 2.9 } as const;
+
 function spotOf(landmark: Landmark): { x: number; z: number; height: number; small: boolean } {
   switch (landmark.type) {
     case 'plant': {
@@ -31,8 +34,10 @@ function spotOf(landmark: Landmark): { x: number; z: number; height: number; sma
       return { ...landmark.at, height: 4.6, small: false };
     case 'wild':
       return { ...landmark.at, height: 1.7, small: true };
-    case 'cow':
-      return { ...landmark.at, height: 2.9, small: true };
+    case 'herd':
+      return { ...landmark.at, height: HERD_HEIGHT[landmark.who], small: true };
+    case 'pen':
+      return { ...landmark.at, height: 1.5, small: true };
     case 'hunt':
       return { ...landmark.at, height: 2.4, small: false };
     case 'water':
@@ -84,8 +89,10 @@ function pictureOf(landmark: Landmark, isKnown: (id: LandmarkId) => boolean): Pi
       return 'house';
     case 'wild':
       return landmark.crop;
-    case 'cow':
-      return 'cow';
+    case 'herd':
+      return landmark.who;
+    case 'pen':
+      return 'pen';
     case 'hunt':
       return 'deer';
     case 'water':
@@ -157,10 +164,10 @@ export class GuideView implements View {
     const { questOpen } = useGame.getState();
     // The arrow always helps until the first copper tool. After that it shows for a while with every step.
     const above = stage.overview > SIGNS_FROM;
-    const wanted = player.quests.learning || questOpen || above;
+    const wanted = player.quests.learning || questOpen || above || home.catching.brings !== null;
     // A look in the chest hides nothing.
     const waiting = home.isWaiting && home.menu?.id !== 'chest';
-    const busy = waiting || home.fishing.phase || home.builder.active || home.sheetOpen || home.night.now;
+    const busy = waiting || home.fishing.phase || home.isPlanning || home.sheetOpen || home.night.now;
     const free = home.playing && !busy;
     const landmark = wanted && free ? home.guide.landmark() : null;
     const working = landmark?.type === 'plant' && landmark.plant === home.target;

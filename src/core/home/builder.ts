@@ -20,6 +20,7 @@ import { follow, hungOn, inRoom, snap, swing, type Spot } from '../rules/grid';
 import { suitOf } from '../rules/items';
 import { stateOf } from '../rules/houses';
 import { BuildMenu, STATIONS } from './buildMenu';
+import { isBarn } from './livestock';
 import type { Camp } from './camps';
 import type { HomeSim } from './home';
 import type { Piece } from './pieces';
@@ -367,6 +368,12 @@ export class Builder {
     if (!home.build(this.id, spot)) return;
     if (old && roleOf(this.id) && this.aimAtOld(spot)) return;
     if (STATIONS.includes(this.id)) return this.close();
+    const built = home.pieces.at(spot.key);
+    if (built && isBarn(built)) {
+      // Their fence stands already, and now the player gives it its shape.
+      this.close();
+      return home.pens.open(built);
+    }
     if (kind === 'hung') return this.hangNext();
     // A house comes next.
     if (this.id === 'campfire') return this.choose('wall');
@@ -407,7 +414,9 @@ export class Builder {
   check(): void {
     const { stock } = this.home.player;
     this.problem =
-      (!this.moving && this.home.lockOn(this.id)) || this.home.problemWith(this.id, this.spot, this.moving);
+      (!this.moving && this.home.lockOn(this.id)) ||
+      this.home.problemWith(this.id, this.spot, this.moving) ||
+      this.home.pens.problemForHome(this.id, this.spot, this.moving);
     this.shortage = '';
     if (!this.moving) {
       const [short] = entries(stock.missing(this.home.saleOf(this.id).cost));

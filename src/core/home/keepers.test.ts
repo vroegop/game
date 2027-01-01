@@ -6,14 +6,14 @@ import type { GameEvents } from '../gameEvents';
 import { distance } from '../math';
 import { Rng } from '../rng';
 import { snap } from '../rules/grid';
-import { newAnimal, type BarnState } from '../rules/livestock';
+import { newAnimal, newBarn, type BarnState } from '../rules/livestock';
 import { wearing } from '../rules/items';
 import { defaultSave, parseSave } from '../save/schema';
 import { newHelper } from './helpers';
 
 const HOUR = 3600;
 const barnOf = (who: LivestockId, n: number, feed = 0): BarnState => {
-  const barn: BarnState = { feed, animals: [] };
+  const barn: BarnState = { ...newBarn(), feed };
   const rng = new Rng(1);
   for (let i = 0; i < n; i++) barn.animals.push(newAnimal(who, 0, barn.animals, rng));
   return barn;
@@ -199,10 +199,5 @@ describe('somebody who looks after the animals', () => {
       brought: {},
       used: { carrot: 6 },
     });
-  });
-  it('waits at a shed without animals, and says why a cow cannot come along', () => {
-    const { home } = start();
-    const at = { x: 30, z: 8 };
-    expect(home.livestock.whyStays(at)).toBe('noShed');
   });
 });

@@ -7,13 +7,15 @@ import { Cost } from '../../ui/Cost';
 export function ActionButton({ offer }: { offer: Offer }) {
   const { home } = useGame((s) => s.game);
   const { id, label, cost, gems, ready } = offer;
+  // The moment counts, so these do not wait until the finger is up.
+  const isTimed = id === 'pull' || id === 'grab';
   return (
     <Button
       look={gems ? 'gem' : 'gold'}
       className={`action action--${id}`}
       disabled={!ready}
-      onClick={(e) => (id !== 'pull' || !e.detail) && home.accept(offer)}
-      onPointerDown={() => id === 'pull' && home.accept(offer)}
+      onClick={(e) => (!isTimed || !e.detail) && home.accept(offer)}
+      onPointerDown={() => isTimed && home.accept(offer)}
     >
       {label}
       {(cost ?? gems) && <Cost goods={cost ?? {}} gems={gems ?? 0} />}

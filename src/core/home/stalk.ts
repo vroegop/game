@@ -126,6 +126,7 @@ export class Stalk {
   start(): WhyNoHunt | null {
     const { home } = this;
     const { hero, deer, events, player } = home;
+    home.catching.letGo();
     const why = this.active ? null : (this.why ?? (this.gather() ? null : 'empty'));
     if (why) {
       events.emit('huntRefused', { why });

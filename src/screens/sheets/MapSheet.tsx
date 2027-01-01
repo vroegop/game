@@ -8,6 +8,7 @@ import {
   isletInfo,
   LANDMARK_IDS,
   LANDMARKS,
+  livestockInfo,
   OUTER_IDS,
   questInfo,
   REGIONS,
@@ -214,6 +215,13 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
             <Picture id="cow" label="Cows" />
           </span>
         ))}
+        {(['hen', 'sheep'] as const).flatMap((who) =>
+          home.catching.placesOf(who).map((place, i) => (
+            <span key={`${who}${i}`} className="map__sign map__sign--herd" style={towards(place)}>
+              <Picture id={who} label={`Wild ${livestockInfo(who).herd.toLowerCase()}`} />
+            </span>
+          )),
+        )}
         {helpers.map((helper) => (
           <i key={helper.name} className="map__helper" style={at(helper.body.position)} title={helper.name} />
         ))}

@@ -1,4 +1,13 @@
-import { type AnimationAction, AnimationMixer, Group, LoopOnce, LoopRepeat, type Object3D } from 'three';
+import {
+  type AnimationAction,
+  AnimationMixer,
+  Group,
+  LoopOnce,
+  LoopRepeat,
+  type Object3D,
+  Quaternion,
+  Vector3,
+} from 'three';
 import type { CharacterId } from '../../assets/generated';
 import { angleDelta, lerp } from '../../core/math';
 import type { Action, Body, Gait } from '../../core/sim/body';
@@ -7,6 +16,25 @@ import type { Models } from './models';
 import { isHidden } from './sight';
 
 type Hand = 'right' | 'left';
+
+const ahead = new Vector3();
+const from = new Vector3();
+const to = new Vector3();
+const turn = new Quaternion();
+const around = new Quaternion();
+
+/** Turns a bone so that the next one lies in a direction of the world. */
+function aim(bone: Object3D, next: Object3D, way: Vector3, part: number): void {
+  bone.updateWorldMatrix(true, false);
+  next.updateWorldMatrix(false, false);
+  from.setFromMatrixPosition(bone.matrixWorld);
+  to.setFromMatrixPosition(next.matrixWorld).sub(from).normalize();
+  turn.setFromUnitVectors(to, way.normalize());
+  // From the world into the space of the bone above it.
+  bone.parent!.getWorldQuaternion(around);
+  turn.multiply(around).premultiply(around.invert()).multiply(bone.quaternion);
+  bone.quaternion.slerp(turn, part);
+}
 
 /** Draws a body from the simulation: where it is, how it walks, what it does and what it holds. */
 export class Figure {
@@ -51,6 +79,11 @@ export class Figure {
     }
     return old;
   }
+  /** Where a hand is in the world. */
+  handAt(hand: Hand, at: Vector3): Vector3 {
+    const slot = this.hands[hand];
+    return slot ? slot.getWorldPosition(at) : at.copy(this.object.position);
+  }
   hold(hand: Hand, item: Object3D | null): void {
     this.items[hand]?.removeFromParent();
     this.items[hand] = item;
@@ -72,6 +105,21 @@ export class Figure {
     this.gait = gait;
     this.mixer.update(frame.delta);
     this.skin!.visible = !body.hidden && !isHidden(object.position);
+  }
+
+  /** Brings both hands together in front of the chest, `part` of the way, after the clip moved them. */
+  embrace(part: number): void {
+    if (part < 0.01) return;
+    const { skin, object } = this;
+    for (const side of ['l', 'r'] as const) {
+      const [upper, lower, hand] = (['upperarm', 'lowerarm', 'hand'] as const).map((name) =>
+        skin!.getObjectByName(`${name}${side}`),
+      );
+      if (!upper || !lower || !hand) return;
+      const out = side === 'l' ? 1 : -1;
+      aim(upper, lower, ahead.set(0.34 * out, -0.62, 0.7).applyQuaternion(object.quaternion), part);
+      aim(lower, hand, ahead.set(-0.52 * out, 0.12, 0.85).applyQuaternion(object.quaternion), part);
+    }
   }
 
   private start(action: Action): void {

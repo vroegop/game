@@ -449,7 +449,7 @@
   width: 30px;
   height: 30px;
 }
-.furnace-sign small {
+.furnace-sign > small {
   position: absolute;
   left: 9px;
   top: -14px;
@@ -498,7 +498,7 @@
 .build-sign b:empty {
   display: none;
 }
-.hearth-sign small {
+.hearth-sign > small {
   background: var(--coral);
 }
 .hearth-sign--cold {
@@ -1017,6 +1017,10 @@
   stroke: var(--gold);
   opacity: 0.75;
 }
+/* A hen runs inside this one, so it has to stay in sight. */
+.grab-ring .cast-ring__band {
+  opacity: 0.5;
+}
 .cast-ring--soon .cast-ring__closing {
   stroke: var(--warn);
 }
@@ -1026,4 +1030,8 @@
 .cast-ring--now .cast-ring__band {
   opacity: 1;
   fill: rgb(255 200 61 / 0.35);
+}
+.grab-ring.cast-ring--now .cast-ring__band {
+  opacity: 0.8;
+  fill: none;
 }

@@ -439,6 +439,8 @@ export const palette = {
     berries: ['#e2455c', '#c9344f'],
     twig: ['#d9bd92', '#c4a377', '#a98557'],
   },
+  /** The arrows in front of sheep: at the right distance, and too close. */
+  herding: { calm: '#b9ffd2', hurried: '#ffb04d', feathers: ['#fff6e4', '#e9c79a', '#c98a52'] },
   antler: {
     horn: '#f0dcb4',
     silver: '#cfe6ff',

@@ -3,12 +3,13 @@ import { listOf } from '../../app/feedback';
 import { pops } from '../../app/pops';
 import { livestockInfo, YOUNG, type LivestockId } from '../../core/data';
 import { whoIn, type Barn, type Critter } from '../../core/home/livestock';
-import { damp, distance, lerp, type Vec2 } from '../../core/math';
+import { grownPart } from '../../core/rules/livestock';
+import { clamp, damp, distance, lerp, type Vec2 } from '../../core/math';
 import { feed, TROUGH } from '../craft/barns';
 import { heart } from '../craft/greatFire';
 import { HerdMesh } from '../engine/animals';
 import type { Flock } from '../engine/flock';
-import { frame } from '../engine/frame';
+import { frame, now } from '../engine/frame';
 import { build } from '../engine/geometry';
 import type { Stage, View } from '../engine/stage';
 import { palette } from '../palette';
@@ -19,7 +20,7 @@ const SIGN = { hen: 2.3, sheep: 2.4, cow: 3.1 } as const satisfies Record<Livest
 /** How high the hearts rise, and the goods that fly to the backpack. */
 const TALL = { hen: 0.95, sheep: 1.5, cow: 2 } as const satisfies Record<LivestockId, number>;
 /** Paces a second at which the feet of the clips stay in their place. */
-const STRIDE = {
+export const STRIDE = {
   hen: { walk: 1, run: 2.6 },
   sheep: { walk: 0.7, run: 3 },
   cow: { walk: 1.08, run: 4.6 },
@@ -28,6 +29,10 @@ const STRIDE = {
 const YOUNG_HEAD = 1.35;
 /** Seconds of a little jump, for who is petted. */
 const HOP = 0.45;
+/** How much wider somebody is just before her young one is born. */
+const BELLY = 0.2;
+/** Times a second that somebody happy shows it. */
+const GLAD = 0.05;
 /** How much of the trough is filled at least, when there is something in it. */
 const LEAST_FEED = 0.3;
 
@@ -61,7 +66,7 @@ export class LivestockView implements View {
     });
     stage.on('animalPetted', ({ at, who, hearts }) => this.love(at.x, TALL[who], at.z, hearts > 0));
     stage.on('animalLeft', ({ at: { x, z } }) => stage.dust({ x, y: 0.4, z }, 14, 0.24));
-    stage.on('cowInvited', ({ at: { x, z } }) => this.love(x, TALL.cow, z, true));
+    stage.on('animalCaught', ({ at: { x, z }, who }) => this.love(x, TALL[who], z, true));
     stage.on('troughFilled', ({ at, delay }) => this.spill(at, delay));
     stage.on('keeperFed', ({ at, delay }) => this.spill(at, delay));
     stage.on('keeperFusses', ({ at: { x, z }, who }) =>
@@ -93,8 +98,8 @@ export class LivestockView implements View {
     for (let i = 0; i < (isMore ? 3 : 1); i++)
       stage.after(0.001 + i * 0.13, () => {
         const object = build(this.heart, false);
-        const side = i === 0 ? 0 : i === 1 ? -0.4 : 0.4;
-        const size = isMore ? 0.26 : 0.23;
+        const side = i === 0 ? 0 : i === 1 ? -0.62 : 0.62;
+        const size = isMore ? 0.22 : 0.19;
         stage.stand(object);
         object.rotation.y = Math.PI / 4;
         stage.tween(
@@ -178,11 +183,16 @@ export class LivestockView implements View {
         hops[i] = HOP;
       }
       const root = shape.root(i);
+      if (near && critter.state.happy && pose !== 'run' && !hops[i] && now(GLAD)) {
+        hops[i] = HOP;
+        this.love(body.position.x, TALL[who] * sizeOf(critter), body.position.z, false);
+      }
       hops[i] = Math.max(0, hops[i]! - frame.delta);
       const up = Math.sin((hops[i] / HOP) * Math.PI);
       const size = sizeOf(critter) * (0.96 + ((i * 7) % 5) * 0.02);
       root.position.y = up * 0.22 * size;
-      root.scale.set(size * (1 - up * 0.06), size * (1 + up * 0.1), size * (1 - up * 0.06));
+      const belly = 1 + BELLY * bellyOf(critter);
+      root.scale.set(size * belly * (1 - up * 0.06), size * (1 + up * 0.1), size * (1 - up * 0.06));
       const { walk, run } = livestockInfo(who);
       const stride = STRIDE[who];
       const speed = pose === 'walk' ? walk / stride.walk : pose === 'run' ? run / stride.run : 1;
@@ -192,8 +202,7 @@ export class LivestockView implements View {
     if (!shape.mesh.visible) return;
     shape.update(frame.delta);
     critters.forEach(({ state }, i) => {
-      const { grows } = livestockInfo(who);
-      shape.head(i, lerp(1, YOUNG_HEAD, Math.max(0, state.grows) / grows));
+      shape.head(i, lerp(YOUNG_HEAD, 1, grownPart(who, state)));
     });
   }
 
@@ -237,7 +246,13 @@ function woolOn({ who, state }: Critter): number {
   if (state.ready) return 1;
   return state.left ? Math.max(0, 1 - state.left / livestockInfo(who).every) * 0.85 : 0;
 }
-/** Young ones grow a little every minute. */
+/** Young ones grow a little every night. */
 function sizeOf({ who, state }: Critter): number {
-  return lerp(1, YOUNG.size, Math.max(0, state.grows) / livestockInfo(who).grows);
+  return lerp(YOUNG.size, 1, grownPart(who, state));
+}
+
+/** 0 for most, and up to 1 on the last day before a young one is born. */
+function bellyOf({ who, state }: Critter): number {
+  const { carries } = livestockInfo(who);
+  return carries && state.carries ? clamp(1 - (state.carries - 1) / carries.nights, 0, 1) : 0;
 }

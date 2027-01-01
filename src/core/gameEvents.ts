@@ -47,6 +47,7 @@ import type { Bed } from './home/fields';
 import type { Neighbor } from './home/folk';
 import type { Helper, WhyNot } from './home/helpers';
 import type { KeeperWhy } from './home/keepers';
+import type { WhyStays } from './home/livestock';
 import type { Piece } from './home/pieces';
 import type { Rock, Tree } from './home/plants';
 import type { Stranger } from './home/strangers';
@@ -181,6 +182,8 @@ export interface GameEvents {
     gifts: { id: FolkId; loot: Loot }[];
     /** Animals that were born at home. */
     born: { who: LivestockId; name: string; rare: boolean }[];
+    /** Old ones that fell asleep for good, and who took their place. */
+    passed: { who: LivestockId; name: string; heir: string }[];
     /** The storm rained on the fields. */
     watered: boolean;
   };
@@ -230,12 +233,28 @@ export interface GameEvents {
   /** The first milk in the bucket, and then all of it. */
   cowMilking: { at: Vec2 };
   cowMilked: { at: Vec2; first: boolean };
-  cowHit: { at: Vec2 };
+  cowBumped: { at: Vec2 };
   /** It falls over, and a moment later only what it gives is left. */
   cowFell: { at: Vec2 };
   cowGone: { at: Vec2; first: boolean };
-  /** One from the wild comes to live with the player. */
-  cowInvited: { at: Vec2; name: string; first: boolean };
+  // Catching: a rope for cows, a chase for hens, and sheep that walk ahead
+  ropeThrown: { at: Vec2 };
+  cowRoped: { at: Vec2; first: boolean };
+  ropeSlips: { at: Vec2 };
+  /** `first` until one lives at home. */
+  henFlees: { at: Vec2; first: boolean };
+  henStumbles: { at: Vec2 };
+  /** Close enough to grab: the ring begins. */
+  henClose: { at: Vec2 };
+  henSlips: { at: Vec2 };
+  henCaught: { at: Vec2; why: WhyStays | null; first: boolean };
+  henDown: { at: Vec2 };
+  sheepWalk: { at: Vec2; why: WhyStays | null; first: boolean };
+  sheepScared: { at: Vec2; first: boolean };
+  /** One from the wild lives with the player now. `isCrowded` when there are too many for young ones. */
+  animalCaught: { at: Vec2; who: LivestockId; name: string; first: boolean; isCrowded: boolean };
+  /** A hen cannot be put down in a pen that is full, or in the pen of others. */
+  catchRefused: { why: 'full' | 'others' };
   // Animals at home
   animalCalls: { at: Vec2; who: LivestockId };
   /** `doubled` of the `n` pieces are a present of a good friend. */
@@ -244,12 +263,15 @@ export interface GameEvents {
     who: LivestockId;
     good: GoodId;
     n: number;
-    doubled: number;
     name: string;
     first: boolean;
   };
   /** `hearts` when that made another one, and otherwise 0. */
   animalPetted: { at: Vec2; who: LivestockId; name: string; hearts: number };
+  /** The player changed the ground of their animals, or could not. */
+  penChanged: { at: Vec2; what: 'added' | 'removed' | 'gate' };
+  penRefused: { why: string };
+  penDone: undefined;
   /** It moved to the village, which paid coins when it was born here. */
   animalLeft: { at: Vec2; who: LivestockId; name: string; coins: number };
   /** A crop flies to a trough, after `delay` seconds. */
@@ -351,7 +373,7 @@ export interface GameEvents {
   whiteStagBows: { at: Vec2; first: boolean };
   whiteStagLeaves: { at: Vec2 };
   /** There is nowhere for a cow to live. */
-  cowStays: { why: 'noShed' | 'far' | 'full' };
+  cowStays: { why: WhyStays };
   keeperStuck: { id: KeeperId; who: LivestockId; why: KeeperWhy };
   /** One more piece in the cart. `isFirst` for the very first one. */
   mineDug: { good: GoodId; isFirst: boolean };

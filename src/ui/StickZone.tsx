@@ -11,11 +11,13 @@ interface Props {
   zoom?: Zoom;
   /** Must stay the same function too. */
   onTap?: (x: number, y: number) => void;
+  /** Runs for every finger that lands. True when it was for something else than walking or zooming. */
+  onTouch?: () => boolean;
 }
-export function StickZone({ enabled, half = false, sneaks = false, zoom, onTap }: Props) {
+export function StickZone({ enabled, half = false, sneaks = false, zoom, onTap, onTouch }: Props) {
   const zone = useRef<HTMLDivElement>(null);
   const stick = useRef<HTMLDivElement>(null);
-  useStick(zone, stick, enabled, zoom, onTap);
+  useStick(zone, stick, enabled, zoom, onTap, onTouch);
   return (
     <>
       <div ref={zone} className={`zone ${half ? 'zone--left' : ''}`} hidden={!enabled} data-testid="stick" />

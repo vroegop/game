@@ -137,9 +137,12 @@ export class Pieces {
   }
 }
 
-const copyBarn = ({ feed, animals, care }: BarnState): BarnState => ({
+const copyBarn = ({ feed, treat, animals, care, pen, hatch }: BarnState): BarnState => ({
   feed,
+  treat,
   animals: animals.map((animal) => ({ ...animal })),
+  ...(pen && { pen: { squares: [...pen.squares], gate: pen.gate } }),
+  ...(hatch !== undefined && { hatch }),
   ...(care && {
     care: { by: care.by, not: [...care.not], brought: { ...care.brought }, used: { ...care.used } },
   }),

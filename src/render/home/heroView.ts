@@ -9,6 +9,7 @@ import {
   itemInfo,
   type GearId,
 } from '../../core/data';
+import { damp } from '../../core/math';
 import { hitsNeeded } from '../../core/home/plants';
 import { goods } from '../craft/goods';
 import { dial } from '../craft/marks';
@@ -36,6 +37,8 @@ export class HeroView implements View {
   private held = '';
   private dressedFor: number;
   private item: Group | null = null;
+  /** How far the arms are around a hen. */
+  private embraces = 0;
 
   constructor(stage: Stage) {
     this.stage = stage;
@@ -67,13 +70,15 @@ export class HeroView implements View {
     this.getDressed();
     this.takeInHand();
     this.figure.update();
+    this.embraces = damp(this.embraces, home.catching.carried ? 1 : 0, 12, frame.delta);
+    this.figure.embrace(this.embraces);
     this.carry();
     if (home.walking && now(6 * home.walking)) {
       const { x, z } = this.figure.object.position;
       this.stage.dust({ x, y: 0.1, z }, 1, 0.15);
     }
     const { show, part } = this.ring.material.uniforms;
-    const target = home.builder.active || !home.playing ? null : home.target;
+    const target = home.isPlanning || !home.playing ? null : home.target;
     if (target) {
       // Around the earth at the edge of a hollow.
       const isHollow = target.type === 'rock' && target.whole > 1;
@@ -114,6 +119,10 @@ export class HeroView implements View {
     this.figure.hold('right', holding === 'bow' ? null : item);
     this.figure.hold('left', holding === 'bow' ? item : null);
     this.item = item;
+  }
+  /** Where the hero holds a rope. */
+  hand(at: Vector3): Vector3 {
+    return this.figure.handAt('right', at);
   }
   /** Where the line leaves the rod. */
   rodTip(): Vector3 {

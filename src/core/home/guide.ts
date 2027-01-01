@@ -68,7 +68,6 @@ import {
   type LandmarkId,
   type LivestockId,
   livestockInfo,
-  INVITE,
   type LooseId,
   type OuterId,
   type MealId,
@@ -120,7 +119,9 @@ export type Landmark =
   | { type: 'home'; at: Vec2 }
   /** A wild crop, for its seeds. */
   | { type: 'wild'; crop: CropId; at: Vec2 }
-  | { type: 'cow'; at: Vec2 }
+  /** Animals in the wild. */
+  | { type: 'herd'; who: LivestockId; at: Vec2 }
+  | { type: 'pen'; at: Vec2 }
   /** Where deer may be. */
   | { type: 'hunt'; at: Vec2 }
   /** Where something can be built. */
@@ -207,8 +208,8 @@ export type Step =
   | { do: 'feed' | 'tend' | 'letgrow'; who: LivestockId }
   /** At any home for animals: somebody should look after it. */
   | { do: 'keeper'; who: LivestockId }
-  /** Beside a cow in the wild. */
-  | { do: 'invite' }
+  /** With an animal in the wild, and on the way to its pen. */
+  | { do: 'catch' | 'bringin'; who: LivestockId }
   /** Far from home, or already there: the button for a hunt. */
   | { do: 'goHunt' | 'hunt' };
 
@@ -220,6 +221,8 @@ const FILLS_PACK: readonly Step['do'][] = ['get', 'farm', 'train'];
 /** Paces that a longer way to a better tree has to be worth. */
 const PRACTICE_WAY = 45;
 const PRACTICE_REACH = 130;
+/** From this close an animal is to be caught, and not to be looked for. */
+const CATCH_FROM = 9;
 /** From this close the player goes to the furnace with less than everything. */
 const AT_FURNACE = 6;
 
@@ -235,7 +238,8 @@ export function placeOf(landmark: Landmark): Vec2 {
       return landmark.gate;
     case 'plan':
     case 'wild':
-    case 'cow':
+    case 'pen':
+    case 'herd':
     case 'hunt':
     case 'water':
     case 'fire':
@@ -289,7 +293,8 @@ export class Guide {
     this.step = null;
     const landmark = isFarQuest(id) ? this.findFar(farQuest(id)) : this.find(id);
     const way = this.overSea(landmark);
-    return this.toColdFire(id) ?? this.toEmptyPack() ?? { landmark: way, step: this.step };
+    const first = (id === this.home.player.quests.pinned && this.toPen()) || this.toColdFire(id);
+    return first ?? this.toEmptyPack() ?? { landmark: way, step: this.step };
   }
   /** Nobody can walk to what is on another land, so the arrow leads to the boat. */
   private overSea(landmark: Landmark | null): Landmark | null {
@@ -297,6 +302,14 @@ export class Guide {
     if (!landmark || !boat.built || boat.aboard || NEEDS_NO_BOAT.includes(landmark.type)) return landmark;
     if (this.home.sameLand(placeOf(landmark), hero.position)) return landmark;
     return { type: 'boat', at: boat.body.position };
+  }
+  /** With an animal from the wild on the way, its pen goes before everything else. */
+  private toPen(): { landmark: Landmark; step: Step } | null {
+    const { livestock, catching, hero, pens } = this.home;
+    const who = catching.brings;
+    const home = who && livestock.homeFor(who, hero.position);
+    if (!home) return null;
+    return { landmark: { type: 'pen', at: pens.of(home)?.gate ?? home }, step: { do: 'bringin', who } };
   }
   /** Without a fire nobody can sleep, so in the evening it goes before everything else. */
   private toColdFire(id: QuestId): { landmark: Landmark | null; step: Step } | null {
@@ -541,6 +554,9 @@ export class Guide {
       case 'milk':
         return this.cow();
       case 'henhouse':
+        return this.toHomeFor('henhouse');
+      case 'catchhen':
+        return this.toCatch('hen');
       case 'eggs':
       case 'young':
       case 'bond':
@@ -550,7 +566,7 @@ export class Guide {
       case 'sheep':
         return this.toAnimals('sheep');
       case 'homecow':
-        return this.toHomeCow();
+        return this.toCatch('cow');
       case 'carrots':
       case 'farmer':
       case 'perfect':
@@ -1276,6 +1292,7 @@ export class Guide {
     const piece = pieces.nearest(id, hero.position);
     if (!piece?.barn) return this.toHomeFor(id);
     const { animals, feed } = piece.barn;
+    if (!animals.length) return this.toCatch(who);
     const at: Landmark = { type: 'piece', piece };
     const { keepers } = livestock;
     const isCaredFor = isBarn(piece) && !!keepers.at(piece) && !keepers.whyNot(piece);
@@ -1303,14 +1320,14 @@ export class Guide {
     this.step = { do: 'open', piece, lock };
     return field;
   }
-  private toHomeCow(): Landmark | null {
-    const { livestock, herds } = this.home;
-    const cow = herds.closest(false);
-    if (!cow || !livestock.shedFor(cow.body.position)) return this.toHomeFor('cowshed');
-    const source = this.sourceOf(INVITE);
-    if (source) return source;
-    this.step = { do: 'invite' };
-    return { type: 'cow', at: cow.body.position };
+  /** To an animal in the wild. */
+  private toCatch(who: LivestockId): Landmark | null {
+    const { livestock, herds, catching, hero } = this.home;
+    if (!livestock.homeFor(who, hero.position)) return this.toHomeFor(livestockInfo(who).home);
+    const at = who === 'cow' ? herds.closest(false)?.body.position : catching.closest(who);
+    if (!at) return null;
+    if (distance(at, hero.position) < CATCH_FROM) this.step = { do: 'catch', who };
+    return { type: 'herd', who, at };
   }
   private toHunt(): Landmark | null {
     const { player, stalk } = this.home;
@@ -1327,7 +1344,7 @@ export class Guide {
   /** The closest cow, or the closest one that has milk. */
   private cow(milk = true): Landmark | null {
     const cow = this.home.herds.closest(milk);
-    return cow && { type: 'cow', at: cow.body.position };
+    return cow && { type: 'herd', who: 'cow', at: cow.body.position };
   }
   /** Something of a far island: the boat, the island, and once there the thing itself. */
   private abroad(good: GoodId): Landmark | null {

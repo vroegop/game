@@ -325,6 +325,13 @@ img {
   gap: 62px;
   transition: opacity 0.4s;
 }
+/* The ground ahead of the hero has to stay in view. */
+.coach--high {
+  bottom: 66%;
+}
+:root:has(.cheer) .coach--high {
+  opacity: 0;
+}
 /* Below the hearts, because the red on the ground has to stay in view. */
 .coach--wild {
   bottom: auto;

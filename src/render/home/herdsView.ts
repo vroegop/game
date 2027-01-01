@@ -1,8 +1,7 @@
 import type { Group } from 'three';
 import { COW } from '../../core/data';
 import type { Cow, Herd } from '../../core/home/herds';
-import { damp, distance, lerp } from '../../core/math';
-import { dial } from '../craft/marks';
+import { distance, lerp } from '../../core/math';
 import { HerdMesh } from '../engine/animals';
 import { frame } from '../engine/frame';
 import type { Stage, View } from '../engine/stage';
@@ -18,7 +17,6 @@ const STRIDE = { walk: 1.08, run: 4.6 };
 interface Drawn {
   readonly herd: Herd;
   readonly shape: HerdMesh;
-  readonly blows: number[];
   readonly gone: boolean[];
 }
 
@@ -26,16 +24,13 @@ interface Drawn {
 export class HerdsView implements View {
   private readonly stage: Stage;
   private readonly drawn = new Map<Herd, Drawn>();
-  private readonly ring = dial();
   private readonly bucket: Group;
-  private part = 1;
 
   constructor(stage: Stage) {
     this.stage = stage;
     this.bucket = stage.models.make('bucket', BUCKET);
-    this.bucket.visible = this.ring.visible = false;
+    this.bucket.visible = false;
     stage.stand(this.bucket);
-    stage.lay(this.ring);
   }
 
   private make(herd: Herd): Drawn {
@@ -51,7 +46,7 @@ export class HerdsView implements View {
       this.stage.stand(root);
     });
     this.stage.root.add(shape.mesh);
-    return { herd, shape, blows: herd.cows.map((cow) => cow.blows), gone: herd.cows.map((cow) => cow.gone) };
+    return { herd, shape, gone: herd.cows.map((cow) => cow.gone) };
   }
 
   update(): void {
@@ -65,10 +60,9 @@ export class HerdsView implements View {
       if (!drawn) this.drawn.set(herd, (drawn = this.make(herd)));
       this.draw(drawn, near);
     });
-    this.drawRing(herds.hunted);
     this.drawBucket(herds.milking);
   }
-  private draw({ herd, shape, blows, gone }: Drawn, near: boolean): void {
+  private draw({ herd, shape, gone }: Drawn, near: boolean): void {
     const { stage } = this;
     const { mesh } = shape;
     enclose(
@@ -86,47 +80,22 @@ export class HerdsView implements View {
         }
       }
       follow(shape, i, cow.body, !cow.gone);
-      this.pose(cow, i, shape, blows);
+      this.pose(cow, i, shape);
     });
     if (mesh.visible) shape.update(frame.delta);
   }
-  private pose(cow: Cow, i: number, shape: HerdMesh, blows: number[]): void {
+  private pose(cow: Cow, i: number, shape: HerdMesh): void {
     if (cow.gone) return;
     if (cow.fallen !== null) {
-      if (!shape.isPlaying(i, 'fall') && blows[i] !== -1)
-        shape.play(i, 'fall', { once: true, fade: 0.1, speed: 1.25 });
-      blows[i] = -1;
+      if (!shape.isPlaying(i, 'fall')) shape.play(i, 'fall', { once: true, fade: 0.1, speed: 1.25 });
       return;
     }
-    if (blows[i] === -1) blows[i] = cow.blows;
-    if (blows[i] !== cow.blows) {
-      blows[i] = cow.blows;
-      const { x, z } = cow.body.position;
-      this.stage.dust({ x, y: 1.1, z }, 5, 0.22);
-      return shape.play(i, 'hurt', { once: true, fade: 0.06, speed: 1.3 });
-    }
-    if (shape.isPlaying(i, 'hurt')) return;
     const { pose } = cow;
     const speed = pose === 'walk' ? COW.walk / STRIDE.walk : pose === 'run' ? COW.run / STRIDE.run : 1;
     // Cows that graze together do not chew together.
     shape.play(i, pose, { speed, fade: 0.35, from: (cow.number * 0.37) % 1 });
   }
 
-  /** Under the cow that is attacked, with what is left of its health. */
-  private drawRing(cow: Cow | null): void {
-    const { ring } = this;
-    const { show, part } = ring.material.uniforms;
-    if (cow) {
-      const { x, z } = cow.body.position;
-      if (!ring.visible) this.part = cow.health / COW.health;
-      ring.position.set(x, 0.06, z);
-      ring.scale.setScalar(1.75);
-      this.part = damp(this.part, cow.health / COW.health, 14, frame.delta);
-      part!.value = this.part;
-    }
-    show!.value = damp(show!.value as number, cow ? 1 : 0, 12, frame.delta);
-    ring.visible = show!.value > 0.01;
-  }
   /** Between the hero and the cow, a little towards its udder. */
   private drawBucket(cow: Cow | null): void {
     const { bucket, stage } = this;
