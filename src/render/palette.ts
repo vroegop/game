@@ -177,6 +177,7 @@ export const palette = {
     frostpine: { bark: '#5a6b86', end: '#dfeefc', leaf: '#ffffff' },
     starwood: { bark: '#3d3266', end: '#ffe39a', leaf: '#8a6cf0' },
   },
+  acorn: { nut: '#c98a3c', cap: '#7a5230' },
   nail: ['#aeb8d0'],
   /** Wood and grip, by tier. */
   bows: {

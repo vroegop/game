@@ -33,7 +33,7 @@ export const CHAPTERS: readonly Chapter[] = [
   {
     name: 'Smoke on the horizon',
     icon: 'greatfire',
-    text: 'A village stood south of your camp. Bring its fire back',
+    text: 'A village stood beside your camp. Bring its fire back',
     quests: ['embers', 'hearth', 'meetPoppy', 'homePoppy'],
     aside: [
       ['village', 'trade', 'landmarks'],

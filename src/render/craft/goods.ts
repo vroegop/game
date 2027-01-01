@@ -11,6 +11,7 @@ import { cropSeeds, harvestGood, harvestMeal } from './farm';
 import { fish } from './fish';
 import { blossomRoast, fishPlatter, glowcap, grilledFish } from './food';
 import { emberStone, oldGear, spiritGlass } from './rare';
+import { betterLog } from './logs';
 import { foldedCloth } from './loom';
 import { runes } from './spells';
 import { timber } from './timber';
@@ -53,7 +54,7 @@ export function goods(models: Models, what: LooseId): Group {
     case 'amberwood':
     case 'frostpine':
     case 'starwood':
-      return log(models, what);
+      return betterLog(models, what);
     case 'star':
       return star();
     case 'embersteelbar':
@@ -69,7 +70,7 @@ export function goods(models: Models, what: LooseId): Group {
     case 'cloth':
       return foldedCloth();
     case 'blossom':
-      return log(models, what);
+      return betterLog(models, what);
     case 'gold':
       return models.make('goldNugget', 1.1);
     case 'steelbar':
@@ -138,14 +139,6 @@ const lying = (model: Group, y: number): Group => {
   model.position.y = y;
   return new Group().add(model);
 };
-/** The log of KayKit, with other bark, wood and leaves. */
-function log(models: Models, kind: keyof typeof palette.logs): Group {
-  const { bark, end, leaf } = palette.logs[kind];
-  const parts = dye(models.parts('log'), ({ r, g }) => (g > r ? leaf : r > 0.55 ? end : bark));
-  const one = build(parts);
-  one.scale.setScalar(0.66);
-  return lying(one, 0.12);
-}
 /** A coil of string with its ends tucked in. */
 function coil(models: Models): Group {
   const [light, dark] = palette.string;

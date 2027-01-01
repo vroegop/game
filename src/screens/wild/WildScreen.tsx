@@ -140,7 +140,8 @@ const SPELL_PICTURES = {
 } as const satisfies Record<SpellId, PictureId>;
 /** What the staff casts in the next wave. It stays in reach of the thumb until the first spell of the wave. */
 function Spells({ trip }: { trip: WildSim }) {
-  const canChoose = useLive(() => trip.canChoose);
+  // In a fight it only takes room from the thumb while the staff is in hand.
+  const canChoose = useLive(() => trip.canChoose && (!trip.foesLeft || trip.weapon === 'staff'));
   const { spells, spell } = useLive(() => ({ spells: trip.spells, spell: trip.spell }));
   const { shown, leaving } = useLinger(canChoose || null, 200);
   if (!shown) return null;
