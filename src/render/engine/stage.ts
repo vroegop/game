@@ -20,6 +20,7 @@ import { clamp, lerp, type Vec2 } from '../../core/math';
 import { HOURS, looks, palette, type Look, type LookId } from '../palette';
 import { calm, ease, frame, random } from './frame';
 import { Assortment } from './assortment';
+import { upClose } from './detail';
 import { Flock, SQUARE, squareKey, type FlockOptions } from './flock';
 import type { Part } from './geometry';
 import type { Land } from './land';
@@ -65,8 +66,11 @@ const CORNERS = [
   [-1, 1],
   [1, 1],
 ] as const;
-/** How far things are drawn without fog. */
+/** How far things are drawn without fog, and where the fog of a world without any begins. */
 const HORIZON = 170;
+const NO_FOG = [4000, 8000] as const;
+/** From inside the forest things get a coarse shape and lose their shadow this far away, and small things are gone. */
+const CLOSE_BY = { shaped: 21, small: 34, fine: 10.5 };
 const TALLEST = 14;
 /** Room for wide things and their shadows beside a square. */
 const MARGIN = 10;
@@ -90,8 +94,12 @@ export class Stage {
   glow = 0;
   /** The part of the world in the last picture. */
   ground = { left: 0, right: 0, top: 0, bottom: 0 };
+  /** The part of the world with grass and other small things, when that is less than what is in the picture. */
+  close: Area | null = null;
   /** How far the camera is zoomed out, 0 to 1. The camera of the world sets it. */
   overview = 0;
+  /** How far the camera is down in the eyes of the hero, 0 to 1. The camera of the world sets it. */
+  eyes = 0;
   /** Set by the world, because the water takes on the color of the light. */
   land: Land | null = null;
 
@@ -101,7 +109,10 @@ export class Stage {
 
   private readonly scene: Scene;
   private readonly sky = new Color();
-  private readonly fog: Fog | null;
+  private readonly fog: Fog;
+  private readonly hasFog: boolean;
+  /** The sky high up. Its edge has the color of the fog. */
+  readonly zenith = new Color();
   private readonly sun = new DirectionalLight();
   private readonly rim = new DirectionalLight();
   private readonly fill = new HemisphereLight();
@@ -120,7 +131,9 @@ export class Stage {
     this.game = game;
     this.relief = relief ?? null;
     this.reach = shadow;
-    this.fog = fog ? new Fog(palette.white, ...fog) : null;
+    // Every world has fog, so that it can come up without new shaders.
+    this.hasFog = !!fog;
+    this.fog = new Fog(palette.white, ...(fog ?? NO_FOG));
     scene.background = this.sky;
     scene.fog = this.fog;
     camera.fov = fov;
@@ -233,10 +246,11 @@ export class Stage {
   blend(from: LookId, to: LookId, k: number): void {
     const a: Look = looks[from];
     const b: Look = looks[to];
-    const mix = (target: Color, key: 'sky' | 'sun' | 'up' | 'down' | 'rim' | 'sea') =>
+    const mix = (target: Color, key: 'sky' | 'zenith' | 'sun' | 'up' | 'down' | 'rim' | 'sea') =>
       target.set(a[key]).lerp(mixed.set(b[key]), k);
     mix(this.sky, 'sky');
-    this.fog?.color.copy(this.sky);
+    mix(this.zenith, 'zenith');
+    this.fog.color.copy(this.sky);
     mix(this.sun.color, 'sun');
     mix(this.fill.color, 'up');
     mix(this.fill.groundColor, 'down');
@@ -255,7 +269,11 @@ export class Stage {
     this.cloudOver();
     if (!this.land) return;
     this.land.fogColor.copy(this.sky);
-    if (this.fog) this.land.fogRange.set(this.fog.near, this.fog.far);
+    if (this.hasFog) this.land.fogRange.set(this.fog.near, this.fog.far);
+  }
+  /** Lets the distance fade, for as long as somebody asks every frame. Without a range there is none. */
+  haze(range: readonly [near: number, far: number] | null): void {
+    [this.fog.near, this.fog.far] = range ?? NO_FOG;
   }
   /** Clouds take most of the color out of the light, and lightning brings it back for a moment. */
   private cloudOver(): void {
@@ -265,6 +283,8 @@ export class Stage {
     // The night is dark enough by itself.
     const part = k * (1 - 0.35 * clamp((this.glow - 0.75) * 4, 0, 1));
     sky.lerp(mixed.set(storm.sky), part);
+    this.zenith.lerp(mixed.set(storm.zenith), part);
+    this.fog.color.copy(sky);
     sun.color.lerp(mixed.set(storm.sun), part);
     fill.color.lerp(mixed.set(storm.up), part);
     fill.groundColor.lerp(mixed.set(storm.down), part);
@@ -277,6 +297,7 @@ export class Stage {
     if (flash < 0.01) return;
     mixed.set(palette.storm.flash);
     sky.lerp(mixed, flash * 0.6);
+    this.zenith.lerp(mixed, flash * 0.4);
     fill.color.lerp(mixed, flash);
     land?.light.lerp(mixed, flash * 0.7);
     fill.intensity += flash * 1.9;
@@ -393,15 +414,22 @@ export class Stage {
     frustumOf(sight.lens ?? camera, inView);
     frustumOf(sight.shadows!, throwing);
     // Nothing can be seen behind the fog.
-    if (fog) inView.planes[4]!.constant -= camera.far - fog.far;
+    inView.planes[4]!.constant -= Math.max(0, camera.far - fog.far);
     const squares = this.squaresInView();
-    for (const flock of this.flocks) flock.cull(inView, squares, this.overview);
+    const { x, z } = camera.position;
+    upClose.value = sight.light ? 0 : this.eyes;
+    const close = this.eyes > 0.5 ? { ...CLOSE_BY, x, z } : null;
+    const { small } = CLOSE_BY;
+    this.close = close && { left: x - small, right: x + small, top: z - small, bottom: z + small };
+    // One in each frame, while the camera comes down.
+    if (this.eyes > 0) this.flocks.some((flock) => flock.sharpen());
+    for (const flock of this.flocks) flock.cull(inView, squares, this.overview, close);
   }
   /** The parts of the ground on the screen, with a margin for what stands beside them. */
   private squaresInView(): number[] {
     const { camera, fog } = this;
     const { x: eyeX, y: eyeY, z: eyeZ } = camera.position;
-    const most = fog ? fog.far : HORIZON;
+    const most = Math.min(fog.far, HORIZON);
     let [left, right, top, bottom] = [Infinity, -Infinity, Infinity, -Infinity];
     for (const [u, v] of CORNERS) {
       const ray = projected.set(u, v, 0.5).unproject(camera).sub(camera.position).normalize();

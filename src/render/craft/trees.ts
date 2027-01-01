@@ -4,6 +4,7 @@ import { bake, setCoarse, type Part } from '../engine/geometry';
 import { type ModelId, type Models, regrass } from '../engine/models';
 import { palette } from '../palette';
 import { block, smooth } from './block';
+import type { Leafing } from './foliage';
 import { blade } from './leaves';
 import { sheet, type Point } from './sheet';
 
@@ -33,6 +34,29 @@ export function treeParts(models: Models, kind: TreeKind): readonly Part[] {
   const parts = models.parts(model);
   return leaves ? regrass(parts, leaves, 0.95) : parts;
 }
+
+/** How each tree looks from right beside it. */
+const BROAD: Leafing = { many: 23, long: [0.18, 0.31], half: 0.3, hangs: 0.3 };
+const NEEDLES: Leafing = { many: 27, long: [0.23, 0.38], half: 0.13, hangs: 0.42 };
+/** And a bush. */
+export const BUSHY: Leafing = { many: 34, long: [0.14, 0.23], half: 0.32, hangs: 0.05 };
+export const LEAVES_OF: Record<TreeKind, Leafing> = {
+  pine: NEEDLES,
+  pineTall: NEEDLES,
+  cone: NEEDLES,
+  snowPine: NEEDLES,
+  snowCone: NEEDLES,
+  starPine: NEEDLES,
+  round: BROAD,
+  block: BROAD,
+  autumnRound: BROAD,
+  autumnBlock: BROAD,
+  blossomRound: BROAD,
+  blossomBlock: BROAD,
+  oak: BROAD,
+  willow: { many: 16, long: [0.26, 0.46], half: 0.15, hangs: 1.1 },
+  palm: { many: 0, long: [0.1, 0.1], half: 0.1, hangs: 0 },
+};
 
 const crown = new IcosahedronGeometry(1, 1);
 /** A trunk that gets wider at its foot, as KayKit's trees have. `line` is its half width at heights from 0 to 1. */

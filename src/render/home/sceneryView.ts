@@ -248,6 +248,7 @@ export class SceneryView implements View {
     const inFront = (dx + dz) * Math.SQRT1_2;
     const half = look.half * thing.size;
     const hides =
+      !this.stage.eyes &&
       inFront > 0 &&
       inFront < half + look.height * thing.size * 0.95 &&
       Math.abs(dx - dz) * Math.SQRT1_2 < half + 0.5;

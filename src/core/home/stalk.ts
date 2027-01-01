@@ -11,7 +11,7 @@ import {
   entries,
   itemInfo,
 } from '../data';
-import { damp, distance, distanceToLine, headingTo, lerp, type Vec2 } from '../math';
+import { angleDelta, damp, distance, distanceToLine, headingTo, lerp, type Vec2 } from '../math';
 import {
   alarmAfter,
   goldFor,
@@ -56,6 +56,9 @@ const isDark = (hour: number) => hour > NIGHT.from || hour < NIGHT.to;
 /** Everything about a hunt: how loud and visible the hero is, what the deer make of it, and the shot. */
 export class Stalk {
   active = false;
+  /** Where the hunter looks, and where they did one step ago. */
+  look = 0;
+  lookedAt = 0;
   step: Step = stepOf(0);
   /** How far the hero can be heard right now in calm air. */
   noise = 0;
@@ -76,6 +79,8 @@ export class Stalk {
   readonly cover: Cover;
   private readonly home: HomeSim;
   private twig = 0;
+  /** How far the hero went since a foot came down, as a part of a step. */
+  private stepped = 0;
   private pause = 0;
   private wild: { key: string; at: Vec2 | null } | null = null;
   private readonly untilSound = new Map<DeerGroup, number>();
@@ -140,6 +145,9 @@ export class Stalk {
     this.looking.clear();
     deer.by(hero.position).forEach((group, i) => this.untilSound.set(group, 1.2 + i * 1.6));
     hero.stop();
+    // Towards the closest ones, as a hunter would who just heard them.
+    this.look = this.lookedAt = headingTo(hero.position, deer.by(hero.position)[0]!.at);
+    hero.heading = this.look;
     home.holding = 'bow';
     events.emit('huntStarts', { first: !player.quests.did('hunt') });
     player.reach('hunt');
@@ -174,8 +182,15 @@ export class Stalk {
 
   // ---------- Every step ----------
 
-  /** Paces that the hero goes in this step. */
-  walk(amount: number, dt: number): number {
+  /** A finger turns the view. It counts at once, and not with the next step. */
+  turn(by: number): void {
+    this.look += by;
+    this.lookedAt += by;
+  }
+  /** Paces that the hero goes in this step. `across` is how far the thumb is to the right, which also turns the view. */
+  walk(amount: number, across: number, dt: number): number {
+    this.lookedAt = this.look;
+    if (amount && this.drawn === null) this.look -= across * STEALTH.turns * dt;
     if (this.drawn !== null || this.pause > 0) amount = 0;
     this.step = stepOf(amount < MOVES ? 0 : amount);
     const { player } = this.home;
@@ -189,7 +204,10 @@ export class Stalk {
     this.pause = Math.max(0, this.pause - dt);
     this.twig = Math.max(0, this.twig - dt);
     this.bush = step.how === 'run' ? null : this.cover.hides(position);
-    if (step.speed) this.treadOnTwigs();
+    if (step.speed) {
+      this.treadOnTwigs();
+      this.putDown(dt);
+    } else this.stepped = 0.5;
     const wanted = Math.max(
       step.noise,
       this.twig ? STEALTH.twig : 0,
@@ -228,6 +246,15 @@ export class Stalk {
   /** How far the hero is heard in a direction. */
   reach(way: number): number {
     return this.noise * windOn(this.home.wind.heading, way);
+  }
+  private putDown(dt: number): void {
+    const { how, speed, noise } = this.step;
+    if (how === 'still') return;
+    this.stepped += (speed * dt) / STEALTH.steps[how];
+    if (this.stepped < 1) return;
+    this.stepped -= 1;
+    const loud = (noise * this.quiet) / STEALTH.noise.run[1];
+    this.home.events.emit('hunterSteps', { loud: Math.min(1, loud) });
   }
   private treadOnTwigs(): void {
     const { home } = this;
@@ -348,29 +375,36 @@ export class Stalk {
 
   private aim(dt: number): void {
     const { home } = this;
-    const { hero, deer } = home;
+    const { hero } = home;
     if (this.drawn === null) {
       this.target = this.findTarget();
       this.isClear = !!this.target && !this.isBehindTree(this.target.body.position);
-      if (this.step.how === 'still' && !hero.busy && this.target) hero.look(this.target.body.position);
       return;
     }
-    const { target } = this;
-    const isLost =
-      !target?.stands ||
-      target.flees ||
-      distance(target.body.position, hero.position) > SHOT.reach + 1.5 ||
-      deer.white.deer.includes(target);
     this.drawn += dt;
-    if (isLost || this.drawn > SHOT.holds) return this.lower();
-    hero.look(target.body.position);
-    this.isClear = !this.isBehindTree(target.body.position);
-    if (!hero.busy) hero.move('aim');
+    if (this.drawn > SHOT.holds) return this.lower();
+    // A finger may bring the bow to another one.
+    this.target = this.findTarget(1.5);
+    this.isClear = !!this.target && !this.isBehindTree(this.target.body.position);
+    if (!this.target) return;
+    const way = angleDelta(this.look, headingTo(hero.position, this.target.body.position));
+    this.look += damp(0, way, SHOT.follows, dt);
   }
-  private findTarget(): Deer | null {
+  /** The one closest to the middle of the view. */
+  private findTarget(further = 0): Deer | null {
     const { deer, hero } = this.home;
-    const found = deer.closest(hero.position, SHOT.reach);
-    return found && !found.flees && !found.isWhite && found.held <= 0 ? found : null;
+    let found: Deer | null = null;
+    let least: number = SHOT.cone;
+    for (const one of deer.all) {
+      if (!one.stands || one.flees || one.isWhite || one.held > 0) continue;
+      const { position } = one.body;
+      if (distance(position, hero.position) > SHOT.reach + further) continue;
+      const off = Math.abs(angleDelta(this.look, headingTo(hero.position, position)));
+      if (off >= least) continue;
+      least = off;
+      found = one;
+    }
+    return found;
   }
   /** The golden part of the ring for the one in sight. */
   get gold(): number {
@@ -387,20 +421,20 @@ export class Stalk {
   get ring(): number | null {
     return this.drawn === null ? null : (ringAt(this.drawn) ?? 1);
   }
+  /** Whether a deer is there to shoot at. */
   get canDraw(): boolean {
     return this.active && !!this.target && this.isClear && this.pause <= 0 && this.drawn === null;
   }
-  /** The thumb comes down on the button. */
+  /** The thumb comes down on the button. Without a deer in view the string can be pulled too, to look along the arrow. */
   draw(): boolean {
     const { home } = this;
     const { player, hero, events } = home;
-    if (!this.canDraw) return false;
+    if (!this.active || this.pause > 0 || this.drawn !== null) return false;
     if (!player.stock.count('arrow')) {
       events.emit('huntRefused', { why: 'arrows' });
       return false;
     }
     this.drawn = 0;
-    hero.look(this.target!.body.position);
     hero.perform('draw', { speed: 0.85 / SHOT.draw, hold: true });
     events.emit('huntDraws', undefined);
     return true;

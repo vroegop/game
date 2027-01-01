@@ -437,8 +437,24 @@ export const palette = {
     noise: '#dff3ff',
     sight: ['#fff0c2', '#ffae3d', '#ff4d3a'],
     berries: ['#e2455c', '#c9344f'],
+    thicket: ['#3f8f34', '#57a63c', '#2f7a30', '#74bb45'],
     twig: ['#d9bd92', '#c4a377', '#a98557'],
   },
+  /** The hands and arms that a hunter sees, without gloves and sleeves. */
+  hunterArms: {
+    skin: '#f2b58c',
+    blush: '#e58a6c',
+    nail: '#ffd9c2',
+    leather: '#8a5a36',
+    strap: '#5d3a24',
+    stitch: '#c79a63',
+    buckle: '#e8c46a',
+    horn: '#f3e6c8',
+    hornDeep: '#6a4a38',
+    arrow: { shaft: '#d9a869', feather: '#fff6e6', mark: '#e0503f', steel: '#c3cfe2', thread: '#7a4a34' },
+  },
+  /** What a hunter sees above the forest. */
+  huntSky: { cloud: '#fff8ec', ridge: '#3f7a4c', star: '#dfe8ff' },
   /** The arrows in front of sheep: at the right distance, and too close. */
   herding: { calm: '#b9ffd2', hurried: '#ffb04d', feathers: ['#fff6e4', '#e9c79a', '#c98a52'] },
   antler: {
@@ -735,6 +751,8 @@ export const palette = {
 /** The light of one part of the day. The game glides from one look to the next. */
 export interface Look {
   sky: string;
+  /** High up, which only shows from the ground. */
+  zenith: string;
   sun: string;
   sunPower: number;
   /** Where the sun stands. */
@@ -752,6 +770,7 @@ export interface Look {
 export const looks = {
   day: {
     sky: '#9fe0ea',
+    zenith: '#3f9fd8',
     sun: '#ffe9c0',
     sunPower: 2.5,
     angle: [0.5, 1, -0.28],
@@ -765,6 +784,7 @@ export const looks = {
   },
   dawn: {
     sky: '#f7d3b0',
+    zenith: '#7fb0d8',
     sun: '#ffd9a0',
     sunPower: 2.6,
     angle: [-0.62, 0.8, -0.35],
@@ -778,6 +798,7 @@ export const looks = {
   },
   dusk: {
     sky: '#f2a987',
+    zenith: '#6f62b0',
     sun: '#ffb070',
     sunPower: 2.9,
     angle: [0.72, 0.72, -0.42],
@@ -791,6 +812,7 @@ export const looks = {
   },
   night: {
     sky: '#27336e',
+    zenith: '#0f163f',
     sun: '#93b4ff',
     sunPower: 1.45,
     angle: [0.4, 1, 0.1],
@@ -804,6 +826,7 @@ export const looks = {
   },
   storm: {
     sky: '#414c6b',
+    zenith: '#28304e',
     sun: '#a4b6dc',
     sunPower: 0.6,
     angle: [0.4, 1, 0.1],
@@ -817,6 +840,7 @@ export const looks = {
   },
   wild: {
     sky: '#7d62ad',
+    zenith: '#4b3f86',
     sun: '#ffb98c',
     sunPower: 2.7,
     angle: [-0.7, 0.62, -0.6],

@@ -738,13 +738,14 @@ export class HomeSim {
   private stepHunt(dt: number): void {
     const { hero, stalk } = this;
     this.target = this.spared = null;
-    const length = stalk.walk(this.controllable ? this.input.amount : 0, dt);
+    const length = stalk.walk(this.controllable ? this.input.amount : 0, this.input.across, dt);
     const { how, speed } = stalk.step;
     this.walking = how === 'run' ? this.input.amount : 0;
     if (length) {
       hero.heading = this.input.heading;
       this.advance(length);
     }
+    hero.heading = stalk.look;
     if (length && hero.busy) hero.stop();
     if (how === 'run') hero.move('run', 0.6 + (speed / WALK_SPEED) * 0.5);
     else if (how === 'sneak') hero.move('sneak', 0.45 + speed * 0.42);

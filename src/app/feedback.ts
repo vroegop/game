@@ -72,7 +72,7 @@ import type { SoundId, WhyNoHunt } from '../core/home/stalk';
 import { regionAt } from '../core/home/layout';
 import { landAt, outerAt } from '../core/home/sea';
 import { isRestored } from '../core/home/plants';
-import { clamp, distance, type Vec2 } from '../core/math';
+import { angleDelta, clamp, distance, headingTo, type Vec2 } from '../core/math';
 import { mealGives } from '../core/rules/energy';
 import { capeName } from '../core/rules/mastery';
 import { levelOf } from '../core/rules/skills';
@@ -1076,13 +1076,14 @@ const SILENT_FROM = 105;
 
 function connectHunt(events: Emitter<GameEvents>): void {
   const home = () => useGame.getState().game.home;
-  /** From the side where it is in the picture. */
+  /** From the side where it is for who looks through the eyes of the hunter. What is behind them sounds a little softer. */
   const playAt = (cue: SoundCue, at: Vec2, more = 1) => {
-    const { x, z } = home().hero.position;
-    const [dx, dz] = [at.x - x, at.z - z];
-    const side = clamp((dx - dz) / 34, -0.9, 0.9);
-    audio.playFrom(cue, side, more * clamp(1 - Math.hypot(dx, dz) / SILENT_FROM, 0.12, 1));
+    const { hero, stalk } = home();
+    const off = angleDelta(stalk.look, headingTo(hero.position, at));
+    const away = clamp(1 - distance(hero.position, at) / SILENT_FROM, 0.12, 1);
+    audio.playFrom(cue, -0.9 * Math.sin(off), more * away * (0.86 + 0.14 * Math.cos(off)));
   };
+  events.on('hunterSteps', ({ loud }) => audio.playFrom('step', 0, 0.1 + loud * 0.5));
   events.on('huntStarts', ({ first }) => {
     clearBanner();
     audio.hush(true);

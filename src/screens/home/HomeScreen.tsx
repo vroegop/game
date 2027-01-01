@@ -64,9 +64,11 @@ export function HomeScreen() {
     <>
       <StickZone
         enabled={!busy}
+        half={hunting}
         sneaks={hunting}
         {...(!hunting && { zoom, onTap: tapWorld, onTouch: grab })}
       />
+      {hunting && !busy && <LookZone />}
       {building && <GhostZone />}
       <Signs hidden={away} />
       <div className={`home ${away ? 'home--away' : ''}`} inert={away}>
@@ -121,6 +123,17 @@ function useWelcome(): void {
     const timer = window.setTimeout(() => openSheet('away'), WELCOME_MS);
     return () => window.clearTimeout(timer);
   }, [away, openSheet]);
+}
+
+/** On a hunt the other thumb looks around. */
+function LookZone() {
+  const zone = useRef<HTMLDivElement>(null);
+  useGestures(zone, true, (g) => {
+    if (g.type !== 'drag') return;
+    controls.look.x += g.dx;
+    controls.look.y += g.dy;
+  });
+  return <div ref={zone} className="zone zone--right" data-testid="look" />;
 }
 
 /** In build mode the whole screen moves the see-through piece. */

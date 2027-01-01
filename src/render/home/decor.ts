@@ -6,8 +6,10 @@ import { villageGround } from '../../core/home/villageLayout';
 import { Rng } from '../../core/rng';
 import { inRoom, snap } from '../../core/rules/grid';
 import { Near, type Round } from '../../core/rules/near';
+import { leafy } from '../craft/foliage';
+import { BUSHY } from '../craft/trees';
 import { flower, toadstool } from '../craft/nature';
-import { pebbles } from '../craft/pebbles';
+import { pebbles, worn } from '../craft/pebbles';
 import type { Flock } from '../engine/flock';
 import { frame, now, random, shaderStorm } from '../engine/frame';
 import type { Part } from '../engine/geometry';
@@ -32,6 +34,24 @@ interface Sort {
   together?: number;
 }
 
+/** How much grass there is in every region. */
+export const GRASS_SHARE: Share = {
+  vale: 1,
+  pines: 1,
+  meadows: 1,
+  woods: 1,
+  highlands: 1,
+  giants: 1,
+  heath: 0.8,
+  lakes: 1,
+  downs: 1,
+  crags: 0.3,
+  blossom: 1,
+  petals: 1,
+  golden: 0.16,
+  dunes: 0.08,
+};
+
 /** What grows is worked out for squares of this many paces, when the camera gets close. */
 const CHUNK = 24;
 /** Squares around the picture that are ready, and that stay. */
@@ -42,11 +62,16 @@ const chunkKey = (i: number, j: number) => (i + 512) * 1024 + j + 512;
 /** Regions where nothing green grows on the hills. */
 const BARE: readonly RegionId[] = ['golden', 'frost', 'dunes', 'glacier', 'crags'];
 
-/** Grass, flowers and the boat: everything that is only there to look nice. */
-export function decor(stage: Stage): View {
-  const { models, root } = stage;
+/** What stands and lies in the world from the start, and where grass can grow beside it. */
+interface OpenGround {
+  rocky: Near<Round>;
+  isOpen: (x: number, z: number) => boolean;
+}
+const known = new WeakMap<Stage, OpenGround>();
+export function openGround(stage: Stage): OpenGround {
+  const before = known.get(stage);
+  if (before) return before;
   const { plants } = stage.game.home;
-  const rng = new Rng(77);
   const rocky = new Near<Round>([
     ...plants.scenery.flatMap(footprint),
     ...WAYSTONE_IDS.map((id) => ({ ...waystoneAt(id), r: WAYSTONE.radius })),
@@ -58,6 +83,17 @@ export function decor(stage: Stage): View {
     !rocky.around({ x, z }, 0.2).length &&
     FIRES.every((fire) => Math.hypot(x - fire.x, z - fire.z) > 1.6) &&
     Math.hypot(x - GATE.x, z - GATE.z) > 2;
+  const open = { rocky, isOpen };
+  known.set(stage, open);
+  return open;
+}
+
+/** Grass, flowers and the boat: everything that is only there to look nice. */
+export function decor(stage: Stage): View {
+  const { models, root } = stage;
+  const { plants } = stage.game.home;
+  const rng = new Rng(77);
+  const { rocky, isOpen } = openGround(stage);
   const sprigs = new Near<Sprig>();
   const grow = (flock: Flock, spot: Spot): Sprig => {
     const sprig = { flock, spot, slot: flock.add(...spot), x: spot[0], z: spot[2], r: 0 };
@@ -65,8 +101,14 @@ export function decor(stage: Stage): View {
     return sprig;
   };
   const sorts: Sort[] = [];
-  const scatter = (parts: readonly Part[], sort: Omit<Sort, 'flock'>, always: Spot[] = [], cast = false) => {
-    const flock = stage.flock(parts, { room: 256, cast, small: true, many: cast });
+  const scatter = (
+    parts: readonly Part[],
+    sort: Omit<Sort, 'flock'>,
+    always: Spot[] = [],
+    cast = false,
+    fine?: () => readonly Part[],
+  ) => {
+    const flock = stage.flock(parts, { room: 256, cast, small: true, many: cast, ...(fine && { fine }) });
     sorts.push({ flock, ...sort });
     for (const spot of always) grow(flock, spot);
   };
@@ -138,22 +180,7 @@ export function decor(stage: Stage): View {
     {
       perPatch: 780,
       sizes: [0.55, 1.05],
-      share: {
-        vale: 1,
-        pines: 1,
-        meadows: 1,
-        woods: 1,
-        highlands: 1,
-        giants: 1,
-        heath: 0.8,
-        lakes: 1,
-        downs: 1,
-        crags: 0.3,
-        blossom: 1,
-        petals: 1,
-        golden: 0.16,
-        dunes: 0.08,
-      },
+      share: GRASS_SHARE,
     },
     heights(2, 0.6, 1),
   );
@@ -205,6 +232,7 @@ export function decor(stage: Stage): View {
     },
     heights(1, 0.9, 1.6),
     true,
+    () => leafy(models.parts('bush'), BUSHY),
   );
   scatter(
     pebbles(0),
@@ -232,8 +260,15 @@ export function decor(stage: Stage): View {
     },
     banks(110, [-0.22, 0.55], 0.6, 1.5),
     true,
+    () => worn(pebbles(0)),
   );
-  scatter(pebbles(1), { perPatch: 0, sizes: [1, 1], share: {} }, banks(110, [-0.22, 0.45], 0.6, 1.4), true);
+  scatter(
+    pebbles(1),
+    { perPatch: 0, sizes: [1, 1], share: {} },
+    banks(110, [-0.22, 0.45], 0.6, 1.4),
+    true,
+    () => worn(pebbles(1)),
+  );
   scatter(toadstool(stage.models), {
     perPatch: 120,
     sizes: [0.7, 1.3],
@@ -281,7 +316,7 @@ export function decor(stage: Stage): View {
   };
   const chunks = new Map<number, Sprig[]>();
   const follow = () => {
-    const { left, right, top, bottom } = stage.ground;
+    const { left, right, top, bottom } = stage.close ?? stage.ground;
     const [west, east, north, south] = [left, right, top, bottom].map((v) => Math.floor(v / CHUNK)) as [
       number,
       number,

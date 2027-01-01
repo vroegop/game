@@ -1,4 +1,5 @@
 import { type KeyboardEvent, useEffect, useRef } from 'react';
+import { controls } from '../../app/controls';
 import { useLive } from '../../app/live';
 import { toolPicture } from '../../app/names';
 import { HEARS, overlay, WATCHERS } from '../../app/overlay';
@@ -181,6 +182,8 @@ function DrawButton() {
   const arrows = useLive(() => player.stock.count('arrow'));
   const ready = useLive(() => stalk.canDraw && player.stock.count('arrow') > 0);
   const drawn = useLive(() => stalk.drawn !== null);
+  /** Where the finger on the button was last. It brings the bow to another deer. */
+  const last = useRef({ x: 0, y: 0 });
   // Whatever happens to the button, no string stays pulled without a finger on it.
   useEffect(() => () => stalk.lower(), [stalk]);
   const isShot = (e: KeyboardEvent) => e.key === ' ' || e.key === 'Enter';
@@ -193,7 +196,15 @@ function DrawButton() {
         aria-disabled={!ready && !drawn}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
+          last.current = { x: e.clientX, y: e.clientY };
           stalk.draw();
+        }}
+        onPointerMove={(e) => {
+          if (stalk.drawn === null) return;
+          const { clientX: x, clientY: y } = e;
+          controls.look.x += x - last.current.x;
+          controls.look.y += y - last.current.y;
+          last.current = { x, y };
         }}
         onPointerUp={() => stalk.loose()}
         onPointerCancel={() => stalk.lower()}
@@ -212,6 +223,7 @@ function DrawButton() {
 function tipFor({ home: { stalk }, player }: Game): string | null {
   const learns = !player.quests.did('deer');
   const { target, isClear, drawn, alarm, step, watcher, heard, seen } = stalk;
+  if (drawn !== null && !target) return 'Turn to a deer close by';
   if (drawn !== null) return learns ? 'Let go when the ring is gold' : null;
   if (alarm >= 1) return null;
   if (alarm >= ALARM.looks) return learns || alarm > 0.6 ? 'It looks up. Stand still!' : null;

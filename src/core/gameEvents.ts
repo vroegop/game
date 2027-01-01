@@ -357,6 +357,8 @@ export interface GameEvents {
   /** A group somewhere made a sound. `at` is where the hunter thinks it came from. */
   deerHeard: { at: Vec2; away: number; sound: SoundId; white: boolean };
   twigSnaps: { at: Vec2 };
+  /** A foot of the hunter comes down. `loud` is from 0 for the softest step to 1 for the loudest. */
+  hunterSteps: { loud: number };
   /** It lifts its head, and it is sure that somebody is there. */
   deerLooks: { at: Vec2; by: Noticed };
   huntNoticed: { by: Noticed };

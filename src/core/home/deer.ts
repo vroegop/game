@@ -438,18 +438,6 @@ export class DeerHerds {
             break;
           }
   }
-  /** The closest one to somebody. */
-  closest(p: Vec2, most = Infinity): Deer | null {
-    let best: Deer | null = null;
-    let least = most;
-    for (const deer of this.all) {
-      const away = deer.stands ? distance(deer.body.position, p) : Infinity;
-      if (away >= least) continue;
-      least = away;
-      best = deer;
-    }
-    return best;
-  }
   /** Adds to how sure it is, and lets it look up. */
   worry(deer: Deer, more: number, looksFor: number): void {
     deer.alarm = clamp(deer.alarm + more, 0, 1);

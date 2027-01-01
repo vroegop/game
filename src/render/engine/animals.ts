@@ -10,6 +10,7 @@ import {
   Group,
   LoopOnce,
   LoopRepeat,
+  type Material,
   Matrix4,
   type Object3D,
   Skeleton,
@@ -18,6 +19,8 @@ import {
 } from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { lerp } from '../../core/math';
+import { furry } from './detail';
+import { finer } from './finer';
 import { plain } from './geometry';
 import { paint } from './paint';
 
@@ -46,6 +49,7 @@ export class Animal {
   readonly rig: Object3D;
   readonly boneNames: readonly string[];
   readonly inverses: readonly Matrix4[];
+  private finest: BufferGeometry | null = null;
   private readonly clips: ReadonlyMap<string, AnimationClip>;
 
   constructor({ scene, animations }: GLTF) {
@@ -68,6 +72,19 @@ export class Animal {
     this.rig = scene;
     this.clips = new Map(animations.map((clip) => [clip.name, clip]));
   }
+  /** The same with more and rounder triangles, for who stands beside it. Made when it is first needed. */
+  get fine(): BufferGeometry {
+    if (!this.finest) {
+      const shape = new BufferGeometry();
+      shape.setAttribute('position', this.position);
+      shape.setAttribute('normal', this.normal);
+      shape.setAttribute('skinIndex', this.joints);
+      shape.setAttribute('skinWeight', this.weights);
+      shape.setIndex(this.index);
+      this.finest = finer(shape);
+    }
+    return this.finest;
+  }
   clip(id: AnimalClip): AnimationClip {
     return this.clips.get(id)!;
   }
@@ -79,6 +96,15 @@ export class Animal {
       const shade = marks.getX(i);
       out.set([part.r * shade, part.g * shade, part.b * shade], (first + i) * 3);
     }
+  }
+  /** The corners that only the fine shape has lie between two others, and so do their colors. */
+  paintFine(out: Float32Array, first: number): void {
+    const parents = this.fine.userData.parents as number[];
+    const at = (first + this.marks.count) * 3;
+    for (let i = 0; i < parents.length; i += 2)
+      for (let k = 0; k < 3; k++)
+        out[at + (i / 2) * 3 + k] =
+          (out[(first + parents[i]!) * 3 + k]! + out[(first + parents[i + 1]!) * 3 + k]!) / 2;
   }
 }
 
@@ -108,6 +134,8 @@ interface Member {
   clip: AnimalClip | null;
 }
 
+let fur: Material | null = null;
+
 /** Some animals of one kind as one mesh, so a whole herd is one draw call. Every one has its own bones. */
 export class HerdMesh {
   /** Has to stay at the origin. The members move, and it holds what they are drawn with. */
@@ -115,14 +143,26 @@ export class HerdMesh {
   readonly mesh: SkinnedMesh;
   /** Seen from high above, where the coarse shape is enough. */
   isFar = false;
-  /** Where the coarse shape begins in the list of triangles. */
-  private readonly fine: number;
+  /** How many numbers of corners there are before the coarse shape. */
+  private drawn = 0;
+  /** Members that are close enough to show every corner. Only for a herd that is made for it. */
+  private readonly close: boolean[];
+  private readonly hasFine: boolean;
   private readonly kind: Animal;
+  /** Corners of one member. */
+  private readonly corners: number;
   private readonly members: Member[];
 
-  constructor(kind: Animal, coats: readonly Coat[]) {
+  constructor(kind: Animal, coats: readonly Coat[], hasFine = false) {
     this.kind = kind;
-    const { count } = kind.position;
+    this.hasFine = hasFine;
+    this.close = coats.map(() => false);
+    const from = hasFine ? kind.fine.attributes : null;
+    const [position, normal, weights, joints] = from
+      ? [from.position!, from.normal!, from.skinWeight!, from.skinIndex!]
+      : [kind.position, kind.normal, kind.weights, kind.joints];
+    const { count } = position;
+    this.corners = count;
     const bones: Bone[] = [];
     const inverses: Matrix4[] = [];
     const shape = {
@@ -132,17 +172,14 @@ export class HerdMesh {
       skinIndex: new Uint16Array(count * 4 * coats.length),
       skinWeight: new Float32Array(count * 4 * coats.length),
     };
-    const index: number[] = [];
-    const coarse: number[] = [];
     this.members = coats.map((coat, i) => {
       const first = i * count;
-      shape.position.set(kind.position.array, first * 3);
-      shape.normal.set(kind.normal.array, first * 3);
-      shape.skinWeight.set(kind.weights.array, first * 4);
-      kind.joints.array.forEach((joint, k) => (shape.skinIndex[first * 4 + k] = joint + bones.length));
+      shape.position.set(position.array, first * 3);
+      shape.normal.set(normal.array, first * 3);
+      shape.skinWeight.set(weights.array, first * 4);
+      joints.array.forEach((joint, k) => (shape.skinIndex[first * 4 + k] = joint + bones.length));
       kind.paintInto(shape.color, first, coat);
-      kind.index.array.forEach((corner) => index.push(corner + first));
-      kind.coarse.forEach((corner) => coarse.push(corner + first));
+      if (hasFine) kind.paintFine(shape.color, first);
       const rig = kind.rig.clone(true);
       const root = new Group().add(rig);
       this.object.add(root);
@@ -153,21 +190,43 @@ export class HerdMesh {
     const geometry = new BufferGeometry();
     for (const [name, values] of Object.entries(shape))
       geometry.setAttribute(name, new BufferAttribute(values, name.startsWith('skin') ? 4 : 3));
-    geometry.setIndex([...index, ...coarse]);
-    this.fine = index.length;
-    this.mesh = new SkinnedMesh(geometry, paint);
+    const most = (hasFine ? kind.fine.index!.count : kind.index.count) + kind.coarse.length;
+    geometry.setIndex(new BufferAttribute(new Uint32Array(most * coats.length), 1));
+    this.mesh = new SkinnedMesh(geometry, hasFine ? (fur ??= furry(paint)) : paint);
     this.mesh.bind(new Skeleton(bones, inverses), new Matrix4());
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     // Whoever moves the members keeps this around them.
     this.mesh.boundingSphere = new Sphere();
     this.object.add(this.mesh);
+    const coarse = kind.coarse.length * coats.length;
     const show = (isCoarse: boolean) =>
-      geometry.setDrawRange(isCoarse ? this.fine : 0, isCoarse ? coarse.length : this.fine);
+      geometry.setDrawRange(isCoarse ? this.drawn : 0, isCoarse ? coarse : this.drawn);
+    this.choose();
     // Nobody sees the difference in a shadow.
     this.mesh.onBeforeShadow = () => show(true);
     this.mesh.onAfterShadow = () => show(this.isFar);
     this.mesh.onBeforeRender = () => show(this.isFar);
     show(false);
+  }
+  /** Which shape every member has now. Changing it costs little, and happens seldom. */
+  private choose(): void {
+    const { kind, mesh, close, corners } = this;
+    const index = mesh.geometry.index!;
+    const out = index.array as Uint32Array;
+    let n = 0;
+    const add = (numbers: ArrayLike<number>, member: number) => {
+      for (let i = 0; i < numbers.length; i++) out[n++] = numbers[i]! + member * corners;
+    };
+    close.forEach((isClose, i) => add(isClose ? kind.fine.index!.array : kind.index.array, i));
+    this.drawn = n;
+    for (let i = 0; i < close.length; i++) add(kind.coarse, i);
+    index.needsUpdate = true;
+  }
+  /** Shows every corner of one member, for who has their eyes right beside it. */
+  sharpen(i: number, isClose: boolean): void {
+    if (!this.hasFine || this.close[i] === isClose) return;
+    this.close[i] = isClose;
+    this.choose();
   }
   /** How much wool a sheep has, from 0 to 1. Without any it is hidden under the skin. */
   wool(i: number, part: number): void {

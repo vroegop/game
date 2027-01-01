@@ -2,13 +2,15 @@ import type { Vector2 } from 'three';
 import { Group, Matrix4, Object3D, Quaternion, type Vector4, Vector3 } from 'three';
 import { live } from '../../app/live';
 import { HEARS, overlay, WATCHERS } from '../../app/overlay';
+import { ui } from '../../app/scale';
 import { ALARM, DEER, SHOT } from '../../core/data';
 import type { GameEvents } from '../../core/gameEvents';
 import type { Spot } from '../../core/home/cover';
 import type { Deer } from '../../core/home/deer';
 import { headFactor } from '../../core/rules/stalk';
-import { clamp, distance, lerp, type Vec2 } from '../../core/math';
-import { headingOnChart } from '../chart';
+import { angleDelta, clamp, distance, headingTo, lerp, type Vec2 } from '../../core/math';
+import { leafy } from '../craft/foliage';
+import { BUSHY } from '../craft/trees';
 import { thicket, twigs } from '../craft/cover';
 import { EYES, senses } from '../craft/marks';
 import { arrowInHand } from '../craft/tools';
@@ -16,7 +18,7 @@ import { ease, frame, smooth } from '../engine/frame';
 import type { Flock } from '../engine/flock';
 import type { Stage, View } from '../engine/stage';
 import { palette } from '../palette';
-import { atEdge, offScreen, pointFromEdge } from './edgeSign';
+import { offScreen } from './edgeSign';
 
 /** Paces around the hero in which bushes stand and twigs lie, and how far the hero goes before it looks again. */
 const BUSHES = 46;
@@ -26,6 +28,10 @@ const AGAIN = 5;
 const MATTERS = 32;
 /** Seconds that a sound shows. */
 const HEARD = 3.4;
+/** Whoever is this close and in view needs no sign of what they do. */
+const IN_SIGHT = SHOT.reach + 4;
+/** Signs of what is beside the hunter or behind them lie this far from the side, in pixels, and between these parts of the page. */
+const EDGE = { side: 34, beside: 0.44, behind: 0.62 };
 /** How high an arrow flies, and where the signs of a deer hang. */
 const ARROW = { from: 1.25, to: 1.05 };
 const ABOVE = 2.5;
@@ -63,7 +69,8 @@ export class StalkView implements View {
 
   constructor(stage: Stage) {
     this.stage = stage;
-    this.bushes = stage.flock(thicket(stage.models), { room: 96 });
+    const bushes = thicket(stage.models);
+    this.bushes = stage.flock(bushes, { room: 96, fine: () => leafy(bushes, BUSHY) });
     this.twigs = stage.flock(twigs(), { room: 32, cast: false });
     this.field.frustumCulled = false;
     this.field.visible = false;
@@ -228,17 +235,34 @@ export class StalkView implements View {
       const k = one.age / HEARD;
       const to = stage.toScreen(one.at.x, 0.8, one.at.z);
       const sign = overlay.get(name);
-      if (!to || !sign) return;
-      const isOut = offScreen(to);
+      if (!sign) return;
+      const { hero } = stage.game.home;
+      const isOut = !to || offScreen(to);
+      if (!isOut && distance(one.at, hero.position) < IN_SIGHT) return overlay.place(name, null);
       sign.classList.toggle('heard--edge', isOut);
-      if (isOut) pointFromEdge(name, to, atEdge(to));
+      if (isOut) this.beside(name, one.at);
       else overlay.place(name, to);
-      const side = stage.toScreen(one.at.x + one.blur, 0.8, one.at.z - one.blur);
-      const wide = side ? clamp(Math.hypot(side.x - to.x, side.y - to.y), 24, 90) : 40;
-      sign.style.setProperty('--wide', `${wide.toFixed(0)}px`);
+      // As wide as the hunter is unsure, from here.
+      const wide = (one.blur / Math.max(1, distance(one.at, hero.position))) * window.innerHeight * 0.5;
+      sign.style.setProperty('--wide', `${clamp(wide, 24, 64).toFixed(0)}px`);
       sign.style.setProperty('--k', k.toFixed(3));
       sign.style.opacity = (Math.min(1, k * 9) * (1 - ease.inOut(clamp((k - 0.62) / 0.38, 0, 1)))).toFixed(2);
     });
+  }
+
+  /** What is not in view has its sign at the left or the right, lower the further it is behind the hunter. */
+  private beside(name: string, at: Vec2): void {
+    const { stalk, hero } = this.stage.game.home;
+    const off = angleDelta(stalk.look, headingTo(hero.position, at));
+    const behind = clamp((Math.abs(off) - 0.4) / (Math.PI - 0.4), 0, 1);
+    const isLeft = off > 0;
+    const side = EDGE.side * ui.scale;
+    overlay.place(name, {
+      x: isLeft ? side : window.innerWidth - side,
+      y: window.innerHeight * lerp(EDGE.beside, EDGE.behind, behind),
+    });
+    const down = behind * 0.9;
+    overlay.get(name)?.style.setProperty('--angle', `${(isLeft ? Math.PI - down : down).toFixed(3)}rad`);
   }
 
   /** Above every deer that notices something: how sure it is. */
@@ -255,7 +279,10 @@ export class StalkView implements View {
       const name = `watcher-${i}`;
       const one = all[i];
       const at = one && stage.toScreen(one.body.position.x, ABOVE, one.body.position.z);
-      overlay.place(name, at && !offScreen(at) ? at : null);
+      const isOut = one !== undefined && (!at || offScreen(at));
+      // One that looks up behind the hunter matters most of all.
+      if (isOut && one.alarm >= ALARM.looks) this.beside(name, one.body.position);
+      else overlay.place(name, at && !isOut ? at : null);
       const sign = overlay.get(name);
       if (!one || !sign) continue;
       sign.style.setProperty('--part', one.alarm.toFixed(3));
@@ -337,7 +364,9 @@ export class StalkView implements View {
     const dial = overlay.get('hunt-wind');
     if (!dial) return;
     const [flow, way] = dial.querySelectorAll<SVGGElement>('[data-part]');
-    if (flow) flow.style.rotate = `${headingOnChart(wind.heading).toFixed(3)}rad`;
+    // Up is where the hunter looks.
+    const look = lerp(stalk.lookedAt, stalk.look, frame.alpha);
+    if (flow) flow.style.rotate = `${(look - wind.heading).toFixed(3)}rad`;
     const { watcher } = stalk;
     const { position } = this.stage.game.home.hero;
     if (!way) return;
@@ -345,7 +374,7 @@ export class StalkView implements View {
     if (!watcher) return;
     const { x, z } = watcher.body.position;
     const to = Math.atan2(x - position.x, z - position.z);
-    way.style.rotate = `${headingOnChart(to).toFixed(3)}rad`;
+    way.style.rotate = `${(look - to).toFixed(3)}rad`;
     const along = Math.cos(to - wind.heading);
     const state = along > 0.25 ? 'bad' : along < -0.25 ? 'good' : 'fair';
     if (dial.dataset.wind !== state) dial.dataset.wind = state;

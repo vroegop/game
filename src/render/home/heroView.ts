@@ -66,7 +66,10 @@ export class HeroView implements View {
   update(): void {
     const { home } = this.stage.game;
     if (home.night.now === 'bed') snore(this.stage, home.hero);
-    this.pack.visible = !home.night.now;
+    // Nobody sees their own head.
+    const isSeen = this.stage.eyes < 0.8;
+    this.pack.visible = !home.night.now && isSeen;
+    this.figure.object.visible = isSeen;
     this.getDressed();
     this.takeInHand();
     this.figure.update();

@@ -202,6 +202,12 @@ const CUES = {
   squirt: (s, j) => {
     for (let i = 0; i < 3; i++) s.noise(0.13, (1700 + i * 260) * j, { q: 2.2, gain: 0.26, delay: i * 0.24 });
   },
+  /** A foot in the grass. */
+  step: (s, j) => {
+    s.noise(0.11, 1900 * j, { q: 0.6, gain: 0.42 });
+    s.tone(88 * j, 0.08, { gain: 0.5, to: 52 });
+    s.noise(0.09, 3400 * j, { q: 0.8, gain: 0.16, delay: 0.05 });
+  },
   /** A dry twig below a foot. */
   twig: (s, j) => {
     s.noise(0.05, 3200 * j, { q: 1.6, gain: 1 });
