@@ -3,7 +3,9 @@ import {
   FAVORS,
   FOLK_IDS,
   folkInfo,
+  folkOf,
   GREAT_FIRE,
+  GREAT_FIRES,
   PIECES,
   pieceInfo,
   QUEST_IDS,
@@ -35,7 +37,7 @@ const walls = (wall: PieceId, door: PieceId): Plan[] => [
   [wall, 0, -1, 1],
 ];
 /** Homes that suit each of them, around the start. */
-const HOMES: Record<FolkId, { at: Vec2; plan: Plan[] }> = {
+const HOMES: Record<'poppy' | 'torben' | 'wren', { at: Vec2; plan: Plan[] }> = {
   poppy: {
     at: { x: -8, z: -4 },
     plan: [...walls('wall', 'door'), ['bed', -3, -3, 0], ['table', -1, -3, 0], ['stool', -3, -1, 0]],
@@ -96,7 +98,7 @@ function start(state?: GameState) {
     }
     run(5);
   };
-  const settle = (id: FolkId) => {
+  const settle = (id: keyof typeof HOMES) => {
     home.folk.promise(id);
     const { at, plan } = HOMES[id];
     for (const [piece, x, z, turn] of plan)
@@ -121,10 +123,10 @@ function start(state?: GameState) {
 describe('The Great Fire', () => {
   it('has quests that ask for exactly its steps', () => {
     const steps = QUEST_IDS.filter((id) => questInfo(id).deed === 'fire').map((id) => questInfo(id).of ?? 1);
-    expect(steps).toEqual(GREAT_FIRE.steps.map((_, i) => i + 1));
+    expect(steps).toEqual(GREAT_FIRES.home.steps.map((_, i) => i + 1));
     // Everyone who is needed for a step can be there by then.
-    GREAT_FIRE.steps.forEach(({ folk = 0 }, step) => {
-      expect(FOLK_IDS.filter((id) => folkInfo(id).after <= step).length).toBeGreaterThanOrEqual(folk);
+    GREAT_FIRES.home.steps.forEach(({ folk = 0 }, step) => {
+      expect(folkOf('home').filter((id) => folkInfo(id).after <= step).length).toBeGreaterThanOrEqual(folk);
     });
   });
 
@@ -144,7 +146,7 @@ describe('The Great Fire', () => {
 
   it('goes to another place when the player lives on the first one', () => {
     const old = newGame();
-    const [first, second] = GREAT_FIRE.spots;
+    const [first, second] = GREAT_FIRES.home.spots;
     old.home.pieces = [{ id: 'table', ...snap('thing', first!.x, first!.z, 0) }];
     const { home, game } = start(old);
     expect(home.greatFire).toMatchObject(second!);
@@ -158,7 +160,7 @@ describe('The Great Fire', () => {
   it('keeps what was brought in the save', () => {
     const { game, home, workUntil } = start();
     workUntil(1);
-    const { left, step } = game.save().home.greatFire!;
+    const { left, step } = game.save().home.greatFires.home!;
     expect(step).toBe(1);
     expect(left.stone).toBeLessThan(20);
     expect(start(game.save()).home.greatFire.left).toEqual(home.greatFire.left);
@@ -203,7 +205,7 @@ describe('The Great Fire', () => {
     settle('torben');
     workUntil(4);
     settle('wren');
-    expect(home.folk.living.map(({ id }) => id)).toEqual(FOLK_IDS);
+    expect(home.folk.living.map(({ id }) => id)).toEqual(folkOf('home'));
     workUntil(5);
     expect([came, lit]).toEqual([['poppy', 'torben', 'wren'], 0]);
     const seen = () => home.explorer.seen.reduce((sum, s) => sum + s, 0);
@@ -328,7 +330,7 @@ describe('Neighbours', () => {
     run(60);
     const before = player.stock.seeds;
     sleep();
-    expect(gifts.map(({ id }) => id)).toEqual(FOLK_IDS);
+    expect(gifts.map(({ id }) => id)).toEqual(folkOf('home'));
     // The same night may bring more, such as a chest on the beach.
     expect(player.stock.count('grilled')).toBeGreaterThanOrEqual(1);
     expect(player.stock.seeds).toBeGreaterThanOrEqual(before + 1);

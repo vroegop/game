@@ -59,8 +59,8 @@ export class GroundView implements View {
     for (const fire of FIRES) wear.dig(fire, 2.7, 1);
     wear.dig(GATE, 2.6, 0.9);
     for (const id of WAYSTONE_IDS) wear.dig(waystoneAt(id), 2.4, 0.9);
-    // People danced around the Great Fire once.
-    wear.dig(stage.game.home.greatFire, 6.2, 0.95);
+    // People danced around the Great Fires once.
+    for (const fire of stage.game.home.greatFires.list) wear.dig(fire, 6.2, 0.95);
     // The village: bare earth under the square and the fields, roads, and shade beside everything.
     wear.dig(SQUARE, PAVED + 1, 1);
     for (const { half, line } of VILLAGE_ROADS)

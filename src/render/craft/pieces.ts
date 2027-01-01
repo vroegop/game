@@ -19,6 +19,7 @@ import { paint } from '../engine/paint';
 import { loom } from './loom';
 import { cowRug } from './cow';
 import { farmPiece } from './farm';
+import { fourLamp, goldMirror, modelShip, roundRug } from './keepsakes';
 import { fishPot, wallCatch } from './food';
 import { formation } from './formation';
 import { armourStand, gearChest } from './gear';
@@ -111,6 +112,13 @@ const LOOKS: Record<Exclude<PieceId, InStyle | WallTrophy | WallCatch>, Look> = 
   workbench: { model: 'workbench', size: 0.8 },
   wheelbarrow: { model: 'wheelbarrow', size: 1 },
   sandcastle: { model: 'sandcastle', size: 1.35 },
+  modelship: 'made',
+  goldmirror: 'made',
+  roundrug: 'made',
+  mushroombasket: { model: 'mushroomBasket', size: 1 },
+  sled: { model: 'sled', size: 1 },
+  moonbasin: { model: 'moonBasin', size: 1 },
+  fourlamp: 'made',
 };
 
 /** All or some of the walls of a planned house, as one mesh around its middle. */
@@ -151,6 +159,10 @@ function make(models: Models, id: LookId): readonly Part[] | null {
   if (id === 'gearchest') return gearChest(models);
   if (id.startsWith('armorstand')) return armourStand(models, (id.split('-')[1] ?? 'metal4') as SuitId);
   if (id === 'fishpot') return fishPot();
+  if (id === 'modelship') return modelShip(models);
+  if (id === 'goldmirror') return goldMirror(models);
+  if (id === 'roundrug') return roundRug(models);
+  if (id === 'fourlamp') return fourLamp();
   const { caught } = pieceInfo(id as PieceId) ?? {};
   if (caught) return wallCatch(caught);
   const [, captain, rank = '1'] = /^trophy([A-Z][a-z]+)([23]?)$/.exec(id) ?? [];

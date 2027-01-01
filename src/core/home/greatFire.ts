@@ -1,8 +1,18 @@
-import { GREAT_FIRE, total, XP, type FireStep, type GoodId, type Goods } from '../data';
+import {
+  FIRE_IDS,
+  GREAT_FIRE,
+  GREAT_FIRES,
+  total,
+  XP,
+  type FireId,
+  type FireStep,
+  type GoodId,
+  type Goods,
+} from '../data';
 import { distance, type Vec2 } from '../math';
 import type { Round } from '../rules/near';
 import type { HomeSim, Offer } from './home';
-import { OLD_HOMESTEAD } from './island';
+import { ISLE_LANDS, OLD_HOMESTEAD } from './island';
 
 export interface GreatFireState extends Vec2 {
   /** Steps that are done. */
@@ -12,6 +22,8 @@ export interface GreatFireState extends Vec2 {
   /** Blows that this step still takes. */
   blows: number;
 }
+
+export type GreatFiresState = Partial<Record<FireId, GreatFireState>>;
 
 /** From the middle of the fire to the notice board. The camera sees its front. */
 export const BOARD: Vec2 = { x: -3.1, z: 2.9 };
@@ -32,8 +44,10 @@ const OFFSHORE = 26;
 const goodsOf = (step?: FireStep): Goods => (step && 'bring' in step ? { ...step.bring } : {});
 const blowsOf = (step?: FireStep): number => (step && 'blows' in step ? step.blows : 0);
 
-/** The heart of the old village: a cold ruin that the player rebuilds and lights again, together with the neighbours. */
+/** The heart of an old village: a cold ruin that the player rebuilds and lights again, together with the neighbours. */
 export class GreatFire implements Vec2 {
+  readonly id: FireId;
+  readonly info: (typeof GREAT_FIRES)[FireId];
   readonly x: number;
   readonly z: number;
   /** Steps that are done. */
@@ -49,12 +63,14 @@ export class GreatFire implements Vec2 {
   private told = -1;
   private readonly home: HomeSim;
 
-  constructor(home: HomeSim, state: GreatFireState | null) {
+  constructor(home: HomeSim, id: FireId, state: GreatFireState | null) {
     this.home = home;
+    this.id = id;
+    this.info = GREAT_FIRES[id];
     const { x, z } = state ?? this.chooseSpot();
     this.x = x;
     this.z = z;
-    const [first] = GREAT_FIRE.steps;
+    const [first] = this.info.steps;
     this.step = state?.step ?? 0;
     this.left = state ? { ...state.left } : goodsOf(first);
     this.blows = state?.blows ?? blowsOf(first);
@@ -66,7 +82,8 @@ export class GreatFire implements Vec2 {
   /** Homes from before the fire keep everything that stands there. */
   private chooseSpot(): Vec2 {
     const { pieces, plants, plan } = this.home;
-    const { spots, clear } = GREAT_FIRE;
+    const { spots } = this.info;
+    const { clear } = GREAT_FIRE;
     const isFree = (at: Vec2) =>
       pieces.list.every((p) => distance(p, at) > clear + 1) &&
       plants.near.around(at, clear - CLOSE).length === 0 &&
@@ -77,18 +94,23 @@ export class GreatFire implements Vec2 {
   // ---------- What it is ----------
 
   get now(): FireStep | undefined {
-    return GREAT_FIRE.steps[this.step];
+    return this.info.steps[this.step];
   }
   get isLit(): boolean {
-    return this.step >= GREAT_FIRE.steps.length;
+    return this.step >= this.info.steps.length;
   }
   /** Everything is there, and somebody only has to light it. */
   get isReady(): boolean {
-    return this.step === GREAT_FIRE.steps.length - 1;
+    return this.step === this.info.steps.length - 1;
   }
-  /** Whether the player knows what it is. Before that it is only a ruin. */
+  /** Whether the player can rebuild it. Before that it is only a ruin: the far ones wait for the one at home. */
   get isOpen(): boolean {
-    return this.home.player.quests.did(GREAT_FIRE.opens);
+    const { home, id } = this;
+    return id === 'home' ? home.player.quests.did(GREAT_FIRE.opens) : home.greatFire.isLit;
+  }
+  /** Whether the player was here, or knows from the start where it is. */
+  get isFound(): boolean {
+    return this.id === 'home' ? this.isOpen : this.home.player.quests.did(`ruin:${this.id}`);
   }
   get hasBoard(): boolean {
     return this.step >= GREAT_FIRE.board;
@@ -121,7 +143,7 @@ export class GreatFire implements Vec2 {
   }
   /** Neighbours who still have to come before this step can be finished. */
   get folkNeeded(): number {
-    return Math.max(0, (this.now?.folk ?? 0) - this.home.folk.living.length);
+    return Math.max(0, (this.now?.folk ?? 0) - this.home.folk.livingOn(this.id).length);
   }
   /** How much of what this step takes is there, 0 to 1. */
   get part(): number {
@@ -132,9 +154,6 @@ export class GreatFire implements Vec2 {
   get asks(): boolean {
     return this.isOpen && (!this.folkNeeded || this.home.player.quests.chapter === null);
   }
-  get longerDay(): number {
-    return this.isLit ? GREAT_FIRE.longerDay : 0;
-  }
   /** Whether the hero stands beside it, close enough to work on it. */
   get isNear(): boolean {
     return distance(this, this.home.hero.position) < GREAT_FIRE.radius + GREAT_FIRE.reach;
@@ -144,6 +163,7 @@ export class GreatFire implements Vec2 {
 
   /** Material flies over while the hero stands beside it, and a step is finished when they can see it. */
   update(dt: number): void {
+    this.find();
     this.cooldown -= dt;
     if (this.cooldown > 0 || !this.asks || !this.now || !('bring' in this.now)) return;
     const { home } = this;
@@ -158,10 +178,17 @@ export class GreatFire implements Vec2 {
     if (!this.folkNeeded) return this.finishStep(0.3);
     if (this.told === this.step || !this.isNear) return;
     this.told = this.step;
-    home.events.emit('fireWaits', { folk: this.folkNeeded });
+    home.events.emit('fireWaits', { fire: this.id, folk: this.folkNeeded });
+  }
+  /** The first look at one across the sea. */
+  private find(): void {
+    const { home, id } = this;
+    if (id === 'home' || this.isFound || distance(this, home.hero.position) > GREAT_FIRE.finds) return;
+    home.events.emit('fireFound', { fire: id });
+    home.player.reach(`ruin:${id}`);
   }
   private fed(good: GoodId): void {
-    this.home.after(0.32, () => this.home.events.emit('fireFed', { good }));
+    this.home.after(0.32, () => this.home.events.emit('fireFed', { fire: this.id, good }));
     if (!total(this.left)) this.cooldown = 0.5;
   }
   /** The side that the hero stands on. */
@@ -189,7 +216,7 @@ export class GreatFire implements Vec2 {
       speed: home.player.speed('mining') * (now.move === 'use' ? 0.8 : 1.7),
       onImpact: () => {
         this.blows -= 1;
-        home.events.emit('fireBlow', { at, move: now.move });
+        home.events.emit('fireBlow', { fire: this.id, at, move: now.move });
         if (this.blows <= 0) this.finishStep(0.1);
       },
       onDone: () => {
@@ -203,24 +230,78 @@ export class GreatFire implements Vec2 {
   }
 
   private finishStep(delay: number): void {
-    const { home } = this;
-    const { steps } = GREAT_FIRE;
+    const { home, id } = this;
+    const { steps } = this.info;
     this.step += 1;
     this.left = goodsOf(this.now);
     this.blows = blowsOf(this.now);
     this.version += 1;
     this.cooldown = ADMIRE;
     const { step, isLit } = this;
+    const { lit } = home.greatFires;
     if (isLit) {
-      home.explorer.revealWhere((x, z) => OLD_HOMESTEAD.inland(x, z) > -OFFSHORE);
-      home.player.energy.stretch(home.night.fullDay);
+      const land = id === 'home' ? OLD_HOMESTEAD : ISLE_LANDS[id];
+      home.explorer.revealWhere((x, z) => land.atMost(x, z) > -OFFSHORE && land.inland(x, z) > -OFFSHORE);
+      if (id === 'home' || lit === FIRE_IDS.length) home.player.energy.stretch(home.night.fullDay);
     }
     home.after(delay, () => {
-      home.events.emit('fireStep', { step, of: steps.length });
+      home.events.emit('fireStep', { fire: id, step, of: steps.length });
       home.player.gain('building', isLit ? XP.repair : XP.repairStep);
-      home.player.reach('fire', step);
-      if (isLit) home.events.emit('fireLit', undefined);
-      home.folk.fireChanged();
+      home.player.reach(id === 'home' ? 'fire' : `fire:${id}`, step);
+      if (isLit) {
+        home.events.emit('fireLit', { fire: id, lit });
+        home.player.reach('allfires', lit);
+        if (lit === FIRE_IDS.length) home.player.stock.addGems(GREAT_FIRE.gems);
+      }
+      home.folk.fireChanged(id);
     });
+  }
+}
+
+/** All four of them, and what the ones that burn give. */
+export class GreatFires {
+  readonly list: readonly GreatFire[];
+  private readonly byId: Record<FireId, GreatFire>;
+
+  constructor(home: HomeSim, state: GreatFiresState) {
+    this.list = FIRE_IDS.map((id) => new GreatFire(home, id, state[id] ?? null));
+    this.byId = Object.fromEntries(this.list.map((fire) => [fire.id, fire])) as Record<FireId, GreatFire>;
+  }
+  /** Far ruins where nothing happened yet choose their place again, so the player can build there until then. */
+  save(): GreatFiresState {
+    const begun = this.list.filter((fire) => fire.id === 'home' || fire.isFound || fire.version);
+    return Object.fromEntries(begun.map((fire) => [fire.id, fire.save()]));
+  }
+
+  of(id: FireId): GreatFire {
+    return this.byId[id];
+  }
+  /** The one that is closest to a place. */
+  nearest(at: Vec2): GreatFire {
+    return this.list.reduce((a, b) => (distance(b, at) < distance(a, at) ? b : a));
+  }
+  /** How many burn. */
+  get lit(): number {
+    return this.list.filter((fire) => fire.isLit).length;
+  }
+  get allLit(): boolean {
+    return this.lit === this.list.length;
+  }
+  get version(): number {
+    return this.list.reduce((sum, fire) => sum + fire.version, 0);
+  }
+
+  get longerDay(): number {
+    return ((this.byId.home.isLit ? 1 : 0) + (this.allLit ? 1 : 0)) * GREAT_FIRE.longerDay;
+  }
+  /** How much faster ships sail, crops ripen and deposits fill up. */
+  get sails(): number {
+    return this.byId.golden.isLit ? GREAT_FIRE.sails : 1;
+  }
+  get ripens(): number {
+    return this.byId.blossom.isLit ? GREAT_FIRE.ripens : 1;
+  }
+  get refills(): number {
+    return this.byId.frost.isLit ? GREAT_FIRE.refills : 1;
   }
 }

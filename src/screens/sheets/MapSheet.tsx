@@ -1,6 +1,6 @@
 import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLive } from '../../app/live';
-import { landmarkPicture } from '../../app/names';
+import { FIRE_PICTURES, landmarkPicture } from '../../app/names';
 import { useGame } from '../../app/store';
 import {
   isIslet,
@@ -18,6 +18,7 @@ import {
   type LandmarkId,
 } from '../../core/data';
 import type { Explorer } from '../../core/home/explore';
+import type { GreatFires } from '../../core/home/greatFire';
 import { placeOf } from '../../core/home/guide';
 import { CAMP } from '../../core/home/island';
 import { LANDMARK_SPOTS } from '../../core/home/layout';
@@ -61,6 +62,10 @@ const EDGE = 0.91;
 /** The name of a region moves down when the sign of the village would cover it. */
 const besideVillage = (at: Vec2): Vec2 =>
   distance(at, SQUARE) < 30 ? { x: SQUARE.x + 30, z: SQUARE.z + 30 } : at;
+
+/** A name that would lie under the sign of a Great Fire stands above it. */
+const isUnderFire = (at: Vec2, fires: GreatFires) =>
+  fires.list.some((fire) => fire.isFound && fire.id !== 'home' && distance(at, fire) < 24);
 
 /** The world as far as the player has seen it: one map, that grows with what they explore. */
 export function MapSheet({ leaving, onClose }: SheetProps) {
@@ -114,7 +119,7 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
   };
   const { repairs } = home;
   const { hero, helpers, guide, pieces, boat, plants, strangers } = home;
-  const { surprises, greatFire, folk, village } = home;
+  const { surprises, greatFires, folk, village } = home;
   const { at: treasure } = surprises.treasure;
   const beds = pieces.ownBeds;
   const { pinned } = player.quests;
@@ -137,7 +142,11 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
           <canvas ref={fog} className="map__fog" width={FOG_PIXELS} height={FOG_PIXELS} aria-hidden />
         </div>
         {labels.map(([id, middle]) => (
-          <span key={id} className="map__region" style={at(village.known ? besideVillage(middle) : middle)}>
+          <span
+            key={id}
+            className={`map__region ${isUnderFire(middle, greatFires) ? 'map__region--above' : ''}`}
+            style={at(village.known ? besideVillage(middle) : middle)}
+          >
             {REGIONS[id].name}
           </span>
         ))}
@@ -208,14 +217,17 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
         {helpers.map((helper) => (
           <i key={helper.name} className="map__helper" style={at(helper.body.position)} title={helper.name} />
         ))}
-        {greatFire.isOpen && target?.type !== 'greatfire' && (
-          <span
-            className={`map__sign ${greatFire.isLit ? '' : 'map__sign--ruin'}`}
-            style={towards({ x: greatFire.x, z: greatFire.z })}
-          >
-            <Picture id="greatfire" label="The Great Fire" />
-          </span>
-        )}
+        {greatFires.list
+          .filter((fire) => fire.isFound && !(target?.type === 'greatfire' && target.fire === fire.id))
+          .map(({ id, x, z, isLit, info }) => (
+            <span
+              key={id}
+              className={`map__sign ${isLit ? 'map__sign--lit' : 'map__sign--ruin'}`}
+              style={towards({ x, z })}
+            >
+              <Picture id={FIRE_PICTURES[id]} label={info.name} />
+            </span>
+          ))}
         {folk.living.map((neighbor) => (
           <i
             key={neighbor.id}
@@ -225,7 +237,7 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
           />
         ))}
         {[...strangers.list, ...folk.campers].map(({ id, name, fire }) =>
-          explorer.knows(fire) && target?.type !== 'person' ? (
+          explorer.knows(fire) && !(target?.type === 'person' && target.id === id) ? (
             <span key={id} className="map__sign" style={towards(fire)}>
               <Picture id={id} label={name} />
             </span>

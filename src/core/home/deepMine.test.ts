@@ -20,6 +20,7 @@ import { distance } from '../math';
 import { Rng } from '../rng';
 import { wearing } from '../rules/items';
 import { atMine, CART, newMine, type MineState } from './deepMine';
+import { Neighbor } from './folk';
 import { newHelper } from './helpers';
 import { LANDMARK_SPOTS } from './layout';
 
@@ -88,6 +89,11 @@ describe('The crew', () => {
     closed.send('fern');
     expect([closed.isOpen, closed.crew]).toEqual([false, []]);
     expect(home.away(HOUR).mine).toBeNull();
+  });
+  it('asks nobody who lives on another isle', () => {
+    const { home, mine } = start();
+    home.folk.living.push(new Neighbor(home, { id: 'nils', done: 0, favor: null, last: null }));
+    expect(mine.people).toEqual(['fern', 'poppy']);
   });
   it('has one place at first, and who comes later takes over', () => {
     const { mine, player } = start();

@@ -121,7 +121,7 @@ import { newWild, Wild, type WildState } from './wild';
 import { Herds, newHerds, type Cow, type HerdsState } from './herds';
 import { Fishing, newFish } from './fishing';
 import { Folk, newFolk, type FolkState } from './folk';
-import { GreatFire, type GreatFireState } from './greatFire';
+import { type GreatFire, GreatFires, type GreatFiresState } from './greatFire';
 import { Guide } from './guide';
 import { Harbor } from './harbor';
 import { Hearths, type HearthState } from './hearths';
@@ -200,10 +200,10 @@ export interface HomeState extends PlantsState {
   repairs: RepairsState;
   /** What helpers build, or will build. */
   builds: BuildState[];
+  /** Those that the player knows, with the place that they got. */
+  greatFires: GreatFiresState;
   /** The Deep Mine below the lost mine. */
   mine: MineState;
-  /** Null until it has a place. */
-  greatFire: GreatFireState | null;
   /** The neighbours of the old village. */
   folk: FolkState;
   /** Storms, the trader and buried treasure. */
@@ -243,8 +243,8 @@ export const newHome = (): HomeState => ({
   hearths: [],
   repairs: {},
   builds: [],
+  greatFires: {},
   mine: newMine(),
-  greatFire: null,
   folk: newFolk(),
   surprises: newSurprises(),
   village: newVillage(),
@@ -436,7 +436,7 @@ export class HomeSim {
   readonly mine: DeepMine;
   readonly surprises: Surprises;
   readonly village: Village;
-  readonly greatFire: GreatFire;
+  readonly greatFires: GreatFires;
   readonly folk: Folk;
   /** The house that the player is building. */
   readonly plan: HousePlan;
@@ -519,7 +519,7 @@ export class HomeSim {
     this.gate = site(GATE, GATE.cost, state.gate);
     this.dock = site(onDock(1), DOCK_COST, state.dock);
     this.brought = { ...state.brought };
-    this.greatFire = new GreatFire(this, state.greatFire);
+    this.greatFires = new GreatFires(this, state.greatFires);
     for (const l of state.loose) this.lay(l.what, l);
     this.fixed = new Near<Circle>([
       ...CAMP_OBSTACLES,
@@ -606,8 +606,8 @@ export class HomeSim {
       hearths: this.hearths.save(),
       repairs: this.repairs.save(),
       builds: this.crew.save(),
+      greatFires: this.greatFires.save(),
       mine: this.mine.save(),
-      greatFire: this.greatFire.save(),
       folk: this.folk.save(),
       surprises: this.surprises.save(),
       village: this.village.save(),
@@ -621,6 +621,7 @@ export class HomeSim {
     this.playing = true;
     // Homes from before there was comfort.
     if (this.night.comfort) this.player.reach('furnish', this.night.comfort);
+    this.countSettled();
     const { left, hero } = this;
     this.left = null;
     if (!left) return;
@@ -713,7 +714,7 @@ export class HomeSim {
     this.plan.update(dt);
     if (this.controllable) {
       this.repairs.step(dt);
-      this.greatFire.update(dt);
+      this.greatFireHere.update(dt);
     }
     this.stepOthers(dt);
     this.updateOffer();
@@ -861,6 +862,28 @@ export class HomeSim {
     this.updateOffer();
   }
 
+  // ---------- The Great Fires ----------
+
+  /** The one of Homestead Isle. */
+  get greatFire(): GreatFire {
+    return this.greatFires.of('home');
+  }
+  /** The one closest to the hero. */
+  get greatFireHere(): GreatFire {
+    return this.greatFires.nearest(this.hero.position);
+  }
+  /** What burns already, and houses of the player on far islands, which their Great Fires wait for. */
+  private countSettled(): void {
+    const { quests } = this.player;
+    // Homes from before there was more than one fire.
+    const { lit } = this.greatFires;
+    if (lit > quests.times('allfires')) this.player.reach('allfires', lit);
+    for (const camp of this.camps.list) {
+      const land = camp.open && landAt(camp);
+      if (land && land !== 'home' && !quests.did(`settle:${land}`)) this.player.reach(`settle:${land}`);
+    }
+  }
+
   // ---------- The ground ----------
 
   private get controllable(): boolean {
@@ -880,7 +903,7 @@ export class HomeSim {
   private survey() {
     const { plants, pieces, gate } = this;
     const { moving } = this.builder;
-    const key = `${plants.version},${pieces.version},${this.repairs.version},${gate.open},${this.strangers.version},${this.folk.version},${this.greatFire.version},${this.surprises.version},${this.village.version},${moving?.key ?? ''}`;
+    const key = `${plants.version},${pieces.version},${this.repairs.version},${gate.open},${this.strangers.version},${this.folk.version},${this.greatFires.version},${this.surprises.version},${this.village.version},${moving?.key ?? ''}`;
     if (this.groundCache?.key === key) return this.groundCache;
     const built = new Near<Circle>();
     if (!gate.open) built.add({ x: gate.x, z: gate.z, r: 0.9 });
@@ -891,7 +914,7 @@ export class HomeSim {
         built.add({ x: p.x, z: p.z, r: pieceRadius(p.id), soft: true });
     for (const circle of this.strangers.obstacles) built.add(circle);
     for (const circle of this.folk.obstacles) built.add(circle);
-    for (const circle of this.greatFire.obstacles) built.add(circle);
+    for (const fire of this.greatFires.list) for (const circle of fire.obstacles) built.add(circle);
     for (const circle of this.surprises.obstacles) built.add(circle);
     for (const circle of this.village.obstacles) built.add(circle);
     this.built = built;
@@ -958,8 +981,8 @@ export class HomeSim {
     this.fishing.stop();
     this.kitchen.stop();
     this.repairs.stop();
+    for (const fire of this.greatFires.list) fire.stop();
     this.mine.stop();
-    this.greatFire.stop();
     this.surprises.stop();
     this.fields.stop();
     this.herds.stop();
@@ -1507,7 +1530,7 @@ export class HomeSim {
     this.pieces.list.some((piece) => distance(piece, at) < r + 1.4);
   /** While the player sleeps, veins get a little back. */
   restoreVeins(): void {
-    this.plants.restoreVeins(this.isBuiltOver);
+    this.plants.restoreVeins(this.isBuiltOver, this.greatFires.refills);
   }
   /** In the night the tide brings new rocks to islets without any. */
   highTide(): IsletId[] {
@@ -1535,12 +1558,13 @@ export class HomeSim {
   /** What a piece still waits for, or an empty string. */
   lockOn(id: PieceId): string {
     if (id === 'furnace' && this.works.lock) return this.works.lock;
-    const { needs, plan, caught, giftOf } = pieceInfo(id);
+    const { needs, plan, caught, giftOf, fourFires } = pieceInfo(id);
     if (caught && !this.player.fish[caught]) return `Catch ${fishInfo(caught).name} first`;
     if (id === 'field' && !this.player.gear.hoe) return 'Forge a hoe at the anvil first';
     if (plan && !this.surprises.hasPlan(id)) return `${TRADER.name} the trader has the plan for this`;
     if (giftOf && (this.folk.neighbor(giftOf)?.hearts ?? 0) < FAVORS.gift)
       return `${folkInfo(giftOf).name} shows you at ${FAVORS.gift} hearts`;
+    if (fourFires && !this.greatFires.allLit) return 'Light all four Great Fires first';
     if (!needs || this.player.meets(needs)) return '';
     return `Opens at ${SKILLS[needs.skill].name.toLowerCase()} level ${needs.level}`;
   }
@@ -1607,7 +1631,8 @@ export class HomeSim {
     // What the player built there before anyone came may stay.
     if (moving?.key !== at.key && (this.strangers.isCamp(at) || this.folk.isCamp(at)))
       return 'Someone camps here';
-    if (this.greatFire.covers(at)) return 'Keep room around the Great Fire';
+    const burning = this.greatFires.nearest(at);
+    if (burning.covers(at)) return `Keep room around ${burning.info.name.replace('The', 'the')}`;
     const size = kind === 'seed' ? 0.5 : kind === 'edge' ? 0.35 : 0.75;
     const plant = this.plants.near.around(at, 3).find((p) => {
       const room = kind === 'seed' ? 0.8 : p.type === 'rock' ? 1.15 * p.size : 0.55;
@@ -1850,6 +1875,7 @@ export class HomeSim {
     if (this.housed && open > this.openCamps) events.emit('campOpened', undefined);
     this.openCamps = open;
     this.housed = isHoused;
+    this.countSettled();
     this.feelComfort();
     // Neighbours want their own kind of house, and helpers are happy with any.
     this.folk.moveIn();
@@ -2087,9 +2113,9 @@ export class HomeSim {
     if (rod?.ready) return rod;
     const mill = opens && this.works.millOffer;
     if (mill && !this.isPutAway(mill.menu!)) return mill;
-    const repair = this.repairs.offer ?? this.greatFire.offer ?? this.mine.offer;
+    const repair = this.repairs.offer ?? this.greatFireHere.offer ?? this.mine.offer;
     if (repair) return repair;
-    const { greatFire } = this;
+    const greatFire = this.greatFireHere;
     if (greatFire.hasBoard && distance(greatFire.board, hero.position) < BOARD_REACH) {
       const run = () => this.events.emit('boardOpened', undefined);
       return { id: 'requests', label: 'Read the board', ready: true, run };

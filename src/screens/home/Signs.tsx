@@ -7,7 +7,7 @@ import type { Helper } from '../../core/home/helpers';
 import type { Station } from '../../core/home/works';
 import { distance } from '../../core/math';
 import { useLive } from '../../app/live';
-import { landmarkPicture } from '../../app/names';
+import { FIRE_PICTURES, landmarkPicture } from '../../app/names';
 import { useMessages } from '../../app/messages';
 import { buildSign, campSign, fireSign, overlay } from '../../app/overlay';
 import { useGame } from '../../app/store';
@@ -87,8 +87,9 @@ function FarSigns() {
   const camps = useLive(() => home.camps.used);
   const boat = useLive(() => (home.boat.aboard ? null : home.boat.id));
   const found = useLive(() => home.explorer.found.length);
-  const { repairs, explorer, greatFire } = home;
-  const fire = useLive(() => (greatFire.isLit ? 'lit' : greatFire.isOpen ? 'cold' : null));
+  const { repairs, explorer, greatFires } = home;
+  const fires = useLive(() => greatFires.list.filter((fire) => fire.isFound));
+  const lit = useLive(() => greatFires.lit);
   return (
     <>
       {camps.map((camp) => (
@@ -110,9 +111,15 @@ function FarSigns() {
           broken={!repairs.isDone(id)}
         />
       ))}
-      {fire && (
-        <FarSign sign="far-greatfire" picture="greatfire" label="The Great Fire" broken={fire === 'cold'} />
-      )}
+      {fires.map((fire) => (
+        <FarSign
+          key={`${fire.id}-${lit}`}
+          sign={`far-fire-${fire.id}`}
+          picture={FIRE_PICTURES[fire.id]}
+          label={fire.info.name}
+          broken={!fire.isLit}
+        />
+      ))}
       <FarSign sign="far-wreck" picture="flotsam" label="The wreck on the beach" />
       <FarSign sign="far-village" picture="village" label={VILLAGE.name} />
       <FarSign sign="far-treasure" picture="treasuremap" label="Buried treasure" />
@@ -199,12 +206,22 @@ function RepairPrice() {
   );
 }
 
-/** What the Great Fire still needs, also when that is more people. */
+/** What the Great Fire of this isle still needs, also when that is more people. */
 function FirePrice() {
-  const { greatFire } = useGame((s) => s.game.home);
+  const greatFire = useLive(({ home }) => home.greatFireHere);
+  const sleeps = useLive(() => greatFire.isNear && greatFire.isFound && !greatFire.isOpen);
   const near = useLive(() => greatFire.isNear && greatFire.asks);
   const left = useLive(() => entries(greatFire.left).filter(([, n]) => n > 0));
   const folk = useLive(() => greatFire.folkNeeded);
+  if (sleeps)
+    return (
+      <div ref={overlay.ref('fire-price')} className="sign">
+        <div className="reward-sign">
+          <small>{greatFire.info.name}</small>
+          <b>Sleeps until the fire at home burns</b>
+        </div>
+      </div>
+    );
   return (
     <div ref={overlay.ref('fire-price')} className="sign" hidden={!near || (!left.length && !folk)}>
       {left.length ? (

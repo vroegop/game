@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { DebugInfo } from '../src/app/debug';
-import { folkInfo, GATE, GREAT_FIRE, REPAIRS, VILLAGE, VILLAGE_STEPS, type FolkId } from '../src/core/data';
+import { folkInfo, GATE, GREAT_FIRES, REPAIRS, VILLAGE, VILLAGE_STEPS, type FolkId } from '../src/core/data';
 import { newHelper } from '../src/core/home/helpers';
 import type { Game } from '../src/core/game';
 import { CAMP } from '../src/core/home/island';
@@ -383,13 +383,13 @@ test('finds Fern by the smoke, and promises them a home', async ({ page }) => {
 
 /** After the first copper tool, with the Great Fire at one of its steps. */
 function village({ player, home }: SaveData, step: number, living: readonly FolkId[]): void {
-  const [spot] = GREAT_FIRE.spots;
-  const now = GREAT_FIRE.steps[step]!;
-  home.greatFire = {
+  const [spot] = GREAT_FIRES.home.spots;
+  const now = GREAT_FIRES.home.steps[step];
+  home.greatFires.home = {
     ...spot!,
     step,
-    left: 'bring' in now ? { ...now.bring } : {},
-    blows: 'blows' in now ? now.blows : 0,
+    left: now && 'bring' in now ? { ...now.bring } : {},
+    blows: now && 'blows' in now ? now.blows : 0,
   };
   home.folk.living = living.map((id) => ({ id, done: 0, favor: { index: 0, n: 5 }, last: null }));
   player.quests = {
@@ -434,6 +434,24 @@ test('lights the Great Fire with everyone around it', async ({ page }) => {
   await page.getByRole('button', { name: 'Light the Great Fire' }).tap({ force: true });
   await expect(page.getByText('The Great Fire burns!')).toBeVisible({ timeout: 15_000 });
   expect(await ask(page, (g) => g.home.greatFire.isLit)).toBe(true);
+});
+
+test('finds the fire of another island, and its page in the book of fires', async ({ page }) => {
+  await start(page, (save) => {
+    village(save, 6, ['poppy', 'torben', 'wren']);
+    save.player.quests.free = true;
+  });
+  await ask(page, ({ home }) => {
+    const { x, z } = home.greatFires.of('golden');
+    home.hero.place({ x: x + 1.5, z: z + 3 });
+  });
+  await expect(page.getByText('You found the Sun Bowl')).toBeVisible({ timeout: 15_000 });
+  await page.getByRole('button', { name: 'Backpack, skills and settings' }).tap({ force: true });
+  const sheet = page.getByRole('dialog');
+  await sheet.getByRole('tab', { name: 'Fires' }).tap();
+  await sheet.getByRole('tab', { name: /Sun Bowl/ }).tap();
+  await expect(sheet.getByRole('tabpanel', { name: 'The Sun Bowl' })).toContainText('These pages are burnt');
+  await expect(sheet).toContainText('1 of 4 fires burn');
 });
 
 test('goes on at sea where the player left, and finds the whole world on one map', async ({ page }) => {

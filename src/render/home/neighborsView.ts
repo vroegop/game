@@ -22,6 +22,11 @@ const PARTY = 14;
 const TOOLS: Partial<Record<FolkId, { move: MoveId; make: (models: Models) => Object3D }>> = {
   torben: { move: 'hammer', make: (models) => models.make('hammer') },
   wren: { move: 'dig', make: (models) => models.make('shovel') },
+  kiri: { move: 'hammer', make: (models) => models.make('hammer') },
+  idris: { move: 'hammer', make: (models) => models.make('hammer') },
+  moss: { move: 'dig', make: (models) => models.make('shovel') },
+  nils: { move: 'chop', make: (models) => models.make('axe') },
+  runa: { move: 'mine', make: (models) => models.make('pickaxe') },
 };
 
 /** The people of the village. A sign above them says when the player has what they asked for. */
@@ -29,7 +34,7 @@ export class NeighborsView implements View {
   private readonly stage: Stage;
   private readonly shown = new Map<Neighbor, { figure: Figure; works: boolean; solid: SolidMesh[] }>();
 
-  /** The Great Fire was just lit. Nobody asks for anything now. */
+  /** A Great Fire was just lit. Nobody asks for anything now. */
   private party = false;
 
   constructor(stage: Stage) {
@@ -46,10 +51,12 @@ export class NeighborsView implements View {
   }
   update(): void {
     const { stage } = this;
-    const { folk, hero, greatFire } = stage.game.home;
+    const { folk, hero } = stage.game.home;
     for (const neighbor of folk.living) {
       const { body, id } = neighbor;
       let shown = this.shown.get(neighbor);
+      // Whoever lives across the sea is made when the player gets there.
+      if (!shown && distance(body.position, hero.position) > DRAWN_ABOVE) continue;
       if (!shown) {
         shown = { figure: new Figure(stage.models, body, LOOKS_OF[id]), works: false, solid: [] };
         const { solid } = shown;
@@ -61,7 +68,7 @@ export class NeighborsView implements View {
       const away = distance(body.position, hero.position);
       figure.object.visible = away < (stage.overview ? DRAWN_ABOVE : DRAWN);
       const calls =
-        !this.party && !greatFire.isReady && folk.canGrant(neighbor) && !neighbor.asleep && !hero.busy;
+        !this.party && !neighbor.fire.isReady && folk.canGrant(neighbor) && !neighbor.asleep && !hero.busy;
       const near = stage.overview > SIGNS_FROM ? figure.object.visible : away < SIGN_DISTANCE;
       const { x, z } = body.position;
       overlay.place(`folk-${id}`, calls && near && !body.hidden ? stage.toScreen(x, 2.75, z) : null);

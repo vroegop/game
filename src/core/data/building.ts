@@ -49,6 +49,8 @@ interface Piece {
   plan?: true;
   /** A neighbour shows how to build it once they are good friends. */
   giftOf?: FolkId;
+  /** Opens when all four Great Fires burn. */
+  fourFires?: true;
   /** What walls are made of. The roof follows. */
   style?: StyleId;
   /** It does everything that this older piece does, and can take its place. */
@@ -512,6 +514,62 @@ export const PIECES = {
     giftOf: 'wren',
     note: 'Full of things that will grow',
   },
+  modelship: {
+    name: 'Model ship',
+    kind: 'thing',
+    cost: { willow: 6, cloth: 1, nails: 4 },
+    comfort: 2,
+    giftOf: 'kiri',
+    note: 'The only ship of Kiri that never leaked',
+  },
+  goldmirror: {
+    name: 'Golden mirror',
+    kind: 'thing',
+    cost: { goldbar: 2, crystal: 1 },
+    comfort: 2,
+    giftOf: 'idris',
+    note: 'Idris says that it only shows your good side',
+  },
+  roundrug: {
+    name: 'Woven rug',
+    kind: 'thing',
+    cost: { cloth: 3 },
+    comfort: 2,
+    giftOf: 'hana',
+    note: 'Your name is on the inside',
+  },
+  mushroombasket: {
+    name: 'Mushroom basket',
+    kind: 'thing',
+    cost: { willow: 4, wood: 2 },
+    comfort: 2,
+    giftOf: 'moss',
+    note: 'They are still growing. Moss calls that fresh',
+  },
+  sled: {
+    name: 'Sled',
+    kind: 'thing',
+    cost: { oak: 8, ironbar: 1 },
+    comfort: 2,
+    giftOf: 'nils',
+    note: 'Faster than Nils. Most things are',
+  },
+  moonbasin: {
+    name: 'Moon basin',
+    kind: 'thing',
+    cost: { stone: 12, crystal: 2 },
+    comfort: 2,
+    giftOf: 'runa',
+    note: 'The water in it never freezes',
+  },
+  fourlamp: {
+    name: 'Lamp of four fires',
+    kind: 'thing',
+    cost: { bar: 4, goldbar: 4, blossom: 4, crystal: 4 },
+    comfort: 4,
+    fourFires: true,
+    note: 'A little of every Great Fire, for beside your bed',
+  },
   wallOak: {
     name: 'Oak wall',
     kind: 'edge',
@@ -759,6 +817,9 @@ export const PIECES = {
 export type PieceId = keyof typeof PIECES;
 export const PIECE_IDS = Object.keys(PIECES) as PieceId[];
 export const pieceInfo = (id: PieceId): Piece => PIECES[id];
+/** The wall of a style, and what it takes to build a house of it. */
+export const wallOf = (style: StyleId): PieceId =>
+  PIECE_IDS.find((id) => roleOf(id) === 'wall' && pieceInfo(id).style === style)!;
 export const roleOf = (id: PieceId) => pieceInfo(id).role;
 /** The same part of a house in another style can take its place, wherever it stands. */
 export const restyles = (id: PieceId, old: PieceId) =>
@@ -797,7 +858,11 @@ const SLIM: readonly PieceId[] = [
 ];
 /** Slim things leave more room to walk past, and nobody walks around a rug or a field. */
 export const pieceRadius = (id: PieceId) =>
-  id === 'rug' || id === 'cowrug' || id === 'field' ? 0 : SLIM.includes(id) ? 0.35 : 0.78;
+  id === 'rug' || id === 'cowrug' || id === 'roundrug' || id === 'field'
+    ? 0
+    : SLIM.includes(id)
+      ? 0.35
+      : 0.78;
 
 /** What can be built at a campfire before the player has a house with a bed there. */
 export const HOUSE_PIECES = PIECE_IDS.filter((id) => id === 'house' || id === 'bed' || roleOf(id));

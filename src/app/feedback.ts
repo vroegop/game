@@ -33,6 +33,9 @@ import {
   isLegend,
   RARITIES,
   FAVORS,
+  FIRE_IDS,
+  GREAT_FIRE,
+  GREAT_FIRES,
   HARBOR,
   folkInfo,
   itemInfo,
@@ -40,7 +43,6 @@ import {
   layerInfo,
   TRADER,
   type BoatId,
-  type FolkId,
   type WareId,
   type Goods,
   type LooseId,
@@ -62,7 +64,15 @@ import { levelOf } from '../core/rules/skills';
 import { captainAt, givesBoost, isBossWave, rankAt, stageOf } from '../core/rules/waves';
 import { audio, type SoundCue } from '../platform/audio';
 import { haptic, type HapticCue } from '../platform/haptics';
-import { captainName, itemPicture, landmarkPicture, lootWords, toolPicture, trophyPicture } from './names';
+import {
+  captainName,
+  FIRE_PICTURES,
+  itemPicture,
+  landmarkPicture,
+  lootWords,
+  toolPicture,
+  trophyPicture,
+} from './names';
 import { cheer, got, note, say } from './messages';
 import { useGame } from './store';
 import { unlockName, unlockPicture } from './unlocks';
@@ -823,26 +833,49 @@ function connectHome(events: Emitter<GameEvents>): void {
     audio.play(move === 'mine' ? 'rock' : 'fire');
     haptic('light');
   });
-  events.on('fireStep', ({ step, of }) => {
+  events.on('fireFound', ({ fire }) => {
+    const { name, isle } = GREAT_FIRES[fire];
+    audio.play('level');
+    const { isLit } = useGame.getState().game.home.greatFire;
+    proud(
+      FIRE_PICTURES[fire],
+      isLit ? `You found ${lowerFirst(name)}` : `An old fire on ${isle}`,
+      isLit
+        ? 'The Great Fire of this isle. Bring it back to life'
+        : 'It sleeps until the Great Fire at home burns',
+    );
+  });
+  events.on('fireStep', ({ fire, step, of }) => {
     audio.play('build');
     haptic('medium');
-    const about = FIRE_NEWS[step];
-    if (step < of && about) proud('greatfire', ...about);
+    const about = GREAT_FIRES[fire].steps[step - 1]?.done;
+    if (step < of && about) proud(FIRE_PICTURES[fire], ...about);
   });
-  events.on('fireWaits', ({ folk }) =>
+  events.on('fireWaits', ({ fire, folk }) =>
     say(
       'Everything is here',
-      `It takes ${folk} more ${folk === 1 ? 'neighbour' : 'neighbours'} to finish it`,
-      {
-        picture: 'greatfire',
-      },
+      `It takes ${folk} more ${folk === 1 ? 'neighbour' : 'neighbours'} on ${GREAT_FIRES[fire].isle} to finish it`,
+      { picture: FIRE_PICTURES[fire] },
     ),
   );
-  events.on('fireLit', () => {
+  events.on('fireLit', ({ fire, lit }) => {
     audio.play('portal');
-    proud('greatfire', 'The Great Fire burns!', 'The mist leaves the isle, and every day is a minute longer');
+    const { name, lit: news } = GREAT_FIRES[fire];
+    proud(FIRE_PICTURES[fire], `${name} burns!`, news);
+    if (lit < FIRE_IDS.length) return;
+    window.setTimeout(() => {
+      if (!isFree()) return;
+      useGame.getState().playScene('fourfires');
+      onceClosed(() =>
+        proud(
+          'fourlamp',
+          'All four Great Fires burn!',
+          `${GREAT_FIRE.gems} gems, and every day is another minute longer`,
+        ),
+      );
+    }, FINALE_AFTER_MS);
   });
-  events.on('folkCame', ({ id }) => proud(id, 'Someone came back!', `New smoke rises ${FOLK_PLACES[id]}`));
+  events.on('folkCame', ({ id }) => proud(id, 'Someone came back!', `New smoke rises ${folkInfo(id).place}`));
   events.on('folkTalks', ({ id }) => {
     useGame.setState({ talkingTo: id });
     useGame.getState().openSheet('folk');
@@ -918,19 +951,8 @@ const BOAT_NEWS: Record<BoatId, string> = {
   sailboat: 'Now you can cross the open sea',
   brig: 'No storm and no island is too far for this one',
 };
-/** What each step of the Great Fire means. */
-const FIRE_NEWS: Record<number, [title: string, text: string]> = {
-  1: ['The old stones are gone', 'Now the hearth can come back'],
-  2: ['The hearth is warm again', 'And the notice board stands. Who will see the smoke?'],
-  3: ['A bowl of copper', 'It shines all the way to the highlands'],
-  4: ['Four proud pillars', 'It looks like a village again'],
-  5: ['Wood for a hundred nights', 'All it needs now is you'],
-};
-const FOLK_PLACES: Record<FolkId, string> = {
-  poppy: 'from the meadows near the mill',
-  torben: 'from the highlands',
-  wren: 'from the woods in the east',
-};
+/** The fireworks of the last fire come first. */
+const FINALE_AFTER_MS = 5200;
 /** For example "Poppy brought 1 grilled fish. Wren brought 2 tree seeds." */
 const aboutGifts = (gifts: GameEvents['morning']['gifts']) =>
   gifts

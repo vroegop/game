@@ -5,6 +5,7 @@ import { AnvilSheet } from './AnvilSheet';
 import { AwaySheet } from './AwaySheet';
 import { BoardSheet } from './BoardSheet';
 import { FeedbackSheet } from './FeedbackSheet';
+import { FiresSheet } from './FireBook';
 import { FolkSheet } from './FolkSheet';
 import { GearChestSheet } from './GearChestSheet';
 import { HelpersSheet } from './HelpersSheet';
@@ -35,6 +36,7 @@ const sheets: Record<SheetId, ComponentType<SheetProps>> = {
   talk: TalkSheet,
   folk: FolkSheet,
   board: BoardSheet,
+  fires: FiresSheet,
   trade: TradeSheet,
   away: AwaySheet,
   hunt: HuntSheet,

@@ -1,7 +1,6 @@
 import {
   DEEP_MINE,
   entries,
-  FOLK_IDS,
   HELPER_IDS,
   isStone,
   LARGEST_STONE,
@@ -160,7 +159,7 @@ export class DeepMine {
     const { helpers, folk } = this.home;
     return [
       ...HELPER_IDS.filter((id) => helpers.some((h) => h.id === id && h.land === 'home')),
-      ...FOLK_IDS.filter((id) => folk.neighbor(id)),
+      ...folk.livingOn('home').map(({ id }) => id),
     ];
   }
   /** Whoever moved away is not there, and comes back with their bed. */

@@ -4,6 +4,7 @@ import {
   CAPTAIN_IDS,
   CROP_IDS,
   DUTY_IDS,
+  FIRE_IDS,
   FOLK_IDS,
   HELPER_IDS,
   GOOD_IDS,
@@ -32,6 +33,7 @@ import {
   type CaptainId,
   type CropId,
   type DutyId,
+  type FireId,
   type FishId,
   type GoodId,
   type Goods,
@@ -58,7 +60,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 49;
+export const SAVE_VERSION = 50;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -260,6 +262,10 @@ const home = z.object({
       meanwhile: z.nullable(quest),
     }),
   ),
+  greatFires: z.partialRecord(
+    z.enum(FIRE_IDS as [FireId, ...FireId[]]),
+    z.object({ x: place, z: place, step: count, left: goods, blows: count }),
+  ),
   mine: z.object({
     depth: amount,
     open: z.int().check(z.gte(1), z.lte(LAYERS.length)),
@@ -277,7 +283,6 @@ const home = z.object({
     lunch: amount,
     wall: z.nullable(count),
   }),
-  greatFire: z.nullable(z.object({ x: place, z: place, step: count, left: goods, blows: count })),
   folk: z.object({
     promised: z.array(folk),
     living: z.array(
@@ -561,6 +566,13 @@ export const migrations: Migrations = {
       lunch: 0,
       wall: null,
     };
+    return save;
+  }),
+  // Until version 50 there was one Great Fire.
+  49: forGames((save) => {
+    const home = save.home as unknown as { greatFire?: object | null; greatFires?: object };
+    home.greatFires = home.greatFire ? { home: home.greatFire } : {};
+    delete home.greatFire;
     return save;
   }),
 };

@@ -1,6 +1,7 @@
 import type { PieceId, StyleId } from './building';
 import type { BarId } from './crafting';
 import type { GoodId } from './goods';
+import type { FireId } from './greatFire';
 import type { DeedId } from './quests';
 
 /** Something that a neighbour wants in their home. */
@@ -20,9 +21,12 @@ interface FolkInfo {
   name: string;
   /** What they are. */
   craft: string;
-  /** Where they camp until they have a home. */
+  /** The isle where they want to live. */
+  isle: FireId;
+  /** Where they camp until they have a home, and in words as they go on after "New smoke rises". */
   camp: { x: number; z: number };
-  /** Steps of the Great Fire after which they come back to the isle. */
+  place: string;
+  /** Steps of the Great Fire of that isle after which they come back. */
   after: number;
   hello: string;
   waits: string;
@@ -30,6 +34,9 @@ interface FolkInfo {
   home: string;
   /** What they do for the player every morning. */
   gives: string;
+  /** For the quests to find them and to give them a home. */
+  meets: string;
+  wants: string;
   wishes: readonly Wish[];
   /** Their own furniture, once they trust the player. */
   gift: PieceId;
@@ -38,20 +45,24 @@ interface FolkInfo {
   thanks: readonly string[];
 }
 
-/** People of the old village, in the order in which they come back. The order numbers their beds, so new ones go last. */
-export const FOLK_IDS = ['poppy', 'torben', 'wren'] as const;
+/** The people of the old villages, in the order in which they come back. The order numbers their beds, so new ones go last. */
+export const FOLK_IDS = ['poppy', 'torben', 'wren', 'kiri', 'idris', 'hana', 'moss', 'nils', 'runa'] as const;
 export type FolkId = (typeof FOLK_IDS)[number];
 const FOLK: Record<FolkId, FolkInfo> = {
   poppy: {
     name: 'Poppy',
     craft: 'Cook',
+    isle: 'home',
     camp: { x: 22.5, z: 45 },
+    place: 'from the meadows near the mill',
     after: 2,
     hello:
       'Is that smoke from the old hearth? I was a little girl when it went out. I am Poppy, and I cook. Give me a home on this isle and nobody here goes hungry again.',
     waits: 'My pots are packed. A home with a table to cook on, and a stool for my tired feet!',
     home: 'Something always simmers here. Come by hungry!',
     gives: 'Every morning she has a meal for you',
+    meets: 'New smoke rises from the meadows near the mill',
+    wants: 'A house with a bed, a table and a stool',
     wishes: [
       { has: 'table', text: 'A table to cook on' },
       { has: 'stool', text: 'A stool to rest on' },
@@ -92,13 +103,17 @@ const FOLK: Record<FolkId, FolkInfo> = {
   torben: {
     name: 'Torben',
     craft: 'Smith',
+    isle: 'home',
     camp: { x: 58, z: -49 },
+    place: 'from the highlands',
     after: 3,
     hello:
       'Hm. A new bowl for the Great Fire. Not bad. I am Torben. My father forged the first one. A smith needs walls of stone and a good grindstone. Then I stay.',
     waits: 'Stone walls, mind you. I burned down two wooden ones.',
     home: 'Good work wants a good fire. Come and see mine.',
     gives: 'Every morning he has fresh bars for you',
+    meets: 'New smoke rises from the highlands in the northeast',
+    wants: 'A house with stone walls, a bed and a grindstone',
     wishes: [
       { style: 'stone', text: 'Walls of stone, for most of the house' },
       { has: 'grindstone', text: 'A grindstone' },
@@ -122,13 +137,17 @@ const FOLK: Record<FolkId, FolkInfo> = {
   wren: {
     name: 'Wren',
     craft: 'Gardener',
+    isle: 'home',
     camp: { x: 94, z: 7 },
+    place: 'from the woods in the east',
     after: 4,
     hello:
       'The birds told me: someone brings the Great Fire back! I am Wren. Things grow where I live, if I can hear the water. Do you know a place?',
     waits: 'I listen for a stream at night. Beside the water, that is where I want to wake up.',
     home: 'Look how green it is! Take some tree seeds along.',
     gives: 'Every morning they have tree seeds for you',
+    meets: 'New smoke rises from the woods in the east',
+    wants: 'A house close to water, with a bed, a cactus and a rug',
     wishes: [
       { near: 'water', text: 'Close to the river or the sea' },
       { has: 'plant', text: 'A cactus to talk to' },
@@ -159,8 +178,252 @@ const FOLK: Record<FolkId, FolkInfo> = {
     ],
     thanks: ['The garden says thank you.', 'Oh, perfect!', 'I will name a flower after you.'],
   },
+  kiri: {
+    name: 'Kiri',
+    craft: 'Shipwright',
+    isle: 'golden',
+    camp: { x: -120, z: 353 },
+    place: 'in the south of the coast',
+    after: 2,
+    hello:
+      'I saw smoke from the sea, and I said: Kiri, that is no campfire! I build ships. My old one is full of holes, so I stay. Is there a house where I can hear the waves?',
+    waits: 'My bed has to rock a little, or I cannot sleep. Close to the water, please!',
+    home: 'Hear that? Every wave is different. I could listen all day, but the nails are calling.',
+    gives: 'Every morning she sends you nails',
+    meets: 'Somebody came by sea. New smoke rises in the south of the coast',
+    wants: 'A house close to the water, with a bed and a barrel',
+    wishes: [
+      { near: 'water', text: 'Close to the sea' },
+      { has: 'barrel', text: 'A barrel for the rain' },
+    ],
+    gift: 'modelship',
+    favors: [
+      { good: 'wood', n: 16, text: 'Planks! My saw gets bored when there is nothing to cut.' },
+      { good: 'willow', n: 8, text: 'Willow bends like a wave. Just right for a small boat.' },
+      { good: 'fish', n: 5, after: 'fish', text: 'I eat fish, yes. We do not talk about it.' },
+      { good: 'ironbar', n: 3, text: 'An anchor, a small one. It takes three bars.' },
+      { good: 'bar', n: 6, text: 'Copper below the water keeps the worms out.' },
+      { good: 'gold', n: 5, after: 'gold', text: 'A figurehead needs golden eyes, to see in the dark.' },
+      { good: 'cloth', n: 3, after: 'cloth', text: 'A sail with a hole is a flag. Cloth, please!' },
+      { good: 'amberwood', n: 8, after: 'amberwood', text: 'A rudder of amberwood never cracks.' },
+    ],
+    thanks: ['Fair winds!', 'You would be a good sailor.', 'I name the next boat after you.'],
+  },
+  idris: {
+    name: 'Idris',
+    craft: 'Goldsmith',
+    isle: 'golden',
+    camp: { x: -300, z: 239 },
+    place: 'on the beach in the west',
+    after: 3,
+    hello:
+      'My grandfather carried a piece of that bowl over the sea. He never sold it. He said: bring it home when somebody lights the fire. I am Idris. I think that somebody is you.',
+    waits: 'I have waited my whole life. I can wait for golden walls.',
+    home: 'The piece of my grandfather goes into the bowl. Here, on the inside, where only we know.',
+    gives: 'Every morning there is a gold bar in your chest on the coast',
+    meets: 'New smoke rises on the beach in the west',
+    wants: 'A house with golden walls, a bed and a cabinet',
+    wishes: [
+      { style: 'golden', text: 'Golden walls, for most of the house' },
+      { has: 'cabinet', text: 'A cabinet for small tools' },
+    ],
+    gift: 'goldmirror',
+    favors: [
+      { good: 'gold', n: 8, after: 'gold', text: 'Gold ore, as it comes out of the sand. I do the rest.' },
+      { good: 'stone', n: 16, text: 'My oven lost its door. Good stones, please.' },
+      { good: 'wood', n: 16, text: 'Gold melts slowly. It wants a patient fire.' },
+      { good: 'bronzebar', n: 3, text: 'A mould for rings. Bronze holds its shape.' },
+      { good: 'steelbar', n: 2, after: 'forge:steel', text: 'Needle files. Only steel stays sharp enough.' },
+      { good: 'crystal', n: 3, after: 'crystal', text: 'A ring with ice in it. For a cold beauty.' },
+      {
+        good: 'tomato',
+        n: 6,
+        after: 'grew:tomato',
+        text: 'The sun of this coast makes everything sweet. Try!',
+      },
+      { good: 'goldbar', n: 1, after: 'gold', text: 'One bar for a small bell. The children asked.' },
+    ],
+    thanks: ['Worth more than gold.', 'My grandfather smiles.', 'You have a good eye.'],
+  },
+  hana: {
+    name: 'Hana',
+    craft: 'Weaver',
+    isle: 'blossom',
+    camp: { x: 330, z: 231 },
+    place: 'on the north side of the isle',
+    after: 2,
+    hello:
+      'Oh! Is it true? My grandmother always left a lantern outside, every night, for the great fire. I am Hana. I weave. Do you think there is a house for me here, with pink walls?',
+    waits: 'I dream of a soft rug and a wall of blossom wood. Is that too much?',
+    home: 'Every thread finds its place. So did I!',
+    gives: 'Every morning there is cloth in your chest on Blossom Isle',
+    meets: 'New smoke rises on the north side of the isle',
+    wants: 'A house of blossom wood, with a bed and a rug',
+    wishes: [
+      { style: 'blossom', text: 'Walls of blossom wood, for most of the house' },
+      { has: 'rug', text: 'A soft rug' },
+    ],
+    gift: 'roundrug',
+    favors: [
+      { good: 'cotton', n: 8, after: 'grew:cotton', text: 'Cotton, white as a cloud. I spin it at night.' },
+      { good: 'blossom', n: 6, after: 'blossom', text: 'A new frame for my loom, of wood that smells nice.' },
+      { good: 'bar', n: 4, text: 'Tiny bells for a festive dress. They are of copper.' },
+      { good: 'goldbar', n: 1, after: 'gold', text: 'Golden thread. It begins with one bar.' },
+      {
+        good: 'onion',
+        n: 8,
+        after: 'grew:onion',
+        text: 'Onion skins make the warmest yellow. Did you know?',
+      },
+      { good: 'oak', n: 10, text: 'Oak bark for a deep brown. I need some logs.' },
+      { good: 'stone', n: 14, text: 'Flat stones along my path, so nobody walks on the petals.' },
+      {
+        good: 'flour',
+        n: 4,
+        after: 'grew:wheat',
+        text: 'Little cakes for the lantern feast. They take flour.',
+      },
+    ],
+    thanks: ['How lovely!', 'I sew your name on the inside.', 'You made my whole day.'],
+  },
+  moss: {
+    name: 'Moss',
+    craft: 'Seed keeper',
+    isle: 'blossom',
+    camp: { x: 330, z: 420 },
+    place: 'deep in the south of the isle',
+    after: 3,
+    hello:
+      'Shh. They sleep. I have seeds here from before the mist. I am Moss. I kept them warm in my beard. But they want a real home, and so do I, I think.',
+    waits: 'A table for sorting seeds. A cactus, because it listens. That is all.',
+    home: 'This one is a carrot. This one is a bad carrot. I love them both.',
+    gives: 'Every morning there are crop seeds in your chest on Blossom Isle',
+    meets: 'Somebody lives in the woods, deep in the south of the isle',
+    wants: 'A house with a bed, a table and a cactus',
+    wishes: [
+      { has: 'table', text: 'A table for sorting seeds' },
+      { has: 'plant', text: 'A cactus that listens' },
+    ],
+    gift: 'mushroombasket',
+    favors: [
+      {
+        good: 'carrot',
+        n: 8,
+        after: 'grew:carrot',
+        text: 'The best carrots keep their seeds. Show me yours.',
+      },
+      { good: 'potato', n: 8, after: 'grew:potato', text: 'A potato is a seed that you can eat. Clever.' },
+      { good: 'wheat', n: 8, after: 'grew:wheat', text: 'Wheat for the birds. They carry seeds for me.' },
+      {
+        good: 'pumpkin',
+        n: 2,
+        after: 'grew:pumpkin',
+        text: 'I want to live in a pumpkin. A small one is a start.',
+      },
+      { good: 'wood', n: 16, text: 'Boxes. Every seed wants a box of its own.' },
+      { good: 'stone', n: 14, text: 'Stones keep the night warm for young plants.' },
+      { good: 'fish', n: 4, after: 'fish', text: 'Fish below the roots. Old trick, strong smell.' },
+      { good: 'milk', n: 2, after: 'milk', worth: 8, text: 'Milk. For me. Seeds do not like it.' },
+    ],
+    thanks: ['Mm. Good.', 'The seeds wiggled.', 'I plant something for you.'],
+  },
+  nils: {
+    name: 'Nils',
+    craft: 'Ice fisher',
+    isle: 'frost',
+    camp: { x: -346, z: -254 },
+    place: 'along the coast in the west',
+    after: 2,
+    hello:
+      'You have a f-f-fire! I am Nils. I fish through a hole in the ice, and my toes are two blue pebbles. I would do anything for an armchair and a fur under my feet.',
+    waits: 'I think of that armchair day and night. Mostly night. It is always night here.',
+    home: 'I can feel my toes! All ten! Here, have a fish.',
+    gives: 'Every morning there is fish in your chest on Frostfell',
+    meets: 'Small smoke rises along the coast in the west',
+    wants: 'A house with a bed, an armchair and a cowhide rug',
+    wishes: [
+      { has: 'armchair', text: 'An armchair' },
+      { has: 'cowrug', text: 'A cowhide rug for cold feet' },
+    ],
+    gift: 'sled',
+    favors: [
+      { good: 'wood', n: 20, text: 'Firewood! You cannot have too much of it here.' },
+      { good: 'oak', n: 12, text: 'Oak burns all night. Then I can sleep all night.' },
+      { good: 'hide', n: 2, after: 'cow', worth: 12, text: 'Two hides make one pair of boots. My boots.' },
+      { good: 'ironbar', n: 3, text: 'My ice saw bit on a stone. It needs new teeth.' },
+      { good: 'milk', n: 2, after: 'milk', worth: 8, text: 'Warm milk. That is it. That is the wish.' },
+      {
+        good: 'potato',
+        n: 8,
+        after: 'grew:potato',
+        text: 'Hot potatoes! One for each pocket, and then lunch.',
+      },
+      { good: 'cloth', n: 3, after: 'cloth', text: 'A scarf. A long one. Longer. Yes.' },
+      {
+        good: 'frostpine',
+        n: 6,
+        after: 'frostpine',
+        text: 'A new sled of frostpine. The old one is under the ice.',
+      },
+    ],
+    thanks: ['Oh, that is warm!', 'My toes thank you.', 'You are the best thing since soup.'],
+  },
+  runa: {
+    name: 'Runa',
+    craft: 'Rune carver',
+    isle: 'frost',
+    camp: { x: -241, z: -368 },
+    place: 'in the white hills to the north',
+    after: 3,
+    hello:
+      'Keeper Ida was my great-grandmother. Everyone said that she fell asleep beside her fire. I never believed it. You have the book? Then read to me, and I will stay until we know.',
+    waits: 'Walls of ice, as she had. And shelves. There is so much to write down.',
+    home: 'I carved her name into the first stone. Now nobody forgets it.',
+    gives: 'Every morning there is ice crystal in your chest on Frostfell',
+    meets: 'A light shows in the white hills to the north',
+    wants: 'A house with walls of ice, a bed and a bookcase',
+    wishes: [
+      { style: 'ice', text: 'Walls of ice, for most of the house' },
+      { has: 'bookcase', text: 'A bookcase for old stories' },
+    ],
+    gift: 'moonbasin',
+    favors: [
+      { good: 'stone', n: 20, text: 'Every stone holds a word. I need many words.' },
+      {
+        good: 'crystal',
+        n: 6,
+        after: 'crystal',
+        text: 'Light stays inside a crystal, if you ask it kindly.',
+      },
+      {
+        good: 'steelbar',
+        n: 2,
+        after: 'forge:steel',
+        text: 'My chisel is blunt. Steel writes more clearly.',
+      },
+      { good: 'goldbar', n: 1, after: 'gold', text: 'Some names deserve golden letters.' },
+      { good: 'willow', n: 8, text: 'Charcoal of willow, to draw before I carve.' },
+      {
+        good: 'hide',
+        n: 2,
+        after: 'cow',
+        worth: 12,
+        text: 'A cover for the book. It has to last another hundred years.',
+      },
+      {
+        good: 'blossom',
+        n: 6,
+        after: 'blossom',
+        text: 'Blossom wood. She wrote that she missed the smell of it.',
+      },
+      { good: 'bread', n: 1, after: 'bread', worth: 30, text: 'Bread. I forget to eat when I read.' },
+    ],
+    thanks: ['I will write it down.', 'Ida would have liked you.', 'A good word for you, in stone.'],
+  },
 };
 export const folkInfo = (id: FolkId): FolkInfo => FOLK[id];
+/** Those who belong to one isle, in the order in which they come back. */
+export const folkOf = (isle: FireId): FolkId[] => FOLK_IDS.filter((id) => FOLK[id].isle === isle);
 
 export const NEIGHBOR = {
   speed: 2.2,
@@ -176,6 +439,14 @@ export const NEIGHBOR = {
   bars: [2, 4],
   seeds: [1, 2],
   meals: [1, 2],
+  nails: [6, 12],
+  gold: [1, 2],
+  cloth: [1, 2],
+  cropSeeds: [2, 4],
+  fish: [3, 6],
+  crystal: [1, 2],
+  /** Those further away than this from the player wait until somebody can see them. */
+  seen: 110,
 } as const;
 /** The smith makes what the player has worked with. */
 export const SMITH_BARS: readonly { bar: BarId; after?: DeedId }[] = [

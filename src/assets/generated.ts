@@ -10,6 +10,12 @@ import characterRanger from './models/character-ranger.glb?url';
 import characterRogue from './models/character-rogue.glb?url';
 import characterElder from './models/character-elder.glb?url';
 import characterWerewolf from './models/character-werewolf.glb?url';
+import characterShipwright from './models/character-shipwright.glb?url';
+import characterGoldsmith from './models/character-goldsmith.glb?url';
+import characterWeaver from './models/character-weaver.glb?url';
+import characterGardener from './models/character-gardener.glb?url';
+import characterIceFisher from './models/character-iceFisher.glb?url';
+import characterRunecarver from './models/character-runecarver.glb?url';
 import characterSkeletonMinion from './models/character-skeletonMinion.glb?url';
 import characterSkeletonWarrior from './models/character-skeletonWarrior.glb?url';
 import characterSkeletonGolem from './models/character-skeletonGolem.glb?url';
@@ -32,6 +38,12 @@ export const characterUrls = {
   rogue: characterRogue,
   elder: characterElder,
   werewolf: characterWerewolf,
+  shipwright: characterShipwright,
+  goldsmith: characterGoldsmith,
+  weaver: characterWeaver,
+  gardener: characterGardener,
+  iceFisher: characterIceFisher,
+  runecarver: characterRunecarver,
   skeletonMinion: characterSkeletonMinion,
   skeletonWarrior: characterSkeletonWarrior,
   skeletonGolem: characterSkeletonGolem,
@@ -66,5 +78,5 @@ export interface RigClips {
 }
 
 export interface KitItems {
-  world: 'treePine' | 'treePineTall' | 'treeRound' | 'treeBlock' | 'treeCone' | 'treeRoundAutumn' | 'treeBlockAutumn' | 'treeBare' | 'branch' | 'stump' | 'bush' | 'grass' | 'grassTall' | 'pebble' | 'rockSharp' | 'hillSmall' | 'hillSquare' | 'hillLong' | 'woodLog' | 'stoneChunks' | 'copperNugget' | 'ironNugget' | 'bar' | 'goldNugget' | 'goldBar' | 'gemPile' | 'gem' | 'stew' | 'feast' | 'cauldron' | 'chest' | 'bed' | 'floor' | 'table' | 'barrel' | 'banner' | 'stool' | 'bookcase' | 'keg' | 'dinner' | 'rug' | 'plant' | 'armchair' | 'cabinet' | 'candles' | 'logStack' | 'fishBarrel' | 'grindstone' | 'crates' | 'trophy' | 'couch' | 'lamp' | 'idol' | 'bonsai' | 'treasure' | 'woodstove' | 'anvil' | 'lantern' | 'reeds' | 'boat' | 'mill' | 'mine' | 'ship' | 'townhall' | 'tavern' | 'smithy' | 'market' | 'cottage' | 'cottageGold' | 'cottageTall' | 'cottageTallGold' | 'stables' | 'well' | 'caravan' | 'horse' | 'horseBrown' | 'hay' | 'vegetables' | 'fruit' | 'groceries' | 'openCrate' | 'cask' | 'bucket' | 'trough' | 'lumber' | 'crate' | 'trunk' | 'trunkLid' | 'textiles' | 'plush' | 'parasol' | 'sandcastle' | 'lavalamp' | 'beacon' | 'kitchen' | 'workbench' | 'wheelbarrow' | 'shovel' | 'treasureMap' | 'axe' | 'pickaxe' | 'rod' | 'float' | 'hammer' | 'maul' | 'dagger' | 'staff' | 'orbStaff' | 'vineStaff' | 'sunStaff' | 'sword' | 'sabre' | 'iceSword' | 'shieldRound' | 'shieldLong' | 'blade' | 'crossbow' | 'boneShield' | 'boneArrow' | 'bow' | 'longbow' | 'arrow' | 'dummy' | 'broadsword' | 'longsword' | 'flameSword' | 'stoneAxe' | 'mushroom' | 'campfireRing' | 'campfireLogs' | 'log' | 'nail' | 'worm' | 'rope' | 'carrot' | 'carrotSlices' | 'potato' | 'onion' | 'tomato' | 'pumpkin' | 'sack' | 'bowl' | 'plate' | 'cuttingBoard' | 'homeWell' | 'lanternHanging' | 'minersKeg' | 'barrow' | 'cog' | 'chestLarge' | 'coins' | 'chestGear' | 'skull' | 'crypt' | 'grave' | 'gravestone';
+  world: 'treePine' | 'treePineTall' | 'treeRound' | 'treeBlock' | 'treeCone' | 'treeRoundAutumn' | 'treeBlockAutumn' | 'treeBare' | 'branch' | 'stump' | 'bush' | 'grass' | 'grassTall' | 'pebble' | 'rockSharp' | 'hillSmall' | 'hillSquare' | 'hillLong' | 'woodLog' | 'stoneChunks' | 'copperNugget' | 'ironNugget' | 'bar' | 'goldNugget' | 'goldBar' | 'gemPile' | 'gem' | 'stew' | 'feast' | 'cauldron' | 'chest' | 'bed' | 'floor' | 'table' | 'barrel' | 'banner' | 'stool' | 'bookcase' | 'keg' | 'dinner' | 'rug' | 'plant' | 'armchair' | 'cabinet' | 'candles' | 'logStack' | 'fishBarrel' | 'grindstone' | 'crates' | 'trophy' | 'couch' | 'lamp' | 'idol' | 'bonsai' | 'treasure' | 'woodstove' | 'anvil' | 'lantern' | 'reeds' | 'boat' | 'mill' | 'mine' | 'ship' | 'townhall' | 'tavern' | 'smithy' | 'market' | 'cottage' | 'cottageGold' | 'cottageTall' | 'cottageTallGold' | 'stables' | 'well' | 'caravan' | 'horse' | 'horseBrown' | 'hay' | 'vegetables' | 'fruit' | 'groceries' | 'openCrate' | 'cask' | 'bucket' | 'trough' | 'lumber' | 'crate' | 'trunk' | 'trunkLid' | 'textiles' | 'plush' | 'parasol' | 'sandcastle' | 'lavalamp' | 'beacon' | 'kitchen' | 'workbench' | 'wheelbarrow' | 'shovel' | 'treasureMap' | 'axe' | 'pickaxe' | 'rod' | 'float' | 'hammer' | 'maul' | 'dagger' | 'staff' | 'orbStaff' | 'vineStaff' | 'sunStaff' | 'sword' | 'sabre' | 'iceSword' | 'shieldRound' | 'shieldLong' | 'blade' | 'crossbow' | 'boneShield' | 'boneArrow' | 'bow' | 'longbow' | 'arrow' | 'dummy' | 'broadsword' | 'longsword' | 'flameSword' | 'stoneAxe' | 'mushroom' | 'campfireRing' | 'campfireLogs' | 'log' | 'nail' | 'worm' | 'rope' | 'carrot' | 'carrotSlices' | 'potato' | 'onion' | 'tomato' | 'pumpkin' | 'sack' | 'bowl' | 'plate' | 'cuttingBoard' | 'homeWell' | 'lanternHanging' | 'minersKeg' | 'barrow' | 'goldMirror' | 'sled' | 'roundRug' | 'mushroomBasket' | 'moonBasin' | 'cog' | 'chestLarge' | 'coins' | 'chestGear' | 'skull' | 'crypt' | 'grave' | 'gravestone';
 }

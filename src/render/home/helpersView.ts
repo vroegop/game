@@ -21,6 +21,12 @@ export const LOOKS_OF: Record<PersonId, CharacterId> = {
   poppy: 'witch',
   torben: 'engineer',
   wren: 'druid',
+  kiri: 'shipwright',
+  idris: 'goldsmith',
+  hana: 'weaver',
+  moss: 'gardener',
+  nils: 'iceFisher',
+  runa: 'runecarver',
 };
 
 export class HelpersView implements View {

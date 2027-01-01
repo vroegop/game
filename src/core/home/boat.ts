@@ -129,7 +129,8 @@ export class Boat {
   }
   /** How fast it is and how much it holds, with its upgrades. */
   get now(): { speed: number; hold: number } {
-    return boatWith(this.id ?? 'raft', this.level);
+    const { speed, hold } = boatWith(this.id ?? 'raft', this.level);
+    return { speed: speed * this.home.greatFires.sails, hold };
   }
   /** The next one to build, or null when the player has the best. */
   get next(): BoatId | null {

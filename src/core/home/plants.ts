@@ -270,16 +270,16 @@ export class Plants {
     return true;
   }
   /** In the night veins get some loads back. What was built on an empty one ends it. */
-  restoreVeins(isBuiltOn: (at: Vec2, r: number) => boolean): void {
+  restoreVeins(isBuiltOn: (at: Vec2, r: number) => boolean, times = 1): void {
     for (const p of this.list)
       if (p.type === 'rock' && p.loads < p.whole && isRestored(p))
-        p.loads = Math.min(p.whole, p.loads + restored(p));
+        p.loads = Math.min(p.whole, p.loads + restored(p) * times);
     for (const rock of this.rubble.splice(0)) {
       if (isBuiltOn(rock, rock.r)) {
         this.minedOn(rock).add(rock.index!);
         continue;
       }
-      rock.loads = restored(rock);
+      rock.loads = Math.min(rock.whole, restored(rock) * times);
       rock.hits = hitsNeeded(rock);
       this.put(rock);
     }

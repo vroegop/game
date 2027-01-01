@@ -130,6 +130,7 @@ export const SEEDS = {
   pumpkinseed: 'pumpkin',
 } as const satisfies Partial<Record<GoodId, GoodId>>;
 export type CropSeedId = keyof typeof SEEDS;
+export const CROP_SEED_IDS = Object.keys(SEEDS) as CropSeedId[];
 export const isCropSeed = (good: GoodId): good is CropSeedId => good in SEEDS;
 export const SEED_ROOM = 2;
 

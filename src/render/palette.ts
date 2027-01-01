@@ -354,14 +354,59 @@ export const palette = {
   flowerHeart: '#ffd34d',
   flowerHeartOnYellow: '#e2803a',
 
-  /** The Great Fire: its cloths between the pillars, and paper on the board. */
+  /**
+   * The Great Fires: their flames from the outside in, the light around them, the cloths on their board and what
+   * hangs there, and their stones. Then the paper on the boards.
+   */
   greatFire: {
-    flames: ['#f4431c', '#ff7d1f', '#ffb836', '#ffe895'],
-    cloths: ['#e2503c', '#ffd34d', '#5fa8d8', '#8fcf4a'],
+    home: {
+      flames: ['#f4431c', '#ff7d1f', '#ffb836', '#ffe895'],
+      glow: '#ff7a2e',
+      embers: ['#ffb04a', '#ff7a2b'],
+      cloths: ['#e2503c', '#ffd34d', '#5fa8d8', '#8fcf4a'],
+      stone: ['#8f95aa', '#7f859b', '#9da3b6'],
+    },
+    golden: {
+      flames: ['#f78a12', '#ffb01f', '#ffd54a', '#fff3b8'],
+      glow: '#ffa02e',
+      embers: ['#ffe27a', '#ffb531'],
+      cloths: ['#f08a3c', '#fff3d6', '#36a9a0', '#ffd34d'],
+      stone: ['#e0bd84', '#cfa76e', '#ecd09c'],
+    },
+    blossom: {
+      flames: ['#e83e6e', '#ff6f8a', '#ffa78c', '#ffe7c4'],
+      glow: '#ff6a7c',
+      embers: ['#ffb3c9', '#ff7d9b'],
+      cloths: ['#d8433f', '#ff9ec4', '#fff3d6', '#8c6fd0'],
+      stone: ['#a99fae', '#958b9d', '#bdb2c0'],
+    },
+    frost: {
+      flames: ['#2f7df0', '#4fb4ff', '#9be6ff', '#f2fdff'],
+      glow: '#4fa8ff',
+      embers: ['#c6f3ff', '#6fc4f4'],
+      cloths: ['#3f74c4', '#e6f2fb', '#8fdcff', '#a98bff'],
+      stone: ['#8797b4', '#7586a6', '#9dacc6'],
+    },
+    /** Masts and sails around the Sun Bowl, red gates, and lanterns from paper to light. */
+    sail: ['#fff3d6', '#f6a548'],
+    rope: '#c9a36a',
+    gate: ['#d8433f', '#a92f38'],
+    roof: ['#4b4560', '#3b3650'],
+    lantern: ['#fff0d2', '#ffc2d4', '#ffd98c'],
+    lanternLit: ['#fff6d0', '#ffb7a6', '#ffe08a'],
+    bough: ['#7d4f58', '#94626a'],
+    petals: ['#ff9ec4', '#ffc2dc', '#ff85b3'],
+    ice: ['#8fdcff', '#6fb6ee', '#c9f4ff'],
+    frostWood: ['#e8eef6', '#cfd9e8', '#bccadd'],
+    snow: '#f7fbff',
+    sand: ['#f3dca4', '#e9cc8c'],
     paper: ['#fff3d6', '#ffe6b8', '#f6ecdf'],
     coal: '#3a3340',
     ash: '#6d6675',
   },
+
+  /** In a mirror. */
+  glassBlue: '#bfe6ff',
 
   fire: '#ff7a2e',
   furnace: '#ff7a2b',

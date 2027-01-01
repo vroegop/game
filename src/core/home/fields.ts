@@ -148,9 +148,10 @@ export class Fields {
     let ripe = 0;
     const { events, rng } = this.home;
     this.chosenFor += seconds;
+    const ripening = seconds * this.home.greatFires.ripens;
     for (const bed of this.beds) {
       const { crop } = bed.soil;
-      if (!crop || !grow(bed.soil, seconds, perfectShare(this.level, this.hasScarecrow(bed)), rng)) continue;
+      if (!crop || !grow(bed.soil, ripening, perfectShare(this.level, this.hasScarecrow(bed)), rng)) continue;
       ripe += 1;
       this.version += 1;
       if (quiet) continue;

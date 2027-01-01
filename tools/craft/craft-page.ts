@@ -210,6 +210,11 @@ function subjects(models: Models): Record<string, () => Object3D> {
     'wreck 2': of(landmark(models, 'wreck', 2)),
     'oak 0': of(landmark(models, 'oak', 0)),
     'oak 4': of(landmark(models, 'oak', 4)),
+    ...Object.fromEntries(
+      (['golden', 'blossom', 'frost'] as const).flatMap((fire) =>
+        [0, 2, 3, 4, 5, 6].map((n) => [`fire ${fire} ${n}`, of(greatFire(n, { fire, notes: 2 }))]),
+      ),
+    ),
     ...Object.fromEntries([0, 2, 4, 5, 6].map((n) => [`fire ${n}`, of(greatFire(n, { notes: 3 }))])),
     ...Object.fromEntries(
       [...new Set(VILLAGE_THINGS.map(({ id }) => id))].map((id) => [
