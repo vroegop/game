@@ -426,7 +426,9 @@ export class Surprises {
     const { wreck, trader, treasure, home } = this;
     if (wreck && !this.sawWreck && this.hasSalvage) return { id: 'storm', at: wreck };
     const isClose = (at: Vec2) => distance(at, home.hero.position) < CALLS;
-    if (trader.today && !trader.met && isClose(trader.body.position))
+    // Until the first trade the stall keeps calling: whoever came by may not know what it is for.
+    const isNew = !trader.met || !home.village.trades;
+    if (trader.today && isNew && isClose(trader.body.position))
       return { id: 'trader', at: trader.body.position };
     const { at } = treasure;
     return at && isClose(at) ? { id: 'treasure', at } : null;

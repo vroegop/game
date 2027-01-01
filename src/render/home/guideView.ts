@@ -172,6 +172,7 @@ export class GuideView implements View {
     const landmark = wanted && free ? home.guide.landmark() : null;
     const working = landmark?.type === 'plant' && landmark.plant === home.target;
     arrow.visible = false;
+    overlay.place('goal', null);
     if (!landmark || working) return overlay.place('edge', null);
 
     const { x, z, height, small } = spotOf(landmark);
@@ -190,6 +191,8 @@ export class GuideView implements View {
       arrow.position.set(x, height + (small ? 0 : 0.3) + hop * size, z);
       arrow.scale.setScalar(size);
       arrow.rotation.y = frame.time * 1.8;
+      // A tap on a tree works on it, so the arrow above one is left alone.
+      if (landmark.type !== 'plant') overlay.place('goal', stage.toScreen(x, arrow.position.y, z));
       return overlay.place('edge', null);
     }
     if (!screen) return overlay.place('edge', null);

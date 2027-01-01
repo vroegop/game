@@ -1367,7 +1367,11 @@ function connectSurprises(events: Emitter<GameEvents>): void {
     useGame.getState().openSheet('trade');
   });
   events.on('villageFound', () =>
-    proud('village', VILLAGE.name, `You can trade here. +${VILLAGE.gems} gems as a welcome`),
+    proud(
+      'village',
+      VILLAGE.name,
+      `${TRADER.name} trades at the striped stall. +${VILLAGE.gems} gems as a welcome`,
+    ),
   );
   events.on('villageGrew', ({ step }) => {
     const { name, text, gives } = VILLAGE_STEPS[step - 1]!;

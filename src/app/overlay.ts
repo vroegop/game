@@ -2,6 +2,9 @@ import type { SiteId } from '../core/data';
 import type { Vec2 } from '../core/math';
 import { ui } from './scale';
 
+/** A finger needs this much room, in pixels of the interface. */
+const TOUCH = 48;
+
 /**
  * Labels in the interface that belong to a place in the world. React makes the element and gives it
  * a name; the view that knows the place moves it every frame, without a React render.
@@ -43,5 +46,20 @@ export const overlay = {
     if (!at) return;
     const [x, y] = [at.x / ui.scale, at.y / ui.scale];
     element.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+  },
+  /** The names of what hangs at a point of the page, the closest first. Small ones have room for a finger around them. */
+  under(x: number, y: number): string[] {
+    const found: { name: string; away: number }[] = [];
+    for (const [name, element] of elements) {
+      if (element.style.visibility !== 'visible') continue;
+      for (const part of element.children) {
+        const box = part.getBoundingClientRect();
+        if (!box.width) continue;
+        const [dx, dy] = [Math.abs(x - box.x - box.width / 2), Math.abs(y - box.y - box.height / 2)];
+        const reach = (size: number) => Math.max(size, TOUCH * ui.scale) / 2;
+        if (dx <= reach(box.width) && dy <= reach(box.height)) found.push({ name, away: Math.hypot(dx, dy) });
+      }
+    }
+    return found.toSorted((a, b) => a.away - b.away).map(({ name }) => name);
   },
 };

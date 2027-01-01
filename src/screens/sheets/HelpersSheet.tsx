@@ -1,24 +1,18 @@
 import { useLive } from '../../app/live';
 import { inWords, lowerFirst } from '../../app/feedback';
 import { nameOf, STUCK } from '../../app/names';
+import { helperDoes } from '../../app/signs';
 import { useGame } from '../../app/store';
 import { siteName } from '../../core/home/crew';
 import { useClock } from '../../ui/hooks';
 import { shortTime } from '../../ui/time';
-import { DUTIES, DUTY_IDS, GOODS, livestockInfo, type DutyId } from '../../core/data';
+import { DUTIES, DUTY_IDS, GOODS, type DutyId } from '../../core/data';
 import type { Helper, WhyNot } from '../../core/home/helpers';
 import { Button } from '../../ui/Button';
 import { Icon } from '../../ui/Icon';
 import { Picture } from '../../ui/Picture';
 import { Sheet } from '../../ui/Sheet';
 import type { SheetProps } from './SheetLayer';
-
-const IDLE: Record<WhyNot, string> = {
-  full: 'Nothing to do: storage is almost full',
-  nowhere: 'Nothing to do: nothing to gather near the bed',
-  noChest: 'Waits for a chest to put things in',
-  locked: 'Nothing to do',
-};
 
 /** What every helper is doing, and what they should gather first. */
 export function HelpersSheet({ leaving, onClose }: SheetProps) {
@@ -118,7 +112,7 @@ function HelperCard({ helper }: { helper: Helper }) {
         <Picture id={helper.id} />
         <span>
           <b>{helper.name}</b>
-          <small role="status">{textFor(helper)}</small>
+          <small role="status">{helperDoes(helper)}</small>
           <BuildTime helper={helper} />
         </span>
       </div>
@@ -146,29 +140,6 @@ function BuildTime({ helper }: { helper: Helper }) {
   useClock();
   const build = useLive(() => crew.jobOf(helper));
   return build && <i className="helper__time">{shortTime(crew.timeLeft(build))}</i>;
-}
-
-function textFor({ activity }: Helper): string {
-  switch (activity.what) {
-    case 'gather':
-      return DUTIES[activity.duty].doing;
-    case 'bring':
-      return `Brings in ${GOODS[activity.duty].name.toLowerCase()}`;
-    case 'build':
-      return `Builds at ${siteName(activity.at)}. Then they gather again`;
-    case 'mine':
-      return activity.waits ? 'Waits at the mine: the cart is full' : 'Digs in the Deep Mine';
-    case 'care': {
-      const herds = activity.whose.map((who) => livestockInfo(who).herd.toLowerCase());
-      return activity.why
-        ? `With your animals. ${STUCK[activity.why]}`
-        : `Looks after your ${inWords(herds)}`;
-    }
-    case 'sleep':
-      return 'Asleep. Sleep too, and a new day starts';
-    case 'idle':
-      return IDLE[activity.why];
-  }
 }
 
 /** `place` is its number on the list, or 0 when the player has not opened it yet. */

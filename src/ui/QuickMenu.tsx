@@ -18,7 +18,7 @@ interface Props {
   /** One line above the cards. */
   top: ReactNode;
   /** The cards. They scroll sideways when they do not fit. */
-  children: ReactNode;
+  children?: ReactNode;
 }
 
 /**
