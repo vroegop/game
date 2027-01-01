@@ -28,10 +28,13 @@ import {
   type GoodId,
   type PieceId,
   type Tier,
+  DUNGEONS,
+  isDungeon,
+  type DungeonId,
 } from '../../src/core/data';
 import { seaStone } from '../../src/render/craft/pebbles';
 import { block, shapes } from '../../src/render/craft/block';
-import { arch, portal } from '../../src/render/craft/gate';
+import { BOWL_FIRE, BOWLS, entrance, fireBowl } from '../../src/render/craft/entrance';
 import { capeParts } from '../../src/render/craft/capes';
 import { chart } from '../../src/render/craft/chart';
 import { dock } from '../../src/render/craft/dock';
@@ -81,6 +84,7 @@ const PORTRAITS: Partial<Record<PictureId, number>> = {
   moss: 0.45,
   nils: 0.45,
   runa: 0.45,
+  rattle: 0.5,
   grumm: 0.58,
   skitter: 0.42,
   whisper: 0.42,
@@ -189,6 +193,21 @@ function treasureMap(models: Models): Group {
   return new Group().add(models.make('treasureMap'), cross);
 }
 
+/** A way down with its fires burning, without the bones that lie around. */
+function crypt(models: Models, id: DungeonId): readonly [Object3D, Direction] {
+  const group = new Group().add(build(entrance(models, id)));
+  const { flame } = palette.halls[DUNGEONS[id].hall];
+  for (const { x, z } of BOWLS) {
+    const bowl = build(fireBowl(id));
+    bowl.position.set(x, 0, z);
+    const fire = new GreatFlame(false, [flame[0], flame[0], flame[1], flame[1]]);
+    fire.object.position.set(x, BOWL_FIRE, z);
+    fire.object.scale.setScalar(0.75);
+    group.add(bowl, fire.object);
+  }
+  return [group, [0.32, 0.3, 1.5]];
+}
+
 function subject(models: Models, id: PictureId): readonly [Object3D, Direction] {
   const handTool = /^(axe|pick|hoe|sword|staff)([1-8])$/.exec(id);
   if (handTool) {
@@ -218,6 +237,8 @@ function subject(models: Models, id: PictureId): readonly [Object3D, Direction] 
     herd.update(0);
     return [herd.object, [0.85, 0.4, 1.5]];
   }
+  const below = id.replace('dungeon-', '');
+  if (below !== id && isDungeon(below)) return crypt(models, below);
   const cape = /^cape([A-Z][a-z]+)(Master)?$/.exec(id);
   if (cape) {
     const which = cape[1]!.toLowerCase() as CapeId;
@@ -300,8 +321,10 @@ function subject(models: Models, id: PictureId): readonly [Object3D, Direction] 
       return [models.character('skeletonRogue'), [0.35, 0.1, 1.5]];
     case 'whisper':
       return [models.character('skeletonMage'), [0.35, 0.1, 1.5]];
-    case 'gate':
-      return [new Group().add(arch(true).object, portal(palette.portalHome, 1.2)), [0.5, 0.35, 1.5]];
+    case 'dungeon':
+      return crypt(models, 'cellar');
+    case 'rattle':
+      return [models.character('skeletonMinion'), [0.35, 0.1, 1.5]];
     case 'house':
       return [house(), [1, 0.8, 1.5]];
     case 'tree':
@@ -406,12 +429,12 @@ async function renderPictures(size: number, only = ''): Promise<Record<string, s
     const leftOut = PORTRAITS[id];
     if (leftOut) box.min.y += (box.max.y - box.min.y) * leftOut;
     // Captains stretch out their arms, which would leave little room for the face.
-    if (id === 'grumm' || id === 'skitter' || id === 'whisper') {
+    if (id === 'rattle' || id === 'grumm' || id === 'skitter' || id === 'whisper') {
       box.min.x *= 0.5;
       box.max.x *= 0.5;
     }
     const center = box.getCenter(new Vector3());
-    const r = (box.getSize(new Vector3()).length() / 2) * 0.96;
+    const r = (box.getSize(new Vector3()).length() / 2) * (id.startsWith('dungeon') ? 0.7 : 0.96);
     const camera = new OrthographicCamera(-r, r, r, -r, 0.01, 60);
     camera.position.copy(center).add(new Vector3(...direction).setLength(20));
     camera.lookAt(center);

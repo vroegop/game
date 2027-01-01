@@ -4,7 +4,7 @@ import type { ScreenDef } from '../core/screens';
 export const screenDefs = {
   title: { world: 'home' },
   home: { world: 'home' },
-  wild: { world: 'wild' },
+  dungeon: { world: 'dungeon' },
 } as const satisfies Record<string, ScreenDef<string>>;
 
 export type ScreenId = keyof typeof screenDefs;

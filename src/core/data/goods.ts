@@ -123,7 +123,7 @@ export const grouped = (goods: readonly GoodId[]) =>
     const part = GOOD_IDS.slice(GOOD_IDS.indexOf(from), next && GOOD_IDS.indexOf(next.from));
     return { name, sign, goods: part.filter((good) => goods.includes(good)) };
   }).filter((group) => group.goods.length);
-/** Only the captains of the Wildlands have these. There is always room for them. */
+/** Only the captains of the dungeons have these. There is always room for them. */
 export const PART_IDS = ['ember', 'cog', 'glass'] as const satisfies readonly GoodId[];
 export type PartId = (typeof PART_IDS)[number];
 export const isPart = (good: GoodId): good is PartId => (PART_IDS as readonly GoodId[]).includes(good);

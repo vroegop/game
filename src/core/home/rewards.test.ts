@@ -106,7 +106,7 @@ describe('trophies', () => {
   });
   it('are what the quest asks for, and close it', () => {
     const { home, player, place, run } = start(1, {}, (s) => {
-      s.player.quests = { counts: { wave: 5 }, done: ['sleep', 'gate', 'wave2', 'wave5'], pinned: 'hang' };
+      s.player.quests = { counts: { dungeon: 1 }, done: ['sleep', 'rubble', 'dungeon1'], pinned: 'hang' };
     });
     expect(home.guide.wantedPiece()).toBe(trophyOf('grumm'));
     place('trophyGrumm', -3, -3.7);
@@ -178,22 +178,3 @@ describe('pieces made of rare parts', () => {
 });
 
 const settings = () => defaultSave().settings;
-
-it('opens the hunt board only for who beat a captain', () => {
-  const opened = (change?: (state: GameState) => void) => {
-    const { home, events, run } = start(1, {}, (s) => {
-      s.home.gate = {};
-      change?.(s);
-    });
-    const seen: string[] = [];
-    events.on('huntOpened', () => void seen.push('hunt'));
-    events.on('gateEntered', () => void seen.push('gate'));
-    home.hero.place({ x: home.gate.x + 1.6, z: home.gate.z + 1.6 });
-    run(0.5);
-    expect(home.offer?.id).toBe('enter');
-    home.accept();
-    return seen;
-  };
-  expect(opened()).toEqual(['hunt']);
-  expect(opened((s) => (s.player.hunts.beaten = {}))).toEqual(['gate']);
-});

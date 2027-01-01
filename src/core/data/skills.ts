@@ -22,7 +22,7 @@ export const SKILLS = {
   magic: { name: 'Magic', gives: 'Stronger spells, and new ones' },
 } as const;
 export type SkillId = keyof typeof SKILLS;
-/** They only count in the Wildlands. */
+/** They only count in a fight. */
 export const FIGHTING: readonly SkillId[] = ['combat', 'swords', 'archery', 'magic'];
 /** What a skill has to be before something opens. */
 export interface Needs {
@@ -84,6 +84,8 @@ export const XP = {
   dock: 120,
   repairStep: 30,
   repair: 120,
+  /** For every blow in the rubble of an entrance. */
+  rubble: 2,
   kill: 10,
   boss: 60,
 };

@@ -1,18 +1,22 @@
 import {
   BUILDER,
   buildTime,
-  GATE,
+  dungeonInfo,
+  ENTRANCE,
+  isDungeon,
   LANDMARK_IDS,
   LANDMARKS,
   QUEST_IDS,
   questInfo,
   repairInfo,
+  type DungeonId,
   type HelperId,
   type LandmarkId,
   type QuestId,
   type SiteId,
 } from '../data';
 import { distance, type Vec2 } from '../math';
+import { doorstepOf, rubbleAt } from './dungeons';
 import type { Helper } from './helpers';
 import type { HomeSim } from './home';
 import { LANDMARK_SPOTS } from './layout';
@@ -29,14 +33,14 @@ export interface BuildState {
   meanwhile: QuestId | null;
 }
 
-/** Where people stand to build the gate, seen from its middle. */
-const GATE_FRONT: Vec2 = { x: 2.2, z: 2.2 };
-const questOf = (id: SiteId): QuestId =>
-  id === 'gate' ? 'gate' : QUEST_IDS.find((q) => questInfo(q).deed === `mend:${id}`)!;
+/** The quest of a ruin. Rubble has none of its own, because the player digs there too. */
+const questOf = (id: SiteId): QuestId | null =>
+  isDungeon(id) ? null : QUEST_IDS.find((q) => questInfo(q).deed === `mend:${id}`)!;
 
 /**
  * Helpers rebuild what the player brought the material for. Every time takes longer than the one before, so there is
- * something to come back to. They go on while the game is closed, and what waits is taken up in turn.
+ * something to come back to. They go on while the game is closed, and what waits is taken up in turn. Whoever is free
+ * also helps the player to clear the way into a dungeon, until a ruin needs them.
  */
 export class Crew {
   /** In the order in which the material was complete. */
@@ -47,7 +51,10 @@ export class Crew {
     this.home = home;
     this.list = list.map((build) => ({ ...build }));
     const { quests } = home.player;
-    for (const { id } of this.list) quests.wait(questOf(id));
+    for (const { id } of this.list) {
+      const quest = questOf(id);
+      if (quest) quests.wait(quest);
+    }
   }
   save(): BuildState[] {
     return this.list.map((build) => ({ ...build }));
@@ -62,16 +69,16 @@ export class Crew {
   }
   /** How often helpers have built something. */
   get done(): number {
-    const { repairs, gate } = this.home;
+    const { repairs } = this.home;
     const built = (id: LandmarkId) =>
       repairInfo(id)
         .steps.slice(0, repairs.stepOf(id))
         .filter((step) => 'bring' in step).length;
-    return LANDMARK_IDS.reduce((sum, id) => sum + built(id), gate.open ? 1 : 0);
+    return LANDMARK_IDS.reduce((sum, id) => sum + built(id), 0);
   }
   /** How long the next one takes. */
   get nextTime(): number {
-    return buildTime(this.done + this.list.length);
+    return buildTime(this.done + this.list.filter(({ id }) => !isDungeon(id)).length);
   }
   /** Seconds until it stands, for as long as nothing changes how fast helpers work. */
   timeLeft({ left }: BuildState): number {
@@ -90,6 +97,11 @@ export class Crew {
   begin(id: SiteId): void {
     const { player, events } = this.home;
     const quest = questOf(id);
+    if (!quest || isDungeon(id)) {
+      const time = isDungeon(id) ? this.home.dungeons.timeOf(id) : this.nextTime;
+      this.list.push({ id, by: null, time, left: time, meanwhile: null });
+      return this.share();
+    }
     const time = this.nextTime;
     const wasPinned = player.quests.pinned === quest;
     player.quests.wait(quest);
@@ -109,8 +121,18 @@ export class Crew {
   private share(): void {
     for (const build of this.list) {
       if (build.by) continue;
-      const free = this.home.helpers.find((helper) => !this.jobOf(helper) && !helper.isOut);
-      if (!free) return;
+      const { helpers } = this.home;
+      const isIdle = (helper: Helper) => !this.jobOf(helper) && !helper.isOut && !this.home.workOf(helper.id);
+      let free = helpers.find(
+        isDungeon(build.id) ? isIdle : (helper) => !this.jobOf(helper) && !helper.isOut,
+      );
+      if (!free && !isDungeon(build.id)) {
+        // Only they can build, and the player can dig without them.
+        const dug = this.list.find(({ id, by }) => by && isDungeon(id));
+        free = dug && helpers.find(({ id }) => id === dug.by);
+        if (dug) dug.by = null;
+      }
+      if (!free) continue;
       build.by = free.id;
       this.home.events.emit('buildBegan', { id: build.id, helper: free, seconds: this.timeLeft(build) });
     }
@@ -138,16 +160,27 @@ export class Crew {
     }
     return { busy, built };
   }
+  /** The player took the last stone away. */
+  finishByHand(id: DungeonId): void {
+    const build = this.of(id);
+    if (!build) return;
+    this.list.splice(this.list.indexOf(build), 1);
+    this.home.dungeons.clear(id);
+    this.share();
+  }
   private finish(build: BuildState, helper: Helper): void {
     const { player, events, repairs } = this.home;
     const { id, meanwhile } = build;
     this.list.splice(this.list.indexOf(build), 1);
     const quest = questOf(id);
+    if (!quest || isDungeon(id)) {
+      if (isDungeon(id)) this.home.dungeons.clear(id);
+      return events.emit('siteBuilt', { id, helper });
+    }
     player.quests.goOn(quest);
     // Whoever chose something else in the meantime is not called back.
     if (meanwhile === player.quests.pinned) player.pin(quest);
-    if (id === 'gate') this.home.openGate();
-    else repairs.built(id);
+    repairs.built(id);
     events.emit('siteBuilt', { id, helper });
   }
 
@@ -155,28 +188,28 @@ export class Crew {
 
   /** The middle of what is built. */
   placeOf(id: SiteId): Vec2 {
-    return id === 'gate' ? GATE : LANDMARK_SPOTS[id];
+    return isDungeon(id) ? rubbleAt(id) : LANDMARK_SPOTS[id];
   }
   /** The side from which people work on it. */
   frontOf(id: SiteId): Vec2 {
-    return id === 'gate' ? { x: GATE.x + GATE_FRONT.x, z: GATE.z + GATE_FRONT.z } : LANDMARK_SPOTS[id].fire;
+    return isDungeon(id) ? doorstepOf(id) : LANDMARK_SPOTS[id].fire;
   }
   /** Where the work is, for someone who comes from there. */
   edgeOf(id: SiteId, from: Vec2 = this.frontOf(id)): Vec2 {
-    return id === 'gate' ? GATE : this.home.repairs.edgeOf(id, from);
+    return isDungeon(id) ? rubbleAt(id) : this.home.repairs.edgeOf(id, from);
   }
   /** Somewhere to stand and build, each time a little further along. */
   standAt(id: SiteId): Vec2 {
     const { rng } = this.home;
     const front = this.frontOf(id);
-    const wide = id === 'gate' ? 0.8 : 3;
+    const wide = isDungeon(id) ? 0.9 : 3;
     const from = { x: front.x + rng.range(-wide, wide), z: front.z + rng.range(-wide, wide) };
     const edge = this.edgeOf(id, from);
-    const k = (id === 'gate' ? 1.9 : BUILDER.off) / (distance(edge, from) || 1);
+    const k = (isDungeon(id) ? ENTRANCE.rubble + BUILDER.off : BUILDER.off) / (distance(edge, from) || 1);
     return this.home.freeSpot({ x: edge.x + (from.x - edge.x) * k, z: edge.z + (from.z - edge.z) * k });
   }
 }
 
 /** For example "the red mill", to go on with inside a sentence. */
 export const siteName = (id: SiteId): string =>
-  id === 'gate' ? 'the old gate' : LANDMARKS[id].name.replace('The', 'the');
+  (isDungeon(id) ? dungeonInfo(id).name : LANDMARKS[id].name).replace('The', 'the');

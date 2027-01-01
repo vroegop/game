@@ -3,11 +3,12 @@ import type { DebugInfo } from '../src/app/debug';
 import {
   ENTRY_IDS,
   folkInfo,
-  GATE,
+  DUNGEONS,
   GREAT_FIRES,
   REPAIRS,
   VILLAGE,
   VILLAGE_STEPS,
+  type DungeonId,
   type FolkId,
 } from '../src/core/data';
 import { newHelper } from '../src/core/home/helpers';
@@ -284,18 +285,26 @@ test('picks up what stands there, and builds another one like it', async ({ page
   await expect.poll(() => ask(page, (g) => g.home.pieces.list.map((p) => p.id))).toEqual(['wall', 'wall']);
 });
 
-test('goes to the Wildlands, strikes, and comes home through the gate', async ({ page }) => {
-  await start(page, ({ player, home }) => {
+/** Puts the hero in front of the way down. */
+const standBefore = (page: Page, id: DungeonId) =>
+  page.evaluate(
+    ([x, z]) => (window as unknown as DebugWindow).__game.home.hero.place({ x: x + 3.2, z: z + 3.2 }),
+    DUNGEONS[id].at,
+  );
+
+test('clears the rubble, goes down into a dungeon, and comes home up the stairs', async ({ page }) => {
+  await start(page, ({ player }) => {
     player.items.worn = { axe: { id: 'axe1' }, pick: { id: 'pick1' } };
-    home.gate = {};
   });
-  await page.evaluate(({ x, z }) => {
-    const { position } = (window as unknown as DebugWindow).__game.home.hero;
-    position.x = x + 2;
-    position.z = z + 2;
-  }, GATE);
+  await standBefore(page, 'cellar');
   // The button breathes, which counts as moving.
-  await page.getByRole('button', { name: 'Enter the Wildlands' }).tap({ force: true });
+  await page.getByRole('button', { name: 'Clear the rubble' }).tap({ force: true });
+  await expect.poll(() => ask(page, (g) => g.home.dungeons.rubbleOf('cellar'))).toBeLessThan(1);
+  // The rest is only a matter of time.
+  await ask(page, (g) => g.home.crew.finishByHand('cellar'));
+  await page.getByRole('button', { name: 'Go down' }).tap({ force: true, timeout: 20_000 });
+  const sheet = page.getByRole('dialog', { name: 'The Rattling Cellar' });
+  await sheet.getByRole('button', { name: 'Go down' }).tap();
   await expect(page.getByRole('img', { name: '5 of 5 hearts' })).toBeVisible({ timeout: 20_000 });
   await loaded(page);
 
@@ -303,48 +312,64 @@ test('goes to the Wildlands, strikes, and comes home through the gate', async ({
   await expect.poll(() => ask(page, (g) => g.trip!.hero.busy)).toBe(true);
   expect((await debug(page)).drawCalls).toBeLessThan(80);
 
-  await ask(page, (g) => {
-    g.trip!.gemCount = 4;
-    g.trip!.hero.position.x = 0;
-    g.trip!.hero.position.z = 0;
-  });
+  // Going up takes a second tap, because it ends the trip.
+  await ask(page, (g) => (g.trip!.gemCount = 4));
+  await page.getByRole('button', { name: 'Go up', exact: true }).tap();
+  await page.getByRole('button', { name: 'Go up now' }).tap();
   await expect(page.getByRole('heading', { name: 'Safely home' })).toBeVisible({ timeout: 20_000 });
-  await page.getByRole('button', { name: 'Back to my island' }).tap();
+  await page.getByRole('button', { name: 'Back to the light' }).tap();
   await expect(page.getByRole('button', { name: /^Current quest/ })).toBeVisible({ timeout: 20_000 });
   expect(await ask(page, (g) => g.player.stock.gems)).toBe(4);
 });
+
+/** Straight down the stairs. */
+async function goDown(page: Page): Promise<void> {
+  await ask(page, (g) => g.home.dungeons.clear('cellar'));
+  await standBefore(page, 'cellar');
+  await ask(page, (g) => g.events.emit('entranceOpened', { id: 'cellar' }));
+  await page
+    .getByRole('dialog', { name: 'The Rattling Cellar' })
+    .getByRole('button', { name: 'Go down' })
+    .tap();
+  await expect(page.getByRole('button', { name: 'Strike' })).toBeVisible({ timeout: 20_000 });
+  await loaded(page);
+}
+/** Puts the hero behind the door of a room, as if every one before it is beaten. */
+const enterRoom = (page: Page, room: number) =>
+  page.evaluate((n) => {
+    const trip = (window as unknown as DebugWindow).__game.trip!;
+    trip.cleared = n - 1;
+    trip.safe = 1e6;
+    const { x0, x1, z0, z1 } = trip.plan.rooms[n]!;
+    trip.hero.place({ x: (x0 + x1) / 2, z: (z0 + z1) / 2 });
+  }, room);
 
 test('takes the bow in a fight, and shoots an arrow', async ({ page }) => {
   await start(page, ({ player }) => {
     player.items.worn = { axe: { id: 'axe4' }, sword: { id: 'sword4' }, bow: { id: 'bow2' } };
     player.stock.pack = { arrow: 12 };
   });
-  await ask(page, (g) => g.home.enterGate());
-  await expect(page.getByRole('button', { name: 'Strike' })).toBeVisible({ timeout: 20_000 });
-  await loaded(page);
+  await goDown(page);
   await page.getByRole('button', { name: 'Take your bow' }).tap();
   await expect.poll(() => ask(page, (g) => g.trip!.weapon)).toBe('bow');
+  await enterRoom(page, 1);
   // Without anybody in sight no arrow is wasted.
   await expect.poll(() => ask(page, (g) => g.trip!.target !== null), { timeout: 20_000 }).toBe(true);
   await page.getByRole('button', { name: 'Strike' }).tap();
   await expect.poll(() => ask(page, (g) => g.trip!.shotsLeft())).toBe(11);
 });
 
-test('chooses a spell before the wave, and casts it with a rune', async ({ page }) => {
+test('chooses a spell before a room, and casts it with a rune', async ({ page }) => {
   await start(page, ({ player }) => {
     player.items.worn = { axe: { id: 'axe4' }, sword: { id: 'sword4' }, staff: { id: 'staff2' } };
     player.stock.pack = { rune: 12 };
     player.xp.magic = 1e6;
   });
-  await ask(page, (g) => g.home.enterGate());
-  await expect(page.getByRole('button', { name: 'Strike' })).toBeVisible({ timeout: 20_000 });
-  // Nobody comes yet, however slow this computer is.
-  await ask(page, (g) => Object.assign(g.trip!, { rest: 1e6 }));
-  await loaded(page);
+  await goDown(page);
   await page.getByRole('button', { name: 'Take your staff' }).tap();
   await page.getByRole('radio', { name: 'Ice' }).tap();
   await expect.poll(() => ask(page, (g) => g.trip!.spell)).toBe('ice');
-  await ask(page, (g) => Object.assign(g.trip!, { rest: 0 }));
+  await enterRoom(page, 1);
   await expect.poll(() => ask(page, (g) => g.trip!.target !== null), { timeout: 20_000 }).toBe(true);
   await page.getByRole('button', { name: 'Strike' }).tap();
   await expect.poll(() => ask(page, (g) => g.trip!.shotsLeft())).toBe(11);
@@ -728,8 +753,8 @@ test('shows a new player one chapter at a time, and everything to who asks for i
   await expect(sheet.locator('.quest-card')).toHaveCount(3);
   await sheet.getByRole('button', { name: 'I know the game. Show every quest' }).tap();
   await sheet.getByRole('radio', { name: 'All open' }).tap();
-  await sheet.getByRole('button', { name: /^Wildlands/ }).tap();
-  await expect(sheet.getByRole('button', { name: /^Repair the old gate/ })).toBeVisible();
+  await sheet.getByRole('button', { name: /^Dungeons/ }).tap();
+  await expect(sheet.getByRole('button', { name: /^Clear the way down/ })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('switch', { name: 'Automatic work' })).toBeVisible();
   await page.getByRole('button', { name: /^Backpack/ }).tap();
@@ -1062,7 +1087,7 @@ test('a tap on a sign tells why it is there, and the stall says that it trades',
   const village = page.getByText(/^A village where you can trade/);
   await tapSign('.far-sign:has(img[alt="Lantern Cove"]) .round', village);
   const quest = page.getByRole('button', { name: 'Open quest' });
-  await tapSign('.edge:not(.news-edge) .round', quest);
+  await tapSign('.edge:not(.news-edge, .scout-edge) .round', quest);
   await quest.tap();
   await expect(page.getByRole('dialog', { name: 'Quests' })).toBeVisible();
 });
@@ -1142,8 +1167,8 @@ test('sells iron and a helmet to Juno, and takes some of it back', async ({ page
   await expect.poll(() => ask(page, (g) => g.player.stock.seeds)).toBeGreaterThan(2);
 });
 
-test('hunts a captain and goes home with its parts and a trophy', async ({ page }) => {
-  await start(page, ({ player }) => {
+test('beats the captain of a dungeon and brings its treasure home', async ({ page }) => {
+  await start(page, ({ player, home }) => {
     player.items.worn = {
       axe: { id: 'axe4' },
       pick: { id: 'pick4' },
@@ -1155,23 +1180,19 @@ test('hunts a captain and goes home with its parts and a trophy', async ({ page 
       boots: { id: 'boots4' },
     };
     player.stock.pack = { cog: 1 };
-    player.hunts = { prey: 'grumm', beaten: { grumm: { n: 1, rank: 1 } } };
+    player.hunts = { beaten: { grumm: { n: 1, rank: 1 } }, won: { cellar: 1 } };
+    home.dungeons = { ...home.dungeons, open: ['cellar', 'roots'], found: ['cellar', 'roots'] };
   });
-  await ask(page, (g) => g.events.emit('huntOpened', undefined));
-  const sheet = page.getByRole('dialog', { name: 'Who do you hunt?' });
-  await sheet.getByRole('radio', { name: /Someone new, wave 10/ }).tap();
-  await expect(sheet.getByRole('radio', { name: /Someone new, wave 5/ })).toBeChecked();
-  await sheet.getByRole('checkbox', { name: /old gear/ }).tap();
-  await sheet.getByRole('button', { name: 'Enter the Wildlands' }).tap();
+  await standBefore(page, 'roots');
+  await ask(page, (g) => g.events.emit('entranceOpened', { id: 'roots' }));
+  const sheet = page.getByRole('dialog', { name: 'The Hollow Roots' });
+  await sheet.getByRole('checkbox', { name: /^Use one/ }).tap();
+  await sheet.getByRole('button', { name: 'Go down' }).tap();
   await expect.poll(() => ask(page, (g) => g.trip?.boosts), { timeout: 40_000 }).toEqual(['guard']);
   await loaded(page);
 
-  // The waves before it are a matter of time, so this goes straight to the captain and makes it weak.
-  await ask(page, (g) => {
-    const trip = g.trip!;
-    trip.wave = 4;
-    trip.safe = 1e6;
-  });
+  // The rooms before it are a matter of time, so this goes straight to the captain and makes it weak.
+  await enterRoom(page, 3);
   await expect.poll(() => ask(page, (g) => g.trip!.boss?.captain?.id), { timeout: 30_000 }).toBe('skitter');
   await expect(page.getByText('Skitter the Leaper').first()).toBeVisible();
   await expect
@@ -1180,21 +1201,23 @@ test('hunts a captain and goes home with its parts and a trophy', async ({ page 
         await ask(page, (g) => {
           const trip = g.trip!;
           for (const foe of trip.foes) if (foe.ready && !foe.dead) foe.health = 0.01;
-          const [foe] = trip.foes.filter((f) => f.inReach);
+          const foe = trip.foes.find((f) => f.ready && !f.dead);
           if (foe) trip.hero.place({ x: foe.body.position.x + 1, z: foe.body.position.z });
           trip.strike();
         });
-        return ask(page, (g) => g.trip!.crossroads !== null);
+        return ask(page, (g) => g.trip!.hoard !== null);
       },
       { timeout: 60_000, intervals: [250] },
     )
     .toBe(true);
-  await expect(page.getByText('Bronze trophy of Skitter, for your wall')).toBeVisible();
-  await page.getByRole('button', { name: 'Go home now' }).tap();
-  await expect(page.getByText('You keep everything.')).toBeVisible({ timeout: 15_000 });
-  await page.getByRole('button', { name: 'Back to my island' }).tap();
+  // Whoever walks up to the chest opens it, and that is the way home.
+  await expect.poll(() => ask(page, (g) => g.trip!.wayOn !== null), { timeout: 20_000 }).toBe(true);
+  await ask(page, (g) => g.trip!.hero.place(g.trip!.wayOn!));
+  await expect(page.getByRole('heading', { name: 'Victory' })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('Bronze trophy of Skitter')).toBeVisible();
+  await page.getByRole('button', { name: 'Back to the light' }).tap();
   await loaded(page);
-  expect(await ask(page, (g) => g.player.stock.count('cog'))).toBe(2);
+  expect(await ask(page, (g) => g.home.player.hunts.isWon('roots'))).toBe(true);
 });
 
 test('wears a helmet from the gear bag, hides it, and puts a suit on a stand', async ({ page }) => {
@@ -1237,9 +1260,7 @@ test.describe('in the browser of a phone with a narrow page', () => {
   test.use({ viewport: { width: 360, height: 696 } });
 
   test('everything is smaller, and still lies where the thumb and the world are', async ({ page }) => {
-    await start(page, ({ home }) => {
-      home.gate = {};
-    });
+    await start(page, () => undefined);
     await page.mouse.move(180, 500);
     await page.mouse.down();
     await page.mouse.move(180, 520, { steps: 3 });

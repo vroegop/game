@@ -1,36 +1,55 @@
 import {
   BEST_RANK,
   CAPTAIN_IDS,
+  DUNGEON_IDS,
+  DUNGEONS,
   PART_IDS,
   PARTS,
   type BoostId,
   type CaptainId,
+  type DungeonId,
   type PartId,
   type Rank,
 } from '../data';
 import type { Stock } from './stock';
 
 export interface HuntState {
-  /** The captain that comes first on a trip. */
-  prey: CaptainId;
   /** How often each captain was beaten, and how strong the strongest was. */
   beaten: Partial<Record<CaptainId, { n: number; rank: Rank }>>;
+  /** How often each dungeon was beaten. */
+  won: Partial<Record<DungeonId, number>>;
 }
-export const newHunts = (): HuntState => ({ prey: 'grumm', beaten: {} });
+export const newHunts = (): HuntState => ({ beaten: {}, won: {} });
 
-/** What the player knows about the captains of the Wildlands, and what they take along to fight them. */
+/** What the player knows about the dungeons and their captains, and what they take along. */
 export class Hunts {
-  prey: CaptainId;
   readonly beaten: HuntState['beaten'];
+  readonly won: HuntState['won'];
   /** Parts for the next trip. They are paid when it starts. */
   readonly packed = new Set<PartId>();
 
   constructor(from: HuntState = newHunts()) {
-    this.prey = from.prey;
     this.beaten = structured(from.beaten);
+    this.won = { ...from.won };
   }
   save(): HuntState {
-    return { prey: this.prey, beaten: structured(this.beaten) };
+    return { beaten: structured(this.beaten), won: { ...this.won } };
+  }
+
+  isWon(id: DungeonId): boolean {
+    return !!this.won[id];
+  }
+  get conquered(): DungeonId[] {
+    return DUNGEON_IDS.filter((id) => this.won[id]);
+  }
+  /** The highest difficulty that the player beat, or 0. */
+  get deepest(): number {
+    return Math.max(0, ...this.conquered.map((id) => DUNGEONS[id].difficulty));
+  }
+  /** Returns whether it was the first time. */
+  conquer(id: DungeonId): boolean {
+    this.won[id] = (this.won[id] ?? 0) + 1;
+    return this.won[id] === 1;
   }
 
   /** The strongest that the player beat of this captain, or 0. Their trophy looks like it. */

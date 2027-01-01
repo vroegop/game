@@ -16,7 +16,7 @@ export function GameCanvas() {
   const screen = useGame((s) => s.screen.current);
   const quality = useGame((s) => s.settings.quality);
   const id = screenDefs[screen].world;
-  // A new trip is a new world, also when the last one was the Wildlands too.
+  // A new trip is a new world, also when the last one was a dungeon too.
   const key = `${id}-${useGame((s) => s.trips)}`;
   // Canvas applies its dpr on every render, so the live value has to be the prop itself.
   const [pixelRatio, setPixelRatio] = useState(() => Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));

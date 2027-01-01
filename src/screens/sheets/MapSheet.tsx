@@ -1,9 +1,11 @@
 import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLive } from '../../app/live';
-import { FIRE_PICTURES, landmarkPicture } from '../../app/names';
+import { dungeonPicture, FIRE_PICTURES, landmarkPicture } from '../../app/names';
 import { aboutSign, stillNeeded } from '../../app/signs';
 import { useGame } from '../../app/store';
 import {
+  dungeonAt,
+  dungeonInfo,
   isIslet,
   isleInfo,
   isletInfo,
@@ -40,6 +42,7 @@ import {
 import { calm } from '../../render/engine/frame';
 import { Button } from '../../ui/Button';
 import { Cost } from '../../ui/Cost';
+import { Difficulty } from '../../ui/Difficulty';
 import { Icon } from '../../ui/Icon';
 import { Picture } from '../../ui/Picture';
 import { useClock } from '../../ui/hooks';
@@ -129,14 +132,18 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
   };
   const { repairs } = home;
   const { hero, helpers, guide, pieces, boat, plants, strangers } = home;
-  const { surprises, greatFires, folk, village } = home;
+  const { surprises, greatFires, folk, village, dungeons } = home;
+  const known = useLive(() => dungeons.known);
+  const lookInto = useGame((s) => s.lookInto);
   const { at: treasure } = surprises.treasure;
   const beds = pieces.ownBeds;
   const outdoors = helpers.filter(({ body }) => !body.hidden);
   const { pinned } = player.quests;
   const target = guide.landmark();
-  // The next landmark and the village already have a sign of their own.
-  const goal = target && target.type !== 'place' && target.type !== 'trader' ? placeOf(target) : null;
+  // The next landmark, the village and a dungeon already have a sign of their own.
+  const isShown = target?.type === 'dungeon' && known.includes(target.id);
+  const goal =
+    target && target.type !== 'place' && target.type !== 'trader' && !isShown ? placeOf(target) : null;
   return (
     <Sheet title="Your world" leaving={leaving} onClose={onClose}>
       <div
@@ -271,6 +278,19 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
               <Picture id={FIRE_PICTURES[id]} label={info.name} />
             </MapPlace>
           ))}
+        {known.map((id) => (
+          <Button
+            key={id}
+            look="plain"
+            className={`map__place map__sign map__sign--dungeon ${target?.type === 'dungeon' && target.id === id ? 'map__sign--goal map__at--edge' : ''}`}
+            style={towards(dungeonAt(id))}
+            aria-label={`${dungeonInfo(id).name}, difficulty ${dungeonInfo(id).difficulty}`}
+            onClick={() => lookInto(id)}
+          >
+            <Picture id={dungeonPicture(id)} />
+            <Difficulty level={dungeonInfo(id).difficulty} won={player.hunts.isWon(id)} />
+          </Button>
+        ))}
         {folk.living.map((neighbor) => (
           <i
             key={neighbor.id}

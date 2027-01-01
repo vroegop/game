@@ -1,20 +1,24 @@
 import type { PictureId } from '../assets/pictures';
 import {
+  dungeonInfo,
   entries,
   GOODS,
   GREAT_FIRES,
   helperInfo,
+  isDungeon,
   JOBS,
   LANDMARKS,
   livestockInfo,
   pieceInfo,
   questInfo,
   repairInfo,
+  SCOUT,
   total,
   TRADER,
   VILLAGE,
   WAYS,
   type DeedId,
+  type DungeonId,
   type FireId,
   type Goods,
   type LandmarkId,
@@ -27,7 +31,7 @@ import type { Helper } from '../core/home/helpers';
 import { whoIn, type Barn } from '../core/home/livestock';
 import type { Station } from '../core/home/works';
 import { inWords, lowerFirst } from './feedback';
-import { FIRE_PICTURES, landmarkPicture, STUCK, upperFirst } from './names';
+import { dungeonPicture, FIRE_PICTURES, landmarkPicture, STUCK, upperFirst } from './names';
 import { barnSign, buildSign, campSign, fireSign } from './overlay';
 
 /** What a sign in the world, or on the map, tells to whoever taps it. */
@@ -73,10 +77,12 @@ export function aboutSign(name: string, game: Game): SignWords | null {
 
 function aboutPlace(name: string, game: Game): SignWords | null {
   const { home, player } = game;
-  const { surprises, boat, gate, dock } = home;
+  const { surprises, boat, dock } = home;
   if (name in LANDMARKS) return aboutLandmark(name as LandmarkId, game);
   if (name.startsWith('fire-') && name.slice(5) in GREAT_FIRES)
     return aboutFire(name.slice(5) as FireId, game);
+  const dungeon = name.replace('dungeon-', '');
+  if (isDungeon(dungeon)) return aboutDungeon(dungeon, game);
   switch (name) {
     case 'hero':
       return { picture: 'map', name: 'You are here', why: 'The arrow points the way you look.' };
@@ -84,23 +90,6 @@ function aboutPlace(name: string, game: Game): SignWords | null {
       return { picture: 'house', name: 'Your house', why: 'You sleep here, and the day begins here.' };
     case 'camp':
       return { picture: 'campfire', name: 'Your camp', why: 'You can build around every campfire.' };
-    case 'gate':
-    case 'gate-price':
-      return gate.open
-        ? {
-            picture: 'gate',
-            name: 'The gate',
-            why: 'Behind it are the Wildlands, with skeletons to fight and rare things to win.',
-          }
-        : {
-            picture: 'gate',
-            name: 'The old gate',
-            why: total(gate.left)
-              ? 'It leads to the Wildlands. Bring this to repair it.'
-              : 'It leads to the Wildlands. A helper has to repair it.',
-            goods: gate.left,
-            quest: questFor(game, 'gate'),
-          };
     case 'dock-price':
       return {
         picture: 'dock',
@@ -210,6 +199,32 @@ function aboutLandmark(id: LandmarkId, game: Game): SignWords {
   return { ...about, why: `A ruin. Repair it for ${lowerFirst(gives)}.${now}`, goods: left, quest };
 }
 
+function aboutDungeon(id: DungeonId, game: Game): SignWords {
+  const { dungeons, crew } = game.home;
+  const { name, difficulty, rooms } = dungeonInfo(id);
+  const about = { picture: dungeonPicture(id), name: `${name}, difficulty ${difficulty}` };
+  const isWon = game.player.hunts.isWon(id);
+  if (isWon)
+    return { ...about, why: 'You beat its captain. Go down again for more gems, coins and rare parts.' };
+  if (dungeons.open.has(id))
+    return {
+      ...about,
+      why: `The way down is clear. Behind ${rooms - 1} rooms of skeletons its captain sits on a treasure.`,
+      quest: questFor(game, 'dungeon'),
+    };
+  const helper = crew.of(id)?.by;
+  if (helper)
+    return {
+      ...about,
+      why: `${helperInfo(helper).name} clears the rubble, also while you are away. Dig along, and it goes faster.`,
+      quest: questFor(game, 'cleared'),
+    };
+  const why = dungeons.canClear(id)
+    ? 'Rubble blocks the way down. Dig it out with your pickaxe, or let a helper go on with it.'
+    : `Rubble blocks the way down. Beat a dungeon of difficulty ${dungeonInfo(dungeons.before(id)).difficulty} first.`;
+  return { ...about, why, quest: questFor(game, 'cleared') };
+}
+
 function aboutFire(id: FireId, game: Game): SignWords {
   const fire = game.home.greatFires.of(id);
   const { name, gift, gives } = fire.info;
@@ -234,6 +249,13 @@ function aboutFire(id: FireId, game: Game): SignWords {
 // ---------- People ----------
 
 function aboutSomeone(name: string, game: Game): SignWords | null {
+  if (name === 'scout' || name === 'scout-edge')
+    return {
+      picture: 'rattle',
+      name: SCOUT.name,
+      why: 'A little skeleton that wants to show you something. Walk after it. It waits for you.',
+      quest: questFor(game, 'cleared', 'dungeon'),
+    };
   const { strangers, folk, helpers } = game.home;
   const caller = [...strangers.list, ...folk.campers].find(({ id }) => name === `stranger-${id}`);
   if (caller)
@@ -288,6 +310,7 @@ function aboutWork(name: string, game: Game): SignWords | null {
   const station = works.list.find(({ key }) => name === `works-${key}`);
   if (station) return aboutStation(station);
   const build = crew.list.find(({ id }) => name === buildSign(id));
+  if (build && isDungeon(build.id)) return aboutDungeon(build.id, game);
   if (build) return { picture: 'hammer', name: upperFirst(siteName(build.id)), why: whoBuilds(game, build) };
   const hearth = hearths.list.find((one) => name === fireSign(one));
   if (hearth)

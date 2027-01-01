@@ -1,0 +1,267 @@
+import { DUNGEONS, HALLS, type DungeonId } from '../data';
+import { clamp, distance, type Vec2 } from '../math';
+import type { Rng } from '../rng';
+
+/** Squares of the world with straight sides, between the lines of their walls. */
+export interface Rect {
+  x0: number;
+  z0: number;
+  x1: number;
+  z1: number;
+}
+export type Side = 'up' | 'right' | 'down' | 'left';
+export const SIDES: Record<Side, Vec2> = {
+  up: { x: 0, z: -1 },
+  right: { x: 1, z: 0 },
+  down: { x: 0, z: 1 },
+  left: { x: -1, z: 0 },
+};
+const OPPOSITE: Record<Side, Side> = { up: 'down', down: 'up', left: 'right', right: 'left' };
+
+/** What stands in a room. Barrels and crates break, and the rest is in the way. */
+export type FittingId = 'pillar' | 'barrel' | 'crate' | 'stairs' | 'chest';
+export interface Fitting extends Vec2 {
+  readonly id: FittingId;
+  readonly r: number;
+  readonly turn: number;
+}
+export const isBreakable = ({ id }: Fitting) => id === 'barrel' || id === 'crate';
+
+export interface Room extends Rect {
+  readonly kind: 'entry' | 'room' | 'throne';
+  readonly fittings: Fitting[];
+}
+/** Between room n and room n + 1. */
+export interface Passage {
+  /** The way it leads. */
+  readonly side: Side;
+  readonly hall: Rect;
+  /** The middle of both openings, on the line of the wall. */
+  readonly out: Vec2;
+  readonly in: Vec2;
+}
+export interface Plan {
+  readonly rooms: Room[];
+  readonly passages: Passage[];
+}
+
+const { cell: CELL } = HALLS;
+export const middleOf = ({ x0, z0, x1, z1 }: Rect): Vec2 => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2 });
+const meets = (a: Rect, b: Rect, gap: number) =>
+  a.x0 < b.x1 + gap && b.x0 < a.x1 + gap && a.z0 < b.z1 + gap && b.z0 < a.z1 + gap;
+
+/** Counted in squares: a room that is entered through `at`, somewhere in the middle of its side. */
+function besides(at: Vec2, side: Side, wide: number, deep: number, slide: number): Rect {
+  const { x, z } = SIDES[side];
+  if (x) {
+    const z0 = at.z - slide;
+    return { x0: x > 0 ? at.x : at.x - wide + 1, x1: x > 0 ? at.x + wide : at.x + 1, z0, z1: z0 + deep };
+  }
+  const x0 = at.x - slide;
+  return { x0, x1: x0 + wide, z0: z > 0 ? at.z : at.z - deep + 1, z1: z > 0 ? at.z + deep : at.z + 1 };
+}
+
+/** Lays rooms after each other, without one on top of another. Returns null when it got stuck. */
+function tryPlan(id: DungeonId, rng: Rng): { squares: Rect[]; halls: Rect[]; sides: Side[] } | null {
+  const { rooms } = DUNGEONS[id];
+  const squares: Rect[] = [{ x0: 0, z0: 0, x1: HALLS.entry, z1: HALLS.entry }];
+  const halls: Rect[] = [];
+  const sides: Side[] = [];
+  for (let n = 1; n <= rooms; n++) {
+    const from = squares.at(-1)!;
+    const before = sides.at(-1);
+    // Never back the way it came, and the first door lies opposite the stairs.
+    const open: Side[] = before
+      ? (['up', 'right', 'left'] as const).filter((side) => side !== OPPOSITE[before])
+      : ['up'];
+    const side = rng.pick(open);
+    const isLast = n === rooms;
+    const size = () => (isLast ? HALLS.throne : rng.int(HALLS.room[0], HALLS.room[1]));
+    const [wide, deep] = [size(), size()];
+    const { x, z } = SIDES[side];
+    // The square of the corridor next to the wall: never in a corner of the room.
+    const along = x ? [from.z0, from.z1] : [from.x0, from.x1];
+    const [least, most] = [along[0]! + 1, along[1]! - 2];
+    const at = before ? rng.int(least, most) : least;
+    const first = x
+      ? { x: x > 0 ? from.x1 : from.x0 - 1, z: at }
+      : { x: at, z: z > 0 ? from.z1 : from.z0 - 1 };
+    const last = { x: first.x + x * (HALLS.corridor - 1), z: first.z + z * (HALLS.corridor - 1) };
+    const hall = {
+      x0: Math.min(first.x, last.x),
+      z0: Math.min(first.z, last.z),
+      x1: Math.max(first.x, last.x) + 1,
+      z1: Math.max(first.z, last.z) + 1,
+    };
+    // The captain stands opposite the door of its hall.
+    const width = x ? deep : wide;
+    const slide = isLast ? (width - 1) / 2 : rng.int(1, width - 2);
+    const room = besides({ x: last.x + x, z: last.z + z }, side, wide, deep, slide);
+    if (squares.some((other) => meets(other, room, 1))) return null;
+    if (halls.some((other) => meets(other, room, 1))) return null;
+    if (squares.some((other) => other !== from && meets(other, hall, 0))) return null;
+    squares.push(room);
+    halls.push(hall);
+    sides.push(side);
+  }
+  return { squares, halls, sides };
+}
+const inPaces = ({ x0, z0, x1, z1 }: Rect): Rect => ({
+  x0: x0 * CELL,
+  z0: z0 * CELL,
+  x1: x1 * CELL,
+  z1: z1 * CELL,
+});
+
+/** Another layout on every visit. */
+export function planOf(id: DungeonId, rng: Rng): Plan {
+  let made = tryPlan(id, rng);
+  while (!made) made = tryPlan(id, rng);
+  const { squares, halls, sides } = made;
+  const passages = halls.map((squaresOfHall, i): Passage => {
+    const hall = inPaces(squaresOfHall);
+    const { x, z } = SIDES[sides[i]!];
+    const { x: mx, z: mz } = middleOf(hall);
+    const half = (HALLS.corridor * CELL) / 2;
+    return {
+      side: sides[i]!,
+      hall,
+      out: { x: mx - x * half, z: mz - z * half },
+      in: { x: mx + x * half, z: mz + z * half },
+    };
+  });
+  const rooms = squares.map((square, n): Room => {
+    const rect = inPaces(square);
+    const kind = n === 0 ? 'entry' : n === squares.length - 1 ? 'throne' : 'room';
+    const doors = [passages[n - 1]?.in, passages[n]?.out].filter((door) => door !== undefined);
+    return { ...rect, kind, fittings: furnish(rect, kind, doors, sides[n - 1], rng) };
+  });
+  return { rooms, passages };
+}
+
+function furnish(rect: Rect, kind: Room['kind'], doors: Vec2[], side: Side | undefined, rng: Rng): Fitting[] {
+  const middle = middleOf(rect);
+  const list: Fitting[] = [];
+  if (kind === 'entry') {
+    list.push({ id: 'stairs', x: middle.x, z: rect.z1 - 1.6, r: 0, turn: Math.PI });
+  } else {
+    // In even rooms pillars stand on lines between squares, and in odd ones a little closer.
+    const [far, wide] = kind === 'throne' ? [7, 7] : [rng.range(4, 5), rng.range(4, 5)];
+    const shape = kind === 'throne' ? 'four' : rng.pick(['none', 'two', 'two', 'four'] as const);
+    const turned = rng.chance(0.5);
+    const places: [number, number][] =
+      shape === 'none'
+        ? []
+        : shape === 'four'
+          ? [
+              [-1, -1],
+              [1, -1],
+              [-1, 1],
+              [1, 1],
+            ]
+          : turned
+            ? [
+                [-1, 0],
+                [1, 0],
+              ]
+            : [
+                [-1, -1],
+                [1, 1],
+              ];
+    for (const [x, z] of places)
+      list.push({
+        id: 'pillar',
+        x: middle.x + x * wide,
+        z: middle.z + z * far,
+        r: HALLS.pillar,
+        turn: 0,
+      });
+  }
+  if (kind === 'throne') {
+    const { x, z } = SIDES[side!];
+    const half = (x ? rect.x1 - rect.x0 : rect.z1 - rect.z0) / 2 - 2.4;
+    const at = { x: middle.x + x * half, z: middle.z + z * half };
+    list.push({ id: 'chest', ...at, r: 1, turn: Math.atan2(-x, -z) });
+  }
+  // Barrels and crates stand together in corners, and never in front of a door.
+  const corners: [number, number][] = [
+    [-1, -1],
+    [1, -1],
+    [-1, 1],
+    [1, 1],
+  ];
+  for (const [x, z] of rng.shuffle(corners).slice(0, kind === 'entry' ? 1 : rng.int(1, 3))) {
+    const corner = { x: x > 0 ? rect.x1 : rect.x0, z: z > 0 ? rect.z1 : rect.z0 };
+    const spots: [number, number][] = [
+      [1.25, 1.25],
+      [2.5, 1.2],
+      [1.2, 2.5],
+    ];
+    for (const [dx, dz] of spots.slice(0, rng.int(1, 3))) {
+      const at = { x: corner.x - x * dx, z: corner.z - z * dz };
+      if (doors.some((door) => distance(door, at) < 2.6)) continue;
+      if (list.some((other) => distance(other, at) < other.r + 0.9)) continue;
+      const id = rng.chance(0.55) ? 'barrel' : 'crate';
+      list.push({ id, ...at, r: 0.55, turn: rng.range(0, Math.PI * 2) });
+    }
+  }
+  return list;
+}
+
+/** The ground that somebody can walk on, as rectangles that overlap in the doors. */
+export class Ground {
+  private readonly rooms: Rect[];
+  private readonly halls: Rect[];
+  private readonly doors: { out: Rect; in: Rect }[];
+  constructor({ rooms, passages }: Plan) {
+    const { wall, opening } = HALLS;
+    const shrink = (rect: Rect, x: number, z: number): Rect => ({
+      x0: rect.x0 + x,
+      z0: rect.z0 + z,
+      x1: rect.x1 - x,
+      z1: rect.z1 - z,
+    });
+    this.rooms = rooms.map((room) => shrink(room, wall, wall));
+    this.halls = passages.map(({ hall }) => shrink(hall, wall, wall));
+    this.doors = passages.map(({ side, ...passage }) => {
+      const through = (at: Vec2): Rect => {
+        const [dx, dz] = SIDES[side].x ? [2.5, opening] : [opening, 2.5];
+        return { x0: at.x - dx, z0: at.z - dz, x1: at.x + dx, z1: at.z + dz };
+      };
+      return { out: through(passage.out), in: through(passage.in) };
+    });
+  }
+  /** Where somebody can go who is in a room with closed doors, or who opened every door before room `reached` + 1. */
+  within(room: number, shut: boolean, reached: number): Rect[] {
+    if (shut) return [this.rooms[room]!];
+    const list: Rect[] = [];
+    for (let n = 0; n <= reached; n++) list.push(this.rooms[n]!);
+    for (let n = 0; n <= Math.min(reached, this.halls.length - 1); n++) {
+      list.push(this.halls[n]!, this.doors[n]!.out, this.doors[n]!.in);
+      if (n === reached) list.push(this.rooms[n + 1]!);
+    }
+    return list;
+  }
+}
+/** Whether a round body stands on one of them. */
+export const standsOn = (rects: readonly Rect[], { x, z }: Vec2, r = 0) =>
+  rects.some((a) => x >= a.x0 + r && x <= a.x1 - r && z >= a.z0 + r && z <= a.z1 - r);
+/** Brings a round body back to the closest place where it can stand. */
+export function keepOn(rects: readonly Rect[], p: Vec2, r: number): void {
+  if (standsOn(rects, p, r)) return;
+  let best = Infinity;
+  let [bx, bz] = [p.x, p.z];
+  for (const { x0, z0, x1, z1 } of rects) {
+    const x = clamp(p.x, x0 + r, x1 - r);
+    const z = clamp(p.z, z0 + r, z1 - r);
+    const d = Math.hypot(x - p.x, z - p.z);
+    if (d >= best) continue;
+    best = d;
+    [bx, bz] = [x, z];
+  }
+  p.x = bx;
+  p.z = bz;
+}
+/** Which room somebody is in, a little way from its walls, or -1. */
+export const roomAt = (rooms: readonly Rect[], p: Vec2, r: number) =>
+  rooms.findIndex((room) => standsOn([room], p, r));

@@ -91,7 +91,7 @@ export const MASTERY = {
     { level: 12 },
     { text: 'Beat 150 skeletons with what they fear', deed: 'feared', of: 150 },
     { text: 'Win all 3 golden trophies', deed: 'golden', of: 3 },
-    { text: 'Beat wave 16', deed: 'wave', of: 16 },
+    { text: 'Beat a dungeon of difficulty 8', deed: 'dungeon', of: 8 },
     { level: 35 },
   ],
   swords: [
@@ -137,7 +137,7 @@ export const MASTERS: Record<SkillId, string> = {
   cooking: 'Master cook',
   carrying: 'Strong as an ox',
   crafting: 'Master crafter',
-  combat: 'Hero of the Wildlands',
+  combat: 'Hero of the deep',
   swords: 'Master of swords',
   archery: 'Master archer',
   magic: 'Master mage',

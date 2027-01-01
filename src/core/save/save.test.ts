@@ -229,20 +229,17 @@ describe('game save', () => {
     expect(questsOf(old(0, {})).pinned).toBe('flint');
     expect(questsOf(old(2, { axe: 1 })).pinned).toBe('pick');
 
-    // Halfway: the house comes first now. The gate, a wave and the furnace count when their turn comes.
+    // Halfway: the house comes first now. The furnace counts when its turn comes.
     const halfway = questsOf(
       old(9, { axe: 1, pick: 1 }, { best: 2, stock: { ...player.stock, hasChest: true } }),
     );
     expect(halfway.pinned).toBe('room');
-    expect(halfway.best).toBe(2);
     for (const id of ['room', 'bed', 'sleep'] as const) halfway.finish(id);
-    expect(halfway.ready).toEqual(['gate']);
-    halfway.finish('gate');
-    expect(halfway.ready).toContain('wave2');
+    expect(halfway.open).toContain('rubble');
 
     const far = questsOf(old(14, { axe: 2, pick: 2 }, { best: 4 }));
     expect(far.isDone('forge')).toBe(true);
-    expect(far.open).toEqual(expect.arrayContaining(['meet', 'furnish', 'bronze', 'wave5']));
+    expect(far.open).toEqual(expect.arrayContaining(['meet', 'furnish', 'bronze', 'dungeon1']));
   });
 
   it('moves a home from the small island of version 8 to the large one', () => {
@@ -526,7 +523,7 @@ describe('game save', () => {
       const quests = { counts: { wave }, done: ['sleep'], pinned: 'smelt' };
       return { settings, home, player: { ...player, hunts: undefined, quests } };
     };
-    expect(fromVersion(21, old(4)).player.hunts).toEqual({ prey: 'grumm', beaten: {} });
+    expect(fromVersion(21, old(4)).player.hunts).toEqual({ beaten: {}, won: {} });
     expect(fromVersion(21, old(12)).player.hunts.beaten).toEqual({ grumm: { n: 2, rank: 2 } });
     const best = fromVersion(21, old(23)).player;
     expect(best.hunts.beaten).toEqual({ grumm: { n: 4, rank: 3 } });
@@ -789,6 +786,39 @@ describe('game save', () => {
     const now = fromVersion(57, { settings, player: { ...player, stock }, home: old as never });
     expect(now.player.stock.coins).toBe(120);
     expect(now.home.surprises.trader).toMatchObject({ wares: null, market: { bought: {}, wanted: [] } });
+  });
+  it('turns the waves of version 58 into dungeons that were beaten', () => {
+    const old = (change: {
+      gate?: object;
+      beaten?: Record<string, { n: number; rank: number }>;
+      wave?: number;
+      done?: string[];
+      pinned?: string;
+    }) => {
+      const { player, home, settings } = defaultSave();
+      const { gate = {}, beaten = {}, wave = 0, done = [], pinned = 'smelt' } = change;
+      const quests = { ...player.quests, counts: { wave, gate: 1 }, done: ['sleep', ...done], pinned };
+      const rest: Partial<typeof home> = { ...home };
+      delete rest.dungeons;
+      const builds = [{ id: 'gate', by: null, time: 60, left: 5, meanwhile: null }];
+      return fromVersion(59, {
+        settings,
+        player: { ...player, quests, hunts: { prey: 'whisper', beaten } } as never,
+        home: { ...rest, gate, builds: Object.keys(gate).length ? builds : [] } as never,
+      });
+    };
+    const fresh = old({ gate: { wood: 6 }, pinned: 'gate' });
+    expect(fresh.home).toMatchObject({ builds: [], dungeons: { open: [], found: [], marked: [] } });
+    expect(fresh.player.quests.pinned).toBe('rubble');
+    // An open gate is an open cellar.
+    expect(old({}).home.dungeons.open).toEqual(['cellar']);
+    const beaten = { grumm: { n: 3, rank: 2 }, skitter: { n: 1, rank: 1 } };
+    const far = old({ beaten, wave: 16, done: ['gate', 'wave2', 'wave5', 'hang', 'wave10'] });
+    expect(far.player.hunts).toEqual({ beaten, won: { cellar: 1, roots: 1, amber: 1 } });
+    expect(far.home.dungeons.open).toEqual(['cellar', 'roots', 'amber']);
+    expect(far.player.quests.done).toEqual(['sleep', 'rubble', 'dungeon1', 'dungeon2', 'hang', 'dungeon5']);
+    // Wave 16 was a star of mastery, and still is one.
+    expect(far.player.quests.counts).toMatchObject({ dungeon: 8, dungeons: 3, cleared: 3 });
   });
   it('keeps the book, its prizes and the cape', () => {
     const save = defaultSave();

@@ -60,7 +60,7 @@ export function unlockName(unlock: Unlock): string {
     case 'meal':
       return GOODS[unlock.id].name;
     case 'boost':
-      return `${BOOSTS[unlock.id].name} in the Wildlands`;
+      return `${BOOSTS[unlock.id].name} in a dungeon`;
     case 'hunt':
       return 'The white stag shows itself';
     case 'catch':

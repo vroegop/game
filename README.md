@@ -1,14 +1,14 @@
 # Campfire Isles
 
 A mobile-first 3D game built with the KayKit collection. Web first, Android after that. Gather wood and ore on
-your own island, build a home that brings helpers, forge better tools, and go through the gate to the Wildlands
-to fight three captains for gems, trophies and rare parts that nothing else can make.
+your own island, build a home that brings helpers, forge better tools, and clear the way down into nine dungeons
+to fight their captains for gems, trophies and rare parts that nothing else can make.
 
 **Play it:** https://vroegop.github.io/game/ always has the latest `main` that passed all checks.
 
-| Title                                   | Your island                          | Building                              | The Wildlands                                |
-| --------------------------------------- | ------------------------------------ | ------------------------------------- | -------------------------------------------- |
-| ![Title screen](docs/images/title.webp) | ![The island](docs/images/home.webp) | ![Build mode](docs/images/build.webp) | ![The Wildlands](docs/images/wildlands.webp) |
+| Title                                   | Your island                          | Building                              | A dungeon                              |
+| --------------------------------------- | ------------------------------------ | ------------------------------------- | -------------------------------------- |
+| ![Title screen](docs/images/title.webp) | ![The island](docs/images/home.webp) | ![Build mode](docs/images/build.webp) | ![A dungeon](docs/images/dungeon.webp) |
 
 ## Run it
 
@@ -20,7 +20,7 @@ npm run dev        # prints a URL for your phone too, on the same Wi-Fi
 ```
 
 Walk with a thumb anywhere on the screen, or with WASD or the arrow keys. Stand still near something to work
-on it. While fishing, press the button when the ring is on the gold. In the Wildlands the left half walks, and a tap on the right half or the space bar strikes. Q takes the other weapon.
+on it. While fishing, press the button when the ring is on the gold. In a dungeon the left half walks, and a tap on the right half or the space bar strikes. Q takes the other weapon.
 
 Add `?debug` to the URL for frame rate, draw calls and render resolution. This also works in a
 production build on a real phone. It also puts the running game on `window.__game`.
@@ -58,12 +58,12 @@ or animation name is a compile error. See [docs/ASSETS.md](docs/ASSETS.md) for w
 ```
 src/core/       Game logic. Plain TypeScript: no React, Three.js or browser. All unit tests are here.
   data/         Every number and name the game is tuned with
-  rules/        Small pure rules: storage, building grid, paths, skills, waves
-  home/ wild/   The two simulations. game.ts holds them together with the player
+  rules/        Small pure rules: storage, building grid, paths, skills, rooms of a dungeon
+  home/ dungeon/  The two simulations. game.ts holds them together with the player
 src/render/     Draws the simulation with Three.js
   engine/       Stage, light, water, particles, characters, many copies of one model
-  craft/        Models made in code: walls, roofs, tools, the gate
-  home/ wild/   The views of each world
+  craft/        Models made in code: walls, roofs, tools, dungeons
+  home/ dungeon/  The views of each world
 src/screens/    One component per screen, and the sheets
 src/ui/         Buttons, pictures and other shared UI
 src/app/        Store, startup and feedback, which connect the layers

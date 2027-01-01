@@ -1,4 +1,6 @@
 import {
+  DUNGEON_IDS,
+  dungeonInfo,
   ARMOUR_SLOTS,
   CAPTAIN_IDS,
   captainInfo,
@@ -211,11 +213,12 @@ export function todoOf(home: HomeSim, id: QuestId): Todo[] {
       return CAPTAIN_IDS.map((c) => line(nameOf(c), hunts.rankOf(c) > 0));
     case 'golden':
       return CAPTAIN_IDS.map((c) => line(nameOf(c), hunts.rankOf(c) >= BEST_RANK));
-    case 'gate':
-      return [
-        workOf({ bring: home.gate.cost }, !!home.crew.of('gate'), home.gate.left),
-        line('A helper builds with it', false),
-      ];
+    case 'dungeons':
+      return DUNGEON_IDS.map((id) => {
+        const { name, difficulty } = dungeonInfo(id);
+        const isKnown = home.dungeons.known.includes(id) || hunts.isWon(id);
+        return line(isKnown ? name : `Difficulty ${difficulty}`, hunts.isWon(id));
+      });
     case 'dock':
       return [{ text: 'Bring', done: false, goods: leftOf(home.dock.left) }];
     case 'smelt':

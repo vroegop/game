@@ -243,11 +243,11 @@ const puff = new Object3D();
 /** A tall column of smoke that the wind bends. It shows from far away where someone is. One draw call. */
 export class Smoke {
   readonly object: InstancedMesh;
-  constructor() {
+  constructor(color: string = palette.smoke[1], opacity = 0.13) {
     const material = new MeshBasicMaterial({
-      color: palette.smoke[1],
+      color,
       transparent: true,
-      opacity: 0.13,
+      opacity,
       depthWrite: false,
     });
     this.object = new InstancedMesh(new IcosahedronGeometry(1, 1), material, PUFFS);

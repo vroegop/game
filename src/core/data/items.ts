@@ -3,7 +3,7 @@ import { total, type GoodId, type Goods } from './goods';
 import { XP, type Needs, type SkillId } from './skills';
 import type { StonePerk } from './stones';
 import { coinsForGear } from './market';
-import type { Fighting } from './wildlands';
+import type { Fighting } from './fighting';
 
 /** What the hero wears by body part, the head first. All five of one kind are a set. */
 export const ARMOUR_SLOTS = ['helmet', 'plate', 'gloves', 'legs', 'boots'] as const;

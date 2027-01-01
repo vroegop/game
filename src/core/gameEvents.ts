@@ -7,6 +7,7 @@ import type {
   EntryId,
   GearId,
   CropId,
+  DungeonId,
   ItemId,
   FireId,
   FolkId,
@@ -55,12 +56,13 @@ import type { Stranger } from './home/strangers';
 import type { Company } from './home/prey';
 import type { Noticed, SoundId, WhyNoHunt } from './home/stalk';
 import type { Station } from './home/works';
+import type { FittingId } from './dungeon/plan';
 import type { Vec2 } from './math';
 import type { PrizeId } from './rules/book';
 import type { Room } from './rules/grid';
 import type { RoomState } from './rules/houses';
 import type { Quest } from './rules/quests';
-import type { Foe, Warning } from './wild/foe';
+import type { Foe, Warning } from './dungeon/foe';
 
 export type HintId =
   | 'needs-axe'
@@ -449,11 +451,23 @@ export interface GameEvents {
   treeGrown: { tree: Tree; from: number };
   /** The player chose where a house comes. */
   housePlanned: { at: Vec2 };
-  gateFed: { delivered: number };
-  gateOpened: undefined;
-  gateEntered: undefined;
-  /** The hunt board at the gate: which captain comes first, and what to take along. */
-  huntOpened: undefined;
+
+  // The ways down
+  /** The player stands before one for the first time. */
+  dungeonFound: { id: DungeonId };
+  /** It is on the map now, without having been there. */
+  dungeonMarked: { id: DungeonId };
+  /** A blow in the rubble, and the part that is left of it. */
+  rubbleBlow: { id: DungeonId; at: Vec2; left: number };
+  /** The way is free. */
+  dungeonCleared: { id: DungeonId };
+  /** What waits below, before the player goes down. */
+  entranceOpened: { id: DungeonId };
+  /** A small skeleton climbs up, calls, slips into the rubble, or goes back into the ground. */
+  scoutCame: { id: DungeonId; at: Vec2 };
+  scoutCalls: { at: Vec2 };
+  scoutHome: { id: DungeonId };
+  scoutSinks: { at: Vec2 };
 
   // Helpers
   /** Someone in the world has something to say. */
@@ -487,10 +501,18 @@ export interface GameEvents {
   /** `hearts` is how many the neighbour has for the player now, and `up` when that is one more. */
   favorDone: { id: FolkId; gems: number; hearts: number; up: boolean };
 
-  // The Wildlands
-  waveStarted: { wave: number };
-  waveBeaten: { wave: number };
-  boostsOffered: { wave: number };
+  // In a dungeon
+  /** The doors fall shut, and those who rest here climb up. */
+  roomEntered: { room: number; isThrone: boolean };
+  /** Everybody fell, and the door to the next room opens. */
+  roomCleared: { room: number };
+  /** A barrel or a crate. */
+  crateBroken: { at: Vec2; id: FittingId };
+  coinPicked: undefined;
+  /** The captain fell, and what its chest holds is the player's. */
+  dungeonBeaten: { id: DungeonId; isFirst: boolean };
+  hoardOpened: { at: Vec2; gems: number; coins: number; isFirst: boolean };
+  boostsOffered: { room: number };
   boostTaken: undefined;
   swung: { perfect: boolean };
   bowDrawn: { perfect: boolean };
@@ -502,13 +524,13 @@ export interface GameEvents {
   spellBurst: { at: Vec2; spell: SpellId; radius: number };
   /** Lightning goes on to the next one. */
   spellJumped: { from: Vec2; to: Vec2 };
-  /** For the next wave. */
+  /** For the next room. */
   spellChosen: { spell: SpellId };
   /** The hero has another weapon in hand. */
   weaponDrawn: { weapon: WeaponId };
   /** No arrows or runes are left, so this weapon is of no use. */
   quiverEmpty: { weapon: WeaponId };
-  /** After a wave: arrows that are still good. */
+  /** After a fight: arrows that are still good. */
   arrowsFound: { n: number };
   /** `weak` when it was hit by what it is weak to, and `blocked` when its shield took a part of it. */
   struck: { foe: Foe; damage: number; perfect: boolean; weak: boolean; blocked: boolean };
@@ -528,9 +550,6 @@ export interface GameEvents {
   partPicked: { part: PartId };
   /** A captain fell that was stronger than all of its kind before. */
   trophyWon: { captain: CaptainId; rank: Rank };
-  /** A captain fell, and the player chooses between home and the next wave. */
-  crossroads: { wave: number };
-  foughtOn: undefined;
   heroHurt: undefined;
   /** The shield took the blow. */
   blowGuarded: undefined;

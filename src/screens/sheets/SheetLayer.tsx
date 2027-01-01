@@ -10,7 +10,7 @@ import { FiresSheet } from './FireBook';
 import { FolkSheet } from './FolkSheet';
 import { GearChestSheet } from './GearChestSheet';
 import { HelpersSheet } from './HelpersSheet';
-import { HuntSheet } from './HuntSheet';
+import { DungeonSheet } from './DungeonSheet';
 import { KeeperSheet } from './KeeperSheet';
 import { KitchenSheet } from './KitchenSheet';
 import { MapSheet } from './MapSheet';
@@ -45,7 +45,7 @@ const sheets: Record<SheetId, ComponentType<SheetProps>> = {
   fires: FiresSheet,
   trade: TradeSheet,
   away: AwaySheet,
-  hunt: HuntSheet,
+  dungeon: DungeonSheet,
   stalk: StalkSheet,
   feedback: FeedbackSheet,
   settings: SettingsSheet,

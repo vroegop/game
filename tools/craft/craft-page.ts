@@ -23,12 +23,14 @@ import {
 import {
   BOOK_PAGE_IDS,
   CROP_IDS,
+  DUNGEON_IDS,
   PROP_IDS,
   ROCK_KINDS,
   SKILL_IDS,
   STONE_IDS,
   SUIT_IDS,
   type CapeId,
+  type HallId,
   type StyleId,
   type TreeKind,
 } from '../../src/core/data';
@@ -38,7 +40,8 @@ import { dock } from '../../src/render/craft/dock';
 import { fieldShape, type Earth, type Patch } from '../../src/render/craft/field';
 import { worn } from '../../src/render/craft/gear';
 import { farmLooks, SINKS } from '../../src/render/craft/farm';
-import { arch } from '../../src/render/craft/gate';
+import { BOWLS, entrance, fireBowl, rubbleStone, rubbleStones } from '../../src/render/craft/entrance';
+import { hallParts } from '../../src/render/craft/halls';
 import { greatFire } from '../../src/render/craft/greatFire';
 import { mineCart } from '../../src/render/craft/mineCart';
 import { looseStone } from '../../src/render/craft/stones';
@@ -235,8 +238,35 @@ function subjects(models: Models): Record<string, () => Object3D> {
     raft: () => ship(models, 'raft', 1),
     sailboat: () => ship(models, 'sailboat', 1),
     brig: () => ship(models, 'brig', 3),
-    'gate ruin': () => arch(false).object,
-    gate: () => arch(true).object,
+    ...Object.fromEntries(
+      DUNGEON_IDS.flatMap((id) =>
+        [0, 1].map((left) => [
+          `entrance ${id} ${left ? 'full' : 'clear'}`,
+          () => {
+            const group = new Group().add(build(entrance(models, id)));
+            for (const { at, size, turn, tilt } of left ? rubbleStones(id) : []) {
+              const stone = build(rubbleStone(id));
+              stone.position.set(...at);
+              stone.rotation.set(tilt, turn, 0);
+              stone.scale.setScalar(size);
+              group.add(stone);
+            }
+            for (const { x, z } of left ? [] : BOWLS) {
+              const bowl = build(fireBowl(id));
+              bowl.position.set(x, 0, z);
+              group.add(bowl);
+            }
+            group.rotation.y = Math.PI / 4;
+            return new Group().add(group);
+          },
+        ]),
+      ),
+    ),
+    ...Object.fromEntries(
+      (Object.keys(palette.halls) as HallId[]).flatMap((hall) =>
+        [...hallParts(models, hall)].map(([id, parts]) => [`hall ${hall} ${id}`, of(parts)]),
+      ),
+    ),
     ...Object.fromEntries(
       [0, 1, 2, 3, 4].map((n) => [`lighthouse ${n}`, of(landmark(models, 'lighthouse', n))]),
     ),

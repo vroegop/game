@@ -84,7 +84,7 @@ export const newPlayer = (): PlayerState => ({
   book: newBook(),
 });
 
-/** What the player has and knows. The same at home and in the Wildlands. */
+/** What the player has and knows. The same at home and below. */
 export class Player {
   readonly stock: Stock;
   readonly items: Items;

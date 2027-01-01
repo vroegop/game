@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { Game, newGame } from '../core/game';
 import type { AwayReport } from '../core/home/home';
-import type { BookPageId, EntryId, FolkId, PageId, SkillId } from '../core/data';
+import type { BookPageId, DungeonId, EntryId, FolkId, PageId, SkillId } from '../core/data';
 import { Rng } from '../core/rng';
 import { defaultSave, type SaveData, type Settings } from '../core/save/schema';
 import { initialScreen, screenReducer, type ScreenAction, type ScreenState } from '../core/screens';
@@ -27,7 +27,7 @@ export type SheetId =
   | 'rest'
   | 'trade'
   | 'away'
-  | 'hunt'
+  | 'dungeon'
   | 'stalk'
   | 'feedback'
   | 'settings'
@@ -57,6 +57,8 @@ interface GameStore {
   menu: MenuPlace;
   /** The neighbour that the player talks to. */
   talkingTo: FolkId | null;
+  /** The dungeon that the page is about. */
+  lookingInto: DungeonId;
   /** The words beside the quest picture are open. */
   questOpen: boolean;
   /** The open page of everything that can be built, in build mode. */
@@ -73,7 +75,7 @@ interface GameStore {
   seenUpgrades: readonly string[];
   /** A quick move on its way: the wipe closes, the hero moves, and it opens again. */
   move: { to: string; phase: 'covering' | 'revealing' } | null;
-  /** Goes up with every trip to the Wildlands. */
+  /** Goes up with every visit to a dungeon. */
   trips: number;
   /** What happened while the game was closed. */
   away: AwayReport | null;
@@ -91,6 +93,8 @@ interface GameStore {
   moveTo: (key: string) => void;
   moveOn: () => void;
   openSheet: (sheet: SheetId | null) => void;
+  /** Opens the page about a dungeon. */
+  lookInto: (id: DungeonId) => void;
   /** Opens the menu at a tab, or goes to another place in it. */
   showMenu: (menu: MenuPlace) => void;
   /** Opens a page of the build menu, or closes it. What was on the last page is no news after that. */
@@ -107,6 +111,7 @@ export const useGame = create<GameStore>((set, get) => ({
   sheet: null,
   menu: { tab: 'bag' },
   talkingTo: null,
+  lookingInto: 'cellar',
   questOpen: false,
   catalog: null,
   sign: null,
@@ -126,7 +131,7 @@ export const useGame = create<GameStore>((set, get) => ({
     if (next === screen) return;
     // Behind the closed wipe is the moment to change worlds.
     if (action.type === 'covered') {
-      if (next.current === 'wild') {
+      if (next.current === 'dungeon') {
         game.startTrip();
         set({ trips: trips + 1 });
       } else game.endTrip();
@@ -171,6 +176,10 @@ export const useGame = create<GameStore>((set, get) => ({
     if (sheet) clearBanner();
     // The report is told once.
     set({ sheet, sign: null, ...(get().sheet === 'away' && { away: null }) });
+  },
+  lookInto: (lookingInto) => {
+    set({ lookingInto });
+    get().openSheet('dungeon');
   },
   showMenu: (menu) => {
     set({ menu });

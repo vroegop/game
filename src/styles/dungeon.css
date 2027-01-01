@@ -1,0 +1,673 @@
+/* In a dungeon */
+.hearts {
+  position: absolute;
+  top: calc(var(--top) + 50px);
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  gap: 1px;
+  padding: 5px 9px;
+  border-radius: 17px;
+  background: var(--glass);
+  color: var(--rose);
+}
+.hearts .icon {
+  width: 23px;
+  height: 23px;
+  transition:
+    color 0.2s,
+    scale 0.3s var(--bounce);
+}
+.hearts .hearts__lost {
+  color: var(--light);
+  scale: 0.82;
+}
+.hearts--low {
+  animation: breathe 0.7s ease-in-out infinite;
+}
+
+.room {
+  position: absolute;
+  top: calc(var(--top) + 2px);
+  left: 50%;
+  translate: -50% 0;
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  font: 400 22px/1 var(--font-display);
+  text-shadow: 0 2px 0 var(--ink);
+}
+.room b {
+  font-weight: 400;
+}
+.room .bar {
+  width: 92px;
+  height: 9px;
+  padding: 2px;
+  background: rgb(29 18 56 / 0.75);
+}
+.room .bar i {
+  border-radius: 3px;
+}
+.room--boss {
+  font-size: 18px;
+}
+.room--boss .bar {
+  width: 114px;
+  height: 13px;
+}
+.room--boss .bar i {
+  background: var(--coral);
+}
+
+.spoils {
+  position: absolute;
+  top: calc(var(--top) + 1px);
+  right: var(--side);
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 38px;
+  padding: 0 14px 0 7px;
+  border-radius: 19px;
+  background: var(--glass);
+  font: 400 20px/1 var(--font-display);
+}
+.spoils b {
+  font-weight: 400;
+}
+.spoils img {
+  width: 28px;
+  height: 28px;
+}
+
+.strike {
+  position: absolute;
+  right: calc(var(--side) + 6px);
+  bottom: calc(var(--bottom) + 22px);
+}
+.strike .btn {
+  width: 96px;
+  height: 96px;
+  padding: 0;
+  border-radius: 50%;
+}
+.strike img {
+  width: 80px;
+  height: 80px;
+}
+.strike.calm .btn {
+  opacity: 0.72;
+}
+.strike.ready .btn {
+  --face: var(--card-chosen);
+}
+
+/* The other weapons, one tap away. */
+.arms {
+  position: absolute;
+  right: calc(var(--side) + 23px);
+  bottom: calc(var(--bottom) + 138px);
+  display: grid;
+  gap: 12px;
+}
+.arms .btn {
+  position: relative;
+  width: 62px;
+  height: 62px;
+  padding: 0;
+  border-radius: 50%;
+}
+.arms img {
+  width: 50px;
+  height: 50px;
+}
+.quiver {
+  position: absolute;
+  right: -5px;
+  bottom: -3px;
+  min-width: 27px;
+  padding: 4px 6px;
+  border-radius: 13px;
+  background: var(--glass);
+  color: var(--cream);
+  font: 400 calc(15px * var(--text))/1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+.quiver--empty {
+  color: var(--rose);
+}
+
+/* The spell for the next room, left of the button that strikes. */
+.spells {
+  position: absolute;
+  right: calc(var(--side) + 114px);
+  bottom: calc(var(--bottom) + 34px);
+  display: flex;
+  gap: 8px;
+  animation: pop 0.35s var(--bounce);
+}
+.spells p {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 9px);
+  display: grid;
+  gap: 2px;
+  padding: 7px 13px 8px;
+  border-radius: 16px;
+  background: var(--glass);
+  text-align: right;
+  white-space: nowrap;
+}
+.spells b {
+  font: 400 18px/1 var(--font-display);
+}
+.spells small {
+  font-size: calc(13px * var(--text));
+}
+.spells .btn {
+  width: 62px;
+  height: 62px;
+  padding: 0;
+  border-radius: 50%;
+}
+.spells .btn[aria-checked='true'] {
+  outline: 5px solid var(--gold);
+}
+.spells img {
+  width: 46px;
+  height: 46px;
+}
+.spells.leaving {
+  opacity: 0;
+  transition: opacity 0.2s;
+  pointer-events: none;
+}
+
+/* Strike when the outer ring meets the inner one. */
+.aim i {
+  position: absolute;
+  inset: -27px;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+}
+.aim__inner {
+  box-shadow:
+    0 0 0 4px var(--gold),
+    inset 0 0 0 2px rgb(29 18 56 / 0.4);
+  opacity: 0.9;
+}
+.aim__outer {
+  border: 4px solid var(--cream);
+  scale: var(--size, 1);
+  opacity: var(--shine, 1);
+}
+.aim.gold .aim__inner {
+  background: rgb(255 200 61 / 0.4);
+  box-shadow:
+    0 0 0 6px var(--gold),
+    0 0 22px var(--gold);
+}
+.aim.gold .aim__outer {
+  border-color: var(--gold);
+}
+
+.threat {
+  position: absolute;
+  width: 13px;
+  height: 74px;
+  border-radius: 7px;
+  background: var(--coral);
+  opacity: 0.75;
+}
+.threat--left {
+  left: 5px;
+}
+.threat--right {
+  right: 5px;
+}
+.threat--now {
+  background: var(--rose);
+  opacity: 1;
+  animation: breathe 0.3s infinite;
+}
+
+.way-on {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--top) + 90px);
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 13px 0 9px;
+  border-radius: 17px;
+  background: var(--glass);
+  font-size: calc(14px * var(--text));
+  color: var(--gold);
+}
+.way-on .icon {
+  width: 17px;
+  height: 17px;
+  rotate: var(--angle, 0);
+}
+.going-up {
+  position: absolute;
+  left: 50%;
+  top: 32%;
+  translate: -50% 0;
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  padding: 12px 24px;
+  border-radius: 22px;
+  background: var(--glass);
+  font: 400 21px/1 var(--font-display);
+}
+.going-up .bar {
+  width: 150px;
+  height: 10px;
+  background: linear-gradient(var(--homeward-bar) 0 0) no-repeat 0 / calc(var(--part, 0) * 100%) var(--light);
+}
+
+.hurt {
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 90px 24px rgb(255 61 104 / 0.75);
+  animation: fade 0.5s forwards;
+}
+
+/* Cards that stop the fight */
+.over {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  gap: 14px;
+  overflow-y: auto;
+  padding: 20px;
+  background: rgb(20 13 46 / 0.66);
+  pointer-events: auto;
+  animation: appear 0.25s;
+}
+.over h2 {
+  font-size: 34px;
+  line-height: 1;
+  text-align: center;
+}
+.over > h2 {
+  color: var(--gold);
+  paint-order: stroke fill;
+  -webkit-text-stroke: 7px var(--ink);
+}
+.over > p {
+  margin-top: -6px;
+}
+.boost {
+  display: grid;
+  grid-template-columns: 68px 1fr;
+  align-items: center;
+  column-gap: 12px;
+  width: min(100%, 350px);
+  min-height: 92px;
+  padding: 10px 18px 10px 12px;
+  text-align: left;
+  border-radius: 24px;
+  background: var(--cream);
+  color: var(--ink);
+  box-shadow: 0 6px 0 var(--sand-dark);
+  animation: rise 0.45s var(--bounce) both;
+  transition:
+    translate 0.2s var(--bounce),
+    box-shadow 0.2s var(--bounce);
+}
+.boost:nth-of-type(2) {
+  animation-delay: 0.07s;
+}
+.boost:nth-of-type(3) {
+  animation-delay: 0.14s;
+}
+.boost:active {
+  translate: 0 5px;
+  box-shadow: 0 1px 0 var(--sand-dark);
+}
+.boost img {
+  grid-row: span 2;
+  width: 68px;
+  height: 68px;
+}
+.boost b {
+  align-self: end;
+  font: 400 22px/1.1 var(--font-display);
+}
+.boost span {
+  align-self: start;
+  font-size: calc(15px * var(--text));
+  color: var(--muted);
+}
+
+.result {
+  width: min(100%, 360px);
+  padding: 22px 20px 28px;
+  border-radius: 30px;
+  background: var(--cream);
+  color: var(--ink);
+  text-align: center;
+  animation: pop 0.45s var(--bounce);
+}
+.result p {
+  margin-top: 8px;
+  color: var(--muted);
+}
+.result .btn + .btn {
+  margin-top: 14px;
+}
+.result__first {
+  display: block;
+  width: max-content;
+  margin: 0 auto 10px;
+  padding: 6px 14px;
+  border-radius: 14px;
+  background: var(--gold);
+  font: 400 calc(17px * var(--text))/1 var(--font-display);
+  rotate: -2deg;
+}
+.tally {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 9px;
+  margin: 16px 0;
+}
+.tally div {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 12px 4px;
+  border-radius: 18px;
+  background: var(--card);
+}
+.tally dd {
+  font: 400 30px/1 var(--font-display);
+}
+.tally dt {
+  font-size: calc(14px * var(--text));
+  color: var(--muted);
+}
+
+.spoils--parts {
+  top: calc(var(--top) + 45px);
+  gap: 8px;
+  padding: 0 12px 0 7px;
+}
+.spoils span {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  animation: pop 0.45s var(--bounce);
+}
+.haul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 14px 0;
+}
+.haul span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 14px 5px 8px;
+  border-radius: 18px;
+  background: var(--card);
+  font: 400 23px/1 var(--font-display);
+}
+.haul img {
+  width: 40px;
+  height: 40px;
+}
+.prize {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 6px 14px 6px 8px;
+  border-radius: 18px;
+  background: var(--card-chosen);
+  font-size: calc(16px * var(--text));
+  text-align: left;
+}
+.prize img {
+  width: 52px;
+  height: 52px;
+}
+.result__where {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-weight: 800;
+}
+.tally small {
+  font-size: 20px;
+  color: var(--muted);
+}
+
+/* The rooms of this dungeon, between two fights. */
+.doors {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 22px;
+}
+.doors i {
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+  background: var(--light);
+  box-shadow: 0 0 0 2px rgb(29 18 56 / 0.55);
+}
+.doors .icon {
+  width: 22px;
+  height: 22px;
+  color: var(--cream);
+  filter: drop-shadow(0 2px 0 var(--ink));
+}
+.doors i.doors__clear {
+  background: var(--gold);
+}
+.doors .icon.doors__clear {
+  color: var(--gold);
+}
+.go-up {
+  position: absolute;
+  top: calc(var(--top) + 46px);
+  left: var(--side);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 46px;
+  height: 46px;
+  padding: 0 12px;
+  border-radius: 23px;
+  font: 400 calc(17px * var(--text))/1 var(--font-display);
+  animation: pop 0.35s var(--bounce);
+}
+.go-up .icon {
+  width: 22px;
+  height: 22px;
+}
+
+/* How hard a dungeon is */
+.difficulty {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 26px;
+  padding: 0 9px 0 6px;
+  border-radius: 13px;
+  background: var(--ink);
+  color: var(--cream);
+  font: 400 calc(17px * var(--text))/1 var(--font-display);
+}
+.difficulty .icon {
+  width: 17px;
+  height: 17px;
+}
+.difficulty--won {
+  background: var(--gold);
+  color: var(--ink);
+}
+
+/* The page of a dungeon */
+.crypt {
+  display: grid;
+  grid-template-columns: 124px 1fr;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 12px 14px 12px 8px;
+  border-radius: 24px;
+  background:
+    radial-gradient(circle at 20% 62%, color-mix(in srgb, var(--fire) 55%, transparent), transparent 46%),
+    linear-gradient(160deg, color-mix(in srgb, var(--stone) 42%, var(--ink-deep)), var(--ink-deep));
+  color: var(--cream);
+}
+.crypt > img {
+  grid-row: span 2;
+  width: 128px;
+  height: 128px;
+}
+.crypt blockquote {
+  margin: 0;
+  font-size: calc(16px * var(--text));
+  font-style: italic;
+  line-height: 1.3;
+}
+.crypt blockquote::before {
+  content: '“';
+}
+.crypt blockquote::after {
+  content: '”';
+}
+.crypt p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: calc(15px * var(--text));
+  font-weight: 800;
+}
+.crypt .difficulty:not(.difficulty--won) {
+  background: var(--light);
+}
+.crypt__ready {
+  flex-basis: 100%;
+}
+.crypt__ready small {
+  display: block;
+  font-size: calc(13px * var(--text));
+  font-weight: 600;
+  color: var(--cream);
+  opacity: 0.85;
+}
+.crypt__ready--good {
+  color: var(--homeward);
+}
+.crypt__ready--hard {
+  color: var(--gold);
+}
+.crypt__ready--bad {
+  color: var(--warn);
+}
+/* Always in reach, also when the list is longer than the screen. */
+.crypt__enter {
+  position: sticky;
+  bottom: 0;
+  margin-top: 16px;
+}
+.blocked,
+.lord {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  align-items: center;
+  gap: 4px 10px;
+  margin-top: 8px;
+  padding: 8px 14px 9px 8px;
+  border-radius: 20px;
+  background: var(--card);
+}
+.blocked img {
+  width: 54px;
+  height: 54px;
+}
+.blocked b,
+.lord b {
+  display: block;
+  font: 400 19px/1.2 var(--font-display);
+}
+.blocked small,
+.lord small,
+.lord span {
+  display: block;
+  font-size: calc(14px * var(--text));
+  line-height: 1.3;
+  color: var(--muted);
+}
+.blocked .bar {
+  grid-column: 1 / -1;
+  height: 12px;
+  margin-left: 6px;
+  padding: 2px;
+  background: var(--card-edge);
+}
+.blocked .bar i {
+  border-radius: 4px;
+}
+.lord {
+  grid-template-columns: 84px 1fr;
+}
+.lord img {
+  width: 84px;
+  height: 84px;
+}
+.lord--unknown img {
+  filter: brightness(0) opacity(0.55);
+}
+.hoard {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+}
+.hoard li {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 6px 4px 9px;
+  border-radius: 18px;
+  background: var(--card);
+  font-size: calc(14px * var(--text));
+  font-weight: 800;
+  line-height: 1.15;
+  text-align: center;
+}
+.hoard img {
+  width: 46px;
+  height: 46px;
+}
+.hoard .hoard__trophy {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 12px 4px 8px;
+  background: var(--card-chosen);
+}
+
+@keyframes fade {
+  to {
+    opacity: 0;
+  }
+}

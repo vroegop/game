@@ -5,19 +5,18 @@ import type { Game } from '../core/game';
 import { HOME_ISLAND, HOME_RIVER } from '../core/home/island';
 import { Relief } from '../core/home/relief';
 import { LANDS } from '../core/home/sea';
-import { ARENA } from '../core/wild/arena';
 import { Land } from './engine/land';
 import type { Models } from './engine/models';
 import { Stage, type View } from './engine/stage';
 import { BowView } from './home/bowView';
 import { decor } from './home/decor';
 import { CloudsView } from './home/cloudsView';
+import { EntrancesView } from './home/entrancesView';
 import { FieldsView } from './home/fieldsView';
 import { WildView } from './home/wildView';
 import { FiresView } from './home/firesView';
 import { FishingView } from './home/fishingView';
 import { GrassView } from './home/grassView';
-import { GateView } from './home/gateView';
 import { GhostView } from './home/ghostView';
 import { HillsView } from './home/hillsView';
 import { HousePlanView } from './home/housePlanView';
@@ -41,6 +40,7 @@ import { PlantsView } from './home/plantsView';
 import { SitesView } from './home/sitesView';
 import { RiverView } from './home/riverView';
 import { SceneryView } from './home/sceneryView';
+import { ScoutView } from './home/scoutView';
 import { meadow } from './home/meadow';
 import { SeaView } from './home/seaView';
 import { ShoreView } from './home/shoreView';
@@ -62,14 +62,13 @@ import { WeatherView } from './home/weatherView';
 import { BuildsView } from './home/buildsView';
 import { WorksView } from './home/worksView';
 import { palette } from './palette';
-import { ArenaView } from './wild/arenaView';
 import { WardrobeView } from './home/wardrobeView';
 import { WaystonesView } from './home/waystonesView';
-import { DropsView } from './wild/dropsView';
-import { FighterView } from './wild/fighterView';
-import { FoesView } from './wild/foesView';
-import { HORIZON, HorizonView } from './wild/horizonView';
-import { WILD_FOV, WildCamera } from './wild/wildCamera';
+import { DropsView } from './dungeon/dropsView';
+import { FighterView } from './dungeon/fighterView';
+import { FoesView } from './dungeon/foesView';
+import { HallsView } from './dungeon/hallsView';
+import { DUNGEON_FOV, DungeonCamera } from './dungeon/dungeonCamera';
 
 /** A world is a stage with views on it, in the order in which they update. */
 export interface World {
@@ -140,7 +139,8 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
         new VillageView(stage),
         new TraderView(stage),
         new TreasureView(stage),
-        new GateView(stage),
+        new EntrancesView(stage),
+        new ScoutView(stage),
         new WaystonesView(stage),
         new HousePlanView(stage),
         ghost,
@@ -173,19 +173,16 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
       },
     };
   },
-  wild(setting) {
+  dungeon(setting) {
     const { trip } = setting.game;
     if (!trip) throw new Error('There is no trip to show');
-    const stage = new Stage({ ...setting, fov: WILD_FOV, shadow: 17, fog: [14, HORIZON] });
-    stage.land = new Land([ARENA], () => palette.wildLand, palette.wildSea);
-    stage.root.add(stage.land.object);
-    stage.blend('wild', 'wild', 0);
-    const arena = new ArenaView(stage);
+    const stage = new Stage({ ...setting, fov: DUNGEON_FOV, shadow: 15, fog: DARK });
+    const halls = new HallsView(stage, trip);
     const fighter = new FighterView(stage, trip);
-    const camera = new WildCamera(stage, trip, arena, fighter);
+    const camera = new DungeonCamera(stage, trip, halls, fighter);
     return {
       stage,
-      views: [arena, fighter, new FoesView(stage), new DropsView(stage), camera, new HorizonView(stage)],
+      views: [halls, fighter, new FoesView(stage), new DropsView(stage), camera],
       steer() {
         const { x, y, amount } = controls.stick;
         trip.input.heading = camera.yaw + Math.atan2(-x, -y);
@@ -194,3 +191,5 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
     };
   },
 };
+/** Paces from the camera in which the halls fade into the dark. */
+const DARK = [17, 40] as const;

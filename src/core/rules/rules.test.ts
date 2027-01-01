@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { BOOST_IDS, CARRY, entries, FOES, JOBS, STATIONS, TWIN_PLACES, WORTH } from '../data';
+import {
+  BOOST_IDS,
+  CARRY,
+  DUNGEON_IDS,
+  DUNGEONS,
+  entries,
+  FOES,
+  JOBS,
+  STATIONS,
+  TWIN_PLACES,
+  WORTH,
+} from '../data';
 import { Rng } from '../rng';
 import {
   addJob,
@@ -14,7 +25,7 @@ import {
 } from './workQueue';
 import { levelOf, maxHearts, weaponSkill, workSpeed, workYield, xpAfter } from './skills';
 import { Stock } from './stock';
-import { windupAt, kept, isBossWave, newWave, offerBoosts } from './waves';
+import { companyOf, dangerOf, isThrone, kept, offerBoosts, windupAt } from './rooms';
 
 describe('Stock', () => {
   it('has one limit for everything in the backpack, and small things weigh nothing', () => {
@@ -250,15 +261,16 @@ describe('a queue', () => {
   });
 });
 
-describe('waves', () => {
-  it('always brings gems, and a captain every five waves', () => {
+describe('rooms', () => {
+  it('always have gems, and a captain in the last one', () => {
     const rng = new Rng(1);
-    for (let n = 1; n < 30; n++) {
-      const wave = newWave(n, rng, 'grumm');
-      expect(wave.filter((f) => f.gem).length).toBeGreaterThanOrEqual(1);
-      expect(wave[0]!.kind === 'boss').toBe(isBossWave(n));
-      expect(windupAt(FOES.minion.windup, n)).toBeGreaterThan(0.4);
-    }
+    for (const id of DUNGEON_IDS)
+      for (let room = 1; room <= DUNGEONS[id].rooms; room++) {
+        const company = companyOf(id, room, rng);
+        expect(company.some((f) => f.gem)).toBe(true);
+        expect(company[0]!.kind === 'boss').toBe(isThrone(id, room));
+        expect(windupAt(FOES.minion.windup, dangerOf(id, room))).toBeGreaterThan(0.4);
+      }
   });
   it('offers three different boosts and no single-use boost twice', () => {
     const rng = new Rng(2);

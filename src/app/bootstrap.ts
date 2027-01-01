@@ -24,7 +24,7 @@ let erased = false;
 const PRECIOUS = [
   'questNext',
   'forged',
-  'gateEntered',
+  'dungeonCleared',
   'tripEnded',
   'morning',
   'traded',
@@ -140,7 +140,7 @@ function connectMusic(): void {
   }, MUSIC_MS);
   useGame.subscribe((s, before) => {
     if (s.screen.current !== before.screen.current)
-      audio.setMood(s.screen.current === 'wild' ? 'wild' : 'home');
+      audio.setMood(s.screen.current === 'dungeon' ? 'dungeon' : 'home');
   });
 }
 /** Ears hear a step at the quiet end as well as one at the loud end when the steps grow. */

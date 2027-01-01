@@ -4,7 +4,6 @@ import {
   FIRST_WILD,
   folkInfo,
   folkOf,
-  GATE,
   GREAT_FIRE,
   GREAT_FIRES,
   HABITATS,
@@ -385,10 +384,12 @@ export function layIsle(id: IsleId): Layout {
 // ---------- Mining sites ----------
 
 /** Places that stay open: fires, camps, ruins, old stones, the village and the first wild crops. */
+/** A portal stood here once. Saves count trees by number, so its place stays as open as it was. */
+const OLD_GATE = { x: 7, z: -7 };
 const KEPT_OPEN: readonly Round[] = [
   { ...CAMP, r: 9 },
   { x: -3, z: -1, r: 5 },
-  { x: GATE.x, z: GATE.z, r: 4.5 },
+  { x: OLD_GATE.x, z: OLD_GATE.z, r: 4.5 },
   ...FIRES.slice(1).map((fire) => ({ ...fire, r: 7 })),
   ...landmarks(LANDMARK_SPOTS)
     .flatMap(footprint)
@@ -608,7 +609,7 @@ function heartLayout(): Grown {
     isLand: (x, z, r) => HEARTLAND.inland(x, z) >= HEARTLAND.beach + 0.3 && HOME_RIVER.edge(x, z, r + 1) >= r,
     regionAt: (x, z) => strongest(HEART_PARTS, x, z),
     taken: [
-      { x: GATE.x, z: GATE.z, r: 3 },
+      { x: OLD_GATE.x, z: OLD_GATE.z, r: 3 },
       { ...CAMP, r: 2.8 },
       // Open ground for the first house.
       { x: -3, z: -1, r: 3.6 },

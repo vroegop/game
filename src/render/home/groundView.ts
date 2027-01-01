@@ -1,4 +1,13 @@
-import { GATE, pieceInfo, roleOf, WAYSTONE_IDS, waystoneAt, type RegionId } from '../../core/data';
+import {
+  DUNGEON_IDS,
+  dungeonAt,
+  pieceInfo,
+  roleOf,
+  WAYSTONE_IDS,
+  waystoneAt,
+  type RegionId,
+} from '../../core/data';
+import { doorstepOf, rubbleAt } from '../../core/home/dungeons';
 import { CAMP, HOME_RIVER } from '../../core/home/island';
 import { FIRES, footprint, regionAt } from '../../core/home/layout';
 import { PAVED, SQUARE, VILLAGE_BEDS, VILLAGE_ROADS, villageObstacles } from '../../core/home/villageLayout';
@@ -58,7 +67,11 @@ export class GroundView implements View {
       for (const round of site.earth) wear.dig(round, round.r, amount);
     }
     for (const fire of FIRES) wear.dig(fire, 2.7, 1);
-    wear.dig(GATE, 2.6, 0.9);
+    // Nothing grows before the old crypts.
+    for (const id of DUNGEON_IDS) {
+      wear.dig(dungeonAt(id), 3, 0.9);
+      wear.dig(rubbleAt(id), 2.5, 0.95);
+    }
     for (const id of WAYSTONE_IDS) wear.dig(waystoneAt(id), 2.4, 0.9);
     // People danced around the Great Fires once.
     for (const fire of stage.game.home.greatFires.list) wear.dig(fire, 6.2, 0.95);
@@ -68,7 +81,9 @@ export class GroundView implements View {
       line.slice(1).forEach((to, i) => wear.path(line[i]!, to, half, 0.95));
     for (const bed of VILLAGE_BEDS) wear.dig(bed, 1.6, 0.8);
     for (const at of villageObstacles(0)) wear.shade(at, at.r + 1, 0.7);
-    if (!HOME_RIVER.between(CAMP, GATE)) wear.path(CAMP, GATE, 0.75, 0.7);
+    // The one below the first camp has a path to it, as its cellar.
+    const cellar = doorstepOf('cellar');
+    if (!HOME_RIVER.between(CAMP, cellar)) wear.path(CAMP, cellar, 0.75, 0.7);
     wear.keep();
   }
 

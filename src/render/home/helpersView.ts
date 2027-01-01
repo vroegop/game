@@ -1,4 +1,5 @@
 import type { CharacterId } from '../../assets/generated';
+import { isDungeon } from '../../core/data';
 import type { Helper } from '../../core/home/helpers';
 import type { PersonId } from '../../core/home/strangers';
 import { listOf } from '../../app/feedback';
@@ -48,7 +49,7 @@ export class HelpersView implements View {
       const k = 0.7 / d;
       const chip = { x: x + (at.x - x) * k, y: 0.9, z: z + (at.z - z) * k };
       if (stage.sees(chip, 2))
-        stage.chips.burst(chip, site === 'gate' || site === 'mine' ? palette.stone : palette.wood, 5, {
+        stage.chips.burst(chip, isDungeon(site) || site === 'mine' ? palette.stone : palette.wood, 5, {
           speed: 2.6,
           up: 2.6,
           size: 0.13,

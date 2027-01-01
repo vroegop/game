@@ -1,8 +1,18 @@
-import { GATE, regionInfo, WAYSTONE, WAYSTONE_IDS, waystoneAt, type RegionId } from '../../core/data';
+import {
+  DUNGEON_IDS,
+  dungeonAt,
+  regionInfo,
+  WAYSTONE,
+  WAYSTONE_IDS,
+  waystoneAt,
+  type RegionId,
+} from '../../core/data';
+import { rubbleAt } from '../../core/home/dungeons';
 import { HOME_ISLAND, HOME_RIVER, OLD_HOMESTEAD, onLand, SEAT } from '../../core/home/island';
 import { FIRES, footprint, regionAt } from '../../core/home/layout';
 import { FORD_LENGTH } from '../../core/home/river';
 import { villageGround } from '../../core/home/villageLayout';
+import { distance } from '../../core/math';
 import { Rng } from '../../core/rng';
 import { inRoom, snap } from '../../core/rules/grid';
 import { Near, type Round } from '../../core/rules/near';
@@ -82,7 +92,9 @@ export function openGround(stage: Stage): OpenGround {
     onLand(x, z, HOME_ISLAND.beach + 0.1, 0.4) &&
     !rocky.around({ x, z }, 0.2).length &&
     FIRES.every((fire) => Math.hypot(x - fire.x, z - fire.z) > 1.6) &&
-    Math.hypot(x - GATE.x, z - GATE.z) > 2;
+    DUNGEON_IDS.every(
+      (id) => distance(dungeonAt(id), { x, z }) > 2.6 && distance(rubbleAt(id), { x, z }) > 2.2,
+    );
   const open = { rocky, isOpen };
   known.set(stage, open);
   return open;

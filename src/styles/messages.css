@@ -24,7 +24,7 @@
   opacity: 0;
   translate: 0 -14px;
 }
-/* In the Wildlands it hangs below the hearts, where the way home is not. */
+/* In a dungeon it hangs below the hearts and the way on. */
 :root:has(.hearts) .banner {
   top: calc(var(--top) + 130px);
   left: var(--side);

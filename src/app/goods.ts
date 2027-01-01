@@ -68,7 +68,7 @@ export function cameFrom(good: GoodId): string {
     const layer = LAYERS.findIndex(({ stone }) => stone === good);
     return `From layer ${layer + 1} of the Deep Mine`;
   }
-  if (isPart(good)) return `${captainName(PARTS[good].from)} drops it in the Wildlands`;
+  if (isPart(good)) return `${captainName(PARTS[good].from)} drops it in a dungeon`;
   if (isCropSeed(good)) return 'In wild plants, and in crops that you plant again';
   if (good in CROPS) return `Grows in your field. ${SKILLS.farming.name} ${CROPS[good as CropId].level}`;
   return FROM[good as Other];

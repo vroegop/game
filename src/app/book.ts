@@ -1,10 +1,11 @@
 import type { PictureId } from '../assets/pictures';
 import type { CAPTAIN_IDS } from '../core/data';
 import {
-  BOSS_EVERY,
   COAT_NAMES,
   COVE,
   CROPS,
+  dungeonInfo,
+  dungeonOf,
   entries,
   FAVORS,
   fishInfo,
@@ -127,7 +128,7 @@ export const PAGE_BEGINS: Record<BookPageId, string> = {
   stones: 'Helpers find them in the Deep Mine',
   gear: 'Forge all five pieces of a suit, or a ring',
   home: 'Put something nice in your house',
-  trophies: 'Beat a captain in the Wildlands',
+  trophies: 'Beat a captain in a dungeon',
   places: 'Walk to parts of the map that you do not know',
   friends: 'Follow the smoke and give somebody a home',
   fires: 'Light the Great Fire in the middle of the isle',
@@ -393,11 +394,10 @@ export function entryWords(entry: EntryId, { player, home }: Game): EntryWords {
     }
     case 'trophies': {
       const [captain, rank] = numbered(id) as [(typeof CAPTAIN_IDS)[number], Rank];
-      const wave = rank * BOSS_EVERY;
       return {
         name: trophyName(captain, rank),
         picture: trophyPicture(captain, rank),
-        how: `Beat ${captainName(captain)} in wave ${wave}${rank === 3 ? ' or later' : ''}`,
+        how: `Beat ${captainName(captain)} in ${dungeonInfo(dungeonOf(captain, rank)).name.replace('The', 'the')}`,
       };
     }
     case 'places':

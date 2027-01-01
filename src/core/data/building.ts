@@ -1017,7 +1017,7 @@ export const STYLED = PIECE_IDS.filter((id) => (pieceInfo(id).style ?? 'timber')
 /** Everything that only makes a house more comfortable. */
 export const FURNITURE = PIECE_IDS.filter((id) => pieceInfo(id).comfort);
 
-/** From the captains of the Wildlands, for on a wall. */
+/** From the captains of the dungeons, for on a wall. */
 export const TROPHIES = PIECE_IDS.filter((id) => pieceInfo(id).wonFrom);
 export const trophyOf = (captain: CaptainId) => TROPHIES.find((id) => pieceInfo(id).wonFrom === captain)!;
 /** The legends of the islands, for on a wall. They count as furniture. */
@@ -1067,5 +1067,3 @@ export const CAMPFIRE = {
   /** Paces between the ground of one camp and the fire of the next. */
   apart: 8,
 };
-
-export const GATE = { x: 7, z: -7, cost: { wood: 6, stone: 4 } satisfies Goods };

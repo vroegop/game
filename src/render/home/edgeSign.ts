@@ -57,9 +57,27 @@ export function keepOnPage(at: Pixels | null, half: number): Pixels | null {
   return { x: clamp(at.x, half * ui.scale, width - half * ui.scale), y: at.y };
 }
 
+/** Two signs closer together than this are hard to tell apart, and hard to tap. */
+const APART = 64;
+/** Moves a sign along the edge of the screen, toward the middle of that side, until it is clear of another one. */
+export function giveWay(sign: Pixels, other: Pixels | null): void {
+  const { innerWidth, innerHeight } = window;
+  const apart = APART * ui.scale;
+  if (!other || Math.hypot(sign.x - other.x, sign.y - other.y) >= apart) return;
+  const isOnSide = other.x < 60 || other.x > innerWidth - 60;
+  if (isOnSide) sign.y = other.y + (other.y < innerHeight / 2 ? apart : -apart);
+  else sign.x = other.x + (other.x < innerWidth / 2 ? apart : -apart);
+}
+
+const places = new Map<string, Pixels>();
+/** Where a sign at the edge is now, or null while it does not show. */
+export function placeOfSign(name: string): Pixels | null {
+  return overlay.get(name)?.style.visibility === 'visible' ? (places.get(name) ?? null) : null;
+}
 /** Puts a sign at the edge of the screen, with an arrow that points outside. */
 export function pointFromEdge(name: string, to: Pixels, at = atEdge(to)): void {
   const sign = besideButtons(at);
+  places.set(name, sign);
   overlay.place(name, sign);
   const angle = Math.atan2(to.y - sign.y, to.x - sign.x);
   overlay.get(name)?.style.setProperty('--angle', `${angle}rad`);

@@ -1,3 +1,4 @@
+import { DUNGEON_IDS } from '../core/data';
 import { useGame } from '../app/store';
 import { Button } from '../ui/Button';
 
@@ -6,7 +7,7 @@ export function TitleScreen({ leaving }: { leaving: boolean }) {
   const play = useGame((s) => s.play);
   const openSheet = useGame((s) => s.openSheet);
   const returning = useGame((s) => s.returning);
-  const best = useGame((s) => s.game.player.quests.best);
+  const beaten = useGame((s) => s.game.player.hunts.conquered.length);
   return (
     <div className={`title ${leaving ? 'title--leaving' : ''}`} inert={leaving}>
       <div>
@@ -14,13 +15,13 @@ export function TitleScreen({ leaving }: { leaving: boolean }) {
           Campfire <br />
           Isles
         </h1>
-        <p className="title__line">Build a home. Brave the Wildlands.</p>
+        <p className="title__line">Build a home. Brave the dungeons.</p>
       </div>
       <div className="title__go">
         <Button cue="level" className="btn--play" onClick={play}>
           {returning ? 'Continue' : 'Play'}
         </Button>
-        <small>{best ? `Best trip: wave ${best}` : 'Sound on is nicer'}</small>
+        <small>{beaten ? `${beaten} of ${DUNGEON_IDS.length} dungeons beaten` : 'Sound on is nicer'}</small>
         <span className="title__links">
           <Button look="plain" className="link" onClick={() => openSheet('feedback')}>
             Give feedback

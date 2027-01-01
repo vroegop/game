@@ -198,7 +198,7 @@ export const FORGE = {
   },
   sword: {
     name: 'sword',
-    gives: 'Hits harder in the Wildlands',
+    gives: 'Hits harder in a fight',
     tiers: {
       2: { cost: { bar: 6 } },
       3: { cost: { bronzebar: 8, oak: 1 }, level: 13 },
@@ -231,11 +231,11 @@ const ROD: GearInfo = {
 /** The bow asks for crafting, and is named after its wood. The bar is for its tips and its grip. */
 const BOW: GearInfo = {
   name: 'bow',
-  gives: 'Hits from far away in the Wildlands',
+  gives: 'Hits from far away',
   skill: 'crafting',
   starts: 'archery',
   tiers: {
-    2: { name: 'Bow', cost: { bar: 2, wood: 10 }, gives: 'Shoots arrows in the Wildlands' },
+    2: { name: 'Bow', cost: { bar: 2, wood: 10 }, gives: 'Shoots arrows' },
     3: { name: 'Oak bow', cost: { bronzebar: 3, oak: 10 }, level: 10 },
     4: { name: 'Willow bow', cost: { ironbar: 4, willow: 12 }, level: 20 },
     5: { name: 'Amberwood bow', cost: { steelbar: 5, amberwood: 12 }, level: 30 },
@@ -247,7 +247,7 @@ const BOW: GearInfo = {
 /** The staff is named after its wood too. The bar holds the stone at its top. */
 const STAFF: GearInfo = {
   name: 'staff',
-  gives: 'Casts spells in the Wildlands',
+  gives: 'Casts spells in a fight',
   skill: 'crafting',
   starts: 'magic',
   tiers: {

@@ -1,4 +1,4 @@
-import type { SiteId } from '../core/data';
+import type { DungeonId, SiteId } from '../core/data';
 import type { Vec2 } from '../core/math';
 import { ui } from './scale';
 
@@ -26,6 +26,9 @@ export const barnSign = ({ x, z }: Vec2) => `barn-${x},${z}`;
 
 /** The sign above a campfire that needs wood. */
 export const fireSign = ({ x, z }: Vec2) => `campfire-${x},${z}`;
+
+/** The sign of a dungeon, seen from high up. */
+export const dungeonSign = (id: DungeonId) => `far-dungeon-${id}`;
 
 /** The sign above something that a helper builds. */
 export const buildSign = (id: SiteId) => `build-${id}`;

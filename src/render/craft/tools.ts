@@ -18,7 +18,7 @@ export type ToolId =
   | 'maul'
   | 'dagger'
   | 'staff'
-  /** The one that the mages of the Wildlands have. */
+  /** The one that the mages in the dungeons have. */
   | 'boneStaff'
   | 'blade'
   | 'crossbow'

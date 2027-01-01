@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BUILD_TIMES, GATE, HELPERS, type LandmarkId, type SiteId } from '../data';
+import { BUILD_TIMES, HELPERS, type LandmarkId, type SiteId } from '../data';
 import { Emitter } from '../events';
 import { Game, newGame, type GameState } from '../game';
 import type { GameEvents } from '../gameEvents';
@@ -73,18 +73,17 @@ describe('Crew', () => {
     expect(seen).toEqual(['lighthouse']);
   });
 
-  it('takes longer every time, wherever it is, and also for the gate', () => {
+  it('takes longer every time, wherever it is', () => {
     for (let i = 1; i < BUILD_TIMES.length; i++) expect(BUILD_TIMES[i]).toBeGreaterThan(BUILD_TIMES[i - 1]!);
-    const { home, run } = start(({ home }) => {
+    const { home, bring } = start(({ home }) => {
       home.repairs = {
         mill: { step: 4, left: {}, blows: 0 },
         lighthouse: { step: 2, left: { bar: 4 }, blows: 0 },
       };
     });
     expect(home.crew.done).toBe(3);
-    home.hero.place({ x: GATE.x - 2, z: GATE.z + 2 });
-    run(5);
-    expect(home.crew.of('gate')).toMatchObject({ time: BUILD_TIMES[3] });
+    bring('lighthouse');
+    expect(home.crew.of('lighthouse')).toMatchObject({ time: BUILD_TIMES[3] });
     // What waits counts too.
     expect(home.crew.nextTime).toBe(BUILD_TIMES[4]);
   });
@@ -161,9 +160,9 @@ describe('Crew', () => {
   it('does not call back a player who chose another quest', () => {
     const { player, bring, run } = start(cleared('lighthouse'));
     bring('lighthouse');
-    player.pin('gate');
+    player.pin('rubble');
     run(BUILD_TIMES[0]! + 1);
-    expect(player.quests.pinned).toBe('gate');
+    expect(player.quests.pinned).toBe('rubble');
   });
 
   it('goes on after a night, and in the player’s sleep', () => {
@@ -191,15 +190,5 @@ describe('Crew', () => {
     expect(back).toEqual([]);
     expect(later.game.away(BUILD_TIMES[1]!).built).toEqual(['mill']);
     expect(later.home.crew.list).toEqual([]);
-  });
-  it('keeps the gate shut in a save until it is built', () => {
-    const { game, home, run } = start();
-    home.hero.place({ x: GATE.x - 2, z: GATE.z + 2 });
-    run(5);
-    const later = start(undefined, game.save());
-    expect(later.home.gate.open).toBe(false);
-    later.game.away(BUILD_TIMES[0]!);
-    expect(later.home.gate.open).toBe(true);
-    expect(later.player.quests.did('gate')).toBe(true);
   });
 });

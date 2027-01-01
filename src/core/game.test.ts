@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BUILD_TIMES,
   CARRY,
-  GATE,
   MOST_LYING,
   PIECES,
   QUEST_IDS,
@@ -15,6 +13,7 @@ import {
 import { Emitter } from './events';
 import { Game, newGame, type GameState } from './game';
 import type { GameEvents } from './gameEvents';
+import { rubbleAt } from './home/dungeons';
 import { newHelper } from './home/helpers';
 import { CAMP, FIRST_FLINT, HOME_ISLAND, HOME_RIVER } from './home/island';
 import { homeLayout } from './home/layout';
@@ -336,14 +335,15 @@ describe('building', () => {
   const build = (home: Game['home'], id: PieceId, x: number, z: number, turn = 0) =>
     home.build(id, snap(PIECES[id].kind, x, z, turn));
 
-  it('refuses trees, the sea, the camp, the gate and taken places', () => {
+  it('refuses trees, the sea, the camp, a way down and taken places', () => {
     const { home, give } = start((s) => void (s.player.stock.hasChest = true));
     give({ wood: 100 });
     const why = (id: PieceId, x: number, z: number) => home.problemOnSite(id, snap(PIECES[id].kind, x, z, 0));
     expect(why('chest', 5.6, 0.6)).toMatch(/tree/);
     expect(why('chest', -72, 6)).toMatch(/sea/);
     expect(why('chest', CAMP.x, CAMP.z)).toMatch(/camp/);
-    expect(why('chest', GATE.x, GATE.z)).toMatch(/gate/);
+    const way = rubbleAt('cellar');
+    expect(why('chest', way.x, way.z)).toMatch(/rattles/);
     build(home, 'floor', 1, 1);
     expect(why('floor', 1, 1)).toMatch(/Already/);
   });
@@ -761,32 +761,6 @@ describe('stations', () => {
     const { left } = home.player.energy;
     run(5);
     expect(home.player.energy.left).toBe(left);
-  });
-
-  it('repairs the gate from the stock, and the gate leads to the Wildlands and back', () => {
-    const { home, game, give, run, count } = start((s) => {
-      withTools(s);
-      s.player.quests = upTo('gate');
-      s.player.stock.hasChest = true;
-      s.home.helpers = [newHelper('fern')];
-    });
-    const entered = count('gateEntered');
-    give({ wood: 6, stone: 4 });
-    home.hero.place({ x: GATE.x - 2, z: GATE.z + 2 });
-    run(6);
-    expect(home.gate.open).toBe(false);
-    run(BUILD_TIMES[0]!);
-    expect(home.gate.open).toBe(true);
-    expect(home.offer?.id).toBe('enter');
-    home.accept();
-    expect(entered).toHaveLength(1);
-    game.startTrip();
-    const trip = game.trip!;
-    trip.hero.place({ x: 0, z: 0 });
-    run(2.5);
-    expect(trip.result).toMatchObject({ safe: true, waves: 0 });
-    game.endTrip();
-    expect(distance(home.hero.position, GATE)).toBeLessThan(4);
   });
 });
 

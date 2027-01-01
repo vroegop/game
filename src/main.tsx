@@ -6,7 +6,7 @@ import './styles/home.css';
 import './styles/quick.css';
 import './styles/messages.css';
 import './styles/builder.css';
-import './styles/wild.css';
+import './styles/dungeon.css';
 import './styles/hunt.css';
 import './styles/things.css';
 import './styles/quests.css';

@@ -155,7 +155,7 @@ export function undress(skin: Object3D): void {
     skeleton.dispose();
   });
 }
-/** What they carry on the arm in the Wildlands. It goes with the chestplate. */
+/** What they carry on the arm in a dungeon. It goes with the chestplate. */
 export function shield(models: Models, { worn }: Items) {
   const info = worn.plate && itemInfo(worn.plate.id);
   const plate = info?.make === 'metal' ? info.tier : 0;

@@ -50,7 +50,7 @@ const village = (save: SaveData) => {
   for (const skill of Object.keys(player.xp) as (keyof typeof player.xp)[]) player.xp[skill] = 900;
   player.quests.done = [
     ...(['flint', 'tree', 'pick', 'stone', 'room', 'bed', 'chest', 'sleep', 'meet', 'helper'] as const),
-    ...(['gate', 'smelt', 'forge', 'string', 'fish', 'meal'] as const),
+    ...(['smelt', 'forge', 'string', 'fish', 'meal'] as const),
   ];
   player.quests.pinned = 'landmarks';
   player.stock.upgrades = { wood: 3, stone: 3 };
@@ -85,11 +85,21 @@ const SHOTS: Record<string, Shot> = {
       await page.waitForTimeout(4000);
     },
   },
-  '5-wildlands': {
+  '5-fighting': {
     save: village,
-    game: (g) => g.events.emit('huntOpened', undefined),
+    game: (g) => {
+      g.home.dungeons.open.add('cellar');
+      g.home.comeHome('cellar');
+      g.events.emit('entranceOpened', { id: 'cellar' });
+    },
     then: async (page) => {
-      await page.getByRole('button', { name: 'Enter the Wildlands' }).tap({ force: true });
+      await page.getByRole('button', { name: 'Go down' }).tap({ force: true });
+      await page.waitForFunction(() => {
+        const { trip } = (window as unknown as { __game: Game }).__game;
+        const door = trip?.plan.passages[0]?.in;
+        if (door) trip.hero.place({ x: door.x, z: door.z - 4 });
+        return !!door;
+      });
       await page.waitForFunction(
         () => ((window as unknown as { __game: Game }).__game.trip?.foes.length ?? 0) > 2,
         null,
@@ -119,7 +129,7 @@ const SHOTS: Record<string, Shot> = {
         const title = document.createElement('div');
         title.className = 'title';
         title.innerHTML =
-          '<div><h1></h1><p class="title__line">Build a home.<br>Brave the Wildlands.</p></div>';
+          '<div><h1></h1><p class="title__line">Build a home.<br>Brave the dungeons.</p></div>';
         title.querySelector('h1')!.textContent = document.title;
         document.querySelector('.app')!.append(title);
       });
