@@ -49,9 +49,10 @@ export class OverviewView implements View {
     const atVillage = goal?.type === 'village' || goal?.type === 'trader';
     this.place('far-village', atVillage || !stage.game.home.village.known ? null : SQUARE, 6);
     this.place('far-treasure', goal?.type === 'treasure' ? null : treasure.at, 1.4);
-    const { greatFire } = stage.game.home;
-    const atFire = goal?.type === 'greatfire' || goal?.type === 'board';
-    this.place('far-greatfire', atFire ? null : greatFire, greatFire.isLit ? 6 : 3);
+    for (const fire of stage.game.home.greatFires.list) {
+      const isGoal = (goal?.type === 'greatfire' || goal?.type === 'board') && goal.fire === fire.id;
+      this.place(`far-fire-${fire.id}`, isGoal ? null : fire, fire.isLit ? 6 : 3);
+    }
     for (const id of LANDMARK_IDS) {
       const spot = LANDMARK_SPOTS[id];
       const taken = next && next.x === spot.x && next.z === spot.z;

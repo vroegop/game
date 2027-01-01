@@ -123,6 +123,7 @@ describe('animals at home', () => {
     const { home } = start('hen', (s) => {
       Object.assign(s.player.items.worn, wearing({ hoe: 2 }).worn);
       s.player.xp.farming = xpFor(14);
+      s.player.quests.done.push('sleep');
     });
     const { open, later } = home.builder.menu.page('animals');
     expect(open).toEqual(['sheepfold', 'cowshed']);

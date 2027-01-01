@@ -1187,6 +1187,9 @@ h3.load {
   -webkit-text-stroke: 3px rgb(255 244 220 / 0.75);
   paint-order: stroke fill;
 }
+.map__region--above {
+  margin-top: -30px;
+}
 .map--wide .map__region {
   width: 76px;
   font-size: 12px;
@@ -1251,6 +1254,11 @@ h3.load {
 .map__look .icon {
   width: 18px;
   height: 18px;
+}
+.map__sign--lit {
+  box-shadow:
+    0 0 0 3px var(--gold),
+    0 0 18px 6px var(--gold-dark);
 }
 .map__sign--ruin > img {
   filter: grayscale(0.85);
@@ -2081,6 +2089,95 @@ h3.load {
 .fire-state .fire-state__folk {
   font-weight: 800;
   color: var(--short);
+}
+.board__book {
+  margin-top: 14px;
+}
+.village--two {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+/* The book of fires */
+.fire-book {
+  display: grid;
+  gap: 14px;
+}
+.fire-book__fires {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.fire-tab {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 5px;
+  padding: 8px 2px;
+  border-radius: 20px;
+}
+.fire-tab[aria-selected='true'] {
+  background: var(--card-chosen);
+  box-shadow: inset 0 0 0 3px var(--gold);
+}
+.fire-tab .round {
+  width: 68px;
+  height: 68px;
+}
+.fire-tab .round img {
+  width: 52px;
+  height: 52px;
+  filter: grayscale(0.85);
+}
+.fire-tab--lit .round img {
+  filter: none;
+}
+.fire-tab--unknown .round img {
+  filter: brightness(0);
+  opacity: 0.35;
+}
+.fire-tab b {
+  font: 400 15px/1.1 var(--font-display);
+  text-align: center;
+}
+.page {
+  display: grid;
+  gap: 9px;
+  padding: 16px 16px 14px;
+  border-radius: 20px;
+  background: var(--card);
+  box-shadow: inset 0 0 0 2px var(--card-edge);
+}
+.page h3 {
+  margin: 0;
+  font: 400 25px/1.1 var(--font-display);
+}
+.page > small {
+  margin-top: -6px;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--muted);
+}
+.page p {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.42;
+}
+.page .page__first::first-letter {
+  float: left;
+  padding-right: 7px;
+  font: 400 44px/0.86 var(--font-display);
+  color: var(--gold-dark);
+}
+.page .page__next {
+  font-style: italic;
+  color: var(--muted);
+}
+.page .gift,
+.page .villager {
+  background: var(--cream);
+}
+.page .gift--has {
+  background: var(--card-chosen);
 }
 .board__note {
   text-align: center;

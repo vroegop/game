@@ -1,14 +1,20 @@
 import {
+  CROP_SEED_IDS,
   entries,
   FAVORS,
   FOLK_IDS,
   folkInfo,
+  folkOf,
+  isLight,
   MEAL_IDS,
   MIN_HOUSE,
   NEIGHBOR,
+  SEEDS,
   SMITH_BARS,
   WORTH,
+  type FireId,
   type FolkId,
+  type GoodId,
   type Goods,
   type Loot,
   type QuestId,
@@ -19,13 +25,14 @@ import { inRoom, type Room } from '../rules/grid';
 import { stateOf, styleOf } from '../rules/houses';
 import type { Circle } from '../rules/path';
 import { Body, type MoveId } from '../sim/body';
+import type { GreatFire } from './greatFire';
 import type { HomeSim } from './home';
 import { strongest } from './kitchen';
 import { HOME_RIVER, settledInland } from './island';
 import { MineShift } from './mineShift';
 import { lieDown } from './night';
 import type { Piece } from './pieces';
-import { outerAt } from './sea';
+import { landAt } from './sea';
 import { Stranger } from './strangers';
 import { Trip } from './trip';
 import { Walker } from './walker';
@@ -52,13 +59,29 @@ export const newFolk = (): FolkState => ({ promised: [], living: [] });
 
 /** Helpers have the numbers before these. */
 const FIRST_OWNER = 11;
-export const HOME_QUESTS: Record<FolkId, QuestId> = {
+export const HOME_QUESTS = {
   poppy: 'homePoppy',
   torben: 'homeTorben',
   wren: 'homeWren',
-};
+  kiri: 'golden:home1',
+  idris: 'golden:home2',
+  hana: 'blossom:home1',
+  moss: 'blossom:home2',
+  nils: 'frost:home1',
+  runa: 'frost:home2',
+} as const satisfies Record<FolkId, QuestId>;
 /** What people see them do during the day. */
-const WORK: Record<FolkId, MoveId> = { poppy: 'stir', torben: 'hammer', wren: 'dig' };
+const WORK: Record<FolkId, MoveId> = {
+  poppy: 'stir',
+  torben: 'hammer',
+  wren: 'dig',
+  kiri: 'hammer',
+  idris: 'hammer',
+  hana: 'sow',
+  moss: 'dig',
+  nils: 'chop',
+  runa: 'mine',
+};
 const GREETS = 2.3;
 /** Seconds after a step of the fire until the player sees new smoke. */
 const FOLLOWS = 3.5;
@@ -111,7 +134,14 @@ export class Neighbor {
   }
   /** Without a bed they stay by the Great Fire. */
   private get door(): Vec2 {
-    return this.bed ?? this.home.greatFire.seat(FOLK_IDS.indexOf(this.id));
+    return this.bed ?? this.fire.seat(this.place);
+  }
+  /** The Great Fire of their isle, and the how manieth they are there. */
+  get fire(): GreatFire {
+    return this.home.greatFires.of(folkInfo(this.id).isle);
+  }
+  private get place(): number {
+    return folkOf(folkInfo(this.id).isle).indexOf(this.id);
   }
   get hearts(): number {
     return heartsFor(this.done);
@@ -192,7 +222,7 @@ export class Neighbor {
     switch (this.task) {
       case 'rest':
         body.move('idle');
-        if (this.wait <= 0) this.choose();
+        if (this.wait <= 0 && this.isSeen) this.choose();
         return;
       case 'walk':
         if (this.walker.walk(this.goal, 0.4, dt)) this.work();
@@ -200,7 +230,7 @@ export class Neighbor {
       case 'toSeat':
         if (!this.walker.walk(this.goal, 0.3, dt)) return;
         this.start('sit');
-        body.look(this.home.greatFire);
+        body.look(this.fire);
         body.perform('sitDown', { onDone: () => body.move('sit') });
         return;
       case 'sit':
@@ -228,24 +258,27 @@ export class Neighbor {
   }
   /** Time to sit by the fire: in the evening, and when it only has to be lit. Nobody wants to miss that. */
   private get isEvening(): boolean {
-    const { player, greatFire } = this.home;
-    return player.energy.hour > NEIGHBOR.evening || greatFire.isReady;
+    return this.home.player.energy.hour > NEIGHBOR.evening || this.fire.isReady;
+  }
+  /** Nobody looks for a path where nobody can see it. */
+  private get isSeen(): boolean {
+    return distance(this.body.position, this.home.hero.position) < NEIGHBOR.seen;
   }
   private get reachesFire(): boolean {
     const { door } = this;
-    return distance(door, this.home.greatFire) < NEIGHBOR.toFire && !outerAt(door);
+    const { isle } = folkInfo(this.id);
+    return distance(door, this.fire) < NEIGHBOR.toFire && landAt(door) === isle;
   }
   private choose(): void {
-    const { home } = this;
-    const { rng, greatFire } = home;
-    const i = FOLK_IDS.indexOf(this.id);
-    if (this.isEvening && this.reachesFire && greatFire.hasBoard) {
-      this.goal = greatFire.seat(i);
+    const { home, fire } = this;
+    const { rng } = home;
+    if (this.isEvening && this.reachesFire && fire.hasBoard) {
+      this.goal = fire.seat(this.place);
       return this.start('toSeat');
     }
-    const middle = this.reachesFire && rng.chance(0.55) ? greatFire : this.door;
+    const middle = this.reachesFire && rng.chance(0.55) ? fire : this.door;
     const angle = rng.range(0, Math.PI * 2);
-    const away = middle === greatFire ? rng.range(2.8, 5) : rng.range(2, NEIGHBOR.around);
+    const away = middle === fire ? rng.range(2.8, 5) : rng.range(2, NEIGHBOR.around);
     this.goal = home.freeSpot({
       x: middle.x + Math.sin(angle) * away,
       z: middle.z + Math.cos(angle) * away,
@@ -253,10 +286,10 @@ export class Neighbor {
     this.start('walk');
   }
   private work(): void {
-    const { body, home } = this;
+    const { body, fire } = this;
     this.start('work');
     body.move('idle');
-    if (distance(body.position, home.greatFire) < 6) body.look(home.greatFire);
+    if (distance(body.position, fire) < 6) body.look(fire);
     const again = () => body.perform(WORK[this.id], { speed: 1.1 });
     body.perform(WORK[this.id], { speed: 1.1, onDone: again });
   }
@@ -292,10 +325,9 @@ export class Folk {
   }
   /** Who should be on the isle by now, and is not there yet. */
   private get expected(): FolkId[] {
-    const { step } = this.home.greatFire;
     return FOLK_IDS.filter(
       (id) =>
-        folkInfo(id).after <= step &&
+        folkInfo(id).after <= this.home.greatFires.of(folkInfo(id).isle).step &&
         !this.living.some((n) => n.id === id) &&
         !this.campers.some((c) => c.id === id),
     );
@@ -305,13 +337,17 @@ export class Folk {
     this.campers.push(new Stranger(id, name, camp, promised));
     this.version += 1;
   }
-  /** Every step of the Great Fire can bring someone back. */
-  fireChanged(): void {
+  /** Those who live on one isle. */
+  livingOn(isle: FireId): Neighbor[] {
+    return this.living.filter(({ id }) => folkInfo(id).isle === isle);
+  }
+  /** Every step of a Great Fire can bring someone back. */
+  fireChanged(isle: FireId): void {
     for (const id of this.expected) {
       this.pitch(id);
       this.home.after(FOLLOWS, () => this.home.events.emit('folkCame', { id }));
     }
-    for (const neighbor of this.living) neighbor.cheer();
+    for (const neighbor of this.livingOn(isle)) neighbor.cheer();
   }
 
   get obstacles(): Circle[] {
@@ -386,7 +422,7 @@ export class Folk {
     let most = -1;
     for (const room of rooms) {
       const [x, z] = room.squares[0]!;
-      if (room.squares.length < MIN_HOUSE || outerAt({ x, z })) continue;
+      if (room.squares.length < MIN_HOUSE || landAt({ x, z }) !== folkInfo(id).isle) continue;
       const bed = this.bedIn(room);
       if (bed && bed.owner !== undefined) continue;
       // Nobody can move a house to the water, so that counts most.
@@ -421,7 +457,8 @@ export class Folk {
     // Whoever lost their bed takes any other.
     for (const neighbor of this.living) {
       if (neighbor.bed) continue;
-      const bed = pieces.homes.find((b) => b.owner === undefined && !outerAt(b));
+      const { isle } = folkInfo(neighbor.id);
+      const bed = pieces.homes.find((b) => b.owner === undefined && landAt(b) === isle);
       if (bed) bed.owner = neighbor.owner;
     }
     for (const camper of this.campers.filter((c) => c.promised)) {
@@ -451,6 +488,10 @@ export class Folk {
   /** Neighbours with a request, in the order in which they came. */
   get asking(): Neighbor[] {
     return this.living.filter((n) => n.favor);
+  }
+  /** Those who have theirs on the board of one isle. */
+  askingOn(isle: FireId): Neighbor[] {
+    return this.livingOn(isle).filter((n) => n.favor);
   }
   costOf({ id, favor }: Neighbor): Goods {
     const info = favor && folkInfo(id).favors[favor.index];
@@ -494,8 +535,10 @@ export class Folk {
     const { player, rng } = this.home;
     for (const neighbor of this.living) {
       if (neighbor.favor) continue;
-      const { favors } = folkInfo(neighbor.id);
-      const asked = this.living.flatMap((n) => (n.favor ? [folkInfo(n.id).favors[n.favor.index]!.good] : []));
+      const { favors, isle } = folkInfo(neighbor.id);
+      const asked = this.livingOn(isle).flatMap((n) =>
+        n.favor ? [folkInfo(n.id).favors[n.favor.index]!.good] : [],
+      );
       const known = favors
         .map((favor, index) => ({ ...favor, index }))
         .filter(({ after, good }) => (!after || player.quests.did(after)) && !asked.includes(good));
@@ -503,37 +546,47 @@ export class Folk {
       const options = fresh.length ? fresh : known;
       if (!options.length) continue;
       const { index, good, n } = rng.pick(options);
-      const most = Math.floor(player.stock.limit(good, 'home') * FAVORS.asks);
+      const most = Math.floor(player.stock.limit(good, isle) * FAVORS.asks);
       neighbor.favor = { index, n: clamp(n, 1, most) };
     }
   }
 
   // ---------- Mornings ----------
 
-  /** New requests, and something from everyone's work, as far as there is room. */
+  /**
+   * New requests, and something from everyone's work, as far as there is room. Those of a far island put it in the
+   * chest there, and only whoever wakes up there hears of it.
+   */
   dawn(): { id: FolkId; loot: Loot }[] {
     this.fillBoard();
     return this.living
       .map(({ id, hearts }) => ({ id, loot: this.craft(id, hearts >= FAVORS.more ? 1 : 0) }))
-      .filter(({ loot }) => loot.seeds || entries(loot.goods ?? {}).length);
+      .filter(({ id, loot }) => {
+        const { isle } = folkInfo(id);
+        const isHeard = isle === 'home' || id === 'kiri' || isle === this.home.player.stock.land;
+        return isHeard && (loot.seeds || entries(loot.goods ?? {}).length);
+      });
   }
   private craft(id: FolkId, level: 0 | 1): Loot {
     const { player, kitchen, rng } = this.home;
     const { stock, quests } = player;
     const goods: Goods = {};
+    const { isle } = folkInfo(id);
+    /** Into the chest of their isle. What weighs nothing comes to the player. */
+    const put = (good: GoodId, n: number) => {
+      for (let i = 0; i < n; i++)
+        if (isLight(good) ? stock.pick(good) : stock.receive(good, isle))
+          goods[good] = (goods[good] ?? 0) + 1;
+    };
     switch (id) {
       case 'poppy': {
         const meal = strongest(MEAL_IDS.filter((m) => kitchen.knows(m)))!;
-        for (let i = 0; i < NEIGHBOR.meals[level]; i++)
-          if (stock.receive(meal, 'home')) goods[meal] = (goods[meal] ?? 0) + 1;
+        put(meal, NEIGHBOR.meals[level]);
         break;
       }
       case 'torben': {
         const bars = SMITH_BARS.filter(({ after }) => !after || quests.did(after)).map(({ bar }) => bar);
-        for (let i = 0; i < NEIGHBOR.bars[level]; i++) {
-          const bar = rng.pick(bars);
-          if (stock.receive(bar, 'home')) goods[bar] = (goods[bar] ?? 0) + 1;
-        }
+        for (let i = 0; i < NEIGHBOR.bars[level]; i++) put(rng.pick(bars), 1);
         break;
       }
       case 'wren': {
@@ -541,6 +594,27 @@ export class Folk {
         for (let i = 0; i < seeds; i++) stock.addSeed();
         return { seeds };
       }
+      case 'kiri':
+        put('nails', NEIGHBOR.nails[level]);
+        break;
+      case 'idris':
+        put('goldbar', NEIGHBOR.gold[level]);
+        break;
+      case 'hana':
+        put('cloth', NEIGHBOR.cloth[level]);
+        break;
+      case 'moss': {
+        // Only of what the player grows already.
+        const known = CROP_SEED_IDS.filter((seed) => quests.did(`grew:${SEEDS[seed]}`));
+        put(rng.pick(known.length ? known : (['carrotseed'] as const)), NEIGHBOR.cropSeeds[level]);
+        break;
+      }
+      case 'nils':
+        put('fish', NEIGHBOR.fish[level]);
+        break;
+      case 'runa':
+        put('crystal', NEIGHBOR.crystal[level]);
+        break;
     }
     return { goods };
   }

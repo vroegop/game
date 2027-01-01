@@ -36,6 +36,10 @@ export const PAGES = {
     name: 'Decor',
     ids: ['plant', 'banner', 'trophy', 'idol', 'cluster', 'bonsai', 'treasure', 'plush'],
   },
+  friends: {
+    name: 'Friends',
+    ids: ['modelship', 'goldmirror', 'roundrug', 'mushroombasket', 'sled', 'moonbasin', 'fourlamp'],
+  },
   trophies: {
     name: 'Trophies',
     ids: [
@@ -61,7 +65,7 @@ export const SHELVES = {
   furniture: {
     name: 'Furniture',
     picture: 'armchair',
-    pages: ['living', 'kitchen', 'lights', 'work', 'decor'],
+    pages: ['living', 'kitchen', 'lights', 'work', 'decor', 'friends'],
   },
   trophies: { name: 'Trophies', picture: 'trophyGrumm', pages: ['trophies'] },
 } as const satisfies Record<string, { name: string; picture: PieceId; pages: readonly PageId[] }>;

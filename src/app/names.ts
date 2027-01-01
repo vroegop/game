@@ -10,6 +10,7 @@ import {
   timberOf,
   trophyOf,
   type CaptainId,
+  type FireId,
   type LandmarkId,
   type LivestockId,
   type ItemId,
@@ -29,6 +30,14 @@ export const toolPicture = (tool: WareId, tier: Tier): PictureId =>
 /** An animal of the player, in its own colors. */
 export const animalPicture = (who: LivestockId, coat = 0): PictureId =>
   coat ? (`${who}${coat}` as PictureId) : who;
+
+/** The Great Fires as they look when they burn. */
+export const FIRE_PICTURES = {
+  home: 'greatfire',
+  golden: 'sunbowl',
+  blossom: 'lanterntree',
+  frost: 'icecrown',
+} as const satisfies Record<FireId, PictureId>;
 
 /** An oak is also a kind of wood, so the Great Oak has a picture with another name. */
 export const landmarkPicture = (id: LandmarkId): PictureId => (id === 'oak' ? 'greatoak' : id);

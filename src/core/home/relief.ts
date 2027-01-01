@@ -246,9 +246,9 @@ const PLACES: readonly Round[] = [
 ];
 
 /** Every place that has to be level now, so that whatever stands there stands straight. */
-export function levelPlaces({ camps, pieces, greatFire }: Pick<HomeSim, 'camps' | 'pieces' | 'greatFire'>) {
+export function levelPlaces({ camps, pieces, greatFires }: Pick<HomeSim, 'camps' | 'pieces' | 'greatFires'>) {
   const { beyondCamp, inSteps, aroundPiece } = RELIEF;
-  const places: Round[] = [...PLACES, { x: greatFire.x, z: greatFire.z, r: 9 }];
+  const places: Round[] = [...PLACES, ...greatFires.list.map(({ x, z }) => ({ x, z, r: 9 }))];
   const inCamp = new Set(camps.list.flatMap(({ items }) => items));
   for (const { x, z, radius } of camps.list)
     places.push({ x, z, r: Math.ceil((radius + beyondCamp) / inSteps) * inSteps });

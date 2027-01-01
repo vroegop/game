@@ -205,10 +205,15 @@ export class HomeCamera implements View, GroundPointer {
     return { ...pose, ...on, up: pose.up + this.stage.heightAt(on.x, on.z), yaw: HOME_YAW + pose.yaw };
   }
   private placeOf(id: PlaceId): Vec2 {
-    const { greatFire, hero } = this.stage.game.home;
+    const { greatFires, hero } = this.stage.game.home;
     switch (id) {
       case 'greatfire':
-        return greatFire;
+      case 'home':
+        return greatFires.of('home');
+      case 'golden':
+      case 'blossom':
+      case 'frost':
+        return greatFires.of(id);
       case 'lighthouse':
         return LANDMARK_SPOTS.lighthouse;
       case 'camp':
@@ -294,14 +299,16 @@ export class HomeCamera implements View, GroundPointer {
     const { fire } = game.home.kitchen;
     const near = this.pieces.lampNear(hero);
     const burns = game.home.hearths.isLit(fire) || !game.home.playing;
-    const reach = fire === game.home.greatFire ? 16 : 9;
+    const great = game.home.greatFireHere;
+    const reach = fire === great ? 16 : 9;
     const at = near?.at ?? (burns && distance(hero, fire) < reach ? fire : villageLight(hero));
-    const isGreat = at !== null && (at === game.home.greatFire || at === SQUARE);
+    const isGreat = at !== null && (at === great || at === SQUARE);
     const height = isGreat ? 4.4 : near?.spirit ? 3.2 : at === fire ? 1.2 : 1.9;
     if (at && lamp.intensity < 0.3) {
       lamp.position.set(at.x, height + stage.heightAt(at.x, at.z), at.z);
       lamp.distance = isGreat ? 26 : near?.spirit ? 19 : 11;
-      lamp.color.set(near?.spirit ? palette.captains.whisper.glow : palette.pointLight);
+      const own = at === great && great.id !== 'home' ? palette.greatFire[great.id].glow : palette.pointLight;
+      lamp.color.set(near?.spirit ? palette.captains.whisper.glow : own);
     }
     const here = at !== null && Math.hypot(lamp.position.x - at.x, lamp.position.z - at.z) < 0.1;
     const wanted = here

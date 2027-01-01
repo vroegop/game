@@ -10,24 +10,30 @@ import {
 } from 'three';
 import { BENCHES, BENCHES_FROM, BOARD, TO_BENCH } from '../../core/home/greatFire';
 import { Rng } from '../../core/rng';
+import type { FireId } from '../../core/data';
 import { bake, type Part } from '../engine/geometry';
 import { palette } from '../palette';
 import { block, faceted, shapes } from './block';
-import { heap, planks, pole } from './ruins';
+import { FAR_FIRES } from './farFires';
+import { heap, planks, pole, pyre } from './ruins';
 
 const TURN = Math.PI * 2;
-const { stone, wood, woodEnd, post } = palette;
-const { copper, bronze, iron } = palette.blade;
+const { wood, woodEnd, post } = palette;
+/** Every isle builds with its own. */
+let stone: readonly string[] = palette.greatFire.home.stone;
+const { copper, bronze } = palette.blade;
 
 /** Where the flame stands: in the hearth at first, then in the bowl, and at last on the pile of wood. */
-export const flameOf = (step: number): { y: number; size: number } | null =>
+export const flameOf = (step: number, fire: FireId = 'home'): { y: number; size: number } | null =>
   step < 2
     ? null
-    : step < 3
+    : step < BOWL_FROM[fire]
       ? { y: 0.6, size: 1.6 }
       : step < 6
         ? { y: 1.3, size: 1.5 }
         : { y: 1.55, size: 4 };
+/** The step after which the fire burns higher, in a bowl or a crown. */
+const BOWL_FROM: Record<FireId, number> = { home: 3, golden: 4, blossom: 5, frost: 4 };
 const PILLARS = [0, 1, 2, 3].map((i) => (i / 4) * TURN + Math.PI / 4);
 const TO_PILLAR = 1.78;
 const PILLAR_TOP = 3.3;
@@ -38,20 +44,35 @@ const ROUND = 13;
 export const HEARTH_STONES = MISSING.length + ROUND;
 
 /** The fire in the middle of the village, after so many steps. `laid` stones of the hearth are back already. */
-export function greatFire(step: number, { bench = true, notes = -1, laid = 0 } = {}): readonly Part[] {
+export function greatFire(
+  step: number,
+  {
+    fire = 'home',
+    bench = true,
+    notes = -1,
+    laid = 0,
+  }: { fire?: FireId; bench?: boolean; notes?: number; laid?: number } = {},
+): readonly Part[] {
   const g = new Group();
+  stone = palette.greatFire[fire].stone;
   // The ground it stands on, with a rim of worn stones.
-  block(g, new CylinderGeometry(1.95, 2.1, 0.16, 18), { color: stone[1], at: [0, 0.08, 0], size: [1, 1, 1] });
+  block(g, new CylinderGeometry(1.95, 2.1, 0.16, 18), {
+    color: stone[1]!,
+    at: [0, 0.08, 0],
+    size: [1, 1, 1],
+  });
   if (step < 1) ruin(g);
   else if (step < 2) cleared(g, laid);
   else hearth(g);
-  if (step >= 3) bowl(g);
-  if (step >= 4) for (const a of PILLARS) pillar(g, a);
-  if (step >= 5) pyre(g);
-  if (step >= 6) cloths(g);
+  if (fire === 'home') {
+    if (step >= 3) bowl(g);
+    if (step >= 4) for (const a of PILLARS) pillar(g, a);
+    if (step >= 5) pyre(g, wood);
+    if (step >= 6) cloths(g);
+  } else FAR_FIRES[fire](g, step);
   if (bench && step >= BENCHES_FROM) for (const heading of BENCHES) seat(g, heading);
   if (notes >= 0) {
-    const sign = board(notes);
+    const sign = board(notes, fire);
     sign.position.set(BOARD.x, 0, BOARD.z);
     sign.rotation.y = BOARD_TURN;
     g.add(sign);
@@ -98,7 +119,7 @@ function ruin(g: Group): void {
   // One old pillar still leans there, and another one broke off.
   pole(g, [-1.5, 0, -1.2], [-1.15, 1.9, -0.85], 0.24, stone[0]);
   block(g, shapes.cylinder, {
-    color: stone[2],
+    color: stone[2]!,
     at: [1.7, 0.24, -1.1],
     size: [0.24, 1.3, 0.24],
     turn: [Math.PI / 2, 0, 0.7],
@@ -156,10 +177,10 @@ function pillar(g: Group, a: number): void {
   const [x, z] = [Math.cos(a) * TO_PILLAR, Math.sin(a) * TO_PILLAR];
   const box = (y: number, w: number, h: number, color: string) =>
     block(g, shapes.box, { color, at: [x, y + h / 2, z], size: [w, h, w], turn: [0, -a, 0] });
-  box(0, 0.72, 0.34, stone[1]);
-  box(0.34, 0.5, 1.2, stone[2]);
+  box(0, 0.72, 0.34, stone[1]!);
+  box(0.34, 0.5, 1.2, stone[2]!);
   box(1.54, 0.53, 0.16, bronze[0]);
-  box(1.7, 0.47, 1.24, stone[0]);
+  box(1.7, 0.47, 1.24, stone[0]!);
   box(2.94, 0.62, 0.18, bronze[0]);
   block(g, faceted(new ConeGeometry(0.36, 0.46, 4).rotateY(Math.PI / 4)), {
     color: bronze[1],
@@ -168,36 +189,9 @@ function pillar(g: Group, a: number): void {
     turn: [0, -a, 0],
   });
 }
-/** Logs that lean against each other, held by bands of iron. */
-function pyre(g: Group): void {
-  const rng = new Rng(31);
-  for (const [n, low, high, y, top] of [
-    [11, 1.12, 0.28, 1.3, 3.5],
-    [7, 0.66, 0.1, 1.4, 4],
-  ] as const)
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * TURN + rng.range(-0.08, 0.08) + n;
-      pole(
-        g,
-        [Math.cos(a) * low, y, Math.sin(a) * low],
-        [Math.cos(a + 0.25) * high, top + rng.range(-0.25, 0.2), Math.sin(a + 0.25) * high],
-        rng.range(0.13, 0.18),
-        rng.pick(wood),
-      );
-    }
-  for (const [y, r] of [
-    [1.95, 1.02],
-    [2.75, 0.7],
-  ] as const)
-    block(g, new TorusGeometry(r, 0.055, 5, 16).rotateX(Math.PI / 2), {
-      color: iron[1],
-      at: [0, y, 0],
-      size: [1, 1, 1],
-    });
-}
 /** Strings with cloths hang between the pillars, from the day it burns. */
 function cloths(g: Group): void {
-  const colors = palette.greatFire.cloths;
+  const colors = palette.greatFire.home.cloths;
   PILLARS.forEach((a, side) => {
     const b = a + TURN / 4;
     for (let i = 1; i < 7; i++) {
@@ -233,23 +227,24 @@ function seat(g: Group, heading: number): void {
 }
 
 /** The notice board. `notes` hang on it, one for each request. */
-export function board(notes: number): Group {
+export function board(notes: number, fire: FireId = 'home'): Group {
   const g = new Group();
   const box = (color: string, at: [number, number, number], size: [number, number, number], roll = 0) =>
     block(g, shapes.box, { color, at, size, turn: [0, 0, roll] });
   for (const x of [-0.92, 0.92]) {
     box(post, [x, 1.1, 0], [0.18, 2.2, 0.18]);
-    box(stone[0], [x, 0.1, 0], [0.42, 0.24, 0.42]);
+    box(stone[0]!, [x, 0.1, 0], [0.42, 0.24, 0.42]);
   }
   for (let i = 0; i < 4; i++) box(wood[i % 3]!, [0, 0.98 + i * 0.29, 0], [1.72, 0.27, 0.1]);
   for (const side of [-1, 1])
     block(g, shapes.box, {
-      color: palette.greatFire.cloths[0],
+      color: palette.greatFire[fire].cloths[0],
       at: [side * 0.58, 2.42, 0.04],
       size: [1.36, 0.1, 0.72],
       turn: [0, 0, side * -0.36],
     });
-  const { paper, cloths: colors } = palette.greatFire;
+  const { paper } = palette.greatFire;
+  const colors = palette.greatFire[fire].cloths;
   for (let i = 0; i < notes; i++) {
     const x = -0.52 + i * 0.52;
     const y = 1.45 + (i % 2) * 0.1;

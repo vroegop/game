@@ -445,3 +445,32 @@ export function landmark(models: Models, id: LandmarkId, step: number, isBuildin
   }
   return bake(g);
 }
+
+/** Logs that lean against each other, held by bands of iron. */
+export function pyre(g: Group, wood: readonly string[]): void {
+  const rng = new Rng(31);
+  for (const [n, low, high, y, top] of [
+    [11, 1.12, 0.28, 1.3, 3.5],
+    [7, 0.66, 0.1, 1.4, 4],
+  ] as const)
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * TURN + rng.range(-0.08, 0.08) + n;
+      pole(
+        g,
+        [Math.cos(a) * low, y, Math.sin(a) * low],
+        [Math.cos(a + 0.25) * high, top + rng.range(-0.25, 0.2), Math.sin(a + 0.25) * high],
+        rng.range(0.13, 0.18),
+        rng.pick(wood),
+      );
+    }
+  for (const [y, r] of [
+    [1.95, 1.02],
+    [2.75, 0.7],
+  ] as const)
+    block(g, new TorusGeometry(r, 0.055, 5, 16).rotateX(Math.PI / 2), {
+      color: palette.blade.iron[1],
+      at: [0, y, 0],
+      size: [1, 1, 1],
+    });
+}
+const TURN = Math.PI * 2;

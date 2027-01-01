@@ -8,7 +8,10 @@ import {
   FOLK_IDS,
   folkInfo,
   GOODS,
-  GREAT_FIRE,
+  folkOf,
+  farQuest,
+  isFarQuest,
+  GREAT_FIRES,
   HOLD,
   ISLE_IDS,
   itemInfo,
@@ -33,7 +36,11 @@ import {
   VILLAGE_STEPS,
   wareInfo,
   WAYSTONES,
+  type FireId,
+  type FireQuest,
+  type FireStep,
   type FolkId,
+  type IsleId,
   type Goods,
   type LandmarkId,
   type OreId,
@@ -46,6 +53,10 @@ import {
 import { levelOf } from '../rules/skills';
 import { stateOf } from '../rules/houses';
 import type { HomeSim } from './home';
+import { landAt } from './sea';
+
+/** The quests of a far island that are steps of its Great Fire, in their order. */
+const FIRE_STEPS: readonly FireQuest[] = ['clear', 'hearth', 'build', 'crown', 'pyre', 'light'];
 
 /** One line of the checklist of a quest. */
 export interface Todo {
@@ -60,7 +71,8 @@ export interface Todo {
 
 /** Everything that belongs to a quest, with what is done already. Empty when there is only one thing to do. */
 export function todoOf(home: HomeSim, id: QuestId): Todo[] {
-  const { player, pieces, explorer, repairs, greatFire, folk, plants, works, village, mine } = home;
+  const { player, pieces, explorer, repairs, greatFires, greatFire, folk, plants, works, village, mine } =
+    home;
   const { gear, stock, quests, hunts } = player;
   const { count, of } = quests.quest(id);
   const line = (text: string, done: boolean): Todo => ({ text, done });
@@ -72,6 +84,7 @@ export function todoOf(home: HomeSim, id: QuestId): Todo[] {
   });
   const reached = (ids: readonly OuterId[]) => ids.map((o) => line(outerName(o), plants.outer[o].known));
 
+  if (isFarQuest(id)) return farOf(farQuest(id));
   switch (id) {
     case 'mendLighthouse':
       return repairOf('lighthouse');
@@ -103,7 +116,7 @@ export function todoOf(home: HomeSim, id: QuestId): Todo[] {
     case 'pillars':
     case 'pyre':
     case 'light':
-      return fireOf((questInfo(id).of ?? 1) - 1);
+      return fireOf('home', (questInfo(id).of ?? 1) - 1);
     case 'eggs':
       return [
         line('Build a hen house', pieces.has('henhouse')),
@@ -154,9 +167,22 @@ export function todoOf(home: HomeSim, id: QuestId): Todo[] {
     case 'isles':
       return reached(ISLE_IDS);
     case 'friends':
-      return FOLK_IDS.map((f) =>
-        counted(`Hearts with ${folkInfo(f).name}`, folk.neighbor(f)?.hearts ?? 0, FAVORS.hearts.length),
-      );
+    case 'allfriends': {
+      // Who did not come back yet stays a surprise.
+      const known = FOLK_IDS.filter((f) => folk.neighbor(f) || quests.did(`met:${f}`));
+      const rest = FOLK_IDS.length - known.length;
+      return [
+        ...known.map((f) =>
+          counted(`Hearts with ${folkInfo(f).name}`, folk.neighbor(f)?.hearts ?? 0, FAVORS.hearts.length),
+        ),
+        ...(rest ? [line(`${rest} still to find`, false)] : []),
+      ];
+    }
+    case 'fourfires':
+      return greatFires.list.map(({ info, step, isLit, isFound }) => {
+        if (!isFound) return line(`An old fire on ${info.isle}`, false);
+        return isLit ? line(info.name, true) : counted(info.name, step, info.steps.length);
+      });
     case 'hunt':
       return CAPTAIN_IDS.map((c) => line(nameOf(c), hunts.rankOf(c) > 0));
     case 'golden':
@@ -335,13 +361,32 @@ export function todoOf(home: HomeSim, id: QuestId): Todo[] {
       return 'bring' in step ? [work, line('A helper builds with it', isDone)] : [work];
     });
   }
-  /** One step of the Great Fire, and the neighbours that it waits for. */
-  function fireOf(index: number): Todo[] {
-    const step = GREAT_FIRE.steps[index]!;
+  function farOf({ isle, quest }: { isle: IsleId; quest: FireQuest }): Todo[] {
+    const [one, two] = folkOf(isle) as [FolkId, FolkId];
+    const step = FIRE_STEPS.indexOf(quest);
+    if (step >= 0) return fireOf(isle, step);
+    if (quest === 'home1') return wishesOf(one);
+    if (quest === 'home2') return wishesOf(two);
+    const sail = [
+      line('A ship that crosses the sea', home.boat.built && home.boat.info.reach === Infinity),
+      line(`Land on ${GREAT_FIRES[isle].isle}`, plants.outer[isle].known),
+    ];
+    if (quest === 'find') return [...sail, line('Look for the old ruin', false)];
+    if (quest !== 'settle') return [];
+    const rooms = pieces.rooms.filter((room) => {
+      const [x, z] = room.squares[0]!;
+      return landAt({ x, z }) === isle;
+    });
+    return [line('Build a house beside a campfire there', rooms.length > 0), line('Put a bed inside', false)];
+  }
+  /** One step of a Great Fire, and the neighbours that it waits for. */
+  function fireOf(fire: FireId, index: number): Todo[] {
+    const greatFire = greatFires.of(fire);
+    const step: FireStep = greatFire.info.steps[index]!;
     const isNow = greatFire.step === index;
     const work = workOf(step, greatFire.step > index, isNow ? greatFire.left : null);
     if (!step.folk) return [work];
-    return [work, counted('Neighbours who live here', folk.living.length, step.folk)];
+    return [work, counted('Neighbours who live here', folk.livingOn(fire).length, step.folk)];
   }
   function wishesOf(who: FolkId): Todo[] {
     return folk.wishesOf(who).map(({ text, granted }) => line(text, granted));

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GREAT_FIRE, itemInfo, TIER, WORLD, type QuestId } from '../data';
+import { GREAT_FIRES, itemInfo, TIER, WORLD, type QuestId } from '../data';
 import { Game } from '../game';
 import { CHART_CELLS } from '../home/explore';
 import { CAMP } from '../home/island';
@@ -427,12 +427,18 @@ describe('game save', () => {
     const load = (done: string[]) => {
       const old = structuredClone(defaultSave());
       Object.assign(old.player.quests, { done, pinned: 'smelt' });
-      old.home.greatFire = { x: 1, z: 2, step: 1, left: { stone: 25, wood: 20 }, blows: 0 };
+      (old.home as object as { greatFire: object }).greatFire = {
+        x: 1,
+        z: 2,
+        step: 1,
+        left: { stone: 25, wood: 20 },
+        blows: 0,
+      };
       return fromVersion(40, old);
     };
     expect(load(['sleep', 'forge']).player.quests.free).toBe(true);
     expect(load(['sleep']).player.quests.free).toBe(false);
-    expect(load(['sleep']).home.greatFire!.left).toEqual({ stone: 13, wood: 10 });
+    expect(load(['sleep']).home.greatFires.home!.left).toEqual({ stone: 13, wood: 10 });
   });
   it('makes items of the tools of version 43, and five pieces of one armour', () => {
     const { player, home, settings } = beforeItems();
@@ -535,11 +541,11 @@ describe('game save', () => {
 
   it('brings the Great Fire to a home of version 24, away from what stands there', () => {
     const { player, home, settings } = defaultSave();
-    const first = GREAT_FIRE.spots[0]!;
+    const first = GREAT_FIRES.home.spots[0]!;
     const pieces = [{ id: 'stool', key: 'c-4,20', x: first.x, z: first.z, turn: 0 }];
     const old = { settings, player, home: { ...home, pieces, greatFire: undefined, folk: undefined } };
     const now = fromVersion(24, old);
-    expect([now.home.greatFire, now.home.folk]).toEqual([null, { promised: [], living: [] }]);
+    expect([now.home.greatFires, now.home.folk]).toEqual([{}, { promised: [], living: [] }]);
     const { greatFire } = new Game(now, new Rng(1)).home;
     expect([greatFire.x, greatFire.z]).not.toEqual([first.x, first.z]);
     expect(greatFire.step).toBe(0);
@@ -663,9 +669,18 @@ describe('game save', () => {
     const { mine } = fromVersion(48, { settings, player, home: { ...home, mine: undefined } }).home;
     expect(mine).toEqual(home.mine);
   });
-  it('takes a home of version 49 as it is, without any animals', () => {
+  it('keeps the Great Fire of a home of version 49', () => {
     const { player, home, settings } = defaultSave();
-    expect(fromVersion(49, { settings, player, home }).home).toEqual(home);
+    const fire = { x: 4, z: -6, step: 3, left: { oak: 2 }, blows: 0 };
+    const old = { ...home, greatFires: undefined, greatFire: fire };
+    expect(fromVersion(49, { settings, player, home: old }).home.greatFires).toEqual({ home: fire });
+    expect(fromVersion(49, { settings, player, home: { ...old, greatFire: null } }).home.greatFires).toEqual(
+      {},
+    );
+  });
+  it('takes a home of version 50 as it is, without any animals', () => {
+    const { player, home, settings } = defaultSave();
+    expect(fromVersion(50, { settings, player, home }).home).toEqual(home);
   });
   it('keeps the stones in jewelry and the crew of the mine', () => {
     const save = defaultSave();

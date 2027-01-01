@@ -109,8 +109,8 @@ export class Night {
   }
   /** Seconds that lights on the isle add, and amber. */
   private get longer(): number {
-    const { greatFire, repairs, player } = this.home;
-    return greatFire.longerDay + repairs.longerDay + player.items.bonus('day');
+    const { greatFires, repairs, player } = this.home;
+    return greatFires.longerDay + repairs.longerDay + player.items.bonus('day');
   }
 
   /** Whether the hero can go to bed here and now. Nobody sleeps beside a fire that is out. */

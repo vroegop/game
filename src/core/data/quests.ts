@@ -1,11 +1,13 @@
 import { CHAPTERS } from './chapters';
 import { SMELT } from './crafting';
 import type { CropId } from './farming';
-import type { FolkId } from './folk';
+import { folkInfo, folkOf, type FolkId } from './folk';
+import { GREAT_FIRES } from './greatFire';
 import type { LandmarkId } from './regions';
 import { REPAIRS } from './repairs';
 import { ROCKS, TIMBER, type RockKind } from './gathering';
 import type { WoodId } from './goods';
+import type { IsleId } from './sailing';
 import { VILLAGE, VILLAGE_STEPS } from './village';
 import type { RankId } from './wildlands';
 
@@ -82,6 +84,12 @@ export type DeedId =
   | 'repaired'
   /** Steps of the Great Fire, neighbours that the player met and gave a home, and requests from the board. */
   | 'fire'
+  | `fire:${IsleId}`
+  /** Found the Great Fire of a far island, and has a house with a bed there. */
+  | `ruin:${IsleId}`
+  | `settle:${IsleId}`
+  /** Great Fires that burn. */
+  | 'allfires'
   | `met:${FolkId}`
   | `home:${FolkId}`
   | 'favor'
@@ -170,6 +178,10 @@ export const BEST_DEEDS: readonly DeedId[] = [
   'repaired',
   'layer',
   'fire',
+  'fire:golden',
+  'fire:blossom',
+  'fire:frost',
+  'allfires',
   'hearts',
   'bestfriends',
   'islet',
@@ -181,6 +193,9 @@ export const QUEST_GROUPS = {
   start: 'The first day',
   craft: 'Craft',
   fire: 'The Great Fire',
+  golden: 'The Golden Coast',
+  blossom: 'Blossom Isle',
+  frost: 'Frostfell',
   farm: 'The fields',
   explore: 'Explore',
   mend: 'Landmarks to repair',
@@ -206,6 +221,84 @@ interface QuestInfo {
   /** Something else that the player gets out of it. */
   gives?: string;
 }
+
+/** What there is to do for the Great Fire of a far island, in this order. */
+export const FIRE_QUESTS = [
+  'find',
+  'settle',
+  'clear',
+  'hearth',
+  'meet1',
+  'home1',
+  'build',
+  'meet2',
+  'home2',
+  'crown',
+  'pyre',
+  'light',
+] as const;
+export type FireQuest = (typeof FIRE_QUESTS)[number];
+export type FarQuestId = `${IsleId}:${FireQuest}`;
+/** Their pictures on the interface. */
+const FIRE_ICONS = { golden: 'sunbowl', blossom: 'lanterntree', frost: 'icecrown' } as const;
+type FireIcon = (typeof FIRE_ICONS)[IsleId] | FolkId | 'house';
+/** The quests that a far island has. They only differ in what the data of its fire and its neighbours say. */
+function questsOf<Isle extends IsleId>(
+  isle: Isle,
+  where: string,
+): Record<`${Isle}:${FireQuest}`, QuestInfo & { icon: FireIcon }> {
+  const { name, steps, gives } = GREAT_FIRES[isle];
+  const [one, two] = folkOf(isle) as [FolkId, FolkId];
+  const icon = FIRE_ICONS[isle];
+  const step = (index: number, gems: number, more?: string) => ({
+    icon,
+    text: steps[index]!.text,
+    deed: `fire:${isle}` as const,
+    of: index + 1,
+    gems,
+    ...(more ? { gives: more } : {}),
+  });
+  const meet = (id: FolkId) => ({
+    icon: id,
+    text: `Meet the ${folkInfo(id).craft.toLowerCase()}`,
+    hint: folkInfo(id).meets,
+    deed: `met:${id}` as const,
+  });
+  const home = (id: FolkId) => ({
+    icon: id,
+    text: `Give ${folkInfo(id).name} a home`,
+    hint: folkInfo(id).wants,
+    deed: `home:${id}` as const,
+    gems: 10,
+  });
+  const bring = 'Your ship brings what the isle does not have';
+  const quests: Record<FireQuest, Omit<QuestInfo & { icon: FireIcon }, 'group'>> = {
+    find: { icon, text: `Find ${lower(name)}`, hint: where, deed: `ruin:${isle}`, gems: 5 },
+    settle: {
+      icon: 'house',
+      text: `Make a home on ${GREAT_FIRES[isle].isle}`,
+      hint: 'A house with your bed beside a campfire. A chest there helps a lot',
+      deed: `settle:${isle}`,
+      gems: 5,
+    },
+    clear: { ...step(0, 5), hint: 'Stand beside it and use the button' },
+    hearth: { ...step(1, 10, 'The first neighbour here'), hint: 'Bring stone and wood, as much as you can' },
+    meet1: meet(one),
+    home1: home(one),
+    build: { ...step(2, 15, 'The second neighbour here'), hint: bring },
+    meet2: meet(two),
+    home2: home(two),
+    crown: { ...step(3, 20), hint: bring },
+    pyre: { ...step(4, 20), hint: bring },
+    light: { ...step(5, 60, gives), hint: 'Everyone on the isle is waiting for you' },
+  };
+  const list = FIRE_QUESTS.map((id, i) => [
+    `${isle}:${id}`,
+    { group: isle, after: i ? `${isle}:${FIRE_QUESTS[i - 1]!}` : 'light', ...quests[id] },
+  ]);
+  return Object.fromEntries(list) as Record<`${Isle}:${FireQuest}`, QuestInfo & { icon: FireIcon }>;
+}
+const lower = (text: string) => text.replace(/^The/, 'the');
 
 /**
  * The first day is a chain that teaches the game. The first night opens the rest, in any order.
@@ -483,12 +576,37 @@ export const QUESTS = {
     after: 'friend',
     needs: 'home:wren',
     icon: 'heart',
-    text: 'Be best friends with all three',
-    hint: 'Five hearts with Poppy, Torben and Wren',
+    text: 'Win three best friends',
+    hint: 'Five hearts with each of them, on any isle',
     deed: 'bestfriends',
     of: 3,
     gems: 50,
   },
+  fourfires: {
+    group: 'fire',
+    after: 'light',
+    icon: 'greatfire',
+    text: 'Light all four Great Fires',
+    hint: 'One on every large island. The book of fires tells their story',
+    deed: 'allfires',
+    of: 4,
+    gems: 50,
+    gives: 'Even longer days',
+  },
+  allfriends: {
+    group: 'fire',
+    after: 'friends',
+    needs: 'home:runa',
+    icon: 'heart',
+    text: 'Be best friends with all nine',
+    hint: 'Every neighbour of every isle',
+    deed: 'bestfriends',
+    of: 9,
+    gems: 150,
+  },
+  ...questsOf('golden', 'Below the sand of the Golden Coast, at the left of the map. It takes a sailboat'),
+  ...questsOf('blossom', 'Between the roots of Blossom Isle, at the bottom of the map. It takes a sailboat'),
+  ...questsOf('frost', 'In the ice of Frostfell, at the top of the map. It takes a sailboat'),
   hoe: {
     group: 'farm',
     after: 'forge',
@@ -1381,6 +1499,9 @@ export type QuestId = keyof typeof QUESTS;
 export type QuestIcon = (typeof QUESTS)[QuestId]['icon'];
 export const QUEST_IDS = Object.keys(QUESTS) as QuestId[];
 
+function pathOf(isle: IsleId): FarQuestId[] {
+  return FIRE_QUESTS.map((quest): FarQuestId => `${isle}:${quest}`);
+}
 /**
  * What the game suggests after the first day: the first open quest of this path. It starts with the chapters. These open new materials,
  * tools and places, or bring something on the island back to life. The steps of the Great Fire come in between, so
@@ -1428,15 +1549,19 @@ export const QUEST_PATH: readonly QuestId[] = [
   'sailboat',
   'gold',
   'jewel',
-  'cloth',
-  'robe',
   'amberwood',
   'steel',
+  ...pathOf('golden'),
+  'cloth',
+  'robe',
   'blossom',
+  ...pathOf('blossom'),
   'crystal',
   'froststeel',
   'secondfurnace',
   'frostpine',
+  ...pathOf('frost'),
+  'fourfires',
   'embersteel',
   'star',
   'starwood',
@@ -1460,6 +1585,7 @@ export const QUEST_PATH: readonly QuestId[] = [
   'friend',
   'favors',
   'friends',
+  'allfriends',
   'wave5',
   'hang',
   'rare',
@@ -1467,4 +1593,10 @@ export const QUEST_PATH: readonly QuestId[] = [
   'wave10',
   'layer7',
 ];
-export const questInfo = (id: QuestId): QuestInfo & { icon: QuestIcon; after?: QuestId } => QUESTS[id];
+/** A quest for the Great Fire of a far island: which island, and what there is to do. */
+export function farQuest(id: FarQuestId): { isle: IsleId; quest: FireQuest } {
+  const [isle, quest] = id.split(':') as [IsleId, FireQuest];
+  return { isle, quest };
+}
+export const isFarQuest = (id: QuestId): id is FarQuestId => id.includes(':');
+export const questInfo = (id: QuestId) => QUESTS[id] as QuestInfo & { icon: QuestIcon; after?: QuestId };

@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { useLive } from '../../app/live';
+import { FIRE_PICTURES } from '../../app/names';
 import { useGame } from '../../app/store';
-import { entries, FOLK_IDS, folkInfo, GREAT_FIRE, type FolkId } from '../../core/data';
+import { entries, folkInfo, folkOf, type FolkId } from '../../core/data';
+import type { GreatFire } from '../../core/home/greatFire';
 import { Button } from '../../ui/Button';
 import { Cost } from '../../ui/Cost';
 import { Hearts } from '../../ui/Hearts';
@@ -13,13 +15,14 @@ import type { SheetProps } from './SheetLayer';
 
 /** The notice board beside the Great Fire: how far it is, what people ask for, and who lives here. */
 export function BoardSheet({ leaving, onClose }: SheetProps) {
-  const { folk } = useGame((s) => s.game.home);
+  const { folk, greatFireHere } = useGame((s) => s.game.home);
+  const [fire] = useState(greatFireHere);
   // A request that is done stays there until the sheet closes.
-  const [asking] = useState(() => folk.asking);
-  const living = useLive(() => folk.living.length);
+  const [asking] = useState(() => folk.askingOn(fire.id));
+  const living = useLive(() => folk.livingOn(fire.id).length);
   return (
     <Sheet title="The village board" leaving={leaving} onClose={onClose}>
-      <FireState />
+      <FireState fire={fire} />
       <div className="trade">
         <h3>Requests</h3>
         {asking.map((neighbor) => (
@@ -33,36 +36,42 @@ export function BoardSheet({ leaving, onClose }: SheetProps) {
               : 'Everyone has what they need today. New requests come in the morning.'}
         </p>
         <h3>The village</h3>
-        <div className="village">
-          {FOLK_IDS.map((id) => (
+        <div className={`village ${folkOf(fire.id).length === 2 ? 'village--two' : ''}`}>
+          {folkOf(fire.id).map((id) => (
             <Villager key={id} id={id} />
           ))}
         </div>
+        <Button
+          look="sand"
+          className="btn--wide board__book"
+          onClick={() => useGame.setState({ sheet: 'fires' })}
+        >
+          Read the book of fires
+        </Button>
       </div>
     </Sheet>
   );
 }
 
-function FireState() {
-  const { greatFire } = useGame((s) => s.game.home);
+function FireState({ fire: greatFire }: { fire: GreatFire }) {
   const step = useLive(() => greatFire.step);
   const left = useLive(() => entries(greatFire.left).filter(([, n]) => n > 0));
   const folk = useLive(() => greatFire.folkNeeded);
-  const { steps, longerDay } = GREAT_FIRE;
+  const { steps, name, gift } = greatFire.info;
   const { now } = greatFire;
   return (
     <div className="fire-state">
       <Ring part={step / steps.length}>
-        <Picture id="greatfire" />
+        <Picture id={FIRE_PICTURES[greatFire.id]} />
       </Ring>
       <span>
-        <b>{now ? now.text : 'The Great Fire burns'}</b>
+        <b>{now ? now.text : `${name} burns`}</b>
         {now ? (
           <small>
             Step {step + 1} of {steps.length}
           </small>
         ) : (
-          <small>The mist is gone, and every day is {longerDay} seconds longer</small>
+          <small>{gift}</small>
         )}
         {left.length > 0 && <Cost goods={Object.fromEntries(left)} later named={left.length < 3} />}
         {folk > 0 && (
@@ -75,7 +84,7 @@ function FireState() {
   );
 }
 
-function Villager({ id }: { id: FolkId }) {
+export function Villager({ id }: { id: FolkId }) {
   const { folk } = useGame((s) => s.game.home);
   const hearts = useLive(() => folk.neighbor(id)?.hearts);
   const camps = useLive(() => !!folk.camper(id));
