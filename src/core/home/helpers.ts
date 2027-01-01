@@ -7,7 +7,9 @@ import {
   helperInfo,
   type DutyId,
   type Goods,
+  type GoodId,
   type HelperId,
+  type LivestockId,
   type SiteId,
 } from '../data';
 import { distance, type Vec2 } from '../math';
@@ -15,7 +17,10 @@ import { dutiesWith, helperRate } from '../rules/helpers';
 import { Body } from '../sim/body';
 import { placesFor } from './forage';
 import type { HomeSim } from './home';
+import { KeeperShift } from './keeperShift';
+import { whoIn } from './livestock';
 import { MineShift } from './mineShift';
+import type { KeeperWhy } from './keepers';
 import { lieDown } from './night';
 import { CAMP } from './island';
 import { landAt } from './sea';
@@ -46,9 +51,12 @@ export type Activity =
   | { what: 'sleep' }
   /** In the Deep Mine, where a full cart makes them wait. */
   | { what: 'mine'; waits: boolean }
+  /** With the animals, and what stops them there. */
+  | { what: 'care'; whose: LivestockId[]; why: KeeperWhy | null }
   | { what: 'idle'; why: WhyNot };
 
-type Task = 'rest' | 'toPlace' | 'gather' | 'toChest' | 'asleep' | 'toSite' | 'build' | 'toHome' | 'dig';
+type Task =
+  'rest' | 'toPlace' | 'gather' | 'toChest' | 'asleep' | 'toSite' | 'build' | 'toHome' | 'mine' | 'animals';
 
 /** Someone who lives with the player and brings in what lies around. */
 export class Helper {
@@ -71,7 +79,8 @@ export class Helper {
   /** What they went to build. */
   private site: SiteId | null = null;
   private readonly trip: Trip;
-  private readonly shift: MineShift;
+  private readonly mine: MineShift;
+  private readonly animals: KeeperShift;
   private livesAt: { bed: Vec2 | null; land: LandId } = { bed: null, land: 'home' };
 
   /** Their number among the owners of beds. */
@@ -92,7 +101,8 @@ export class Helper {
     this.body = new Body(home.freeSpot(this.bed));
     this.walker = new Walker(home, this.body, HELPER.speed);
     this.trip = new Trip(home, this.body, this.walker);
-    this.shift = new MineShift(home, this.body, this.walker, this.id);
+    this.mine = new MineShift(home, this.body, this.walker, this.id);
+    this.animals = new KeeperShift(home, this.body, this.walker, this.id);
   }
   save(): HelperState {
     return { id: this.id, duties: [...this.duties], ready: { ...this.ready } };
@@ -137,7 +147,14 @@ export class Helper {
     if (this.task === 'asleep') return { what: 'sleep' };
     const job = this.home.crew.jobOf(this);
     if (job) return { what: 'build', at: job.id };
-    if (this.home.mine.has(this.id)) return { what: 'mine', waits: this.home.mine.isFull };
+    const work = this.home.workOf(this.id);
+    if (work === 'mine') return { what: 'mine', waits: this.home.mine.isFull };
+    if (work === 'animals') {
+      const { keepers } = this.home.livestock;
+      const barns = keepers.of(this.id);
+      const why = barns.map((barn) => keepers.whyNot(barn)).find((reason) => reason) ?? null;
+      return { what: 'care', whose: [...new Set(barns.map(whoIn))], why };
+    }
     if (this.carrying) return { what: 'bring', duty: this.carrying };
     const { duty } = this;
     if (duty) return { what: 'gather', duty };
@@ -182,9 +199,14 @@ export class Helper {
     return known.list;
   }
 
-  /** Time passes. This also counts while nobody sees them walk. Whoever builds or digs gathers nothing. */
+  /** What is in their basket, for the renderer. */
+  get basket(): GoodId | null {
+    return this.task === 'animals' ? this.animals.carrying : null;
+  }
+
+  /** Time passes. This also counts while nobody sees them walk. Whoever has other work gathers nothing. */
   pass(dt: number): void {
-    if (this.home.crew.jobOf(this) || this.home.mine.has(this.id)) return;
+    if (this.home.crew.jobOf(this) || this.home.workOf(this.id)) return;
     const { duty } = this;
     if (duty) this.ready[duty] += dt * this.rate(duty);
   }
@@ -195,7 +217,7 @@ export class Helper {
   /** One big step for the time the game was closed. Goes down the list as things fill up. */
   away(seconds: number): Goods {
     const brought: Goods = {};
-    if (this.home.mine.has(this.id)) return brought;
+    if (this.home.workOf(this.id)) return brought;
     for (let left = seconds * HELPER.awayPace; left > 0;) {
       const { duty } = this;
       if (!duty) break;
@@ -234,7 +256,8 @@ export class Helper {
     if (this.task === 'asleep') return;
     this.carrying = null;
     body.stop();
-    this.shift.leave();
+    this.mine.leave();
+    this.animals.leave();
     const bed = this.home.pieces.bedOf(this.owner);
     this.task = 'asleep';
     if (bed) {
@@ -287,14 +310,14 @@ export class Helper {
 
   private work(dt: number): void {
     const { body } = this;
-    this.followCrew();
+    this.followOrders();
     switch (this.task) {
       case 'toSite':
         if (this.trip.go(this.goal, 0.5, dt)) this.build(BUILDER.blows);
         return;
-      case 'dig':
-        this.shift.step(dt);
-        return;
+      case 'mine':
+      case 'animals':
+        return this[this.task].step(dt);
       case 'toHome':
         if (this.trip.go(this.bed, 2, dt)) this.start('rest');
         return;
@@ -319,22 +342,21 @@ export class Helper {
     }
   }
 
-  /** Leaves everything for something to build or for the mine, and goes home when that is over. */
-  private followCrew(): void {
-    const { crew, mine } = this.home;
+  /** Leaves everything for something to build or other work, and goes home when that is over. */
+  private followOrders(): void {
+    const { crew } = this.home;
     const next = crew.jobOf(this)?.id ?? null;
-    const digs = !next && mine.has(this.id);
-    if (digs) {
-      if (this.task === 'dig') return;
+    const work = next ? null : this.home.workOf(this.id);
+    if (work && work === this.task) return;
+    const had = this.task === 'mine' || this.task === 'animals' ? this.task : null;
+    if (had) this[had].leave();
+    if (work) {
       this.site = null;
       this.carrying = null;
-      this.shift.begin();
-      return this.start('dig');
+      this[work].begin();
+      return this.start(work);
     }
-    if (this.task === 'dig') {
-      this.shift.leave();
-      if (!next) this.goHome();
-    }
+    if (had && !next) this.goHome();
     if (next === this.site) return;
     this.site = next;
     this.carrying = null;

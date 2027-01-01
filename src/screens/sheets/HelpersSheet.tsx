@@ -1,9 +1,11 @@
 import { useLive } from '../../app/live';
+import { inWords, lowerFirst } from '../../app/feedback';
+import { nameOf, STUCK } from '../../app/names';
 import { useGame } from '../../app/store';
 import { siteName } from '../../core/home/crew';
 import { useClock } from '../../ui/hooks';
 import { shortTime } from '../../ui/time';
-import { DUTIES, DUTY_IDS, GOODS, type DutyId } from '../../core/data';
+import { DUTIES, DUTY_IDS, GOODS, livestockInfo, type DutyId } from '../../core/data';
 import type { Helper, WhyNot } from '../../core/home/helpers';
 import { Button } from '../../ui/Button';
 import { Icon } from '../../ui/Icon';
@@ -22,10 +24,12 @@ const IDLE: Record<WhyNot, string> = {
 export function HelpersSheet({ leaving, onClose }: SheetProps) {
   const helpers = useLive((g) => g.home.helpers);
   const hasMine = useLive((g) => g.home.mine.isOpen);
+  const hasAnimals = useLive((g) => g.home.livestock.barns.length > 0);
   const waiting = useLive((g) => g.home.crew.list.filter(({ by }) => !by));
   return (
     <Sheet title="Helpers" leaving={leaving} onClose={onClose}>
       {hasMine && <MineRow />}
+      {hasAnimals && <AnimalsRow />}
       {helpers.map((helper) => (
         <HelperCard key={helper.id} helper={helper} />
       ))}
@@ -72,7 +76,40 @@ function MineRow() {
   );
 }
 
+/** The way to everybody who looks after animals, from anywhere. */
+function AnimalsRow() {
+  const { livestock } = useGame((s) => s.game.home);
+  const { keepers } = livestock;
+  const names = useLive(() => [
+    ...new Set(livestock.barns.flatMap((barn) => keepers.at(barn) ?? []).map(nameOf)),
+  ]);
+  const stuck = useLive(() => livestock.barns.find((barn) => keepers.at(barn) && keepers.whyNot(barn)));
+  const why = stuck && keepers.whyNot(stuck);
+  const state = why
+    ? `${nameOf(keepers.at(stuck)!)}: ${lowerFirst(STUCK[why])}`
+    : names.length
+      ? `${inWords(names)} ${names.length > 1 ? 'look' : 'looks'} after them`
+      : 'Nobody looks after them but you';
+  return (
+    <Button
+      look="plain"
+      cue="open"
+      className="mine-row"
+      aria-label={`Your animals. ${state}`}
+      onClick={() => useGame.getState().openSheet('keeper')}
+    >
+      <Picture id="basket" />
+      <span>
+        <b>Your animals</b>
+        <small className={why ? 'mine-row__asks' : ''}>{state}</small>
+      </span>
+      <Icon name="arrow" />
+    </Button>
+  );
+}
+
 function HelperCard({ helper }: { helper: Helper }) {
+  const { home } = useGame((s) => s.game);
   const doing = useLive(() => helper.activity);
   const open = useLive(() => helper.duties.filter((duty) => helper.whyNot(duty) !== 'locked'));
   return (
@@ -85,11 +122,20 @@ function HelperCard({ helper }: { helper: Helper }) {
           <BuildTime helper={helper} />
         </span>
       </div>
-      <div className="helper__duties">
-        {DUTY_IDS.map((duty) => (
-          <Duty key={duty} helper={helper} duty={duty} place={open.indexOf(duty) + 1} />
-        ))}
-      </div>
+      {doing.what === 'mine' || doing.what === 'care' ? (
+        <div className="helper__else">
+          <p className="note">Gathers nothing meanwhile.</p>
+          <Button look="sand" onClick={() => home.relieve(helper.id)}>
+            Gather again
+          </Button>
+        </div>
+      ) : (
+        <div className="helper__duties">
+          {DUTY_IDS.map((duty) => (
+            <Duty key={duty} helper={helper} duty={duty} place={open.indexOf(duty) + 1} />
+          ))}
+        </div>
+      )}
     </section>
   );
 }
@@ -112,6 +158,12 @@ function textFor({ activity }: Helper): string {
       return `Builds at ${siteName(activity.at)}. Then they gather again`;
     case 'mine':
       return activity.waits ? 'Waits at the mine: the cart is full' : 'Digs in the Deep Mine';
+    case 'care': {
+      const herds = activity.whose.map((who) => livestockInfo(who).herd.toLowerCase());
+      return activity.why
+        ? `With your animals. ${STUCK[activity.why]}`
+        : `Looks after your ${inWords(herds)}`;
+    }
     case 'sleep':
       return 'Asleep. Sleep too, and a new day starts';
     case 'idle':

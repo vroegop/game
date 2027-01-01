@@ -303,11 +303,13 @@ function AnimalSign({ barn }: { barn: Barn }) {
   const goods = useLive(() => livestock.chores(barn).goods);
   const isHungry = useLive(() => livestock.isHungry(barn));
   const isOpen = useLive(() => livestock.open === barn);
+  // Whoever looks after them comes by soon.
+  const isCaredFor = useLive(() => !!livestock.keepers.at(barn) && !livestock.keepers.whyNot(barn));
   return (
     <div
       ref={overlay.ref(barnSign(barn))}
       className={`furnace-sign ${goods ? '' : 'hearth-sign'}`}
-      hidden={isOpen || (!goods && !isHungry)}
+      hidden={isOpen || isCaredFor || (!goods && !isHungry)}
     >
       <Ring part={0}>
         <Picture id={goods ? gives : loves} />
@@ -327,7 +329,9 @@ function HelperSign({ helper }: { helper: Helper }) {
         ? 'hammer'
         : doing.what === 'mine' && !doing.waits
           ? 'minecart'
-          : null;
+          : doing.what === 'care' && !doing.why
+            ? 'basket'
+            : null;
   return (
     <div
       ref={overlay.ref(`helper-${helper.owner}`)}

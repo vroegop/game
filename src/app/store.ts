@@ -15,6 +15,7 @@ export type SheetId =
   | 'map'
   | 'anvil'
   | 'animals'
+  | 'keeper'
   | 'gearchest'
   | 'kitchen'
   | 'helpers'

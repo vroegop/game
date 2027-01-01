@@ -9,6 +9,9 @@ export function HelpersButton() {
   const helpers = useLive((g) => g.home.helpers);
   const isIdle = useLive(() => helpers.some((helper) => helper.activity.what === 'idle'));
   const isFull = useLive(({ home: { mine } }) => mine.isFull && mine.crew.length > 0);
+  const isStuck = useLive(({ home: { livestock } }) =>
+    livestock.barns.some((barn) => livestock.keepers.at(barn) && livestock.keepers.whyNot(barn)),
+  );
   if (!helpers.length) return null;
   return (
     <Button
@@ -16,14 +19,20 @@ export function HelpersButton() {
       cue="open"
       className="helpers-button"
       aria-label={
-        isFull ? 'Helpers, the mine cart is full' : isIdle ? 'Helpers, one has nothing to do' : 'Helpers'
+        isFull
+          ? 'Helpers, the mine cart is full'
+          : isStuck
+            ? 'Helpers, someone with your animals cannot go on'
+            : isIdle
+              ? 'Helpers, one has nothing to do'
+              : 'Helpers'
       }
       onClick={() => openSheet('helpers')}
     >
       <span className="round">
         <Icon name="helpers" />
       </span>
-      {(isIdle || isFull) && <i className="dot" />}
+      {(isIdle || isFull || isStuck) && <i className="dot" />}
     </Button>
   );
 }

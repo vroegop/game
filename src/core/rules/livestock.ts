@@ -6,6 +6,8 @@ import {
   YOUNG,
   type FeedId,
   type GoodId,
+  type Goods,
+  type KeeperId,
   type LivestockId,
 } from '../data';
 import type { Rng } from '../rng';
@@ -31,7 +33,20 @@ export interface AnimalState {
 export interface BarnState {
   feed: number;
   animals: AnimalState[];
+  /** Once somebody else looked after them. */
+  care?: Care;
 }
+/** What a keeper does at a home for animals. */
+export interface Care {
+  /** Who it is, or null when the player does it alone again. */
+  by: KeeperId | null;
+  /** Crops that they may not take from the chest. */
+  not: FeedId[];
+  /** What they brought to the chest since the last morning, and what they took from it. */
+  brought: Goods;
+  used: Goods;
+}
+export const newCare = (by: KeeperId): Care => ({ by, not: [], brought: {}, used: {} });
 
 export const heartsOf = ({ pets }: AnimalState) => Math.min(BOND.hearts, Math.floor(pets / BOND.perHeart));
 export const isGrown = ({ grows }: AnimalState) => grows <= 0;
@@ -123,15 +138,16 @@ export function feedLasts(who: LivestockId, { feed, animals }: BarnState): numbe
   return grown ? (Math.floor(feed / eats) / grown) * every : 0;
 }
 
-/** Takes what an animal has. Good friends give twice as much now and then. */
+/** Takes what an animal has. Good friends give twice as much now and then, and `more` to who knows them well. */
 export function collect(
   who: LivestockId,
   animal: AnimalState,
   rng: Rng,
+  more = 0,
 ): { good: GoodId; n: number; doubled: number } {
   const { gives, n } = livestockInfo(who);
   let doubled = 0;
-  const luck = heartsOf(animal) * BOND.double;
+  const luck = heartsOf(animal) * BOND.double + more;
   for (let i = 0; i < animal.ready; i++) if (luck && rng.chance(luck)) doubled += 1;
   const times = animal.ready + doubled;
   animal.ready = 0;

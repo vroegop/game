@@ -85,6 +85,7 @@ import type { HomeSim, Site } from './home';
 import type { Craft } from './smithy';
 import { distance, type Vec2 } from '../math';
 import { stateOf } from '../rules/houses';
+import { isBarn, whoIn } from './livestock';
 import { inRoom, type Room } from '../rules/grid';
 import type { LandId } from '../rules/stock';
 import { comingFrom } from '../rules/workQueue';
@@ -198,6 +199,8 @@ export type Step =
   | { do: 'weave'; isOpen: boolean }
   /** At home with the animals: fill their trough, take what they have, or come back later. */
   | { do: 'feed' | 'tend' | 'letgrow'; who: LivestockId }
+  /** At any home for animals: somebody should look after it. */
+  | { do: 'keeper'; who: LivestockId }
   /** Beside a cow in the wild. */
   | { do: 'invite' };
 
@@ -533,6 +536,8 @@ export class Guide {
       case 'young':
       case 'bond':
         return this.toAnimals('hen');
+      case 'keeper':
+        return this.toKeeper();
       case 'sheep':
         return this.toAnimals('sheep');
       case 'homecow':
@@ -1232,11 +1237,23 @@ export class Guide {
     if (!piece?.barn) return this.toHomeFor(id);
     const { animals, feed } = piece.barn;
     const at: Landmark = { type: 'piece', piece };
-    if (animals.some(({ ready }) => ready * n > 0)) this.step = { do: 'tend', who };
+    const { keepers } = livestock;
+    const isCaredFor = isBarn(piece) && !!keepers.at(piece) && !keepers.whyNot(piece);
+    if (isCaredFor) this.step = { do: 'letgrow', who };
+    else if (animals.some(({ ready }) => ready * n > 0)) this.step = { do: 'tend', who };
     else if (feed >= eats || animals.some(({ left }) => left > 0)) this.step = { do: 'letgrow', who };
     else if (livestock.feeds.some((crop) => player.stock.count(crop))) this.step = { do: 'feed', who };
     else return this.toField(fields.last === 'onion' || fields.last === 'cotton' ? 'carrot' : fields.last);
     return at;
+  }
+  /** The closest home where somebody can look after the animals. */
+  private toKeeper(): Landmark | null {
+    const { livestock, strangers } = this.home;
+    const barn = livestock.nearest;
+    if (!barn) return this.toHomeFor('henhouse');
+    if (!livestock.keepers.peopleFor(barn).length && strangers.list[0]) return this.toHouse();
+    this.step = { do: 'keeper', who: whoIn(barn) };
+    return { type: 'piece', piece: barn };
   }
   /** The place for animals, and until it is open the field that teaches about them. */
   private toHomeFor(piece: PieceId): Landmark | null {

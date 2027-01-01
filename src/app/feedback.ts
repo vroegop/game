@@ -29,6 +29,7 @@ import {
   unlocksOf,
   BAITS,
   BOND,
+  KEEPER,
   livestockInfo,
   type LivestockId,
   type PieceId,
@@ -76,6 +77,7 @@ import {
   lootWords,
   toolPicture,
   trophyPicture,
+  nameOf,
 } from './names';
 import { cheer, got, note, say } from './messages';
 import { useGame } from './store';
@@ -158,6 +160,7 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   wildPicked: ['pluck', 'light'],
   cowMoos: ['moo'],
   cowInvited: ['perfect', 'success'],
+  cowStays: ['no', 'medium'],
   cowMilking: ['squirt', 'light'],
   cowMilked: ['perfect', 'success'],
   cowHit: ['thud', 'medium'],
@@ -185,6 +188,7 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   traded: ['perfect', 'success'],
   giftTaken: ['chest', 'success'],
   minerSent: ['snap', 'light'],
+  keeperChosen: ['snap', 'light'],
   mineEmptied: ['chest', 'success'],
   mineTippedOut: ['crumble', 'light'],
   lunchPacked: ['perfect', 'light'],
@@ -478,7 +482,10 @@ function connectHome(events: Emitter<GameEvents>): void {
       say('Seeds!', `One seed grows into ${HARVEST.crops} crops in your field`, { picture: seedOf(crop) });
   });
   events.on('cowMilked', ({ first }) => {
-    if (first) say('Fresh milk!', 'For soup and pancakes. The cow has more tomorrow', { picture: 'milk' });
+    if (first)
+      say('Fresh milk!', 'More tomorrow. Later a cow can live with you too, in a cow shed', {
+        picture: 'milk',
+      });
   });
   events.on('cowGone', ({ first }) => {
     if (first)
@@ -491,6 +498,19 @@ function connectHome(events: Emitter<GameEvents>): void {
       ? proud('cow', `${name} moves in`, 'She waits at your shed. Fill the trough, and she gives milk')
       : say(`${name} moves in`, 'She waits at your cow shed', { picture: 'cow' }),
   );
+  events.on('cowStays', ({ why }) => {
+    const { game } = useGame.getState();
+    const lock = game.home.lockOn('cowshed');
+    const [title, text] = {
+      noShed: [
+        'A cow needs a cow shed',
+        lock ? `${lock}. Work on your field to get there` : 'Build one at a campfire, under Animals',
+      ],
+      far: ['Your cow shed is too far away', 'Cows do not cross the sea. Build a cow shed on this island'],
+      full: ['Your cow shed is full', 'More places come with farming levels'],
+    }[why] as [string, string];
+    say(title, text, { picture: 'cowshed', bad: true });
+  });
   events.on('animalCalls', ({ who }) => audio.play(CALLS[who]));
   events.on('animalGave', ({ who, good, n, doubled, name, first }) => {
     audio.playPickup();
@@ -990,6 +1010,30 @@ function connectMine(events: Emitter<GameEvents>): void {
       picture: 'minecart',
     }),
   );
+  events.on('keeperStuck', ({ id, who, why }) => {
+    const herd = livestockInfo(who).herd.toLowerCase();
+    const { gives } = livestockInfo(who);
+    const [title, text, picture] = (
+      {
+        noChest: [
+          `${nameOf(id)} needs a chest`,
+          'Food for the animals comes from it, and the rest goes in',
+          'chest',
+        ],
+        full: [
+          `No room for more ${GOODS[gives].name.toLowerCase()}`,
+          `${nameOf(id)} waits with your ${herd}. Use some, or make more room`,
+          gives,
+        ],
+        noFeed: [
+          `Nothing left to feed your ${herd}`,
+          `${nameOf(id)} takes crops from your chest, and leaves ${KEEPER.spares} of each`,
+          livestockInfo(who).loves,
+        ],
+      } as const
+    )[why];
+    tell(title, text, { picture, bad: true });
+  });
   events.on('mineWall', () =>
     tell('Your crew found a wall', 'Something new lies behind it. Look down the mine', { picture: 'mine' }),
   );
@@ -1034,7 +1078,7 @@ function sayMovedIn(home: PieceId, names: readonly string[]): void {
 }
 const upperFirst = (text: string) => text.replace(/^./, (c) => c.toUpperCase());
 /** To go on with inside a sentence. */
-const lowerFirst = (text: string) => text.replace(/^./, (c) => c.toLowerCase());
+export const lowerFirst = (text: string) => text.replace(/^./, (c) => c.toLowerCase());
 
 /** The words about the lighthouse go first. */
 const MAP_AFTER_MS = 4300;

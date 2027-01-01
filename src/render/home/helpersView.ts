@@ -11,6 +11,7 @@ import { SIGNS_FROM } from './overviewView';
 import { snore } from './snore';
 import { palette } from '../palette';
 import { Figure } from '../engine/figure';
+import { BasketHand } from './basketHand';
 import type { Stage, View } from '../engine/stage';
 
 /** Paces between the hero and a helper with a sign. */
@@ -31,7 +32,10 @@ export const LOOKS_OF: Record<PersonId, CharacterId> = {
 
 export class HelpersView implements View {
   private readonly stage: Stage;
-  private readonly figures = new Map<Helper, { figure: Figure; holding: DutyId | 'hammer' | null }>();
+  private readonly figures = new Map<
+    Helper,
+    { figure: Figure; holding: DutyId | 'hammer' | null; basket: BasketHand }
+  >();
 
   constructor(stage: Stage) {
     this.stage = stage;
@@ -62,7 +66,8 @@ export class HelpersView implements View {
     game.home.helpers.forEach((helper) => {
       let shown = this.figures.get(helper);
       if (!shown) {
-        shown = { figure: new Figure(models, helper.body, LOOKS_OF[helper.id]), holding: null };
+        const figure = new Figure(models, helper.body, LOOKS_OF[helper.id]);
+        shown = { figure, holding: null, basket: new BasketHand(models, figure) };
         this.figures.set(helper, shown);
         this.stage.stand(shown.figure.object);
       }
@@ -74,6 +79,7 @@ export class HelpersView implements View {
       }
       if (helper.asleep) snore(this.stage, helper.body);
       shown.figure.update();
+      shown.basket.update(helper.basket);
       this.placeSign(helper);
     });
   }

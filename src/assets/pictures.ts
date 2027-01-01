@@ -47,6 +47,7 @@ const EXTRA = [
   'mine',
   'minecart',
   'minelift',
+  'basket',
   'wreck',
   'dock',
   'raft',

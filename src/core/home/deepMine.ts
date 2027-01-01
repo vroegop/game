@@ -156,11 +156,7 @@ export class DeepMine {
 
   /** Who can go down: everyone who lives on this island. */
   get people(): MinerId[] {
-    const { helpers, folk } = this.home;
-    return [
-      ...HELPER_IDS.filter((id) => helpers.some((h) => h.id === id && h.land === 'home')),
-      ...folk.livingOn('home').map(({ id }) => id),
-    ];
+    return this.home.people('home');
   }
   /** Whoever moved away is not there, and comes back with their bed. */
   get crew(): MinerId[] {
@@ -178,7 +174,10 @@ export class DeepMine {
     const isIn = state.crew.includes(id);
     state.crew = isIn ? state.crew.filter((other) => other !== id) : [...this.crew, id].slice(-this.places);
     this.version += 1;
-    if (!isIn) home.player.reach('miners');
+    if (!isIn) {
+      home.livestock.keepers.free(id);
+      home.player.reach('miners');
+    }
     home.events.emit('minerSent', { id, down: !isIn });
   }
   /** Pieces in a minute for this many people. */
