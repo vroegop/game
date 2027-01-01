@@ -1087,7 +1087,7 @@ test('a tap on a sign tells why it is there, and the stall says that it trades',
   const village = page.getByText(/^A village where you can trade/);
   await tapSign('.far-sign:has(img[alt="Lantern Cove"]) .round', village);
   const quest = page.getByRole('button', { name: 'Open quest' });
-  await tapSign('.edge:not(.news-edge) .round', quest);
+  await tapSign('.edge:not(.news-edge, .scout-edge) .round', quest);
   await quest.tap();
   await expect(page.getByRole('dialog', { name: 'Quests' })).toBeVisible();
 });

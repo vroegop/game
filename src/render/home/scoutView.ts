@@ -5,7 +5,7 @@ import { now, random } from '../engine/frame';
 import type { Stage, View } from '../engine/stage';
 import { palette } from '../palette';
 import { DUNGEONS } from '../../core/data';
-import { offScreen, pointFromEdge, showOnSign } from './edgeSign';
+import { atEdge, giveWay, offScreen, placeOfSign, pointFromEdge, showOnSign } from './edgeSign';
 
 /** It is a child next to those below. */
 const SIZE = 0.66;
@@ -64,7 +64,10 @@ export class ScoutView implements View {
     const isOut = at !== null && offScreen(at);
     overlay.place('scout', at && !isOut && doing !== 'runs' ? at : null);
     if (!isOut) return overlay.place('scout-edge', null);
-    pointFromEdge('scout-edge', at);
+    const sign = atEdge(at);
+    // Both others matter more, and the sign of the news already gave way to the one of the quest.
+    for (const name of ['edge', 'news-edge']) giveWay(sign, placeOfSign(name));
+    pointFromEdge('scout-edge', at, sign);
     showOnSign('scout-edge', pictureUrl('rattle'));
   }
 }
