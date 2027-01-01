@@ -835,9 +835,13 @@ test('keeps messages off the buttons on a narrow phone', async ({ page }) => {
 test('shows how rested the player is, and what gives comfort', async ({ page }) => {
   await start(page, ({ player }) => {
     player.energy.left = 0;
-    player.stock = { ...player.stock, hasChest: true, chest: { grilled: 1 } };
+    player.stock = { ...player.stock, hasChest: true, chest: { grilled: 1, carrotsoup: 2 } };
   });
-  await page.getByRole('button', { name: 'Eat grilled fish' }).tap({ force: true });
+  await page.getByRole('button', { name: 'Eat', exact: true }).tap({ force: true });
+  const dishes = page.getByRole('region', { name: 'Dishes' });
+  await expect(dishes.getByRole('button', { name: /^Eat / })).toHaveCount(2);
+  await dishes.getByRole('button', { name: /^Eat grilled fish/ }).tap({ force: true });
+  await expect(dishes).toHaveCount(0);
   await expect(page.getByText('You work 20% faster')).toBeVisible();
   // No bed yet: tired, but as quick as ever.
   expect(await ask(page, (g) => g.player.energy.pace)).toBeCloseTo(1.2);

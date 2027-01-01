@@ -197,6 +197,17 @@ button.quick-card:active {
 .quick-card__about .lock {
   font-size: calc(12px * var(--text));
 }
+/* What a dish does takes a few words. */
+.quick-card--dish {
+  flex: 1 0 118px;
+  padding-inline: 6px;
+}
+.quick-card--dish .quick-card__about {
+  line-height: 1.15;
+}
+.quick-card--dish em {
+  font: 800 calc(13px * var(--text))/1.15 var(--font-body);
+}
 /* Sow for a harvest, or plant a crop for more seeds. */
 .quick__top:has(.purposes) {
   flex-wrap: wrap;

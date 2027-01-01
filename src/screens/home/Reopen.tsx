@@ -1,11 +1,11 @@
 import { useLive } from '../../app/live';
 import { useGame } from '../../app/store';
 import type { PictureId } from '../../assets/pictures';
-import type { QuickMenu } from '../../core/home/home';
+import type { PlaceMenu } from '../../core/home/home';
 import { Button } from '../../ui/Button';
 import { Picture } from '../../ui/Picture';
 
-const LOOKS: Record<QuickMenu['id'], [string, PictureId]> = {
+const LOOKS: Record<PlaceMenu['id'], [string, PictureId]> = {
   campfire: ['campfire', 'campfire'],
   chest: ['chest', 'chest'],
   furnace: ['furnace', 'furnace'],

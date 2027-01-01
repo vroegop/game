@@ -7,6 +7,8 @@ import type { HomeSim } from './home';
 export class Kitchen {
   /** What is on the fire. */
   cooking: MealId | null = null;
+  /** The player looks at the dishes to eat one. It ends with a dish, or when the hero goes on. */
+  private choosing = false;
   private readonly home: HomeSim;
 
   constructor(home: HomeSim) {
@@ -69,9 +71,18 @@ export class Kitchen {
   canEat(meal: MealId): boolean {
     return this.mealsLeft > 0 && this.home.player.stock.count(meal) > 0;
   }
+  /** Shows the dishes, and puts them away again. */
+  choose(on: boolean): void {
+    this.choosing = on;
+  }
+  /** Whether the dishes show. */
+  get isChoosing(): boolean {
+    return this.choosing && this.dishes.length > 0;
+  }
   eat(meal: MealId): void {
     const { player, events, hero } = this.home;
     if (!this.canEat(meal)) return;
+    this.choosing = false;
     player.stock.use(meal);
     player.energy.eat(meal);
     player.fitBackpack();
@@ -80,9 +91,12 @@ export class Kitchen {
     player.reach('eat');
     if (meal === 'carrotsoup') player.reach('soup');
   }
-  /** The meal in stock that makes work fastest. */
-  get best(): MealId | null {
-    return strongest(MEAL_IDS.filter((meal) => this.canEat(meal))) ?? null;
+  /** What the player can eat now: what the quest asks for, and then what makes work fastest. */
+  get dishes(): MealId[] {
+    const first = (meal: MealId) => (meal === this.wanted ? 1 : 0);
+    return MEAL_IDS.filter((meal) => this.canEat(meal)).sort(
+      (a, b) => first(b) - first(a) || MEALS[b].boost - MEALS[a].boost,
+    );
   }
   /** What the followed quest asks the player to eat, once it is ready. */
   get wanted(): MealId | null {
