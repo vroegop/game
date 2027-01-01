@@ -18,6 +18,7 @@ import { Icon } from '../../ui/Icon';
 import { Picture } from '../../ui/Picture';
 import { Sheet } from '../../ui/Sheet';
 import { Load } from './Backpack';
+import { ItemPicture } from './ItemPicture';
 import type { SheetProps } from './SheetLayer';
 
 /** Neither side ever looks emptier than one row. */
@@ -50,16 +51,16 @@ function Side({ items, from, to }: { items: Items; from: GearPlace; to: string }
   const isFull = !items.roomIn(from === 'bag' ? 'chest' : 'bag');
   return (
     <div className="slots slots--small slots--gear">
-      {things.map(({ id }, index) => (
+      {things.map((copy, index) => (
         <Button
-          key={`${index}${id}`}
+          key={`${index}${copy.id}`}
           look="plain"
           className="slot"
           disabled={isFull}
-          aria-label={`Bring ${itemInfo(id).name.toLowerCase()} to ${to}`}
+          aria-label={`Bring ${itemInfo(copy.id).name.toLowerCase()} to ${to}`}
           onClick={() => items.move(from, index)}
         >
-          <Picture id={itemPicture(id)} />
+          <ItemPicture copy={copy} />
         </Button>
       ))}
       {Array.from({ length: Math.max(0, FEWEST - things.length) }, (_, i) => (

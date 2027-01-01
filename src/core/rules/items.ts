@@ -3,10 +3,14 @@ import {
   ARMOUR_SLOTS,
   GEAR_BAG,
   GEAR_CHEST,
+  isJewelSlot,
   isToolSlot,
   itemInfo,
+  JEWEL_SLOTS,
   SET_POWER,
   SLOT_IDS,
+  stonePower,
+  STONES,
   SUIT_IDS,
   suitInfo,
   suitWith,
@@ -16,6 +20,8 @@ import {
   TIER,
   type ItemId,
   type JewelPerk,
+  type JewelSlot,
+  type SetStone,
   type SlotId,
   type Stats,
   type SuitId,
@@ -26,10 +32,14 @@ import {
   type WareId,
 } from '../data';
 
-/** One thing that the player has. Two of a kind are the same for now, but each could get something of its own here. */
+/** One thing that the player has. Two of a kind differ only in the stone that is set in them. */
 export interface Copy {
   readonly id: ItemId;
+  /** In jewelry only. */
+  readonly stone?: SetStone | undefined;
 }
+/** Where a ring or a necklace is: worn, or at this place in the gear bag. */
+export type JewelAt = JewelSlot | number;
 export type Worn = Partial<Record<SlotId, Copy>>;
 export interface ItemsState {
   worn: Worn;
@@ -105,11 +115,15 @@ export class Items {
   sum(stat: keyof Stats): number {
     return this.wornIds.reduce((sum, id) => sum + (itemInfo(id).stats[stat] ?? 0), 0);
   }
-  /** What the jewelry that is worn does: 0 without it. */
+  /** What the jewelry that is worn does, with the stones in it: 0 without it. */
   bonus(perk: JewelPerk): number {
-    return this.wornIds.reduce((sum, id) => {
-      const own = itemInfo(id).perk;
-      return own?.id === perk ? sum + own.power : sum;
+    return JEWEL_SLOTS.reduce((sum, slot) => {
+      const copy = this.worn[slot];
+      if (!copy) return sum;
+      const own = itemInfo(copy.id).perk;
+      const { stone } = copy;
+      const shines = stone && STONES[stone.id].perk === perk ? stonePower(stone) : 0;
+      return sum + (own?.id === perk ? own.power : 0) + shines;
     }, 0);
   }
   get hearts(): number {
@@ -235,6 +249,28 @@ export class Items {
     return copy ?? null;
   }
 
+  // ---------- Precious stones ----------
+
+  /** The ring or necklace at a place, or null when there is something else or nothing. */
+  jewelAt(at: JewelAt): Copy | null {
+    const copy = typeof at === 'number' ? this.bag[at] : this.worn[at];
+    return copy && isJewelSlot(itemInfo(copy.id).slot) ? copy : null;
+  }
+  /** Every ring and necklace that the player has with them, worn ones first. */
+  get jewels(): JewelAt[] {
+    const bag = this.bag.map((_, i) => i).filter((i) => this.jewelAt(i));
+    return [...JEWEL_SLOTS.filter((slot) => this.worn[slot]), ...bag];
+  }
+  /** Puts a stone in it, or takes it out. What was in it is for the caller to give back. */
+  set(at: JewelAt, stone: SetStone | null): void {
+    const copy = this.jewelAt(at);
+    if (!copy) return;
+    const now: Copy = stone ? { id: copy.id, stone: { ...stone } } : { id: copy.id };
+    if (typeof at === 'number') this.bag[at] = now;
+    else this.worn[at] = now;
+    this.changed();
+  }
+
   // ---------- Armour stands ----------
 
   /** Suits of which all five pieces lie in the chest, the best first. */
@@ -273,7 +309,7 @@ export const heartsOf = (armour: number) => Math.round(armour / ARMOUR_PER_HEART
 export const suitOf = (suit: readonly Copy[]): SuitId | null =>
   suit[0] ? (suitWith(suit[0].id)?.id ?? null) : null;
 const isFlint = ({ id }: Copy) => itemInfo(id).tier === TIER.flint;
-const copyOf = (copy: Copy): Copy => ({ ...copy });
+const copyOf = ({ id, stone }: Copy): Copy => (stone ? { id, stone: { ...stone } } : { id });
 const copyWorn = (worn: Worn): Worn =>
   Object.fromEntries(Object.entries(worn).flatMap(([slot, copy]) => (copy ? [[slot, copyOf(copy)]] : [])));
 

@@ -22,6 +22,13 @@ export const GOODS = {
   embersteelbar: { name: 'Embersteel bar' },
   star: { name: 'Star shard' },
   starbar: { name: 'Starmetal bar' },
+  amber: { name: 'Amber' },
+  moonstone: { name: 'Moonstone' },
+  jade: { name: 'Jade' },
+  aquamarine: { name: 'Aquamarine' },
+  sapphire: { name: 'Sapphire' },
+  amethyst: { name: 'Amethyst' },
+  diamond: { name: 'Diamond' },
   nails: { name: 'Nails' },
   arrow: { name: 'Arrows' },
   rune: { name: 'Runes' },
@@ -92,13 +99,24 @@ export type Goods = Partial<Record<GoodId, number>>;
 /** What can lie on the ground. Seeds are not goods: they take no space. */
 export type LooseId = GoodId | 'seed';
 
-/** Bait, arrows and runes stay with the player, who may want to fish or fight anywhere. */
+/** Bait, arrows, runes and precious stones stay with the player, who may want them anywhere. */
 const BAIT: readonly GoodId[] = ['worm', 'glowcap'];
 /** Every shot takes one. */
 const SHOTS: readonly GoodId[] = ['arrow', 'rune'];
-export const staysInPack = (good: GoodId) => BAIT.includes(good) || SHOTS.includes(good);
+export const staysInPack = (good: GoodId) =>
+  BAIT.includes(good) || SHOTS.includes(good) || PRECIOUS.includes(good);
+/** Precious stones from the Deep Mine. */
+const PRECIOUS: readonly GoodId[] = [
+  'amber',
+  'moonstone',
+  'jade',
+  'aquamarine',
+  'sapphire',
+  'amethyst',
+  'diamond',
+];
 /** These weigh nothing in the backpack. */
-const LIGHT: readonly GoodId[] = [...PART_IDS, ...BAIT, 'flint', 'string', 'nails', ...SHOTS];
+const LIGHT: readonly GoodId[] = [...PART_IDS, ...PRECIOUS, ...BAIT, 'flint', 'string', 'nails', ...SHOTS];
 export const isLight = (good: GoodId) => LIGHT.includes(good);
 
 /** What grows out of a seed. The chest has room for twice as many seeds as crops. */

@@ -29,6 +29,7 @@ import { HelmView } from './home/helmView';
 import { HOME_FOV, HOME_SHADOW, HOME_YAW, HomeCamera } from './home/homeCamera';
 import { KitchenView } from './home/kitchenView';
 import { LooseView } from './home/looseView';
+import { MineView } from './home/mineView';
 import { MiniMapView } from './home/miniMapView';
 import { NewsView } from './home/newsView';
 import { OverviewView } from './home/overviewView';
@@ -103,6 +104,7 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
         new PlantsView(stage),
         new SitesView(stage),
         new SceneryView(stage),
+        new MineView(stage),
         new SeaView(stage),
         ground,
         pieces,

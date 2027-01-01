@@ -22,7 +22,7 @@ Valheim. The game design lives in its own document; this file is about building 
    - The Great Fire of Homestead Isle: six steps, three neighbours with a home of their own, and a board with requests
      (done). Next in the plan: fires on the far islands, mastery and a collection book, slower levels, a fifth island.
    - Fields: six crops to till, sow, water and harvest by hand, a hoe in five metals, flour from the repaired mill, and six
-     meals that each do something of their own (done). Next in the plan: a Deep Mine, animals that eat what grows, machines
+     meals that each do something of their own (done). A Deep Mine with precious stones for jewelry (done). Next in the plan: animals that eat what grows, machines
      that do the work, and wild animals.
    - A pinch, the wheel or a button looks from above, with signs for home, helpers, landmarks and the quest (done).
    - saves stay under a few KB because only changes are saved. Beyond 1 MB, put a database behind `KeyValueStorage`.

@@ -3,6 +3,7 @@ import { useGame } from '../../app/store';
 import type { PictureId } from '../../assets/pictures';
 import { landmarkPicture } from '../../app/names';
 import { siteName } from '../../core/home/crew';
+import type { MineReport } from '../../core/home/deepMine';
 import { entries, GOODS } from '../../core/data';
 import { Button } from '../../ui/Button';
 import { Picture } from '../../ui/Picture';
@@ -11,12 +12,20 @@ import type { SheetProps } from './SheetLayer';
 
 const plural = (n: number, one: string, more: string) => `${n} ${n > 1 ? more : one}`;
 
+function mineNews({ metres, pieces, isFull, atWall }: MineReport): string {
+  const deeper = Math.round(metres);
+  const dug = deeper
+    ? `Your crew dug ${plural(deeper, 'metre', 'metres')} deeper`
+    : `Your crew dug up ${pieces} pieces`;
+  return `${dug}${isFull ? ', and the cart is full' : atWall ? ', up to a wall' : ''}`;
+}
+
 /** What helpers, furnaces and saplings did while the game was closed. */
 export function AwaySheet({ leaving, onClose }: SheetProps) {
   // Closing the sheet clears the report, and the sheet still has to leave the screen.
   const [report] = useState(() => useGame.getState().away);
   if (!report) return null;
-  const { brought, bars, flour, cloth, trees, crops, built } = report;
+  const { brought, bars, flour, cloth, trees, crops, built, mine } = report;
   const lines: [PictureId, string][] = [];
   for (const [good, n] of entries(brought))
     lines.push([good, `Your helpers brought ${n} ${GOODS[good].name.toLowerCase()}`]);
@@ -30,6 +39,9 @@ export function AwaySheet({ leaving, onClose }: SheetProps) {
   if (cloth) lines.push(['cloth', `The loom made ${plural(cloth, 'piece', 'pieces')} of cloth`]);
   if (trees) lines.push(['tree', `${plural(trees, 'tree', 'trees')} grew up`]);
   if (crops) lines.push(['field', `${plural(crops, 'patch is', 'patches are')} ready to harvest`]);
+  if (mine?.pieces) lines.push(['minecart', mineNews(mine)]);
+  if (mine?.stones)
+    lines.push(['amber', `${plural(mine.stones, 'precious stone lies', 'precious stones lie')} in the cart`]);
   return (
     <Sheet title="Welcome back" leaving={leaving} onClose={onClose}>
       <p className="note">While you were away:</p>
@@ -41,9 +53,18 @@ export function AwaySheet({ leaving, onClose }: SheetProps) {
           </li>
         ))}
       </ul>
-      <Button className="btn--wide" onClick={onClose}>
-        Good
-      </Button>
+      {mine?.pieces ? (
+        <div className="away__ways">
+          <Button look="sand" cue="back" onClick={onClose}>
+            Good
+          </Button>
+          <Button onClick={() => useGame.getState().openSheet('mine')}>Look down the mine</Button>
+        </div>
+      ) : (
+        <Button className="btn--wide" onClick={onClose}>
+          Good
+        </Button>
+      )}
     </Sheet>
   );
 }

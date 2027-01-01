@@ -514,6 +514,7 @@ describe('helpers', () => {
       trees: 1,
       crops: 0,
       built: [],
+      mine: null,
     });
     game.away(1e6);
     expect(game.player.stock.count('wood')).toBe(16);

@@ -68,8 +68,8 @@ export const REPAIRS = {
       { label: 'Light the lanterns', move: 'use', blows: 1 },
     ],
     title: 'The mine is open again',
-    gives: 'Copper and iron ore every morning',
-    gift: 'Here is the first ore. It sends you more every morning',
+    gives: 'A crew that digs for you, and precious stones',
+    gift: 'It sends you ore every morning. And a shaft goes down much deeper: look into it',
   },
   wreck: {
     steps: [

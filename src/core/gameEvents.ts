@@ -17,6 +17,10 @@ import type {
   WaystoneId,
   LooseId,
   MealId,
+  MinerId,
+  MineUpgradeId,
+  SetStone,
+  StoneId,
   Needs,
   OuterId,
   PartId,
@@ -268,6 +272,29 @@ export interface GameEvents {
   helperBlow: { helper: Helper; site: SiteId; at: Vec2 };
   /** The landmark works again. `count` is how many do. */
   repaired: { id: LandmarkId; count: number };
+
+  // The Deep Mine
+  /** The player looks down the shaft. */
+  mineOpened: undefined;
+  minerSent: { id: MinerId; down: boolean };
+  /** One more piece in the cart. `isFirst` for the very first one. */
+  mineDug: { good: GoodId; isFirst: boolean };
+  /** For the eye: someone tips a load into the cart. */
+  mineTipped: { at: Vec2 };
+  mineFull: undefined;
+  /** The crew stands before the wall to this layer. */
+  mineWall: { layer: number };
+  /** In the endless deep the crew found an old chest. */
+  mineChest: { depth: number; stone: StoneId };
+  mineEmptied: { goods: Goods };
+  mineTippedOut: undefined;
+  lunchPacked: undefined;
+  mineImproved: { id: MineUpgradeId; level: number };
+  /** The roof before the wall is held up, and the player can break it. */
+  mineProps: undefined;
+  wallBlow: { at: Vec2; left: number };
+  layerOpened: { layer: number; stone: StoneId; gems: number };
+  stoneSet: { item: ItemId; stone: SetStone };
 
   // The sea
   dockFed: { delivered: number };

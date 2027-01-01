@@ -77,12 +77,17 @@ const band = smooth(new TorusGeometry(1, 0.2, 8, 24));
 /** Large enough to see what it is. On the hero it is as small as it should be. */
 function jewel(id: JewelId): Group {
   const g = new Group();
-  const { gold, goldDeep, goldLight } = palette;
-  const stone = palette.jewels[id];
+  const isPlain = id === 'plainring' || id === 'plainnecklace';
+  // A plain one has an empty place where a stone can come.
+  const [gold, goldDeep, goldLight] = isPlain
+    ? palette.plainJewel
+    : [palette.gold, palette.goldDeep, palette.goldLight];
+  const stone = isPlain ? palette.dark : palette.jewels[id];
   if (itemInfo(id).slot === 'ring') {
     block(g, band, { color: gold, at: [0, 0, 0], size: [0.5, 0.5, 0.62] });
     block(g, shapes.cylinder, { color: goldDeep, at: [0, 0.56, 0], size: [0.24, 0.14, 0.24] });
-    block(g, shapes.lump, { color: stone, at: [0, 0.72, 0], size: [0.23, 0.2, 0.23], fade: 0.3 });
+    if (isPlain) block(g, shapes.cylinder, { color: stone, at: [0, 0.63, 0], size: [0.16, 0.03, 0.16] });
+    else block(g, shapes.lump, { color: stone, at: [0, 0.72, 0], size: [0.23, 0.2, 0.23], fade: 0.3 });
     return g;
   }
   const beads = 15;
