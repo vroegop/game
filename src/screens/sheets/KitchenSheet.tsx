@@ -14,6 +14,7 @@ export function KitchenSheet({ leaving, onClose }: SheetProps) {
   const { night, kitchen, repairs } = useGame((s) => s.game.home);
   const thanks = useLive(() => repairs.isDone('mill') && kitchen.mealsLeft > 0);
   const canRest = useLive(() => night.canRest);
+  const restsLeft = useLive((g) => g.player.energy.restsLeft);
   const rest = () => {
     onClose();
     night.restByFire();
@@ -24,16 +25,16 @@ export function KitchenSheet({ leaving, onClose }: SheetProps) {
         A meal makes your work faster or gives more, until you sleep. <MealsLeft />
         {thanks && ' The mill gives you one every day.'}
       </p>
+      {canRest && (
+        <Button look="sand" className="btn--wide kitchen__rest" onClick={rest}>
+          Take a short rest instead ({restsLeft} left)
+        </Button>
+      )}
       <div className="dishes">
         {MEAL_IDS.map((meal) => (
           <Dish key={meal} meal={meal} />
         ))}
       </div>
-      {canRest && (
-        <Button look="sand" className="btn--wide kitchen__rest" onClick={rest}>
-          Rest by the fire instead
-        </Button>
-      )}
     </Sheet>
   );
 }

@@ -706,19 +706,39 @@ describe('energy', () => {
     expect(changes.map((c) => c.up)).toEqual([true, false, true]);
   });
 
-  it('comes back halfway by the fire', () => {
+  it('comes back for a quarter by the fire, twice a day', () => {
     const { game, home, run } = start((s) => {
       s.player.energy.left = 50;
       s.player.quests.counts.bed = 1;
     });
+    const { energy } = game.player;
     home.hero.place({ x: CAMP.x + 1.8, z: CAMP.z });
     run(0.1);
-    expect(home.offer).toMatchObject({ id: 'rest' });
+    expect(home.offer).toMatchObject({ id: 'rest', label: 'Short rest (2 left)' });
     home.accept();
     run(6);
-    expect(game.player.energy.left).toBeGreaterThan(115);
-    expect(game.player.energy.nights).toBe(0);
+    expect(energy.untilTired).toBeGreaterThan(energy.restGives - 2);
+    expect(energy.untilTired).toBeLessThanOrEqual(energy.restGives);
+    expect(energy.nights).toBe(0);
+    expect(home.offer).toMatchObject({ label: 'Short rest (1 left)' });
+    home.accept();
+    run(6);
+    expect(energy.restsLeft).toBe(0);
     expect(home.offer).toBeNull();
+  });
+
+  it('allows no sleep before half of the time is used, and says how long that takes', () => {
+    const { game, home, run } = start((s) => {
+      HOUSED(dayWith(0, 9))(s);
+      s.player.energy.nights = 9;
+      s.player.quests.done.push('sleep');
+    });
+    home.hero.place({ x: -2, z: -1.4 });
+    run(0.1);
+    expect(home.offer).toMatchObject({ id: 'sleep', label: 'Sleep in 1:30', ready: false });
+    game.player.energy.left = 149;
+    run(0.1);
+    expect(home.offer).toMatchObject({ id: 'sleep', label: 'Sleep', ready: true });
   });
 
   it('lets helpers work on while the player is worn out, and sends them to bed together', () => {

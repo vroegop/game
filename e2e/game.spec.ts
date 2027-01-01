@@ -1541,3 +1541,29 @@ test('animals at home give eggs, eat from their trough and get company from the 
   await expect.poll(() => ask(page, (g) => g.home.livestock.barns[1]!.barn.animals.length)).toBe(1);
   await expect(page.getByText(/moves in$/)).toBeVisible();
 });
+
+test('says when the player can sleep and rest, and what works on meanwhile', async ({ page }) => {
+  await start(page, (save) => {
+    settled(save, 'trader');
+    save.player.quests.counts.bed = 1;
+    save.player.energy.nights = 9;
+    save.home.pieces.push({
+      id: 'furnace',
+      ...snap('thing', 5, 3, 0),
+      furnace: { queue: ['ore', 'ore', 'ore'], left: 60, out: [] },
+    });
+  });
+  await ask(page, (g) => g.home.hero.place(g.home.ownBed!));
+  await expect(page.getByRole('button', { name: /^Sleep in \d:\d0$/ })).toBeDisabled();
+  await page.getByRole('button', { name: 'Rest and comfort' }).tap({ force: true });
+  const sheet = page.getByRole('dialog', { name: 'Rest and comfort' });
+  await expect(sheet.getByText(/^Possible in/)).toBeVisible();
+  await expect(sheet.getByRole('img', { name: '2 of 2 left today' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+
+  await ask(page, (g) => (g.player.energy.left = 70));
+  await ask(page, (g) => g.home.night.restByFire());
+  await expect(page.getByText('Your furnace works on for 1 minute')).toBeVisible();
+  await expect(page.getByText('One more short rest today')).toBeVisible();
+});

@@ -9,7 +9,7 @@ import { wearing } from '../rules/items';
 import { Quests } from '../rules/quests';
 import { levelOf } from '../rules/skills';
 import { Stock } from '../rules/stock';
-import { defaultSave, migrations, parseSave, SAVE_VERSION } from './schema';
+import { defaultSave, migrations, parseSave, SAVE_VERSION, type SaveData } from './schema';
 import { SaveStore, type KeyValueStorage, type SaveOptions } from './store';
 
 function memory(initial: Record<string, string> = {}) {
@@ -485,7 +485,7 @@ describe('game save', () => {
   it('starts a fresh, shorter day in saves of version 15', () => {
     const { player, home, settings } = defaultSave();
     const old = { settings, home, player: { ...player, energy: { left: 700, nights: 4, meals: 2 } } };
-    expect(parseSave(migrations[15]!(old)).player.energy).toEqual({ left: 240, nights: 4, meals: [] });
+    expect((migrations[15]!(old) as SaveData).player.energy).toEqual({ left: 240, nights: 4, meals: [] });
   });
 
   it('lets whoever had a rod in version 19 keep it, and sends the others out for string', () => {
@@ -709,6 +709,14 @@ describe('game save', () => {
   it('takes a home of version 50 as it is, without any animals', () => {
     const { player, home, settings } = defaultSave();
     expect(fromVersion(50, { settings, player, home }).home).toEqual(home);
+  });
+  it('gives who played version 52 both short rests of the day', () => {
+    const { player, home, settings } = defaultSave();
+    const energy = { left: 100, nights: 4, meals: [] };
+    expect(fromVersion(52, { settings, player: { ...player, energy }, home }).player.energy).toEqual({
+      ...energy,
+      rests: 0,
+    });
   });
   it('keeps the stones in jewelry and the crew of the mine', () => {
     const save = defaultSave();

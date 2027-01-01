@@ -60,7 +60,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 52;
+export const SAVE_VERSION = 53;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -130,6 +130,7 @@ const player = z.object({
     left: amount,
     nights: count,
     meals: z.array(z.enum(MEAL_IDS as [MealId, ...MealId[]])),
+    rests: count,
   }),
   quests: z.object({
     counts: z.record(z.string(), count) as unknown as z.ZodMiniType<QuestState['counts']>,
@@ -621,7 +622,16 @@ export const migrations: Migrations = {
     Object.assign(settings, { leftHand: false, largeText: false, reminders: false });
     return data;
   },
+  // Until version 53 nobody counted short rests.
+  52: forGames((save) => {
+    Object.assign((save as SaveV52).player.energy, { rests: 0 });
+    return save;
+  }),
 };
+
+interface SaveV52 {
+  player: { energy: object };
+}
 
 interface SaveV47 {
   player: { xp: Record<string, number> };

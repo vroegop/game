@@ -8,13 +8,15 @@ export interface EnergyState {
   nights: number;
   /** Eaten since the last night. */
   meals: MealId[];
+  /** Short rests since the last night. */
+  rests: number;
 }
 /** How long the player works at full speed with this much comfort, after this many nights. */
 export const awakeWith = (comfort: number, nights = Infinity) =>
   ENERGY.awake + comfort * ENERGY.perComfort + (ENERGY.newcomer[nights] ?? 0);
 /** The whole day, with the dusk in which work slows down. */
 export const dayWith = (comfort: number, nights?: number) => awakeWith(comfort, nights) + ENERGY.tired;
-export const newEnergy = (): EnergyState => ({ left: dayWith(0, 0), nights: 0, meals: [] });
+export const newEnergy = (): EnergyState => ({ left: dayWith(0, 0), nights: 0, meals: [], rests: 0 });
 
 /** How much faster work goes with meals that add up to this, and how much more wood and ore it gives. */
 export const mealGives = (boost: number) => ({
@@ -33,6 +35,7 @@ export class Energy {
   left: number;
   nights: number;
   meals: MealId[];
+  rests: number;
   /** Length of a day, which depends on the comfort of the house. */
   full: number;
   /** Whether being tired slows the player down. It starts with their first bed. */
@@ -40,16 +43,17 @@ export class Energy {
   /** Whether a spirit lantern shines on the work, so being tired slows it down less. */
   lit = false;
   /** How far a rest is, 0 to 1, with the hour it began and how much energy it gives. */
-  private rest: { part: number; from: number; to: number } | null = null;
+  private rest: { part: number; from: number; to: number; isNight: boolean } | null = null;
 
   constructor(from: EnergyState = newEnergy()) {
     this.left = from.left;
     this.nights = from.nights;
     this.meals = [...from.meals];
+    this.rests = from.rests;
     this.full = Math.max(dayWith(0, from.nights), from.left);
   }
   save(): EnergyState {
-    return { left: this.left, nights: this.nights, meals: [...this.meals] };
+    return { left: this.left, nights: this.nights, meals: [...this.meals], rests: this.rests };
   }
 
   use(dt: number): void {
@@ -105,28 +109,53 @@ export class Energy {
     return Math.max(0, this.left - ENERGY.tired);
   }
 
-  /** Energy at the end of a rest by the fire. */
-  get fireGives(): number {
-    return this.full * ENERGY.fire;
+  /** Seconds until a fresh player is tired. */
+  private get awake(): number {
+    return this.full - ENERGY.tired;
   }
-  startRest(to: number): void {
-    this.rest = { part: 0, from: this.hourAt(this.left), to };
+  /** Seconds that the player has to stay up before they can sleep. The first night can start right away. */
+  get untilSleepy(): number {
+    return this.nights ? Math.max(0, this.untilTired - this.awake * ENERGY.sleepFrom) : 0;
+  }
+  get restsLeft(): number {
+    return Math.max(0, ENERGY.shortRests - this.rests);
+  }
+  /** Seconds that one short rest gives back. */
+  get restGives(): number {
+    return this.awake * ENERGY.restGives;
+  }
+  /** Whether a short rest gives back all that it can, so nobody wastes one. */
+  get needsRest(): boolean {
+    return this.restsLeft > 0 && this.untilTired + this.restGives <= this.awake;
+  }
+
+  /** A night, after which this much energy is left. */
+  startNight(to: number): void {
+    this.rest = { part: 0, from: this.hourAt(this.left), to, isNight: true };
+  }
+  /** A short rest. Who is tired already gets the same time at full speed as everybody else. */
+  startRest(): void {
+    const to = Math.min(this.full, ENERGY.tired + this.untilTired + this.restGives);
+    this.rest = { part: 0, from: this.hourAt(this.left), to, isNight: false };
   }
   /** `part` is how much of the rest has passed. */
   resting(part: number): void {
     if (this.rest) this.rest.part = part;
   }
   endRest(): void {
-    if (this.rest) this.left = this.rest.to;
+    if (this.rest) {
+      this.left = this.rest.to;
+      this.rests = this.rest.isNight ? 0 : this.rests + 1;
+    }
     this.rest = null;
   }
 
-  /** The time of day, 0 to 1. While someone rests, it runs through the night to the next day. */
+  /** The time of day, 0 to 1. A night runs on to the next day, and after a short rest the sun is higher again. */
   get hour(): number {
     if (!this.rest) return this.hourAt(this.left);
-    const { part, from, to } = this.rest;
+    const { part, from, to, isNight } = this.rest;
     const k = part * part * (3 - 2 * part);
-    return lerp(from, 1 + this.hourAt(to), k) % 1;
+    return lerp(from, this.hourAt(to) + (isNight ? 1 : 0), k) % 1;
   }
   private hourAt(left: number): number {
     const { tired } = ENERGY;

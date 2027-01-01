@@ -924,7 +924,7 @@ h3.load {
   filter: grayscale(1);
 }
 .kitchen__rest {
-  margin-top: 14px;
+  margin-bottom: 12px;
 }
 
 /* Rest and comfort */
@@ -948,13 +948,34 @@ h3.load {
 .rest__note {
   margin-top: 8px;
 }
+.rest__ways {
+  margin-top: 12px;
+}
+.rest__ways .dish small {
+  display: block;
+}
+.pips {
+  display: inline-flex;
+  gap: 5px;
+  margin-left: 9px;
+}
+.pips i {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--muted);
+  border-radius: 50%;
+}
+.pips .pips__on {
+  border-color: var(--mint-dark);
+  background: var(--mint-dark);
+}
 .rest__title {
   margin: 14px 0 8px;
   font: 400 18px/1.2 var(--font-display);
 }
 .rest__kinds {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
 }
 .kind {

@@ -15,13 +15,17 @@ export const ENERGY = {
   tiredPace: 0.5,
   /** The same in a camp with a spirit lantern. */
   litPace: 0.8,
-  /** The player can go to bed after this much of the day. */
-  sleepAfter: 45,
-  /** A rest by the fire helps up to this part of a day. */
-  fire: 0.5,
+  /** The player can go to bed once this part of the time until they are tired is left, or less. */
+  sleepFrom: 0.5,
+  /** Short rests by a fire between two nights, and the part of the time until tired that each gives back. */
+  shortRests: 2,
+  restGives: 0.25,
   /** Seconds that sleeping and resting take. */
   nightSeconds: 8,
   restSeconds: 5,
+  /** Seconds that furnaces and other queues move on meanwhile. */
+  nightWork: 600,
+  restWork: 60,
 };
 
 /** What the river leaves on its banks in a good morning. */
