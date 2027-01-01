@@ -5,6 +5,7 @@ import {
   FLOTSAM,
   FROM_AFAR,
   ORDERS,
+  priceOfGoods,
   SEEDS,
   STAPLES,
   TRADER,
@@ -149,16 +150,31 @@ const inGoods = ({ good, n }: { good: GoodId; n: number }): [value: number, get:
 ];
 
 /** What the trader sells for coins: bait, seeds, and something nice when there is any. */
-export function coinWares({ quests, plans, hasMap }: Taste, rng: Rng, deals: readonly Deal[]): Ware[] {
+export function coinWares(
+  { stock, quests, plans, hasMap }: Taste,
+  rng: Rng,
+  deals: readonly Deal[],
+  kinds: number = COIN_WARES.goods,
+): Ware[] {
   const { worms, glowcaps, cropSeeds, treeSeeds, plan, map } = COIN_WARES;
   const wares: Ware[] = [];
+  // Not what somebody can swap for today, and first what the player has the least of.
+  const swappedFor = deals.flatMap(({ get }) => entries(get.goods ?? {}).map(([good]) => good));
+  const materials = new Map(
+    [...STAPLES, ...FROM_AFAR]
+      .filter(({ good, after }) => knows(quests, after) && !swappedFor.includes(good) && stock.room(good) > 0)
+      .map(({ good, n }) => [good, n]),
+  );
+  const fewest = [...materials].sort(([a], [b]) => stock.count(a) - stock.count(b));
+  for (const [good, n] of fewest.slice(0, kinds))
+    wares.push({ get: { goods: { [good]: n } }, coins: priceOfGoods({ [good]: n }), left: 3 });
   if (quests.did('fish')) wares.push({ get: { goods: { worm: worms.n } }, coins: worms.coins, left: 3 });
   if (quests.did('seafish'))
     wares.push({ get: { goods: { glowcap: glowcaps.n } }, coins: glowcaps.coins, left: 2 });
   const grown = entriesOf(SEEDS).filter(([, crop]) => quests.did(`grew:${crop}`));
   if (grown.length) {
     const [seed, crop] = rng.pick(grown);
-    const coins = Math.ceil(cropSeeds.n * cropSeeds.share * WORTH[crop]!);
+    const coins = Math.ceil(priceOfGoods({ [crop]: cropSeeds.n }) * cropSeeds.share);
     wares.push({ get: { goods: { [seed]: cropSeeds.n } }, coins, left: 2 });
   }
   wares.push({ get: { seeds: treeSeeds.n }, coins: treeSeeds.coins, left: 2 });

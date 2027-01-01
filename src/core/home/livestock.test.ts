@@ -83,8 +83,8 @@ describe('a home for animals', () => {
   it('sells only what was born there, and a rare one for more', () => {
     const [hen] = barnOf('hen', 1).animals;
     expect(coinsFor('hen', hen!)).toBe(0);
-    expect(coinsFor('hen', { ...hen!, born: true })).toBe(12);
-    expect(coinsFor('hen', { ...hen!, born: true, coat: YOUNG.coats - 1 })).toBe(48);
+    expect(coinsFor('hen', { ...hen!, born: true })).toBe(48);
+    expect(coinsFor('hen', { ...hen!, born: true, coat: YOUNG.coats - 1 })).toBe(192);
   });
 });
 
@@ -227,8 +227,8 @@ describe('animals at home', () => {
     const { livestock, barn, player } = start('hen');
     const [one, two] = barn.barn.animals;
     one!.born = true;
-    expect(livestock.giveAway(barn, one!)).toBe(12);
-    expect(player.stock.coins).toBe(12);
+    expect(livestock.giveAway(barn, one!)).toBe(48);
+    expect(player.stock.coins).toBe(48);
     two!.age = 1;
     expect(livestock.giveAway(barn, two!)).toBeNull();
     expect(livestock.list).toHaveLength(1);

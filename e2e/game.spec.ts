@@ -1019,6 +1019,45 @@ test('the village welcomes the player, who trades there and comes back with a qu
   await expect(page.getByRole('dialog')).toBeVisible();
 });
 
+test('sells iron and a helmet to Juno, and takes some of it back', async ({ page }) => {
+  await start(page, (save) => {
+    settled(save, 'trader');
+    save.home.village.known = true;
+    save.player.stock.chest = { wood: 12, iron: 15, ironbar: 4, carrot: 8, minerstew: 2, rune: 9 };
+    save.player.stock.pack = { iron: 10 };
+    save.player.items.bag = [{ id: 'helmet3' }];
+    save.home.surprises.trader = {
+      deals: [],
+      wares: [{ get: { seeds: 3 }, coins: 75, left: 2 }],
+      order: null,
+      gift: null,
+      market: { bought: {}, wanted: ['carrot', 'ironbar', 'oak'] },
+    };
+  });
+  await ask(page, (g) => {
+    const { position } = g.home.surprises.trader.body;
+    g.home.hero.place({ x: position.x + 1.6, z: position.z + 1 });
+  });
+  const coins = () => ask(page, (g) => g.player.stock.coins);
+  await page.getByRole('button', { name: 'Trade with Juno' }).tap({ force: true });
+  const sheet = page.getByRole('dialog');
+  await sheet.getByRole('tab', { name: 'Sell' }).tap();
+  await expect(sheet.getByRole('button', { name: 'Oak, 6 coins each' })).toBeDisabled();
+  await sheet.getByRole('button', { name: 'Iron ore, 25 here, 8 coins each' }).tap();
+  await sheet.getByRole('button', { name: 'All 25' }).tap();
+  // Twenty at the full price, and five for half of it.
+  await sheet.getByRole('button', { name: 'Sell 25 iron ore for 180 coins' }).tap();
+  await expect.poll(coins).toBe(180);
+  await sheet.getByRole('button', { name: /^Take back 25 iron ore/ }).tap();
+  await expect.poll(coins).toBe(0);
+  await sheet.getByRole('button', { name: /^Bronze helmet/ }).tap();
+  await sheet.getByRole('button', { name: /^Sell Bronze helmet/ }).tap();
+  await expect.poll(coins).toBeGreaterThan(75);
+  await sheet.getByRole('tab', { name: 'Buy' }).tap();
+  await sheet.getByRole('button', { name: 'Buy 3 tree seeds for 75 coins' }).tap();
+  await expect.poll(() => ask(page, (g) => g.player.stock.seeds)).toBeGreaterThan(2);
+});
+
 test('hunts a captain and goes home with its parts and a trophy', async ({ page }) => {
   await start(page, ({ player }) => {
     player.items.worn = {
@@ -1536,9 +1575,9 @@ test('animals at home give eggs, eat from their trough and get company from the 
   await menu.getByRole('button', { name: /^Your hens/ }).tap();
   const sheet = page.getByRole('dialog', { name: 'Your hens' });
   await expect(sheet.getByText('Has 2 eggs for you')).toBeVisible();
-  await sheet.getByRole('button', { name: 'Let Dot move to the village for 48 coins' }).tap();
+  await sheet.getByRole('button', { name: 'Let Dot move to the village for 192 coins' }).tap();
   await sheet.getByRole('button', { name: 'Yes, let Dot go' }).tap();
-  await expect.poll(() => ask(page, (g) => g.player.stock.coins)).toBe(48);
+  await expect.poll(() => ask(page, (g) => g.player.stock.coins)).toBe(192);
   await page.keyboard.press('Escape');
 
   await menu.getByRole('button', { name: /^Look after all/ }).tap();
