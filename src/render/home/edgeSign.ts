@@ -50,6 +50,13 @@ function besideButtons({ x, y }: Pixels): Pixels {
   return { x, y };
 }
 
+/** A wide sign stays on the page as a whole, for as long as what it belongs to is there. `half` is half its width. */
+export function keepOnPage(at: Pixels | null, half: number): Pixels | null {
+  const { innerWidth: width } = window;
+  if (!at || at.x < 0 || at.x > width) return at;
+  return { x: clamp(at.x, half * ui.scale, width - half * ui.scale), y: at.y };
+}
+
 /** Puts a sign at the edge of the screen, with an arrow that points outside. */
 export function pointFromEdge(name: string, to: Pixels, at = atEdge(to)): void {
   const sign = besideButtons(at);

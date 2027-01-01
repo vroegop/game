@@ -62,6 +62,7 @@ import { type ModelId, type Models, seeThrough } from '../engine/models';
 import { paint } from '../engine/paint';
 import type { Stage, View } from '../engine/stage';
 import { palette } from '../palette';
+import { keepOnPage } from './edgeSign';
 import { SIGNS_FROM } from './overviewView';
 
 /** Paces from the square to the hero, close by and from above. Further away nothing of it is drawn. */
@@ -200,6 +201,8 @@ interface Hider {
 }
 /** How high the words of a villager hang. */
 const SPEAKS = 2.5;
+/** Half as wide as their words get, with some room, in pixels of the interface. */
+const HALF_WORDS = 101;
 
 interface Person {
   readonly figure: Figure;
@@ -319,10 +322,8 @@ export class VillageView implements View {
       figure.update();
     });
     const speaker = village.speaks?.who.body.position;
-    overlay.place(
-      'villager',
-      speaker && alive && !above ? stage.toScreen(speaker.x, SPEAKS, speaker.z) : null,
-    );
+    const words = speaker && alive && !above ? stage.toScreen(speaker.x, SPEAKS, speaker.z) : null;
+    overlay.place('villager', keepOnPage(words, HALF_WORDS));
     if (!drawn) return;
     const lit = Math.max(0, (stage.glow - 0.4) / 0.6);
     light.value.set(palette.window.lit).multiplyScalar(Math.min(1, lit * 1.7));

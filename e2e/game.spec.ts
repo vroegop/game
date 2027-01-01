@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { DebugInfo } from '../src/app/debug';
 import {
   ENTRY_IDS,
@@ -986,6 +986,7 @@ test('a tap on a sign tells why it is there, and the stall says that it trades',
     settled(save, 'trader');
     save.home.village.known = true;
     save.home.map.found = ['lighthouse'];
+    save.player.quests.done.push('village');
     save.player.quests.counts['found:lighthouse'] = 1;
     save.player.quests.pinned = 'mendLighthouse';
   });
@@ -996,15 +997,16 @@ test('a tap on a sign tells why it is there, and the stall says that it trades',
     g.home.hero.place(g.home.freeSpot({ x: x - 2.5, z: z + 4 }));
     g.events.emit('changed', undefined);
   });
-  const tapSign = async (selector: string) => {
-    const sign = page.locator(selector);
-    await expect(sign).toBeVisible();
-    const box = (await sign.boundingBox())!;
-    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
-  };
+  /** Until its card shows: the camera may still be on its way. */
+  const tapSign = (selector: string, card: Locator) =>
+    expect(async () => {
+      const box = (await page.locator(selector).boundingBox())!;
+      await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+      await expect(card).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 20_000 });
   // Nobody has to ask around.
-  await tapSign('.trade-sign > div');
   const juno = page.getByRole('region', { name: 'Juno trades here' });
+  await tapSign('.trade-sign > div', juno);
   await juno.getByRole('button', { name: 'Follow this quest' }).tap();
   expect(await ask(page, (g) => g.player.quests.pinned)).toBe('trade');
   await ask(page, (g) => g.player.pin('mendLighthouse'));
@@ -1012,10 +1014,11 @@ test('a tap on a sign tells why it is there, and the stall says that it trades',
   await expect(juno).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Look from above' }).tap();
-  await tapSign('.far-sign:has(img[alt="Lantern Cove"]) .round');
-  await expect(page.getByText(/^A village where you can trade/)).toBeVisible();
-  await tapSign('.edge:not(.news-edge) .round');
-  await page.getByRole('button', { name: 'Open quest' }).tap();
+  const village = page.getByText(/^A village where you can trade/);
+  await tapSign('.far-sign:has(img[alt="Lantern Cove"]) .round', village);
+  const quest = page.getByRole('button', { name: 'Open quest' });
+  await tapSign('.edge:not(.news-edge) .round', quest);
+  await quest.tap();
   await expect(page.getByRole('dialog', { name: 'Quests' })).toBeVisible();
 });
 

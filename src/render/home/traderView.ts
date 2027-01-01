@@ -1,9 +1,8 @@
 import { Group } from 'three';
 import { overlay } from '../../app/overlay';
-import { ui } from '../../app/scale';
 import { STALL } from '../../core/home/trader';
 import { JUNO_BERTH } from '../../core/home/villageLayout';
-import { angleDelta, clamp, distance } from '../../core/math';
+import { angleDelta, distance } from '../../core/math';
 import { SAILBOAT_DECK, sailboat } from '../craft/sailboat';
 import { Rig } from '../craft/sails';
 import { STALL_LAMP } from '../craft/stall';
@@ -12,6 +11,7 @@ import { frame, shaderStorm } from '../engine/frame';
 import { bake, build } from '../engine/geometry';
 import type { Stage, View } from '../engine/stage';
 import { palette } from '../palette';
+import { keepOnPage } from './edgeSign';
 import { SIGNS_FROM } from './overviewView';
 
 const DRAWN = 60;
@@ -79,9 +79,6 @@ export class TraderView implements View {
     const shows = !!trader.today && !isGoal && offer?.id !== 'trade' && !night.now;
     const { x, z } = trader.body.position;
     const at = shows ? stage.toScreen(x, SIGN, z) : null;
-    // While somebody is in the picture, all of their sign is too.
-    const [edge, width] = [HALF_SIGN * ui.scale, window.innerWidth];
-    if (at && at.x > 0 && at.x < width) at.x = clamp(at.x, edge, width - edge);
-    overlay.place('trader', at);
+    overlay.place('trader', keepOnPage(at, HALF_SIGN));
   }
 }
