@@ -48,9 +48,10 @@ export class Synth {
   suspend(): void {
     this.context.suspend().catch(() => undefined);
   }
-  setLevels({ sound, music }: { sound: boolean; music: boolean }): void {
-    this.sound.gain.setTargetAtTime(sound ? 0.5 : 0, this.time, 0.04);
-    this.music.gain.setTargetAtTime(music ? 0.32 : 0, this.time, 0.3);
+  /** 1 is as loud as everything was made to be. */
+  setLevels({ sound, music }: { sound: number; music: number }): void {
+    this.sound.gain.setTargetAtTime(0.5 * sound, this.time, 0.04);
+    this.music.gain.setTargetAtTime(0.32 * music, this.time, 0.3);
   }
 
   tone(frequency: number, length: number, options: ToneOptions = {}): void {

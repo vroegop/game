@@ -1,10 +1,8 @@
 import { type PointerEvent, type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
 import { controls } from '../app/controls';
 import { Button } from './Button';
+import { isOnItsWay, useHold } from './hooks';
 import { Icon } from './Icon';
-
-/** A finger that moves further than this is not a tap. */
-const SLOP = 9;
 
 interface Props {
   label: string;
@@ -34,7 +32,7 @@ export function QuickMenu({ label, leaving, onClose, beside, top, children }: Pr
     const down = from.current;
     if (down?.id !== e.pointerId) return;
     const [dx, dy] = [Math.abs(e.clientX - down.x), Math.abs(e.clientY - down.y)];
-    if (Math.hypot(dx, dy) < SLOP) return;
+    if (!isOnItsWay(down.id, dx, dy)) return;
     from.current = null;
     const scrolls = (more.left || more.right) && row.current?.contains(e.target as Node);
     if (!scrolls || dy > dx) controls.walkWith?.(e.nativeEvent, down);
@@ -117,13 +115,27 @@ interface CardProps {
   /** It still answers a tap, to show what is wrong. */
   off?: boolean;
   onPick: () => void;
+  /** Does it once more while a finger stays on the card. False when there is no more to do. */
+  onHold?: () => boolean;
+  /** Gives back what a hold did, for a thumb that goes on to walk. */
+  onWalk?: (times: number) => void;
   children: ReactNode;
 }
 /**
- * It makes no sound on touch down, and holding it does nothing: a finger that rests here may be on its way to
- * walk or to scroll.
+ * It makes no sound on touch down, and a hold takes a while to begin: a finger that rests here may be on its way
+ * to walk or to scroll.
  */
-export function QuickCard({ label, className = '', pressed, off, onPick, children }: CardProps) {
+export function QuickCard({
+  label,
+  className = '',
+  pressed,
+  off,
+  onPick,
+  onHold,
+  onWalk,
+  children,
+}: CardProps) {
+  const hold = useHold(off ? undefined : onHold, onWalk);
   return (
     <Button
       look="plain"
@@ -132,7 +144,8 @@ export function QuickCard({ label, className = '', pressed, off, onPick, childre
       aria-label={label}
       aria-pressed={pressed}
       aria-disabled={off}
-      onClick={onPick}
+      onPointerDown={hold.start}
+      onClick={() => !hold.wasHeld() && onPick()}
     >
       {children}
     </Button>

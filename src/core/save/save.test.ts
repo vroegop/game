@@ -64,6 +64,31 @@ const options = (storage: KeyValueStorage): SaveOptions<V3> => ({
 });
 
 describe('SaveStore', () => {
+  it('writes a backup that another device can go on with, and keeps what was there', async () => {
+    const here = new SaveStore(options(memory().storage));
+    const file = here.write({ gold: 7, name: 'Ada' });
+    const { storage, map } = memory();
+    const there = new SaveStore(options(storage));
+    await there.save({ gold: 1, name: 'Bo' });
+    expect(there.read(file)).toEqual({ data: { gold: 7, name: 'Ada' }, status: 'ok', savedAt: 1000 });
+    const old = map.get('save');
+    await there.replace(file);
+    // Until the game starts again it still has the old state, which may not be written over the new one.
+    await there.save({ gold: 1, name: 'Bo' });
+    expect(map.get('save')).toBe(file);
+    expect(map.get('save.before')).toBe(old);
+  });
+  it('tells a broken backup from one of a newer version, and changes nothing', async () => {
+    const { storage, map } = memory();
+    const store = new SaveStore(options(storage));
+    await store.save({ gold: 1, name: 'Bo' });
+    expect(store.read('a photo').status).toBe('corrupt');
+    expect(store.read(JSON.stringify({ version: 9, savedAt: 1, data: {} })).status).toBe(
+      'from-newer-version',
+    );
+    await store.save({ gold: 2, name: 'Bo' });
+    expect(map.get('save')).toContain('"gold":2');
+  });
   it('starts with defaults and reads back what it wrote', async () => {
     const { storage } = memory();
     const store = new SaveStore(options(storage));
@@ -152,7 +177,10 @@ describe('game save', () => {
     });
     const loaded = await store.load();
     expect(loaded.status).toBe('migrated');
-    expect(loaded.data).toEqual({ ...defaultSave(), settings: { ...settings, seaMap: true } });
+    expect(loaded.data).toEqual({
+      ...defaultSave(),
+      settings: { ...defaultSave().settings, music: 0, sound: 7, haptics: false, quality: 'low' },
+    });
   });
 
   it('turns the shared storage of version 2 into room for everything the player had', () => {

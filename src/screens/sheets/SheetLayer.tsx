@@ -17,6 +17,7 @@ import { MenuSheet } from './MenuSheet';
 import { MineSheet } from './MineSheet';
 import { QuestSheet } from './QuestSheet';
 import { RestSheet } from './RestSheet';
+import { SettingsSheet } from './Settings';
 import { ShipSheet } from './ShipSheet';
 import { TalkSheet } from './TalkSheet';
 import { TradeSheet } from './TradeSheet';
@@ -43,6 +44,7 @@ const sheets: Record<SheetId, ComponentType<SheetProps>> = {
   away: AwaySheet,
   hunt: HuntSheet,
   feedback: FeedbackSheet,
+  settings: SettingsSheet,
   ship: ShipSheet,
   mine: MineSheet,
 };

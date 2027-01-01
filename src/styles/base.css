@@ -14,7 +14,7 @@ body,
   overflow: hidden;
   background: var(--ink-deep);
   color: var(--cream);
-  font: 800 16px/1.25 var(--font-body);
+  font: 800 calc(16px * var(--text))/1.25 var(--font-body);
   overscroll-behavior: none;
   user-select: none;
   -webkit-user-select: none;
@@ -192,7 +192,7 @@ img {
 .cost {
   display: inline-flex;
   gap: 7px;
-  font: 800 15px/1 var(--font-body);
+  font: 800 calc(15px * var(--text))/1 var(--font-body);
 }
 .cost i {
   display: inline-flex;
@@ -215,7 +215,7 @@ img {
   justify-content: center;
   gap: 3px;
   min-height: 18px;
-  font: 800 13px/1 var(--font-body);
+  font: 800 calc(13px * var(--text))/1 var(--font-body);
   color: var(--muted);
 }
 .lock .icon {

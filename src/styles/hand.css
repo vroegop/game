@@ -1,0 +1,60 @@
+/* Everything for the thumb that holds the phone, at the left. What lies there goes to the right. */
+:root[data-hand='left'] {
+  .dock {
+    flex-direction: row-reverse;
+  }
+  .reopen {
+    margin: 0 0 0 auto;
+  }
+  .quick__above {
+    flex-direction: row-reverse;
+  }
+  .bait-sign {
+    left: 88px;
+    right: 0;
+  }
+  .zoom-button {
+    right: auto;
+    left: calc(var(--side) + 14px);
+  }
+  .helm {
+    right: auto;
+    left: var(--side);
+    flex-direction: row-reverse;
+    padding: 4px 0 4px 4px;
+  }
+  .minimap {
+    left: auto;
+    right: var(--side);
+  }
+  .wind {
+    left: auto;
+    right: calc(var(--side) + 2px);
+  }
+
+  .zone--left {
+    right: 0;
+    left: 50%;
+  }
+  .zone--right {
+    left: 0;
+    right: 50%;
+  }
+  .strike {
+    right: auto;
+    left: calc(var(--side) + 6px);
+  }
+  .arms {
+    right: auto;
+    left: calc(var(--side) + 23px);
+  }
+  .spells {
+    right: auto;
+    left: calc(var(--side) + 114px);
+  }
+  .spells p {
+    right: auto;
+    left: 0;
+    text-align: left;
+  }
+}

@@ -63,7 +63,10 @@
 }
 
 .tabs {
+  /* Seven of them only just fit beside each other, so larger text is not for these. */
+  --text: 1;
   display: flex;
+  font-size: calc(16px * var(--text));
   gap: 4px;
   padding: 4px;
   margin-bottom: 14px;
@@ -89,7 +92,7 @@
 }
 
 .note {
-  font-size: 15px;
+  font-size: calc(15px * var(--text));
   color: var(--muted);
 }
 .note--center {
@@ -104,7 +107,7 @@
 }
 .slots__group {
   margin: 14px 0 7px;
-  font: 800 15px/1.2 var(--font-body);
+  font: 800 calc(15px * var(--text))/1.2 var(--font-body);
   color: var(--muted);
 }
 .load {
@@ -118,7 +121,7 @@ h3.load {
   color: var(--muted);
 }
 .load small {
-  font: 800 15px/1.4 var(--font-body);
+  font: 800 calc(15px * var(--text))/1.4 var(--font-body);
 }
 .load .bar {
   display: block;
@@ -153,7 +156,7 @@ h3.load {
   font-variant-numeric: tabular-nums;
 }
 .slot b small {
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
   color: var(--muted);
 }
 .slot .bar {
@@ -195,7 +198,7 @@ h3.load {
   flex: 1 1 0;
   gap: 4px;
   padding: 0 6px;
-  font-size: 16px;
+  font-size: calc(16px * var(--text));
 }
 .cargo__between .icon {
   width: 18px;
@@ -237,7 +240,7 @@ h3.load {
   gap: 10px;
   min-height: 58px;
   margin-top: 14px;
-  font-size: 15px;
+  font-size: calc(15px * var(--text));
 }
 /* What was tapped far down in a long list still shows what it is for. */
 .picked--stays {
@@ -255,13 +258,13 @@ h3.load {
 }
 .picked small {
   display: block;
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
   color: var(--muted);
 }
 .picked .btn {
   flex: 0 1 auto;
   padding: 0 14px;
-  font-size: 16px;
+  font-size: calc(16px * var(--text));
 }
 .picked .picked__grow {
   flex: 1 0 auto;
@@ -283,7 +286,7 @@ h3.load {
   font: 400 19px/1.2 var(--font-display);
 }
 .skill span {
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
   color: var(--muted);
 }
 .skill .bar {
@@ -292,7 +295,7 @@ h3.load {
 .skill p {
   grid-column: 2 / 4;
   margin-top: 5px;
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
 }
 /* What a skill opens. Closed things show the level they wait for. */
 .unlocks {
@@ -326,7 +329,7 @@ h3.load {
   border-radius: 10px;
   background: var(--mint-dark);
   color: var(--cream);
-  font: 800 12px/1 var(--font-body);
+  font: 800 calc(12px * var(--text))/1 var(--font-body);
 }
 .unlock .icon {
   width: 13px;
@@ -362,6 +365,73 @@ h3.load {
 }
 .row + .note:last-child {
   margin-top: 12px;
+}
+.row--tall {
+  padding: 10px 0;
+}
+.row small {
+  display: block;
+  margin-top: 2px;
+  font-size: calc(14px * var(--text));
+  line-height: 1.2;
+  color: var(--muted);
+}
+.row__pair {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+.slider {
+  --knob: 32px;
+  appearance: none;
+  width: 190px;
+  height: 48px;
+  margin: 0;
+  background: none;
+  cursor: pointer;
+  /* A finger up or down on it still scrolls the sheet. */
+  touch-action: pan-y;
+}
+.slider::-webkit-slider-runnable-track {
+  height: 16px;
+  border-radius: 8px;
+  /* Up to the middle of the knob. */
+  background: linear-gradient(
+    to right,
+    var(--mint-dark) calc(var(--knob) / 2 + var(--part) * (100% - var(--knob))),
+    var(--sand-dark) 0
+  );
+}
+.slider::-moz-range-track {
+  height: 16px;
+  border-radius: 8px;
+  background: var(--sand-dark);
+}
+.slider::-moz-range-progress {
+  height: 16px;
+  border-radius: 8px;
+  background: var(--mint-dark);
+}
+.slider::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--knob);
+  height: var(--knob);
+  margin-top: -8px;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 3px 0 var(--gold-dark);
+}
+.slider::-moz-range-thumb {
+  width: var(--knob);
+  height: var(--knob);
+  border: 0;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 3px 0 var(--gold-dark);
+}
+.slider:focus-visible {
+  outline: 3px solid var(--ink);
+  border-radius: 24px;
 }
 .switch {
   position: relative;
@@ -416,7 +486,7 @@ h3.load {
   border-radius: 13px;
   background: var(--mint-dark);
   color: var(--white);
-  font: 800 14px/1.1 var(--font-body);
+  font: 800 calc(14px * var(--text))/1.1 var(--font-body);
 }
 .ware > img {
   width: 82px;
@@ -427,7 +497,7 @@ h3.load {
 }
 .ware small {
   min-height: 34px;
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
   line-height: 1.2;
   color: var(--muted);
 }
@@ -454,7 +524,7 @@ h3.load {
   font: 400 19px/1.1 var(--font-display);
 }
 .nails small {
-  font-size: 13px;
+  font-size: calc(13px * var(--text));
   white-space: nowrap;
   color: var(--muted);
 }
@@ -486,7 +556,7 @@ h3.load {
   border-radius: 13px;
   background: var(--mint-dark);
   color: var(--white);
-  font: 400 16px/1 var(--font-display);
+  font: 400 calc(16px * var(--text))/1 var(--font-display);
 }
 .ware__owned .icon {
   width: 14px;
@@ -543,7 +613,7 @@ h3.load {
   margin-top: auto;
 }
 .ware .cost {
-  font-size: 17px;
+  font-size: calc(17px * var(--text));
 }
 
 .gains {
@@ -571,7 +641,7 @@ h3.load {
   min-height: 44px;
   padding: 0 12px;
   border-radius: 13px;
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
   color: var(--muted);
 }
 
@@ -619,7 +689,7 @@ h3.load {
   font: 400 18px/1.15 var(--font-display);
 }
 .quest-card__text small {
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
   line-height: 1.25;
   color: var(--muted);
 }
@@ -637,7 +707,7 @@ h3.load {
   padding: 0 9px;
   border-radius: 12px;
   background: var(--sand);
-  font: 800 13px/1 var(--font-body);
+  font: 800 calc(13px * var(--text))/1 var(--font-body);
 }
 .quest-card__tags img {
   width: 18px;
@@ -670,13 +740,13 @@ h3.load {
   padding: 8px 12px;
   border-radius: 14px;
   background: var(--sand);
-  font-size: 15px;
+  font-size: calc(15px * var(--text));
   font-weight: 800;
   line-height: 1.25;
 }
 .quest-card__next > b {
   flex: none;
-  font: 400 15px/1 var(--font-display);
+  font: 400 calc(15px * var(--text))/1 var(--font-display);
   color: var(--muted);
 }
 .quest-card__next .cost {
@@ -689,7 +759,7 @@ h3.load {
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 15px;
+  font-size: calc(15px * var(--text));
   font-weight: 700;
   line-height: 1.25;
 }
@@ -707,7 +777,7 @@ h3.load {
   vertical-align: middle;
 }
 .todo small {
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
   color: var(--muted);
 }
 .todo__box {
@@ -742,7 +812,7 @@ h3.load {
   align-items: center;
   gap: 12px;
   padding: 2px 12px;
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
   line-height: 1.25;
   color: var(--muted);
 }
@@ -755,7 +825,7 @@ h3.load {
 }
 .quests__next b {
   display: block;
-  font-size: 15px;
+  font-size: calc(15px * var(--text));
 }
 /* The chapters. The ones to come are closed. */
 .chapter {
@@ -763,7 +833,7 @@ h3.load {
   text-align: center;
 }
 .chapter small {
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
   color: var(--muted);
 }
 .chapter h3 {
@@ -788,13 +858,13 @@ h3.load {
 .quests__all {
   min-height: 44px;
   width: 100%;
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
   color: var(--muted);
 }
 .quests__done {
   display: grid;
   gap: 6px;
-  font-size: 15px;
+  font-size: calc(15px * var(--text));
   color: var(--muted);
 }
 .quests__done li {
@@ -840,7 +910,7 @@ h3.load {
   font: 400 19px/1.15 var(--font-display);
 }
 .dish small {
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
   line-height: 1.25;
   color: var(--muted);
 }
@@ -872,7 +942,7 @@ h3.load {
   font: 400 27px/1.1 var(--font-display);
 }
 .rest small {
-  font-size: 15px;
+  font-size: calc(15px * var(--text));
   color: var(--muted);
 }
 .rest__note {
@@ -890,6 +960,7 @@ h3.load {
 .kind {
   position: relative;
   display: grid;
+  text-align: center;
   justify-items: center;
   padding: 8px 2px 7px;
   border-radius: 16px;
@@ -902,17 +973,17 @@ h3.load {
   filter: grayscale(0.7);
 }
 .kind b {
-  font-size: 13px;
+  font-size: calc(13px * var(--text));
   line-height: 1.2;
 }
 .kind .lock {
-  font-size: 12px;
+  font-size: calc(12px * var(--text));
 }
 .kind > i {
   position: absolute;
   top: 5px;
   right: 6px;
-  font: 800 13px/18px var(--font-body);
+  font: 800 calc(13px * var(--text))/18px var(--font-body);
   color: var(--muted);
 }
 .kind--has {
@@ -996,7 +1067,7 @@ h3.load {
   box-shadow: inset 0 0 0 3px var(--gold-dark);
 }
 .captain__wave {
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
   color: var(--muted);
 }
 .captain[aria-checked='true'] .captain__wave {
@@ -1020,7 +1091,7 @@ h3.load {
   gap: 6px;
   min-height: 104px;
   margin-top: 12px;
-  font-size: 15px;
+  font-size: calc(15px * var(--text));
 }
 .hunt__advice b {
   display: block;
@@ -1065,10 +1136,10 @@ h3.load {
   grid-column: 1 / -1;
 }
 .fears b {
-  font: 400 17px/1.2 var(--font-display);
+  font: 400 calc(17px * var(--text))/1.2 var(--font-display);
 }
 .fears small {
-  font-size: 13px;
+  font-size: calc(13px * var(--text));
   color: var(--muted);
 }
 .fears__short img:last-of-type {
@@ -1109,15 +1180,15 @@ h3.load {
   border-radius: 10px;
   background: var(--ink);
   color: var(--cream);
-  font: 800 13px/20px var(--font-body);
+  font: 800 calc(13px * var(--text))/20px var(--font-body);
   text-align: center;
 }
 .charm b {
   display: block;
-  font: 400 17px/1.15 var(--font-display);
+  font: 400 calc(17px * var(--text))/1.15 var(--font-display);
 }
 .charm small {
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
   color: var(--muted);
 }
 .charm__check {
@@ -1195,7 +1266,7 @@ h3.load {
 .map__region {
   z-index: 1;
   width: 96px;
-  font: 400 14px/1 var(--font-display);
+  font: 400 calc(14px * var(--text))/1 var(--font-display);
   text-align: center;
   color: var(--ink);
   -webkit-text-stroke: 3px rgb(255 244 220 / 0.75);
@@ -1206,7 +1277,7 @@ h3.load {
 }
 .map--wide .map__region {
   width: 76px;
-  font-size: 12px;
+  font-size: calc(12px * var(--text));
 }
 .map--wide .map__sign {
   scale: 0.85;
@@ -1231,7 +1302,7 @@ h3.load {
   height: 26px;
   background: var(--sand);
   box-shadow: 0 0 0 2px var(--sand-dark);
-  font: 400 17px/1 var(--font-display);
+  font: 400 calc(17px * var(--text))/1 var(--font-display);
   color: var(--muted);
 }
 .map__sign--sea {
@@ -1247,7 +1318,7 @@ h3.load {
   gap: 7px;
   min-height: 44px;
   padding: 0 14px;
-  font-size: 15px;
+  font-size: calc(15px * var(--text));
 }
 .map__back {
   position: absolute;
@@ -1403,7 +1474,7 @@ h3.load {
   height: 40px;
 }
 .moves__place b {
-  font: 800 12px/1.15 var(--font-body);
+  font: 800 calc(12px * var(--text))/1.15 var(--font-body);
   text-align: center;
 }
 .moves__place[aria-pressed='true'] {
@@ -1420,7 +1491,7 @@ h3.load {
 }
 .moves__note {
   margin: 9px 0 0;
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
   line-height: 1.3;
   color: var(--muted);
 }
@@ -1462,7 +1533,7 @@ h3.load {
   display: block;
 }
 .gift small {
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
   line-height: 1.25;
 }
 .gift small,
@@ -1470,7 +1541,7 @@ h3.load {
   color: var(--muted);
 }
 .gift > i {
-  font: 800 13px/1 var(--font-body);
+  font: 800 calc(13px * var(--text))/1 var(--font-body);
 }
 .gift--has {
   background: var(--card-chosen);
@@ -1506,7 +1577,7 @@ h3.load {
   font: 400 21px/1.15 var(--font-display);
 }
 .helper__who small {
-  font-size: 15px;
+  font-size: calc(15px * var(--text));
   line-height: 1.25;
   color: var(--muted);
 }
@@ -1543,10 +1614,10 @@ h3.load {
   height: 48px;
 }
 .duty b {
-  font: 400 16px/1.1 var(--font-display);
+  font: 400 calc(16px * var(--text))/1.1 var(--font-display);
 }
 .duty small {
-  font-size: 13px;
+  font-size: calc(13px * var(--text));
   line-height: 1.15;
   color: var(--muted);
 }
@@ -1560,7 +1631,7 @@ h3.load {
   height: 23px;
   border-radius: 50%;
   background: var(--sand);
-  font: 400 14px/1 var(--font-display);
+  font: 400 calc(14px * var(--text))/1 var(--font-display);
 }
 .duty[aria-pressed='true'] {
   background: var(--card-chosen);
@@ -1597,7 +1668,7 @@ h3.load {
   border-radius: 18px;
   background: var(--card);
   box-shadow: inset 0 0 0 2px var(--card-edge);
-  font-size: 17px;
+  font-size: calc(17px * var(--text));
   line-height: 1.4;
 }
 .talk p::before {
@@ -1641,7 +1712,7 @@ h3.load {
   border-radius: 16px;
   background: var(--plum);
   color: var(--cream);
-  font-size: 15px;
+  font-size: calc(15px * var(--text));
 }
 .rest__storm .icon {
   flex: none;
@@ -1686,7 +1757,7 @@ h3.load {
   height: 50px;
 }
 .gear__slot small {
-  font-size: 12px;
+  font-size: calc(12px * var(--text));
   color: var(--muted);
 }
 .gear__slot--empty {
@@ -1705,7 +1776,7 @@ h3.load {
   margin-top: auto;
 }
 .gear__helmet small {
-  font-size: 12px;
+  font-size: calc(12px * var(--text));
   line-height: 1.1;
   color: var(--muted);
 }
@@ -1722,7 +1793,7 @@ h3.load {
   font-variant-numeric: tabular-nums;
 }
 .gear__stats small {
-  font-size: 13px;
+  font-size: calc(13px * var(--text));
   color: var(--muted);
 }
 .gear__suit {
@@ -1731,7 +1802,7 @@ h3.load {
   border-radius: 12px;
   background: var(--mint-dark);
   color: var(--white);
-  font: 800 14px/1.25 var(--font-body);
+  font: 800 calc(14px * var(--text))/1.25 var(--font-body);
 }
 .gear__suit--off {
   background: var(--card);
@@ -1793,7 +1864,7 @@ h3.load {
   display: flex;
   align-items: center;
   gap: 2px;
-  font-size: 17px;
+  font-size: calc(17px * var(--text));
 }
 .slots--small .slot--priced b img {
   width: 19px;
@@ -1829,7 +1900,7 @@ h3.load {
 }
 .deal small {
   align-self: start;
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
   line-height: 1.2;
   color: var(--muted);
 }
@@ -1840,7 +1911,7 @@ h3.load {
 }
 .deal .btn .cost {
   gap: 7px;
-  font-size: 16px;
+  font-size: calc(16px * var(--text));
 }
 /* An animal of the player. */
 .deal--animal > img {
@@ -1851,7 +1922,7 @@ h3.load {
   padding: 2px 8px;
   border-radius: 9px;
   background: var(--gold);
-  font: 800 12px/1.2 var(--font-body);
+  font: 800 calc(12px * var(--text))/1.2 var(--font-body);
   vertical-align: 3px;
 }
 .deal--animal .friend-hearts .icon {
@@ -1899,10 +1970,10 @@ h3.load {
   height: 72px;
 }
 .growth b {
-  font: 400 17px/1.15 var(--font-display);
+  font: 400 calc(17px * var(--text))/1.15 var(--font-display);
 }
 .growth small {
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
   line-height: 1.25;
   color: var(--muted);
 }
@@ -1916,7 +1987,7 @@ h3.load {
   border-radius: 9px;
   background: var(--muted);
   color: var(--cream);
-  font: 800 12px/1.1 var(--font-body);
+  font: 800 calc(12px * var(--text))/1.1 var(--font-body);
 }
 .rarity--uncommon {
   background: var(--mint-dark);
@@ -1956,7 +2027,7 @@ h3.load {
 }
 .fish small {
   grid-column: 2 / 4;
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
   color: var(--muted);
 }
 .fish--unknown img {
@@ -1985,14 +2056,14 @@ h3.load {
   gap: 10px;
 }
 .friend small {
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
   color: var(--muted);
 }
 .perk {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 15px;
+  font-size: calc(15px * var(--text));
   line-height: 1.25;
   color: var(--muted);
 }
@@ -2008,7 +2079,7 @@ h3.load {
   border-radius: 14px;
   background: var(--card-edge);
   color: var(--muted);
-  font: 800 14px/1 var(--font-body);
+  font: 800 calc(14px * var(--text))/1 var(--font-body);
 }
 .perk .icon,
 .wishes .icon {
@@ -2043,7 +2114,7 @@ h3.load {
   border-radius: 16px;
   background: var(--card);
   box-shadow: inset 0 0 0 2px var(--card-edge);
-  font-size: 16px;
+  font-size: calc(16px * var(--text));
   line-height: 1.25;
 }
 .wishes i {
@@ -2065,7 +2136,7 @@ h3.load {
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
   font-weight: 800;
 }
 .deal__pays img {
@@ -2096,7 +2167,7 @@ h3.load {
   font: 400 21px/1.1 var(--font-display);
 }
 .fire-state small {
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
   line-height: 1.25;
   color: var(--muted);
 }
@@ -2150,7 +2221,7 @@ h3.load {
   opacity: 0.35;
 }
 .fire-tab b {
-  font: 400 15px/1.1 var(--font-display);
+  font: 400 calc(15px * var(--text))/1.1 var(--font-display);
   text-align: center;
 }
 .page {
@@ -2167,13 +2238,13 @@ h3.load {
 }
 .page > small {
   margin-top: -6px;
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
   font-weight: 800;
   color: var(--muted);
 }
 .page p {
   margin: 0;
-  font-size: 16px;
+  font-size: calc(16px * var(--text));
   line-height: 1.42;
 }
 .page .page__first::first-letter {
@@ -2219,10 +2290,10 @@ h3.load {
   background: var(--sand);
 }
 .villager b {
-  font: 400 17px/1.1 var(--font-display);
+  font: 400 calc(17px * var(--text))/1.1 var(--font-display);
 }
 .villager small {
-  font-size: 13px;
+  font-size: calc(13px * var(--text));
   color: var(--muted);
 }
 .villager .friend-hearts .icon {
@@ -2347,11 +2418,11 @@ h3.load {
   font: 400 18px/1.15 var(--font-display);
 }
 .shaft__name small {
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
   font-weight: 700;
 }
 .shaft__name em {
-  font: 400 17px/1 var(--font-display);
+  font: 400 calc(17px * var(--text))/1 var(--font-display);
   color: var(--gold);
 }
 .shaft__finds {
@@ -2460,10 +2531,10 @@ h3.load {
   background: var(--sand);
 }
 .miner b {
-  font: 400 17px/1.1 var(--font-display);
+  font: 400 calc(17px * var(--text))/1.1 var(--font-display);
 }
 .miner small {
-  font-size: 13px;
+  font-size: calc(13px * var(--text));
   color: var(--muted);
 }
 .miner[aria-checked='true'] {
@@ -2536,7 +2607,7 @@ h3.load {
   font: 400 20px/1.1 var(--font-display);
 }
 .mine-row small {
-  font-size: 15px;
+  font-size: calc(15px * var(--text));
   color: var(--muted);
 }
 .mine-row .mine-row__asks {
@@ -2617,7 +2688,7 @@ h3.load {
   height: 48px;
 }
 .setter__jewels .slot > small {
-  font-size: 13px;
+  font-size: calc(13px * var(--text));
   color: var(--muted);
 }
 .setter__jewels .slot .set-stone {
@@ -2643,11 +2714,11 @@ h3.load {
   font: 400 20px/1.2 var(--font-display);
 }
 .setter__now small {
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
   color: var(--muted);
 }
 .setter__now .btn {
   flex: none;
   padding: 0 14px;
-  font-size: 16px;
+  font-size: calc(16px * var(--text));
 }

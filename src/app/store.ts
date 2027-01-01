@@ -27,6 +27,7 @@ export type SheetId =
   | 'away'
   | 'hunt'
   | 'feedback'
+  | 'settings'
   | 'ship'
   | 'mine';
 

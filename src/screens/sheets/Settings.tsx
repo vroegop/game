@@ -1,16 +1,26 @@
 import { useState } from 'react';
 import { startOver } from '../../app/bootstrap';
+import { say } from '../../app/messages';
 import { useGame } from '../../app/store';
-import type { Quality } from '../../core/save/schema';
+import { LOUDEST, type Quality } from '../../core/save/schema';
+import { allowNotices, canNotify } from '../../platform/notify';
 import { Button } from '../../ui/Button';
+import { Slider } from '../../ui/Slider';
+import { Sheet } from '../../ui/Sheet';
+import { Backup } from './Backup';
+import type { SheetProps } from './SheetLayer';
 
 /** Google Play wants this inside the app too. Always the published page, so that every version shows the latest text. */
 const PRIVACY = 'https://vroegop.github.io/game/privacy.html';
 
-const TOGGLES = [
+const VOLUMES = [
   { key: 'sound', label: 'Sound' },
   { key: 'music', label: 'Music' },
+] as const;
+const TOGGLES = [
   { key: 'haptics', label: 'Vibration' },
+  { key: 'leftHand', label: 'Buttons at the left' },
+  { key: 'largeText', label: 'Larger text' },
 ] as const;
 const QUALITIES: { value: Quality; label: string }[] = [
   { value: 'auto', label: 'Auto' },
@@ -29,22 +39,41 @@ export function Settings() {
   const change = useGame((s) => s.changeSettings);
   const openSheet = useGame((s) => s.openSheet);
   const [sure, setSure] = useState(false);
+  const remind = async (on: boolean) => {
+    if (on && !(await allowNotices()))
+      return say(
+        'Your phone does not allow it',
+        'Turn on notifications for Campfire Isles in its settings.',
+        {
+          bad: true,
+        },
+      );
+    change({ reminders: on });
+  };
   return (
     <>
-      {TOGGLES.map(({ key, label }) => (
-        <Button
+      {VOLUMES.map(({ key, label }) => (
+        <Slider
           key={key}
-          look="plain"
-          cue="toggle"
-          className="row"
-          role="switch"
-          aria-checked={settings[key]}
-          onClick={() => change({ [key]: !settings[key] })}
-        >
-          {label}
-          <span className="switch" />
-        </Button>
+          label={label}
+          value={settings[key]}
+          max={LOUDEST}
+          onChange={(step) => change({ [key]: step })}
+        />
       ))}
+      {TOGGLES.map(({ key, label }) => (
+        <Switch key={key} label={label} on={settings[key]} onFlip={(on) => change({ [key]: on })} />
+      ))}
+      {canNotify && (
+        <>
+          <Switch
+            label="Tell me when something is ready"
+            on={settings.reminders}
+            onFlip={(on) => void remind(on)}
+          />
+          <p className="note">One message a day at most, and never at night.</p>
+        </>
+      )}
       <div className="row">
         <span id="quality-label">Graphics</span>
         <div className="tabs tabs--small" role="radiogroup" aria-labelledby="quality-label">
@@ -63,6 +92,7 @@ export function Settings() {
         </div>
       </div>
       <p className="note">{ABOUT_QUALITY[settings.quality]}</p>
+      <Backup />
       <div className="row">
         <span>Something wrong, or an idea?</span>
         <Button look="gold" onClick={() => openSheet('feedback')}>
@@ -82,8 +112,34 @@ export function Settings() {
         </Button>
       </div>
       <p className="note">
-        Your progress is kept on this device. 3D models by Kay Lousberg, kaylousberg.com.
+        Your progress is kept on this device, and in the backups you make. 3D models by Kay Lousberg,
+        kaylousberg.com.
       </p>
     </>
+  );
+}
+
+function Switch({ label, on, onFlip }: { label: string; on: boolean; onFlip: (on: boolean) => void }) {
+  return (
+    <Button
+      look="plain"
+      cue="toggle"
+      className="row"
+      role="switch"
+      aria-checked={on}
+      onClick={() => onFlip(!on)}
+    >
+      {label}
+      <span className="switch" />
+    </Button>
+  );
+}
+
+/** Before the game starts, for whoever needs larger text or brings a backup to a new phone. */
+export function SettingsSheet({ leaving, onClose }: SheetProps) {
+  return (
+    <Sheet title="Settings" leaving={leaving} onClose={onClose}>
+      <Settings />
+    </Sheet>
   );
 }

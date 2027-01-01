@@ -12,6 +12,7 @@ import { debugEnabled } from './debug';
 import { connectFeedback, isNight } from './feedback';
 import { live } from './live';
 import { rememberFaults } from './report';
+import { forgetReminder, remindLater } from './reminders';
 import { currentSave, useGame } from './store';
 
 const AUTOSAVE_MS = 10_000;
@@ -70,14 +71,17 @@ export async function bootstrap(): Promise<void> {
   connectMusic();
   connectSaving(game);
 
+  forgetReminder();
   for (const id of PICTURE_IDS) new Image().src = pictureUrl(id);
   bindLifecycle({
     onPause: () => {
       saveNow();
+      remindLater();
       audio.suspend();
     },
     onResume: () => {
       game.home.surprises.today = today();
+      forgetReminder();
       audio.resume();
     },
     onBack: () => {
@@ -110,6 +114,22 @@ export async function startOver(): Promise<void> {
   window.location.reload();
 }
 
+/** The whole game as the text of a file. */
+export const backup = (): string => store.write(currentSave());
+/** What a file holds, or why it cannot be used. */
+export function lookInto(file: string): { day: number; savedAt: number | null } | 'newer' | 'broken' {
+  const read = store.read(file);
+  if (read.status === 'ok' || read.status === 'migrated')
+    return { day: read.data.player.energy.nights + 1, savedAt: read.savedAt };
+  return read.status === 'corrupt' ? 'broken' : 'newer';
+}
+/** Goes on with the game of a file. The one that was here stays under another key. */
+export async function loadBackup(file: string): Promise<void> {
+  erased = true;
+  await store.replace(file);
+  window.location.reload();
+}
+
 function connectMusic(): void {
   window.setInterval(() => {
     const { game, screen } = useGame.getState();
@@ -123,11 +143,16 @@ function connectMusic(): void {
       audio.setMood(s.screen.current === 'wild' ? 'wild' : 'home');
   });
 }
+/** Ears hear a step at the quiet end as well as one at the loud end when the steps grow. */
+const loudnessOf = (step: number) => (step / defaultSave().settings.sound) ** 1.6;
 function connectSettings(): void {
   const apply = () => {
     const { settings } = useGame.getState();
-    audio.setEnabled(settings);
+    audio.setLevels({ sound: loudnessOf(settings.sound), music: loudnessOf(settings.music) });
     setHapticsEnabled(settings.haptics);
+    const { dataset } = document.documentElement;
+    dataset.hand = settings.leftHand ? 'left' : 'right';
+    dataset.text = settings.largeText ? 'large' : 'normal';
   };
   apply();
   useGame.subscribe((s, before) => {

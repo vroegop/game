@@ -67,7 +67,7 @@
 .quick__top p {
   min-width: 0;
   padding-left: 4px;
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
   line-height: 1.15;
 }
 .quick__top p b {
@@ -75,7 +75,7 @@
   font: 400 18px/1.1 var(--font-display);
 }
 .quick__top p small {
-  font-size: 13px;
+  font-size: calc(13px * var(--text));
   opacity: 0.8;
 }
 .quick__row {
@@ -134,12 +134,12 @@ button.quick-card:active {
   height: 44px;
 }
 .quick-card > b {
-  font-size: 13px;
+  font-size: calc(13px * var(--text));
   line-height: 1.1;
 }
 .quick-card .cost {
   gap: 3px;
-  font-size: 13px;
+  font-size: calc(13px * var(--text));
 }
 .quick-card .cost i {
   gap: 0;
@@ -161,7 +161,7 @@ button.quick-card:active {
   border-radius: 10px;
   background: var(--ink);
   color: var(--cream);
-  font: 400 13px/1 var(--font-display);
+  font: 400 calc(13px * var(--text))/1 var(--font-display);
 }
 .quick-card--wanted {
   background: var(--gold);
@@ -177,11 +177,11 @@ button.quick-card:active {
   flex: 1 0 84px;
 }
 .quick-card__about {
-  font-size: 13px;
+  font-size: calc(13px * var(--text));
   color: var(--muted);
 }
 .quick-card__about .lock {
-  font-size: 12px;
+  font-size: calc(12px * var(--text));
 }
 /* Sow for a harvest, or plant a crop for more seeds. */
 .quick__top:has(.purposes) {
@@ -250,7 +250,7 @@ button.quick-card:active {
   height: 40px;
 }
 .quick-card--good > b {
-  font: 400 17px/1 var(--font-display);
+  font: 400 calc(17px * var(--text))/1 var(--font-display);
 }
 .quick-card--good .bar {
   width: 100%;
@@ -287,12 +287,12 @@ button.quick-card:active {
 .queue small {
   display: flex;
   gap: 8px;
-  font-size: 13px;
+  font-size: calc(13px * var(--text));
   line-height: 1;
   white-space: nowrap;
 }
 .queue small b {
-  font: 400 14px/1 var(--font-display);
+  font: 400 calc(14px * var(--text))/1 var(--font-display);
 }
 .queue__bar,
 .queue__free {
@@ -325,7 +325,7 @@ button.quick-card:active {
   border-radius: 9px;
   background: var(--cream);
   color: var(--ink);
-  font: 400 12px/1 var(--font-display);
+  font: 400 calc(12px * var(--text))/1 var(--font-display);
   text-align: center;
   animation: queue-in 0.2s var(--bounce);
 }
@@ -377,7 +377,7 @@ button.quick-card:active {
   min-height: 44px;
   padding: 0 10px;
   border-radius: 15px;
-  font-size: 15px;
+  font-size: calc(15px * var(--text));
 }
 .quick__top .btn[aria-disabled='true'] {
   --face: var(--off);

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The flame of the launcher icon in one color, for the bar at the top of the phone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <group android:translateX="-8" android:translateY="-6">
+        <path
+            android:fillColor="#FFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M33,8c2,10 14,16 14,30a15,15 0,0 1,-30 0c0,-7 4,-11 7,-15 1,4 3,6 5,6 1,-8 -1,-14 4,-21z M33,30c1,5 6,7 6,13a7,7 0,0 1,-14 0c0,-5 5,-7 8,-13z" />
+    </group>
+</vector>

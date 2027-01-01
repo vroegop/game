@@ -23,7 +23,7 @@ import { dayWith } from './rules/energy';
 import { Rng } from './rng';
 import { inRoom, snap } from './rules/grid';
 import type { QuestState } from './rules/quests';
-import { parseSave } from './save/schema';
+import { defaultSave, parseSave } from './save/schema';
 import { wearing } from './rules/items';
 
 const DT = 1 / 60;
@@ -882,4 +882,4 @@ describe('saving', () => {
     expect(again.home.pieces.rooms).toHaveLength(1);
   });
 });
-const settings = () => ({ music: true, sound: true, haptics: true, quality: 'auto', seaMap: true });
+const settings = () => defaultSave().settings;

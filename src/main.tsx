@@ -11,6 +11,7 @@ import './styles/sheets.css';
 import './styles/feedback.css';
 import './styles/title.css';
 import './styles/wipe.css';
+import './styles/hand.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './app/App';
