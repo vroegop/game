@@ -11,6 +11,8 @@ import { drawnFrom, enclose, follow } from './herdShape';
 
 /** On a hunt there is more in the picture. */
 const DRAWN_ON_HUNT = 64;
+/** So close to a hunter a deer shows every corner. */
+const SHARP = 9;
 /** Paces a second at which the feet of the clips stay in their place. */
 const STRIDE = { walk: COW.walk, run: 6.4, swim: 1.3 };
 /** How deep they swim, and how they lie in the water. */
@@ -53,6 +55,7 @@ export class DeerView implements View {
       const shape = new HerdMesh(
         stage.models.animals[quarry],
         deer.map(({ coat }) => palette.coats[quarry][coat]!),
+        true,
       );
       deer.forEach((one, i) => {
         const root = shape.root(i);
@@ -90,6 +93,8 @@ export class DeerView implements View {
     );
     deer.forEach((one, i) => {
       follow(shape, i, one.body, !one.gone);
+      const away = distance(one.body.position, stage.game.home.hero.position);
+      shape.sharpen(i, stage.eyes > 0.5 && !one.gone && away < SHARP);
       const root = shape.root(i);
       // In the river only the back and the head are above the water.
       root.position.y = -SINKS * one.depth + Math.sin(frame.time * 2.4 + one.number) * 0.04 * one.depth;

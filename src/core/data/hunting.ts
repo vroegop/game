@@ -48,9 +48,13 @@ export const STEALTH = {
   /** Up to this part of the stick the hero sneaks. */
   sneaks: 0.62,
   sneakSpeed: [0.9, 2.3],
+  /** How fast a push to the side turns the hunter, in radians a second. */
+  turns: 1.15,
   runSpeed: [3.4, 6],
   /** How far steps can be heard, in paces. */
   noise: { still: 0, sneak: [2.2, 4.6], run: [11, 19], draw: 2.5 },
+  /** Paces between two steps, for who sneaks and who runs. */
+  steps: { sneak: 1.15, run: 1.9 },
   /** A dry twig below a foot. */
   twig: 13,
   /** How long that can be heard. */
@@ -101,6 +105,10 @@ export const ALARM = {
 export const SHOT = {
   /** Paces. */
   reach: 13.5,
+  /** An arrow goes to the deer that is this close to the middle of the view, in radians. */
+  cone: 0.3,
+  /** How fast the bow finds it once the string is pulled. */
+  follows: 5,
   /** Seconds to pull the string, and for the ring to close and open once after that. */
   draw: 0.55,
   swing: 1.5,

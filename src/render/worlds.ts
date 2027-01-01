@@ -9,12 +9,14 @@ import { ARENA } from '../core/wild/arena';
 import { Land } from './engine/land';
 import type { Models } from './engine/models';
 import { Stage, type View } from './engine/stage';
+import { BowView } from './home/bowView';
 import { decor } from './home/decor';
 import { CloudsView } from './home/cloudsView';
 import { FieldsView } from './home/fieldsView';
 import { WildView } from './home/wildView';
 import { FiresView } from './home/firesView';
 import { FishingView } from './home/fishingView';
+import { GrassView } from './home/grassView';
 import { GateView } from './home/gateView';
 import { GhostView } from './home/ghostView';
 import { HillsView } from './home/hillsView';
@@ -42,6 +44,7 @@ import { SceneryView } from './home/sceneryView';
 import { meadow } from './home/meadow';
 import { SeaView } from './home/seaView';
 import { ShoreView } from './home/shoreView';
+import { SkyView } from './home/skyView';
 import { SpotView } from './home/spotView';
 import { StorageView } from './home/storageView';
 import { GreatFireView } from './home/greatFireView';
@@ -104,6 +107,7 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
         hills,
         new WeatherView(stage),
         decor(stage),
+        new GrassView(stage),
         new FiresView(stage),
         new RiverView(stage, HOME_ISLAND, HOME_RIVER),
         new PlantsView(stage),
@@ -141,6 +145,8 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
         new HousePlanView(stage),
         ghost,
         camera,
+        new BowView(stage, camera.eyes),
+        new SkyView(stage),
         new CloudsView(stage),
         new GuideView(stage),
         // After the camera, because its signs hang in the world.
@@ -154,8 +160,13 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
         new WardrobeView(stage, setting.gl),
       ],
       steer() {
+        const { look } = controls;
         const { x, y, amount } = controls.stick;
-        home.input.heading = Math.atan2(x, y) + HOME_YAW;
+        const { stalk } = home;
+        // On a hunt the thumb walks where the hunter looks, and a finger of the other hand turns the view.
+        if (stalk.active) camera.eyes.drag(look.x, look.y);
+        look.x = look.y = 0;
+        home.input.heading = stalk.active ? stalk.look + Math.atan2(-x, -y) : Math.atan2(x, y) + HOME_YAW;
         home.input.amount = amount;
         home.input.across = x;
         home.input.up = -y;

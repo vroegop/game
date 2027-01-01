@@ -74,7 +74,7 @@ export class GroundView implements View {
 
   update(): void {
     const { pieces, camps, pens } = this.stage.game.home;
-    const { left, right, top, bottom } = this.stage.ground;
+    const { left, right, top, bottom } = this.stage.close ?? this.stage.ground;
     const moved = this.wear.follow((left + right) / 2, (top + bottom) / 2);
     const isDug = this.dug();
     if (moved || isDug) this.paint(moved);

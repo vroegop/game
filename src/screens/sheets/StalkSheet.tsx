@@ -10,9 +10,20 @@ export function StalkSheet({ leaving, onClose }: SheetProps) {
     <Sheet title="How to hunt" leaving={leaving} onClose={onClose}>
       <ol className="lessons">
         <Lesson
+          title="Look around"
+          text="One thumb walks, and the other one drags to look around. While you hold the bow, drag to aim."
+        >
+          <svg viewBox="0 0 84 64">
+            <circle className="lesson__wave" cx="25" cy="40" r="16" />
+            <circle className="lesson__plate" cx="25" cy="33" r="8" />
+            <circle className="lesson__plate" cx="60" cy="40" r="8" />
+            <path className="lesson__wind" d="M46 33l-7 7 7 7M74 33l7 7-7 7" />
+          </svg>
+        </Lesson>
+        <Lesson
           title="Listen"
           icon="hoof"
-          text="Signs show where a deer makes a sound. The smaller the sign, the closer it is."
+          text="Signs show where a deer makes a sound. At the edge of the view it is beside or behind you."
         >
           <svg viewBox="0 0 84 64">
             <circle className="lesson__wave" cx="42" cy="32" r="28" />

@@ -3,7 +3,9 @@ import { saplingSize, type Plant, type Rock, type Tree } from '../../core/home/p
 import { TREE_FALL_SECONDS } from '../../core/home/home';
 import type { Vec2 } from '../../core/math';
 import type { Flock } from '../engine/flock';
-import { treeParts } from '../craft/trees';
+import type { TreeKind } from '../../core/data';
+import { leafy } from '../craft/foliage';
+import { LEAVES_OF, treeParts } from '../craft/trees';
 import type { Part } from '../engine/geometry';
 import { seeThrough } from '../engine/models';
 import type { Stage, Tween, View } from '../engine/stage';
@@ -71,7 +73,11 @@ export class PlantsView implements View {
   private flock(key: string, parts: () => readonly Part[], cast: true | 'always' = true): Flock {
     let flock = this.flocks.get(key);
     if (!flock) {
-      flock = this.stage.flock(parts(), { cast, many: cast === true });
+      const shape = parts();
+      flock = this.stage.flock(
+        shape,
+        cast === true ? { many: true, fine: () => leafy(shape, LEAVES_OF[key as TreeKind]) } : { cast },
+      );
       this.flocks.set(key, flock);
     }
     return flock;
@@ -142,7 +148,9 @@ export class PlantsView implements View {
     const dx = tree.x - hero.x;
     const dz = tree.z - hero.z;
     const inFront = (dx + dz) * Math.SQRT1_2;
-    const hides = inFront > 0.2 && inFront < 4.4 && Math.abs(dx - dz) * Math.SQRT1_2 < 1.25;
+    // From the eyes of the hero nothing is in front of them.
+    const hides =
+      !this.stage.eyes && inFront > 0.2 && inFront < 4.4 && Math.abs(dx - dz) * Math.SQRT1_2 < 1.25;
     if (hides === (copy.glass !== null)) return;
     if (hides) {
       this.inFront.add(tree);

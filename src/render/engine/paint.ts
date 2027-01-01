@@ -1,4 +1,5 @@
 import { BufferAttribute, type BufferGeometry, Color, MeshLambertMaterial } from 'three';
+import { detailed } from './detail';
 import type { Part } from './geometry';
 
 /**
@@ -6,7 +7,7 @@ import type { Part } from './geometry';
  * (`painted` in tools/assets/manifest.ts). Whatever shares it can be baked into one mesh. How soft or sharp an
  * edge looks is up to the shape.
  */
-export const paint = new MeshLambertMaterial({ name: 'paint', vertexColors: true });
+export const paint = detailed(new MeshLambertMaterial({ name: 'paint', vertexColors: true }));
 
 const at = new Color();
 const to = new Color();

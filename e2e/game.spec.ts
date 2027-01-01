@@ -1691,7 +1691,18 @@ test('hunts a deer far from home with a bow', async ({ page }) => {
     for (const plant of [...home.plants.near.around(home.hero.position, 12)]) home.plants.remove(plant);
     deer.body.place({ x: home.hero.position.x + 5, z: home.hero.position.z }, Math.PI / 2);
     Object.assign(deer, { goal: null, stays: 1e6, pose: 'graze' });
+    // It stands to the right of the middle, so a finger has to turn the view first.
+    home.stalk.turn(Math.PI / 2 + 0.7 - home.stalk.look);
   });
+  await page.waitForTimeout(300);
+  expect(await ask(page, (g) => g.home.stalk.canDraw)).toBe(false);
+  const view = (await page.getByTestId('look').boundingBox())!;
+  const [x, y] = [view.x + view.width * 0.5, view.y + view.height * 0.45];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  for (let moved = 0; !(await ask(page, (g) => g.home.stalk.canDraw)) && moved < 150; moved += 8)
+    await page.mouse.move(x + moved, y);
+  await page.mouse.up();
   await expect.poll(() => ask(page, (g) => g.home.stalk.canDraw)).toBe(true);
   const bow = await page.getByRole('button', { name: /^Hold to draw/ }).boundingBox();
   await page.mouse.move(bow!.x + bow!.width / 2, bow!.y + bow!.height / 2);

@@ -54,6 +54,8 @@ and 62 and 111k indoors. A crowd in wave 14
 has about 65 calls and 130k triangles, so there is room for what the hero gets. Everything that foes hold or shoot is `painted` and shares one
 assortment (`FoesView.things`), and their eyes are part of the body (`shareGlow` in `models.ts`).
 
+A hunt through the eyes of the hunter takes 45 to 80 calls and 95k to 150k triangles on High.
+
 The world is far larger than what is in view, so nothing may be made for all of it at once. `Land` makes squares of land around
 the camera, `decor` grows its grass in chunks, and `Wear` paints the ground in a window that follows. `stage.ground` is the part of
 the world in the last picture. In the core, look for plants with `near`: there are about 18,000.
@@ -135,6 +137,11 @@ new things that repeat the flag that fits. An `assortment` with `farCells` shows
 - **Deer and the hunt:** groups, prices of noise and sight, and the shot are `core/data/hunting.ts`, the maths is `core/rules/stalk.ts`, what happens is `core/home/stalk.ts`, and
   where deer go is `core/home/deer.ts` with ways around trees from `home.wilds`. Bushes and twigs (`cover.ts`) follow from the place. `render/home/stalkView.ts` draws what a hunter notices,
   and its ground (`senses` in `craft/marks.ts`) uses the same numbers as the rules. The interface is `screens/home/HuntHud.tsx` and `styles/hunt.css`, the lessons are `sheets/StalkSheet.tsx`.
+- **The view of a hunter:** `render/home/eyes.ts` brings the camera into the eyes and back. `stage.eyes` is how far it is (0 to 1), and everything that only shows there reads it: `skyView.ts`, `grassView.ts`,
+  `bowView.ts` (hands and bow from `craft/bowInHand.ts`, made of `craft/sweep.ts`) and `stage.haze`. Where the hunter looks is `stalk.look` in the core, and a push to the side turns it.
+- **What is seen from so close:** give a flock `fine`, a richer shape for copies within `CLOSE_BY.fine` in `stage.ts`. `leafy` in `craft/foliage.ts` gives a plant real leaves (`LEAVES_OF` per tree), `finer` makes any shape rounder.
+  `engine/detail.ts` adds bark, leaves and layers of stone to everything in a flock or an assortment by its color, and fur to deer. Nothing of this costs anything seen from above, and a slow phone leaves the grain out.
+  New kinds of trees need a line in `LEAVES_OF`. Look at them during a hunt too.
 - **A sound from a place:** `audio.playFrom(cue, side, loud)`.
 - **A look for a deposit:** `GROWTH` in `render/craft/formation.ts` with colors in `palette.veins`. `craft/solid.ts` cuts it into as many
   pieces as `VEIN` has loads, which a test checks. `SitesView` draws a whole deposit as one shape, and its pieces from the first blow on. The
@@ -510,6 +517,10 @@ overshoots a little and settles fast.
 | Deer are hunted and never kept                                      | Randy's rule. They flee faster than the hero, love the river and swim slowly, and everybody is back in the morning.                                                                                         |
 | The day stands still on a hunt                                      | Patience is what it asks for, and a day that runs out would punish it.                                                                                                                                      |
 | What a deer hears and sees lies on the ground                       | Randy's rule: the player has to see the risk. Blue is how far the hero is heard, with the wind in it, and light is what a deer sees right now.                                                              |
+| A hunt is seen through the eyes of the hunter                       | Randy's wish. Everywhere else the hero stays in view, because there the world is a toy to look down on.                                                                                                     |
+| One thumb can hunt alone                                            | A push to the side turns the view and the string follows the deer. The other thumb only makes it faster.                                                                                                    |
+| Models get richer close to a hunter, and nowhere else               | Randy saw at once how plain they are from so close. Leaves, bark and rounder deer within ten paces keep a dense wood at 140k triangles.                                                                     |
+| The bow of a hunter is not from KayKit                              | Right before the eyes every corner shows. It has the colors of the KayKit bow of that tier.                                                                                                                 |
 | A deer looks up before it runs                                      | Who stands still then is forgiven, so a mistake costs patience and not the hunt.                                                                                                                            |
 | A poor shot misses, and a good one fells at once                    | Randy's rule: no wounded animals and no blood.                                                                                                                                                              |
 | A light push sneaks                                                 | One thumb does everything, and a dashed ring in the stick shows how far is light.                                                                                                                           |

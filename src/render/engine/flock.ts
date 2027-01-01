@@ -3,6 +3,7 @@ import {
   DynamicDrawUsage,
   Euler,
   type Frustum,
+  type Material,
   Group,
   InstancedBufferAttribute,
   InstancedMesh,
@@ -24,6 +25,8 @@ const HIDDEN = new Matrix4().makeScale(0, 0, 0);
 const SIZE = 16;
 /** Something this far outside the picture may still throw its shadow into it. */
 const SHADOW_REACH = 5;
+/** The same from close to the ground, where a shadow is only long in the evening. */
+const SHADOW_BESIDE = 2;
 
 /** The world in squares, so that a view only looks at what is close to it. */
 export const SQUARE = 12;
@@ -35,6 +38,8 @@ const NONE: readonly number[] = [];
 const FAR = 0.6;
 /** Things that reach no further than this are low on the ground. */
 const SHORT = 1.7;
+/** Cells of the coarse shape of what has a fine one. Eyes near the ground see it against the sky. */
+const STANDS_OUT = 9;
 const GOLDEN = 0.618034;
 /** The share of small things on a phone that is too slow for all of them. */
 const THIN = 0.5;
@@ -49,6 +54,18 @@ export interface FlockOptions {
   small?: boolean;
   /** Has so many copies that they get a coarse shape when the camera is high up. */
   many?: boolean;
+  /** The same parts for somebody who stands next to them. Made when that first happens. */
+  fine?: () => readonly Part[];
+}
+
+/** From inside the forest: where the eyes are, and how far copies keep their shape and small ones are there. */
+export interface CloseBy {
+  x: number;
+  z: number;
+  shaped: number;
+  small: number;
+  /** How far a copy has its finest shape, when there is one. */
+  fine: number;
 }
 
 /** Copies of one model that stand, move, hide and go. `y` is how high above the ground. */
@@ -91,16 +108,27 @@ export class Flock implements Copies {
   /** The meshes that throw a shadow, and the size of the largest copy. */
   private readonly casting: readonly InstancedMesh[];
   private largest = 0;
+  /** Copies in the distance with their coarse shape and without a shadow, made when they are first needed. */
+  private distant: { meshes: InstancedMesh[]; slots: Int32Array; n: number } | null = null;
+  private readonly many: boolean;
   /** The shape from close by and from far away, for each mesh. */
   private readonly shapes: readonly (readonly [near: BufferGeometry, far: BufferGeometry])[];
+  private readonly sources: readonly BufferGeometry[];
+  private readonly materials: readonly Material[];
+  private readonly makeFine: (() => readonly Part[]) | undefined;
+  private fine: readonly Part[] | null = null;
 
   constructor(
     parts: readonly Part[],
-    { room = 16, cast = true, receive = true, small = false, many = false }: FlockOptions = {},
+    { room = 16, cast = true, receive = true, small = false, many = false, fine }: FlockOptions = {},
     relief: Relief | null = null,
   ) {
     this.relief = relief;
     this.small = small;
+    this.many = many;
+    this.makeFine = fine;
+    this.sources = parts.map(([source]) => source);
+    this.materials = parts.map(([, material]) => material);
     this.shapes = parts.map(([source]) => {
       const geometry = cast ? shadedCopy(source) : source;
       return [geometry, many ? coarse(source) : geometry];
@@ -129,6 +157,13 @@ export class Flock implements Copies {
     });
     this.radius = radius;
     this.casting = this.meshes.filter((mesh) => mesh.castShadow);
+  }
+
+  /** Makes its finest shape, if it has one and that was not done yet. It takes some milliseconds. */
+  sharpen(): boolean {
+    if (this.fine || !this.makeFine) return false;
+    this.fine = this.makeFine();
+    return true;
   }
 
   add(x: number, y: number, z: number, turn = 0, size = 1): number {
@@ -195,14 +230,23 @@ export class Flock implements Copies {
    * Picks the copies in view. The stage calls this every frame, when the camera is in place, with
    * the squares of the world that can be seen. `out` is how far it is zoomed out, 0 to 1.
    */
-  cull(view: Frustum, squares: readonly number[], out: number): void {
+  cull(view: Frustum, squares: readonly number[], out: number, close: CloseBy | null = null): void {
     const far = out > FAR;
-    this.meshes.forEach((mesh, i) => (mesh.geometry = this.shapes[i]![far ? 1 : 0]));
+
+    const fine = close && this.fine;
+    this.meshes.forEach((mesh, i) => {
+      [mesh.geometry, mesh.material] = fine?.[i] ?? [this.shapes[i]![far ? 1 : 0], this.materials[i]!];
+    });
     // From high up nobody misses the shadow of a barrel, and it takes a draw call.
     for (const mesh of this.casting) mesh.castShadow = !(far || sight.light) || this.largest > SHORT;
     const share = this.small ? (1 - out / FAR) * (sight.light ? THIN : 1) : 1;
     const { all, shown } = this;
+    const reach = close && this.small ? close.small ** 2 : Infinity;
+    const shaped = close && fine ? close.fine ** 2 : close && this.many ? close.shaped ** 2 : Infinity;
+    const distant = shaped < Infinity ? (this.distant ??= this.makeDistant()) : null;
     let n = 0;
+    let m = 0;
+    let moved = false;
     for (const square of share > 0 ? squares : NONE) {
       const there = this.squares.get(square);
       if (!there) continue;
@@ -210,7 +254,18 @@ export class Flock implements Copies {
         // Spread evenly, so grass gets thinner everywhere at once.
         if (share < 1 && (slot * GOLDEN) % 1 > share) continue;
         if (!this.settled[slot]) this.lift(slot);
-        if (!this.inView(view, slot * SIZE)) continue;
+        if (close) {
+          const away = (all[slot * SIZE + 12]! - close.x) ** 2 + (all[slot * SIZE + 14]! - close.z) ** 2;
+          if (away > reach || !this.inView(view, slot * SIZE, SHADOW_BESIDE)) continue;
+          if (distant && away > shaped) {
+            if (distant.slots[m] !== slot) {
+              distant.slots[m] = slot;
+              moved = true;
+            }
+            m += 1;
+            continue;
+          }
+        } else if (!this.inView(view, slot * SIZE)) continue;
         if (shown[n] !== slot) {
           shown[n] = slot;
           this.changed = true;
@@ -218,31 +273,67 @@ export class Flock implements Copies {
         n += 1;
       }
     }
+    if (this.distant) {
+      const { meshes, slots } = this.distant;
+      if (m && (moved || this.changed || m !== this.distant.n))
+        this.write(meshes[0]!.instanceMatrix, slots, m);
+      this.distant.n = m;
+      for (const mesh of meshes) mesh.count = m;
+    }
     for (const mesh of this.meshes) {
       if (mesh.count !== n) this.changed = true;
       mesh.count = n;
     }
     if (!this.changed) return;
     this.changed = false;
-    const target = this.drawn.array;
+    this.write(this.drawn, shown, n);
+  }
+  private write(to: InstancedBufferAttribute, slots: Int32Array, n: number): void {
+    const { all } = this;
+    const target = to.array;
     for (let i = 0; i < n; i++) {
-      const from = shown[i]! * SIZE;
+      const from = slots[i]! * SIZE;
       for (let j = 0; j < SIZE; j++) target[i * SIZE + j] = all[from + j]!;
     }
-    this.drawn.needsUpdate = true;
+    to.needsUpdate = true;
+  }
+  private makeDistant() {
+    const shared = this.buffer();
+    const meshes = this.meshes.map(({ receiveShadow }, i) => {
+      // What looks fine from close by would change too much at once.
+      const mesh = new InstancedMesh(
+        this.makeFine ? coarse(this.sources[i]!, STANDS_OUT) : this.shapes[i]![1],
+        this.materials[i],
+        0,
+      );
+      mesh.instanceMatrix = shared;
+      mesh.receiveShadow = receiveShadow;
+      mesh.frustumCulled = false;
+      this.object.add(mesh);
+      return mesh;
+    });
+    return { meshes, slots: new Int32Array(this.room), n: 0 };
+  }
+  private dropDistant(): void {
+    for (const mesh of this.distant?.meshes ?? []) {
+      mesh.dispose();
+      mesh.removeFromParent();
+    }
+    this.distant = null;
   }
   dispose(): void {
+    this.dropDistant();
     for (const mesh of this.meshes) mesh.dispose();
     this.object.clear();
   }
 
-  private inView({ planes }: Frustum, at: number): boolean {
+  private inView({ planes }: Frustum, at: number, margin = Infinity): boolean {
     const { all } = this;
     const height = Math.hypot(all[at + 4]!, all[at + 5]!, all[at + 6]!);
     const width = Math.hypot(all[at]!, all[at + 1]!, all[at + 2]!);
     const size = Math.max(width, height);
     if (size === 0) return false;
-    const reach = this.radius * size + this.margin;
+    const reach = this.radius * size + Math.min(margin, this.margin);
     const x = all[at + 12]!;
     const y = all[at + 13]!;
     const z = all[at + 14]!;
@@ -268,6 +359,8 @@ export class Flock implements Copies {
     const squareOf = new Int32Array(this.room).fill(NOWHERE);
     squareOf.set(this.squareOf);
     this.squareOf = squareOf;
+    // The next picture makes a larger one.
+    this.dropDistant();
     // The graphics chip frees the old buffer when its owner says so.
     for (const mesh of this.meshes) mesh.dispose();
     this.drawn = this.buffer();

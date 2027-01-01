@@ -9,7 +9,10 @@ import type { Stage, View } from '../engine/stage';
 const LINES = 15;
 const LONG = 6;
 /** How clearly they show. */
-const POWER = { sea: 0.72, dock: 0.35, hunt: 0.6 };
+const POWER = { sea: 0.72, dock: 0.35, hunt: 0.5 };
+/** In front of the eyes of a hunter they are thin, and not too close. */
+const WIDTH = { above: 0.17, high: 0.45, eyes: 0.032 };
+const AHEAD = 9;
 /** Seconds that a line lives. */
 const LIFE = { long: [2.6, 3.6], short: [1.5, 2.3] } as const;
 /** Paces around the boat, along and across the wind, and above the water. */
@@ -48,7 +51,7 @@ export class WindView implements View {
     mesh.visible = power.value > 0.01;
     if (!mesh.visible) return;
     // From high up they have to be larger to be seen.
-    width.value = lerp(0.17, 0.45, stage.overview);
+    width.value = lerp(lerp(WIDTH.above, WIDTH.high, stage.overview), WIDTH.eyes, stage.eyes);
     for (let i = 0; i < LINES; i++) {
       this.age[i]! += frame.delta / this.life[i]!;
       if (this.age[i]! >= 1) this.start(i);
@@ -69,7 +72,7 @@ export class WindView implements View {
     const across = random(-ROOM.across, ROOM.across) * wide;
     const [sin, cos] = [Math.sin(wind.heading), Math.cos(wind.heading)];
     // Where the boat will be when the line is halfway.
-    const lead = boat.aboard ? boat.speed * 1.2 : 0;
+    const lead = boat.aboard ? boat.speed * 1.2 : stage.eyes * AHEAD;
     this.age[i] = 0;
     const [least, most] = long ? LIFE.long : LIFE.short;
     this.life[i] = random(least, most);

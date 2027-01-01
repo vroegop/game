@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { DEER, HUNT, QUARRIES, SHOT, WHITE_STAG } from '../data';
+import { DEER, HUNT, QUARRIES, SHOT, STEALTH, WHITE_STAG } from '../data';
 import { Emitter } from '../events';
 import { Game, newGame, type GameState } from '../game';
 import type { GameEvents } from '../gameEvents';
-import { distance, headingTo, type Vec2 } from '../math';
+import { angleDelta, distance, headingTo, type Vec2 } from '../math';
 import { Rng } from '../rng';
 import { wearing } from '../rules/items';
 import type { Deer } from './deer';
@@ -28,6 +28,7 @@ function start(change: (s: GameState) => void = () => undefined) {
     'huntEnds',
     'deerHeard',
     'twigSnaps',
+    'hunterSteps',
     'deerLooks',
     'huntNoticed',
     'deerFlees',
@@ -57,6 +58,7 @@ function start(change: (s: GameState) => void = () => undefined) {
     deer.goal = null;
     deer.pose = 'idle';
     deer.stays = 1e6;
+    home.stalk.turn(headingTo({ x, z }, deer.group.at) - home.stalk.look);
     return deer;
   };
   const push = (amount: number, heading: number) => Object.assign(home.input, { amount, heading });
@@ -190,6 +192,43 @@ describe('a hunt', () => {
     expect(of('huntNoticed')).toHaveLength(0);
     expect(deer.alarm).toBe(0);
   });
+  it('begins with a look at the closest deer', () => {
+    const { home, stalk } = start();
+    stalk.start();
+    const { position } = home.hero;
+    const way = headingTo(position, home.deer.by(position)[0]!.at);
+    expect(angleDelta(stalk.look, way)).toBeCloseTo(0);
+  });
+  it('turns to where the thumb pushes, and a finger turns it at once', () => {
+    const { home, stalk, run, push } = start();
+    stalk.start();
+    const before = stalk.look;
+    home.input.across = 1;
+    run(0.5);
+    // Nobody turns who stands still.
+    expect(stalk.look).toBe(before);
+    push(0.4, before);
+    run(0.5);
+    // To the right is clockwise from above.
+    expect(stalk.look).toBeCloseTo(before - STEALTH.turns / 2, 1);
+    const { look, lookedAt } = stalk;
+    stalk.turn(0.3);
+    expect(stalk.look - look).toBeCloseTo(0.3);
+    expect(stalk.lookedAt - lookedAt).toBeCloseTo(0.3);
+  });
+  it('has steps that are louder for who runs', () => {
+    const steps = (amount: number) => {
+      const { stalk, run, push, of } = start();
+      stalk.start();
+      push(amount, 0);
+      run(1.5);
+      return of('hunterSteps').map(({ event }) => (event as GameEvents['hunterSteps']).loud);
+    };
+    const [soft, loud] = [steps(0.3), steps(1)];
+    expect(soft.length).toBeGreaterThan(0);
+    expect(loud.length).toBeGreaterThan(soft.length);
+    expect(Math.max(...soft)).toBeLessThan(Math.min(...loud) / 2);
+  });
   it('has twigs that snap once', () => {
     const { stalk, home, run, push, of } = start();
     stalk.start();
@@ -227,6 +266,41 @@ describe('a shot', () => {
     const has = (good: 'venison' | 'hide' | 'antler') =>
       player.stock.count(good) + home.loose.filter((l) => l.what === good).length;
     expect([has('venison'), has('hide'), has('antler')]).toEqual([3, 1, 1]);
+  });
+  it('goes to the deer in the middle of the view', () => {
+    const { stalk, run, deer, home } = aimed();
+    stalk.turn(1);
+    run(0.1);
+    expect(stalk.target).toBeNull();
+    const other = home.deer.list[0]!.deer[0]!;
+    const { x, z } = home.hero.position;
+    other.body.place({ x: x + Math.sin(0.9) * 6, z: z + Math.cos(0.9) * 6 }, 0.9);
+    Object.assign(other, { goal: null, pose: 'idle', stays: 1e6 });
+    run(0.1);
+    expect(stalk.target).toBe(other);
+    stalk.turn(-0.95);
+    run(0.1);
+    expect(stalk.target).toBe(deer);
+  });
+  it('finds the deer by itself once the string is pulled', () => {
+    const { stalk, run, deer, home } = aimed();
+    stalk.turn(SHOT.cone * 0.9);
+    run(0.1);
+    expect(stalk.draw()).toBe(true);
+    run(1);
+    const way = headingTo(home.hero.position, deer.body.position);
+    expect(angleDelta(stalk.look, way)).toBeCloseTo(0, 1);
+  });
+  it('without a deer in view never leaves the string', () => {
+    const { stalk, run, player } = aimed();
+    stalk.turn(Math.PI);
+    run(0.1);
+    expect(stalk.canDraw).toBe(false);
+    expect(stalk.draw()).toBe(true);
+    run(SHOT.draw + SHOT.swing / 2);
+    stalk.loose();
+    run(0.2);
+    expect(player.stock.count('arrow')).toBe(20);
   });
   it('beside the gold misses, and nobody is hurt', () => {
     const { stalk, run, deer, of, home } = aimed();

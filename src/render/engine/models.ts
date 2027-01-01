@@ -37,6 +37,7 @@ import sheepUrl from '../../assets/animals/sheep.glb?url';
 import stagUrl from '../../assets/animals/stag.glb?url';
 import { Animal } from './animals';
 import { bake, build, isSolidMesh, plain, type Part } from './geometry';
+import { detailed } from './detail';
 import { paint } from './paint';
 import { shaded, unshaded } from './shade';
 import { calm, shaderStorm, shaderTime } from './frame';
@@ -66,6 +67,7 @@ function toLambert(source: Material): MeshLambertMaterial {
     opacity,
     name: source.name,
   });
+  detailed(material);
   lamberts.set(source, material);
   return material;
 }
@@ -81,7 +83,9 @@ export function copyMaterial<M extends Material>(source: M): M {
 /** The same material, but it moves in the wind: more at the top than at the foot. */
 function inWind(source: MeshLambertMaterial, amount: number): MeshLambertMaterial {
   const material = source.clone();
-  material.onBeforeCompile = (shader) => {
+  material.onBeforeCompile = (shader, renderer) => {
+    // A blade of grass is too thin to show a grain.
+    if (amount < GRASS) source.onBeforeCompile(shader, renderer);
     shader.uniforms.uTime = shaderTime;
     shader.uniforms.uStorm = shaderStorm;
     shader.vertexShader =
@@ -109,8 +113,10 @@ function inWind(source: MeshLambertMaterial, amount: number): MeshLambertMateria
 }
 function windOn(id: string): number {
   if (id.startsWith('tree')) return 0.012;
-  return id.startsWith('grass') || id === 'bush' ? 0.09 : 0;
+  if (id === 'bush') return 0.08;
+  return id.startsWith('grass') ? GRASS : 0;
 }
+const GRASS = 0.09;
 
 /** Everything that a body reaches in any move, so that nobody is drawn who is out of the picture. */
 const AROUND_BODY = new Sphere(new Vector3(0, 1.2, 0), 3);

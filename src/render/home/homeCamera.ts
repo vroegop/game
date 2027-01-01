@@ -11,6 +11,7 @@ import { calm, ease, frame, smooth } from '../engine/frame';
 import type { Stage, View } from '../engine/stage';
 import { audio } from '../../platform/audio';
 import { palette } from '../palette';
+import { Eyes, HAZE } from './eyes';
 import type { GhostView } from './ghostView';
 import type { PiecesView } from './piecesView';
 import { TITLE_FAR, titleView, type Screen, type TitleView } from './titleView';
@@ -24,8 +25,8 @@ const TITLE_AT = { x: CAMP.x + 1, z: CAMP.z };
 const FAR_FROM_HOME = 40;
 /** Zoomed out: higher, steeper and with a wider lens, so the ground around the hero reads like a plan. */
 const OVERVIEW = { fov: 42, tilt: 1.12, far: 100 };
-/** On a hunt the camera is further back, and closer again for the shot. It looks a part of the way to what may notice the hero. */
-const HUNT = { fov: 28, tilt: 0.88, far: 73, aims: 56, towards: 0.3, most: 6 };
+/** On a hunt: how far ahead of the eyes the middle of the shadows is, and half their width. */
+const HUNT_SHADOW = { ahead: 15, half: 21 };
 /** Paces above the ground that the camera looks at. */
 const LOOKS_AT = 0.6;
 /** Half the width of the area with shadows, from close by and from above. */
@@ -73,11 +74,14 @@ export class HomeCamera implements View, GroundPointer {
   /** The shot that shows, for how long, and where the camera came from. */
   private shot: { of: Shot; age: number; from: Pose & Vec2 } | null = null;
   private lights: (() => void)[] = [];
+  /** What the hero sees on a hunt. */
+  readonly eyes: Eyes;
 
   constructor(stage: Stage, ghost: GhostView, pieces: PiecesView) {
     this.stage = stage;
     this.ghost = ghost;
     this.pieces = pieces;
+    this.eyes = new Eyes(stage);
     this.wasTitle = !stage.game.home.playing;
     this.evening = this.wasTitle ? 1 : 0;
     // A quick move has a wipe over it, so nobody sees the camera jump.
@@ -153,10 +157,11 @@ export class HomeCamera implements View, GroundPointer {
       camera.fov = view.fov;
       camera.updateProjectionMatrix();
     }
+    this.eyes.update(camera);
     camera.updateMatrixWorld();
     stage.overview = view.out;
     const [near, end] = [0, 1].map((i) => lerp(FADE[i]!, OVERVIEW_FADE[i]!, view.out));
-    stage.land?.fogRange.set(near!, end!);
+    stage.land?.fogRange.set(lerp(near!, HAZE[0], stage.eyes), lerp(end!, HAZE[1], stage.eyes));
     this.light();
   }
 
@@ -300,25 +305,8 @@ export class HomeCamera implements View, GroundPointer {
       goal.far = lerp(now === 'bed' ? 34 : now ? 42 : far, OVERVIEW.far, out) * wide;
       goal.up = LOOKS_AT;
       goal.ahead = 0;
-      if (stage.game.home.stalk.active) this.hunt(wide);
     }
     goal.up += stage.heightAt(goal.x, goal.z);
-  }
-
-  /** The hero and the deer are both in the picture. */
-  private hunt(wide: number): void {
-    const { goal, stage } = this;
-    const { stalk } = stage.game.home;
-    const { fov, tilt, far, aims, towards, most } = HUNT;
-    const aiming = stalk.drawn !== null;
-    Object.assign(goal, { fov, tilt, far: (aiming ? aims : far) * wide, out: 0 });
-    const look = stalk.target ?? stalk.watcher;
-    if (!look) return;
-    const { x, z } = look.body.position;
-    const [dx, dz] = [x - goal.x, z - goal.z];
-    const part = Math.min(aiming ? 0.5 : towards, most / Math.hypot(dx, dz));
-    goal.x += dx * part;
-    goal.z += dz * part;
   }
 
   private light(): void {
@@ -329,7 +317,13 @@ export class HomeCamera implements View, GroundPointer {
     const k = ease.inOut(this.evening);
     const from = hour > DUSK ? hour : Math.max(hour, 0.42);
     stage.daylight(this.hour ?? (this.evening ? from + (DUSK - from) * k : hour));
-    stage.lightAt(view.x, view.z, lerp(HOME_SHADOW, OVERVIEW_SHADOW, view.out));
+    const { look } = stage.game.home.stalk;
+    const ahead = stage.eyes * HUNT_SHADOW.ahead;
+    stage.lightAt(
+      view.x + Math.sin(look) * ahead,
+      view.z + Math.cos(look) * ahead,
+      lerp(lerp(HOME_SHADOW, OVERVIEW_SHADOW, view.out), HUNT_SHADOW.half, stage.eyes),
+    );
 
     const { lamp, glow, game } = stage;
     const hero = game.home.hero.position;
