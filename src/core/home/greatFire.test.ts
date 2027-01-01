@@ -130,6 +130,17 @@ describe('The Great Fire', () => {
     });
   });
 
+  it('counts a step for its quest, also when the game was closed right after the last blow', () => {
+    const { game, home, player, workUntil } = start();
+    workUntil(1);
+    expect(player.quests.times('fire')).toBe(1);
+    const saved = structuredClone(game.save());
+    saved.player.quests.counts.fire = 0;
+    const again = start(saved);
+    again.home.play();
+    expect([home.greatFire.step, again.player.quests.times('fire')]).toEqual([1, 1]);
+  });
+
   it('stands in open ground, and is only a ruin until the first copper tool', () => {
     const { home, visit } = start();
     expect(home.plants.near.around(home.greatFire, 5)).toHaveLength(0);

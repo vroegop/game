@@ -161,7 +161,7 @@ function metalsFor(game: Game, page: PageId): Tier[] {
   // Tools and armour show the same metals. What archers and wizards use asks for another skill.
   const pages: PageId[] = isCraft(page) ? [page] : ['tools', 'armour'];
   const isOpen = (tier: Tier) =>
-    pages.some((one) => waresOf(game, one, tier).some((id) => game.home.craftOf(id)?.isOpen));
+    pages.some((one) => waresOf(game, one, tier).some((id) => game.home.smithy.craftOf(id)?.isOpen));
   const best = Math.max(TIER.copper, ...METALS.filter(isOpen));
   return METALS.filter((tier) => tier <= best + 1);
 }
@@ -170,7 +170,7 @@ function firstMetal(game: Game, page: PageId): Tier {
   const { home, player } = game;
   const isNew = (id: ItemId) => !player.items.hasLike(id);
   const open = metalsFor(game, page).filter((tier) =>
-    waresOf(game, page, tier).some((id) => isNew(id) && home.craftOf(id)?.isOpen),
+    waresOf(game, page, tier).some((id) => isNew(id) && home.smithy.craftOf(id)?.isOpen),
   );
   const ready = open.filter((tier) =>
     waresOf(game, page, tier).some((id) => isNew(id) && player.stock.has(itemInfo(id).forge!.cost)),
@@ -310,7 +310,7 @@ function Runes() {
           aria-label={`Make ${RUNES[id].gives} runes`}
           onClick={() => {
             useGame.getState().openSheet(null);
-            home.makeRunes(id);
+            home.smithy.makeRunes(id);
           }}
         >
           <Cost goods={RUNES[id].cost} />
@@ -323,7 +323,7 @@ function Runes() {
 /** Made once. Before it opens the studs already say what they wait for. */
 function Needle() {
   const { home, player } = useGame((s) => s.game);
-  const has = useLive(() => home.hasNeedle);
+  const has = useLive(() => home.smithy.hasNeedle);
   const isOpen = useLive(() => player.meets({ skill: 'smithing', level: NEEDLE.level }));
   const canPay = useLive(() => player.stock.has(NEEDLE.cost));
   if (has) return null;
@@ -341,7 +341,7 @@ function Needle() {
         aria-label="Make a needle"
         onClick={() => {
           useGame.getState().openSheet(null);
-          home.makeNeedle();
+          home.smithy.makeNeedle();
         }}
       >
         <Cost goods={NEEDLE.cost} />
@@ -360,8 +360,8 @@ function NailButton({ bar, what = 'nails' }: { bar: NailBarId; what?: 'nails' | 
       aria-label={`Forge ${gives} ${what} from a ${GOODS[bar].name.toLowerCase()}`}
       onClick={() => {
         useGame.getState().openSheet(null);
-        if (isArrow) home.makeArrows(bar);
-        else home.forgeNails(bar);
+        if (isArrow) home.smithy.makeArrows(bar);
+        else home.smithy.forgeNails(bar);
       }}
     >
       <Picture id={bar} />+{gives}
@@ -371,9 +371,9 @@ function NailButton({ bar, what = 'nails' }: { bar: NailBarId; what?: 'nails' | 
 
 function Ware({ id }: { id: ItemId }) {
   const { home, player } = useGame((s) => s.game);
-  const craft = useLive(() => home.craftOf(id));
+  const craft = useLive(() => home.smithy.craftOf(id));
   const owned = useLive(() => player.items.count(id));
-  const problem = useLive(() => home.forgeProblem(id));
+  const problem = useLive(() => home.smithy.forgeProblem(id));
   const { name, gives, slot } = itemInfo(id);
   const verb = itemInfo(id).forge?.trains === 'crafting' ? 'Make' : 'Forge';
   const starts = isStart(player.items.tierOf(slot), id) ? wareStarts[slot] : undefined;
@@ -382,7 +382,7 @@ function Ware({ id }: { id: ItemId }) {
   const forge = () => {
     // Close first: an open sheet would stop the hero.
     useGame.getState().openSheet(null);
-    home.forge(id);
+    home.smithy.forge(id);
   };
   return (
     <div className={starts ? 'ware ware--new' : 'ware'}>

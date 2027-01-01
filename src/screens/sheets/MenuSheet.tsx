@@ -24,7 +24,7 @@ const tabs = {
 } satisfies Record<string, { name: string; Page: ComponentType }>;
 type TabId = keyof typeof tabs;
 /** On the tab itself there is little room. */
-const SHORT: Partial<Record<TabId, string>> = { fish: 'Fish', crops: 'Crops', fires: 'Fires' };
+const SHORT: Partial<Record<TabId, string>> = { bag: 'Pack', fish: 'Fish', crops: 'Crops', fires: 'Fires' };
 
 /** A book opens once the player has begun with what it is about. */
 const BEGUN: Partial<Record<TabId, (player: Player) => boolean>> = {

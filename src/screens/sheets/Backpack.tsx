@@ -1,7 +1,17 @@
 import { useState } from 'react';
 import { useLive } from '../../app/live';
 import { useGame } from '../../app/store';
-import { GOOD_IDS, GOODS, isMeal, isPart, PARTS, pieceInfo, type GoodId, type MealId } from '../../core/data';
+import {
+  GOOD_IDS,
+  GOODS,
+  grouped,
+  isMeal,
+  isPart,
+  PARTS,
+  pieceInfo,
+  type GoodId,
+  type MealId,
+} from '../../core/data';
 import { captainName } from '../../app/names';
 import { MealsLeft } from './KitchenSheet';
 import type { Stock } from '../../core/rules/stock';
@@ -11,6 +21,8 @@ import { Picture } from '../../ui/Picture';
 
 /** The grid never looks emptier than one row. */
 const FEWEST_SLOTS = 3;
+/** A longer list than this is easier to read in parts. */
+const LONG = 12;
 
 export function Backpack() {
   const stock = useLive((g) => g.player.stock);
@@ -54,19 +66,24 @@ export function Backpack() {
       {kept.length > 0 && (
         <>
           <h3 className="load">In the chests on this island</h3>
-          <div className="slots">
-            {kept.map((good) => (
-              <Slot
-                key={good}
-                good={good}
-                n={chest[good] ?? 0}
-                of={stock.limit(good)}
-                canGrow={stock.canUpgrade(good)}
-                picked={good === picked}
-                onPick={() => pick(good)}
-              />
-            ))}
-          </div>
+          {(kept.length > LONG ? grouped(kept) : [{ name: null, goods: kept }]).map(({ name, goods }) => (
+            <section key={name}>
+              {name && <h4 className="slots__group">{name}</h4>}
+              <div className="slots">
+                {goods.map((good) => (
+                  <Slot
+                    key={good}
+                    good={good}
+                    n={chest[good] ?? 0}
+                    of={stock.limit(good)}
+                    canGrow={stock.canUpgrade(good)}
+                    picked={good === picked}
+                    onPick={() => pick(good)}
+                  />
+                ))}
+              </div>
+            </section>
+          ))}
         </>
       )}
       {loaded.length > 0 && (
@@ -147,7 +164,7 @@ function Details({ good, stock }: { good: GoodId; stock: Stock }) {
   const next = stock.nextUpgrade(good);
   const carried = stock.pack[good] ?? 0;
   return (
-    <div className="picked">
+    <div className="picked picked--stays">
       <p>
         <b>{GOODS[good].name}</b>
         <small>{isMeal(good) ? <MealsLeft /> : about(stock, good)}</small>

@@ -5,8 +5,10 @@ import { Game, newGame, type GameState } from '../game';
 import type { GameEvents } from '../gameEvents';
 import { distance } from '../math';
 import { Rng } from '../rng';
+import { snap } from '../rules/grid';
 import { START } from './island';
 import { LANDMARK_SPOTS } from './layout';
+import { PLAYER } from './pieces';
 import { mooringOf } from './sea';
 
 const HOUR = QUICK_MOVE.cools;
@@ -53,6 +55,17 @@ describe('quick moves', () => {
     expect(moves.price).toBe(10);
     moves.pass(100 * HOUR);
     expect([moves.price, moves.cheaperIn]).toEqual([quickMovePrice(0), null]);
+  });
+
+  it('tell several homes apart', () => {
+    const { home, moves } = start();
+    const bed = (x: number, z: number) =>
+      home.pieces.add({ id: 'bed', ...snap('thing', x, z, 0), owner: PLAYER });
+    const names = () => moves.list.filter(({ type }) => type === 'home').map(({ name }) => name);
+    bed(6, 2);
+    expect(names()).toEqual(['Home']);
+    bed(8, 2);
+    expect(names()).toEqual(['Home, Harbor Vale 1', 'Home, Harbor Vale 2']);
   });
 
   it('do nothing without enough gems, or for who is there already', () => {

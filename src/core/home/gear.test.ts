@@ -64,7 +64,7 @@ function start(change: (state: GameState) => void = () => undefined) {
   };
   const forge = (id: ItemId) => {
     sim.hero.place({ x: 1, z: 1.5 });
-    const began = sim.forge(id);
+    const began = sim.smithy.forge(id);
     run(6);
     return began;
   };
@@ -89,14 +89,14 @@ describe('forging', () => {
     const interruptions = [
       () => home.openBuilder(),
       () => home.arriveAt({ x: 1, z: 1.5 }, { x: 0, z: 0 }),
-      () => home.forge('boots4'),
-      () => home.forgeNails('ironbar'),
+      () => home.smithy.forge('boots4'),
+      () => home.smithy.forgeNails('ironbar'),
     ];
     for (const [i, interrupt] of interruptions.entries()) {
       home.builder.close();
       home.hero.place({ x: 1, z: 1.5 });
       const bars = player.stock.count('ironbar');
-      expect(home.forge('helmet4')).toBe(true);
+      expect(home.smithy.forge('helmet4')).toBe(true);
       run(0.4);
       // Nothing is paid yet, so nothing is lost when the game closes now.
       expect(player.stock.count('ironbar')).toBe(bars);
@@ -125,7 +125,7 @@ describe('forging', () => {
       s.player.items.bag = copies(Array<ItemId>(20).fill('boots2'));
     });
     const before = player.stock.count('ironbar');
-    expect(home.forgeProblem('axe4')).not.toBe('');
+    expect(home.smithy.forgeProblem('axe4')).not.toBe('');
     expect(forge('axe4')).toBe(false);
     expect(player.stock.count('ironbar')).toBe(before);
   });
@@ -213,7 +213,7 @@ describe('what archers use', () => {
   it('makes arrows until the wood or the bars run out, always into the backpack', () => {
     const { home, player, run } = start();
     player.stock.chest.wood = 5;
-    expect(home.makeArrows('ironbar')).toBe(true);
+    expect(home.smithy.makeArrows('ironbar')).toBe(true);
     run(12);
     const { gives } = ARROWS.ironbar;
     expect(player.stock.pack.arrow).toBe(gives * 2);
@@ -222,11 +222,11 @@ describe('what archers use', () => {
   });
   it('puts studs on leather only with a needle, and takes hides for every piece', () => {
     const { home, player, forge, run } = start();
-    expect(home.forgeProblem('leatherplate4')).not.toBe('');
-    expect(home.makeNeedle()).toBe(true);
+    expect(home.smithy.forgeProblem('leatherplate4')).not.toBe('');
+    expect(home.smithy.makeNeedle()).toBe(true);
     run(4);
-    expect(home.hasNeedle).toBe(true);
-    expect(home.makeNeedle()).toBe(false);
+    expect(home.smithy.hasNeedle).toBe(true);
+    expect(home.smithy.makeNeedle()).toBe(false);
     expect(forge('leatherhelmet2')).toBe(false);
     player.stock.chest.hide = 20;
     for (const id of suitInfo('leather4').items) expect(forge(id), id).toBe(true);
@@ -257,10 +257,10 @@ describe('what wizards use', () => {
   it('cuts runes out of stone, and far more with ice crystal', () => {
     const { home, player, run } = start();
     Object.assign(player.stock.chest, { stone: 12, crystal: 1 });
-    expect(home.makeRunes('crystal')).toBe(true);
+    expect(home.smithy.makeRunes('crystal')).toBe(true);
     run(6);
     expect(player.stock.pack.rune).toBe(RUNES.crystal.gives);
-    expect(home.makeRunes('plain')).toBe(true);
+    expect(home.smithy.makeRunes('plain')).toBe(true);
     run(12);
     expect(player.stock.pack.rune).toBe(RUNES.crystal.gives + 2 * RUNES.plain.gives);
     expect(player.stock.count('stone')).toBe(0);
@@ -282,7 +282,7 @@ describe('what wizards use', () => {
     expect(player.quests.quest('cloth').count).toBe(6);
     player.stock.chest.cloth = 8;
     expect(forge('clothgloves4')).toBe(false);
-    home.makeNeedle();
+    home.smithy.makeNeedle();
     run(4);
     for (const id of suitInfo('cloth4').items) expect(forge(id), id).toBe(true);
     expect([player.stock.count('cloth'), player.items.suit?.id]).toEqual([0, 'cloth4']);

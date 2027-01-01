@@ -199,7 +199,7 @@ export class Night {
     for (const helper of home.helpers) helper.wake();
     for (const neighbor of home.folk.living) neighbor.wake();
     const isle = outerAt(hero.position);
-    const washedUp = isle && !isIslet(isle) ? home.washAshore(isle) : this.washUp();
+    const washedUp = isle && !isIslet(isle) ? home.drops.washAshore(isle) : this.washUp();
     const { brought } = home;
     home.brought = {};
     player.reach('sleep');
@@ -237,8 +237,8 @@ export class Night {
     if (!quests.reached('chest')) return 0;
     const nuggets = (['ore', 'tin', 'iron'] as const).filter((kind) => gear.pick >= ROCKS[kind].tier);
     let n = 0;
-    for (let i = 0; i < MORNING.driftwood; i++) n += home.washUp('wood', MORNING.most);
-    for (let i = 0; i < MORNING.nuggets; i++) n += home.washUp(home.rng.pick(nuggets), MORNING.most);
+    for (let i = 0; i < MORNING.driftwood; i++) n += home.drops.washUp('wood', MORNING.most);
+    for (let i = 0; i < MORNING.nuggets; i++) n += home.drops.washUp(home.rng.pick(nuggets), MORNING.most);
     return n;
   }
 }

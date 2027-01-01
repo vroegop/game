@@ -12,6 +12,7 @@ import {
 } from 'three';
 import type { Area, Relief } from '../../core/home/relief';
 import { coarse, type Part } from './geometry';
+import { shadedCopy } from './shade';
 import { sight } from './sight';
 
 const matrix = new Matrix4();
@@ -100,7 +101,10 @@ export class Flock implements Copies {
   ) {
     this.relief = relief;
     this.small = small;
-    this.shapes = parts.map(([geometry]) => [geometry, many ? coarse(geometry) : geometry]);
+    this.shapes = parts.map(([source]) => {
+      const geometry = cast ? shadedCopy(source) : source;
+      return [geometry, many ? coarse(source) : geometry];
+    });
     this.room = room;
     this.all = new Float32Array(room * SIZE);
     this.shown = new Int32Array(room);
@@ -110,7 +114,8 @@ export class Flock implements Copies {
     this.drawn = this.buffer();
     this.margin = cast ? SHADOW_REACH : 1;
     let radius = 0;
-    this.meshes = parts.map(([geometry, material]) => {
+    this.meshes = parts.map(([, material], i) => {
+      const geometry = this.shapes[i]![0];
       if (!geometry.boundingSphere) geometry.computeBoundingSphere();
       const sphere = geometry.boundingSphere!;
       radius = Math.max(radius, sphere.center.length() + sphere.radius);

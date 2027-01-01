@@ -270,15 +270,15 @@ describe('the materials of the far islands', () => {
     expect(timberOf(home.plants.plant({ x: 4, z: 4 }, new Rng(1)).kind).gives).toBe('wood');
 
     home.hero.place(isleFire('golden'));
-    expect(home.washAshore('golden')).toBe(regionInfo('golden').tide!.n);
+    expect(home.drops.washAshore('golden')).toBe(regionInfo('golden').tide!.n);
     const lying = home.loose.filter((l) => l.what === 'gold');
     expect(lying.every((l) => outerAt(l) === 'golden')).toBe(true);
     // Someone who never picks it up does not get a beach full of it.
-    for (let i = 0; i < 6; i++) home.washAshore('golden');
+    for (let i = 0; i < 6; i++) home.drops.washAshore('golden');
     expect(home.loose.filter((l) => l.what === 'gold')).toHaveLength(6);
     // And nobody finds what they do not know yet.
     expect(player.quests.did('crystal')).toBe(false);
-    expect(home.washAshore('frost')).toBe(0);
+    expect(home.drops.washAshore('frost')).toBe(0);
   });
   it('washes up in the morning after a night in a bed on the island', () => {
     const fire = isleFire('golden');
@@ -305,13 +305,13 @@ describe('steel and froststeel gear', () => {
     });
   it('opens with smithing, and shows its price before', () => {
     const { home } = smith(29, TIER.iron);
-    expect(home.nextFor('pick')).toMatchObject({
+    expect(home.smithy.nextFor('pick')).toMatchObject({
       id: 'pick5',
       locks: [{ skill: 'smithing', level: 30 }],
       isOpen: false,
     });
-    expect(home.forge('pick5')).toBe(false);
-    expect(smith(30, TIER.iron).home.nextFor('pick')).toMatchObject({ isOpen: true });
+    expect(home.smithy.forge('pick5')).toBe(false);
+    expect(smith(30, TIER.iron).home.smithy.nextFor('pick')).toMatchObject({ isOpen: true });
   });
   it('is forged, counts for its quest, and there is nothing after starmetal', () => {
     for (const [tier, deed] of [
@@ -326,7 +326,7 @@ describe('steel and froststeel gear', () => {
       const next = (tier + 1) as Tier;
       for (const slot of [...GEAR_IDS, ...ARMOUR_SLOTS]) {
         for (const id of GOOD_IDS) player.stock.chest[id] = 20;
-        expect(home.forge(itemOf(slot, next)!.id), slot).toBe(true);
+        expect(home.smithy.forge(itemOf(slot, next)!.id), slot).toBe(true);
         run(12, () => player.items.tierOf(slot) === next);
         run(3);
       }
@@ -336,7 +336,7 @@ describe('steel and froststeel gear', () => {
       expect(player.hearts).toBeGreaterThan(hearts);
       expect(player.powerOf('sword')).toBeGreaterThan(power);
       expect(player.quests.did(deed)).toBe(true);
-      if (tier === TIER.embersteel) expect(home.nextFor('axe')).toBeNull();
+      if (tier === TIER.embersteel) expect(home.smithy.nextFor('axe')).toBeNull();
     }
   });
 });
