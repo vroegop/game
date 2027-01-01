@@ -39,7 +39,7 @@
   height: 26px;
 }
 /* It then says what is wrong, which takes more words. */
-.builder__controls .builder__confirm:disabled {
+.builder__controls .builder__confirm.btn--off {
   font: 800 calc(16px * var(--text))/1.15 var(--font-body);
 }
 

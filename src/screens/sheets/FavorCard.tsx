@@ -3,8 +3,8 @@ import { useLive } from '../../app/live';
 import { useGame } from '../../app/store';
 import { entries, folkInfo, GOODS } from '../../core/data';
 import type { Neighbor } from '../../core/home/folk';
-import { Button } from '../../ui/Button';
 import { Cost } from '../../ui/Cost';
+import { PriceButton } from '../../ui/PriceButton';
 import { Icon } from '../../ui/Icon';
 import { Picture } from '../../ui/Picture';
 
@@ -41,9 +41,14 @@ export function FavorCard({ neighbor }: { neighbor: Neighbor }) {
           Done
         </span>
       ) : (
-        <Button disabled={!canPay} aria-label={`Give ${goods}`} onClick={() => folk.grant(neighbor)}>
+        <PriceButton
+          price={{ goods: { [good]: n } }}
+          disabled={!canPay}
+          aria-label={`Give ${goods}`}
+          onClick={() => folk.grant(neighbor)}
+        >
           <Cost goods={{ [good]: n }} />
-        </Button>
+        </PriceButton>
       )}
     </div>
   );
