@@ -272,12 +272,12 @@ function subject(models: Models, id: PictureId): readonly [Object3D, Direction] 
       return [models.make('sabre'), USUAL];
     case 'map':
       return [build(chart()), [0.25, 0.3, 1.5]];
-    case 'lighthouse':
-    case 'mill':
     case 'minecart':
       return [build(mineCart(3, ['amber', 'aquamarine', 'amethyst'])), USUAL];
     case 'minelift':
       return [build(mineLift()), USUAL];
+    case 'lighthouse':
+    case 'mill':
     case 'mine':
       return [build(LOOKS[id].parts(models)), USUAL];
     case 'greatoak':

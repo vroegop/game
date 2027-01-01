@@ -929,7 +929,7 @@ const FIRE_NEWS: Record<number, [title: string, text: string]> = {
 const FOLK_PLACES: Record<FolkId, string> = {
   poppy: 'from the meadows near the mill',
   torben: 'from the highlands',
-  wren: 'from the woods in the east',
+  wren: 'from the woods near the Great Oak',
 };
 /** For example "Poppy brought 1 grilled fish. Wren brought 2 tree seeds." */
 const aboutGifts = (gifts: GameEvents['morning']['gifts']) =>

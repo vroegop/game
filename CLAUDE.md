@@ -23,6 +23,9 @@ run on that commit is green, and merge only if `main` has not moved in the meant
   Signs that follow something in the world register with `overlay.ref(name)` and a view moves them.
 - **Never commit KayKit source files.** Use the asset pipeline. Do not edit `src/assets/generated.ts` by hand.
 - **Save format changes** need a higher `SAVE_VERSION` and a migration. Never edit a shipped migration.
+- **No text says north, east, south or west.** The map and the camera are turned, so say left, right, top, bottom or name a place.
+- **Loading never takes anything away because of a rule for building.** `settle.ts` only asks `problemOnGround`, and a tree or
+  rock goes only when `isInWay` would have stopped the piece too. A rule for where something new may come belongs in `problemOnSite`.
 - **All buttons use `ui/Button`**, so every tap has sound, vibration and movement. Touch targets are at least 44 px
   at the size of the design.
 - **The interface is drawn for a page of 430 by 830 px** and shrinks on smaller ones (`app/scale.ts`). Write plain px, divide
@@ -85,7 +88,7 @@ new things that repeat the flag that fits. An `assortment` with `farCells` shows
 - **Clothes from another character:** `wardrobes` in `tools/assets/manifest.ts`. `wardrobe.ts` there cuts any medium KayKit character into the five parts.
 - **Something for coins:** `COIN_WARES` in `core/data/surprises.ts` and `coinWares` in `core/rules/loot.ts`.
 - **A wood:** `TIMBER` and `TREE_KINDS` in `core/data/gathering.ts`, a good with the same id, a style for houses, a tree for `Seeds`, the
-  tree itself in `render/craft/trees.ts` or a KayKit tree in other colors, then the pictures. Trees in the layout may only change their kind.
+  tree itself in `render/craft/trees.ts` or a KayKit tree in other colors, a log of its own in `render/craft/logs.ts`, then the pictures. Trees in the layout may only change their kind.
 - **Something that burns:** `FUEL` in `core/data/campfire.ts`, with how much plain wood it counts for. The menu at the fire shows it by itself.
 - **A fish:** `core/data/fishing.ts`, its colors in `palette.fishes`, its shape in `render/craft/fish.ts`, then the pictures.
   Rarity decides how hard it is, how much food it gives and where it is likely. `isle`, `when` and `bait` narrow it down.
@@ -344,6 +347,8 @@ overshoots a little and settles fast.
 | Paying for another furnace opens a place for good                   | Older homes with two or more keep them where they are, and may build them again for the first price.                                                                                                        |
 | The mill works through a queue too                                  | Grinding was instant. Wheat now goes in with a tap and flour comes to the chest, with the same rules as bars.                                                                                               |
 | Levels and meals speed work up by half at most                      | At level 26 the hero worked twice as fast, before meals, and it looked wrong. Levels give a quarter and meals a fifth. What comes after that is more wood and ore.                                          |
+| Every wood has a log of its own shape                               | Seven logs in seven browns looked the same in a price. Leaves, flowers, snow or a star tell them apart at 26 px.                                                                                            |
+| Spells show in a fight only with the staff in hand                  | They took room from the thumb of whoever fights with a sword. Between waves they always show, because that is when to choose.                                                                               |
 | Automatic work can be switched off                                  | Randy wants to stand still without hitting a tree. It is on by default. A tap or the button then works on one tree or rock, and nothing more, so the hero never starts alone.                               |
 | Island materials come back in two ways                              | A seed grows into a tree of the island, and the sea leaves ore on the beach after a night there. That is a reason to live there.                                                                            |
 | A style is a piece of its own, and replaces an old one              | The save needs no new field, and a house changes wall by wall. The roof follows most of the walls.                                                                                                          |
