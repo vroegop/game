@@ -1,6 +1,15 @@
 import { FURNITURE, PIECE_IDS, pieceInfo, type PieceId } from './building';
 import { FUEL } from './campfire';
-import { arrowCost, FLINT_PICK_COST, NAIL_BAR_IDS, NEEDLE, RUNE_IDS, RUNES } from './crafting';
+import {
+  ARROW_IDS,
+  arrowCost,
+  FEATHERED,
+  FLINT_PICK_COST,
+  NAIL_BAR_IDS,
+  NEEDLE,
+  RUNE_IDS,
+  RUNES,
+} from './crafting';
 import { MINE_UPGRADE_IDS, mineUpgrade } from './deepMine';
 import { BAIT_IDS, BAITS, ROD_COST } from './fishing';
 import { MEAL_IDS, mealInfo } from './food';
@@ -39,7 +48,8 @@ function collect(): Record<GoodId, readonly Use[]> {
     add(arrowCost(bar), { type: 'good', id: 'arrow' });
   }
   for (const id of RUNE_IDS) add(RUNES[id].cost, { type: 'good', id: 'rune' });
-  add({ arrow: 1 }, { type: 'job', id: 'shoot' });
+  add(FEATHERED.cost, { type: 'good', id: 'featherarrow' });
+  for (const id of ARROW_IDS) add({ [id]: 1 }, { type: 'job', id: 'shoot' });
   add({ rune: 1 }, { type: 'job', id: 'cast' });
   for (const id of STONE_IDS) add({ [id]: 1 }, { type: 'job', id: 'jewel' });
   add(ROD_COST, { type: 'item', id: 'rod1' });
