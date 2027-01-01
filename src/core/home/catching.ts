@@ -302,10 +302,13 @@ export class Catching {
       events.emit('henSlips', { at: { ...hen.body.position } });
       return;
     }
+    const at = { ...hen.body.position };
     hen.gone = true;
     this.calmDown(hen);
     this.chased = null;
+    const before = this.carried;
     this.carried = hen;
+    if (before) this.slipAway(before, at);
     this.standing = 0;
     home.holding = null;
     events.emit('henCaught', {
@@ -314,6 +317,17 @@ export class Catching {
       first: !home.player.quests.did(CAUGHT.hen),
     });
     home.player.gain('farming', HEN.xp / 2);
+  }
+  /** There is room for one in the arms. The other one jumps down where the new one was, and runs. */
+  private slipAway(hen: WildHen, at: Vec2): void {
+    hen.gone = false;
+    hen.at = { ...at };
+    hen.body.place(at, this.home.hero.yaw);
+    this.startle(hen);
+    hen.fright = HEN.bolts * 2;
+    this.chased = null;
+    this.again = HEN.again + hen.fright;
+    this.home.events.emit('henEscapes', { at });
   }
   /** Into the pen where the hero stands, or back on the ground. */
   setDown(): void {

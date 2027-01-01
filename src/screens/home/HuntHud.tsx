@@ -223,7 +223,7 @@ function DrawButton() {
 function tipFor({ home: { stalk }, player }: Game): string | null {
   const learns = !player.quests.did('deer');
   const { target, isClear, drawn, alarm, step, watcher, heard, seen } = stalk;
-  if (drawn !== null && !target) return 'Turn to a deer close by';
+  if (drawn !== null && !target) return 'Drag to a deer close by';
   if (drawn !== null) return learns ? 'Let go when the ring is gold' : null;
   if (alarm >= 1) return null;
   if (alarm >= ALARM.looks) return learns || alarm > 0.6 ? 'It looks up. Stand still!' : null;

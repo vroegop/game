@@ -249,6 +249,8 @@ export interface GameEvents {
   henSlips: { at: Vec2 };
   henCaught: { at: Vec2; why: WhyStays | null; first: boolean };
   henDown: { at: Vec2 };
+  /** It jumped out of the arms, because the hero caught another one. */
+  henEscapes: { at: Vec2 };
   sheepWalk: { at: Vec2; why: WhyStays | null; first: boolean };
   sheepScared: { at: Vec2; first: boolean };
   /** One from the wild lives with the player now. `isCrowded` when there are too many for young ones. */
@@ -366,7 +368,7 @@ export interface GameEvents {
   huntDraws: undefined;
   bowLowered: undefined;
   arrowLoosed: { from: Vec2; to: Vec2; seconds: number; isHit: boolean };
-  arrowMissed: { at: Vec2 };
+  arrowMissed: { at: Vec2; from: Vec2 };
   deerFell: { at: Vec2; quarry: QuarryId; first: boolean };
   /** Only what it gives is left. */
   deerGone: { at: Vec2 };

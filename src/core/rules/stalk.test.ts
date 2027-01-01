@@ -18,8 +18,8 @@ describe('the steps of a hunter', () => {
     expect(stepOf(0)).toEqual({ how: 'still', speed: 0, noise: 0 });
     expect(stepOf(0.3).how).toBe('sneak');
     expect(stepOf(STEALTH.sneaks).speed).toBeCloseTo(STEALTH.sneakSpeed[1]);
-    expect(stepOf(0.7).how).toBe('run');
-    expect(stepOf(0.7).noise).toBeGreaterThan(stepOf(0.5).noise * 2);
+    expect(stepOf(0.8).how).toBe('run');
+    expect(stepOf(0.8).noise).toBeGreaterThan(stepOf(0.5).noise * 2);
     expect(stepOf(1).noise).toBe(STEALTH.noise.run[1]);
   });
   it('get quieter with the skill, up to a point', () => {

@@ -11,7 +11,7 @@ export function StalkSheet({ leaving, onClose }: SheetProps) {
       <ol className="lessons">
         <Lesson
           title="Look around"
-          text="One thumb walks, and the other one drags to look around. While you hold the bow, drag to aim."
+          text="One thumb walks, and the other one drags to look around. While you hold the bow, every finger aims."
         >
           <svg viewBox="0 0 84 64">
             <circle className="lesson__wave" cx="25" cy="40" r="16" />
@@ -64,7 +64,10 @@ export function StalkSheet({ leaving, onClose }: SheetProps) {
             <path className="lesson__sure" d="M42 9a23 23 0 0 1 20 34" />
           </svg>
         </Lesson>
-        <Lesson title="Let go on gold" text="Hold the bow button. Let go when the white ring is on the gold.">
+        <Lesson
+          title="Let go on gold"
+          text="Hold the bow button. Let go when the white ring is on the gold. An arrow that misses breaks."
+        >
           <svg viewBox="0 0 84 64">
             <circle className="lesson__gold" cx="42" cy="32" r="13" />
             <circle className="lesson__ring" cx="42" cy="32" r="25" />

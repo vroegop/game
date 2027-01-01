@@ -14,12 +14,7 @@ export const QUARRIES: Record<QuarryId, Quarry> = {
 };
 
 /** The groups of deer on the isles, by who is in them. There are no more until the next morning. */
-export const DEER_GROUPS: readonly (readonly QuarryId[])[] = [
-  ['deer', 'deer'],
-  ['stag', 'deer', 'deer'],
-  ['deer'],
-  ['stag'],
-];
+export const DEER_GROUPS: readonly (readonly QuarryId[])[] = [['deer', 'deer'], ['stag'], ['deer']];
 
 export const DEER = {
   /** Paces a second. In the water everybody is slow. They always run faster than the hero does. */
@@ -32,6 +27,8 @@ export const DEER = {
   flees: [30, 42],
   /** Paces between them and campfires with something around them, or the village. */
   shy: 46,
+  /** Groups keep this far from each other, so that a hunter never walks into a crowd. */
+  apart: 48,
   /** They like to be this close to water. */
   byWater: 12,
   /** A group that nobody sees walks on after this many seconds. */
@@ -46,10 +43,14 @@ export const DEER = {
 /** The way a hunter moves. What the thumb says is a part of its whole way. */
 export const STEALTH = {
   /** Up to this part of the stick the hero sneaks. */
-  sneaks: 0.62,
+  sneaks: 0.72,
   sneakSpeed: [0.9, 2.3],
-  /** How fast a push to the side turns the hunter, in radians a second. */
-  turns: 1.15,
+  /**
+   * How fast a whole push to the side turns the hunter, in radians a second. Up to `straight` a thumb only means
+   * forward, and after that it turns slowly at first.
+   */
+  turns: 0.85,
+  straight: 0.2,
   runSpeed: [3.4, 6],
   /** How far steps can be heard, in paces. */
   noise: { still: 0, sneak: [2.2, 4.6], run: [11, 19], draw: 2.5 },
@@ -109,6 +110,9 @@ export const SHOT = {
   cone: 0.3,
   /** How fast the bow finds it once the string is pulled. */
   follows: 5,
+  /** But not for so many seconds after a finger turned the view by more than this, in radians. */
+  steered: 0.35,
+  steady: 0.004,
   /** Seconds to pull the string, and for the ring to close and open once after that. */
   draw: 0.55,
   swing: 1.5,

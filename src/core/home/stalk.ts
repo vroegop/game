@@ -21,6 +21,7 @@ import {
   seesUntil,
   shownBy,
   stepOf,
+  turnOf,
   windOn,
   type Step,
 } from '../rules/stalk';
@@ -82,6 +83,8 @@ export class Stalk {
   /** How far the hero went since a foot came down, as a part of a step. */
   private stepped = 0;
   private pause = 0;
+  /** Seconds in which a finger leads the bow, and nothing pulls it to a deer. */
+  steered = 0;
   private wild: { key: string; at: Vec2 | null } | null = null;
   private readonly untilSound = new Map<DeerGroup, number>();
   /** Groups that looked up already, so nobody hears about it twice. */
@@ -164,7 +167,7 @@ export class Stalk {
     const isHere = ({ at }: DeerGroup) => distance(at, position) < HUNT.near[1] + 8;
     const wanted = white ?? nearest;
     if (isHere(wanted)) return true;
-    const at = deer.groundNear(position, HUNT.near);
+    const at = deer.groundNear(wanted, position, HUNT.near);
     if (at) deer.bring(wanted, at);
     return !!at || isHere(nearest);
   }
@@ -186,11 +189,12 @@ export class Stalk {
   turn(by: number): void {
     this.look += by;
     this.lookedAt += by;
+    if (Math.abs(by) > SHOT.steady) this.steered = SHOT.steered;
   }
   /** Paces that the hero goes in this step. `across` is how far the thumb is to the right, which also turns the view. */
   walk(amount: number, across: number, dt: number): number {
     this.lookedAt = this.look;
-    if (amount && this.drawn === null) this.look -= across * STEALTH.turns * dt;
+    if (amount && this.drawn === null) this.look -= turnOf(across) * dt;
     if (this.drawn !== null || this.pause > 0) amount = 0;
     this.step = stepOf(amount < MOVES ? 0 : amount);
     const { player } = this.home;
@@ -386,7 +390,8 @@ export class Stalk {
     // A finger may bring the bow to another one.
     this.target = this.findTarget(1.5);
     this.isClear = !!this.target && !this.isBehindTree(this.target.body.position);
-    if (!this.target) return;
+    this.steered = Math.max(0, this.steered - dt);
+    if (!this.target || this.steered) return;
     const way = angleDelta(this.look, headingTo(hero.position, this.target.body.position));
     this.look += damp(0, way, SHOT.follows, dt);
   }
@@ -434,7 +439,7 @@ export class Stalk {
       events.emit('huntRefused', { why: 'arrows' });
       return false;
     }
-    this.drawn = 0;
+    this.drawn = this.steered = 0;
     hero.perform('draw', { speed: 0.85 / SHOT.draw, hold: true });
     events.emit('huntDraws', undefined);
     return true;
@@ -487,8 +492,7 @@ export class Stalk {
   }
   private miss(target: Deer, from: Vec2, to: Vec2): void {
     const { deer, events } = this.home;
-    events.emit('arrowMissed', { at: to });
-    this.home.lay('arrow', to);
+    events.emit('arrowMissed', { at: to, from });
     deer.flee(target.group, from);
   }
 }

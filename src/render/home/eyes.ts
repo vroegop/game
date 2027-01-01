@@ -15,7 +15,7 @@ const GLIDES = { down: 1.25, up: 0.85 };
 /** Leaves and stems may come this close to an eye. */
 const NEAR = { eyes: 0.14, above: 0.5 };
 /** Radians for a pixel of a finger, and how far up and down the hunter can look. */
-const FINGER = { across: 0.0062, up: 0.0042 };
+const FINGER = { across: 0.0043, up: 0.003 };
 const PITCH = { most: 0.62, least: -0.66, rest: -0.05 };
 /** Paces for two steps, and how far the head goes up, down and aside with them. */
 const STRIDE = 2.5;
@@ -105,7 +105,7 @@ export class Eyes {
     this.aims = clamp(this.aims + (aims ? frame.delta / SHOT.draw : -frame.delta / 0.35), 0, 1);
     const height = aims ? HEIGHT.aims : stalk.bush ? HEIGHT.hidden : HEIGHT[step.how];
     this.height += (height - this.height) * smooth(5);
-    if (!aims || !target) return;
+    if (!aims || !target || stalk.steered) return;
     const { position } = target.body;
     const rise = this.stage.heightAt(position.x, position.z) - this.stage.heightAt(eye.x, eye.z);
     const pitch = Math.atan2(rise + CHEST - this.height, distance(eye, position));

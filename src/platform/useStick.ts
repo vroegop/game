@@ -37,6 +37,7 @@ export function useStick(
   zoom?: Zoom,
   onTap?: (x: number, y: number) => void,
   onTouch?: () => boolean,
+  looks?: () => boolean,
 ): void {
   useEffect(() => {
     const element = zone.current;
@@ -56,6 +57,8 @@ export function useStick(
       time: e.timeStamp / 1000,
     });
 
+    /** Where the finger was while it turned the view. Null while it walks. */
+    let turned: { x: number; y: number } | null = null;
     const show = () => {
       stick.read(controls.stick);
       const base = picture.current;
@@ -71,6 +74,7 @@ export function useStick(
       show();
     };
     const take = (e: PointerEvent, from: { x: number; y: number }) => {
+      turned = looks?.() ? { ...from } : null;
       element.setPointerCapture(e.pointerId);
       finger = e.pointerId;
       stick.down(from.x / ui.scale, from.y / ui.scale);
@@ -113,6 +117,19 @@ export function useStick(
           }
         }
         if (e.pointerId !== finger) return;
+        if (looks?.()) {
+          // No stick shows that does nothing: the finger helps the other one.
+          const { x, y } = turned ?? { x: e.clientX, y: e.clientY };
+          controls.look.x += e.clientX - x;
+          controls.look.y += e.clientY - y;
+          turned = { x: e.clientX, y: e.clientY };
+          stick.up();
+          return show();
+        }
+        if (turned) {
+          turned = null;
+          stick.down(e.clientX / ui.scale, e.clientY / ui.scale);
+        }
         stick.move(e.clientX / ui.scale, e.clientY / ui.scale);
         taps.move(sample(e));
         show();
@@ -181,5 +198,5 @@ export function useStick(
       finger = null;
       show();
     };
-  }, [zone, picture, enabled, zoom, onTap, onTouch]);
+  }, [zone, picture, enabled, zoom, onTap, onTouch, looks]);
 }

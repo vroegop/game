@@ -21,7 +21,7 @@ import { HOURS, looks, palette, type Look, type LookId } from '../palette';
 import { calm, ease, frame, random } from './frame';
 import { Assortment } from './assortment';
 import { upClose } from './detail';
-import { Flock, SQUARE, squareKey, type FlockOptions } from './flock';
+import { fineReach, Flock, SQUARE, squareKey, type FlockOptions } from './flock';
 import type { Part } from './geometry';
 import type { Land } from './land';
 import type { Models } from './models';
@@ -70,7 +70,9 @@ const CORNERS = [
 const HORIZON = 170;
 const NO_FOG = [4000, 8000] as const;
 /** From inside the forest things get a coarse shape and lose their shadow this far away, and small things are gone. */
-const CLOSE_BY = { shaped: 21, small: 34, fine: 10.5 };
+const CLOSE_BY = { shaped: 21, small: 34 };
+/** How far copies have their finest shape, also on a slow phone. */
+const FINE = { all: 8, light: 6 };
 const TALLEST = 14;
 /** Room for wide things and their shadows beside a square. */
 const MARGIN = 10;
@@ -419,10 +421,12 @@ export class Stage {
     const { x, z } = camera.position;
     upClose.value = sight.light ? 0 : this.eyes;
     const close = this.eyes > 0.5 ? { ...CLOSE_BY, x, z } : null;
+    fineReach.value = sight.light ? FINE.light : FINE.all;
     const { small } = CLOSE_BY;
     this.close = close && { left: x - small, right: x + small, top: z - small, bottom: z + small };
     // One in each frame, while the camera comes down.
-    if (this.eyes > 0) this.flocks.some((flock) => flock.sharpen());
+    if (this.eyes > 0)
+      (['beyond', 'fine'] as const).some((how) => this.flocks.some((flock) => flock.sharpen(how)));
     for (const flock of this.flocks) flock.cull(inView, squares, this.overview, close);
   }
   /** The parts of the ground on the screen, with a margin for what stands beside them. */

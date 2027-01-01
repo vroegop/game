@@ -182,6 +182,7 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   henSlips: ['flap', 'heavy'],
   henCaught: ['perfect', 'success'],
   henDown: ['cluck', 'light'],
+  henEscapes: ['flap', 'medium'],
   sheepWalk: ['baa', 'light'],
   sheepScared: ['baa', 'medium'],
   animalCaught: ['perfect', 'success'],
@@ -549,6 +550,7 @@ function connectHome(events: Emitter<GameEvents>): void {
     told.add('hen');
   });
   events.on('henSlips', () => note('hen', 'Too early! It got away'));
+  events.on('henEscapes', () => note('hen', 'You can hold one hen. The other one ran off'));
   events.on('henCaught', ({ why, first }) => {
     if (why) return sayStays('hen', why, true);
     if (first) proud('hen', 'Got it!', 'Carry it into the pen of your hen house');
@@ -1111,9 +1113,10 @@ function connectHunt(events: Emitter<GameEvents>): void {
       },
     ),
   );
-  events.on('arrowMissed', () =>
-    say('Missed', 'Your arrow lies there. Let go when the ring is gold', { bad: true, picture: 'arrow' }),
-  );
+  events.on('arrowMissed', ({ at }) => {
+    playAt('twig', at);
+    say('Missed', 'The arrow broke. Let go when the ring is gold', { bad: true, picture: 'arrow' });
+  });
   events.on('deerFell', ({ quarry, first }) => {
     if (first) proud(quarry, `Your first ${quarry}`, 'Roast the venison, and make leather of the hide');
   });

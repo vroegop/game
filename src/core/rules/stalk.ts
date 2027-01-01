@@ -19,6 +19,13 @@ export function stepOf(amount: number): Step {
     : { how: 'run', speed: lerp(...runSpeed, part), noise: lerp(...noise.run, part) };
 }
 
+/** Radians a second that a thumb turns the hunter, which is this far to the side of the stick. */
+export function turnOf(across: number): number {
+  const { turns, straight } = STEALTH;
+  const part = clamp((Math.abs(across) - straight) / (1 - straight), 0, 1);
+  return Math.sign(across) * turns * part ** 1.5;
+}
+
 /** What a level of hunting leaves of the noise. */
 export const quietAt = (level: number) =>
   1 - Math.min(STEALTH.mostQuiet, Math.max(0, level - 1) * STEALTH.perLevel);
