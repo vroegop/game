@@ -1679,7 +1679,7 @@ test('somebody who lives here looks after the hens, until the player calls them 
   await expect.poll(async () => (await later()).egg, { timeout: 20_000 }).toBeGreaterThan(0);
   await expect.poll(async () => (await later()).feed, { timeout: 20_000 }).toBeGreaterThan(0);
   await page.getByRole('button', { name: /^Helpers/ }).tap();
-  await page.getByRole('button', { name: 'Gather again' }).tap();
+  await page.getByRole('button', { name: 'Call back' }).tap();
   expect((await hens()).care?.by).toBeNull();
 });
 
