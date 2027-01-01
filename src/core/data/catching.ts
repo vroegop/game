@@ -49,6 +49,8 @@ export const HEN = {
   /** How much faster it is right after a miss, and for how long. */
   fright: 1.35,
   bolts: 0.9,
+  /** From a hunter they all run to a place this far away. */
+  flees: 9,
   xp: 12,
 } as const;
 
@@ -64,6 +66,8 @@ export const SHEEP = {
   /** Too close, and they run ahead for so many seconds. */
   scared: 1.9,
   bolts: 1.5,
+  /** The same when a hunter scared them. */
+  flees: 3.8,
   /** How far apart a pair stays. */
   apart: 1.25,
   /** From this close they see an open gate, when they walk that way already. */

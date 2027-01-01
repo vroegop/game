@@ -40,6 +40,7 @@ import {
   livesIn,
   livestockInfo,
   type LivestockId,
+  type QuarryId,
   fishInfo,
   boatInfo,
   isLegend,
@@ -190,7 +191,6 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   cowStays: ['no', 'medium'],
   cowMilking: ['squirt', 'light'],
   cowMilked: ['perfect', 'success'],
-  cowFell: ['thud', 'medium'],
   huntStarts: ['hunt', 'medium'],
   huntRefused: ['no', 'light'],
   huntEnds: ['back'],
@@ -198,9 +198,11 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   bowLowered: ['back'],
   arrowLoosed: ['loose', 'medium'],
   twigSnaps: ['twig', 'heavy'],
-  deerLooks: ['notice', 'medium'],
+  preyLooks: ['notice', 'medium'],
   huntNoticed: ['bark', 'heavy'],
-  deerFell: ['perfect', 'success'],
+  preyFell: ['perfect', 'success'],
+  preyGone: ['thud'],
+  animalTaken: ['thud', 'medium'],
   arrowMissed: ['thud', 'light'],
   whiteStagBows: ['spirit', 'success'],
   whiteStagLeaves: ['spirit'],
@@ -415,6 +417,7 @@ function connectHome(events: Emitter<GameEvents>): void {
   });
   events.on('hint', (about) => say(...HINTS[about.id](about)));
   events.on('nailsMade', ({ n }) => got('nails', 'Nails', n));
+  events.on('arrowsFeathered', ({ n }) => got('featherarrow', 'Feathered arrows', n));
   events.on('arrowsMade', ({ n }) => got('arrow', 'Arrows', n));
   events.on('runesMade', ({ n }) => got('rune', 'Runes', n));
   events.on('arrowsFound', ({ n }) => note('arrow', `${n} ${n > 1 ? 'arrows' : 'arrow'} found back`));
@@ -530,12 +533,6 @@ function connectHome(events: Emitter<GameEvents>): void {
     if (first)
       say('Fresh milk!', 'More tomorrow. Later a cow can live with you too, in a cow shed', {
         picture: 'milk',
-      });
-  });
-  events.on('cowGone', ({ first }) => {
-    if (first)
-      say('Beef and a cowhide', 'Cook the beef at a fire. The herd is complete again tomorrow', {
-        picture: 'hide',
       });
   });
   events.on('cowRoped', ({ first }) => {
@@ -1066,13 +1063,28 @@ function connectHome(events: Emitter<GameEvents>): void {
 }
 
 const NO_HUNT: Record<WhyNoHunt, readonly [string, string]> = {
-  home: ['Too close to home', 'Deer stay far away from campfires and the village'],
+  home: ['Too close to home', 'Nobody hunts near campfires and the village'],
   bow: ['You need a bow', 'Make one at the anvil'],
   arrows: ['You have no arrows', 'Make some at the anvil, from wood and a bar'],
-  gone: ['No deer left today', 'They are back tomorrow morning'],
-  empty: ['No deer around here', 'They love the river. Look further along the water'],
+  gone: ['Nobody left to hunt here', 'They are back tomorrow morning'],
+  empty: ['No animals around here', 'Deer love the river. Look further along the water'],
 };
-const HUNT_SOUNDS: Record<SoundId, SoundCue> = { hoof: 'hoof', snort: 'snort', leaves: 'rustle' };
+const HUNT_SOUNDS: Record<SoundId, SoundCue> = {
+  hoof: 'hoof',
+  snort: 'snort',
+  leaves: 'rustle',
+  cow: 'moo',
+  sheep: 'baa',
+  hen: 'cluck',
+};
+/** What to do with what the first one of each kind gives. */
+const FIRST_PREY: Record<QuarryId, string> = {
+  deer: 'Roast the venison, and make leather of the hide',
+  stag: 'Roast the venison. Antlers make fine furniture for your house',
+  cow: 'Cook the beef at a fire, and make leather of the hide',
+  sheep: 'Mutton makes a good stew, and the loom makes cloth of wool',
+  hen: 'Roast the chicken. At the anvil the feathers make arrows fly further',
+};
 /** Paces at which a sound is almost gone. */
 const SILENT_FROM = 105;
 
@@ -1096,20 +1108,19 @@ function connectHunt(events: Emitter<GameEvents>): void {
   );
   events.on('huntEnds', ({ why }) => {
     audio.hush(false);
-    if (why === 'home')
-      say('The hunt is over', 'No deer come this close to your fire', { picture: 'campfire' });
+    if (why === 'home') say('The hunt is over', 'Nobody hunts this close to a fire', { picture: 'campfire' });
   });
-  events.on('deerHeard', ({ at, sound, white }) =>
+  events.on('preyHeard', ({ at, sound, white }) =>
     playAt(white ? 'gem' : HUNT_SOUNDS[sound], at, white ? 0.8 : 1),
   );
-  events.on('deerFlees', ({ at }) => playAt('gallop', at));
-  events.on('huntNoticed', ({ by }) =>
+  events.on('preyFlees', ({ at, who }) => playAt(who === 'hen' ? 'flap' : 'gallop', at));
+  events.on('huntNoticed', ({ by, quarry }) =>
     say(
       by === 'heard' ? 'It heard you' : 'It saw you',
       by === 'heard' ? 'Push lightly, and mind the wind' : 'Come from behind, and hide in bushes',
       {
         bad: true,
-        picture: 'deer',
+        picture: quarry,
       },
     ),
   );
@@ -1117,8 +1128,8 @@ function connectHunt(events: Emitter<GameEvents>): void {
     playAt('twig', at);
     say('Missed', 'The arrow broke. Let go when the ring is gold', { bad: true, picture: 'arrow' });
   });
-  events.on('deerFell', ({ quarry, first }) => {
-    if (first) proud(quarry, `Your first ${quarry}`, 'Roast the venison, and make leather of the hide');
+  events.on('preyFell', ({ quarry, first }) => {
+    if (first) proud(quarry, `Your first ${quarry}`, FIRST_PREY[quarry]);
   });
   events.on('whiteStagSeen', () =>
     window.setTimeout(

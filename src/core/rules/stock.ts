@@ -1,4 +1,6 @@
 import {
+  ARROW_IDS,
+  type ArrowId,
   CARRY,
   entries,
   GOOD_IDS,
@@ -151,6 +153,20 @@ export class Stock {
   /** Everything that the player can use here and now. */
   count(good: GoodId): number {
     return this.stored(good) + (this.byBoat ? (this.hold[good] ?? 0) : 0);
+  }
+  /** Arrows of every kind. */
+  get arrows(): number {
+    return ARROW_IDS.reduce((sum, id) => sum + this.count(id), 0);
+  }
+  /** The arrow that flies next: the best kind that is left. */
+  get nock(): ArrowId | null {
+    return ARROW_IDS.find((id) => this.count(id) > 0) ?? null;
+  }
+  /** Shoots it. */
+  loose(): ArrowId | null {
+    const { nock } = this;
+    if (nock) this.use(nock);
+    return nock;
   }
   /** What is in the chests of an island, and in the backpack when the player is there. */
   stored(good: GoodId, land: LandId | null = this.land): number {

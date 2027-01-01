@@ -1,10 +1,11 @@
-import { COW, entries, HERDS, YOUNG } from '../data';
-import { distance, type Vec2 } from '../math';
+import { COW, HERDS, YOUNG } from '../data';
+import { distance, headingTo, type Vec2 } from '../math';
 import { inRoom } from '../rules/grid';
 import { Rng } from '../rng';
 import { Body, pushOut, type Obstacle } from '../sim/body';
 import { isDryWay, strideTo, type GrazePose } from './grazing';
 import type { HomeSim } from './home';
+import { Prey } from './prey';
 
 /** Cows that are not there until the next morning, and cows that gave their milk. Both by number. */
 export interface HerdsState {
@@ -26,26 +27,24 @@ const BUMPS = 0.34;
 const APART = 2.7;
 /** Radians a second. */
 const TURN = { walk: 1.5, run: 4 };
-/** From the last blow until only what it gives is left. */
-export const COW_FALL_SECONDS = 1.5;
 /** Seconds between two sounds of a herd that the hero can hear. */
 const MOO = { least: 9, most: 24, heard: 16 };
 
-export class Cow {
+export class Cow extends Prey {
+  readonly quarry = 'cow';
   readonly number: number;
   readonly herd: Herd;
   readonly body: Body;
   pose: GrazePose = 'graze';
-  /** Seconds since it fell. Null while it stands. */
-  fallen: number | null = null;
   /** Whether it is away until the morning. */
   gone: boolean;
   milked: boolean;
-  /** Where it walks to, and how long it stays. */
-  goal: Vec2 | null = null;
+  /** How long it stays where it is, and whether it runs for its life. */
   stays = 0;
+  panics = false;
 
   constructor(number: number, herd: Herd, gone: boolean, milked: boolean) {
+    super();
     this.number = number;
     this.herd = herd;
     this.gone = gone;
@@ -59,6 +58,13 @@ export class Cow {
   }
   get stands(): boolean {
     return !this.gone && this.fallen === null;
+  }
+  leave(): void {
+    this.gone = true;
+  }
+  /** Paces a second. */
+  get pace(): number {
+    return this.pose !== 'run' ? COW.walk : this.panics ? COW.panics : COW.run;
   }
   get obstacles(): Obstacle[] {
     const { x, z } = this.body.position;
@@ -82,12 +88,11 @@ export interface Herd {
   cows: Cow[];
 }
 
-/** Cows in the wild. The player milks one, takes its meat and hide, or leads it home on a rope. */
+/** Cows in the wild. The player milks one, leads it home on a rope, or comes back for a hunt. */
 export class Herds {
   readonly list: readonly Herd[];
-  /** What the hero milks now, and what they take the meat of. */
+  /** What the hero milks now. */
   milking: Cow | null = null;
-  private taking: Cow | null = null;
   /** The cow that the hero stopped at. One that comes by later does not disturb who works. */
   private met: Cow | null = null;
   private untilMoo = MOO.least;
@@ -109,7 +114,6 @@ export class Herds {
   save(): HerdsState {
     const cows = this.list.flatMap((herd) => herd.cows);
     return {
-      // One that falls right now still has to give its meat and hide.
       gone: cows.filter((cow) => cow.gone).map((cow) => cow.number),
       milked: cows.filter((cow) => cow.milked).map((cow) => cow.number),
     };
@@ -119,7 +123,7 @@ export class Herds {
   dawn(): void {
     for (const herd of this.list) {
       for (const cow of herd.cows) {
-        cow.gone = cow.milked = false;
+        cow.gone = cow.milked = cow.panics = false;
         cow.fallen = null;
       }
       this.spread(herd);
@@ -148,11 +152,11 @@ export class Herds {
     return met?.stands && met.gap(this.home.hero.position) < REACH ? met : null;
   }
   get busy(): boolean {
-    return !!this.milking || !!this.taking;
+    return !!this.milking;
   }
   /** The hero walks on. */
   stop(): void {
-    this.milking = this.taking = null;
+    this.milking = null;
     const { position } = this.home.hero;
     this.met = null;
     let least = REACH;
@@ -196,35 +200,31 @@ export class Herds {
     });
     return true;
   }
-  /** Its meat and hide. It falls over at once, and nobody has to fight. */
-  take(cow = this.near): boolean {
-    if (!cow?.stands || this.busy) return false;
-    const { hero, player, events } = this.home;
-    this.taking = cow;
-    this.home.holdToStrike();
-    hero.look(cow.body.position);
-    hero.perform('slash', {
-      speed: 1.25,
-      onImpact: () => {
-        if (!cow.stands || this.taking !== cow) return;
-        cow.fallen = 0;
-        cow.goal = null;
-        this.taking = this.met = null;
-        player.gain('carrying', COW.meatXp);
-        events.emit('cowFell', { at: { ...cow.body.position } });
-      },
+  /** The whole herd runs from a hunter, and grazes somewhere else for the rest of the day. */
+  flee(herd: Herd, from: Vec2): void {
+    const { rng } = this;
+    const first = herd.cows.find((cow) => cow.stands && !cow.held);
+    if (!first) return;
+    const { x, z } = first.body.position;
+    const away = headingTo(from, first.body.position);
+    for (let tries = 0; tries < 24; tries++) {
+      const turn = away + (tries % 2 ? 1 : -1) * tries * 0.11;
+      const far = rng.range(...COW.flees) * (tries > 12 ? 0.6 : 1);
+      const to = { x: x + Math.sin(turn) * far, z: z + Math.cos(turn) * far };
+      if (!this.isMeadow(to) || !isDryWay({ x, z }, to)) continue;
+      herd.at = to;
+      break;
+    }
+    herd.cows.forEach((cow, i) => {
+      if (!cow.stands || cow.held) return;
+      const angle = i * 2.4;
+      const off = i ? 2 + i * 0.8 : 0;
+      const spot = { x: herd.at.x + Math.cos(angle) * off, z: herd.at.z + Math.sin(angle) * off };
+      cow.looksFor = 0;
+      this.send(cow, this.isMeadow(spot) ? spot : herd.at, 'run');
+      cow.panics = true;
     });
-    return true;
-  }
-  /** Only what it gives is left. */
-  private leave(cow: Cow): void {
-    const { player, events } = this.home;
-    const at = { ...cow.body.position };
-    cow.fallen = null;
-    cow.gone = true;
-    events.emit('cowGone', { at, first: !player.quests.did('cow') });
-    for (const [good, n] of entries(COW.gives)) this.home.scatter(good, n, at);
-    player.reach('cow');
+    this.home.events.emit('preyFlees', { at: { x, z }, who: 'cow' });
   }
   /** It trots a few paces away from whoever ran into it. */
   private bump(cow: Cow, from: Vec2): void {
@@ -256,15 +256,12 @@ export class Herds {
   }
   private stepCow(cow: Cow, dt: number): void {
     const { body } = cow;
-    if (cow.fallen !== null) {
-      cow.fallen += dt;
-      if (cow.fallen >= COW_FALL_SECONDS) this.leave(cow);
-    }
-    if (!cow.stands) return;
-    const { hero, walking, catching } = this.home;
-    if (cow === this.taking || cow === this.milking || cow === catching.led) return;
+    if (cow.gone || cow.isBusy(dt, this.home)) return;
+    const { hero, walking, catching, stalk } = this.home;
+    if (cow === this.milking || cow === catching.led) return;
     if (walking > 0.7 && cow.pose !== 'run' && cow.gap(hero.position) < BUMPS) this.bump(cow, hero.position);
-    if (cow.pose !== 'run' && distance(hero.position, body.position) < COW.notices) {
+    // On a hunt its own ears and eyes say what it does.
+    if (!stalk.active && cow.pose !== 'run' && distance(hero.position, body.position) < COW.notices) {
       if (cow.pose === 'walk') {
         cow.goal = null;
         cow.pose = 'look';
@@ -297,23 +294,25 @@ export class Herds {
   private rest(cow: Cow): void {
     const { rng } = this;
     cow.goal = null;
+    cow.panics = false;
+    cow.alarm = 0;
     cow.pose = rng.chance(0.65) ? 'graze' : rng.chance(0.5) ? 'idle' : 'look';
     cow.stays = cow.pose === 'graze' ? rng.range(6, 14) : rng.range(3, 6);
   }
   private send(cow: Cow, to: Vec2, pose: 'walk' | 'run'): void {
     cow.goal = to;
     cow.pose = pose;
+    cow.panics = false;
     // Whatever is in the way, it does not try forever.
     cow.stays = (2 * distance(cow.body.position, to)) / COW[pose] + 2;
   }
   private walk(cow: Cow, goal: Vec2, dt: number): void {
     const { body } = cow;
     const { position } = body;
-    const speed = cow.pose === 'run' ? COW.run : COW.walk;
     const turn = cow.pose === 'run' ? TURN.run : TURN.walk;
     cow.stays -= dt;
     if (distance(position, goal) < 0.5 || cow.stays <= 0) return this.rest(cow);
-    const next = strideTo(body, goal, speed, turn, dt);
+    const next = strideTo(body, goal, cow.pace, turn, dt);
     const others = cow.herd.cows.filter((other) => other !== cow && other.stands);
     pushOut(
       next,

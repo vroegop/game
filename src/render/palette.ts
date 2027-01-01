@@ -364,6 +364,10 @@ export const palette = {
     beefstew: '#7d4128',
     steak: ['#8a4a2c', '#4a2618'],
     venison: ['#9c5a34', '#6e3a22'],
+    chicken: ['#e39a45', '#c9772f'],
+    broth: '#f2c25a',
+    mutton: '#93502f',
+    stewed: '#a9623c',
     gravy: '#8a4a2c',
     pancake: ['#f4c878', '#c67c38'],
     butter: '#ffe680',
@@ -431,6 +435,21 @@ export const palette = {
   hide: { fur: '#f6ead9', spots: '#40303a', inside: '#c9966a' },
   milk: { bottle: '#fffaf0', glass: '#cfe6ee', cork: '#c48a52' },
   venison: { meat: '#a8383f', vein: '#f0d3a8', fat: '#f6e0c4' },
+  /** What hens and sheep give on a hunt, and what is made of it. */
+  game: {
+    feather: {
+      white: '#fff8ea',
+      sand: '#f0d09c',
+      brown: '#c98a52',
+      dark: '#7a4c34',
+      red: '#e0503f',
+      quill: '#fffdf6',
+    },
+    chicken: { skin: '#f8cfa6', dark: '#ffd9b4' },
+    mutton: { meat: '#cf4a58', bone: '#fff0dc' },
+    fleece: { light: '#fffdf6', wool: '#f6ead4', under: '#dcc3a0' },
+    pillows: ['#e8736a', '#f2b95c', '#6fa8d8', '#f6ead4'],
+  },
   whiteStag: { glow: '#bfe2ff', shine: '#dff1ff' },
   /** What shows on the ground during a hunt: how far the hero is heard, and how far a deer sees, from calm to sure. */
   hunt: {

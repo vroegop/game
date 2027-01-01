@@ -134,7 +134,7 @@ describe('a wild hen', () => {
     hero.place({ x: hen.at.x + 25, z: hen.at.z });
     rest();
     run(9);
-    expect(hen.flees).toBeNull();
+    expect(hen.ran).toBeNull();
     expect(catching.isGoing).toBe(false);
   });
   it('lets somebody close who walks slowly', () => {
@@ -145,7 +145,7 @@ describe('a wild hen', () => {
       let gap = 0;
       run(12, () => {
         walk(hen.body.position, amount);
-        if (hen.flees === null) gap = distance(hero.position, hen.body.position);
+        if (hen.ran === null) gap = distance(hero.position, hen.body.position);
       });
       return gap;
     };

@@ -55,6 +55,9 @@ export function HuntHud({ hidden }: { hidden: boolean }) {
               <Icon name="breath" />
               <Icon name="leaf" />
               <Icon name="star" />
+              <Icon name="cow" />
+              <Icon name="sheep" />
+              <Icon name="hen" />
             </span>
             <span className="heard__way">
               <Icon name="arrow" />
@@ -154,7 +157,7 @@ function Senses() {
   );
 }
 
-/** Where the wind takes every sound, and where the closest deer is. */
+/** Where the wind takes every sound, and where the closest animal is. */
 function HuntWind() {
   return (
     <div ref={overlay.ref('hunt-wind')} className="hunt-wind" role="img" aria-label="Wind">
@@ -179,10 +182,11 @@ function DrawButton() {
   const { home, player } = useGame((s) => s.game);
   const { stalk } = home;
   const tier = useLive(() => player.gear.bow);
-  const arrows = useLive(() => player.stock.count('arrow'));
-  const ready = useLive(() => stalk.canDraw && player.stock.count('arrow') > 0);
+  const arrows = useLive(() => player.stock.arrows);
+  const hasFeathers = useLive(() => player.stock.nock === 'featherarrow');
+  const ready = useLive(() => stalk.canDraw && player.stock.arrows > 0);
   const drawn = useLive(() => stalk.drawn !== null);
-  /** Where the finger on the button was last. It brings the bow to another deer. */
+  /** Where the finger on the button was last. It brings the bow to another animal. */
   const last = useRef({ x: 0, y: 0 });
   // Whatever happens to the button, no string stays pulled without a finger on it.
   useEffect(() => () => stalk.lower(), [stalk]);
@@ -214,16 +218,19 @@ function DrawButton() {
       >
         <Picture id={toolPicture('bow', tier)} />
       </Button>
-      <span className={`quiver ${arrows ? '' : 'quiver--empty'}`}>{arrows}</span>
+      <span className={`quiver ${arrows ? '' : 'quiver--empty'}`}>
+        {hasFeathers && <Icon name="feather" />}
+        {arrows}
+      </span>
     </div>
   );
 }
 
-/** One short line for what matters now. Most of them go away with the first deer. */
+/** One short line for what matters now. Most of them go away with the first animal. */
 function tipFor({ home: { stalk }, player }: Game): string | null {
-  const learns = !player.quests.did('deer');
+  const learns = !(['deer', 'hunthen', 'huntsheep', 'cow'] as const).some((deed) => player.quests.did(deed));
   const { target, isClear, drawn, alarm, step, watcher, heard, seen } = stalk;
-  if (drawn !== null && !target) return 'Drag to a deer close by';
+  if (drawn !== null && !target) return 'Drag to an animal close by';
   if (drawn !== null) return learns ? 'Let go when the ring is gold' : null;
   if (alarm >= 1) return null;
   if (alarm >= ALARM.looks) return learns || alarm > 0.6 ? 'It looks up. Stand still!' : null;
@@ -231,7 +238,7 @@ function tipFor({ home: { stalk }, player }: Game): string | null {
   if (!learns) return null;
   if (target) return 'Hold the bow button';
   if (step.how === 'run') return 'Push lightly to sneak';
-  if (!watcher) return 'Listen. Signs show where deer are';
+  if (!watcher) return 'Listen. Signs show where animals are';
   return Math.max(heard, seen) > 0.6 ? 'Too close. Come from behind' : 'Stay out of its light';
 }
 function HuntCoach() {

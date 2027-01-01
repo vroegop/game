@@ -9,7 +9,7 @@ import { block, shapes, smooth } from './block';
 type Point = readonly [x: number, z: number];
 
 /** A soft outline through some points, as a flat thing that lies on the ground and is one pace high. */
-function flat(points: readonly Point[], bevel: number, high: number): BufferGeometry {
+export function flat(points: readonly Point[], bevel: number, high: number): BufferGeometry {
   const shape = new Shape();
   const at = (i: number) => new Vector2(...points[(i + points.length) % points.length]!);
   const between = (i: number) =>
@@ -49,7 +49,7 @@ const HALF: readonly Point[] = [
   [0.08, 0.95],
   [0.07, 1.22],
 ];
-const OUTLINE: readonly Point[] = [...HALF, ...[...HALF].reverse().map(([x, z]) => [-x, z] as const)];
+const HIDE: readonly Point[] = [...HALF, ...[...HALF].reverse().map(([x, z]) => [-x, z] as const)];
 const SPOTS: readonly (readonly Point[])[] = [
   [
     [-0.62, -0.62],
@@ -100,8 +100,8 @@ const SPOTS: readonly (readonly Point[])[] = [
 export function cowRug(): readonly Part[] {
   const { fur, spots, inside } = palette.hide;
   const g = new Group();
-  lay(g, flat(OUTLINE, 0.025, 0.04), inside, 0.03, [1.035, 1.03]);
-  lay(g, flat(OUTLINE, 0.025, 0.045), fur, 0.055);
+  lay(g, flat(HIDE, 0.025, 0.04), inside, 0.03, [1.035, 1.03]);
+  lay(g, flat(HIDE, 0.025, 0.045), fur, 0.055);
   for (const spot of SPOTS) lay(g, flat(spot, 0.012, 0.012), spots, 0.098);
   return bake(g);
 }

@@ -150,6 +150,8 @@ function Words({ step }: { step: Step }) {
       return 'Set the stone at the anvil';
     case 'arrows':
       return 'Make arrows at the anvil';
+    case 'feathers':
+      return 'Put feathers on arrows at the anvil';
     case 'runes':
       return 'Make runes at the anvil';
     case 'needle':

@@ -1,4 +1,6 @@
-import { angleDelta, distance, lerp } from '../../core/math';
+import type { QuarryId } from '../../core/data';
+import type { Prey } from '../../core/home/prey';
+import { angleDelta, clamp, distance, lerp } from '../../core/math';
 import type { Body } from '../../core/sim/body';
 import type { HerdMesh } from '../engine/animals';
 import { frame } from '../engine/frame';
@@ -11,7 +13,33 @@ const DRAWN_ABOVE = 90;
 /** From here on shadows are too small to see. */
 const NO_SHADOWS = 0.5;
 
-export const drawnFrom = (stage: Stage) => (stage.overview ? DRAWN_ABOVE : DRAWN);
+export const drawnFrom = (stage: Stage) =>
+  stage.overview ? DRAWN_ABOVE : stage.eyes > 0 ? DRAWN_ON_HUNT : DRAWN;
+
+/** On a hunt there is more in the picture. */
+export const DRAWN_ON_HUNT = 64;
+/** So close to a hunter an animal shows every corner. */
+const SHARP = 9;
+/** Where an arrow meets each of them, and how high the signs above them hang. */
+export const TALL: Record<QuarryId, { chest: number; above: number }> = {
+  deer: { chest: 1.12, above: 2.5 },
+  stag: { chest: 1.12, above: 2.5 },
+  cow: { chest: 1.1, above: 2.35 },
+  sheep: { chest: 0.72, above: 1.75 },
+  hen: { chest: 0.34, above: 1.05 },
+};
+/** Right in front of a hunter nobody has corners. */
+export function sharpen(stage: Stage, shape: HerdMesh, i: number, { body, stands }: Prey): void {
+  const away = distance(body.position, stage.game.home.hero.position);
+  shape.sharpen(i, stage.eyes > 0.5 && stands && away < SHARP);
+}
+/** How far over to its side one lies that an arrow hit, from 0 to 1. It falls fast, and bounces a little. */
+export function tipped({ fallen }: Prey): number {
+  if (fallen === null) return 0;
+  const k = Math.min(1, fallen / TIPS);
+  return k * k * (1 - 0.14 * Math.sin(clamp((fallen - TIPS) / 0.22, 0, 1) * Math.PI));
+}
+const TIPS = 0.34;
 
 /** Puts an animal where its body is, between two steps. */
 export function follow(shape: HerdMesh, i: number, { position, previous, yaw }: Body, isThere = true): void {

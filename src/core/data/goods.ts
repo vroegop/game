@@ -31,6 +31,7 @@ export const GOODS = {
   diamond: { name: 'Diamond' },
   nails: { name: 'Nails' },
   arrow: { name: 'Arrows' },
+  featherarrow: { name: 'Feathered arrows' },
   rune: { name: 'Runes' },
   flint: { name: 'Flint' },
   ember: { name: 'Ember stone' },
@@ -58,6 +59,9 @@ export const GOODS = {
   milk: { name: 'Milk' },
   egg: { name: 'Eggs' },
   wool: { name: 'Wool' },
+  feather: { name: 'Feathers' },
+  chicken: { name: 'Chicken' },
+  mutton: { name: 'Mutton' },
   beef: { name: 'Beef' },
   hide: { name: 'Hide' },
   venison: { name: 'Venison' },
@@ -74,6 +78,9 @@ export const GOODS = {
   fisherpie: { name: 'Fisher’s pie' },
   tomatosoup: { name: 'Tomato soup' },
   steak: { name: 'Grilled steak' },
+  roastchicken: { name: 'Roast chicken' },
+  chickensoup: { name: 'Chicken soup' },
+  muttonstew: { name: 'Mutton stew' },
   creamsoup: { name: 'Creamy potato soup' },
   beefstew: { name: 'Beef stew' },
   bread: { name: 'Fresh bread' },
@@ -127,7 +134,7 @@ export type LooseId = GoodId | 'seed';
 /** Bait, arrows, runes and precious stones stay with the player, who may want them anywhere. */
 const BAIT: readonly GoodId[] = ['worm', 'glowcap'];
 /** Every shot takes one. */
-const SHOTS: readonly GoodId[] = ['arrow', 'rune'];
+const SHOTS: readonly GoodId[] = ['arrow', 'featherarrow', 'rune'];
 export const staysInPack = (good: GoodId) =>
   BAIT.includes(good) || SHOTS.includes(good) || PRECIOUS.includes(good);
 /** Precious stones from the Deep Mine. */

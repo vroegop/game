@@ -3,6 +3,7 @@ import { SHOT } from '../../core/data';
 import { angleDelta, clamp, distance, lerp } from '../../core/math';
 import { calm, ease, frame, smooth } from '../engine/frame';
 import type { Stage } from '../engine/stage';
+import { TALL } from './herdShape';
 
 /** The lens of a hunter, and how it closes in when the string is pulled. A page on its side needs less height. */
 const LENS = { open: 62, aims: 37, flat: 46 };
@@ -20,8 +21,6 @@ const PITCH = { most: 0.62, least: -0.66, rest: -0.05 };
 /** Paces for two steps, and how far the head goes up, down and aside with them. */
 const STRIDE = 2.5;
 const BOB = { sneak: 0.022, run: 0.06, leans: 0.007 };
-/** The middle of a deer. */
-const CHEST = 1.12;
 
 const pose = { at: new Vector3(), turn: new Quaternion() };
 const euler = new Euler(0, 0, 0, 'YXZ');
@@ -108,7 +107,7 @@ export class Eyes {
     if (!aims || !target || stalk.steered) return;
     const { position } = target.body;
     const rise = this.stage.heightAt(position.x, position.z) - this.stage.heightAt(eye.x, eye.z);
-    const pitch = Math.atan2(rise + CHEST - this.height, distance(eye, position));
+    const pitch = Math.atan2(rise + TALL[target.quarry].chest - this.height, distance(eye, position));
     this.pitch += (pitch - this.pitch) * smooth(SHOT.follows);
   }
   /** How far the head goes down with a step. */

@@ -195,6 +195,8 @@ export const kits = {
     plant: `${FURNITURE}/cactus_medium_A.gltf`,
     armchair: `${FURNITURE}/armchair_pillows.gltf`,
     cabinet: `${FURNITURE}/cabinet_medium_decorated.gltf`,
+    pillow: `${FURNITURE}/pillow_A.gltf`,
+    ham: `${RESTAURANT}/food_ingredient_ham.gltf`,
     candles: `${DUNGEON}/table_small_decorated_C.gltf`,
     logStack: `${RESOURCES}/Wood_Log_Stack.gltf`,
     fishBarrel: `${RESOURCES}/Food_Barrel_Fish.gltf`,
@@ -378,6 +380,8 @@ export const painted: ReadonlySet<string> = new Set([
   'roundRug',
   'mushroomBasket',
   'moonBasin',
+  'pillow',
+  'ham',
 ]);
 
 /** Small things with more triangles than anyone can see. The number is the part that is kept. */

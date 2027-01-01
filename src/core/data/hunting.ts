@@ -1,16 +1,53 @@
 import type { Goods } from './goods';
+import type { LivestockId } from './livestock';
+import type { DeedId } from './quests';
 
-/** What can be hunted. Both live in the same groups. */
-export type QuarryId = 'deer' | 'stag';
+/** What can be hunted. Deer and stags live in the same groups. */
+export type QuarryId = 'deer' | 'stag' | LivestockId;
 export interface Quarry {
   name: string;
   /** What it leaves behind. */
   gives: Goods;
   xp: number;
+  /** What quests count. */
+  deed: DeedId;
+  /** How well it sees, and how fast it gets sure that somebody is there, both next to a deer. */
+  sees: number;
+  sure: number;
+  /** What its size leaves of the golden part of the ring. */
+  gold: number;
 }
 export const QUARRIES: Record<QuarryId, Quarry> = {
-  deer: { name: 'Deer', gives: { venison: 2, hide: 1 }, xp: 70 },
-  stag: { name: 'Stag', gives: { venison: 3, hide: 1, antler: 1 }, xp: 120 },
+  deer: { name: 'Deer', gives: { venison: 2, hide: 1 }, xp: 70, deed: 'deer', sees: 1, sure: 1, gold: 1 },
+  stag: {
+    name: 'Stag',
+    gives: { venison: 3, hide: 1, antler: 1 },
+    xp: 120,
+    deed: 'stag',
+    sees: 1,
+    sure: 1,
+    gold: 1,
+  },
+  // Who grazes in the meadows knows people, and is easier to get close to. It also teaches less.
+  cow: { name: 'Cow', gives: { beef: 1, hide: 1 }, xp: 32, deed: 'cow', sees: 0.5, sure: 0.5, gold: 1.1 },
+  sheep: {
+    name: 'Sheep',
+    gives: { mutton: 1, wool: 2 },
+    xp: 30,
+    deed: 'huntsheep',
+    sees: 0.62,
+    sure: 0.65,
+    gold: 0.95,
+  },
+  hen: {
+    name: 'Hen',
+    gives: { chicken: 1, feather: 3 },
+    xp: 24,
+    deed: 'hunthen',
+    sees: 0.55,
+    sure: 0.75,
+    gold: 0.78,
+  },
 };
 
 /** The groups of deer on the isles, by who is in them. There are no more until the next morning. */
@@ -139,6 +176,9 @@ export const HUNT = {
   /** Seconds between the sounds of a group, and how far they can be heard. */
   sounds: [3.4, 6],
   heardFrom: 90,
+  /** The same for cows, sheep and hens, which call less often. */
+  calls: [7, 13],
+  callsFrom: 42,
   /** How wrong the ear of a hunter is, at this distance. */
   blur: 0.16,
   /** Practice with the bow. */

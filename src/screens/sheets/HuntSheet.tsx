@@ -132,7 +132,7 @@ function Fears() {
           const weapon = weaponAgainst(style);
           const { uses } = weaponInfo(weapon);
           const own = items.worn[weapon]?.id;
-          const left = uses ? stock.count(uses) : 1;
+          const left = !uses ? 1 : uses === 'arrow' ? stock.arrows : stock.count(uses);
           const without = weapon !== 'sword' && !own ? `No ${weapon} yet` : '';
           return (
             <li key={style} className={without || !left ? 'fears__short' : ''}>

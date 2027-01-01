@@ -128,6 +128,8 @@ export type DeedId =
   | 'cow'
   /** Went on a hunt, and what an arrow hit there. The white stag bowed. */
   | 'hunt'
+  | 'hunthen'
+  | 'huntsheep'
   | 'deer'
   | 'stag'
   | 'whitestag'
@@ -158,6 +160,7 @@ export type DeedId =
   /** Made a bow, arrows, a needle, and the parts of a suit of leather. */
   | 'bow'
   | 'arrows'
+  | 'feathered'
   | 'needle'
   | 'leather'
   | 'staff'
@@ -1389,7 +1392,7 @@ export const QUESTS = {
     after: 'arrows',
     icon: 'leatherplate2',
     text: 'Make a suit of leather',
-    hint: 'Five pieces from the hides of seven cows. Leather is light, and metal makes shooting slower',
+    hint: 'Five pieces from seven hides. Cows, deer and stags give one each on a hunt. Metal makes shooting slower',
     deed: 'leather',
     of: 5,
     gems: 5,
@@ -1403,6 +1406,27 @@ export const QUESTS = {
     hint: 'Walk far away from home with your bow. The button for a hunt shows up there',
     deed: 'hunt',
     gems: 3,
+  },
+  henhunt: {
+    group: 'hunt',
+    after: 'deerhunt',
+    icon: 'feather',
+    text: 'Bring home a hen from a hunt',
+    hint: 'Hens, sheep and cows in the wild notice you later than deer do. Sneak up, and let go on gold',
+    deed: 'hunthen',
+    gems: 3,
+    gives: 'Chicken and feathers',
+  },
+  feathers: {
+    group: 'hunt',
+    after: 'henhunt',
+    icon: 'featherarrow',
+    text: 'Put feathers on 10 arrows',
+    hint: 'At the anvil, on the page for bows. They fly further, in a hunt and in the Wildlands',
+    deed: 'feathered',
+    of: 10,
+    gems: 5,
+    gives: 'Arrows that fly further',
   },
   deer: {
     group: 'hunt',
@@ -1742,6 +1766,8 @@ export const QUEST_PATH: readonly QuestId[] = [
   'wave2',
   'leather',
   'deerhunt',
+  'henhunt',
+  'feathers',
   'deer',
   'staff',
   'runes',

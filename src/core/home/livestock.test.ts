@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { BOND, LIVESTOCK, LIVESTOCK_IDS, YOUNG, type GoodId, type LivestockId } from '../data';
+import {
+  BOND,
+  entries,
+  LIVESTOCK,
+  LIVESTOCK_IDS,
+  QUARRIES,
+  YOUNG,
+  type GoodId,
+  type LivestockId,
+} from '../data';
 import { Emitter } from '../events';
 import { Game, newGame, type GameState } from '../game';
 import type { GameEvents } from '../gameEvents';
@@ -223,6 +232,17 @@ describe('animals at home', () => {
     two!.age = 1;
     expect(livestock.giveAway(barn, two!)).toBeNull();
     expect(livestock.list).toHaveLength(1);
+  });
+  it('give meat in their pen, once they are grown', () => {
+    const { livestock, barn, player, home } = start('hen');
+    const [one, two] = barn.barn.animals;
+    two!.age = 1;
+    expect(livestock.takeMeat(barn, two!)).toBe(false);
+    expect(livestock.takeMeat(barn, one!)).toBe(true);
+    expect(livestock.takeMeat(barn, one!)).toBe(false);
+    expect(barn.barn.animals).toEqual([two]);
+    for (const [good, n] of entries(QUARRIES.hen.gives))
+      expect(player.stock.count(good) + home.loose.filter((l) => l.what === good).length).toBe(n);
   });
   it('go on while the game is closed, and are saved', () => {
     const { game, home, barn } = start('sheep');

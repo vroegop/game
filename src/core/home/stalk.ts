@@ -1,10 +1,11 @@
 import {
   ALARM,
   COVER,
-  DEER,
   HUNT,
+  FEATHERED,
   QUARRIES,
   SHOT,
+  SIGHT,
   STEALTH,
   VILLAGE,
   WHITE_STAG,
@@ -30,18 +31,19 @@ import { Cover, type Spot } from './cover';
 import type { Deer, DeerGroup } from './deer';
 import type { HomeSim } from './home';
 import { HOME_RIVER } from './island';
+import { companiesOf, type Company, type Prey } from './prey';
 import { SQUARE } from './villageLayout';
 
 /** Why no hunt can start here, or null. */
 export type WhyNoHunt = 'home' | 'bow' | 'arrows' | 'gone' | 'empty';
 /** What the hunter notices. */
-export type SoundId = 'hoof' | 'snort' | 'leaves';
-/** What a deer that is about to run noticed. */
+export type SoundId = 'hoof' | 'snort' | 'leaves' | Exclude<Company['who'], 'deer'>;
+/** What an animal that is about to run noticed. */
 export type Noticed = 'heard' | 'seen';
 
 /** The hero stands still for an aim, and walks on after this much of the stick. */
 const MOVES = 0.12;
-/** Paces from which a deer is worth a look each step. */
+/** Paces from which an animal is worth a look each step. */
 const AWAKE = 34;
 /** A tree in the line of an arrow. */
 const TRUNK = 0.24;
@@ -54,7 +56,7 @@ const MISSES_BY = 0.16;
 
 const isDark = (hour: number) => hour > NIGHT.from || hour < NIGHT.to;
 
-/** Everything about a hunt: how loud and visible the hero is, what the deer make of it, and the shot. */
+/** Everything about a hunt: how loud and visible the hero is, what the animals make of it, and the shot. */
 export class Stalk {
   active = false;
   /** Where the hunter looks, and where they did one step ago. */
@@ -65,15 +67,15 @@ export class Stalk {
   noise = 0;
   /** The bush that the hero hides in. */
   bush: Spot | null = null;
-  /** How far the noise and the sight of the most dangerous deer reach, in distances to it. From 1 on it notices. */
+  /** How far the noise and the sight of the most dangerous animal reach, in distances to it. From 1 on it notices. */
   heard = 0;
   seen = 0;
-  /** How sure the surest deer is. */
+  /** How sure the surest animal is. */
   alarm = 0;
-  /** The deer that the two belong to. */
-  watcher: Deer | null = null;
+  /** The animal that the two belong to. */
+  watcher: Prey | null = null;
   /** The one that an arrow would go to, and whether nothing is in between. */
-  target: Deer | null = null;
+  target: Prey | null = null;
   isClear = false;
   /** Seconds since the string was pulled. */
   drawn: number | null = null;
@@ -83,16 +85,19 @@ export class Stalk {
   /** How far the hero went since a foot came down, as a part of a step. */
   private stepped = 0;
   private pause = 0;
-  /** Seconds in which a finger leads the bow, and nothing pulls it to a deer. */
+  /** Seconds in which a finger leads the bow, and nothing pulls it to an animal. */
   steered = 0;
   private wild: { key: string; at: Vec2 | null } | null = null;
-  private readonly untilSound = new Map<DeerGroup, number>();
-  /** Groups that looked up already, so nobody hears about it twice. */
-  private readonly looking = new Set<Deer>();
+  /** Everybody who can be hunted, by who they graze with. */
+  readonly companies: readonly Company[];
+  private readonly untilSound = new Map<Company, number>();
+  /** Those that looked up already, so nobody hears about it twice. */
+  private readonly looking = new Set<Prey>();
 
   constructor(home: HomeSim) {
     this.home = home;
     this.cover = new Cover(home);
+    this.companies = companiesOf(home);
   }
 
   // ---------- Starting and leaving ----------
@@ -128,12 +133,26 @@ export class Stalk {
     const { player, deer } = this.home;
     if (!this.isWild()) return 'home';
     if (!player.gear.bow) return 'bow';
-    if (!player.stock.count('arrow')) return 'arrows';
-    return deer.all.some(({ stands }) => stands) ? null : 'gone';
+    if (!player.stock.arrows) return 'arrows';
+    return deer.all.some(({ stands }) => stands) || this.closest() ? null : 'gone';
+  }
+  /** The closest company within earshot. */
+  private closest(): Company | null {
+    const { position } = this.home.hero;
+    let best: Company | null = null;
+    let least = HUNT.near[1] + 8;
+    for (const company of this.companies)
+      for (const one of company.members) {
+        const away = distance(one.body.position, position);
+        if (!one.stands || away >= least || !this.home.sameLand(one.body.position, position)) continue;
+        least = away;
+        best = company;
+      }
+    return best;
   }
   start(): WhyNoHunt | null {
     const { home } = this;
-    const { hero, deer, events, player } = home;
+    const { hero, events, player } = home;
     home.catching.letGo();
     const why = this.active ? null : (this.why ?? (this.gather() ? null : 'empty'));
     if (why) {
@@ -146,10 +165,17 @@ export class Stalk {
     this.drawn = null;
     this.untilSound.clear();
     this.looking.clear();
-    deer.by(hero.position).forEach((group, i) => this.untilSound.set(group, 1.2 + i * 1.6));
+    // The closest ones are heard first.
+    const gap = ({ members }: Company) =>
+      Math.min(...members.map(({ body }) => distance(body.position, hero.position)));
+    const there = this.companies.filter((company) => company.members.some(({ stands }) => stands));
+    there
+      .sort((a, b) => gap(a) - gap(b))
+      .forEach((company, i) => this.untilSound.set(company, 1.2 + i * 1.4));
     hero.stop();
     // Towards the closest ones, as a hunter would who just heard them.
-    this.look = this.lookedAt = headingTo(hero.position, deer.by(hero.position)[0]!.at);
+    const first = this.closest()?.members.find(({ stands }) => stands);
+    this.look = this.lookedAt = first ? headingTo(hero.position, first.body.position) : hero.heading;
     hero.heading = this.look;
     home.holding = 'bow';
     events.emit('huntStarts', { first: !player.quests.did('hunt') });
@@ -162,14 +188,14 @@ export class Stalk {
     const { position } = hero;
     const groups = deer.by(position);
     const [nearest] = groups;
-    if (!nearest) return false;
+    if (!nearest) return !!this.closest();
     const white = groups.find((group) => group === deer.white);
     const isHere = ({ at }: DeerGroup) => distance(at, position) < HUNT.near[1] + 8;
     const wanted = white ?? nearest;
     if (isHere(wanted)) return true;
     const at = deer.groundNear(wanted, position, HUNT.near);
     if (at) deer.bring(wanted, at);
-    return !!at || isHere(nearest);
+    return !!at || isHere(nearest) || !!this.closest();
   }
   stop(why: 'left' | 'home' = 'left'): void {
     if (!this.active) return;
@@ -178,10 +204,16 @@ export class Stalk {
     this.active = false;
     this.target = this.watcher = null;
     this.heard = this.seen = this.alarm = 0;
+    for (const one of this.prey) if (!one.flees) one.alarm = 0;
     home.takeTool('axe');
     home.still = -0.6;
     home.events.emit('huntEnds', { why });
   }
+
+  get prey(): readonly Prey[] {
+    return (this.all ??= this.companies.flatMap(({ members }) => members));
+  }
+  private all: readonly Prey[] | null = null;
 
   // ---------- Every step ----------
 
@@ -269,11 +301,12 @@ export class Stalk {
     this.twig = STEALTH.twigSeconds;
     // It is there at once, and not after a moment.
     this.noise = Math.max(this.noise, STEALTH.twig * this.quiet);
-    for (const deer of home.deer.all) {
-      if (!deer.stands || deer.flees) continue;
-      const away = distance(deer.body.position, position);
-      const part = this.reach(headingTo(position, deer.body.position)) / away;
-      if (part >= 1) home.deer.worry(deer, lerp(...ALARM.twig, 1 - 1 / part), ALARM.waits);
+    for (const one of this.prey) {
+      if (!one.stands || one.flees) continue;
+      const away = distance(one.body.position, position);
+      const part = this.reach(headingTo(position, one.body.position)) / away;
+      if (part < 1) continue;
+      one.worry(lerp(...ALARM.twig, 1 - 1 / part) * QUARRIES[one.quarry].sure, ALARM.waits);
     }
     home.events.emit('twigSnaps', { at: { x: twig.x, z: twig.z } });
   }
@@ -284,46 +317,47 @@ export class Stalk {
     this.heard = this.seen = this.alarm = 0;
     this.watcher = null;
     let danger = -1;
-    for (const deer of home.deer.all) {
-      if (!deer.stands || deer.held > 0) continue;
-      const { position: at } = deer.body;
-      const away = Math.max(0.5, distance(at, position));
-      if (away > AWAKE) {
-        deer.alarm = Math.max(0, deer.alarm - ALARM.calms * dt);
-        continue;
-      }
-      if (deer.flees) continue;
-      const wary = deer.group.wary > 0 ? DEER.waryBy : 1;
-      const heard = (this.reach(headingTo(position, at)) * wary) / away;
-      const between = this.isBehindTree(at) ? 0.6 : 1;
-      const seen = (seesUntil(deer.eyes, position, shown * between) * wary) / away;
-      const before = deer.alarm;
-      deer.alarm = alarmAfter(before, heard, seen, dt);
-      if (deer.alarm >= ALARM.looks && deer.alarm > before) {
-        home.deer.worry(deer, 0, ALARM.waits);
-        if (!this.looking.has(deer)) {
-          this.looking.add(deer);
-          home.events.emit('deerLooks', { at: { ...at }, by: heard > seen ? 'heard' : 'seen' });
+    for (const company of this.companies)
+      for (const one of company.members) {
+        if (!one.stands || one.held > 0) continue;
+        const { position: at } = one.body;
+        const away = Math.max(0.5, distance(at, position));
+        if (away > AWAKE) {
+          one.alarm = Math.max(0, one.alarm - ALARM.calms * dt);
+          continue;
         }
-      } else if (deer.alarm < 0.1) this.looking.delete(deer);
-      // The gauges are about the one that is closest to noticing something.
-      const score = Math.max(heard, seen) + deer.alarm;
-      if (score > danger) {
-        danger = score;
-        this.watcher = deer;
-        this.heard = heard;
-        this.seen = seen;
+        if (one.flees) continue;
+        const { sees, sure } = QUARRIES[one.quarry];
+        const heard = (this.reach(headingTo(position, at)) * one.wary) / away;
+        const between = this.isBehindTree(at) ? SIGHT.behindTree : 1;
+        const seen = (seesUntil(one.eyes, position, shown * between) * sees * one.wary) / away;
+        const before = one.alarm;
+        one.alarm = alarmAfter(before, heard, seen, dt, sure);
+        if (one.alarm >= ALARM.looks && one.alarm > before) {
+          one.worry(0, ALARM.waits);
+          if (!this.looking.has(one)) {
+            this.looking.add(one);
+            home.events.emit('preyLooks', { at: { ...at }, by: heard > seen ? 'heard' : 'seen' });
+          }
+        } else if (one.alarm < 0.1) this.looking.delete(one);
+        // The gauges are about the one that is closest to noticing something.
+        const score = Math.max(heard, seen) + one.alarm;
+        if (score > danger) {
+          danger = score;
+          this.watcher = one;
+          this.heard = heard;
+          this.seen = seen;
+        }
+        this.alarm = Math.max(this.alarm, one.alarm);
+        if (one.alarm >= 1) {
+          home.events.emit('huntNoticed', { by: heard > seen ? 'heard' : 'seen', quarry: one.quarry });
+          company.flee(position);
+          this.looking.clear();
+          this.alarm = 1;
+          return;
+        }
+        if (one.isWhite && away < WHITE_STAG.bows) return this.meetWhite(one as Deer);
       }
-      this.alarm = Math.max(this.alarm, deer.alarm);
-      if (deer.alarm >= 1) {
-        home.events.emit('huntNoticed', { by: heard > seen ? 'heard' : 'seen' });
-        home.deer.flee(deer.group, position);
-        this.looking.clear();
-        this.alarm = 1;
-        return;
-      }
-      if (deer.isWhite && away < WHITE_STAG.bows) return this.meetWhite(deer);
-    }
   }
   private isBehindTree(at: Vec2): boolean {
     const { position } = this.home.hero;
@@ -352,26 +386,34 @@ export class Stalk {
 
   // ---------- Listening ----------
 
-  /** Every group makes a sound now and then. The further away, the less sure the hunter is where it came from. */
+  /** Everybody makes a sound now and then. The further away, the less sure the hunter is where it came from. */
   private listen(dt: number): void {
     const { home } = this;
+    const { rng } = home;
     const { position } = home.hero;
-    for (const group of home.deer.list) {
-      const left = (this.untilSound.get(group) ?? 2) - dt;
-      this.untilSound.set(group, left);
+    for (const company of this.companies) {
+      const { who, members } = company;
+      const left = (this.untilSound.get(company) ?? 2) - dt;
+      this.untilSound.set(company, left);
       if (left > 0) continue;
-      this.untilSound.set(group, home.rng.range(...HUNT.sounds));
-      const deer = group.deer.filter(({ stands, held }) => stands && held <= 0);
-      if (!deer.length) continue;
-      const one = home.rng.pick(deer);
+      this.untilSound.set(company, who === 'deer' ? rng.range(...HUNT.sounds) : rng.range(...HUNT.calls));
+      const there = members.filter(({ stands, held }) => stands && held <= 0);
+      if (!there.length) continue;
+      const one = rng.pick(there);
       const { x, z } = one.body.position;
       const away = distance(position, { x, z });
-      if (away > HUNT.heardFrom) continue;
+      if (away > (who === 'deer' ? HUNT.heardFrom : HUNT.callsFrom)) continue;
       const blur = Math.max(0, away - 12) * HUNT.blur;
-      const at = { x: x + home.rng.range(-blur, blur), z: z + home.rng.range(-blur, blur) };
+      const at = { x: x + rng.range(-blur, blur), z: z + rng.range(-blur, blur) };
       const sound: SoundId =
-        one.flees || one.pose === 'walk' ? 'hoof' : home.rng.chance(0.3) ? 'snort' : 'leaves';
-      home.events.emit('deerHeard', { at, away, sound, white: one.isWhite });
+        who !== 'deer'
+          ? who
+          : one.flees || one.pose === 'walk'
+            ? 'hoof'
+            : rng.chance(0.3)
+              ? 'snort'
+              : 'leaves';
+      home.events.emit('preyHeard', { at, away, sound, white: one.isWhite });
     }
   }
 
@@ -396,20 +438,24 @@ export class Stalk {
     this.look += damp(0, way, SHOT.follows, dt);
   }
   /** The one closest to the middle of the view. */
-  private findTarget(further = 0): Deer | null {
-    const { deer, hero } = this.home;
-    let found: Deer | null = null;
+  private findTarget(further = 0): Prey | null {
+    const { hero } = this.home;
+    let found: Prey | null = null;
     let least: number = SHOT.cone;
-    for (const one of deer.all) {
+    for (const one of this.prey) {
       if (!one.stands || one.flees || one.isWhite || one.held > 0) continue;
       const { position } = one.body;
-      if (distance(position, hero.position) > SHOT.reach + further) continue;
+      if (distance(position, hero.position) > this.shoots + further) continue;
       const off = Math.abs(angleDelta(this.look, headingTo(hero.position, position)));
       if (off >= least) continue;
       least = off;
       found = one;
     }
     return found;
+  }
+  /** How far an arrow goes. One with feathers flies further. */
+  get shoots(): number {
+    return SHOT.reach * (this.home.player.stock.nock === 'featherarrow' ? FEATHERED.further : 1);
   }
   /** The golden part of the ring for the one in sight. */
   get gold(): number {
@@ -419,23 +465,25 @@ export class Stalk {
       level: this.level,
       tier: home.player.gear.bow,
       away: distance(target.body.position, home.hero.position),
+      reach: this.shoots,
       walks: target.pose === 'walk',
+      size: QUARRIES[target.quarry].gold,
     });
   }
   /** How wide the ring is, from 1 to 0. Null without one. */
   get ring(): number | null {
     return this.drawn === null ? null : (ringAt(this.drawn) ?? 1);
   }
-  /** Whether a deer is there to shoot at. */
+  /** Whether somebody is there to shoot at. */
   get canDraw(): boolean {
     return this.active && !!this.target && this.isClear && this.pause <= 0 && this.drawn === null;
   }
-  /** The thumb comes down on the button. Without a deer in view the string can be pulled too, to look along the arrow. */
+  /** The thumb comes down on the button. Without an animal in view the string can be pulled too, to look along the arrow. */
   draw(): boolean {
     const { home } = this;
     const { player, hero, events } = home;
     if (!this.active || this.pause > 0 || this.drawn !== null) return false;
-    if (!player.stock.count('arrow')) {
+    if (!player.stock.arrows) {
       events.emit('huntRefused', { why: 'arrows' });
       return false;
     }
@@ -449,11 +497,11 @@ export class Stalk {
     const { drawn, target, home } = this;
     if (drawn === null) return;
     if (!target || drawn < SHOT.draw) return this.lower();
-    const { player, hero, events, deer } = home;
+    const { player, hero, events } = home;
     const isHit = this.isClear && hitsAt(drawn, this.gold);
     this.drawn = null;
     this.pause = PAUSE;
-    player.stock.use('arrow');
+    player.stock.loose();
     const from = { ...hero.position };
     const { position: at } = target.body;
     const away = distance(from, at);
@@ -463,9 +511,9 @@ export class Stalk {
     const to = { x: from.x + Math.sin(way) * flies, z: from.z + Math.cos(way) * flies };
     hero.stop();
     hero.perform('loose', { speed: 1 });
-    if (isHit) deer.hold(target, seconds + 0.1);
+    if (isHit) target.hold(seconds + 0.1);
     player.gain('archery', HUNT.archeryXp);
-    events.emit('arrowLoosed', { from, to, seconds, isHit });
+    events.emit('arrowLoosed', { from, to, seconds, isHit, quarry: target.quarry });
     home.after(seconds, () => (isHit ? this.hit(target, from) : this.miss(target, from, to)));
   }
   /** Lowers the bow. The arrow stays in the quiver. */
@@ -476,23 +524,24 @@ export class Stalk {
     this.home.events.emit('bowLowered', undefined);
   }
   /** It falls at once, and nobody has to suffer. */
-  private hit(target: Deer, from: Vec2): void {
-    const { deer, player, events } = this.home;
-    const { quarry, group } = target;
-    deer.fell(target);
-    events.emit('deerFell', {
-      at: { ...target.body.position },
-      quarry,
-      first: !player.quests.did('deer'),
-    });
-    deer.flee(group, from);
-    player.gain('hunting', QUARRIES[quarry].xp);
-    player.reach('deer');
-    if (quarry === 'stag') player.reach('stag');
+  private hit(target: Prey, from: Vec2): void {
+    const { player, events } = this.home;
+    const { quarry } = target;
+    const { deed, xp } = QUARRIES[quarry];
+    target.fell();
+    events.emit('preyFell', { at: { ...target.body.position }, quarry, first: !player.quests.did(deed) });
+    this.scare(target, from);
+    player.gain('hunting', xp);
+    player.reach(deed);
+    // A stag is a deer too.
+    if (quarry === 'stag') player.reach('deer');
   }
-  private miss(target: Deer, from: Vec2, to: Vec2): void {
-    const { deer, events } = this.home;
-    events.emit('arrowMissed', { at: to, from });
-    deer.flee(target.group, from);
+  private miss(target: Prey, from: Vec2, to: Vec2): void {
+    this.home.events.emit('arrowMissed', { at: to, from });
+    this.scare(target, from);
+  }
+  /** Everybody who grazes with it runs. */
+  private scare(target: Prey, from: Vec2): void {
+    this.companies.find(({ members }) => members.includes(target))?.flee(from);
   }
 }

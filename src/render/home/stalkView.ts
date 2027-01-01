@@ -3,10 +3,10 @@ import { Group, Matrix4, Mesh, Object3D, Quaternion, type Vector4, Vector3 } fro
 import { live } from '../../app/live';
 import { HEARS, overlay, WATCHERS } from '../../app/overlay';
 import { ui } from '../../app/scale';
-import { ALARM, DEER, SHOT } from '../../core/data';
+import { ALARM, QUARRIES, SHOT } from '../../core/data';
 import type { GameEvents } from '../../core/gameEvents';
 import type { Spot } from '../../core/home/cover';
-import type { Deer } from '../../core/home/deer';
+import type { Prey } from '../../core/home/prey';
 import { headFactor } from '../../core/rules/stalk';
 import { angleDelta, clamp, distance, headingTo, lerp, type Vec2 } from '../../core/math';
 import { arrowBefore } from '../craft/bowInHand';
@@ -20,12 +20,13 @@ import type { Flock } from '../engine/flock';
 import type { Stage, View } from '../engine/stage';
 import { palette } from '../palette';
 import { offScreen } from './edgeSign';
+import { TALL } from './herdShape';
 
 /** Paces around the hero in which bushes stand and twigs lie, and how far the hero goes before it looks again. */
 const BUSHES = 46;
 const TWIGS = 30;
 const AGAIN = 5;
-/** Deer further away than this cannot notice anything, so what they see is left out. */
+/** Animals further away than this cannot notice anything, so what they see is left out. */
 const MATTERS = 32;
 /** Seconds that a sound shows. */
 const HEARD = 3.4;
@@ -35,9 +36,8 @@ const BROKEN = { flies: 0.55, lies: 2.6, size: 1.6 };
 const IN_SIGHT = SHOT.reach + 4;
 /** Signs of what is beside the hunter or behind them lie this far from the side, in pixels, and between these parts of the page. */
 const EDGE = { side: 34, beside: 0.44, behind: 0.62 };
-/** How high an arrow flies, and where the signs of a deer hang. */
-const ARROW = { from: 1.25, to: 1.05 };
-const ABOVE = 2.5;
+/** How high an arrow starts. */
+const FLIES_FROM = 1.25;
 /** How large the rings of the shot are, in pixels. */
 const RING = { from: 92, to: 14 };
 /** The gauges are full a bit above the limit. */
@@ -90,7 +90,7 @@ export class StalkView implements View {
     this.arrow.add(shaft);
     this.arrow.visible = false;
     stage.stand(this.arrow, ...this.halves);
-    stage.on('deerHeard', (sound) => this.hear(sound));
+    stage.on('preyHeard', (sound) => this.hear(sound));
     stage.on('arrowLoosed', (shot) => this.fly(shot));
     stage.on('twigSnaps', ({ at }) => {
       stage.chips.burst({ x: at.x, y: 0.15, z: at.z }, palette.hunt.twig, 9, {
@@ -206,23 +206,23 @@ export class StalkView implements View {
         Math.sin(yaw),
         Math.cos(yaw),
       );
-      const { eyes: its, group, alarm } = one;
-      const wanted = headFactor(its.head) * stalk.shown * (group.wary > 0 ? DEER.waryBy : 1);
+      const { eyes: its, alarm, quarry, wary } = one;
+      const wanted = headFactor(its.head) * stalk.shown * wary * QUARRIES[quarry].sees;
       mind.x = mind.x ? lerp(mind.x, wanted, smooth(7)) : wanted;
       mind.y = alarm;
     }
   }
-  /** Those that may notice something. */
-  private near(): Deer[] {
-    const { deer, hero } = this.stage.game.home;
-    return deer.all
-      .filter(
-        ({ stands, flees, body }) => stands && !flees && distance(body.position, hero.position) < MATTERS,
-      )
+  /** Those that may notice something, the closest first. */
+  private near(): Prey[] {
+    const { stalk, hero } = this.stage.game.home;
+    const gap = ({ body }: Prey) => distance(body.position, hero.position);
+    return stalk.prey
+      .filter((one) => one.stands && !one.flees && gap(one) < MATTERS)
+      .sort((a, b) => gap(a) - gap(b))
       .slice(0, EYES);
   }
 
-  private hear({ at, away, sound, white }: GameEvents['deerHeard']): void {
+  private hear({ at, away, sound, white }: GameEvents['preyHeard']): void {
     const { stage, heard } = this;
     if (!stage.game.home.stalk.active) return;
     const free = heard.indexOf(null);
@@ -275,12 +275,12 @@ export class StalkView implements View {
     overlay.get(name)?.style.setProperty('--angle', `${(isLeft ? Math.PI - down : down).toFixed(3)}rad`);
   }
 
-  /** Above every deer that notices something: how sure it is. */
+  /** Above everybody who notices something: how sure they are. */
   private drawWatchers(): void {
     const { stage } = this;
-    const { stalk, deer, hero } = stage.game.home;
+    const { stalk, hero } = stage.game.home;
     const all = stalk.active
-      ? deer.all.filter(
+      ? stalk.prey.filter(
           ({ stands, alarm, body, held }) =>
             stands && held <= 0 && alarm > 0.03 && distance(body.position, hero.position) < 46,
         )
@@ -288,7 +288,7 @@ export class StalkView implements View {
     for (let i = 0; i < WATCHERS; i++) {
       const name = `watcher-${i}`;
       const one = all[i];
-      const at = one && stage.toScreen(one.body.position.x, ABOVE, one.body.position.z);
+      const at = one && stage.toScreen(one.body.position.x, TALL[one.quarry].above, one.body.position.z);
       const isOut = one !== undefined && (!at || offScreen(at));
       // One that looks up behind the hunter matters most of all.
       if (isOut && one.alarm >= ALARM.looks) this.beside(name, one.body.position);
@@ -313,7 +313,7 @@ export class StalkView implements View {
     const { position, previous } = target.body;
     const x = lerp(previous.x, position.x, frame.alpha);
     const z = lerp(previous.z, position.z, frame.alpha);
-    overlay.place('shot-ring', stage.toScreen(x, 1.05, z));
+    overlay.place('shot-ring', stage.toScreen(x, TALL[target.quarry].chest, z));
     const { gold, ring } = stalk;
     const size = (part: number) => (RING.to + part * (RING.from - RING.to)).toFixed(1);
     const [band, closing] = sign.querySelectorAll('circle');
@@ -330,26 +330,26 @@ export class StalkView implements View {
             : 'aims';
     if (sign.dataset.state !== state) sign.dataset.state = state;
   }
-  private fly({ from, to, seconds, isHit }: GameEvents['arrowLoosed']): void {
+  private fly({ from, to, seconds, isHit, quarry }: GameEvents['arrowLoosed']): void {
     const { arrow, stage } = this;
     const away = distance(from, to);
-    flight.set(to.x - from.x, isHit ? 0 : -0.9, to.z - from.z).normalize();
+    const last = isHit ? TALL[quarry].chest : 0.15;
+    flight.set(to.x - from.x, last - FLIES_FROM, to.z - from.z).normalize();
     turn.setFromUnitVectors(AHEAD, flight);
     arrow.setRotationFromMatrix(tilt.makeRotationFromQuaternion(turn));
     arrow.visible = true;
-    const last = isHit ? ARROW.to : 0.15;
     stage.tween(
       Math.max(0.05, seconds),
       (k) => {
         const arc = Math.sin(k * Math.PI) * away * 0.02;
-        arrow.position.set(lerp(from.x, to.x, k), lerp(ARROW.from, last, k) + arc, lerp(from.z, to.z, k));
+        arrow.position.set(lerp(from.x, to.x, k), lerp(FLIES_FROM, last, k) + arc, lerp(from.z, to.z, k));
         const { x, y, z } = arrow.position;
         stage.sparks.add({ x, y, z }, palette.white, { size: 0.24, life: 0.22 });
       },
       () => {
         arrow.visible = false;
         if (isHit)
-          stage.sparks.burst({ x: to.x, y: ARROW.to, z: to.z }, [palette.gold, palette.goldLight], 26, {
+          stage.sparks.burst({ x: to.x, y: last, z: to.z }, [palette.gold, palette.goldLight], 26, {
             up: 4,
           });
       },

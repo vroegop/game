@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { useLive } from '../../app/live';
 import { animalPicture } from '../../app/names';
 import { useGame } from '../../app/store';
-import { BOND, GOODS, livestockInfo, type LivestockId } from '../../core/data';
+import { BOND, entries, GOODS, livestockInfo, QUARRIES, type LivestockId } from '../../core/data';
 import { whoIn, type Barn } from '../../core/home/livestock';
 import { coinsFor, heartsOf, isGrown, isOld, isRare, type AnimalState } from '../../core/rules/livestock';
 import { Button } from '../../ui/Button';
@@ -12,12 +12,12 @@ import { Sheet } from '../../ui/Sheet';
 import { shortTime } from '../../ui/time';
 import type { SheetProps } from './SheetLayer';
 
-/** Everybody who lives in one home: how they are, how much they like the player, and a way to let one go. */
+/** Everybody who lives in one home: how they are, how much they like the player, and two ways for one to go. */
 export function AnimalsSheet({ leaving, onClose }: SheetProps) {
   const { livestock, pens } = useGame((s) => s.game.home);
   const [barn] = useState(() => livestock.open ?? livestock.nearest);
-  // Which one was tapped, because letting go cannot be undone.
-  const [asked, setAsked] = useState<AnimalState | null>(null);
+  // What was tapped, because neither can be undone.
+  const [asked, setAsked] = useState<Asked | null>(null);
   useLive(() => livestock.version);
   useSeconds();
   if (!barn) return null;
@@ -38,8 +38,8 @@ export function AnimalsSheet({ leaving, onClose }: SheetProps) {
             key={animal.name}
             barn={barn}
             animal={animal}
-            asked={asked === animal}
-            onAsk={() => setAsked(animal)}
+            asked={asked?.animal === animal ? asked.way : null}
+            onAsk={(way) => setAsked({ animal, way })}
           />
         ))}
         {!animals.length && <p className="note">{WAYS[who]}</p>}
@@ -54,11 +54,28 @@ export function AnimalsSheet({ leaving, onClose }: SheetProps) {
           Nobody is left alone: an old one only falls asleep for good when a grown child takes its place.
         </p>
         <p className="note">They like {GOODS[loves].name.toLowerCase()} best, and it makes them happy.</p>
+        {animals.some((animal) => isGrown(who, animal)) && (
+          <p className="note">
+            {MEAT[who]} That is for good, and only works in a pen. In the wild it takes a hunt.
+          </p>
+        )}
       </div>
     </Sheet>
   );
 }
 
+/** What somebody does with one: it moves to the village, or gives its meat. */
+type Way = 'go' | 'meat';
+interface Asked {
+  animal: AnimalState;
+  way: Way;
+}
+/** What one gives that does not live on. */
+const MEAT: Record<LivestockId, string> = {
+  hen: 'A grown hen gives chicken and feathers.',
+  sheep: 'A grown sheep gives mutton and wool.',
+  cow: 'A grown cow gives beef and a hide.',
+};
 /** How the first ones come. */
 const WAYS: Record<LivestockId, string> = {
   hen: 'Catch a wild hen and carry it here. Hens run in circles, and stumble now and then.',
@@ -75,8 +92,8 @@ const YOUNG_ONES: Record<LivestockId, string> = {
 interface RowProps {
   barn: Barn;
   animal: AnimalState;
-  asked: boolean;
-  onAsk: () => void;
+  asked: Way | null;
+  onAsk: (way: Way) => void;
 }
 function AnimalRow({ barn, animal, asked, onAsk }: RowProps) {
   const { livestock } = useGame((s) => s.game.home);
@@ -95,26 +112,46 @@ function AnimalRow({ barn, animal, asked, onAsk }: RowProps) {
       </small>
       <Hearts n={heartsOf(animal)} of={BOND.hearts} />
       {isGrown(who, animal) && (
-        <Button
-          look={asked ? 'gold' : 'sand'}
-          cue={asked ? null : undefined}
-          aria-label={
-            asked
-              ? `Yes, let ${name} go`
-              : `Let ${name} move to the village${coins ? ` for ${coins} coins` : ''}`
-          }
-          onClick={() => (asked ? livestock.giveAway(barn, animal) : onAsk())}
-        >
-          {asked ? 'Sure?' : 'Let go'}
-          {coins > 0 && (
+        <span className="deal__ways">
+          <Button
+            look={asked === 'go' ? 'gold' : 'sand'}
+            cue={asked === 'go' ? null : undefined}
+            aria-label={
+              asked === 'go'
+                ? `Yes, let ${name} go`
+                : `Let ${name} move to the village${coins ? ` for ${coins} coins` : ''}`
+            }
+            onClick={() => (asked === 'go' ? livestock.giveAway(barn, animal) : onAsk('go'))}
+          >
+            {asked === 'go' ? 'Sure?' : 'Let go'}
+            {coins > 0 && (
+              <span className="cost">
+                <i>
+                  <Picture id="coin" />
+                  {coins}
+                </i>
+              </span>
+            )}
+          </Button>
+          <Button
+            look={asked === 'meat' ? 'gold' : 'sand'}
+            cue={asked === 'meat' ? null : undefined}
+            aria-label={asked === 'meat' ? `Yes, take the meat of ${name}` : `Take the meat of ${name}`}
+            onClick={() => (asked === 'meat' ? livestock.takeMeat(barn, animal) : onAsk('meat'))}
+          >
+            {asked === 'meat' ? 'Sure?' : 'Meat'}
             <span className="cost">
               <i>
-                <Picture id="coin" />
-                {coins}
+                {entries(QUARRIES[who].gives).map(([good, n]) => (
+                  <Fragment key={good}>
+                    <Picture id={good} />
+                    {n > 1 && n}
+                  </Fragment>
+                ))}
               </i>
             </span>
-          )}
-        </Button>
+          </Button>
+        </span>
       )}
     </div>
   );

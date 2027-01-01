@@ -66,6 +66,15 @@ export class LivestockView implements View {
     });
     stage.on('animalPetted', ({ at, who, hearts }) => this.love(at.x, TALL[who], at.z, hearts > 0));
     stage.on('animalLeft', ({ at: { x, z } }) => stage.dust({ x, y: 0.4, z }, 14, 0.24));
+    stage.on('animalTaken', ({ at: { x, z }, who }) => {
+      stage.dust({ x, y: TALL[who] * 0.3, z }, who === 'hen' ? 12 : 22, 0.3);
+      if (who === 'hen')
+        stage.chips.burst({ x, y: 0.4, z }, palette.herding.feathers, 14, {
+          speed: 2.2,
+          up: 2.4,
+          size: 0.09,
+        });
+    });
     stage.on('animalCaught', ({ at: { x, z }, who }) => this.love(x, TALL[who], z, true));
     stage.on('troughFilled', ({ at, delay }) => this.spill(at, delay));
     stage.on('keeperFed', ({ at, delay }) => this.spill(at, delay));

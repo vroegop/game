@@ -147,11 +147,19 @@ export function todoOf(home: HomeSim, id: QuestId): Todo[] {
         line('Lead it into the pen', false),
       ];
     case 'deerhunt':
+    case 'henhunt':
     case 'deer':
       return [
         line('Make a bow', player.gear.bow > 0),
-        line('Carry arrows', stock.count('arrow') > 0),
-        line(id === 'deer' ? 'Hit a deer or a stag' : 'Start a hunt far from home', false),
+        line('Carry arrows', stock.arrows > 0),
+        line(
+          id === 'deer'
+            ? 'Hit a deer or a stag'
+            : id === 'henhunt'
+              ? 'Hit a wild hen'
+              : 'Start a hunt far from home',
+          false,
+        ),
       ];
     case 'homePoppy':
       return wishesOf('poppy');

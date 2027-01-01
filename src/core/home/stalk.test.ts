@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { DEER, HUNT, QUARRIES, SHOT, STEALTH, WHITE_STAG } from '../data';
+import { DEER, entries, FEATHERED, HUNT, QUARRIES, SHOT, STEALTH, WHITE_STAG } from '../data';
 import { Emitter } from '../events';
 import { Game, newGame, type GameState } from '../game';
 import type { GameEvents } from '../gameEvents';
 import { angleDelta, distance, headingTo, type Vec2 } from '../math';
 import { Rng } from '../rng';
 import { wearing } from '../rules/items';
+import { WildHen } from './catching';
 import type { Deer } from './deer';
 import { HOME_RIVER } from './island';
+import { companiesOf, type Prey } from './prey';
 import { inlandAt } from './sea';
 
 const DT = 1 / 60;
@@ -26,13 +28,13 @@ function start(change: (s: GameState) => void = () => undefined) {
   for (const type of [
     'huntRefused',
     'huntEnds',
-    'deerHeard',
+    'preyHeard',
     'twigSnaps',
     'hunterSteps',
-    'deerLooks',
+    'preyLooks',
     'huntNoticed',
-    'deerFlees',
-    'deerFell',
+    'preyFlees',
+    'preyFell',
     'arrowMissed',
     'whiteStagBows',
   ] as const)
@@ -80,7 +82,7 @@ describe('deer', () => {
     home.input.amount = 0.5;
     run(0.1);
     home.input.amount = 0;
-    expect(of('deerFlees')).toHaveLength(1);
+    expect(of('preyFlees')).toHaveLength(1);
     const from = { ...deer.body.position };
     run(2);
     expect(distance(from, deer.body.position)).toBeGreaterThan(6 * 2);
@@ -135,7 +137,7 @@ describe('a hunt', () => {
     const [nearest] = home.deer.by(home.hero.position);
     expect(distance(nearest!.at, home.hero.position)).toBeLessThan(HUNT.near[1] + 9);
     run(6);
-    expect(of('deerHeard').length).toBeGreaterThan(0);
+    expect(of('preyHeard').length).toBeGreaterThan(0);
   });
   it('costs no time of the day, and ends on the way home', () => {
     const { home, stalk, run, player, push, of } = start();
@@ -184,7 +186,7 @@ describe('a hunt', () => {
     stalk.start();
     const deer = meet(11, 0);
     push(0.3, 0);
-    for (let i = 0; i < 300 && !of('deerLooks').length; i++) run(DT);
+    for (let i = 0; i < 300 && !of('preyLooks').length; i++) run(DT);
     run(DT);
     expect(deer.pose).toBe('look');
     push(0, 0);
@@ -256,7 +258,7 @@ describe('a shot', () => {
     run(SHOT.draw + SHOT.swing / 2);
     stalk.loose();
     run(0.5);
-    expect(of('deerFell')).toHaveLength(1);
+    expect(of('preyFell')).toHaveLength(1);
     expect(deer.fallen).not.toBeNull();
     expect(player.xp.hunting).toBe(QUARRIES.stag.xp);
     expect(player.stock.count('arrow')).toBe(19);
@@ -323,6 +325,90 @@ describe('a shot', () => {
     run(0.5);
     expect(player.stock.count('arrow')).toBe(20);
     expect(deer.flees).toBe(false);
+  });
+});
+
+describe('cows, sheep and hens in the wild', () => {
+  const KINDS = ['cow', 'sheep', 'hen'] as const;
+  const firstOf = (home: Game['home'], who: (typeof KINDS)[number]): readonly Prey[] =>
+    who === 'cow'
+      ? home.herds.list[0]!.cows
+      : who === 'sheep'
+        ? home.catching.pairs[0]!.sheep
+        : home.catching.flocks[0]!;
+  /** A hunter in an empty wood with one of them, and the rest of its company beside it. */
+  const before = (who: (typeof KINDS)[number], away = 6, change?: (s: GameState) => void) => {
+    const all = start(change);
+    const { home, stalk, run, meet } = all;
+    stalk.start();
+    meet(300);
+    const members = firstOf(home, who);
+    for (const { members: others } of companiesOf(home))
+      if (!others.includes(members[0]!)) for (const other of others) other.body.place({ x: -400, z: 0 });
+    const { x, z } = home.hero.position;
+    for (const [i, one] of members.entries()) {
+      one.body.place({ x: x + i * 1.5, z: z + away }, 0);
+      if (one instanceof WildHen) one.at = { x, z: z + away };
+      Object.assign(one, { goal: null, pose: 'idle', stays: 1e6 });
+    }
+    stalk.turn(-stalk.look);
+    run(1 / 30);
+    return { ...all, one: members[0]!, members };
+  };
+  const shoot = ({ stalk, run }: ReturnType<typeof before>) => {
+    expect(stalk.draw()).toBe(true);
+    run(SHOT.draw + SHOT.swing / 2);
+    stalk.loose();
+    run(0.5);
+  };
+  it.each(KINDS)('fall at once (%s), leave what they give, and the others run', (who) => {
+    const all = before(who);
+    const { stalk, home, player, one, members, of, run } = all;
+    expect(stalk.target).toBe(one);
+    shoot(all);
+    expect(of('preyFell')).toHaveLength(1);
+    expect(one.fallen).not.toBeNull();
+    expect(members.slice(1).every((other) => other.stands)).toBe(true);
+    expect(of('preyFlees').some(({ event }) => (event as GameEvents['preyFlees']).who === who)).toBe(true);
+    expect(player.xp.hunting).toBe(QUARRIES[who].xp);
+    expect(player.quests.did(QUARRIES[who].deed)).toBeTruthy();
+    run(3);
+    expect(one.stands).toBe(false);
+    for (const [good, n] of entries(QUARRIES[who].gives))
+      expect(player.stock.count(good) + home.loose.filter((l) => l.what === good).length, good).toBe(n);
+  });
+  it.each(KINDS)('run from who comes too close and too loud (%s)', (who) => {
+    const { push, run, of } = before(who, 9);
+    push(1, 0);
+    run(3);
+    expect(of('preyFlees').some(({ event }) => (event as GameEvents['preyFlees']).who === who)).toBe(true);
+  });
+  it('notice a hunter later than deer do', () => {
+    const wait = (who: 'hen' | 'deer') => {
+      const all = who === 'hen' ? before('hen', 10) : start();
+      if (who === 'deer') {
+        all.stalk.start();
+        all.meet(10, 0);
+      } else for (const hen of all.home.catching.flocks[0]!) hen.body.place(hen.body.position, Math.PI);
+      let seconds = 0;
+      all.push(0.4, 0);
+      while (!all.of('preyFlees').length && seconds < 20) {
+        all.run(0.1);
+        seconds += 0.1;
+      }
+      return seconds;
+    };
+    expect(wait('hen')).toBeGreaterThan(wait('deer'));
+  });
+  it('are shot from further away with feathered arrows, which go first', () => {
+    const away = SHOT.reach * ((1 + FEATHERED.further) / 2);
+    const plain = before('cow', away);
+    expect(plain.stalk.canDraw).toBe(false);
+    const all = before('cow', away, (s) => (s.player.stock.pack.featherarrow = 2));
+    expect(all.stalk.canDraw).toBe(true);
+    shoot(all);
+    expect(all.of('preyFell')).toHaveLength(1);
+    expect([all.player.stock.count('featherarrow'), all.player.stock.count('arrow')]).toEqual([1, 20]);
   });
 });
 

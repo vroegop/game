@@ -33,13 +33,13 @@ export const PAGES = {
   animals: { name: 'Animals', ids: ['henhouse', 'sheepfold', 'cowshed'] },
   living: {
     name: 'Living',
-    ids: ['stool', 'table', 'armchair', 'sofa', 'rug', 'cowrug', 'bookcase', 'cabinet'],
+    ids: ['stool', 'table', 'armchair', 'sofa', 'rug', 'cowrug', 'woolrug', 'pillows'],
   },
-  kitchen: { name: 'Kitchen', ids: ['barrel', 'dinner', 'keg', 'fishbarrel', 'logs', 'cauldron'] },
+  kitchen: { name: 'Kitchen', ids: ['barrel', 'dinner', 'keg', 'fishbarrel', 'logs', 'cauldron', 'cabinet'] },
   lights: { name: 'Lights', ids: ['light', 'candles', 'lamp', 'lavalamp', 'beacon'] },
   work: {
     name: 'Work',
-    ids: ['crates', 'grindstone', 'workbench', 'wheelbarrow', 'loom', 'armorstand', 'dummy'],
+    ids: ['crates', 'grindstone', 'workbench', 'wheelbarrow', 'loom', 'bookcase', 'armorstand', 'dummy'],
   },
   decor: {
     name: 'Decor',

@@ -2,6 +2,7 @@ import {
   ARROW_WOOD,
   arrowCost,
   ARROWS,
+  FEATHERED,
   entries,
   FORGE_BLOWS,
   forgedFor,
@@ -127,6 +128,20 @@ export class Smithy {
       events.emit('arrowsMade', { at: anvil, n: gives, left });
       player.gain('crafting', xp);
       player.reach('arrows', gives);
+    });
+  }
+  /** Feathers on arrows that are there already. */
+  featherArrows(): boolean {
+    const { player, events } = this.home;
+    const { cost, gives, xp, level } = FEATHERED;
+    if (!player.meets({ skill: 'crafting', level })) return false;
+    return this.hammerOut(cost, true, (anvil) => {
+      const { stock } = player;
+      for (let i = 0; i < gives; i++) stock.pick('featherarrow');
+      const left = Math.min(...entries(cost).map(([good, n]) => Math.floor(stock.count(good) / n)));
+      events.emit('arrowsFeathered', { at: anvil, n: gives, left });
+      player.gain('crafting', xp);
+      player.reach('feathered', gives);
     });
   }
   makeRunes(id: RuneId): boolean {

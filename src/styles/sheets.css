@@ -795,7 +795,7 @@ h3.load {
 }
 .forge + .nails,
 .nails + .nails {
-  margin: 12px 0 0;
+  margin-block: 12px;
 }
 .nails--wanted {
   box-shadow: inset 0 0 0 3px var(--gold);
@@ -2148,8 +2148,18 @@ h3.load {
 .deal--animal .friend-hearts {
   grid-column: 2;
 }
-.deal--animal .btn {
+.deal--animal .deal__ways {
+  display: grid;
   grid-area: 1 / 3 / span 3;
+  gap: 7px;
+}
+.deal--animal .deal__ways .cost img {
+  width: 28px;
+  height: 28px;
+  margin-block: -4px;
+}
+.deal--animal .deal__ways .btn {
+  grid-area: auto;
   min-width: 84px;
 }
 .deal--gift {
