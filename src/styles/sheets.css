@@ -1715,9 +1715,132 @@ h3.load {
   gap: 2px;
   font-size: calc(17px * var(--text));
 }
-.slots--small .slot--priced b img {
+.slot--priced b img {
   width: 19px;
   height: 19px;
+}
+/* How many there are, beside what one brings. */
+.slot__count {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  min-width: 20px;
+  padding: 3px 5px;
+  border-radius: 9px;
+  background: var(--ink);
+  color: var(--cream);
+  font: 400 calc(13px * var(--text))/1 var(--font-display);
+  text-align: center;
+}
+.slot--wanted {
+  --rim: var(--gold);
+}
+.slot--less b {
+  color: var(--muted);
+}
+/* What somebody waits for */
+.wanted {
+  display: grid;
+  grid-template-columns: 1fr repeat(3, 66px);
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 11px;
+  padding: 8px 9px 8px 13px;
+  border-radius: 20px;
+  background: var(--card-chosen);
+  box-shadow: inset 0 0 0 3px var(--gold);
+}
+.wanted p {
+  margin: 0;
+}
+.wanted p b {
+  display: block;
+  font: 400 18px/1.1 var(--font-display);
+}
+.wanted p small {
+  display: block;
+  margin-top: 3px;
+  font-size: calc(13px * var(--text));
+  line-height: 1.15;
+  color: var(--muted);
+}
+.wanted__one {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  padding: 4px 2px 6px;
+  border-radius: 15px;
+  background: var(--tray);
+}
+.wanted__one[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 3px var(--gold-dark);
+}
+.wanted__one:disabled > img {
+  opacity: 0.45;
+}
+.wanted__one > img {
+  width: 42px;
+  height: 42px;
+}
+.wanted__one b {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font: 400 calc(16px * var(--text))/1 var(--font-display);
+}
+.wanted__one b img {
+  width: 18px;
+  height: 18px;
+}
+/* How many to sell */
+.sell {
+  display: grid;
+  grid-template-columns: 46px minmax(34px, auto) 46px auto 1fr;
+  align-items: center;
+  gap: 7px;
+}
+.sell output {
+  font: 400 23px/1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.sell .btn {
+  gap: 7px;
+  padding: 0 11px;
+  white-space: nowrap;
+}
+.sell .sell__step {
+  padding: 0;
+  font-size: 25px;
+}
+.sold {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 2px solid var(--light);
+}
+.sold:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.sold > img {
+  width: 30px;
+  height: 30px;
+}
+.sold span {
+  flex: 1;
+  min-width: 0;
+}
+.sold small {
+  display: block;
+  color: var(--warn);
+}
+.sold .btn {
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 11px;
+  font-size: calc(15px * var(--text));
 }
 .trade {
   display: grid;

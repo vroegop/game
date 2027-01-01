@@ -138,6 +138,7 @@ export interface GameEvents {
   itemTakenOff: { item: ItemId };
   gearChestOpened: undefined;
   itemSold: { item: ItemId; coins: number };
+  goodsSold: { good: GoodId; n: number; coins: number };
   coinsSpent: { n: number };
   /** From one bar and some wood. `left` is for how many more there is enough. */
   arrowsFeathered: { at: Vec2; n: number; left: number };

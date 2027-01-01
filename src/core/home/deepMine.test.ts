@@ -318,10 +318,10 @@ describe('Stones in jewelry', () => {
   it('come back when the jewelry is sold', () => {
     const { home, player } = start();
     player.items.keep({ id: 'minerring', stone: { id: 'jade', size: 2 } });
-    const { trader } = home.surprises;
-    trader.sell(0);
+    const { market } = home.surprises.trader;
+    market.sellItem(0);
     expect(player.stock.count('jade')).toBe(5);
-    expect(trader.sold).toEqual([{ id: 'minerring' }]);
+    expect(market.sold).toMatchObject([{ copy: { id: 'minerring' } }]);
   });
   it('are goods that weigh nothing', () => {
     for (const id of STONE_IDS) expect(isStone(id)).toBe(true);

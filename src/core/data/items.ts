@@ -1,8 +1,8 @@
 import { FORGE, HOLD, TIER, TIERS, toolGives, WARE_IDS, wareInfo, type Tier, type WareId } from './crafting';
-import { entries, total, type GoodId, type Goods } from './goods';
+import { total, type GoodId, type Goods } from './goods';
 import { XP, type Needs, type SkillId } from './skills';
 import type { StonePerk } from './stones';
-import { WORTH } from './surprises';
+import { coinsForGear } from './market';
 import type { Fighting } from './wildlands';
 
 /** What the hero wears by body part, the head first. All five of one kind are a set. */
@@ -73,8 +73,6 @@ export const METAL_SLOWS = 0.04;
 /** Places in the gear bag, which weighs nothing, and in the gear chests, which all open the same storage. */
 export const GEAR_BAG = 20;
 export const GEAR_CHEST = 80;
-/** Part of what the material is worth that the trader pays. */
-export const RESALE = 0.75;
 
 const METAL_BARS = {
   2: 'bar',
@@ -313,9 +311,6 @@ const STAT_WORDS: Record<keyof Stats, (n: number) => string> = {
   spell: (n) => `Spells hit ${percent(n)} harder`,
   pace: (n) => `Walk ${percent(n)} faster`,
 };
-/** Juno does not trade in everything, such as hides. That counts for next to nothing. */
-const worthOf = (cost: Goods) =>
-  Math.max(1, Math.round(entries(cost).reduce((sum, [good, n]) => sum + (WORTH[good] ?? 1) * n, 0) * RESALE));
 /** The part that a bow or a staff teaches of what a tool does. */
 const BOW_XP = 0.6;
 /** For a hide in a plain piece of leather. */
@@ -361,7 +356,7 @@ function collect(): Partial<Record<ItemId, ItemInfo>> {
             trains: skill === 'crafting' ? skill : 'smithing',
           },
         }),
-        worth: forging ? worthOf(forging.cost) : 1,
+        worth: forging ? coinsForGear(forging.cost) : 1,
       });
     }
   }
@@ -387,7 +382,7 @@ function collect(): Partial<Record<ItemId, ItemInfo>> {
           xp: Math.round(barXp(tier) * bars[i]!),
           trains: 'smithing',
         },
-        worth: worthOf(cost),
+        worth: coinsForGear(cost),
       });
     }
     const leather = LEATHER[slot];
@@ -408,7 +403,7 @@ function collect(): Partial<Record<ItemId, ItemInfo>> {
           trains: 'crafting',
           needle: !plain,
         },
-        worth: worthOf(cost),
+        worth: coinsForGear(cost),
       });
     }
     const cloth = CLOTH[slot];
@@ -429,7 +424,7 @@ function collect(): Partial<Record<ItemId, ItemInfo>> {
           trains: 'crafting',
           needle: true,
         },
-        worth: worthOf(cost),
+        worth: coinsForGear(cost),
       });
     }
   }
@@ -450,7 +445,7 @@ function collect(): Partial<Record<ItemId, ItemInfo>> {
         xp: perk ? level * 160 : Math.round(barXp(TIER.bronze) * total(cost)),
         trains: 'smithing',
       },
-      worth: worthOf(cost),
+      worth: coinsForGear(cost),
     });
   }
   return all;

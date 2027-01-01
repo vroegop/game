@@ -149,20 +149,22 @@ export const TRADER = {
   /** On the pages with coins. */
   counter: {
     buy: 'Coins only over here. They keep their worth on every shore.',
-    sell: 'Show me what you forged! I pay in coins, and somebody on the next shore will be glad.',
+    sell: 'I buy nearly everything! What you cooked or made brings the most.',
   },
   bye: 'New goods come in with the morning tide.',
 } as const;
 
 /** What the trader sells for coins. Crop seeds are of something that the player grew before. */
 export const COIN_WARES = {
-  worms: { n: 6, coins: 8 },
-  glowcaps: { n: 3, coins: 14 },
-  /** For each seed, this part of what the crop is worth. */
+  worms: { n: 6, coins: 30 },
+  glowcaps: { n: 3, coins: 60 },
+  /** For each seed, this part of what the crop costs. */
   cropSeeds: { n: 6, share: 0.7 },
-  treeSeeds: { n: 3, coins: 20 },
-  plan: 70,
-  map: 50,
+  treeSeeds: { n: 3, coins: 75 },
+  /** Kinds of materials from `STAPLES` and `FROM_AFAR`. Every step of the village adds one. */
+  goods: 2,
+  plan: 300,
+  map: 180,
 } as const;
 
 /** Swaps for something that the player needs a lot of. */

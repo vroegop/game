@@ -118,6 +118,7 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   itemWorn: ['snap', 'medium'],
   itemTakenOff: ['back', 'light'],
   itemSold: ['coin', 'light'],
+  goodsSold: ['coin', 'light'],
   coinsSpent: ['coin', 'light'],
   nailsMade: ['snap', 'light'],
   arrowsMade: ['snap', 'light'],
@@ -1308,10 +1309,13 @@ function aboutSurprise({
   chest,
   damaged,
 }: NonNullable<GameEvents['morning']['surprise']>): string {
-  if (id === 'trader')
-    return lucky
-      ? `${TRADER.name} has new goods in ${VILLAGE.name}, and a gift for you.`
-      : `${TRADER.name} has new goods in ${VILLAGE.name}.`;
+  if (id === 'trader') {
+    const [wanted] = useGame.getState().game.home.surprises.trader.market.wanted;
+    return [
+      `${TRADER.name} has new goods in ${VILLAGE.name}${lucky ? ', and a gift for you' : ''}.`,
+      wanted ? `They pay extra for ${GOODS[wanted].name.toLowerCase()} now.` : '',
+    ].join(' ');
+  }
   if (damaged)
     return `The storm damaged your boat. It sails slowly until you repair it.${chest ? ' But there is a treasure chest on the beach!' : ''}`;
   return chest
