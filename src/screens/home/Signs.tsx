@@ -1,5 +1,15 @@
 import type { PictureId } from '../../assets/pictures';
-import { entries, FIRE, JOBS, LANDMARKS, livestockInfo, REPAIRS, total, VILLAGE } from '../../core/data';
+import {
+  entries,
+  FIRE,
+  JOBS,
+  LANDMARKS,
+  livestockInfo,
+  REPAIRS,
+  total,
+  TRADER,
+  VILLAGE,
+} from '../../core/data';
 import type { BuildState } from '../../core/home/crew';
 import type { Neighbor } from '../../core/home/folk';
 import type { HearthState } from '../../core/home/hearths';
@@ -51,11 +61,11 @@ export function Signs({ hidden }: { hidden: boolean }) {
       {neighbors.map((neighbor) => (
         <FavorSign key={neighbor.id} neighbor={neighbor} />
       ))}
-      <div ref={overlay.ref('trader')} className="helper-sign helper-sign--calls">
-        <Ring>
-          <b>!</b>
-        </Ring>
-      </div>
+      <TraderSign />
+      <VillagerWords />
+      <i ref={overlay.ref('goal')} className="goal-touch">
+        <i />
+      </i>
       {stations.map((station) => (
         <StationSign key={station.key} station={station} />
       ))}
@@ -239,6 +249,33 @@ function FirePrice() {
     </div>
   );
 }
+/** Above the stall in the village, so that nobody has to ask around who trades. */
+function TraderSign() {
+  const { trader } = useGame((s) => s.game.home.surprises);
+  const hasGift = useLive(() => !!trader.today?.gift);
+  return (
+    <div ref={overlay.ref('trader')} className="trade-sign">
+      <div>
+        <Picture id="trader" />
+        <span>
+          <b>Trade</b>
+          <small>{hasGift ? 'A gift for you' : TRADER.name}</small>
+        </span>
+        {hasGift && <i className="dot" />}
+      </div>
+    </div>
+  );
+}
+/** What a villager says when the player comes by. */
+function VillagerWords() {
+  const speaks = useLive((g) => g.home.village.speaks);
+  return (
+    <div ref={overlay.ref('villager')} className="says">
+      {speaks && <p key={speaks.who.id}>{speaks.line}</p>}
+    </div>
+  );
+}
+
 /** Above a neighbour who can get what they asked for. */
 function FavorSign({ neighbor }: { neighbor: Neighbor }) {
   const { folk } = useGame((s) => s.game.home);

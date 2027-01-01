@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { VILLAGE, VILLAGE_STEPS, VILLAGER_IDS, VILLAGERS } from '../data';
+import { VILLAGE, VILLAGE_STEPS, VILLAGER_IDS, VILLAGERS, VILLAGERS_SAY } from '../data';
 import { Emitter } from '../events';
 import { Game, newGame, type GameState } from '../game';
 import type { GameEvents } from '../gameEvents';
@@ -181,5 +181,40 @@ describe('a save', () => {
     expect(save.home.village).toEqual({ known: false });
     expect(save.home.surprises.trader).toBeNull();
     expect(save.home.surprises.next).toBe('none');
+  });
+});
+
+describe('what villagers say', () => {
+  const near = (home: ReturnType<typeof start>['home'], i: number) => {
+    const { x, z } = home.village.people[i]!.body.position;
+    home.hero.place({ x: x + 1, z: z + 1 });
+  };
+  const visit = (change?: (state: GameState) => void) => {
+    const { home, events, run } = start((state) => {
+      known(state);
+      change?.(state);
+    });
+    const heard: string[] = [];
+    events.on('villagerSpeaks', () => heard.push(home.village.speaks!.line));
+    return { home, heard, run };
+  };
+
+  it('sends whoever never traded to the stall, once per visit and one at a time', () => {
+    const { home, heard, run } = visit();
+    near(home, 0);
+    run(1);
+    expect(heard).toHaveLength(1);
+    expect(heard[0]).toMatch(/Juno/);
+    expect(heard[0]).toMatch(/stripe/);
+    run(40);
+    expect(home.village.speaks?.who).not.toBe(home.village.people[0]);
+    expect(new Set(heard).size).toBe(heard.length);
+  });
+
+  it('is only a friendly word after the first trade', () => {
+    const { home, heard, run } = visit((state) => (state.player.quests.counts.trade = 1));
+    near(home, 0);
+    run(0.5);
+    expect(heard).toEqual([VILLAGERS_SAY.elder.hello]);
   });
 });

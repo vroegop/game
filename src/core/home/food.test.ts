@@ -77,10 +77,81 @@ describe('the kitchen', () => {
     player.stock.pick('grilled');
     home.hero.place({ x: -3, z: -1 });
     run(0.1);
-    expect(home.offer).toMatchObject({ id: 'eat' });
+    expect(home.offer).toMatchObject({ id: 'eat', label: 'Eat' });
     home.accept();
+    expect(home.menu).toEqual({ id: 'dishes' });
+    expect(player.energy.meals).toEqual([]);
+    home.kitchen.eat('grilled');
+    run(0.1);
+    expect(home.menu).toBeNull();
     expect(player.energy.pace).toBeCloseTo(pace * 1.2);
     expect(player.energy.left).toBeLessThan(ENERGY.tired);
+  });
+
+  describe('the dishes', () => {
+    const dine = () => {
+      const all = cook((s) => {
+        s.player.xp.cooking = 1100;
+        s.player.stock.pack = { grilled: 2, carrotsoup: 1 };
+      });
+      all.home.hero.place({ x: -3, z: -1 });
+      all.run(0.1);
+      return all;
+    };
+    it('stay open until the player picks one, closes them or walks on', () => {
+      const { home, run } = dine();
+      const isOpen = () => home.menu?.id === 'dishes';
+      home.accept();
+      run(3);
+      expect(isOpen()).toBe(true);
+      home.closeMenu();
+      run(0.1);
+      // Nothing is put away: the same button opens them again right here.
+      expect(home.shutMenu).toBeNull();
+      expect(home.offer).toMatchObject({ id: 'eat' });
+      home.accept();
+      home.input.amount = 1;
+      run(0.1);
+      expect(isOpen()).toBe(false);
+    });
+    it('open while walking, and the day goes on until the hero stands still', () => {
+      const { home, player, run } = dine();
+      home.input.amount = 1;
+      run(0.2);
+      home.accept();
+      const { left } = player.energy;
+      run(0.5);
+      expect(home.menu).toEqual({ id: 'dishes' });
+      expect(player.energy.left).toBeLessThan(left);
+      home.input.amount = 0;
+      run(0.1);
+      const still = player.energy.left;
+      run(1);
+      expect(player.energy.left).toBe(still);
+      expect(home.menu).toEqual({ id: 'dishes' });
+    });
+    it('show what is left for the second meal of the day, and then nothing', () => {
+      const { home, run } = dine();
+      expect(home.kitchen.dishes).toEqual(['grilled', 'carrotsoup']);
+      home.accept();
+      home.kitchen.eat('carrotsoup');
+      run(2);
+      expect(home.menu).toBeNull();
+      expect(home.offer).toMatchObject({ id: 'eat' });
+      expect(home.kitchen.dishes).toEqual(['grilled']);
+      home.kitchen.eat('grilled');
+      run(2);
+      expect(home.offer?.id).not.toBe('eat');
+    });
+    it('do not come back after the player did something else', () => {
+      const { home, run } = dine();
+      home.accept();
+      home.sheetOpen = true;
+      run(0.1);
+      home.sheetOpen = false;
+      run(0.1);
+      expect(home.menu).toBeNull();
+    });
   });
 
   it('opens the stew at level 10', () => {

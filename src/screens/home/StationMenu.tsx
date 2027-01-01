@@ -1,7 +1,7 @@
 import { type ComponentProps, type Ref, useEffect, useRef, useState } from 'react';
 import { useLive } from '../../app/live';
 import { overlay } from '../../app/overlay';
-import { CAN_FILLS, WATER_HELPS } from '../../app/feedback';
+import { CAN_FILLS, percent, WATER_HELPS, workText } from '../../app/feedback';
 import { say } from '../../app/messages';
 import { explainPrice, type Price } from '../../app/priceTip';
 import { animalPicture, nameOf, STUCK } from '../../app/names';
@@ -10,6 +10,8 @@ import {
   COW,
   cropInfo,
   livestockInfo,
+  mealInfo,
+  PERKS,
   type FeedId,
   FEED,
   FIRE,
@@ -27,6 +29,7 @@ import {
   type GoodId,
   type JobId,
   type LivestockId,
+  type MealId,
 } from '../../core/data';
 import type { Cow } from '../../core/home/herds';
 import { whoIn, type Barn } from '../../core/home/livestock';
@@ -36,6 +39,7 @@ import type { Station } from '../../core/home/works';
 import type { Vec2 } from '../../core/math';
 import { lanesOf, queueTime, runsOf } from '../../core/rules/workQueue';
 import type { Stock } from '../../core/rules/stock';
+import { mealGives } from '../../core/rules/energy';
 import { isRipe, sownFor } from '../../core/rules/fields';
 import { audio } from '../../platform/audio';
 import { haptic } from '../../platform/haptics';
@@ -47,6 +51,7 @@ import { Icon } from '../../ui/Icon';
 import { Lock, NoteLock } from '../../ui/Lock';
 import { Picture } from '../../ui/Picture';
 import { QuickCard, QuickMenu } from '../../ui/QuickMenu';
+import { MealsLeft } from '../sheets/KitchenSheet';
 import { ActionButton } from './ActionButton';
 import { refuse } from '../../ui/refuse';
 import { Ring } from '../../ui/Ring';
@@ -66,6 +71,7 @@ const menus = {
   field: FieldMenu,
   cow: CowMenu,
   barn: BarnMenu,
+  dishes: DishesMenu,
 } satisfies Record<Exclude<Menu['id'], 'campfire'>, unknown>;
 
 /** The menu of what the hero stands at. It opens and closes by itself. */
@@ -400,6 +406,63 @@ function Fuel({ good, onFull }: { good: GoodId; onFull: () => void }) {
       <span ref={card} className="quick-card__about">
         {isFull ? 'It is full' : count ? `Add ${FUEL[good]}` : 'You have none'}
       </span>
+    </QuickCard>
+  );
+}
+
+// ---------- What to eat ----------
+
+/** The dishes that the player has with them. A tap eats one. */
+function DishesMenu({ leaving }: Props) {
+  const { kitchen } = useGame((s) => s.game.home);
+  const dishes = useLive(() => kitchen.dishes);
+  // The last look stays while the menu leaves, also after the last meal of the day.
+  const [shown, setShown] = useState(dishes);
+  if (!leaving && dishes.join() !== shown.join()) setShown(dishes);
+  return (
+    <Panel
+      label="Dishes"
+      leaving={leaving}
+      top={
+        <p>
+          <b>What will you eat?</b>
+          <small>
+            <MealsLeft />
+          </small>
+        </p>
+      }
+    >
+      {shown.map((meal) => (
+        <DishCard key={meal} meal={meal} />
+      ))}
+    </Panel>
+  );
+}
+
+function DishCard({ meal }: { meal: MealId }) {
+  const { home, player } = useGame((s) => s.game);
+  const { name, boost, perk } = mealInfo(meal);
+  const count = useLive(() => player.stock.count(meal));
+  const isWanted = useLive(() => home.kitchen.wanted === meal);
+  // What it adds to the meals of today. The same perk twice does nothing more.
+  const eaten = useLive(() => player.energy.boost);
+  const isNew = useLive(() => !!perk && !player.energy.has(perk));
+  const [now, then] = [mealGives(eaten), mealGives(eaten + boost)];
+  const [faster, more] = [then.faster - now.faster, then.more - now.more];
+  const work = workText(faster, more);
+  const also = perk && isNew && PERKS[perk].text;
+  return (
+    <QuickCard
+      label={`Eat ${name.toLowerCase()}, ${[work, also].filter(Boolean).join(', ')}, you have ${count}`}
+      className={`quick-card--dish ${isWanted ? 'quick-card--wanted' : ''}`}
+      onPick={() => home.kitchen.eat(meal)}
+    >
+      <Picture id={meal} />
+      <i className="quick-card__count">{count}</i>
+      <b>{name}</b>
+      {faster > 0.001 && <span className="quick-card__about">{percent(faster)} faster</span>}
+      {more > 0.001 && <span className="quick-card__about">+{percent(more)} wood and ore</span>}
+      {also && <em>{also}</em>}
     </QuickCard>
   );
 }

@@ -1,6 +1,7 @@
 import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLive } from '../../app/live';
 import { FIRE_PICTURES, landmarkPicture } from '../../app/names';
+import { aboutSign, stillNeeded } from '../../app/signs';
 import { useGame } from '../../app/store';
 import {
   isIslet,
@@ -38,11 +39,13 @@ import {
 } from '../../render/chart';
 import { calm } from '../../render/engine/frame';
 import { Button } from '../../ui/Button';
+import { Cost } from '../../ui/Cost';
 import { Icon } from '../../ui/Icon';
 import { Picture } from '../../ui/Picture';
 import { useClock } from '../../ui/hooks';
 import { shortTime } from '../../ui/time';
 import { Sheet } from '../../ui/Sheet';
+import { useNextStep } from '../home/NextStep';
 import { MapMover } from './mapMover';
 import { MapPlace, QuickMovesPanel } from './QuickMoves';
 import type { SheetProps } from './SheetLayer';
@@ -80,11 +83,16 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
   /** Where the player may want to go quickly. */
   const [chosen, setChosen] = useState<string | null>(null);
   const places = useLive((g) => g.home.quickMoves.list);
-  /** A sign on the map is a button when the player can move there. */
-  const placeAt = (key: string) => {
-    const place = places.find((one) => one.key === key);
-    return place && { chosen: chosen === key, onChoose: () => setChosen(key) };
-  };
+  /** The sign that the player tapped, by the name that it has in the world. */
+  const [asked, setAsked] = useState<{ key: string; sign: string } | null>(null);
+  /** Every sign on the map is a button. `key` is the same as for a quick move, when there is one. */
+  const placeAt = (key: string, sign: string) => ({
+    chosen: asked ? asked.key === key : chosen === key,
+    onChoose: () => {
+      setAsked({ key, sign });
+      setChosen(places.some((one) => one.key === key) ? key : null);
+    },
+  });
   const whole = useMemo(() => ({ version, view: wholeView(explorer) }), [explorer, version]).view;
   const labels = useMemo(() => ({ version, list: regionLabels(explorer) }), [explorer, version]).list;
   // It starts with the whole map, and looks closer around the place where the player opened it.
@@ -101,6 +109,7 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
   useLayoutEffect(() => mover.drew(look.drawn), [mover, look.drawn]);
   const choose = (key: string) => {
     setChosen(key);
+    setAsked(null);
     const place = places.find((one) => one.key === key);
     if (place) mover.show(place);
   };
@@ -171,9 +180,14 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
           if (known || !boat.reaches(id)) return null;
           const [x, z] = (isIslet(id) ? isletInfo(id) : isleInfo(id)).at;
           return (
-            <span key={id} className="map__sign map__sign--unknown map__sign--sea" style={towards({ x, z })}>
-              <b>?</b>
-            </span>
+            <MapPlace
+              {...placeAt(id, 'unknown-land')}
+              key={id}
+              className="map__sign--unknown map__sign--sea"
+              style={towards({ x, z })}
+            >
+              <b aria-label="Land in the mist">?</b>
+            </MapPlace>
           );
         })}
         {LANDMARK_IDS.map((id) => {
@@ -181,12 +195,16 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
           const next = target?.type === 'place' && target.id === id;
           return (
             <MapPlace
+              {...placeAt(id, next ? 'edge' : isFound ? id : 'unknown')}
               key={id}
-              move={placeAt(id)}
               className={`${isFound ? '' : 'map__sign--unknown'} ${isFound && !repairs.isDone(id) ? 'map__sign--ruin' : ''} ${next ? 'map__sign--goal map__at--edge' : ''}`}
               style={towards(LANDMARK_SPOTS[id])}
             >
-              {isFound ? <Picture id={landmarkPicture(id)} label={LANDMARKS[id].name} /> : <b>?</b>}
+              {isFound ? (
+                <Picture id={landmarkPicture(id)} label={LANDMARKS[id].name} />
+              ) : (
+                <b aria-label="Something old">?</b>
+              )}
               {isFound && !repairs.isDone(id) && (
                 <i className="map__broken">
                   <Picture id="hammer" label="To be repaired" />
@@ -196,30 +214,45 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
           );
         })}
         {beds.map((bed) => (
-          <MapPlace key={bed.key} move={placeAt(`home:${bed.key}`)} style={towards(bed)}>
+          <MapPlace {...placeAt(`home:${bed.key}`, 'house')} key={bed.key} style={towards(bed)}>
             <Picture id="house" label="Your house" />
           </MapPlace>
         ))}
         {!beds.length && (
-          <MapPlace move={placeAt('home')} style={towards(CAMP)}>
+          <MapPlace {...placeAt('home', 'camp')} style={towards(CAMP)}>
             <Picture id="bed" label="Your camp" />
           </MapPlace>
         )}
         {explorer.stones.map((id) => (
-          <MapPlace key={id} move={placeAt(id)} className="map__sign--stone" style={at(waystoneAt(id))}>
+          <MapPlace
+            {...placeAt(id, 'stone')}
+            key={id}
+            className="map__sign--stone"
+            style={at(waystoneAt(id))}
+          >
             <Picture id="waystone" label={WAYSTONES[id].name} />
           </MapPlace>
         ))}
         {home.herds.onMap.map(({ at: meadow, cows }) => (
-          <span key={cows[0]!.number} className="map__sign map__sign--herd" style={towards(meadow)}>
+          <MapPlace
+            {...placeAt(`cow${cows[0]!.number}`, 'cow')}
+            key={cows[0]!.number}
+            className="map__sign--herd"
+            style={towards(meadow)}
+          >
             <Picture id="cow" label="Cows" />
-          </span>
+          </MapPlace>
         ))}
         {(['hen', 'sheep'] as const).flatMap((who) =>
           home.catching.placesOf(who).map((place, i) => (
-            <span key={`${who}${i}`} className="map__sign map__sign--herd" style={towards(place)}>
+            <MapPlace
+              {...placeAt(`${who}${i}`, who)}
+              key={`${who}${i}`}
+              className="map__sign--herd"
+              style={towards(place)}
+            >
               <Picture id={who} label={`Wild ${livestockInfo(who).herd.toLowerCase()}`} />
-            </span>
+            </MapPlace>
           )),
         )}
         {helpers.map((helper) => (
@@ -228,13 +261,14 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
         {greatFires.list
           .filter((fire) => fire.isFound && !(target?.type === 'greatfire' && target.fire === fire.id))
           .map(({ id, x, z, isLit, info }) => (
-            <span
+            <MapPlace
+              {...placeAt(`fire-${id}`, `fire-${id}`)}
               key={id}
-              className={`map__sign ${isLit ? 'map__sign--lit' : 'map__sign--ruin'}`}
+              className={isLit ? 'map__sign--lit' : 'map__sign--ruin'}
               style={towards({ x, z })}
             >
               <Picture id={FIRE_PICTURES[id]} label={info.name} />
-            </span>
+            </MapPlace>
           ))}
         {folk.living.map((neighbor) => (
           <i
@@ -246,19 +280,19 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
         ))}
         {[...strangers.list, ...folk.campers].map(({ id, name, fire }) =>
           explorer.knows(fire) && !(target?.type === 'person' && target.id === id) ? (
-            <span key={id} className="map__sign" style={towards(fire)}>
+            <MapPlace {...placeAt(id, `stranger-${id}`)} key={id} style={towards(fire)}>
               <Picture id={id} label={name} />
-            </span>
+            </MapPlace>
           ) : null,
         )}
         {surprises.wreck && surprises.hasSalvage && target?.type !== 'wreck' && (
-          <span className="map__sign" style={towards(surprises.wreck)}>
+          <MapPlace {...placeAt('storm', 'wreck')} style={towards(surprises.wreck)}>
             <Picture id="flotsam" label="The wreck on the beach" />
-          </span>
+          </MapPlace>
         )}
         {village.known && (
           <MapPlace
-            move={placeAt('village')}
+            {...placeAt('village', 'village')}
             className={target?.type === 'trader' ? 'map__sign--goal map__at--edge' : ''}
             style={towards(SQUARE)}
           >
@@ -266,23 +300,28 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
           </MapPlace>
         )}
         {treasure && (
-          <span
-            className={`map__cross ${target?.type === 'treasure' ? 'map__cross--goal map__at--edge' : ''}`}
+          <Button
+            look="plain"
+            className={`map__place map__cross ${target?.type === 'treasure' ? 'map__cross--goal map__at--edge' : ''}`}
             style={towards(treasure)}
-            role="img"
             aria-label="Buried treasure"
+            onClick={placeAt('treasure', 'treasure').onChoose}
           >
             <Icon name="close" />
-          </span>
+          </Button>
         )}
         {goal && target?.type !== 'treasure' && (
-          <span className="map__sign map__sign--goal map__at--edge" style={towards(goal)}>
+          <MapPlace
+            {...placeAt('goal', 'edge')}
+            className="map__sign--goal map__at--edge"
+            style={towards(goal)}
+          >
             <Picture id={questInfo(pinned).icon} label="Your quest" />
-          </span>
+          </MapPlace>
         )}
         {boat.id && (
           <MapPlace
-            move={placeAt('boat')}
+            {...placeAt('boat', 'boat')}
             className="map__sign--boat map__at--edge"
             style={towards(boat.body.position)}
           >
@@ -314,6 +353,7 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
           {look.isCloser ? 'Whole map' : 'Look closer'}
         </Button>
       </div>
+      {asked && <SignNote key={asked.key} sign={asked.sign} />}
       <QuickMovesPanel chosen={chosen} onChoose={choose} />
       <p className="note map__note">
         {treasure
@@ -342,6 +382,26 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
         )}
       </ul>
     </Sheet>
+  );
+}
+
+/** Why the sign that the player tapped is on the map. */
+function SignNote({ sign }: { sign: string }) {
+  const about = useLive((g) => aboutSign(sign, g));
+  const quest = useLive((g) => g.player.quests.pinned);
+  const step = useNextStep(quest);
+  if (!about) return null;
+  const { picture, name, why, goods } = about;
+  const needs = stillNeeded(goods);
+  return (
+    <section className="map-sign" role="status">
+      <Picture id={picture} />
+      <div>
+        <b>{name}</b>
+        <p>{why || <>Your quest leads here. {step}</>}</p>
+        {Object.keys(needs).length > 0 && <Cost goods={needs} />}
+      </div>
+    </section>
   );
 }
 

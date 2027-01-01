@@ -6,7 +6,6 @@ import {
   CROP_IDS,
   CROPS,
   FIELD,
-  MEALS,
   MILLING,
   QUEST_IDS,
   questInfo,
@@ -409,10 +408,10 @@ describe('meals from the fields', () => {
     expect(energy.perk('feet')).toBeGreaterThan(1);
     expect(player.hearts).toBe(hearts + 1);
     expect(helperRate('wood', player.levels)).toBeGreaterThan(0);
-    expect(home.kitchen.best).toBeNull();
+    expect(home.kitchen.dishes).toEqual([]);
     energy.meals = [];
     Object.assign(player.stock.chest, { carrotsoup: 1, grilled: 1 });
-    expect(MEALS[home.kitchen.best!].boost).toBe(Math.max(MEALS.carrotsoup.boost, MEALS.grilled.boost));
+    expect(home.kitchen.dishes).toEqual(['grilled', 'carrotsoup']);
   });
 });
 
@@ -452,10 +451,10 @@ describe('the way to a harvest', () => {
     expect(now.home.guide.next()).toMatchObject({ step: { do: 'eat' }, landmark: null });
     expect(player.gear.hoe).toBe(0);
   });
-  it('offers the soup of the quest before better meals, also beside the fire', () => {
+  it('shows the soup of the quest before better meals, also beside the fire', () => {
     const { home, player, run } = start((s) => void (s.player.quests.pinned = 'soup'));
     Object.assign(player.stock.chest, { carrotsoup: 1, grilled: 1, fish: 2 });
-    expect(home.kitchen.best).toBe('grilled');
+    expect(home.kitchen.dishes).toEqual(['carrotsoup', 'grilled']);
     const { fire } = home.kitchen;
     for (const at of [
       home.freeSpot({ x: fire.x, z: fire.z + 2 }),
@@ -463,9 +462,11 @@ describe('the way to a harvest', () => {
     ]) {
       home.hero.place(at);
       run(1.5);
-      expect((home.beside ?? home.offer)?.label).toBe('Eat carrot soup');
+      expect((home.beside ?? home.offer)?.label).toBe('Eat');
     }
-    (home.beside ?? home.offer)!.run();
+    home.accept(home.beside ?? home.offer);
+    expect(home.menu).toEqual({ id: 'dishes' });
+    home.kitchen.eat('carrotsoup');
     expect(player.quests.did('soup')).toBe(true);
   });
   it('sends someone who already ate to bed first', () => {

@@ -1,8 +1,12 @@
 import { useEffect, useRef } from 'react';
 import { controls } from '../../app/controls';
 import { useLive } from '../../app/live';
+import { overlay } from '../../app/overlay';
+import { aboutSign } from '../../app/signs';
 import { useGame } from '../../app/store';
 import { TAP_HEIGHT, total } from '../../core/data';
+import { audio } from '../../platform/audio';
+import { haptic } from '../../platform/haptics';
 import { useGestures } from '../../platform/useGestures';
 import type { Zoom } from '../../platform/useStick';
 import { useLinger } from '../../ui/hooks';
@@ -22,6 +26,7 @@ import { Quest } from './Quest';
 import { Sun } from './Sun';
 import { Scene } from './Scene';
 import { RestNote } from './RestNote';
+import { canAsk } from './SignCard';
 import { Signs } from './Signs';
 import { WorkSwitch } from './WorkSwitch';
 import { ZoomButton } from './ZoomButton';
@@ -33,10 +38,17 @@ const zoom: Zoom = {
   },
 };
 
-/** A tap on a tree or rock works on it. */
+/** A tap on a sign tells why it is there, and one on a tree or rock works on it. */
 function tapWorld(x: number, y: number): void {
   const { ground } = controls;
-  if (ground) useGame.getState().game.home.tapAt(ground.under(x, y), ground.under(x, y, TAP_HEIGHT));
+  const { game, sign: shown } = useGame.getState();
+  const sign = canAsk(game) ? overlay.under(x, y).find((name) => aboutSign(name, game)) : undefined;
+  if (sign || shown) useGame.setState({ sign: sign && sign !== shown ? sign : null });
+  if (sign) {
+    audio.play('open');
+    return haptic('light');
+  }
+  if (ground) game.home.tapAt(ground.under(x, y), ground.under(x, y, TAP_HEIGHT));
 }
 
 /** With the string pulled the hunter stands still, and every finger aims. */
