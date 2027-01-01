@@ -255,9 +255,9 @@ export const palette = {
   cabinet: { cloth: '#7a2f52', sea: '#3f9fd0', land: '#7fb653' },
   /** Statues of the hero: stone, bronze, silver and gold. */
   statue: [
-    { body: '#b9bfce', band: '#7f859b' },
+    { body: '#a0937f', band: '#73685a' },
     { body: '#ad7a42', band: '#5c8a74' },
-    { body: '#dce4f2', band: '#a3aec4' },
+    { body: '#e9f1ff', band: '#6f95d6' },
     { body: '#ffcb45', band: '#e39a24' },
   ],
   /** Capes and banners of mastery. The sign has its color, a darker and a lighter one. */
