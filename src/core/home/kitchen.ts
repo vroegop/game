@@ -22,7 +22,7 @@ export class Kitchen {
   }
   /** The closest fire, also when it is out. */
   get fire(): Vec2 {
-    const { camps, hero, greatFire } = this.home;
+    const { camps, hero, greatFireHere: greatFire } = this.home;
     const camp = camps.nearest(hero.position);
     const closer = distance(greatFire, hero.position) < distance(camp, hero.position);
     return greatFire.isLit && closer ? greatFire : camp;

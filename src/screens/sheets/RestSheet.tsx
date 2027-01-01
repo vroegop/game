@@ -16,7 +16,7 @@ import {
 import { mealGives } from '../../core/rules/energy';
 import { trophyPicture } from '../../app/names';
 import { Icon } from '../../ui/Icon';
-import { Lock, PlanLock } from '../../ui/Lock';
+import { PieceLock } from '../../ui/Lock';
 import { Picture } from '../../ui/Picture';
 import { Sheet } from '../../ui/Sheet';
 import type { SheetProps } from './SheetLayer';
@@ -95,7 +95,7 @@ function adviceFor(slows: boolean, left: number): string {
 }
 
 function Kind({ id, has }: { id: PieceId; has: boolean }) {
-  const { name, comfort, needs, giftOf } = pieceInfo(id);
+  const { name, comfort } = pieceInfo(id);
   const lock = useLive((g) => g.home.lockOn(id));
   return (
     <div
@@ -105,7 +105,7 @@ function Kind({ id, has }: { id: PieceId; has: boolean }) {
     >
       <Picture id={id} />
       <b>{name}</b>
-      {lock && (needs ? <Lock {...needs} /> : <PlanLock from={giftOf} />)}
+      {lock && <PieceLock id={id} />}
       <i>{has ? <Icon name="check" /> : `+${comfort}`}</i>
     </div>
   );

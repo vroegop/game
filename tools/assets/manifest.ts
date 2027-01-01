@@ -24,6 +24,12 @@ const LOREKEEPER = 'KayKit Mystery Monthly Series 6 (1.1)/1 - July 2025 - Loreke
 const WEREWOLF = 'KayKit Mystery Monthly Series 4 (1.1)/4 - October 2023 - Werewolf/characters/gltf';
 const AVIAN = 'KayKit Mystery Monthly Series 6 (1.1)/9 - March 2026 - Avian Swordsman/assets/gltf';
 const FARMERS = 'KayKit Mystery Monthly Series 6 (1.1)/12 - June 2026 - Farmers/characters';
+const AVIANS = AVIAN.replace('assets/gltf', 'characters');
+const CAVEMEN = CAVEMAN.replace('assets/gltf', 'characters');
+const HELPERS = ELVES.replace('assets/gltf', 'characters');
+const CLERIC = 'KayKit Mystery Monthly Series 6 (1.1)/3 - September 2025 - Cleric';
+const MAGICAL = 'KayKit Mystery Monthly Series 6 (1.1)/11 - May 2026 - Magical Girl/characters';
+const MIXED = 'KayKit Mixed Bag 2/Assets/gltf';
 
 /** Skinned characters. One file each, merged to one draw call per material. */
 export const characters = {
@@ -39,6 +45,13 @@ export const characters = {
   elder: `${LOREKEEPER}/Lorekeeper.glb`,
   /** On an ordinary day. */
   werewolf: `${WEREWOLF}/Werewolf_Man.glb`,
+  /** The people of the far islands. */
+  shipwright: `${AVIANS}/AvianSwordsman.glb`,
+  goldsmith: `${PALADIN}/Paladin.glb`,
+  weaver: `${MAGICAL}/MagicalGirl.glb`,
+  gardener: `${CAVEMEN}/Caveman.glb`,
+  iceFisher: `${HELPERS}/Helper_A.glb`,
+  runecarver: `${CLERIC}/characters/Cleric.glb`,
   skeletonMinion: 'KayKit Skeletons 1.1/characters/gltf/Skeleton_Minion.glb',
   skeletonWarrior: 'KayKit Skeletons 1.1/characters/gltf/Skeleton_Warrior.glb',
   skeletonGolem: 'KayKit Skeletons 1.1/characters/gltf/Skeleton_Golem.glb',
@@ -292,6 +305,13 @@ export const kits = {
     minersKeg: `${DUNGEON}/bucket_pickaxes.gltf`,
     barrow: `${FARMERS.replace('characters', 'assets/gltf')}/wheelbarrow_empty.gltf`,
 
+    /** What the neighbours of the far islands give. */
+    goldMirror: `${MIXED}/ornate_mirror.gltf`,
+    sled: `${MIXED}/sled.gltf`,
+    roundRug: 'KayKit Holiday Bits 1.0/Assets/gltf/carpet_round_large.gltf',
+    mushroomBasket: `${WITCH}/Basket_Mushrooms.gltf`,
+    moonBasin: `${CLERIC}/assets/gltf/Cleric_Font.gltf`,
+
     cog: `${RESOURCES}/Parts_Cog.gltf`,
     chestLarge: `${DUNGEON}/chest_large.gltf`,
     /** Gold coins, for on the counter of the trader. */
@@ -350,10 +370,20 @@ export const painted: ReadonlySet<string> = new Set([
   'barrow',
   'coins',
   'chestGear',
+  'goldMirror',
+  'sled',
+  'roundRug',
+  'mushroomBasket',
+  'moonBasin',
 ]);
 
 /** Small things with more triangles than anyone can see. The number is the part that is kept. */
 export const simplified: Record<string, number> = {
+  goldMirror: 0.5,
+  sled: 0.5,
+  roundRug: 0.5,
+  mushroomBasket: 0.4,
+  moonBasin: 0.5,
   rod: 0.22,
   float: 0.35,
   cauldron: 0.3,

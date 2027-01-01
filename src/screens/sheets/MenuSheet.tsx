@@ -1,10 +1,12 @@
 import { type ComponentType, useState } from 'react';
 import { useLive } from '../../app/live';
+import { GREAT_FIRE } from '../../core/data';
 import type { Player } from '../../core/player';
 import { Button } from '../../ui/Button';
 import { Sheet } from '../../ui/Sheet';
 import { Backpack } from './Backpack';
 import { CropBook } from './CropBook';
+import { FireBook } from './FireBook';
 import { FishBook } from './FishBook';
 import { Gear } from './Gear';
 import { Settings } from './Settings';
@@ -17,16 +19,18 @@ const tabs = {
   skills: { name: 'Skills', Page: Skills },
   fish: { name: 'Fish book', Page: FishBook },
   crops: { name: 'Crop book', Page: CropBook },
+  fires: { name: 'Book of fires', Page: FireBook },
   settings: { name: 'Settings', Page: Settings },
 } satisfies Record<string, { name: string; Page: ComponentType }>;
 type TabId = keyof typeof tabs;
 /** On the tab itself there is little room. */
-const SHORT: Partial<Record<TabId, string>> = { fish: 'Fish', crops: 'Crops' };
+const SHORT: Partial<Record<TabId, string>> = { fish: 'Fish', crops: 'Crops', fires: 'Fires' };
 
 /** A book opens once the player has begun with what it is about. */
 const BEGUN: Partial<Record<TabId, (player: Player) => boolean>> = {
   gear: ({ quests }) => quests.did('forge'),
   fish: ({ rod, fish }) => rod > 0 || Object.keys(fish).length > 0,
+  fires: ({ quests }) => quests.times('fire') >= GREAT_FIRE.board,
   crops: ({ gear, crops }) => gear.hoe > 0 || Object.keys(crops).length > 0,
 };
 

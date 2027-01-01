@@ -10,8 +10,10 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
+import { FIRE_PICTURES } from '../../src/app/names';
 import { PICTURE_IDS, type PictureId } from '../../src/assets/pictures';
 import {
+  FIRE_IDS,
   FISH_IDS,
   GOOD_IDS,
   isToolSlot,
@@ -66,6 +68,12 @@ const PORTRAITS: Partial<Record<PictureId, number>> = {
   poppy: 0.45,
   torben: 0.45,
   wren: 0.45,
+  kiri: 0.45,
+  idris: 0.45,
+  hana: 0.45,
+  moss: 0.45,
+  nils: 0.45,
+  runa: 0.45,
   grumm: 0.58,
   skitter: 0.42,
   whisper: 0.42,
@@ -208,11 +216,21 @@ function subject(models: Models, id: PictureId): readonly [Object3D, Direction] 
     case 'poppy':
     case 'torben':
     case 'wren':
+    case 'kiri':
+    case 'idris':
+    case 'hana':
+    case 'moss':
+    case 'nils':
+    case 'runa':
       return [models.character(LOOKS_OF[id]), [0.35, 0.15, 1.5]];
-    case 'greatfire': {
-      const fire = build(greatFire(6, { bench: false }));
-      const { y, size } = flameOf(6)!;
-      const flame = new GreatFlame();
+    case 'greatfire':
+    case 'sunbowl':
+    case 'lanterntree':
+    case 'icecrown': {
+      const of = FIRE_IDS.find((fire) => FIRE_PICTURES[fire] === id)!;
+      const fire = build(greatFire(6, { fire: of, bench: false }));
+      const { y, size } = flameOf(6, of)!;
+      const flame = new GreatFlame(false, palette.greatFire[of].flames);
       flame.object.position.y = y;
       flame.object.scale.setScalar(size);
       return [new Group().add(fire, flame.object), [1, 0.45, 1.5]];

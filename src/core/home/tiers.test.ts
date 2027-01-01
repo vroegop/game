@@ -3,7 +3,7 @@ import {
   CRATERS,
   GEAR_IDS,
   gearInfo,
-  GREAT_FIRE,
+  GREAT_FIRES,
   HOLD,
   isWood,
   NAILS,
@@ -83,7 +83,8 @@ const smithy = (
   isLit = false,
 ) =>
   start((s) => {
-    if (isLit) s.home.greatFire = { x: 30, z: 30, step: GREAT_FIRE.steps.length, left: {}, blows: 0 };
+    if (isLit)
+      s.home.greatFires.home = { x: 30, z: 30, step: GREAT_FIRES.home.steps.length, left: {}, blows: 0 };
     if (pinned) Object.assign(s.player.quests, { done: QUEST_IDS.filter((id) => id !== pinned), pinned });
     Object.assign(s.player.items.worn, wearing({ axe: tier, pick: tier }).worn);
     skilled(s, levels);

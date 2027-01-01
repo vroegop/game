@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GREAT_FIRE, PIECES, type FolkId, type Goods, type PieceId, type QuestId } from '../data';
+import { GREAT_FIRES, PIECES, type FolkId, type Goods, type PieceId, type QuestId } from '../data';
 import { Game, newGame, type GameState } from '../game';
 import type { Vec2 } from '../math';
 import { Rng } from '../rng';
@@ -156,9 +156,9 @@ describe('build mode', () => {
 describe('the way to a village', () => {
   const village = (step: number, chest: Goods, pinned: QuestId, living: FolkId[] = []) =>
     start(chest, [], ({ player, home }) => {
-      const { x, z } = GREAT_FIRE.spots[0]!;
-      const now = GREAT_FIRE.steps[step]!;
-      home.greatFire = { x, z, step, left: 'bring' in now ? { ...now.bring } : {}, blows: 0 };
+      const { x, z } = GREAT_FIRES.home.spots[0]!;
+      const now = GREAT_FIRES.home.steps[step]!;
+      home.greatFires.home = { x, z, step, left: 'bring' in now ? { ...now.bring } : {}, blows: 0 };
       home.folk.living = living.map((id) => ({ id, done: 0, favor: null, last: null }));
       if (!living.length) home.folk.promised = ['poppy'];
       const done = [...FIRST_DAY, 'smelt', 'forge', 'embers', 'hearth'] as QuestId[];
@@ -177,7 +177,7 @@ describe('the way to a village', () => {
     });
     const { at } = village(3, { stone: 60, bronzebar: 6 }, 'pillars', ['poppy', 'torben']);
     expect(at(FAR)).toMatchObject({
-      step: { do: 'bring', to: 'greatfire' },
+      step: { do: 'bring', to: 'fire:home' },
       landmark: { type: 'greatfire' },
     });
   });

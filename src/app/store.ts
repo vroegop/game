@@ -20,6 +20,7 @@ export type SheetId =
   | 'talk'
   | 'folk'
   | 'board'
+  | 'fires'
   | 'rest'
   | 'trade'
   | 'away'
@@ -120,7 +121,7 @@ export const useGame = create<GameStore>((set, get) => ({
     get().openSheet(null);
     get().game.home.sheetOpen = true;
     clearBanner();
-    set({ scene: { id, shot: 0, dark: id === 'opening' }, overview: false });
+    set({ scene: { id, shot: 0, dark: id !== 'morning' }, overview: false });
   },
   endScene: () => {
     if (!get().scene) return;

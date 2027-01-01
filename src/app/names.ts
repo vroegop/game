@@ -10,6 +10,7 @@ import {
   timberOf,
   trophyOf,
   type CaptainId,
+  type FireId,
   type LandmarkId,
   type ItemId,
   type WareId,
@@ -24,6 +25,14 @@ export const itemPicture = (id: ItemId): PictureId => (id === 'rod1' ? 'rod' : i
 /** The tool that the player has now, or the first one there is. */
 export const toolPicture = (tool: WareId, tier: Tier): PictureId =>
   itemPicture((itemOf(tool, tier) ?? forgedFor(tool)[0]!).id);
+
+/** The Great Fires as they look when they burn. */
+export const FIRE_PICTURES = {
+  home: 'greatfire',
+  golden: 'sunbowl',
+  blossom: 'lanterntree',
+  frost: 'icecrown',
+} as const satisfies Record<FireId, PictureId>;
 
 /** An oak is also a kind of wood, so the Great Oak has a picture with another name. */
 export const landmarkPicture = (id: LandmarkId): PictureId => (id === 'oak' ? 'greatoak' : id);

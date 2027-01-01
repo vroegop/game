@@ -1,4 +1,13 @@
-import { FAVORS, folkInfo, SKILLS, TRADER, type FolkId, type Needs } from '../core/data';
+import {
+  FAVORS,
+  folkInfo,
+  pieceInfo,
+  SKILLS,
+  TRADER,
+  type FolkId,
+  type Needs,
+  type PieceId,
+} from '../core/data';
 import { Icon } from './Icon';
 
 /** What a skill still has to be before this opens. */
@@ -19,8 +28,14 @@ export function NoteLock({ children }: { children: string }) {
     </span>
   );
 }
+/** Whatever a piece still waits for. */
+export function PieceLock({ id }: { id: PieceId }) {
+  const { needs, giftOf, fourFires } = pieceInfo(id);
+  if (fourFires) return <NoteLock>Light all four fires</NoteLock>;
+  return needs ? <Lock {...needs} /> : <PlanLock from={giftOf} />;
+}
 /** A neighbour shows it to a friend, or else the trader has the plan for this. */
-export function PlanLock({ from }: { from?: FolkId | undefined }) {
+function PlanLock({ from }: { from?: FolkId | undefined }) {
   if (from)
     return (
       <span className="lock" aria-label={`${folkInfo(from).name} shows you at ${FAVORS.gift} hearts`}>

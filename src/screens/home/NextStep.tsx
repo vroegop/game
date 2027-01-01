@@ -3,16 +3,20 @@ import {
   CROPS,
   entries,
   GOODS,
+  GREAT_FIRES,
   LANDMARKS,
   pieceInfo,
   TRADER,
   VILLAGE,
   SKILLS,
+  type FireId,
   type LandmarkId,
   type QuestId,
   type SkillId,
 } from '../../core/data';
-import type { Landmark, Step } from '../../core/home/guide';
+import type { FireSite, Landmark, Step } from '../../core/home/guide';
+import type { LandId } from '../../core/rules/stock';
+import { useGame } from '../../app/store';
 import { siteName } from '../../core/home/crew';
 import { Cost } from '../../ui/Cost';
 
@@ -24,9 +28,14 @@ export function useNextStep(id: QuestId) {
   return landmark && wayTo(landmark, found);
 }
 
-const placeName = (id: LandmarkId | 'greatfire') =>
-  id === 'greatfire' ? 'the Great Fire' : LANDMARKS[id].name.replace('The', 'the');
-const isPlace = (to: string): to is LandmarkId | 'greatfire' => to === 'greatfire' || to in LANDMARKS;
+const fireName = (id: FireId) => GREAT_FIRES[id].name.replace('The', 'the');
+const placeName = (id: LandmarkId | FireSite) =>
+  isFire(id) ? fireName(id.split(':')[1] as FireId) : LANDMARKS[id].name.replace('The', 'the');
+const isFire = (to: string): to is FireSite => to.startsWith('fire:');
+const isPlace = (to: string): to is LandmarkId | FireSite => isFire(to) || to in LANDMARKS;
+
+const isleName = (id: LandId) => (id === 'home' ? 'Homestead Isle' : GREAT_FIRES[id].isle);
+const isFound = (id: FireId) => useGame.getState().game.home.greatFires.of(id).isFound;
 
 /** What to do for a skill that something else waits for. */
 const TRAINING: Partial<Record<SkillId, string>> = {
@@ -57,8 +66,23 @@ function Words({ step }: { step: Step }) {
       return 'Go back to your camp to build';
     case 'bring':
       return `Bring it to ${isPlace(step.to) ? placeName(step.to) : `the ${step.to}`}`;
+    case 'load':
+      return (
+        <>
+          Bring <Cost goods={step.goods} later /> aboard
+        </>
+      );
+    case 'fetch':
+      return (
+        <>
+          Fetch <Cost goods={step.goods} later /> from {isleName(step.from)}
+        </>
+      );
+    case 'sail':
+      return `Sail to ${isleName(step.isle)}`;
     case 'work':
-      return `${step.label} at ${placeName(step.at)}`;
+      // Lighting a fire already says which one.
+      return step.label.includes(placeName(step.at)) ? step.label : `${step.label} at ${placeName(step.at)}`;
     case 'smelt':
       return `Tap the ${GOODS[step.bar].name.toLowerCase()}`;
     case 'light':
@@ -180,9 +204,11 @@ function wayTo(landmark: Landmark, found: readonly LandmarkId[]): string | null 
     case 'treasure':
       return 'Go to the cross on your map';
     case 'greatfire':
-      return 'Go to the Great Fire';
+      return isFound(landmark.fire)
+        ? `Go to ${fireName(landmark.fire)}`
+        : 'Follow the arrow to something old';
     case 'board':
-      return 'Go to the board by the Great Fire';
+      return `Go to the board by ${fireName(landmark.fire)}`;
     case 'plan':
     case 'home':
       return 'Go to the house';

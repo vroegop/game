@@ -5,6 +5,7 @@ import type {
   CropId,
   ItemId,
   DutyId,
+  FireId,
   FolkId,
   HelperId,
   BaitId,
@@ -360,16 +361,18 @@ export interface GameEvents {
   /** A helper with no way out was set free on the nearest open spot. */
   helperFreed: { from: Vec2; to: Vec2 };
 
-  // The Great Fire and its village
-  fireFed: { good: GoodId };
-  fireBlow: { at: Vec2; move: RepairMove };
+  // The Great Fires and their villages
+  /** The player came across the ruin of one on a far island. */
+  fireFound: { fire: FireId };
+  fireFed: { fire: FireId; good: GoodId };
+  fireBlow: { fire: FireId; at: Vec2; move: RepairMove };
   /** `step` steps are done now. */
-  fireStep: { step: number; of: number };
+  fireStep: { fire: FireId; step: number; of: number };
   /** Everything was brought, but more people have to live here first. */
-  fireWaits: { folk: number };
-  /** It burns, and the mist leaves the isle. */
-  fireLit: undefined;
-  /** Someone of the old village camps on the isle. */
+  fireWaits: { fire: FireId; folk: number };
+  /** It burns, and the mist leaves the isle. `lit` is how many do now. */
+  fireLit: { fire: FireId; lit: number };
+  /** Someone of the old village camps on their isle. */
   folkCame: { id: FolkId };
   folkTalks: { id: FolkId };
   folkMovedIn: { neighbor: Neighbor };

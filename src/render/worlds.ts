@@ -121,7 +121,7 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
         new BuildsView(stage),
         new StrangersView(stage),
         new HerdsView(stage),
-        new GreatFireView(stage),
+        ...stage.game.home.greatFires.list.map((fire) => new GreatFireView(stage, fire)),
         new NeighborsView(stage),
         new ShoreView(stage),
         new VillageView(stage),

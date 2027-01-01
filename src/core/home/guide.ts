@@ -3,6 +3,11 @@ import {
   entries,
   FOLK_IDS,
   folkInfo,
+  folkOf,
+  farQuest,
+  isFarQuest,
+  isLight,
+  wallOf,
   FIRE,
   FLINT_PICK_COST,
   FURNITURE,
@@ -52,6 +57,9 @@ import {
   type BarId,
   type OreId,
   type CropId,
+  type FireId,
+  type FarQuestId,
+  type FireQuest,
   type FolkId,
   type GoodId,
   type Goods,
@@ -69,18 +77,19 @@ import {
 } from '../data';
 import { FIELD } from './builder';
 import type { Camp } from './camps';
-import { HOME_QUESTS } from './folk';
+import { HOME_QUESTS, type Neighbor } from './folk';
 import type { Craft, HomeSim, Site } from './home';
 import { distance, type Vec2 } from '../math';
 import { stateOf } from '../rules/houses';
 import { inRoom, type Room } from '../rules/grid';
+import type { LandId } from '../rules/stock';
 import { comingFrom } from '../rules/workQueue';
 import { HOME_RIVER } from './island';
 import { LANDMARK_SPOTS } from './layout';
 import type { Loose } from './loose';
 import type { PersonId } from './strangers';
 import { VILLAGE_GATE } from './villageLayout';
-import { outerAt } from './sea';
+import { landAt, outerAt } from './sea';
 import type { Piece } from './pieces';
 import type { Plant, Rock, Tree } from './plants';
 
@@ -99,7 +108,8 @@ export type Landmark =
   | { type: 'person'; id: PersonId; at: Vec2 }
   | { type: 'place'; id: LandmarkId; at: Vec2 }
   | { type: 'waystone'; at: Vec2 }
-  | { type: 'wreck' | 'trader' | 'village' | 'treasure' | 'greatfire' | 'board'; at: Vec2 }
+  | { type: 'greatfire' | 'board'; fire: FireId; at: Vec2 }
+  | { type: 'wreck' | 'trader' | 'village' | 'treasure'; at: Vec2 }
   /** The house that something belongs in. */
   | { type: 'home'; at: Vec2 }
   /** A wild crop, for its seeds. */
@@ -116,9 +126,14 @@ export type Step =
   | { do: 'goHome' }
   /** The same, for what each campfire has one of. */
   | { do: 'goCamp' }
-  | { do: 'bring'; to: 'furnace' | 'house' | 'gate' | 'dock' | 'greatfire' | LandmarkId }
+  | { do: 'bring'; to: 'furnace' | 'house' | 'gate' | 'dock' | LandmarkId | FireSite }
   /** Something to do with the button at a ruin. */
-  | { do: 'work'; at: 'greatfire' | LandmarkId; label: string }
+  | { do: 'work'; at: LandmarkId | FireSite; label: string }
+  /** An isle across the sea needs this, and it is here: bring it on board. */
+  | { do: 'load'; goods: Goods; isle: IsleId }
+  /** It is in the chests of another land. */
+  | { do: 'fetch'; goods: Goods; from: LandId }
+  | { do: 'sail'; isle: LandId }
   /** In the menu of the furnace, which is open. */
   | { do: 'smelt'; bar: BarId }
   | { do: 'wait'; at: StationId }
@@ -178,6 +193,9 @@ export type Step =
   /** At the loom, and in its menu. */
   | { do: 'weave'; isOpen: boolean };
 
+/** A Great Fire as a place to go to. */
+export type FireSite = `fire:${FireId}`;
+
 /** What cannot go on with a full backpack. */
 const FILLS_PACK: readonly Step['do'][] = ['get', 'farm', 'train'];
 /** Paces that a longer way to a better tree has to be worth. */
@@ -226,6 +244,9 @@ const ABROAD: Partial<Record<GoodId, IsleId>> = Object.fromEntries(
     return tide ? [[tide.good, id]] : [];
   }),
 );
+const LANDS: readonly LandId[] = ['home', ...ISLE_IDS];
+/** These lead over the sea by themselves, or are only an aim. */
+const NEEDS_NO_BOAT: readonly Landmark['type'][] = ['boat', 'islet', 'dock'];
 const isBar = (good: GoodId): good is BarId => (BAR_IDS as readonly GoodId[]).includes(good);
 const isCrop = (good: GoodId): good is CropId => good in CROPS;
 const isRock = (good: GoodId): good is RockKind => good in ROCKS;
@@ -238,6 +259,7 @@ export class Guide {
   private readonly home: HomeSim;
   /** Set on the way to the landmark, so that the words and the arrow always agree. */
   private step: Step | null = null;
+  private readonly finds = new Map<LandId, Set<GoodId>>();
   constructor(home: HomeSim) {
     this.home = home;
   }
@@ -245,8 +267,16 @@ export class Guide {
   /** Where to go, and what to do. Also for a quest that the player only looks at in the list. */
   next(id: QuestId = this.home.player.quests.pinned): { landmark: Landmark | null; step: Step | null } {
     this.step = null;
-    const landmark = this.find(id);
-    return this.toColdFire(id) ?? this.toEmptyPack() ?? { landmark, step: this.step };
+    const landmark = isFarQuest(id) ? this.findFar(farQuest(id)) : this.find(id);
+    const way = this.overSea(landmark);
+    return this.toColdFire(id) ?? this.toEmptyPack() ?? { landmark: way, step: this.step };
+  }
+  /** Nobody can walk to what is on another land, so the arrow leads to the boat. */
+  private overSea(landmark: Landmark | null): Landmark | null {
+    const { boat, hero } = this.home;
+    if (!landmark || !boat.built || boat.aboard || NEEDS_NO_BOAT.includes(landmark.type)) return landmark;
+    if (this.home.sameLand(placeOf(landmark), hero.position)) return landmark;
+    return { type: 'boat', at: boat.body.position };
   }
   /** Without a fire nobody can sleep, so in the evening it goes before everything else. */
   private toColdFire(id: QuestId): { landmark: Landmark | null; step: Step } | null {
@@ -278,8 +308,14 @@ export class Guide {
   /** The piece that the pinned quest asks for, to put first in the build menu. */
   wantedPiece(): PieceId | null {
     const { pieces, player } = this.home;
+    const { pinned } = player.quests;
+    if (isFarQuest(pinned)) {
+      const { isle, quest } = farQuest(pinned);
+      if (this.neighborQuest) return this.wantedByNeighbor(this.neighborQuest).piece;
+      return quest === 'settle' ? this.wantedToSettle(isle) : null;
+    }
     const missing = (id: PieceId) => (pieces.has(id) ? null : id);
-    switch (player.quests.pinned) {
+    switch (pinned) {
       case 'chest':
         return 'chest';
       case 'smelt':
@@ -342,7 +378,7 @@ export class Guide {
     if (!next?.wish) return { piece: next ? 'bed' : null, room };
     const { wish } = next;
     if ('has' in wish) return { piece: wish.has, room };
-    return { piece: 'style' in wish ? 'wallStone' : null, room };
+    return { piece: 'style' in wish ? wallOf(wish.style) : null, room };
   }
   /** The room where the wanted piece belongs, for build mode to start in. */
   get wantedRoom(): Room | null {
@@ -354,6 +390,9 @@ export class Guide {
     const camper = folk.camper(id);
     if (camper && !camper.promised) return { type: 'person', id, at: camper.body.position };
     const { piece, room } = this.wantedByNeighbor(id);
+    const { isle } = folkInfo(id);
+    const over = this.toIsleWith(isle, this.costOf(piece));
+    if (over) return over;
     if (!room) {
       const byWater = folkInfo(id).wishes.some((wish) => 'near' in wish);
       if (!byWater || plan.at || this.hasLooseWalls) return this.toHouse(piece);
@@ -428,13 +467,18 @@ export class Guide {
     if (isClose || camps.allows(id, position)) return null;
     const [camp] = camps.used
       .filter(({ open }) => open || HOUSE_PIECES.includes(id))
+      // Rather one that the player can walk to.
+      .filter((camp, _, all) => {
+        const isHere = (at: Vec2) => this.home.sameLand(at, position);
+        return isHere(camp) || !all.some(isHere);
+      })
       .sort((a, b) => distance(a, position) - distance(b, position));
     if (!camp) return null;
     this.step = { do: 'goHome' };
     return { type: 'camp', at: camp };
   }
 
-  private find(id: QuestId): Landmark | null {
+  private find(id: Exclude<QuestId, FarQuestId>): Landmark | null {
     const { player, gate, kitchen } = this.home;
     const { stock, gear } = player;
     switch (id) {
@@ -528,7 +572,12 @@ export class Guide {
       case 'favors':
       case 'friend':
       case 'friends':
+      case 'allfriends':
         return this.toFavor();
+      case 'fourfires': {
+        const next = this.home.greatFires.list.find((fire) => !fire.isLit && fire.isFound);
+        return next ? this.toGreatFire(next.id) : null;
+      }
       case 'mendLighthouse':
         return this.ruin('lighthouse');
       case 'mendMill':
@@ -674,7 +723,7 @@ export class Guide {
   /** What a site still needs, and then the site. It takes goods bit by bit, so a full load is enough to go. */
   private toSite(
     left: Goods,
-    to: 'gate' | 'dock' | 'greatfire' | LandmarkId,
+    to: 'gate' | 'dock' | LandmarkId | FireSite,
     landmark: Landmark,
     isNear = false,
   ): Landmark {
@@ -864,29 +913,160 @@ export class Guide {
     return this.piece('anvil');
   }
 
-  /** What the Great Fire still needs, and then the fire itself. */
-  private toGreatFire(): Landmark {
-    const { greatFire } = this.home;
-    const landmark: Landmark = { type: 'greatfire', at: greatFire };
+  /** What a Great Fire still needs, and then the fire itself. */
+  private toGreatFire(id: FireId = 'home'): Landmark {
+    const greatFire = this.home.greatFires.of(id);
+    const landmark: Landmark = { type: 'greatfire', fire: id, at: greatFire };
+    const to: FireSite = `fire:${id}`;
     if (!total(greatFire.left)) {
       const { folkNeeded: folk, now } = greatFire;
       if (folk) this.step = { do: 'welcome', folk };
-      else if (now && 'label' in now) this.step = { do: 'work', at: 'greatfire', label: now.label };
+      else if (now && 'label' in now) this.step = { do: 'work', at: to, label: now.label };
       return landmark;
     }
-    return this.toSite(greatFire.left, 'greatfire', landmark, greatFire.isNear);
+    const over = this.toIsleWith(id, greatFire.left);
+    return over ?? this.toSite(greatFire.left, to, landmark, greatFire.isNear);
   }
+
+  // ---------- The far islands ----------
+
+  private findFar({ isle, quest }: { isle: IsleId; quest: FireQuest }): Landmark | null {
+    const fire = this.home.greatFires.of(isle);
+    const [one, two] = folkOf(isle) as [FolkId, FolkId];
+    switch (quest) {
+      case 'find':
+        return this.toIsle(isle) ?? { type: 'greatfire', fire: isle, at: fire };
+      case 'settle': {
+        const wanted = this.wantedToSettle(isle);
+        const here = landAt(this.home.hero.position) === isle;
+        return this.toIsleWith(isle, this.costOf(wanted)) ?? (here ? this.toHouse(wanted) : null);
+      }
+      case 'meet1':
+        return this.camp(one);
+      case 'meet2':
+        return this.camp(two);
+      case 'home1':
+        return this.toNeighborHome(one);
+      case 'home2':
+        return this.toNeighborHome(two);
+      default:
+        return this.toGreatFire(isle);
+    }
+  }
+  /** For a first house of the player on an island. */
+  private wantedToSettle(isle: IsleId): PieceId | null {
+    const { pieces, plan } = this.home;
+    const empty = pieces.rooms.some((room) => {
+      const [x, z] = room.squares[0]!;
+      return landAt({ x, z }) === isle && stateOf(room, pieces.list) === 'empty';
+    });
+    return empty ? 'bed' : plan.at ? null : this.wantedForWalls();
+  }
+  private costOf(piece: PieceId | null): Goods {
+    return piece && piece !== 'house' ? this.home.saleOf(piece).cost : {};
+  }
+  /** What can be felled or mined on a land. */
+  private foundOn(land: LandId): Set<GoodId> {
+    let found = this.finds.get(land);
+    if (!found) {
+      found = new Set();
+      for (const plant of this.home.plants.list)
+        if (plant.type !== 'sapling' && landAt(plant) === land)
+          found.add(plant.type === 'tree' ? timberOf(plant.kind).gives : plant.kind);
+      this.finds.set(land, found);
+    }
+    return found;
+  }
+  /** A boat that crosses the sea, and the way over. Null when the player is there. */
+  private toIsle(isle: LandId): Landmark | null {
+    const { hero, boat, dock } = this.home;
+    if (landAt(hero.position) === isle && !boat.aboard) return null;
+    if (!boat.built || boat.info.reach < Infinity)
+      return this.sourceOf(boatInfo('sailboat').cost) ?? { type: 'dock', at: dock };
+    this.step = { do: 'sail', isle };
+    const at = isle === 'home' ? dock : boat.destination((id) => id === isle);
+    return this.atSea() ?? { type: 'islet', at };
+  }
+  /**
+   * The way to an island with goods for it. First everything that it does not have itself, as much as fits on board,
+   * then the crossing. On the island it leads back for what is still in the chests of another land. Null when the
+   * player is there and nothing has to be fetched.
+   */
+  private toIsleWith(land: LandId, goods: Goods): Landmark | null {
+    if (land === 'home') return landAt(this.home.hero.position) === 'home' ? null : this.fetched(goods);
+    const { boat, player, hero } = this.home;
+    const { stock } = player;
+    if (landAt(hero.position) === land && !boat.aboard) return this.fetched(goods);
+    if (!boat.built || boat.info.reach < Infinity) return this.toIsle(land);
+    const own = this.foundOn(land);
+    const needs = entries(goods)
+      .filter(([good]) => !own.has(good))
+      .map(
+        ([good, n]) => [good, n - (stock.hasChestOn(land) ? (stock.chestOf(land)[good] ?? 0) : 0)] as const,
+      )
+      .filter(([, n]) => n > 0);
+    const carried = (good: GoodId) => (stock.hold[good] ?? 0) + (stock.pack[good] ?? 0);
+    const short = needs.filter(([good, n]) => !isLight(good) && carried(good) < n);
+    const light = needs.filter(([good, n]) => isLight(good) && carried(good) < n);
+    const isPacked = !short.length || !stock.holdFree;
+    if ((isPacked && !light.length) || boat.aboard) return this.toIsle(land);
+    // No more than fits on board now.
+    let free = stock.holdFree;
+    const load = short.flatMap(([good, n]) => {
+      const part = Math.min(free, n - carried(good));
+      free -= part;
+      return part > 0 ? [[good, part] as const] : [];
+    });
+    const loaded = Object.fromEntries(load.map(([good, n]) => [good, n + carried(good)]));
+    const source = this.sourceOf({ ...loaded, ...Object.fromEntries(light) });
+    if (source) return source;
+    this.step = { do: 'load', goods: Object.fromEntries(load), isle: land };
+    return { type: 'boat', at: boat.body.position };
+  }
+  /** Goods that are missing here but lie in the chests of another land. */
+  private fetched(goods: Goods): Landmark | null {
+    const { stock } = this.home.player;
+    const here = landAt(this.home.hero.position);
+    if (!here) return null;
+    const own = this.foundOn(here);
+    const missing = entries(stock.missing(goods)).filter(([good]) => !own.has(good));
+    if (!missing.length) return null;
+    // What is here already goes to work first.
+    if (entries(goods).some(([good, n]) => n > 0 && stock.count(good))) return null;
+    for (const from of LANDS) {
+      if (from === here || !stock.hasChestOn(from)) continue;
+      const there = missing.flatMap(([good, n]) => {
+        const part = Math.min(n, stock.chestOf(from)[good] ?? 0);
+        return part ? [[good, part] as const] : [];
+      });
+      if (!there.length) continue;
+      const way = this.toIsle(from);
+      this.step = { do: 'fetch', goods: Object.fromEntries(there), from };
+      return way;
+    }
+    return null;
+  }
+
   private camp(id: FolkId): Landmark | null {
     const camper = this.home.folk.camper(id);
     return camper ? { type: 'person', id, at: camper.body.position } : null;
   }
   /** What the easiest request asks for, and then the board. */
   private toFavor(): Landmark | null {
-    const { folk, greatFire, player } = this.home;
+    const { folk, greatFires, player, hero } = this.home;
+    const here = landAt(hero.position);
+    const isHere = (neighbor: Neighbor) => neighbor.fire.id === here;
+    // A trip over the sea only for a request when nobody has one on this side.
+    const near = folk.asking.filter(isHere);
     const short = (goods: Goods) => total(player.stock.missing(goods));
-    const [next] = [...folk.asking].sort((a, b) => short(folk.costOf(a)) - short(folk.costOf(b)));
+    const [next] = (near.length ? near : folk.asking).sort(
+      (a, b) => short(folk.costOf(a)) - short(folk.costOf(b)),
+    );
     if (!next) return null;
-    return this.sourceOf(folk.costOf(next)) ?? { type: 'board', at: greatFire.board };
+    const { id } = next.fire;
+    const cost = folk.costOf(next);
+    const board: Landmark = { type: 'board', fire: id, at: greatFires.of(id).board };
+    return this.toIsleWith(id, cost) ?? this.sourceOf(cost) ?? board;
   }
 
   /** The field, with what to do there: sow the right thing, water it, or wait. */
@@ -1158,7 +1338,13 @@ export class Guide {
     const plant =
       plants.nearest(hero.position, (p) => wanted(p) && !HOME_RIVER.between(hero.position, p)) ??
       plants.nearest(hero.position, wanted);
-    return plant?.type === 'tree' ? { type: 'plant', plant } : null;
+    if (plant?.type === 'tree') return { type: 'plant', plant };
+    // It does not grow on this side of the water.
+    const far = plants.nearest(
+      hero.position,
+      (p) => p.type === 'tree' && p.index !== null && timberOf(p.kind).gives === gives,
+    );
+    return far ? (this.atSea() ?? { type: 'islet', at: far }) : null;
   }
   /** What the next axe or pickaxe still needs, or the anvil. */
   private better(tool: 'axe' | 'pick'): Landmark | null {

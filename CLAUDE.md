@@ -136,8 +136,10 @@ new things that repeat the flag that fits. An `assortment` with `farCells` shows
 - **A neighbour:** `core/data/folk.ts` with a camp, wishes, a gift, requests and thanks, at the end of `FOLK_IDS` because the
   order numbers their beds. Then `met:` and `home:` quests, a look in `LOOKS_OF`, a move in `core/home/folk.ts`, what they
   give in `craft`, a portrait and where they camp in `app/feedback.ts`. A request alone is one line in their `favors`.
-- **A step of the Great Fire:** `core/data/greatFire.ts`, a quest with the deed `fire`, and how it looks in
-  `render/craft/greatFire.ts`.
+- **A step of a Great Fire:** `GREAT_FIRES` in `core/data/greatFire.ts`, a quest with the deed `fire` or `fire:<isle>`, and how it looks in
+  `render/craft/greatFire.ts`, or `craft/farFires.ts` for what one isle has of its own. A step needs a line of the keeper's `story`.
+- **A Great Fire for another isle:** a `FireId` with `spots` in the clear, quests from `FIRE_QUESTS`, two neighbours with its `fire`, colors in
+  `palette.greatFire`, its picture in `FIRE_PICTURES`, and a shot in the scene `fourfires`. What it gives is read from `home.greatFires`.
 - **Something for a morning:** `SurpriseId` in `core/data/surprises.ts`, what it does in `core/home/surprises.ts`, its
   picture in `render/home/newsView.ts` and its words in `app/feedback.ts`. What the trader swaps, asks and says, and what
   lies in crates and chests, are lists in the same data file.
@@ -394,6 +396,11 @@ overshoots a little and settles fast.
 | Hearts give furniture and gifts, no strength                        | A friend is a goal of its own. Best friends take 15 requests each, which lasts for weeks.                                                                                                                   |
 | Poppy's quests come before the lighthouse                           | A new player sees the village as the goal right after the anvil, and not only more tools.                                                                                                                   |
 | The Great Fire takes the first free place of three                  | Older homes may stand where it belongs. The place is saved, so it never moves.                                                                                                                              |
+| Far fires sleep until the one at home burns                         | The goal of the first isle stays one goal, and the far ones come when the player has a ship and the metals for them.                                                                                        |
+| Each far fire takes the good things of its isle                     | It gives wood, gold and crystal of an isle a use there, and every isle a house and a chest. The rest comes by boat.                                                                                         |
+| Every far fire changes one thing for good                           | Faster ships, crops or deposits. No strength, and each belongs to the isle that gives it.                                                                                                                   |
+| The story of the fires is found, never told at once                 | Each step brings back a few burnt lines of the keepers' book, so building is also how to read on.                                                                                                           |
+| Far neighbours live on their own isle                               | They meet at its fire and use its board, so every isle has its own small village and a reason to sail back.                                                                                                 |
 | A new skill is offered right after what opens it                    | Randy looked for armour at the anvil and never found farming. The hoe is one of the three quests after the first copper tool, and `starts` puts it on top at the anvil.                                     |
 | The hero works a field by standing there                            | Randy wants to work the land by hand, and a tap for each of forty beds is no fun with a thumb. Till, sow, water, harvest, always the next bed.                                                              |
 | Crop seeds are found, and managed like other goods                  | Randy's rule. One seed gives 2 crops, a crop that is planted gives 3 seeds, and seeds have twice the room of their crop. The first ones are free.                                                           |

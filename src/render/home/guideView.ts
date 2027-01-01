@@ -1,7 +1,7 @@
 import { pictureUrl, type PictureId } from '../../assets/pictures';
 import type { LandmarkId } from '../../core/data';
 import type { Landmark } from '../../core/home/guide';
-import { landmarkPicture, treePicture } from '../../app/names';
+import { FIRE_PICTURES, landmarkPicture, treePicture } from '../../app/names';
 import { overlay } from '../../app/overlay';
 import { ui } from '../../app/scale';
 import { useGame } from '../../app/store';
@@ -105,7 +105,7 @@ function pictureOf(landmark: Landmark, isKnown: (id: LandmarkId) => boolean): Pi
     case 'treasure':
       return 'treasuremap';
     case 'greatfire':
-      return 'greatfire';
+      return FIRE_PICTURES[landmark.fire];
     case 'board':
       return 'board';
     case 'home':
@@ -147,7 +147,7 @@ export class GuideView implements View {
       overlay.place('repair-price', stage.toScreen(at.x, 2.9, at.z));
     }
 
-    const { greatFire } = home;
+    const greatFire = home.greatFireHere;
     if (greatFire.isNear) overlay.place('fire-price', stage.toScreen(greatFire.x, 4.2, greatFire.z));
 
     const { questOpen } = useGame.getState();
