@@ -177,7 +177,7 @@ function CatchCoach() {
   const { shown, leaving } = useLinger(text, 400);
   if (!shown) return null;
   return (
-    <div className={`coach ${leaving ? 'leaving' : ''}`}>
+    <div className={`coach coach--high ${leaving ? 'leaving' : ''}`}>
       <p>{shown}</p>
     </div>
   );

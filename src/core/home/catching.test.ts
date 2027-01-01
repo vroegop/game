@@ -198,9 +198,14 @@ describe('a cow on a rope', () => {
     return { ...all, cow, gate, out };
   }
   it('follows the hero through the gate, and lives there', () => {
-    const { catching, cow, run, walk, rest, out, hero, livestock, barnOf, player, heard } = beside();
+    const { catching, cow, run, walk, rest, out, hero, livestock, barnOf, player, heard, home } = beside();
     expect(catching.throwAt(cow)).toBe(true);
     run(LASSO.flies + 0.1);
+    // Whatever the quest is, the arrow shows the way to the pen.
+    expect(home.guide.next()).toMatchObject({
+      landmark: { type: 'pen', at: { x: out(0).x, z: out(0).z } },
+      step: { do: 'bringin', who: 'cow' },
+    });
     const way = [out(4), out(1.2), out(-3)];
     run(14, () => {
       if (way.length > 1 && distance(hero.position, way[0]!) < 0.4) way.shift();

@@ -224,6 +224,10 @@ export class Catching {
         goes !== 'no' && sheep.some(({ body, gone }) => !gone && distance(body.position, position) < 12),
     );
   }
+  /** Who the player brings home now. */
+  get brings(): LivestockId | null {
+    return this.carried ? 'hen' : this.led ? 'cow' : this.isHerding ? 'sheep' : null;
+  }
   /** What the button does now. */
   get offer(): Offer | null {
     if (this.ring) return { id: 'grab', label: 'Grab it!', ready: true, run: () => this.grab() };

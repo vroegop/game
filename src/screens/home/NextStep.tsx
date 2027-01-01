@@ -233,6 +233,8 @@ function wayTo(landmark: Landmark, found: readonly LandmarkId[]): string | null 
       return `Look for wild ${GOODS[landmark.crop].name.toLowerCase()}`;
     case 'herd':
       return FIND[landmark.who];
+    case 'pen':
+      return 'Go to the pen';
     case 'hunt':
       return 'Walk far from home, along the river';
     case 'wreck':

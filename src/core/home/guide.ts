@@ -121,6 +121,7 @@ export type Landmark =
   | { type: 'wild'; crop: CropId; at: Vec2 }
   /** Animals in the wild. */
   | { type: 'herd'; who: LivestockId; at: Vec2 }
+  | { type: 'pen'; at: Vec2 }
   /** Where deer may be. */
   | { type: 'hunt'; at: Vec2 }
   /** Where something can be built. */
@@ -237,6 +238,7 @@ export function placeOf(landmark: Landmark): Vec2 {
       return landmark.gate;
     case 'plan':
     case 'wild':
+    case 'pen':
     case 'herd':
     case 'hunt':
     case 'water':
@@ -291,7 +293,8 @@ export class Guide {
     this.step = null;
     const landmark = isFarQuest(id) ? this.findFar(farQuest(id)) : this.find(id);
     const way = this.overSea(landmark);
-    return this.toColdFire(id) ?? this.toEmptyPack() ?? { landmark: way, step: this.step };
+    const first = (id === this.home.player.quests.pinned && this.toPen()) || this.toColdFire(id);
+    return first ?? this.toEmptyPack() ?? { landmark: way, step: this.step };
   }
   /** Nobody can walk to what is on another land, so the arrow leads to the boat. */
   private overSea(landmark: Landmark | null): Landmark | null {
@@ -299,6 +302,14 @@ export class Guide {
     if (!landmark || !boat.built || boat.aboard || NEEDS_NO_BOAT.includes(landmark.type)) return landmark;
     if (this.home.sameLand(placeOf(landmark), hero.position)) return landmark;
     return { type: 'boat', at: boat.body.position };
+  }
+  /** With an animal from the wild on the way, its pen goes before everything else. */
+  private toPen(): { landmark: Landmark; step: Step } | null {
+    const { livestock, catching, hero, pens } = this.home;
+    const who = catching.brings;
+    const home = who && livestock.homeFor(who, hero.position);
+    if (!home) return null;
+    return { landmark: { type: 'pen', at: pens.of(home)?.gate ?? home }, step: { do: 'bringin', who } };
   }
   /** Without a fire nobody can sleep, so in the evening it goes before everything else. */
   private toColdFire(id: QuestId): { landmark: Landmark | null; step: Step } | null {
@@ -1309,17 +1320,10 @@ export class Guide {
     this.step = { do: 'open', piece, lock };
     return field;
   }
-  /** To an animal in the wild, and then with it to its pen. */
+  /** To an animal in the wild. */
   private toCatch(who: LivestockId): Landmark | null {
-    const { livestock, herds, catching, hero, pens } = this.home;
-    const home = livestock.homeFor(who, hero.position);
-    if (!home) return this.toHomeFor(livestockInfo(who).home);
-    const isOnTheWay =
-      who === 'hen' ? !!catching.carried : who === 'cow' ? !!catching.led : catching.isHerding;
-    if (isOnTheWay) {
-      this.step = { do: 'bringin', who };
-      return { type: 'home', at: pens.of(home)?.gate ?? home };
-    }
+    const { livestock, herds, catching, hero } = this.home;
+    if (!livestock.homeFor(who, hero.position)) return this.toHomeFor(livestockInfo(who).home);
     const at = who === 'cow' ? herds.closest(false)?.body.position : catching.closest(who);
     if (!at) return null;
     if (distance(at, hero.position) < CATCH_FROM) this.step = { do: 'catch', who };

@@ -36,6 +36,8 @@ function spotOf(landmark: Landmark): { x: number; z: number; height: number; sma
       return { ...landmark.at, height: 1.7, small: true };
     case 'herd':
       return { ...landmark.at, height: HERD_HEIGHT[landmark.who], small: true };
+    case 'pen':
+      return { ...landmark.at, height: 1.5, small: true };
     case 'hunt':
       return { ...landmark.at, height: 2.4, small: false };
     case 'water':
@@ -89,6 +91,8 @@ function pictureOf(landmark: Landmark, isKnown: (id: LandmarkId) => boolean): Pi
       return landmark.crop;
     case 'herd':
       return landmark.who;
+    case 'pen':
+      return 'pen';
     case 'hunt':
       return 'deer';
     case 'water':
@@ -160,7 +164,7 @@ export class GuideView implements View {
     const { questOpen } = useGame.getState();
     // The arrow always helps until the first copper tool. After that it shows for a while with every step.
     const above = stage.overview > SIGNS_FROM;
-    const wanted = player.quests.learning || questOpen || above;
+    const wanted = player.quests.learning || questOpen || above || home.catching.brings !== null;
     // A look in the chest hides nothing.
     const waiting = home.isWaiting && home.menu?.id !== 'chest';
     const busy = waiting || home.fishing.phase || home.isPlanning || home.sheetOpen || home.night.now;
