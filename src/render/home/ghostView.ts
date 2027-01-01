@@ -120,7 +120,7 @@ export class GhostView implements View {
       moving?.key,
       plants.version,
       pieces.version,
-      home.gate.open,
+      home.dungeons.version,
       home.strangers.version,
     ].join();
     if (ground !== this.knownFor) {

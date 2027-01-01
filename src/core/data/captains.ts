@@ -1,8 +1,8 @@
 import type { PartId } from './goods';
 import type { PieceId } from './building';
-import type { BoostId, Fighting } from './wildlands';
+import type { BoostId, Fighting } from './fighting';
 
-/** Beaten on three levels: at the first captain wave of a trip, at the second, and at the third or later. */
+/** Every captain is met in three dungeons, and is stronger in each. */
 export type Rank = 1 | 2 | 3;
 export const MEDALS = ['', 'Bronze', 'Silver', 'Golden'] as const;
 export const BEST_RANK = 3;
@@ -13,7 +13,7 @@ interface Captain {
   title: string;
   /** How it fights, which says what hits it twice as hard (`WEAK_TO`). */
   style: Fighting;
-  /** What to know before a fight, for the hunt board. */
+  /** What to know before a fight, for the page at an entrance. */
   fights: string;
   /** What to do, when it climbs out of the ground. */
   tip: string;
@@ -117,7 +117,7 @@ export const CAPTAIN_MOVES = {
   },
 } as const;
 
-/** Parts from a captain: `base` at the first, one more for every stage, up to `most`. */
+/** Parts from a captain: `base` at the first rank, one more for every rank after it. */
 export const PART_DROP = { base: 2, most: 5 };
 
 interface Part {

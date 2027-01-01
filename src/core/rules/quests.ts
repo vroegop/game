@@ -57,10 +57,6 @@ export class Quests {
     return { counts: { ...this.counts }, done: [...this.finished], pinned: this.pinned, free: this.free };
   }
 
-  /** Highest wave beaten. */
-  get best(): number {
-    return this.counts.wave ?? 0;
-  }
   get current(): Quest {
     return this.quest(this.pinned);
   }
@@ -106,11 +102,11 @@ export class Quests {
   }
   quest(id: QuestId): Quest {
     const { icon, text, hint, deed, of = 1, gems = 0, gives = '' } = questInfo(id);
-    const goal = id === 'beyond' ? this.best + 1 : of;
+    const goal = id === 'beyond' ? this.times(deed) + 1 : of;
     return {
       id,
       icon,
-      text: id === 'beyond' ? `Beat wave ${goal}` : text,
+      text,
       hint,
       count: Math.min(this.counts[deed] ?? 0, goal),
       of: goal,
@@ -153,7 +149,7 @@ export class Quests {
     });
   }
 
-  /** The player did something. For waves, helpers and furniture `n` is how many there are now. */
+  /** The player did something. For levels, helpers and furniture `n` is how many there are now. */
   hit(deed: DeedId, n = 1): void {
     const before = this.counts[deed] ?? 0;
     this.counts[deed] = BEST_DEEDS.includes(deed) ? Math.max(before, n) : before + n;

@@ -18,6 +18,12 @@ import {
   pieceInfo,
   worksAs,
   ISLETS,
+  captainOf,
+  dungeonInfo,
+  isDungeon,
+  isleInfo,
+  rankOf,
+  SCOUT,
   isIslet,
   outerName,
   LANDMARKS,
@@ -78,16 +84,18 @@ import { angleDelta, clamp, distance, headingTo, type Vec2 } from '../core/math'
 import { mealGives } from '../core/rules/energy';
 import { capeName } from '../core/rules/mastery';
 import { levelOf } from '../core/rules/skills';
-import { captainAt, givesBoost, isBossWave, rankAt, stageOf } from '../core/rules/waves';
+import { dangerOf } from '../core/rules/rooms';
 import { audio, type SoundCue } from '../platform/audio';
 import { haptic, type HapticCue } from '../platform/haptics';
 import {
   capePicture,
   captainName,
+  dungeonPicture,
   FIRE_PICTURES,
   itemPicture,
   landmarkPicture,
   lootWords,
+  sitePicture,
   statuePicture,
   toolPicture,
   trophyPicture,
@@ -143,11 +151,13 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   storageGrown: ['level', 'success'],
   seedPlanted: ['build', 'light'],
   housePlanned: ['snap', 'light'],
-  gateFed: ['thud', 'light'],
-  gateOpened: ['portal', 'success'],
+  rubbleBlow: ['rock', 'light'],
+  dungeonCleared: ['crumble', 'success'],
+  dungeonMarked: ['spirit', 'light'],
   waystoneFound: ['portal', 'success'],
   movedQuickly: ['portal', 'medium'],
-  gateEntered: ['portal', 'medium'],
+  crateBroken: ['crash', 'light'],
+  coinPicked: ['coin', 'light'],
   floatLands: ['plop'],
   fishBites: ['splash', 'heavy'],
   fishGone: ['no'],
@@ -221,7 +231,6 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   partPicked: ['part', 'medium'],
   foeLeaps: ['leap'],
   foeBlinks: ['magic'],
-  crossroads: ['open'],
   heroHurt: ['hurt', 'heavy'],
   blowGuarded: ['forge', 'medium'],
   crateHit: ['chop', 'light'],
@@ -363,7 +372,7 @@ export function connectFeedback(events: Emitter<GameEvents>): void {
   }
   connectHome(events);
   connectHunt(events);
-  connectWild(events);
+  connectDungeon(events);
   connectSurprises(events);
   connectGlory(events);
 }
@@ -786,12 +795,13 @@ function connectHome(events: Emitter<GameEvents>): void {
     );
   });
   events.on('siteBuilt', ({ id, helper }) => {
-    if (id === 'gate') return;
+    // That has a moment of its own.
+    if (isDungeon(id)) return;
     const place = siteName(id);
     // Nobody can go there from the middle of a fight.
-    if (useGame.getState().game.trip) return note(landmarkPicture(id), `${helper.name} is done at ${place}`);
+    if (useGame.getState().game.trip) return note(sitePicture(id), `${helper.name} is done at ${place}`);
     say(`${helper.name} is done`, `Come and see ${place}. It needs you again`, {
-      picture: landmarkPicture(id),
+      picture: sitePicture(id),
     });
   });
   events.on('helperBlow', ({ helper }) => {
@@ -857,7 +867,7 @@ function connectHome(events: Emitter<GameEvents>): void {
     else say('Nothing but mist', 'The wind turns you back', { bad: true, picture: boat });
   });
   events.on('questDone', ({ quest: { icon, text, gems }, pinned }) => {
-    // In the Wildlands the news of the wave goes first.
+    // In a dungeon the news of the room goes first.
     if (useGame.getState().game.trip)
       return void window.setTimeout(
         () => say('Quest done', gems ? `You get ${gems} gems` : text, { picture: icon }),
@@ -1066,13 +1076,59 @@ function connectHome(events: Emitter<GameEvents>): void {
     // The sheet covers messages, so this waits until it is closed.
     onceClosed(() => proud(id, `${hearts} ${hearts === 1 ? 'heart' : 'hearts'} with ${name}`, news));
   });
-  events.on('gateOpened', () =>
-    say('The gate is open', 'Your island stays safe while you fight', { picture: 'gate' }),
-  );
   connectMine(events);
   events.on('anvilOpened', () => useGame.getState().openSheet('anvil'));
-  events.on('huntOpened', () => useGame.getState().openSheet('hunt'));
-  events.on('gateEntered', () => useGame.getState().dispatchScreen({ type: 'go', to: 'wild' }));
+  connectEntrances(events);
+}
+
+/** From this far the bones of a small skeleton rattle. */
+const HEARS_BONES = 26;
+function connectEntrances(events: Emitter<GameEvents>): void {
+  const home = () => useGame.getState().game.home;
+  /** Bones that rattle somewhere. A player with sound on hears where to look. */
+  const rattle = ({ x, z }: Vec2, cue: SoundCue = 'bones') => {
+    const { position } = home().hero;
+    const away = distance({ x, z }, position);
+    if (away > HEARS_BONES) return;
+    // The camera looks along the line between both axes, so this is how far to the right it is.
+    const side = (x - position.x - (z - position.z)) * Math.SQRT1_2;
+    audio.playFrom(cue, clamp(side / 9, -0.9, 0.9), 1.1 - (away / HEARS_BONES) * 0.8);
+  };
+  events.on('entranceOpened', ({ id }) => useGame.getState().lookInto(id));
+  events.on('dungeonFound', ({ id }) => {
+    const { name, difficulty } = dungeonInfo(id);
+    const { dungeons } = home();
+    const text = dungeons.open.has(id)
+      ? 'The way down is open'
+      : dungeons.canClear(id)
+        ? 'Clear the rubble and go down'
+        : `Beat difficulty ${dungeonInfo(dungeons.before(id)).difficulty} first, then you can clear it`;
+    onceClosed(() => proud(dungeonPicture(id), name, `Difficulty ${difficulty}. ${text}`));
+  });
+  events.on('dungeonMarked', ({ id }) => {
+    const { name, isle } = dungeonInfo(id);
+    const where = isle ? ` on ${isleInfo(isle).name}` : '';
+    onceClosed(() => note(dungeonPicture(id), `${name}${where} is on your map now`));
+  });
+  events.on('dungeonCleared', ({ id }) => {
+    const { name } = dungeonInfo(id);
+    // Nobody can go there from the middle of a fight.
+    if (useGame.getState().game.trip)
+      return note(dungeonPicture(id), `The way into ${lowerFirst(name)} is clear`);
+    onceClosed(() => proud(dungeonPicture(id), 'The way is clear', `${name} waits for you`));
+  });
+  events.on('scoutCame', ({ id, at }) => {
+    rattle(at);
+    const { found } = home().dungeons;
+    // The first one is told. After that everybody knows who it is.
+    if (!found.size && id === 'cellar')
+      say('Something rattles', `A little skeleton waves at you. Follow ${SCOUT.name}`, {
+        picture: 'rattle',
+      });
+    else note('rattle', `${SCOUT.name} is back, and wants to show you something`);
+  });
+  events.on('scoutCalls', ({ at }) => rattle(at));
+  events.on('scoutSinks', ({ at }) => rattle(at, 'dig'));
 }
 
 const NO_HUNT: Record<WhyNoHunt, readonly [string, string]> = {
@@ -1475,26 +1531,38 @@ function onceClosed(run: () => void): void {
 /** What was in a chest. The map in it has a moment of its own. */
 const gotAll = (loot: Loot) => `You get ${lootWords(loot.map ? { ...loot, map: undefined } : loot)}`;
 
-function connectWild(events: Emitter<GameEvents>): void {
-  events.on('waveStarted', ({ wave }) => {
-    const boss = isBossWave(wave);
-    audio.play(boss ? 'roar' : 'horn');
-    audio.setHeat(Math.min(1, 0.3 + wave * 0.08 + (boss ? 0.3 : 0)));
-    if (boss) {
-      const { hunts } = useGame.getState().game.player;
-      const id = captainAt(wave, hunts.prey);
-      const { tip, later } = captainInfo(id);
-      // Who beat it before knows how it fights, and hears what is new.
-      return say(captainName(id), rankAt(wave) > 1 && hunts.rankOf(id) ? later : tip, { picture: id });
-    }
-    const tougher = wave > 1 && stageOf(wave) > stageOf(wave - 1);
-    say(`Wave ${wave}`, tougher ? 'They are tougher now' : '');
+function connectDungeon(events: Emitter<GameEvents>): void {
+  events.on('roomEntered', ({ room, isThrone }) => {
+    const { trip } = useGame.getState().game;
+    if (!trip) return;
+    audio.play('crash');
+    audio.play(isThrone ? 'roar' : 'horn');
+    haptic('medium');
+    audio.setHeat(Math.min(1, 0.3 + dangerOf(trip.id, room) * 0.05 + (isThrone ? 0.3 : 0)));
+    if (!isThrone) return;
+    const { hunts } = useGame.getState().game.player;
+    const id = captainOf(trip.id);
+    const { tip, later } = captainInfo(id);
+    // Who beat it before knows how it fights, and hears what is new.
+    say(captainName(id), rankOf(trip.id) > 1 && hunts.rankOf(id) ? later : tip, { picture: id });
   });
-  events.on('waveBeaten', ({ wave }) => {
+  events.on('roomCleared', ({ room }) => {
+    const { trip } = useGame.getState().game;
     audio.play('fanfare');
     audio.setHeat(0.1);
-    if (!givesBoost(wave))
-      say(`Wave ${wave} beaten`, wave === 1 ? 'Go on, or step into the gate to go home' : '');
+    if (!trip) return;
+    if (room === trip.rooms) return say(`${captainInfo(captainOf(trip.id)).name} fell`, 'Open its chest');
+  });
+  events.on('boostTaken', () => {
+    const { trip, player } = useGame.getState().game;
+    if (trip?.cleared === 1 && !player.hunts.conquered.length)
+      say('The next door is open', 'Go on, or go up with what you have');
+  });
+  events.on('hoardOpened', ({ gems, coins }) => {
+    audio.play('chest');
+    audio.play('gem');
+    haptic('success');
+    say('Its treasure is yours', `${gems} gems and ${coins} coins`, { picture: 'gem' });
   });
   events.on('swung', () => audio.play('swing'));
   events.on('perfectStrike', () => {
@@ -1518,7 +1586,7 @@ function connectWild(events: Emitter<GameEvents>): void {
   });
   events.on('tripEnded', ({ safe }) => {
     audio.setHeat(0);
-    audio.play(safe ? 'portal' : 'hurt');
+    audio.play(safe ? 'morning' : 'hurt');
   });
 }
 

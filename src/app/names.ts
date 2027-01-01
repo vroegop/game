@@ -26,6 +26,9 @@ import {
   type Rank,
   type Tier,
   type TreeKind,
+  isDungeon,
+  type DungeonId,
+  type SiteId,
 } from '../core/data';
 import { isHelper } from '../core/home/deepMine';
 import type { HomeSim } from '../core/home/home';
@@ -66,7 +69,7 @@ export const QUEST_GROUP_PICTURES = {
   mend: 'hammer',
   home: 'house',
   hunt: 'board',
-  wild: 'gate',
+  wild: 'dungeon',
   river: 'fish',
   glory: 'statue4',
 } as const satisfies Record<QuestGroup, PictureId>;
@@ -132,6 +135,10 @@ export function lootWords({ plan, map, ...rest }: Loot): string {
 /** The trophy of a captain, with the rim of its rank. */
 export const trophyPicture = (captain: CaptainId, rank: Rank | 0): PictureId =>
   `${trophyOf(captain)}${rank > 1 ? rank : ''}` as PictureId;
+/** The crypt above it. The first one stands for all of them. */
+export const dungeonPicture = (id: DungeonId): PictureId => (id === 'cellar' ? 'dungeon' : `dungeon-${id}`);
+export const sitePicture = (id: SiteId): PictureId =>
+  isDungeon(id) ? dungeonPicture(id) : landmarkPicture(id);
 export const captainName = (id: CaptainId) => `${captainInfo(id).name} ${captainInfo(id).title}`;
 export const trophyName = (id: CaptainId, rank: Rank) => `${MEDALS[rank]} trophy of ${captainInfo(id).name}`;
 

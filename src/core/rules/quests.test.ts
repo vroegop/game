@@ -29,7 +29,7 @@ describe('Quests', () => {
     expect(quests.ready).toEqual([]);
     for (const id of ['flint', 'tree', 'pick', 'stone', 'room', 'bed'] as const) quests.finish(id);
     expect(quests.ready).toEqual(['chest']);
-    expect([quests.reached('stone'), quests.reached('gate')]).toEqual([true, false]);
+    expect([quests.reached('stone'), quests.reached('rubble')]).toEqual([true, false]);
   });
 
   it('stay pinned until they are done, whatever else gets done', () => {
@@ -37,7 +37,7 @@ describe('Quests', () => {
     quests.pin('armor');
     expect(quests.pinned).toBe('smelt');
     quests.pin('string');
-    quests.finish('gate');
+    quests.finish('rubble');
     expect(quests.pinned).toBe('string');
     quests.finish('string');
     expect(quests.pinned).toBe('smelt');
@@ -59,11 +59,11 @@ describe('Quests', () => {
     expect(quests.pinned).not.toBe('beyond');
   });
 
-  it('lead to a landmark and a helper before the Wildlands', () => {
+  it('lead to a landmark and a helper before the dungeons', () => {
     const order = (id: (typeof QUEST_PATH)[number]) => QUEST_PATH.indexOf(id);
     for (const id of ['mendLighthouse', 'helper', 'mendMill', 'sail'] as const) {
       expect(order(id)).toBeGreaterThan(order('forge'));
-      expect(order(id)).toBeLessThan(order('gate'));
+      expect(order(id)).toBeLessThan(order('rubble'));
     }
     // Only a helper can rebuild something.
     expect(order('helper')).toBeLessThan(order('mendLighthouse'));
@@ -118,11 +118,11 @@ describe('Quests', () => {
 
   it('show something else while a helper works on the followed one', () => {
     const quests = afterFirstDay();
-    quests.pin('gate');
-    quests.wait('gate');
+    quests.pin('rubble');
+    quests.wait('rubble');
     expect(quests.pinned).toBe('smelt');
-    for (const id of QUEST_PATH) if (id !== 'gate' && quests.isOpen(id)) quests.finish(id);
-    expect(quests.pinned).not.toBe('gate');
+    for (const id of QUEST_PATH) if (id !== 'rubble' && quests.isOpen(id)) quests.finish(id);
+    expect(quests.pinned).not.toBe('rubble');
   });
 
   it('open the trees with the first seed', () => {
@@ -134,14 +134,16 @@ describe('Quests', () => {
     expect(quests.ready).toEqual(['plant']);
   });
 
-  it('count waves by the highest one, and never run out', () => {
+  it('count dungeons by the hardest one, and never run out', () => {
     const quests = new Quests({ ...newQuests(), done: QUEST_IDS.filter((id) => id !== 'beyond') });
-    quests.hit('wave', 12);
-    quests.hit('wave', 3);
-    expect(quests.current).toMatchObject({ id: 'beyond', of: 13, text: 'Beat wave 13' });
-    expect(quests.ready).toEqual([]);
-    quests.hit('wave', 13);
-    expect(quests.current.of).toBe(14);
+    quests.hit('dungeon', 4);
+    quests.hit('dungeon', 2);
+    expect(quests.times('dungeon')).toBe(4);
+    for (const n of [1, 2]) {
+      expect(quests.current).toMatchObject({ id: 'beyond', of: n, count: n - 1 });
+      expect(quests.ready).toEqual([]);
+      quests.hit('delves');
+    }
   });
 
   it('name a few good next steps, without the one that is followed or what a helper does', () => {

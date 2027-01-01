@@ -36,6 +36,10 @@ import {
   ORE_IDS,
   type BookPageId,
   type Needs,
+  type CaptainId,
+  type DungeonId,
+  dungeonInfo,
+  dungeonOf,
   type SiteId,
   type SkillId,
   type WareId,
@@ -83,7 +87,8 @@ import {
 import { FIELD } from './builder';
 import type { Camp } from './camps';
 import { HOME_QUESTS, type Neighbor } from './folk';
-import type { HomeSim, Site } from './home';
+import { rubbleAt } from './dungeons';
+import type { HomeSim } from './home';
 import type { Craft } from './smithy';
 import { distance, type Vec2 } from '../math';
 import { stateOf } from '../rules/houses';
@@ -106,7 +111,7 @@ export type Landmark =
   | { type: 'loose'; loose: Loose }
   | { type: 'piece'; piece: Piece }
   | { type: 'plan'; at: Vec2 }
-  | { type: 'gate'; gate: Site }
+  | { type: 'dungeon'; id: DungeonId; at: Vec2 }
   | { type: 'dock'; at: Vec2 }
   | { type: 'boat'; at: Vec2 }
   | { type: 'islet'; at: Vec2 }
@@ -137,7 +142,7 @@ export type Step =
   | { do: 'goHome' }
   /** The same, for what each campfire has one of. */
   | { do: 'goCamp' }
-  | { do: 'bring'; to: 'furnace' | 'house' | 'gate' | 'dock' | LandmarkId | FireSite }
+  | { do: 'bring'; to: 'furnace' | 'house' | 'dock' | LandmarkId | FireSite }
   /** Something to do with the button at a ruin. */
   | { do: 'work'; at: LandmarkId | FireSite; label: string }
   /** An isle across the sea needs this, and it is here: bring it on board. */
@@ -215,7 +220,9 @@ export type Step =
   /** With an animal in the wild, and on the way to its pen. */
   | { do: 'catch' | 'bringin'; who: LivestockId }
   /** Far from home, or already there: the button for a hunt. */
-  | { do: 'goHunt' | 'hunt' };
+  | { do: 'goHunt' | 'hunt' }
+  /** A way down: somewhere out there, full of rubble, or open. */
+  | { do: 'seek' | 'clear' | 'descend'; dungeon: DungeonId };
 
 /** A Great Fire as a place to go to. */
 export type FireSite = `fire:${FireId}`;
@@ -238,8 +245,6 @@ export function placeOf(landmark: Landmark): Vec2 {
       return landmark.loose;
     case 'piece':
       return landmark.piece;
-    case 'gate':
-      return landmark.gate;
     case 'plan':
     case 'wild':
     case 'pen':
@@ -253,6 +258,7 @@ export function placeOf(landmark: Landmark): Vec2 {
     case 'islet':
     case 'place':
     case 'waystone':
+    case 'dungeon':
     case 'wreck':
     case 'trader':
     case 'village':
@@ -521,7 +527,7 @@ export class Guide {
   }
 
   private find(id: Exclude<QuestId, FarQuestId>): Landmark | null {
-    const { player, gate, kitchen } = this.home;
+    const { player, kitchen } = this.home;
     const { stock, gear } = player;
     switch (id) {
       case 'flint':
@@ -534,16 +540,18 @@ export class Guide {
         return this.toBuild('chest');
       case 'stone':
         return this.rock('stone');
-      case 'gate':
-        return this.toCrew('gate') ?? this.toSite(gate.left, 'gate', { type: 'gate', gate });
-      case 'wave2':
-      case 'wave5':
+      case 'rubble':
+        return this.toDungeon(this.home.dungeons.next ?? 'cellar');
+      case 'dungeon1':
+        return this.toDungeon('cellar');
+      case 'dungeon2':
       case 'feared':
-      case 'wave10':
+      case 'dungeon5':
       case 'hunt':
       case 'golden':
+      case 'dungeons':
       case 'beyond':
-        return { type: 'gate', gate };
+        return this.toDungeon(this.home.dungeons.goal);
       case 'smelt': {
         const { count, of } = player.quests.quest(id);
         const furnace = this.smelting('bar', of - count);
@@ -807,7 +815,7 @@ export class Guide {
   /** What a site still needs, and then the site. It takes goods bit by bit, so a full load is enough to go. */
   private toSite(
     left: Goods,
-    to: 'gate' | 'dock' | LandmarkId | FireSite,
+    to: 'dock' | LandmarkId | FireSite,
     landmark: Landmark,
     isNear = false,
   ): Landmark {
@@ -1228,8 +1236,8 @@ export class Guide {
   }
 
   /** To the helper who builds something, or to somebody who can. Null when it is the player's turn. */
-  private toCrew(id: SiteId): Landmark | null {
-    const { crew, helpers, strangers, gate } = this.home;
+  private toCrew(id: LandmarkId): Landmark | null {
+    const { crew, helpers, strangers } = this.home;
     const build = crew.of(id);
     if (!build) return null;
     const [guest] = strangers.list;
@@ -1240,8 +1248,23 @@ export class Guide {
     }
     const by = helpers.find((helper) => helper.id === build.by)?.name ?? null;
     this.step = { do: 'building', at: id, by };
-    if (id === 'gate') return { type: 'gate', gate };
     return { type: 'place', id, at: LANDMARK_SPOTS[id] };
+  }
+
+  /** The way down to a dungeon, or to the one that has to be beaten before it. */
+  private toDungeon(id: DungeonId): Landmark | null {
+    const { dungeons } = this.home;
+    const goal = dungeons.open.has(id) || dungeons.canClear(id) ? id : dungeons.goal;
+    const way = this.toIsle(dungeonInfo(goal).isle ?? 'home');
+    if (way) return way;
+    const step = dungeons.open.has(goal) ? 'descend' : dungeons.found.has(goal) ? 'clear' : 'seek';
+    this.step = { do: step, dungeon: goal };
+    return { type: 'dungeon', id: goal, at: rubbleAt(goal) };
+  }
+  /** The easiest dungeon where this captain is, or the strongest one where the player beat it. */
+  private toCaptain(id: CaptainId): Landmark | null {
+    const rank = this.home.player.hunts.rankOf(id) || 1;
+    return this.toDungeon(dungeonOf(id, rank));
   }
 
   /** What a ruin still needs, or the ruin itself when the player has all of it. */
@@ -1303,7 +1326,7 @@ export class Guide {
       if (good === 'egg') return this.toAnimals('hen');
       if (good === 'wool') return this.toAnimals('sheep');
       if (good === 'flour') return this.toMill(n);
-      if (isPart(good)) return { type: 'gate', gate: this.home.gate };
+      if (isPart(good)) return this.toCaptain(PARTS[good].from);
       if (isBar(good)) return this.smelting(good, n);
       if (good === 'nails') return this.toNails();
       if (good === 'arrow') return this.toArrows();

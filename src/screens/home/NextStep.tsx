@@ -2,6 +2,7 @@ import { useLive } from '../../app/live';
 import {
   bookPage,
   CROPS,
+  dungeonInfo,
   entries,
   GOODS,
   GREAT_FIRES,
@@ -11,6 +12,7 @@ import {
   TRADER,
   VILLAGE,
   SKILLS,
+  type DungeonId,
   type FireId,
   type LandmarkId,
   type LivestockId,
@@ -31,6 +33,7 @@ export function useNextStep(id: QuestId) {
   return landmark && wayTo(landmark, found);
 }
 
+const dungeonName = (id: DungeonId) => dungeonInfo(id).name.replace('The', 'the');
 const fireName = (id: FireId) => GREAT_FIRES[id].name.replace('The', 'the');
 const placeName = (id: LandmarkId | FireSite) =>
   isFire(id) ? fireName(id.split(':')[1] as FireId) : LANDMARKS[id].name.replace('The', 'the');
@@ -174,6 +177,12 @@ function Words({ step }: { step: Step }) {
       return CATCH[step.who];
     case 'bringin':
       return BRING_IN[step.who];
+    case 'seek':
+      return `Look for ${dungeonName(step.dungeon)}. Something small may show you the way`;
+    case 'clear':
+      return `Clear the rubble before ${dungeonName(step.dungeon)}`;
+    case 'descend':
+      return `Go down into ${dungeonName(step.dungeon)}`;
     case 'goHunt':
       return 'Walk far from home, along the river';
     case 'hunt':
@@ -215,8 +224,8 @@ function wayTo(landmark: Landmark, found: readonly LandmarkId[]): string | null 
       return 'Pick up what the arrow points at';
     case 'piece':
       return `Go to your ${pieceInfo(landmark.piece.id).name.toLowerCase()}`;
-    case 'gate':
-      return 'Go through the gate to the Wildlands';
+    case 'dungeon':
+      return `Go to ${dungeonName(landmark.id)}`;
     case 'dock':
       return 'Go to the dock';
     case 'boat':

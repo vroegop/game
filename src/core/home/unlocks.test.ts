@@ -35,9 +35,10 @@ import { Rng } from '../rng';
 import { snap } from '../rules/grid';
 import { stateOf, styleOf } from '../rules/houses';
 import { xpAfter } from '../rules/skills';
-import { offerBoosts } from '../rules/waves';
-import type { Foe } from '../wild/foe';
-import { WildSim } from '../wild/wild';
+import { offerBoosts } from '../rules/rooms';
+import type { Foe } from '../dungeon/foe';
+import { middleOf } from '../dungeon/plan';
+import { DungeonRun } from '../dungeon/dungeon';
 import { homeLayout, isleFire, isleLayout } from './layout';
 import { PLAYER, type Piece } from './pieces';
 import { yieldOf, type Rock, type Tree } from './plants';
@@ -416,13 +417,17 @@ describe('what better fighters choose', () => {
   const trip = (...boosts: BoostId[]) => {
     const { game, player } = start();
     const events = new Emitter<GameEvents>();
-    const wild = new WildSim({ player, events, rng: new Rng(3) });
+    const wild = new DungeonRun({ player, events, rng: new Rng(3) }, 'cellar');
     wild.boosts.push(...boosts);
     const enough = () => wild.foes.some((f) => f.ready);
-    for (let t = 0; t < 12 && !enough(); t += DT) wild.step(DT);
+    // The stairs are empty, and the first foes wait behind the first door.
+    for (let t = 0; t < 20 && !enough(); t += DT) {
+      wild.hero.place(middleOf(wild.plan.rooms[1]!));
+      wild.step(DT);
+    }
     return { game, wild, inside: wild as unknown as Inside, foe: wild.foes.find((f) => f.ready)! };
   };
-  it('a shield takes the first blow of a wave, and only that one', () => {
+  it('a shield takes the first blow in a room, and only that one', () => {
     const { wild, inside } = trip('guard');
     const { hearts } = wild;
     inside.hurt();

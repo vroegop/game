@@ -36,10 +36,10 @@ export const SLOT_PICTURES = {
 
 /** What can be done with a slot that is empty. */
 export const SLOT_HELPS: Record<ArmourSlot | 'necklace' | 'ring', string> = {
-  helmet: 'Protects you in the Wildlands',
+  helmet: 'Protects you in dungeons',
   plate: 'Protects you more than anything else',
   gloves: 'Makes you hit harder',
-  legs: 'Protects you in the Wildlands',
+  legs: 'Protects you in dungeons',
   boots: 'Makes you walk faster',
   necklace: 'Helps with work at home, and can hold a precious stone',
   ring: 'Helps with work at home, and can hold a precious stone',

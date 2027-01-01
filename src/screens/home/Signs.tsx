@@ -1,5 +1,6 @@
 import type { PictureId } from '../../assets/pictures';
 import {
+  dungeonInfo,
   entries,
   FIRE,
   JOBS,
@@ -9,6 +10,7 @@ import {
   total,
   TRADER,
   VILLAGE,
+  isDungeon,
 } from '../../core/data';
 import type { BuildState } from '../../core/home/crew';
 import type { Neighbor } from '../../core/home/folk';
@@ -18,11 +20,12 @@ import { whoIn, type Barn } from '../../core/home/livestock';
 import type { Station } from '../../core/home/works';
 import { distance } from '../../core/math';
 import { useLive } from '../../app/live';
-import { FIRE_PICTURES, landmarkPicture } from '../../app/names';
+import { dungeonPicture, FIRE_PICTURES, landmarkPicture } from '../../app/names';
 import { useMessages } from '../../app/messages';
-import { barnSign, buildSign, campSign, fireSign, overlay } from '../../app/overlay';
+import { barnSign, buildSign, campSign, dungeonSign, fireSign, overlay } from '../../app/overlay';
 import { useGame } from '../../app/store';
 import { Cost } from '../../ui/Cost';
+import { Difficulty } from '../../ui/Difficulty';
 import { Icon } from '../../ui/Icon';
 import { Picture } from '../../ui/Picture';
 import { Ring } from '../../ui/Ring';
@@ -40,8 +43,7 @@ export function Signs({ hidden }: { hidden: boolean }) {
   const neighbors = useLive((g) => g.home.folk.living);
   return (
     <div className={`signs ${hidden ? 'signs--hidden' : ''}`}>
-      <SitePrice id="gate" />
-      <SitePrice id="dock" />
+      <DockPrice />
       <HousePrice />
       <RepairPrice />
       <FirePrice />
@@ -61,6 +63,11 @@ export function Signs({ hidden }: { hidden: boolean }) {
       {neighbors.map((neighbor) => (
         <FavorSign key={neighbor.id} neighbor={neighbor} />
       ))}
+      <div ref={overlay.ref('scout')} className="helper-sign helper-sign--calls">
+        <Ring>
+          <b>!</b>
+        </Ring>
+      </div>
       <TraderSign />
       <VillagerWords />
       <i ref={overlay.ref('goal')} className="goal-touch">
@@ -84,7 +91,7 @@ export function Signs({ hidden }: { hidden: boolean }) {
           </svg>
         </div>
       ))}
-      {['news-edge', 'edge'].map((name) => (
+      {['news-edge', 'scout-edge', 'edge'].map((name) => (
         <div key={name} ref={overlay.ref(name)} className={`edge ${name}`}>
           <span className="round">
             <img alt="" />
@@ -107,6 +114,7 @@ function FarSigns() {
   const { repairs, explorer, greatFires } = home;
   const fires = useLive(() => greatFires.list.filter((fire) => fire.isFound));
   const lit = useLive(() => greatFires.lit);
+  const dungeons = useLive(() => home.dungeons.known);
   return (
     <>
       {camps.map((camp) => (
@@ -117,7 +125,16 @@ function FarSigns() {
           label={camp.bed ? 'Your house' : 'Your camp'}
         />
       ))}
-      <FarSign sign="far-gate" picture="gate" label="The gate" />
+      {dungeons.map((id) => (
+        <FarSign
+          key={id}
+          sign={dungeonSign(id)}
+          picture={dungeonPicture(id)}
+          label={dungeonInfo(id).name}
+          level={dungeonInfo(id).difficulty}
+          won={home.player.hunts.isWon(id)}
+        />
+      ))}
       {boat && <FarSign sign="far-boat" picture={boat} label="Your boat" />}
       {explorer.found.slice(0, found).map((id) => (
         <FarSign
@@ -152,8 +169,11 @@ interface FarSignProps {
   label: string;
   /** A hammer says that it still has to be repaired. */
   broken?: boolean;
+  /** How hard a dungeon is, and whether its captain fell. */
+  level?: number;
+  won?: boolean;
 }
-function FarSign({ sign, picture, label, broken = false }: FarSignProps) {
+function FarSign({ sign, picture, label, broken = false, level, won = false }: FarSignProps) {
   return (
     <div ref={overlay.ref(sign)} className={`far-sign ${broken ? 'far-sign--ruin' : ''}`}>
       <span className="round">
@@ -163,23 +183,24 @@ function FarSign({ sign, picture, label, broken = false }: FarSignProps) {
             <Picture id="hammer" label="To be repaired" />
           </i>
         )}
+        {level && <Difficulty level={level} won={won} />}
       </span>
     </div>
   );
 }
 
-/** What the old gate or the dock still needs. */
-function SitePrice({ id }: { id: 'gate' | 'dock' }) {
+/** What the dock still needs. */
+function DockPrice() {
   const { home, player } = useGame((s) => s.game);
   const shown = useLive(() => {
-    const site = home[id];
+    const site = home.dock;
     const near = distance(site, home.hero.position) < 9;
-    const known = player.quests.reached(id);
-    return !site.open && total(site.left) > 0 && known && (near || player.quests.pinned === id);
+    const known = player.quests.reached('dock');
+    return !site.open && total(site.left) > 0 && known && (near || player.quests.pinned === 'dock');
   });
-  const left = Object.fromEntries(entries(home[id].left).filter(([, n]) => n > 0));
+  const left = Object.fromEntries(entries(home.dock.left).filter(([, n]) => n > 0));
   return (
-    <div ref={overlay.ref(`${id}-price`)} className="sign" hidden={!shown}>
+    <div ref={overlay.ref('dock-price')} className="sign" hidden={!shown}>
       <Cost goods={left} />
     </div>
   );
@@ -304,13 +325,23 @@ function StationSign({ station: { key, work } }: { station: Station }) {
 function BuildSign({ build: { id, by } }: { build: BuildState }) {
   const { helpers } = useLive((g) => g.home);
   const name = helpers.find((helper) => helper.id === by)?.name;
+  // Everything else waits for somebody, but the hero can clear rubble too.
+  const doing = isDungeon(id)
+    ? name
+      ? `${name} clears`
+      : 'Clear the rubble'
+    : name
+      ? `${name} builds`
+      : helpers.length
+        ? 'Waits for a helper'
+        : 'It takes a helper';
   return (
     <div ref={overlay.ref(buildSign(id))} className="build-sign">
       <Ring>
         <Picture id="hammer" />
       </Ring>
       <span>
-        <small>{name ? `${name} builds` : helpers.length ? 'Waits for a helper' : 'It takes a helper'}</small>
+        <small>{doing}</small>
         <b />
       </span>
     </div>

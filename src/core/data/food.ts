@@ -9,7 +9,7 @@ export const PERKS = {
   helpers: { text: 'Helpers work twice as fast', power: 2 },
   pack: { text: 'Carry ten more', power: 10 },
   quiet: { text: 'Quieter steps on a hunt', power: 0.8 },
-  heart: { text: 'One more heart in the Wildlands', power: 1 },
+  heart: { text: 'One more heart in a fight', power: 1 },
 } as const;
 export type PerkId = keyof typeof PERKS;
 

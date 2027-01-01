@@ -10,6 +10,7 @@ import {
   CARRY,
   GREAT_CAPES,
   MASTERS,
+  DUNGEON_IDS,
   SKILL_IDS,
   SKILLS,
   unlocksOf,
@@ -31,7 +32,7 @@ export function Skills() {
 }
 
 function SkillList() {
-  const { quests, xp, mastery } = useLive((g) => g.player);
+  const { hunts, xp, mastery } = useLive((g) => g.player);
   const begun = SKILL_IDS.filter((id) => xp[id] > 0);
   const left = SKILL_IDS.length - begun.length;
   const masters = mastery.masters.length;
@@ -59,7 +60,11 @@ function SkillList() {
           </i>
         </div>
       )}
-      {quests.best > 0 && <p className="note">Best trip to the Wildlands: wave {quests.best}</p>}
+      {hunts.conquered.length > 0 && (
+        <p className="note">
+          {hunts.conquered.length} of {DUNGEON_IDS.length} dungeons beaten
+        </p>
+      )}
     </>
   );
 }

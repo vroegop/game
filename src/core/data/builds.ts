@@ -1,7 +1,8 @@
+import type { DungeonId } from './dungeons';
 import type { LandmarkId } from './regions';
 
-/** What only a helper can rebuild, once the player brought the material. */
-export type SiteId = LandmarkId | 'gate';
+/** What only a helper can rebuild, once the player brought the material, and the rubble that they help to clear. */
+export type SiteId = LandmarkId | DungeonId;
 
 const MINUTE = 60;
 /**

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useGame } from '../../app/store';
 import type { PictureId } from '../../assets/pictures';
 import { listOf } from '../../app/feedback';
-import { landmarkPicture, nameOf } from '../../app/names';
+import { sitePicture, nameOf } from '../../app/names';
 import { siteName } from '../../core/home/crew';
 import type { MineReport } from '../../core/home/deepMine';
 import {
@@ -66,11 +66,7 @@ export function AwaySheet({ leaving, onClose }: SheetProps) {
           : `${nameOf(id)} needs a chest for your ${herd.toLowerCase()}`,
     ]);
   }
-  for (const id of built)
-    lines.push([
-      id === 'gate' ? id : landmarkPicture(id),
-      `Your helpers worked on ${siteName(id)}. Go and see`,
-    ]);
+  for (const id of built) lines.push([sitePicture(id), `Your helpers worked on ${siteName(id)}. Go and see`]);
   if (bars) lines.push(['bar', `The furnace finished ${plural(bars, 'bar', 'bars')}`]);
   if (flour) lines.push(['flour', `The mill ground ${flour} flour`]);
   if (cloth) lines.push(['cloth', `The loom made ${plural(cloth, 'piece', 'pieces')} of cloth`]);

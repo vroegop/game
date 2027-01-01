@@ -1,10 +1,11 @@
+import type { DungeonId } from './data';
 import { Emitter } from './events';
 import type { GameEvents } from './gameEvents';
 import { HomeSim, newHome, type AwayReport, type HomeState } from './home/home';
 import { newPlayer, Player, type PlayerState } from './player';
 import type { Rng } from './rng';
 import { Timers } from './sim/timers';
-import { WildSim } from './wild/wild';
+import { DungeonRun } from './dungeon/dungeon';
 
 export interface GameState {
   player: PlayerState;
@@ -12,13 +13,13 @@ export interface GameState {
 }
 export const newGame = (): GameState => ({ player: newPlayer(), home: newHome() });
 
-/** The whole game without a screen: the player, the home island, and maybe a trip to the Wildlands. */
+/** The whole game without a screen: the player, the home island, and maybe a visit to a dungeon. */
 export class Game {
   readonly events: Emitter<GameEvents>;
   readonly player: Player;
   readonly home: HomeSim;
-  /** The current trip to the Wildlands. */
-  trip: WildSim | null = null;
+  /** The dungeon that the player is in. */
+  trip: DungeonRun | null = null;
   private readonly rng: Rng;
   private readonly timers = new Timers();
 
@@ -36,13 +37,14 @@ export class Game {
     return this.home.away(seconds);
   }
 
-  startTrip(): void {
-    this.trip = new WildSim({ player: this.player, events: this.events, rng: this.rng });
+  startTrip(id: DungeonId = this.home.dungeons.at ?? 'cellar'): void {
+    this.trip = new DungeonRun({ player: this.player, events: this.events, rng: this.rng }, id);
   }
   endTrip(): void {
     if (!this.trip) return;
+    const { id } = this.trip;
     this.trip = null;
-    this.home.comeHome();
+    this.home.comeHome(id);
     this.events.emit('changed', undefined);
   }
 

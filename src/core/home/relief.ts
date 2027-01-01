@@ -1,7 +1,8 @@
 import {
   FOLK_IDS,
   folkInfo,
-  GATE,
+  DUNGEON_IDS,
+  dungeonAt,
   HELPER_IDS,
   helperInfo,
   HILLS,
@@ -235,7 +236,7 @@ export function naturalHeight(x: number, z: number, cap = capAt(roomAt(x, z))): 
 /** Places that are always level. The village comes first, so what is close to it is as low as the village. */
 const PLACES: readonly Round[] = [
   { x: VILLAGE.ground.x, z: VILLAGE.ground.z, r: VILLAGE.keeps },
-  { ...GATE, r: RELIEF.aroundPlace },
+  ...DUNGEON_IDS.map((id) => ({ ...dungeonAt(id), r: RELIEF.aroundPlace })),
   ...Object.values(LANDMARK_SPOTS).map(({ x, z }) => ({ x, z, r: 9 })),
   ...WAYSTONE_IDS.map((id) => ({ ...waystoneAt(id), r: RELIEF.aroundPlace })),
   ...HELPER_IDS.flatMap((id) => {

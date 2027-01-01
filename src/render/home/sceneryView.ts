@@ -8,7 +8,7 @@ import {
   MeshBasicMaterial,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { LANDMARK_IDS, repairInfo, type LandmarkId } from '../../core/data';
+import { isDungeon, LANDMARK_IDS, repairInfo, type LandmarkId } from '../../core/data';
 import { LANDMARK_SPOTS, regionAt, type HillId, type Scenery } from '../../core/home/layout';
 import { distance, type Vec2 } from '../../core/math';
 import { landmark, LIGHT_HEIGHT, MILL_HUB, millSails, MINE_LAMP } from '../craft/ruins';
@@ -104,7 +104,7 @@ export class SceneryView implements View {
     stage.on('repairStep', ({ id, step }) => this.change(id, step));
     // Material lies ready, also when nobody has time yet.
     for (const type of ['buildBegan', 'buildWaits'] as const)
-      stage.on(type, ({ id }) => id !== 'gate' && this.prepare(id));
+      stage.on(type, ({ id }) => !isDungeon(id) && this.prepare(id));
     stage.on('repaired', ({ id }) => this.celebrate(id));
   }
 

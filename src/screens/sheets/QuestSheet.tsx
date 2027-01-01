@@ -97,7 +97,7 @@ function ChapterPage({ n, onClose }: PageProps & { n: number }) {
           </Closed>
         ))}
         <Closed picture="map" name="The wide world">
-          Far islands, old ruins and the Wildlands
+          Far islands, old ruins and dungeons
         </Closed>
       </section>
       {!quests.firstDay && (

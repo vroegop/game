@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { questInfo } from '../../core/data';
 import { useLive } from '../../app/live';
 import { useGame } from '../../app/store';
 import { Button } from '../../ui/Button';
@@ -22,7 +23,8 @@ export function Quest() {
     const timer = window.setTimeout(() => useGame.setState({ questOpen: false }), ARROW_MS);
     return () => window.clearTimeout(timer);
   }, [open, id, count]);
-  const counted = of > 1 && !id.startsWith('wave') && id !== 'beyond';
+  // The hardest dungeon so far is no count.
+  const counted = of > 1 && questInfo(id).deed !== 'dungeon' && id !== 'beyond';
   return (
     <>
       <Button

@@ -1,6 +1,6 @@
 import type { Synth } from './synth';
 
-export type Mood = 'home' | 'wild';
+export type Mood = 'home' | 'dungeon';
 interface Tune {
   /** Seconds per step, eight steps to a chord. */
   beat: number;
@@ -23,7 +23,7 @@ const TUNES: Record<Mood, Tune> = {
     density: 0.5,
     voice: 'triangle',
   },
-  wild: {
+  dungeon: {
     beat: 0.34,
     chords: [
       [-12, 0, 3, 7],
@@ -94,7 +94,7 @@ export class Music {
       synth.tone(hertz(note), 0.7, { type: voice, gain: 0.12, delay, attack: 0.006, bus });
       synth.tone(hertz(note + 12), 0.35, { gain: 0.035, delay, bus });
     }
-    if (mood === 'wild') {
+    if (mood === 'dungeon') {
       if (inBar === 0 || (inBar === 5 && heat > 0.3))
         synth.tone(82, 0.3, { gain: 0.34 + heat * 0.2, to: 40, delay, bus });
       if (heat > 0.55 && inBar % 2)

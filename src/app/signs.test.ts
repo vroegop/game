@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { LANDMARK_IDS, TRADER, VILLAGE } from '../core/data';
+import { DUNGEON_IDS, DUNGEONS, LANDMARK_IDS, SCOUT, TRADER, VILLAGE, type DungeonId } from '../core/data';
 import { Game, newGame, type GameState } from '../core/game';
 import { LANDMARK_SPOTS } from '../core/home/layout';
 import { Rng } from '../core/rng';
-import { buildSign, campSign } from './overlay';
+import { buildSign, campSign, dungeonSign } from './overlay';
 import { aboutSign, canFollow, stillNeeded } from './signs';
 
 function start(change: (state: GameState) => void = () => undefined): Game {
@@ -49,6 +49,20 @@ describe('a sign that the player taps', () => {
     expect(village.why).toContain(TRADER.name);
     expect(aboutSign('trader', game)?.name).toContain(TRADER.name);
     expect(canFollow(game, village.quest!)).toBe(true);
+  });
+
+  it('says how to get into a dungeon, and who Rattle is', () => {
+    const game = start(grown);
+    const { dungeons } = game.home;
+    const why = (id: DungeonId) => aboutSign(dungeonSign(id), game)!.why;
+    for (const id of DUNGEON_IDS) expect(aboutSign(dungeonSign(id), game)!.name).toContain(DUNGEONS[id].name);
+    expect(why('cellar')).toContain('pickaxe');
+    expect(why('iron')).toContain('Beat a dungeon of difficulty 3 first');
+    dungeons.open.add('cellar');
+    expect(why('cellar')).toContain('The way down is clear');
+    game.player.hunts.conquer('cellar');
+    expect(why('cellar')).toContain('Go down again');
+    for (const sign of ['scout', 'scout-edge']) expect(aboutSign(sign, game)?.name).toBe(SCOUT.name);
   });
 
   it('knows camps, and what is no sign or is gone says nothing', () => {

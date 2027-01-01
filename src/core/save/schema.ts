@@ -3,6 +3,7 @@ import {
   BEST_RANK,
   CAPTAIN_IDS,
   ENTRY_IDS,
+  DUNGEON_IDS,
   GREAT_CAPES,
   CROP_IDS,
   FEED_IDS,
@@ -34,6 +35,7 @@ import {
   TREE_KINDS,
   type CapeId,
   type CaptainId,
+  type DungeonId,
   type EntryId,
   type GreatCapeId,
   type CropId,
@@ -68,7 +70,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 59;
+export const SAVE_VERSION = 60;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -83,6 +85,7 @@ const quest = z.enum(QUEST_IDS as [QuestId, ...QuestId[]]);
 const treeKind = z.enum(TREE_KINDS);
 
 const CAPE_IDS: readonly CapeId[] = [...SKILL_IDS, ...(Object.keys(GREAT_CAPES) as GreatCapeId[])];
+const dungeon = z.enum(DUNGEON_IDS as [DungeonId, ...DungeonId[]]);
 const captain = z.enum(CAPTAIN_IDS as [CaptainId, ...CaptainId[]]);
 const rank = z.int().check(z.gte(1), z.lte(BEST_RANK)) as unknown as z.ZodMiniType<Rank>;
 
@@ -149,8 +152,8 @@ const player = z.object({
     free: z.optional(z.boolean()),
   }),
   hunts: z.object({
-    prey: captain,
     beaten: z.partialRecord(captain, z.object({ n: count, rank })),
+    won: z.partialRecord(dungeon, count),
   }),
   book: z.object({
     found: z.array(z.enum(ENTRY_IDS as [EntryId, ...EntryId[]])),
@@ -188,7 +191,7 @@ const home = z.object({
     z.object({ x: place, z: place, kind: treeKind, size: amount, turn: z.number(), left: amount }),
   ),
   outer: z.partialRecord(z.enum(OUTER_IDS as [OuterId, ...OuterId[]]), outer),
-  gate: goods,
+  dungeons: z.object({ open: z.array(dungeon), found: z.array(dungeon), marked: z.array(dungeon) }),
   dock: goods,
   boat: z.nullable(
     z.object({
@@ -326,7 +329,7 @@ const home = z.object({
   ),
   builds: z.array(
     z.object({
-      id: z.enum(['gate', ...(LANDMARK_IDS as [LandmarkId, ...LandmarkId[]])]),
+      id: z.enum([...LANDMARK_IDS, ...DUNGEON_IDS]),
       by: z.nullable(helper),
       time: amount,
       left: amount,
@@ -699,6 +702,11 @@ export const migrations: Migrations = {
     errandsInstead(save as unknown as SaveV58);
     return save;
   }),
+  // Until version 60 the skeletons came in waves, beyond a gate beside the first camp.
+  59: forGames((save) => {
+    intoDungeons(save as unknown as SaveV59);
+    return save;
+  }),
 };
 
 interface SaveV58 {
@@ -717,6 +725,58 @@ function errandsInstead({ player: { stock }, home }: SaveV58): void {
     helpers: home.helpers.map(({ id }) => ({ id, errand: null, tired: false, choices: [] })),
   });
   delete home.brought;
+}
+
+interface SaveV59 {
+  player: {
+    quests: { counts: Record<string, number>; done: string[]; pinned: string };
+    hunts: { prey?: string; beaten: Record<string, { rank: number }>; won?: Record<string, number> };
+  };
+  home: {
+    gate?: Record<string, number>;
+    builds: { id: string; meanwhile: string | null }[];
+    dungeons?: { open: string[]; found: string[]; marked: string[] };
+  };
+}
+/** In the order of their difficulty. Each captain in this list ruled every third one, a rank higher each time. */
+const DUNGEONS_V60 = ['cellar', 'roots', 'chapel', 'amber', 'iron', 'sand', 'petal', 'ice', 'storm'];
+const CAPTAINS_V60 = ['grumm', 'skitter', 'whisper'];
+/** A quest about waves, and the one about a dungeon that is about as hard. */
+const QUESTS_V60: Record<string, string> = {
+  gate: 'rubble',
+  wave2: 'dungeon1',
+  wave5: 'dungeon2',
+  wave10: 'dungeon5',
+};
+/** Whoever beat a captain keeps its trophy, and the dungeons where it is as strong as that count as beaten. */
+function intoDungeons({ player: { quests, hunts }, home }: SaveV59): void {
+  const won = DUNGEONS_V60.filter(
+    (_, i) => (hunts.beaten[CAPTAINS_V60[i % 3]!]?.rank ?? 0) >= Math.floor(i / 3) + 1,
+  );
+  const open = new Set(won);
+  if (home.gate && !Object.values(home.gate).some((n) => n > 0) && !home.builds.some((b) => b.id === 'gate'))
+    open.add('cellar');
+  home.dungeons = { open: [...open], found: [...open], marked: [] };
+  delete home.gate;
+  home.builds = home.builds.filter(({ id }) => id !== 'gate');
+  delete hunts.prey;
+  hunts.won = Object.fromEntries(won.map((id) => [id, 1]));
+
+  const { counts } = quests;
+  const deepest = won.length ? DUNGEONS_V60.indexOf(won.at(-1)!) + 1 : 0;
+  const { wave = 0 } = counts;
+  delete counts.wave;
+  delete counts.gate;
+  // A star for wave 16 stays a star.
+  const best = wave >= 16 ? Math.max(8, deepest) : deepest;
+  if (best) counts.dungeon = best;
+  if (won.length) counts.dungeons = counts.delves = won.length;
+  if (open.size) counts.cleared = counts.dungeonsfound = open.size;
+  // A quest that is done stays done. Only wave 2 needed no captain.
+  const now = (id: string) => QUESTS_V60[id] ?? id;
+  quests.done = [...new Set(quests.done.filter((id) => id !== 'wave2' || won.length > 0).map(now))];
+  quests.pinned = now(quests.pinned);
+  for (const build of home.builds) if (build.meanwhile) build.meanwhile = now(build.meanwhile);
 }
 
 interface SaveV57 {

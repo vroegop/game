@@ -8,7 +8,7 @@ import { CROP_IDS, CROPS, type CropId } from './farming';
 import { MEAL_IDS, MEALS, type MealId } from './food';
 import { ITEM_IDS, itemInfo, type ItemId } from './items';
 import type { Needs, SkillId } from './skills';
-import { BOOST_IDS, boostInfo, type BoostId } from './wildlands';
+import { BOOST_IDS, boostInfo, type BoostId } from './fighting';
 
 /** Something that a skill level opens. */
 export type Unlock = Needs &

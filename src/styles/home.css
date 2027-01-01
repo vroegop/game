@@ -617,7 +617,8 @@
   rotate: var(--angle, 0);
 }
 /* What the night brought. Calmer than the quest. */
-.news-edge > i {
+.news-edge > i,
+.scout-edge > i {
   color: var(--cream);
 }
 .edge > i .icon {

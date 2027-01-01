@@ -1,0 +1,218 @@
+import { CAPTAIN_IDS, type CaptainId, type Rank } from './captains';
+import type { Tier } from './crafting';
+import type { IsleId } from './sailing';
+
+/** How the halls below look. Its colors are in `palette.halls`. */
+export type HallId = 'cellar' | 'roots' | 'chapel' | 'amber' | 'iron' | 'sand' | 'petal' | 'ice' | 'storm';
+
+interface DungeonInfo {
+  name: string;
+  /** One line from whoever walled it up. It stands on the stone beside the entrance. */
+  carved: string;
+  /** The island where it is. Without one it lies on Homestead Isle. */
+  isle?: IsleId;
+  /** The middle of its entrance. */
+  at: readonly [x: number, z: number];
+  /** From 1 to 9. */
+  difficulty: number;
+  hall: HallId;
+  /** How strong those in the first room are. Every room after it is one more. */
+  danger: number;
+  /** Rooms with skeletons. Their captain waits in the last one. */
+  rooms: number;
+  /** A sword of this tier is about right. */
+  sword: Tier;
+}
+/**
+ * Old cellars and halls below the isles, where the skeletons come from. Somebody walled up every entrance. They stand in
+ * the order of their difficulty, on open ground without trees, hills or rocks.
+ */
+export const DUNGEONS = {
+  cellar: {
+    name: 'The Rattling Cellar',
+    carved: 'We heard them below the floor, so we left',
+    at: [16, -28],
+    difficulty: 1,
+    hall: 'cellar',
+    danger: 1,
+    rooms: 3,
+    sword: 2,
+  },
+  roots: {
+    name: 'The Hollow Roots',
+    carved: 'The trees grow fast here. Do not ask why',
+    at: [-21, -130],
+    difficulty: 2,
+    hall: 'roots',
+    danger: 3,
+    rooms: 3,
+    sword: 2,
+  },
+  chapel: {
+    name: 'The Sunken Chapel',
+    carved: 'The bell still rings at night',
+    at: [122, 74],
+    difficulty: 3,
+    hall: 'chapel',
+    danger: 5,
+    rooms: 3,
+    sword: 3,
+  },
+  amber: {
+    name: 'The Amber Vaults',
+    carved: 'Everything we saved lies below. So do they',
+    at: [245, -42],
+    difficulty: 4,
+    hall: 'amber',
+    danger: 7,
+    rooms: 4,
+    sword: 3,
+  },
+  iron: {
+    name: 'The Iron Keep',
+    carved: 'They wear our armour now',
+    at: [148, -124],
+    difficulty: 5,
+    hall: 'iron',
+    danger: 9,
+    rooms: 4,
+    sword: 4,
+  },
+  sand: {
+    name: 'The Tomb of Tides',
+    carved: 'The sea could not wash them away',
+    isle: 'golden',
+    at: [-216, 318],
+    difficulty: 6,
+    hall: 'sand',
+    danger: 11,
+    rooms: 4,
+    sword: 5,
+  },
+  petal: {
+    name: 'The Petal Catacombs',
+    carved: 'We planted flowers over them. They woke up anyway',
+    isle: 'blossom',
+    at: [322, 360],
+    difficulty: 7,
+    hall: 'petal',
+    danger: 14,
+    rooms: 5,
+    sword: 6,
+  },
+  ice: {
+    name: 'The Frozen Halls',
+    carved: 'The ice held them for a hundred winters',
+    isle: 'frost',
+    at: [-274, -338],
+    difficulty: 8,
+    hall: 'ice',
+    danger: 17,
+    rooms: 5,
+    sword: 7,
+  },
+  storm: {
+    name: 'The Storm Throne',
+    carved: 'This is where the first one sat up',
+    at: [745, -468],
+    difficulty: 9,
+    hall: 'storm',
+    danger: 20,
+    rooms: 5,
+    sword: 8,
+  },
+} as const satisfies Record<string, DungeonInfo>;
+export type DungeonId = keyof typeof DUNGEONS;
+export const DUNGEON_IDS = Object.keys(DUNGEONS) as DungeonId[];
+export const dungeonInfo = (id: DungeonId): DungeonInfo => DUNGEONS[id];
+export const dungeonAt = (id: DungeonId) => ({ x: DUNGEONS[id].at[0], z: DUNGEONS[id].at[1] });
+export const isDungeon = (id: string): id is DungeonId => id in DUNGEONS;
+
+/** The captains take turns, and come back stronger after every third dungeon. */
+export const captainOf = (id: DungeonId): CaptainId =>
+  CAPTAIN_IDS[(DUNGEONS[id].difficulty - 1) % CAPTAIN_IDS.length]!;
+export const rankOf = (id: DungeonId) => Math.ceil(DUNGEONS[id].difficulty / CAPTAIN_IDS.length) as Rank;
+/** Where a captain of this rank is. */
+export const dungeonOf = (captain: CaptainId, rank: Rank): DungeonId =>
+  DUNGEON_IDS[(rank - 1) * CAPTAIN_IDS.length + CAPTAIN_IDS.indexOf(captain)]!;
+
+const MINUTE = 60;
+/** Clearing the rubble out of an entrance. */
+export const RUBBLE = {
+  /** Seconds that a helper takes, by difficulty. */
+  times: [1, 3, 6, 12, 20, 30, 45, 60, 90].map((m) => m * MINUTE),
+  /** Who only beat the one two levels lower gets through too, but it takes this much longer. */
+  skipping: 2.5,
+  /** How many levels may be skipped like that. */
+  skips: 1,
+  /** Every blow of the hero saves so many seconds, and the power of the pickaxe on top of that. */
+  blow: 4,
+} as const;
+
+/** The entrance: a small crypt whose door looks at the camera. */
+export const ENTRANCE = {
+  /** Nobody walks through it. */
+  radius: 2.1,
+  /** From the middle to where the rubble lies, and where the hero stands to dig or to go in. */
+  door: 2.6,
+  rubble: 1.15,
+  reach: 3.4,
+  /** Nobody builds this close. */
+  clear: 6.5,
+  turn: Math.PI / 4,
+  /** From this close it counts as found. */
+  found: 13,
+} as const;
+
+/** What lies in the chest behind the captain: the first time, and every time after it. */
+export const HOARD = {
+  first: { gems: 5, gemsPerLevel: 5, coins: 40, coinsPerLevel: 60 },
+  again: { gems: 1, gemsPerLevel: 1, coins: 15, coinsPerLevel: 15 },
+} as const;
+export function hoardOf(id: DungeonId, isFirst: boolean) {
+  const { gems, gemsPerLevel, coins, coinsPerLevel } = isFirst ? HOARD.first : HOARD.again;
+  const { difficulty } = DUNGEONS[id];
+  return { gems: gems + gemsPerLevel * difficulty, coins: coins + coinsPerLevel * difficulty };
+}
+
+/** The rooms below, in squares of `cell` paces. */
+export const HALLS = {
+  cell: 4,
+  /** Where the stairs are, a room with skeletons, and the hall of the captain. */
+  entry: 3,
+  room: [5, 6],
+  throne: 7,
+  corridor: 2,
+  /** Half of a wall, and half of the opening of a door. */
+  wall: 0.5,
+  opening: 1.05,
+  /** The fight begins this far beyond the door. */
+  begins: 2.6,
+  pillar: 0.75,
+} as const;
+/** Barrels and crates break with any blow. What may be in one. */
+export const LOOT = { coin: 0.45, heart: 0.08, reach: 2.3 } as const;
+
+/** A small skeleton that comes out through a crack, and shows the way back to it. */
+export const SCOUT = {
+  name: 'Rattle',
+  /** Seconds between two visits, and until the first. */
+  every: 150,
+  first: 12,
+  /** It comes up this far above the player in the picture, and at most this far to the side: a phone is narrow. */
+  ahead: [6, 7.5],
+  aside: 3.4,
+  /** And only while the player is this close to a fire of their own. */
+  fromCamp: 34,
+  /** It runs off when the player comes this close, and waits when they are left behind. */
+  shy: 4,
+  waits: 9.5,
+  /** It goes on alone, or back into the ground, when the player is further away than this for so long. */
+  lost: 30,
+  gives: 14,
+  /** Seconds that it stays when nobody follows. */
+  stays: 45,
+  speed: 6.6,
+  /** From here on a dungeon is too far away to show. */
+  furthest: 320,
+} as const;

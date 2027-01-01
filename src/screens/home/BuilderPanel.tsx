@@ -203,7 +203,7 @@ function useNote(): string {
     // Who has the rare parts that the player is short of.
     const part = PART_IDS.find((p) => PARTS[p].builds === id);
     if (part && player.stock.count(part) < cost[part]!)
-      return `${captainName(PARTS[part].from)} drops ${PARTS[part].many}, in the Wildlands`;
+      return `${captainName(PARTS[part].from)} drops ${PARTS[part].many}, in a dungeon`;
     return home.saleOf(id).note;
   });
 }

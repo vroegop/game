@@ -5,9 +5,12 @@ import { useLinger } from '../ui/hooks';
 import { HomeScreen } from './home/HomeScreen';
 import { SheetLayer } from './sheets/SheetLayer';
 import { TitleScreen } from './TitleScreen';
-import { WildScreen } from './wild/WildScreen';
+import { DungeonScreen } from './dungeon/DungeonScreen';
 
-const screens: Record<Exclude<ScreenId, 'title'>, ComponentType> = { home: HomeScreen, wild: WildScreen };
+const screens: Record<Exclude<ScreenId, 'title'>, ComponentType> = {
+  home: HomeScreen,
+  dungeon: DungeonScreen,
+};
 /** As long as the way out in CSS. */
 const TITLE_LEAVE_MS = 400;
 

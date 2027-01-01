@@ -20,7 +20,6 @@ import {
   FIRE,
   GOODS,
   GOOD_IDS,
-  GATE,
   HELPER_IDS,
   HELPER,
   LANDMARK_IDS,
@@ -64,7 +63,8 @@ import {
   type RepairMove,
   TRADER,
   VILLAGE,
-  type CaptainId,
+  type DungeonId,
+  ENTRANCE,
   type PartId,
   WAYSTONE,
   WAYSTONE_IDS,
@@ -128,6 +128,7 @@ import { Pens } from './pens';
 import { Pieces, PLAYER, type Piece } from './pieces';
 import { Boat, type BoatState } from './boat';
 import { atDockEnd, DOCK, dockHeight, inlandAt, isletAt, isOnDock, landAt, onDock, outerAt } from './sea';
+import { doorstepOf, Dungeons, entranceWalls, newDungeons, type DungeonsState } from './dungeons';
 import { Repairs, type RepairsState } from './repairs';
 import { settle, settleCamps } from './settle';
 import { Wind } from './wind';
@@ -149,8 +150,6 @@ import {
 } from './plants';
 
 export interface HomeState extends PlantsState {
-  /** What the gate still needs. */
-  gate: Goods;
   pieces: Piece[];
   /** Where a house comes that is not finished. */
   plan: PlanState | null;
@@ -191,6 +190,8 @@ export interface HomeState extends PlantsState {
   /** Storms, the trader and buried treasure. */
   surprises: SurprisesState;
   village: VillageState;
+  /** Ways down that the player found and cleared. */
+  dungeons: DungeonsState;
   /** Whether the hero starts on trees and rocks by themselves. */
   autoWork: boolean;
   /** What opened in the build menu and was looked at there. Null in a home from before that was noted. */
@@ -204,7 +205,7 @@ export const newHome = (): HomeState => ({
   veins: {},
   planted: [],
   outer: {},
-  gate: { ...GATE.cost },
+  dungeons: newDungeons(),
   pieces: [],
   plan: null,
   loose: [{ what: 'flint', ...FIRST_FLINT }],
@@ -306,6 +307,7 @@ export interface Offer {
     | 'sleep'
     | 'rest'
     | 'enter'
+    | 'rubble'
     | 'forge'
     | 'gear'
     | 'menu'
@@ -339,6 +341,7 @@ const WAITS_AT: readonly Offer['id'][] = [
   'sleep',
   'rest',
   'enter',
+  'rubble',
   'forge',
   'gear',
   'menu',
@@ -415,13 +418,6 @@ const WALK_SPEED = 6;
 /** Floor laid outdoors is a path. */
 const PATH_SPEED = 1.25;
 const APPROACH_SPEED = 5;
-/** The two stones of the gate, seen from its middle. */
-const GATE_POST = 1.5 * Math.SQRT1_2;
-const GATE_POSTS: Circle[] = [
-  { x: GATE.x - GATE_POST, z: GATE.z + GATE_POST, r: 0.6 },
-  { x: GATE.x + GATE_POST, z: GATE.z - GATE_POST, r: 0.6 },
-];
-
 /** The home island: walk, stop near something to work on it, build, and let time do the rest. */
 export class HomeSim {
   readonly events: Emitter<GameEvents>;
@@ -435,7 +431,6 @@ export class HomeSim {
   /** Camped out in the world, for the player to find. */
   readonly strangers: Strangers;
   readonly loose: Loose[] = [];
-  readonly gate: Site;
   /** The dock in the harbor bay. It is walked on once it is open. */
   readonly dock: Site;
   readonly boat: Boat;
@@ -468,6 +463,7 @@ export class HomeSim {
   readonly collector: Collector;
   readonly surprises: Surprises;
   readonly village: Village;
+  readonly dungeons: Dungeons;
   readonly greatFires: GreatFires;
   readonly folk: Folk;
   /** The house that the player is building. */
@@ -525,7 +521,7 @@ export class HomeSim {
   beside: Offer | null = null;
   /** Whether the thumb already walked or steered in the last step. */
   private wasPushed = false;
-  private readonly cooldown = { stow: 0, gate: 0 };
+  private readonly cooldown = { stow: 0, feed: 0 };
   private groundCache: GroundCache | null = null;
   /** What never moves: water, hills, landmarks and fires. */
   readonly fixed: Near<Circle>;
@@ -548,7 +544,6 @@ export class HomeSim {
     for (const p of [...this.plants.list]) if (isStar(p) && this.isBuiltOver(p)) this.plants.remove(p);
     this.camps = new Camps(this.pieces);
     this.plan = new HousePlan(this, state.plan);
-    this.gate = site(GATE, GATE.cost, state.gate);
     this.dock = site(onDock(1), DOCK_COST, state.dock);
     this.greatFires = new GreatFires(this, state.greatFires);
     for (const l of state.loose) this.lay(l.what, l);
@@ -556,7 +551,7 @@ export class HomeSim {
       ...CAMP_OBSTACLES,
       ...FIRES.slice(1).map((fire) => ({ ...fire, r: 0.95 })),
       ...WAYSTONE_IDS.map((id) => ({ ...waystoneAt(id), r: WAYSTONE.radius })),
-      ...GATE_POSTS,
+      ...entranceWalls,
       ...HOME_RIVER.deep,
       ...this.plants.scenery.flatMap(footprint),
       ...this.plants.props.filter(({ r }) => r > 0),
@@ -571,7 +566,7 @@ export class HomeSim {
     this.crew = new Crew(this, state.builds);
     this.mine = new DeepMine(this, state.mine);
     this.collector = new Collector(this);
-    if (this.crew.of('gate')) this.gate.open = false;
+    this.dungeons = new Dungeons(this, state.dungeons);
     this.surprises = new Surprises(this, state.surprises);
     this.fixed.add(this.surprises.trader.obstacle);
     this.village = new Village(this, state.village);
@@ -624,7 +619,7 @@ export class HomeSim {
   save(): HomeState {
     return {
       ...this.plants.save(),
-      gate: { ...this.gate.left },
+      dungeons: this.dungeons.save(),
       pieces: this.pieces.save(),
       plan: this.plan.save(),
       loose: this.loose.filter((l) => l.taken === null).map(({ what, x, z }) => ({ what, x, z })),
@@ -807,6 +802,7 @@ export class HomeSim {
     this.folk.step(dt);
     this.surprises.step(dt);
     this.village.step(dt);
+    if (this.playing) this.dungeons.step(dt);
     if (this.playing) this.collector.step(dt);
   }
 
@@ -845,7 +841,7 @@ export class HomeSim {
     if (energy.stage !== before) this.events.emit('tired', { stage: energy.stage });
   }
 
-  /** What goes on by itself, also while the player is in the Wildlands. */
+  /** What goes on by itself, also while the player is in a dungeon. */
   pass(dt: number): void {
     this.works.pass(dt);
     this.quickMoves.pass(dt);
@@ -930,10 +926,11 @@ export class HomeSim {
     this.player.gain('fishing', FISH_POT.xp * n);
   }
 
-  /** Back from the Wildlands, in front of the gate. */
-  comeHome(): void {
+  /** Back from a dungeon, in front of its entrance. */
+  comeHome(id: DungeonId): void {
     this.hero.stop();
-    this.hero.place({ x: GATE.x + 2.4, z: GATE.z + 2.4 }, 0.8);
+    this.hero.place(doorstepOf(id), ENTRANCE.turn);
+    this.dungeons.comeUp(id);
     this.takeTool(this.player.gear.sword > 1 ? 'sword' : 'axe');
     this.stopWork();
     this.still = -1;
@@ -1014,12 +1011,12 @@ export class HomeSim {
     ));
   }
   private survey(): GroundCache {
-    const { plants, pieces, gate } = this;
+    const { plants, pieces } = this;
     const { moving } = this.builder;
-    const key = `${plants.version},${pieces.version},${this.repairs.version},${gate.open},${this.strangers.version},${this.folk.version},${this.greatFires.version},${this.surprises.version},${this.village.version},${this.pens.version},${moving?.key ?? ''}`;
+    const key = `${plants.version},${pieces.version},${this.repairs.version},${this.dungeons.version},${this.strangers.version},${this.folk.version},${this.greatFires.version},${this.surprises.version},${this.village.version},${this.pens.version},${moving?.key ?? ''}`;
     if (this.groundCache?.key === key) return this.groundCache;
     const built = new Near<Circle>();
-    if (!gate.open) built.add({ x: gate.x, z: gate.z, r: 0.9 });
+    for (const circle of this.dungeons.obstacles) built.add(circle);
     for (const id of LANDMARK_IDS)
       if (!this.repairs.stepOf(id)) for (const circle of clutterOf(id)) built.add(circle);
     for (const p of pieces.list)
@@ -1125,6 +1122,7 @@ export class HomeSim {
     this.fishing.stop();
     this.kitchen.stop();
     this.repairs.stop();
+    this.dungeons.stop();
     for (const fire of this.greatFires.list) fire.stop();
     this.mine.stop();
     this.surprises.stop();
@@ -1165,7 +1163,7 @@ export class HomeSim {
       this.target = null;
       return;
     }
-    if (!this.asked && !this.fields.asked && (this.isWaiting || distance(this.gate, hero.position) < 3.6)) {
+    if (!this.asked && !this.fields.asked && (this.isWaiting || this.dungeons.near)) {
       this.target = null;
       return;
     }
@@ -1484,16 +1482,13 @@ export class HomeSim {
     });
   }
 
-  // ---------- The gate and the dock ----------
+  // ---------- The dock ----------
 
-  /** They take what they need, a piece at a time. */
+  /** It takes what it needs, a piece at a time. */
   private feedSites(dt: number): void {
-    this.cooldown.gate -= dt;
-    const { gate, dock, player, hero } = this;
-    if (!this.playing || !player.gear.axe || this.cooldown.gate > 0) return;
-    if (!gate.open && player.quests.reached('gate') && distance(gate, hero.position) < 3.6) {
-      if (this.feed(gate, 'gateFed', 0.16) && !this.crew.of('gate')) this.crew.begin('gate');
-    }
+    this.cooldown.feed -= dt;
+    const { dock, player, hero } = this;
+    if (!this.playing || !player.gear.axe || this.cooldown.feed > 0) return;
     if (!dock.open && player.quests.reached('dock') && distance(dock, hero.position) < 4) {
       if (!this.feed(dock, 'dockFed', 0.1)) return;
       dock.open = true;
@@ -1505,20 +1500,13 @@ export class HomeSim {
     }
   }
   /** One piece flies from the hero to a site. Returns whether it was the last. */
-  private feed(site: Site, event: 'gateFed' | 'dockFed', every: number): boolean {
+  private feed(site: Site, event: 'dockFed', every: number): boolean {
     if (!this.give(site.left, site, 1.2)) return false;
-    this.cooldown.gate = every;
+    this.cooldown.feed = every;
     const part = delivered(site);
     this.timers.after(0.32, () => this.events.emit(event, { delivered: part }));
     return part >= 1;
   }
-  /** A helper put the last stone in place. */
-  openGate(): void {
-    this.gate.open = true;
-    this.events.emit('gateOpened', undefined);
-    this.player.reach('gate');
-  }
-
   /** One piece of what is needed flies from the hero to a place. Returns what it was. */
   give(left: Goods, at: Vec2, y: number): GoodId | null {
     const { stock } = this.player;
@@ -1678,7 +1666,11 @@ export class HomeSim {
   }
   /** Why there is no room for a piece, or an empty string. */
   problemOnSite(id: PieceId, at: Spot, moving: Piece | null = null): string {
-    const problem = this.problemOnGround(id, at, moving) || this.pens.problemWith({ ...at, id }, moving);
+    const isNew = moving?.key !== at.key;
+    const problem =
+      (isNew && this.dungeons.covers(at) ? 'Something rattles below this ground' : '') ||
+      this.problemOnGround(id, at, moving) ||
+      this.pens.problemWith({ ...at, id }, moving);
     if (problem || !this.pieces.rooms.length) return problem;
     const others = this.pieces.list.filter((p) => p !== moving);
     return spoilsHouse({ ...at, id }, others, this.pieces.rooms);
@@ -1711,7 +1703,6 @@ export class HomeSim {
     if (plant?.type === 'rock') return 'Mine this rock first';
     if (plant?.type === 'sapling') return 'A tree is growing here';
     if (plant) return kind === 'seed' ? 'Too close to a tree' : 'Fell this tree first';
-    if (distance(this.gate, at) < 2 + size) return 'Too close to the gate';
     if (distance(DOCK, at) < 3 + size) return 'Too close to the dock';
     const { at: buried } = this.surprises.treasure;
     if (buried && distance(buried, at) < 1 + size) return 'Something is buried here';
@@ -1809,18 +1800,10 @@ export class HomeSim {
     this.roomsClosed([]);
     return true;
   }
-  /** The captain that comes first on the next trip. */
-  hunt(id: CaptainId): void {
-    this.player.hunts.prey = id;
-    this.player.stock.onChange();
-  }
   /** Takes a part along on the next trip, or leaves it at home. */
   pack(part: PartId): void {
     this.player.hunts.pack(part, this.player.stock);
     this.player.stock.onChange();
-  }
-  enterGate(): void {
-    this.events.emit('gateEntered', undefined);
   }
   movePiece(piece: Piece, to: Spot): void {
     const from = this.pieces.hungOn(piece);
@@ -2098,7 +2081,7 @@ export class HomeSim {
   }
   /** Without `menus` it is what the button does when no menu is open. */
   private findOffer(menus: boolean): Offer | null {
-    const { player, hero, gate } = this;
+    const { player, hero } = this;
     const { stock, gear } = player;
     if (!this.controllable || this.boat.hopping || this.stalk.active) return null;
     if (menus && this.kitchen.isChoosing)
@@ -2110,12 +2093,9 @@ export class HomeSim {
       const run = () => this.makePickaxe();
       return { id: 'make', label: 'Make a pickaxe', cost: FLINT_PICK_COST, ready: true, run };
     }
-    if (gate.open && distance(gate, hero.position) < 3.3) {
-      // Whoever met a captain chooses which one to hunt.
-      const hunts = player.hunts.known.length > 0;
-      const run = () => (hunts ? this.events.emit('huntOpened', undefined) : this.enterGate());
-      return { id: 'enter', label: 'Enter the Wildlands', ready: true, run };
-    }
+    const way = this.dungeons.offer;
+    if (way) return way;
+    if (this.dungeons.digging) return null;
     const { fields } = this;
     const stands = !this.asked && this.still >= MENU_AFTER;
     const opens = menus && stands && !this.menuShut;

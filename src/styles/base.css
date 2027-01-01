@@ -334,7 +334,7 @@ img {
   opacity: 0;
 }
 /* Below the hearts, because the red on the ground has to stay in view. */
-.coach--wild {
+.coach--dungeon {
   bottom: auto;
   top: calc(var(--top) + 150px);
 }

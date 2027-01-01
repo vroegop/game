@@ -1,10 +1,10 @@
-import { LANDMARK_IDS } from '../../core/data';
+import { dungeonAt, LANDMARK_IDS } from '../../core/data';
 import { placeOf } from '../../core/home/guide';
 import type { Camp } from '../../core/home/camps';
 import { LANDMARK_SPOTS } from '../../core/home/layout';
 import { inVillage } from '../../core/home/villageLayout';
 import type { Vec2 } from '../../core/math';
-import { campSign, overlay } from '../../app/overlay';
+import { campSign, dungeonSign, overlay } from '../../app/overlay';
 import { headingOnChart } from '../chart';
 import { campEdge } from '../craft/marks';
 import type { Stage, View } from '../engine/stage';
@@ -37,7 +37,7 @@ export class OverviewView implements View {
     const { stage } = this;
     this.drawEdges();
     if (stage.overview < SIGNS_FROM) return;
-    const { hero, boat, gate, guide } = stage.game.home;
+    const { hero, boat, guide } = stage.game.home;
     const { position, heading } = hero;
     overlay.place('far-hero', stage.toScreen(position.x, 3.4, position.z));
     overlay.get('far-hero')?.style.setProperty('--turn', `${headingOnChart(heading)}rad`);
@@ -45,7 +45,9 @@ export class OverviewView implements View {
     // Where the quest leads already has the sign of the quest.
     const goal = guide.landmark();
     const next = goal && placeOf(goal);
-    this.place('far-gate', goal?.type === 'gate' ? null : gate, 5.4);
+    const { dungeons } = stage.game.home;
+    for (const id of dungeons.known)
+      this.place(dungeonSign(id), goal?.type === 'dungeon' && goal.id === id ? null : dungeonAt(id), 5);
     this.place('far-boat', goal?.type === 'boat' ? null : boat.body.position, 3.2);
     const { wreck, hasSalvage, treasure } = stage.game.home.surprises;
     this.place('far-wreck', goal?.type === 'wreck' || !hasSalvage ? null : wreck, 3);

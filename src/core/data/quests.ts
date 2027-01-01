@@ -11,7 +11,7 @@ import { ROCKS, TIMBER, type RockKind } from './gathering';
 import type { WoodId } from './goods';
 import type { IsleId } from './sailing';
 import { VILLAGE, VILLAGE_STEPS } from './village';
-import type { RankId, WeaponId } from './wildlands';
+import type { RankId, WeaponId } from './fighting';
 
 const woodLevel = (id: WoodId) => `woodcutting level ${TIMBER[id].needs?.level}`;
 const rockLevel = (id: RockKind) => `mining level ${ROCKS[id].needs?.level}`;
@@ -26,7 +26,13 @@ export type DeedId =
   | 'room'
   | 'bed'
   | 'sleep'
-  | 'gate'
+  /** Ways down that are clear, the hardest dungeon that was beaten, how many different ones, and every time. */
+  | 'cleared'
+  | 'dungeon'
+  | 'dungeons'
+  | 'delves'
+  /** Entrances that were seen. */
+  | 'dungeonsfound'
   | 'bar'
   | 'forge'
   /** Upgraded the queue of the furnace, and built a second one. */
@@ -153,7 +159,6 @@ export type DeedId =
   | 'farming'
   | 'soup'
   | 'bread'
-  | 'wave'
   /** Captains that were beaten, those at their strongest, trophies on a wall, and pieces made of their parts. */
   | 'captains'
   | 'golden'
@@ -194,7 +199,10 @@ export type DeedId =
   | 'masters';
 /** For these the highest number counts, and not the sum. */
 export const BEST_DEEDS: readonly DeedId[] = [
-  'wave',
+  'cleared',
+  'dungeon',
+  'dungeons',
+  'dungeonsfound',
   'captains',
   'golden',
   'meet',
@@ -241,7 +249,7 @@ export const QUEST_GROUPS = {
   mend: 'Landmarks to repair',
   home: 'Home',
   hunt: 'The hunt',
-  wild: 'Wildlands',
+  wild: 'Dungeons',
   river: 'River and kitchen',
   glory: 'Mastery and your book',
 } as const;
@@ -438,24 +446,24 @@ export const QUESTS = {
     deed: 'errand',
     gems: 2,
   },
-  gate: {
+  rubble: {
     group: 'wild',
     after: 'sleep',
-    icon: 'gate',
-    text: 'Repair the old gate',
-    hint: 'Bring wood and stone, and a helper builds with it',
-    deed: 'gate',
-    gives: 'The Wildlands',
+    icon: 'dungeon',
+    text: 'Clear the way down to the cellar',
+    hint: 'A small skeleton shows up at your camp now and then. Follow it, and dig with your pickaxe',
+    deed: 'cleared',
+    gives: 'The Rattling Cellar',
   },
-  wave2: {
+  dungeon1: {
     group: 'wild',
-    after: 'gate',
+    after: 'rubble',
     icon: 'sabre',
-    text: 'Beat wave 2 in the Wildlands',
-    hint: 'Step out of the red before a blow falls',
-    deed: 'wave',
-    of: 2,
-    gems: 3,
+    text: 'Beat the Rattling Cellar',
+    hint: 'Its captain waits in the last room. Step out of the red before a blow falls',
+    deed: 'dungeon',
+    gems: 5,
+    gives: 'A trophy',
   },
   smelt: {
     group: 'craft',
@@ -1381,7 +1389,7 @@ export const QUESTS = {
   },
   bow: {
     group: 'craft',
-    after: 'gate',
+    after: 'rubble',
     icon: 'bow2',
     text: 'Make a bow',
     hint: 'At the anvil, from wood and two copper bars. It hits from far away',
@@ -1433,7 +1441,7 @@ export const QUESTS = {
     after: 'henhunt',
     icon: 'featherarrow',
     text: 'Put feathers on 10 arrows',
-    hint: 'At the anvil, on the page for bows. They fly further, in a hunt and in the Wildlands',
+    hint: 'At the anvil, on the page for bows. They fly further, in a hunt and in a fight',
     deed: 'feathered',
     of: 10,
     gems: 5,
@@ -1529,19 +1537,19 @@ export const QUESTS = {
     gems: 10,
     gives: 'Spells that hit harder',
   },
-  wave5: {
+  dungeon2: {
     group: 'wild',
-    after: 'wave2',
+    after: 'dungeon1',
     icon: 'gem',
-    text: 'Beat a bone captain at wave 5',
-    hint: 'A copper sword and more combat levels help',
-    deed: 'wave',
-    of: 5,
+    text: 'Beat the Hollow Roots',
+    hint: 'In the Whispering Pines. A copper sword and more combat levels help',
+    deed: 'dungeon',
+    of: 2,
     gems: 5,
   },
   hang: {
     group: 'wild',
-    after: 'wave5',
+    after: 'dungeon1',
     icon: 'trophyGrumm',
     text: 'Hang your first trophy',
     hint: 'On a wall in your house. It gives comfort',
@@ -1550,29 +1558,29 @@ export const QUESTS = {
   },
   rare: {
     group: 'wild',
-    after: 'wave5',
+    after: 'dungeon1',
     icon: 'ember',
     text: 'Build with parts of a captain',
-    hint: 'Each captain drops its own. Choose at the gate which one comes first',
+    hint: 'Every captain leaves its own. Each of the first three dungeons has another one',
     deed: 'rare',
     gems: 5,
   },
   hunt: {
     group: 'wild',
-    after: 'hang',
+    after: 'dungeon2',
     icon: 'trophySkitter',
     text: 'Beat all three captains',
-    hint: 'They take turns at waves 5, 10 and 15. Choose at the gate who comes first',
+    hint: 'They rule the first three dungeons, and come back stronger in others',
     deed: 'captains',
     of: 3,
     gems: 15,
   },
   golden: {
     group: 'wild',
-    after: 'hunt',
+    after: 'dungeon5',
     icon: 'trophyWhisper',
     text: 'Win three golden trophies',
-    hint: 'Captains are at their strongest from wave 15 on',
+    hint: 'Captains are at their strongest in the last three dungeons',
     deed: 'golden',
     of: 3,
     gems: 50,
@@ -1586,7 +1594,7 @@ export const QUESTS = {
     deed: 'armor',
     of: 5,
     gems: 10,
-    gives: 'Three hearts in the Wildlands',
+    gives: 'Three hearts in a fight',
   },
   jewel: {
     group: 'craft',
@@ -1615,15 +1623,25 @@ export const QUESTS = {
     deed: 'stand',
     gems: 10,
   },
-  wave10: {
+  dungeon5: {
     group: 'wild',
-    after: 'wave5',
+    after: 'hunt',
     icon: 'sword2',
-    text: 'Beat wave 10',
-    hint: 'Iron makes all the difference',
-    deed: 'wave',
-    of: 10,
-    gems: 10,
+    text: 'Beat the Iron Keep',
+    hint: 'In the Highlands. An iron sword makes all the difference',
+    deed: 'dungeon',
+    of: 5,
+    gems: 15,
+  },
+  dungeons: {
+    group: 'wild',
+    after: 'dungeon5',
+    icon: 'sword4',
+    text: 'Beat all nine dungeons',
+    hint: 'Three of them lie on islands across the sea. The last one is below the Stormcrags',
+    deed: 'dungeons',
+    of: 9,
+    gems: 75,
   },
   page: {
     group: 'glory',
@@ -1715,14 +1733,14 @@ export const QUESTS = {
     gems: 200,
     gives: 'The cape of the keeper',
   },
-  /** Never ends: there is always one more wave to beat. */
+  /** Never ends: the chest of a captain is full again every time. */
   beyond: {
     group: 'wild',
-    after: 'wave10',
+    after: 'hunt',
     icon: 'sword4',
-    text: 'Beat your own record',
-    hint: 'How far can you get?',
-    deed: 'wave',
+    text: 'Beat a dungeon once more',
+    hint: 'Every visit has other rooms, and the chest at the end is full again',
+    deed: 'delves',
   },
 } as const satisfies Record<string, QuestInfo>;
 
@@ -1736,7 +1754,7 @@ function pathOf(isle: IsleId): FarQuestId[] {
 /**
  * What the game suggests after the first day: the first open quest of this path. It starts with the chapters. These open new materials,
  * tools and places, or bring something on the island back to life. The steps of the Great Fire come in between, so
- * there is always one large goal to go on with. The Wildlands are a side road, so they never
+ * there is always one large goal to go on with. The dungeons are a side road, so they never
  * stand between the player and the next place. Quests that are not here, such as fishing, are only suggested when
  * nothing on the path is open.
  */
@@ -1771,10 +1789,10 @@ export const QUEST_PATH: readonly QuestId[] = [
   'homeWren',
   'pyre',
   'light',
-  'gate',
+  'rubble',
   'bow',
   'arrows',
-  'wave2',
+  'dungeon1',
   'leather',
   'deerhunt',
   'henhunt',
@@ -1827,16 +1845,17 @@ export const QUEST_PATH: readonly QuestId[] = [
   'favors',
   'friends',
   'allfriends',
-  'wave5',
   'hang',
+  'dungeon2',
   'rare',
   'hunt',
-  'wave10',
+  'dungeon5',
   'layer7',
   'bookhalf',
   'master',
   'bookmost',
   'master5',
+  'dungeons',
   'masterall',
   'bookfull',
 ];

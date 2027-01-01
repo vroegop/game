@@ -123,7 +123,7 @@ export class Builder {
     if (this.home.ownBed) return !!pieceInfo(id).comfort || STYLED.includes(id);
     return !FIRST_PIECES.includes(id);
   }
-  /** One chest, furnace and anvil are enough for a camp, and what comes from the Wildlands shows once the player has been there. */
+  /** One chest, furnace and anvil are enough for a camp, and what comes from dungeons shows once the player has been there. */
   offers(id: PieceId): boolean {
     if (this.isForLater(id)) return false;
     const { hunts, stock } = this.home.player;

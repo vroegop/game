@@ -211,7 +211,7 @@ export class Keepers {
 
   // ---------- Time ----------
 
-  /** What nobody came to in a while is done without them, such as while the player is in the Wildlands. */
+  /** What nobody came to in a while is done without them, such as while the player is in a dungeon. */
   pass(dt: number): void {
     for (const barn of this.livestock.barns) {
       const by = this.at(barn);

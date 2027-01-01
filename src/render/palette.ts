@@ -1,4 +1,99 @@
-import type { CapeId } from '../core/data';
+import type { CapeId, HallId } from '../core/data';
+
+type Pair = readonly [string, string];
+/** Their stone, what covers the floor, the cloth on the walls, the fire, what grows there, and what floats. */
+interface HallColors {
+  stone: string;
+  floor: string;
+  earth: string;
+  cloth: Pair;
+  flame: Pair;
+  grows: readonly string[];
+  motes: Pair;
+}
+const halls: Record<HallId, HallColors> = {
+  cellar: {
+    stone: '#8d86a6',
+    floor: '#b59a80',
+    earth: '#8a7062',
+    cloth: ['#b8434a', '#d8c9b6'],
+    flame: ['#ffb04a', '#ffe08a'],
+    grows: ['#9a8f9e', '#7f7488'],
+    motes: ['#ffd9a0', '#c7b3a0'],
+  },
+  roots: {
+    stone: '#7f9377',
+    floor: '#b3ad92',
+    earth: '#9a7a60',
+    cloth: ['#5f8a4a', '#d9d2a6'],
+    flame: ['#9bea5c', '#e6ffb0'],
+    grows: ['#8a6242', '#6f4c36'],
+    motes: ['#b6ff8a', '#eaffc2'],
+  },
+  chapel: {
+    stone: '#7c95bd',
+    floor: '#a3b4cc',
+    earth: '#6c7d96',
+    cloth: ['#4668b8', '#dfe8f5'],
+    flame: ['#5cc8ff', '#d2f4ff'],
+    grows: ['#4f9fa8', '#3c7f92'],
+    motes: ['#a8e6ff', '#e2f8ff'],
+  },
+  amber: {
+    stone: '#b0917c',
+    floor: '#cbb091',
+    earth: '#94735a',
+    cloth: ['#d9822b', '#ffe3ae'],
+    flame: ['#ffa52e', '#ffe38a'],
+    grows: ['#ffae2e', '#f08a1c', '#ffd06a'],
+    motes: ['#ffcf6a', '#fff0b8'],
+  },
+  iron: {
+    stone: '#747a90',
+    floor: '#8f93a6',
+    earth: '#6a6270',
+    cloth: ['#8f2f3c', '#b9bccb'],
+    flame: ['#ff6a3c', '#ffc46a'],
+    grows: ['#5a5f74', '#464a5e'],
+    motes: ['#ff9a5e', '#ffd29a'],
+  },
+  sand: {
+    stone: '#dcb981',
+    floor: '#ecd09a',
+    earth: '#e0bd80',
+    cloth: ['#2c93a0', '#fff0cf'],
+    flame: ['#4fe0c8', '#d6fff2'],
+    grows: ['#f0d596', '#e4c07c'],
+    motes: ['#ffeebc', '#f6d48a'],
+  },
+  petal: {
+    stone: '#c48fa8',
+    floor: '#d9ccc6',
+    earth: '#9c8a86',
+    cloth: ['#e0629a', '#fff0f4'],
+    flame: ['#ff8ac0', '#ffe0ee'],
+    grows: ['#8a5a66', '#6e4454'],
+    motes: ['#ffb3d4', '#fff0f6'],
+  },
+  ice: {
+    stone: '#8fb6e0',
+    floor: '#bcd9f0',
+    earth: '#8fb0cf',
+    cloth: ['#2f6cc8', '#eef8ff'],
+    flame: ['#6ae0ff', '#e6fbff'],
+    grows: ['#8fdcff', '#6fc4f4', '#c8f0ff'],
+    motes: ['#ffffff', '#cdeeff'],
+  },
+  storm: {
+    stone: '#7f76a8',
+    floor: '#9f97b8',
+    earth: '#66607c',
+    cloth: ['#6a3fc0', '#ffe39a'],
+    flame: ['#b98aff', '#f0dcff'],
+    grows: ['#a98bff', '#8a6cf0', '#c9b5ff'],
+    motes: ['#d7bcff', '#ffe9a8'],
+  },
+};
 
 /**
  * 3D colors. Keep them in step with src/styles/tokens.css: together they are the art direction.
@@ -605,13 +700,6 @@ export const palette = {
     sparks: ['#8ff5e0', '#d6fff5'],
   },
 
-  portalHome: ['#b44cff', '#ff8bd8'],
-  portalHomeSparks: ['#d79bff', '#ff9be0'],
-  portalOpens: ['#c77bff', '#ff8bd8', '#ffffff'],
-  portalWild: ['#19b98a', '#a8ffd6'],
-  portalWildGlow: '#4fd1a5',
-  portalWildSpark: '#8ff0c4',
-  wildFireflies: ['#ff9a5e', '#ffcf7a', '#c79bff'],
   hearts: ['#ff3d68', '#ff9ec7'],
   soul: '#8fe8ff',
   shockwave: ['#a6c8ff', '#ffffff'],
@@ -749,18 +837,16 @@ export const palette = {
     lily: ['#5fae4a', '#79c257'],
     blossom: '#ffc2dc',
   },
-  wildLand: { grass: ['#7d9a68', '#64856a'], dry: '#9a9a6a', sand: '#a08a72' },
-  /** Behind the last trees of the Wildlands: rows of pines from near to far, and the sky above them. */
-  wildSky: {
-    rows: ['#4a3580', '#6b4a94', '#96609f'],
-    glow: '#f58a7e',
-    high: '#8a559f',
-    top: '#2f2366',
-    star: '#ffe9c8',
-    moon: '#ffeccb',
-    moonAt: [-0.5, 0.3, -0.8],
-  },
-  wildSea: { shallow: '#a08cd2', deep: '#8f78c0', foam: '#c9c4f0' },
+  /** The halls below, by kind. */
+  halls,
+  /** What is the same in all of them. */
+  hallBars: ['#4a4d5e', '#646a80'],
+  barrelWood: ['#b0603c', '#8f4a30', '#8d93a0'],
+  crateWood: ['#a85a3a', '#c07a4c', '#9aa0ac'],
+  hallBones: ['#efe6d2', '#d8ccb4'],
+  /** Light that falls in from above ground, and the way on. */
+  daylightBelow: '#ffd9a0',
+  wayOn: '#ffd257',
 } as const;
 
 /** The light of one part of the day. The game glides from one look to the next. */
@@ -781,6 +867,21 @@ export interface Look {
   sea: string;
   /** How strongly lamps glow. */
   glow: number;
+}
+/** Below the ground the light comes from above, a little warmer than the dark around it. */
+function hallLooks<Id extends string>(
+  halls: Record<Id, { dark: string; sun: string; up: string; down: string; rim: string }>,
+): Record<`below-${Id}`, Look> {
+  const entries = Object.entries(halls) as [Id, (typeof halls)[Id]][];
+  return Object.fromEntries(
+    entries.map(([id, { dark, ...light }]) => [
+      `below-${id}`,
+      {
+        ...{ ...light, sky: dark, zenith: dark, sea: dark },
+        ...{ sunPower: 2.5, angle: [-0.55, 1, -0.42], fill: 1.9, rimPower: 1, glow: 1 },
+      },
+    ]),
+  ) as unknown as Record<`below-${Id}`, Look>;
 }
 export const looks = {
   day: {
@@ -853,20 +954,17 @@ export const looks = {
     sea: '#66799f',
     glow: 0.95,
   },
-  wild: {
-    sky: '#7d62ad',
-    zenith: '#4b3f86',
-    sun: '#ffb98c',
-    sunPower: 2.7,
-    angle: [-0.7, 0.62, -0.6],
-    up: '#b3a6f5',
-    down: '#6a5578',
-    fill: 2.1,
-    rim: '#ff7fb0',
-    rimPower: 1,
-    sea: '#8a78c8',
-    glow: 1,
-  },
+  ...hallLooks({
+    cellar: { dark: '#1d1529', sun: '#ffdebc', up: '#b3a6d5', down: '#6e5861', rim: '#ff9a6a' },
+    roots: { dark: '#141f1a', sun: '#f5f7cc', up: '#acbfb9', down: '#655a56', rim: '#9be86a' },
+    chapel: { dark: '#101a33', sun: '#ebecec', up: '#aab5e1', down: '#5b5b74', rim: '#7fd0ff' },
+    amber: { dark: '#2a1712', sun: '#ffe2b7', up: '#ceb3b9', down: '#7e5e53', rim: '#ffb04a' },
+    iron: { dark: '#17131f', sun: '#ffdac1', up: '#a6a4c9', down: '#63525e', rim: '#ff6a4a' },
+    sand: { dark: '#2b1c1c', sun: '#ffecc7', up: '#d2bec1', down: '#836b5c', rim: '#6fe6d2' },
+    petal: { dark: '#2a1426', sun: '#ffe4df', up: '#ceb0d6', down: '#7e5b6c', rim: '#ff9ac8' },
+    ice: { dark: '#0f2140', sun: '#f4f3ec', up: '#b0c1e8', down: '#616b88', rim: '#9be8ff' },
+    storm: { dark: '#150f30', sun: '#efddec', up: '#ac9edf', down: '#5c4d74', rim: '#ffdf8a' },
+  }),
 } as const satisfies Record<string, Look>;
 export type LookId = keyof typeof looks;
 /** Part of the day (0 to 1) and its look. */
