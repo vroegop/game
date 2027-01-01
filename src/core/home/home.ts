@@ -2006,7 +2006,12 @@ export class HomeSim {
       return { id: 'cook', label, ready: true, run: () => this.events.emit('kitchenOpened', undefined) };
     }
     if (this.night.canRest)
-      return { id: 'rest', label: 'Rest by the fire', ready: true, run: () => this.night.restByFire() };
+      return {
+        id: 'rest',
+        label: `Short rest (${player.energy.restsLeft} left)`,
+        ready: true,
+        run: () => this.night.restByFire(),
+      };
     for (const place of this.placesHere) {
       const offer = 'type' in place ? this.offerAtPlant(place) : this.offerAtPiece(place, opens);
       if (offer) return offer;
@@ -2023,6 +2028,12 @@ export class HomeSim {
     if (neighbor && !hero.busy && !this.spared) {
       const run = () => this.folk.talk(neighbor.id);
       return { id: 'greet', label: `Talk to ${neighbor.name}`, ready: true, run };
+    }
+    if (this.night.besideBed && !this.night.atBed) {
+      // In steps, so that the button does not change every second.
+      const wait = Math.ceil(player.energy.untilSleepy / 10) * 10;
+      const label = `Sleep in ${clock(wait)}`;
+      return { id: 'sleep', label, ready: false, run: () => undefined };
     }
     if (!this.spared) return this.offerMeal() ?? rod;
     const { spared } = this;
@@ -2269,6 +2280,8 @@ const samePlace = (a: Vec2, b: Vec2) => a.x === b.x && a.z === b.z;
 const sameMenu = (a: QuickMenu, b: QuickMenu) =>
   a.id === b.id &&
   (a.id === 'field' || (a.at && b.at ? samePlace(a.at, b.at) : a.piece === b.piece && a.cow === b.cow));
+/** For example "1:20". */
+const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 const sameOffer = (a: Offer | null, b: Offer | null) =>
   a?.id === b?.id &&
   a?.label === b?.label &&

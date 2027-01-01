@@ -241,7 +241,7 @@ export function duration(seconds: number): string {
 export function listOf(goods: Goods): string {
   return inWords(entries(goods).map(([good, n]) => `${n} ${GOODS[good].name.toLowerCase()}`));
 }
-function inWords(all: readonly string[]): string {
+export function inWords(all: readonly string[]): string {
   const last = all.at(-1) ?? '';
   return all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${last}` : last;
 }
@@ -815,7 +815,9 @@ function connectHome(events: Emitter<GameEvents>): void {
       ? 'Your campfire is out. Light it, and then sleep'
       : home.isHoused
         ? 'Your bed is waiting'
-        : 'Rest by the fire, or build a house with a bed';
+        : player.energy.restsLeft
+          ? 'Rest by a fire, or build a house with a bed'
+          : 'Build a house with a bed to sleep in';
     if (stage === 1) say('Getting sleepy', where, { picture: 'bed' });
     if (stage === ENERGY.steps)
       say('Worn out', 'You work at half speed until you sleep', { bad: true, picture: 'bed' });

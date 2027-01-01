@@ -234,7 +234,7 @@ export class Neighbor {
         body.perform('sitDown', { onDone: () => body.move('sit') });
         return;
       case 'sit':
-        // The next morning wakes them. After a nap by the fire it can be day again.
+        // The next morning wakes them. After a short rest it can be day again.
         if (!this.isEvening) this.getUp();
         return;
       case 'work':

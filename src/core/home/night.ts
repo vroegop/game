@@ -119,22 +119,17 @@ export class Night {
   }
   /** Whether the hero stands at their bed at a time to sleep. */
   get atBed(): boolean {
-    const { home } = this;
-    const { energy } = home.player;
-    const bed = home.ownBed;
-    return (
-      !!bed &&
-      home.isHoused &&
-      distance(bed, home.hero.position) < 2.4 &&
-      // The first night can start right away.
-      (!energy.nights || energy.left <= energy.full - ENERGY.sleepAfter)
-    );
+    return this.besideBed && !this.home.player.energy.untilSleepy;
+  }
+  /** Whether the hero stands at their bed, at any time. */
+  get besideBed(): boolean {
+    const { ownBed: bed, isHoused, hero } = this.home;
+    return !!bed && isHoused && distance(bed, hero.position) < 2.4;
   }
   get canRest(): boolean {
-    const { player } = this.home;
-    const { left, fireGives, slows } = player.energy;
+    const { energy } = this.home.player;
     // Without a bed being tired costs nothing, so there is nothing to win here.
-    return slows && this.home.kitchen.atFire && left < fireGives - ENERGY.sleepAfter;
+    return energy.slows && this.home.kitchen.atFire && energy.needsRest;
   }
 
   sleep(): void {
@@ -143,7 +138,7 @@ export class Night {
     this.began = home.player.energy.hour;
     home.surprises.nightFalls();
     this.begin('bed');
-    home.player.energy.startRest(this.dayAfter(home.player.energy.nights + 1));
+    home.player.energy.startNight(this.dayAfter(home.player.energy.nights + 1));
     lieDown(home.hero, bed);
     for (const helper of home.helpers) helper.sleep();
     for (const neighbor of home.folk.living) neighbor.sleep();
@@ -153,7 +148,7 @@ export class Night {
     const { home } = this;
     const { hero } = home;
     this.begin('fire');
-    home.player.energy.startRest(home.player.energy.fireGives);
+    home.player.energy.startRest();
     hero.look(home.kitchen.fire);
     hero.perform('sitDown', { onDone: () => hero.move('sit') });
     home.events.emit('satDown', undefined);
@@ -162,8 +157,12 @@ export class Night {
   /** Returns false when the hero is awake. */
   step(dt: number): boolean {
     if (!this.now) return false;
+    const before = this.part;
     this.time += dt;
     this.home.player.energy.resting(this.part);
+    // Furnaces work through the whole night, which the player sees go by in seconds.
+    const skips = this.now === 'bed' ? ENERGY.nightWork : ENERGY.restWork;
+    this.home.works.pass(skips * (this.part - before));
     if (this.time >= this.length) this.wake();
     return true;
   }

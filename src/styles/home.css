@@ -85,6 +85,44 @@
   background: var(--plate);
 }
 
+/* What goes on while the hero rests */
+.rest-note {
+  position: absolute;
+  right: 0;
+  bottom: calc(70px + env(safe-area-inset-bottom) / var(--ui-scale));
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: fit-content;
+  max-width: calc(100% - 2 * var(--side));
+  margin: 0 auto;
+  padding: 9px 20px 9px 12px;
+  border-radius: 24px;
+  background: var(--glass);
+  color: var(--cream);
+  animation: action-in 0.4s var(--bounce);
+}
+.rest-note.leaving {
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.rest-note img {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 3px;
+  border-radius: 50%;
+  background: var(--plate);
+}
+.rest-note b {
+  display: block;
+  font: 400 18px/1.2 var(--font-display);
+}
+.rest-note small {
+  font-size: calc(15px * var(--text));
+}
+
 /* The day, under the goal: a ring that empties, and turns orange in the evening. */
 .sun {
   position: absolute;

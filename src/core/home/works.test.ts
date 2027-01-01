@@ -6,6 +6,7 @@ import type { GameEvents } from '../gameEvents';
 import { Rng } from '../rng';
 import { snap } from '../rules/grid';
 import { wearing } from '../rules/items';
+import { queueTime } from '../rules/workQueue';
 import { homeLayout } from './layout';
 
 const empty = () => ({ queue: [], left: 0, out: [] });
@@ -59,6 +60,26 @@ function start(chest: Goods = RICH, furnaces = 1, change: (s: GameState) => void
   const build = (id: 'furnace' | 'greatfurnace', x: number, z = 1) => home.build(id, snap('thing', x, z, 0));
   return { game, home, player, run, stand, build };
 }
+
+describe('a furnace while the player rests', () => {
+  /** How much sooner its bars are done than by waiting just as long. */
+  const skipped = (rest: 'sleep' | 'restByFire') => {
+    const { home, run, stand } = start({ ...RICH, ore: 100, wood: 100 });
+    stand();
+    while (home.works.enlarge());
+    while (home.works.add('ore'));
+    const { work } = home.works.list[0]!;
+    const before = queueTime(work);
+    let waited = 0;
+    home.night[rest]();
+    for (; home.night.now; waited += 1 / 60) run(1 / 60);
+    return before - queueTime(work) - waited;
+  };
+  it('moves on ten minutes in a night, and one in a short rest', () => {
+    expect(skipped('sleep')).toBeCloseTo(600, 0);
+    expect(skipped('restByFire')).toBeCloseTo(60, 0);
+  });
+});
 
 describe('a larger furnace', () => {
   it('takes more bars at a time after every upgrade, and tells when it is the last', () => {

@@ -44,6 +44,7 @@ export function RestSheet({ leaving, onClose }: SheetProps) {
         </span>
       </div>
       <p className="note rest__note">{adviceFor(energy.slows, energy.untilTired)}</p>
+      {energy.slows && <WaysToRest />}
       {own && (
         <p className="note rest__note">
           {own.wood
@@ -82,6 +83,50 @@ export function RestSheet({ leaving, onClose }: SheetProps) {
   );
 }
 
+/** The night and the short rests: when they are possible, and what they give. */
+function WaysToRest() {
+  const { home, player } = useGame((s) => s.game);
+  const { energy } = player;
+  const wait = useLive(() => energy.untilSleepy);
+  const left = useLive(() => energy.restsLeft);
+  const ready = useLive(() => energy.needsRest);
+  const works = useLive(() => home.works.list.length > 0);
+  const meanwhile = (seconds: number) => works && ` Your furnace works on for ${duration(seconds)}.`;
+  return (
+    <div className="dishes rest__ways">
+      <div className="dish">
+        <Picture id="bed" />
+        <span>
+          <b>Sleep</b>
+          <small className="perk">{wait ? `Possible in ${inTens(wait)}` : 'You can sleep now'}</small>
+          <small>A whole new day.{meanwhile(ENERGY.nightWork)}</small>
+        </span>
+      </div>
+      <div className="dish">
+        <Picture id="campfire" />
+        <span>
+          <b>
+            Short rest
+            <span className="pips" role="img" aria-label={`${left} of ${ENERGY.shortRests} left today`}>
+              {Array.from({ length: ENERGY.shortRests }, (_, i) => (
+                <i key={i} className={i < left ? 'pips__on' : ''} />
+              ))}
+            </span>
+          </b>
+          <small className="perk">
+            {!left ? 'Two more after you sleep' : ready ? 'Sit down by a fire' : 'You are still fresh'}
+          </small>
+          <small>
+            Gives {duration(Math.round(energy.restGives))} back.{meanwhile(ENERGY.restWork)}
+          </small>
+        </span>
+      </div>
+    </div>
+  );
+}
+/** Seconds that go by while the player reads on are no news. */
+const inTens = (seconds: number) => duration(Math.ceil(seconds / 10) * 10);
+
 /** Legends stay a surprise until they are caught. */
 const isUncaught = (id: PieceId) => {
   const { caught } = pieceInfo(id);
@@ -90,8 +135,8 @@ const isUncaught = (id: PieceId) => {
 
 function adviceFor(slows: boolean, left: number): string {
   if (!slows) return 'Work as long as you like for now. Build a house with a bed to get some sleep.';
-  if (!left) return 'You are tired and work slower. Sleep in your bed, or rest by a fire for half a day.';
-  return `You get tired in ${duration(Math.ceil(left / 10) * 10)}. Every level of comfort adds ${ENERGY.perComfort} seconds.`;
+  if (!left) return 'You are tired and work slower. Sleep in your bed, or take a short rest by a fire.';
+  return `You get tired in ${inTens(left)}. Every level of comfort adds ${ENERGY.perComfort} seconds.`;
 }
 
 function Kind({ id, has }: { id: PieceId; has: boolean }) {
