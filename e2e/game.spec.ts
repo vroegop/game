@@ -1469,7 +1469,7 @@ test('a helper builds with the material for the lighthouse, and the player sees 
   await expect(sign).toHaveCount(0);
 });
 
-test('the player chooses between milk and meat beside a cow', async ({ page }) => {
+test('a cow in the wild gives milk, and its meat takes a hunt', async ({ page }) => {
   await start(page, ({ player }) => {
     player.quests = { counts: {}, done: [...FIRST_DAY], pinned: 'milk' };
     player.stock.hasChest = true;
@@ -1484,15 +1484,10 @@ test('the player chooses between milk and meat beside a cow', async ({ page }) =
     herds.stop();
   });
   const menu = page.getByRole('region', { name: 'Cow' });
-  await expect(menu.getByRole('button', { name: /^Take its beef/ })).toBeInViewport({ ratio: 1 });
+  await expect(menu.getByText(/Beef and hide take a hunt/)).toBeInViewport({ ratio: 1 });
   await menu.getByRole('button', { name: /^Milk it/ }).tap();
   await expect.poll(() => ask(page, (g) => g.player.stock.count('milk')), { timeout: 20_000 }).toBe(1);
   await expect(menu.getByText('Tomorrow', { exact: true })).toBeVisible();
-  await menu.getByRole('button', { name: /^Take its beef/ }).tap();
-  await expect(menu).toHaveCount(0);
-  await expect
-    .poll(() => ask(page, (g) => g.home.herds.list[0]!.cows.some((cow) => cow.gone)), { timeout: 40_000 })
-    .toBe(true);
 });
 
 test('animals at home give eggs, eat from their trough and get company from the wild', async ({ page }) => {
@@ -1544,6 +1539,13 @@ test('animals at home give eggs, eat from their trough and get company from the 
 
   await menu.getByRole('button', { name: /^Look after all/ }).tap();
   await expect.poll(() => ask(page, (g) => g.player.stock.count('egg')), { timeout: 20_000 }).toBe(2);
+
+  // Meat asks twice, and only a pen gives it without a hunt.
+  await menu.getByRole('button', { name: /^Your hens/ }).tap();
+  await sheet.getByRole('button', { name: 'Take the meat of Pip' }).tap();
+  await sheet.getByRole('button', { name: 'Yes, take the meat of Pip' }).tap();
+  await expect.poll(() => ask(page, (g) => g.home.livestock.barns[0]!.barn.animals.length)).toBe(0);
+  await page.keyboard.press('Escape');
 
   // Another square for the hens.
   await menu.getByRole('button', { name: /^Change the pen/ }).tap();

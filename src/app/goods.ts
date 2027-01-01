@@ -52,7 +52,7 @@ const FROM: Record<Other, string> = {
   chicken: 'From hens, on a hunt or from your pen',
   mutton: 'From sheep, on a hunt or from your pen',
   beef: 'From cows, on a hunt or from your pen',
-  hide: 'From cows and deer, on a hunt',
+  hide: 'From cows and deer on a hunt, or cows in your pen',
   venison: 'From deer and stags. It takes a bow',
   antler: 'From stags. It takes a bow',
   silverantler: 'A gift of the white stag',
