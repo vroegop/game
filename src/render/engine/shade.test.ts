@@ -1,10 +1,16 @@
 import { SphereGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
-import { shadeAlone, shaded, shadeOf } from './shade';
+import { shadeAlone, shaded, shadeOf, unshaded } from './shade';
 
 describe('the shape that throws a shadow', () => {
   const ball = () => new SphereGeometry(1, 40, 30);
 
+  it('can be taken away again, before a shape goes into something else', () => {
+    const plain = ball();
+    const back = unshaded(shaded(ball()));
+    expect(Array.from(back.index!.array)).toEqual(Array.from(plain.index!.array));
+    expect(back.drawRange.count).toBe(Infinity);
+  });
   it('has far fewer triangles, and only corners of the shape itself', () => {
     const shade = shadeOf(ball())!;
     expect(shade.length).toBeLessThan(ball().index!.count / 2);

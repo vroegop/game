@@ -36,7 +36,7 @@ import sheepUrl from '../../assets/animals/sheep.glb?url';
 import { Animal } from './animals';
 import { bake, build, isSolidMesh, plain, type Part } from './geometry';
 import { paint } from './paint';
-import { shaded } from './shade';
+import { shaded, unshaded } from './shade';
 import { calm, shaderStorm, shaderTime } from './frame';
 
 export type ModelId = KitItems['world'];
@@ -208,6 +208,8 @@ export interface Garment {
   hide?: string;
   /** Cloth instead: this replaces the blue of the mage. */
   cloth?: string;
+  /** The cape and ribbons of armour get this color: what is red on the knight, and blue on the paladin. */
+  sash?: string;
   /** All of it is leather or cloth, and not only what is green or blue. */
   whole?: boolean;
   /** A wide hat gets smaller outside this distance from the middle, or it hides the hero from above. */
@@ -259,10 +261,11 @@ class Wardrobe {
     const bones = mesh!.skeleton.bones.map(({ name }) => name);
     mesh!.geometry = shaded(
       mergeGeometries([
-        ...garments.map(({ id, tint: color, how = 'metal', hide, cloth, whole, brim }) => {
+        ...garments.map(({ id, tint: color, how = 'metal', hide, cloth, sash, whole, brim }) => {
           const own = this.parts.get(id)!;
           const part = hide ? inLeather(own, hide, whole) : cloth ? inCloth(own, cloth, whole, brim) : own;
-          return color ? inMetal(part, color, how) : part;
+          const metal = color ? inMetal(part, color, how) : part;
+          return sash ? inSash(metal, own, sash) : metal;
         }),
         ...trinkets.flatMap(({ bone, parts }) => parts.map(([part]) => onBone(part, bones.indexOf(bone)))),
       ]),
@@ -284,6 +287,23 @@ function inMetal(source: BufferGeometry, color: Tint, how: 'metal' | 'plate'): B
       is = least <= b && b <= g + 0.01 ? 1 - MathUtils.smoothstep(strength, 0.76, 0.86) : 0;
     const out = rgb.map((v, k) => (how === 'plate' ? v + (g - v) * is : v) * (1 + (metal[k]! - 1) * is));
     colors.setXYZ(i, out[0]!, out[1]!, out[2]!);
+  }
+  const copy = source.clone();
+  copy.setAttribute('color', colors);
+  return copy;
+}
+/** What was red or blue in `own` becomes the same shade of another color. Gold, leather and metal stay. */
+function inSash(source: BufferGeometry, own: BufferGeometry, sash: string): BufferGeometry {
+  const wanted = new Color(sash);
+  const from = own.getAttribute('color');
+  const colors = source.getAttribute('color').clone();
+  for (let i = 0; i < colors.count; i++) {
+    const [r, g, b] = [from.getX(i), from.getY(i), from.getZ(i)];
+    const isRed = r > g * 4 && r > b * 3;
+    const isBlue = b > r * 2.5 && b > g * 1.2;
+    if (!isRed && !isBlue) continue;
+    const shade = Math.max(r, b) * 1.9;
+    colors.setXYZ(i, wanted.r * shade, wanted.g * shade, wanted.b * shade);
   }
   const copy = source.clone();
   copy.setAttribute('color', colors);
@@ -339,7 +359,7 @@ const GREEN = 0.25;
 const BROWN = 0.45;
 /** The shape of a body in the pose that it has now. */
 function frozen(mesh: SkinnedMesh): BufferGeometry {
-  const shape = mesh.geometry;
+  const shape = unshaded(mesh.geometry);
   const [position, normal] = [shape.getAttribute('position'), shape.getAttribute('normal')];
   const [from, to] = [new Vector3(), new Vector3()];
   for (let i = 0; i < position.count; i++) {

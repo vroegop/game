@@ -164,9 +164,14 @@ export const palette = {
   starTip: '#fff0b0',
   froststeelToolTint: [0.95, 2.1, 2.9],
   embersteelToolTint: [2.7, 0.5, 0.3],
-  embersteelArmorTint: [1.9, 0.45, 0.3],
+  embersteelArmorTint: [1.6, 0.36, 0.26],
   starToolTint: [1.75, 1.3, 3.1],
   starArmorTint: [1.5, 1.05, 2.6],
+  /** Fur on froststeel, and burnt metal that glows at its edges on embersteel. */
+  frostFur: '#f2f7fd',
+  burntSteel: { burnt: '#4a3038', glow: '#ff7a2c', hot: '#ffd76a' },
+  /** The cape and the ribbons that go with them. */
+  sashes: { froststeel: '#2f6fc4', embersteel: '#4d2a30' },
   froststeelArmorTint: [0.8, 1.25, 1.7],
   /** Logs of the better woods, with a leaf of their tree. */
   logs: {

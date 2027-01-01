@@ -6,6 +6,7 @@ import { bake } from '../engine/geometry';
 import { tint, type Garment, type ModelId, type Models, type Tint, type Trinket } from '../engine/models';
 import { palette } from '../palette';
 import { block, shapes } from './block';
+import { ornaments } from './ornaments';
 
 /** Iron is the color of the model itself. */
 const COLORS: Partial<Record<Tier, Tint>> = {
@@ -15,6 +16,10 @@ const COLORS: Partial<Record<Tier, Tint>> = {
   [TIER.froststeel]: palette.froststeelArmorTint,
   [TIER.embersteel]: palette.embersteelArmorTint,
   [TIER.starmetal]: palette.starArmorTint,
+};
+const SASHES: Partial<Record<Tier, string>> = {
+  [TIER.froststeel]: palette.sashes.froststeel,
+  [TIER.embersteel]: palette.sashes.embersteel,
 };
 const WINGED: readonly Tier[] = [TIER.steel, TIER.starmetal];
 /** Where the brim of a hat begins, from the middle of the head. */
@@ -45,12 +50,14 @@ export function garment(slot: ArmourSlot, id?: ItemId): Garment {
       whole: slot === 'boots',
       brim: slot === 'helmet' ? HAT : undefined,
     };
-  const winged = WINGED.includes(tier);
+  // Embersteel has the strong body of the paladin under a helmet with horns instead of wings.
+  const winged = WINGED.includes(tier) || (tier === TIER.embersteel && slot !== 'helmet');
   const who = tier < TIER.copper ? 'barbarian' : winged ? 'paladin' : 'knight';
   return {
     id: `${who}_${PART[slot]}` satisfies WardrobePart,
     tint: COLORS[tier],
     how: winged ? 'plate' : 'metal',
+    sash: SASHES[tier],
   };
 }
 
@@ -86,9 +93,12 @@ function ring(): Trinket {
   return { bone: 'handl', parts: bake(g) };
 }
 
+/** What a piece of armour has on top of its garment. */
+export const details = (slot: ArmourSlot, id?: ItemId): Trinket[] =>
+  id ? [...studs(slot, id), ...ornaments(slot, id)] : [];
 /** Rows of metal on leather, on the parts that show from behind too. */
-export function studs(slot: ArmourSlot, id?: ItemId): Trinket[] {
-  if (!id || slot !== 'plate') return [];
+function studs(slot: ArmourSlot, id: ItemId): Trinket[] {
+  if (slot !== 'plate') return [];
   const { make, tier } = itemInfo(id);
   if (make !== 'leather' || tier <= TIER.copper) return [];
   const g = new Group();
@@ -116,7 +126,7 @@ export function dressed(models: Models, items: Items) {
   const isClosed = make === 'leather' || (make === 'metal' && WINGED.includes(tier));
   if (!isClosed) garments.push({ id: 'barbarian_face' });
   const { necklace: chain, ring: band } = items.worn;
-  const trinkets: Trinket[] = ARMOUR_SLOTS.flatMap((slot) => studs(slot, items.worn[slot]?.id));
+  const trinkets: Trinket[] = ARMOUR_SLOTS.flatMap((slot) => details(slot, shown(slot)));
   if (chain) trinkets.push(necklace(stoneIn(chain)));
   if (band) trinkets.push(ring());
   return models.dressed(garments, trinkets);

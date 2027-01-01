@@ -14,10 +14,19 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
-import { CROP_IDS, PROP_IDS, ROCK_KINDS, STONE_IDS, type StyleId, type TreeKind } from '../../src/core/data';
+import {
+  CROP_IDS,
+  PROP_IDS,
+  ROCK_KINDS,
+  STONE_IDS,
+  SUIT_IDS,
+  type StyleId,
+  type TreeKind,
+} from '../../src/core/data';
 import { partsOf } from '../../src/core/home/housePlan';
 import { dock } from '../../src/render/craft/dock';
 import { fieldShape, type Earth, type Patch } from '../../src/render/craft/field';
+import { worn } from '../../src/render/craft/gear';
 import { farmLooks, SINKS } from '../../src/render/craft/farm';
 import { arch } from '../../src/render/craft/gate';
 import { greatFire } from '../../src/render/craft/greatFire';
@@ -256,6 +265,18 @@ function subjects(models: Models): Record<string, () => Object3D> {
               return herd.object;
             },
           ],
+        ]),
+      ),
+    ),
+    ...Object.fromEntries(
+      SUIT_IDS.flatMap((id) =>
+        [0, Math.PI].map((turn) => [
+          `suit ${id}${turn ? ' behind' : ''}`,
+          () => {
+            const object = build([worn(models, id)]);
+            object.rotation.y = turn + 0.5;
+            return object;
+          },
         ]),
       ),
     ),
