@@ -3,7 +3,7 @@ import { useLive } from '../../app/live';
 import { overlay } from '../../app/overlay';
 import { CAN_FILLS, WATER_HELPS } from '../../app/feedback';
 import { say } from '../../app/messages';
-import { animalPicture, toolPicture } from '../../app/names';
+import { animalPicture, nameOf, STUCK, toolPicture } from '../../app/names';
 import { useGame } from '../../app/store';
 import {
   COW,
@@ -531,27 +531,37 @@ function CowMenu({ menu, leaving }: Props) {
   );
 }
 
-/** For whoever has a cow shed on this land: the cow comes to live there. */
+const STAYS = {
+  noShed: 'Needs a cow shed',
+  far: 'No shed on this island',
+  full: 'No free place',
+} as const;
+/** The cow comes to live with the player, or this says what that takes. */
 function InviteCard({ cow }: { cow: Cow }) {
   const { home, player } = useGame((s) => s.game);
   const { livestock, herds } = home;
-  const hasShed = useLive(() => livestock.barns.some((barn) => whoIn(barn) === 'cow'));
-  const hasPlace = useLive(() => !!livestock.shedFor(cow.body.position));
+  const why = useLive(() => livestock.whyStays(cow.body.position));
+  const lock = useLive(() => home.lockOn('cowshed'));
   const canPay = useLive(() => player.stock.has(INVITE));
   const isWanted = useLive(() => home.guide.next().step?.do === 'invite');
   const price = useRef<HTMLSpanElement>(null);
-  if (!hasShed) return null;
   return (
     <QuickCard
-      label={hasPlace ? 'Take it home to live in your cow shed' : 'Your cow shed has no free place'}
-      className={isWanted && hasPlace && canPay ? 'quick-card--wanted' : ''}
-      off={!hasPlace || !canPay}
+      label={why ? `Take it home. ${STAYS[why]}` : 'Take it home to live in your cow shed'}
+      className={isWanted && !why && canPay ? 'quick-card--wanted' : ''}
+      off={!!why || !canPay}
       onPick={() => !herds.invite(cow) && refuse(price.current)}
     >
       <Picture id="cowshed" />
       <b>Take home</b>
       <span ref={price} className="quick-card__about">
-        {hasPlace ? <Cost goods={INVITE} /> : 'No free place'}
+        {!why ? (
+          <Cost goods={INVITE} />
+        ) : why === 'noShed' && lock ? (
+          `At farming ${pieceInfo('cowshed').needs!.level}`
+        ) : (
+          STAYS[why]
+        )}
       </span>
     </QuickCard>
   );
@@ -582,6 +592,7 @@ function BarnMenu({ menu, leaving }: Props) {
       top={<Trough barn={barn} isWanted={wanted} ref={trough} />}
     >
       {count > 0 && <LookAfter barn={barn} />}
+      <KeeperCard barn={barn} />
       {feeds.map((crop) => (
         <Feed key={crop} crop={crop} barn={barn} onFull={() => refuse(trough.current)} />
       ))}
@@ -592,6 +603,31 @@ function BarnMenu({ menu, leaving }: Props) {
         <span className="quick-card__about">{count ? 'Who is who' : `No ${name.toLowerCase()} yet`}</span>
       </QuickCard>
     </Panel>
+  );
+}
+
+/** Who looks after them while the player does something else. */
+function KeeperCard({ barn }: { barn: Barn }) {
+  const { home } = useGame((s) => s.game);
+  const { keepers } = home.livestock;
+  const openSheet = useGame((s) => s.openSheet);
+  const id = useLive(() => keepers.at(barn));
+  const why = useLive(() => id && keepers.whyNot(barn));
+  const isAway = useLive(() => !!id && !keepers.isAtWork(id));
+  const isWanted = useLive(() => home.guide.next().step?.do === 'keeper');
+  return (
+    <QuickCard
+      label={id ? `${nameOf(id)} looks after them${why ? `. ${STUCK[why]}` : ''}` : 'Choose a keeper'}
+      className={`quick-card--keeper ${isWanted ? 'quick-card--wanted' : ''}`}
+      onPick={() => openSheet('keeper')}
+    >
+      <Picture id={id ?? 'basket'} />
+      {why && <i className="quick-card__count short">!</i>}
+      <b>{id ? nameOf(id) : 'Keeper'}</b>
+      <span className="quick-card__about">
+        {isAway ? 'Builds first' : why ? STUCK[why] : id ? 'Cares for them' : 'Choose one'}
+      </span>
+    </QuickCard>
   );
 }
 

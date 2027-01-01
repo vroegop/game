@@ -1542,6 +1542,44 @@ test('animals at home give eggs, eat from their trough and get company from the 
   await expect(page.getByText(/moves in$/)).toBeVisible();
 });
 
+test('somebody who lives here looks after the hens, until the player calls them back', async ({ page }) => {
+  await start(page, ({ player, home }) => {
+    player.quests = { counts: {}, done: [...FIRST_DAY], pinned: 'eggs' };
+    player.stock.hasChest = true;
+    player.stock.chest = { carrot: 30 };
+    home.helpers = [{ id: 'fern', duties: ['wood'], ready: {} }];
+    const hen = { coat: 0, pets: 0, petted: false, left: 0, ready: 1, grows: 0, born: false };
+    const [x, z] = [Math.round(CAMP.x), Math.round(CAMP.z)];
+    const at = (dx: number, dz: number) => ({ x: x + dx, z: z + dz, turn: 0, key: `${x + dx},${z + dz}` });
+    home.pieces.push(
+      { id: 'henhouse', ...at(-5, 2), barn: { feed: 0, animals: [{ ...hen, name: 'Pip' }] } },
+      { id: 'chest', ...at(0, -4) },
+    );
+  });
+  const hens = () => ask(page, (g) => g.home.livestock.barns[0]!.barn);
+  await ask(page, ({ home }) => {
+    const { x, z } = home.livestock.barns[0]!;
+    home.hero.place({ x: x - 0.4, z: z + 1.3 });
+  });
+  await page
+    .getByRole('region', { name: 'Hen house' })
+    .getByRole('button', { name: 'Choose a keeper' })
+    .tap();
+  const sheet = page.getByRole('dialog', { name: 'Animal keepers' });
+  await sheet.getByRole('switch', { name: /^Fern/ }).tap();
+  await expect(sheet.getByText('Fern looks after your hens')).toBeVisible();
+  await expect(sheet.getByRole('switch', { name: /^Carrots/ })).toBeChecked();
+  await sheet.getByRole('button', { name: 'Close' }).tap();
+  // Fern brings the egg, and carrots from the chest.
+  await expect
+    .poll(async () => (await hens()).care?.brought.egg ?? 0, { timeout: 40_000 })
+    .toBeGreaterThan(0);
+  await expect.poll(async () => (await hens()).feed, { timeout: 40_000 }).toBeGreaterThan(0);
+  await page.getByRole('button', { name: /^Helpers/ }).tap();
+  await page.getByRole('button', { name: 'Gather again' }).tap();
+  expect((await hens()).care?.by).toBeNull();
+});
+
 test('says when the player can sleep and rest, and what works on meanwhile', async ({ page }) => {
   await start(page, (save) => {
     settled(save, 'trader');

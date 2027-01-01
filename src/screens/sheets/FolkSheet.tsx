@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useLive } from '../../app/live';
+import { workText } from '../../app/names';
 import { useGame } from '../../app/store';
 import { FAVORS, folkInfo, pieceInfo, type FolkId } from '../../core/data';
 import type { Neighbor } from '../../core/home/folk';
@@ -73,6 +74,8 @@ function Friend({ id, neighbor }: { id: FolkId; neighbor: Neighbor }) {
   const hearts = useLive(() => neighbor.hearts);
   const { gives, gift } = folkInfo(id);
   const next = FAVORS.hearts[hearts];
+  const { home } = useGame((s) => s.game);
+  const work = useLive(() => (home.workOf(id) ? workText(home, id) : null));
   const left = useLive(() => (next === undefined ? 0 : next - neighbor.done));
   return (
     <div className="trade">
@@ -93,6 +96,14 @@ function Friend({ id, neighbor }: { id: FolkId; neighbor: Neighbor }) {
         }
         at={FAVORS.gift}
       />
+      {work && (
+        <div className="helper__else">
+          <p className="note">{work} now.</p>
+          <Button look="sand" onClick={() => home.relieve(id)}>
+            Go home
+          </Button>
+        </div>
+      )}
       <h3>Asks for</h3>
       {neighbor.favor ? (
         <FavorCard neighbor={neighbor} />

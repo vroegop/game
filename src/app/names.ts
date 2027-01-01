@@ -2,8 +2,11 @@ import type { PictureId } from '../assets/pictures';
 import {
   captainInfo,
   entries,
+  folkInfo,
   forgedFor,
+  helperInfo,
   itemOf,
+  livestockInfo,
   GOODS,
   MEDALS,
   pieceInfo,
@@ -14,18 +17,26 @@ import {
   type LandmarkId,
   type LivestockId,
   type ItemId,
+  type MinerId,
   type WareId,
   type Loot,
   type Rank,
   type Tier,
   type TreeKind,
 } from '../core/data';
+import { isHelper } from '../core/home/deepMine';
+import type { HomeSim } from '../core/home/home';
+import type { KeeperWhy } from '../core/home/keepers';
+import { whoIn } from '../core/home/livestock';
 
 /** Every item has a picture with its own name, except the first rod. */
 export const itemPicture = (id: ItemId): PictureId => (id === 'rod1' ? 'rod' : id);
 /** The tool that the player has now, or the first one there is. */
 export const toolPicture = (tool: WareId, tier: Tier): PictureId =>
   itemPicture((itemOf(tool, tier) ?? forgedFor(tool)[0]!).id);
+
+/** Anyone who lives with the player. */
+export const nameOf = (id: MinerId): string => (isHelper(id) ? helperInfo(id) : folkInfo(id)).name;
 
 /** An animal of the player, in its own colors. */
 export const animalPicture = (who: LivestockId, coat = 0): PictureId =>
@@ -94,3 +105,20 @@ export const trophyPicture = (captain: CaptainId, rank: Rank | 0): PictureId =>
   `${trophyOf(captain)}${rank > 1 ? rank : ''}` as PictureId;
 export const captainName = (id: CaptainId) => `${captainInfo(id).name} ${captainInfo(id).title}`;
 export const trophyName = (id: CaptainId, rank: Rank) => `${MEDALS[rank]} trophy of ${captainInfo(id).name}`;
+
+/** In a few words: what somebody does for the player now. */
+export function workText(home: HomeSim, id: MinerId): string {
+  if (home.crew.list.some(({ by }) => by === id)) return 'Builds';
+  const work = home.workOf(id);
+  if (work === 'mine') return 'Digs';
+  if (!work) return isHelper(id) ? 'Gathers' : 'At home';
+  const herds = new Set(home.livestock.keepers.of(id).map(whoIn));
+  return herds.size > 1 ? 'With animals' : `With ${livestockInfo([...herds][0]!).herd.toLowerCase()}`;
+}
+
+/** Why a keeper cannot go on, in a few words. */
+export const STUCK: Record<KeeperWhy, string> = {
+  noChest: 'Needs a chest',
+  full: 'Chest is full',
+  noFeed: 'No feed left',
+};

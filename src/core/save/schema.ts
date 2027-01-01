@@ -4,6 +4,7 @@ import {
   CAPTAIN_IDS,
   CROP_IDS,
   DUTY_IDS,
+  FEED_IDS,
   FIRE_IDS,
   FOLK_IDS,
   HELPER_IDS,
@@ -33,6 +34,7 @@ import {
   type CaptainId,
   type CropId,
   type DutyId,
+  type FeedId,
   type FireId,
   type FishId,
   type GoodId,
@@ -60,7 +62,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 53;
+export const SAVE_VERSION = 54;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -249,6 +251,14 @@ const home = z.object({
               ready: count,
               grows: amount,
               born: z.boolean(),
+            }),
+          ),
+          care: z.optional(
+            z.object({
+              by: z.nullable(z.union([helper, folk])),
+              not: z.array(z.enum(FEED_IDS as [FeedId, ...FeedId[]])),
+              brought: goods,
+              used: goods,
             }),
           ),
         }),
@@ -627,6 +637,8 @@ export const migrations: Migrations = {
     Object.assign((save as SaveV52).player.energy, { rests: 0 });
     return save;
   }),
+  // Until version 54 nobody looked after the animals. Who has no keeper needs nothing new.
+  53: forGames((save) => save),
 };
 
 interface SaveV52 {

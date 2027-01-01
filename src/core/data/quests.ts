@@ -129,6 +129,7 @@ export type DeedId =
   | 'egg'
   | 'wool'
   | 'homecow'
+  | 'keeper'
   | 'young'
   | 'bond'
   | 'watered'
@@ -660,7 +661,7 @@ export const QUESTS = {
     after: 'soup',
     icon: 'milk',
     text: 'Milk a cow',
-    hint: 'A herd grazes in Mill Meadows, across the river from your camp. Your map shows where',
+    hint: 'A herd grazes in Mill Meadows, across the river from your camp. Your map shows where. Later one can live with you',
     deed: 'milk',
     gems: 3,
     gives: 'Milk for soup and pancakes',
@@ -699,13 +700,23 @@ export const QUESTS = {
   },
   homecow: {
     group: 'farm',
-    after: 'sheep',
+    after: 'eggs',
     icon: 'cowshed',
     text: 'Bring a cow home',
     hint: 'Build a cow shed. Then stand beside a cow in the wild with six carrots',
     deed: 'homecow',
     gems: 10,
     gives: 'Milk right at home',
+  },
+  keeper: {
+    group: 'farm',
+    after: 'eggs',
+    icon: 'basket',
+    text: 'Give your animals a keeper',
+    hint: 'Stand beside their home and tap Keeper. Someone who lives with you fills the trough and brings the eggs',
+    deed: 'keeper',
+    gems: 5,
+    gives: 'Eggs, wool and milk, straight into your chest',
   },
   young: {
     group: 'farm',
@@ -1529,6 +1540,7 @@ export const QUEST_PATH: readonly QuestId[] = [
   'furnish',
   'meetTorben',
   'homeTorben',
+  'keeper',
   'dock',
   'sail',
   'outfit',

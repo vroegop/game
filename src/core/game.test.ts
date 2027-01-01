@@ -515,6 +515,7 @@ describe('helpers', () => {
       crops: 0,
       built: [],
       animals: {},
+      kept: [],
       mine: null,
     });
     game.away(1e6);

@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { itemPicture } from '../../app/names';
+import { itemPicture, nameOf, workText } from '../../app/names';
 import { percent } from '../../app/feedback';
 import { useLive } from '../../app/live';
 import { useGame } from '../../app/store';
@@ -7,9 +7,7 @@ import type { PictureId } from '../../assets/pictures';
 import {
   DEEP_MINE,
   entries,
-  folkInfo,
   GOODS,
-  helperInfo,
   isStone,
   itemOf,
   layerFrom,
@@ -17,11 +15,10 @@ import {
   LAYERS,
   MINE_UPGRADE_IDS,
   mineUpgrade,
-  type MinerId,
   type MineUpgradeId,
   TIERS,
 } from '../../core/data';
-import { type DeepMine, isHelper } from '../../core/home/deepMine';
+import type { DeepMine } from '../../core/home/deepMine';
 import { Button } from '../../ui/Button';
 import { Cost } from '../../ui/Cost';
 import { useClock } from '../../ui/hooks';
@@ -30,8 +27,6 @@ import { Picture } from '../../ui/Picture';
 import { Sheet } from '../../ui/Sheet';
 import { shortTime } from '../../ui/time';
 import type { SheetProps } from './SheetLayer';
-
-const nameOf = (id: MinerId) => (isHelper(id) ? helperInfo(id) : folkInfo(id)).name;
 
 /** The shaft with its layers, what the crew dug up, who they are, and what makes the mine better. */
 export function MineSheet({ leaving, onClose }: SheetProps) {
@@ -226,6 +221,7 @@ function Cart({ mine }: { mine: DeepMine }) {
 }
 
 function Crew({ mine }: { mine: DeepMine }) {
+  const { home } = useGame((s) => s.game);
   const { people, places, lunch, canPack } = mine;
   const { meal, pace, lasts } = DEEP_MINE.lunch;
   const stews = useLive(({ player: { stock } }) => stock.count(meal));
@@ -253,7 +249,7 @@ function Crew({ mine }: { mine: DeepMine }) {
           >
             <Picture id={id} />
             <b>{nameOf(id)}</b>
-            <small>{mine.has(id) ? 'Digs' : 'At home'}</small>
+            <small>{workText(home, id)}</small>
           </Button>
         ))}
       </div>

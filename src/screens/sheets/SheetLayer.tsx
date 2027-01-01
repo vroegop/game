@@ -11,6 +11,7 @@ import { FolkSheet } from './FolkSheet';
 import { GearChestSheet } from './GearChestSheet';
 import { HelpersSheet } from './HelpersSheet';
 import { HuntSheet } from './HuntSheet';
+import { KeeperSheet } from './KeeperSheet';
 import { KitchenSheet } from './KitchenSheet';
 import { MapSheet } from './MapSheet';
 import { MenuSheet } from './MenuSheet';
@@ -32,6 +33,7 @@ const sheets: Record<SheetId, ComponentType<SheetProps>> = {
   map: MapSheet,
   anvil: AnvilSheet,
   animals: AnimalsSheet,
+  keeper: KeeperSheet,
   gearchest: GearChestSheet,
   kitchen: KitchenSheet,
   helpers: HelpersSheet,

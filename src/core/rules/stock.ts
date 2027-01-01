@@ -277,6 +277,14 @@ export class Stock {
     this.onChange();
     return true;
   }
+  /** One piece out of the chests of an island, for who works there. */
+  takeOut(good: GoodId, land: LandId): boolean {
+    const chest = this.chestOf(land);
+    if (!this.chestsOn.has(land) || !chest[good]) return false;
+    this.take(chest, good, 1);
+    this.onChange();
+    return true;
+  }
   /** Throws goods away. Nobody gets strong from that. */
   discard(good: GoodId, n = 1): void {
     let left = n;

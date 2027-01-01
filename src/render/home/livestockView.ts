@@ -1,8 +1,9 @@
 import { barnSign, overlay } from '../../app/overlay';
+import { listOf } from '../../app/feedback';
 import { pops } from '../../app/pops';
 import { livestockInfo, YOUNG, type LivestockId } from '../../core/data';
 import { whoIn, type Barn, type Critter } from '../../core/home/livestock';
-import { damp, distance, lerp } from '../../core/math';
+import { damp, distance, lerp, type Vec2 } from '../../core/math';
 import { feed, TROUGH } from '../craft/barns';
 import { heart } from '../craft/greatFire';
 import { HerdMesh } from '../engine/animals';
@@ -61,10 +62,28 @@ export class LivestockView implements View {
     stage.on('animalPetted', ({ at, who, hearts }) => this.love(at.x, TALL[who], at.z, hearts > 0));
     stage.on('animalLeft', ({ at: { x, z } }) => stage.dust({ x, y: 0.4, z }, 14, 0.24));
     stage.on('cowInvited', ({ at: { x, z } }) => this.love(x, TALL.cow, z, true));
-    stage.on('troughFilled', ({ at: { x, z }, delay }) =>
-      stage.after(delay + 0.34, () =>
-        stage.chips.burst({ x, y: 0.4, z }, palette.barns.feed, 4, { speed: 1.2, up: 1.6, size: 0.1 }),
+    stage.on('troughFilled', ({ at, delay }) => this.spill(at, delay));
+    stage.on('keeperFed', ({ at, delay }) => this.spill(at, delay));
+    stage.on('keeperFusses', ({ at: { x, z }, who }) =>
+      // Grain for the hens, and a brush that takes some hair along.
+      stage.chips.burst(
+        { x, y: TALL[who] * 0.7, z },
+        who === 'hen' ? palette.barns.feed : palette.barns.straw,
+        who === 'hen' ? 7 : 4,
+        { speed: 1.1, up: 1.3, size: 0.07 },
       ),
+    );
+    stage.on('keeperBrought', ({ at: { x, z }, goods }) => {
+      const at = stage.toScreen(x, 2.7, z);
+      if (at) pops.emit('float', { ...at, text: `+${listOf(goods)}`, tone: 'plain' });
+    });
+  }
+
+  /** Something lands in a trough. */
+  private spill({ x, z }: Vec2, delay: number): void {
+    const { stage } = this;
+    stage.after(delay + 0.34, () =>
+      stage.chips.burst({ x, y: 0.4, z }, palette.barns.feed, 4, { speed: 1.2, up: 1.6, size: 0.1 }),
     );
   }
 

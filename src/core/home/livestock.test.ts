@@ -220,6 +220,22 @@ describe('animals at home', () => {
     expect(heard).toContain('cowInvited');
     expect(livestock.list).toHaveLength(2);
   });
+  it('stay in the wild without a place, and say why', () => {
+    const { home, livestock, barn, player } = start('cow');
+    const cow = home.herds.list[0]!.cows[0]!;
+    Object.assign(player.stock.pack, { carrot: 6 });
+    const first = barn.barn.animals[0]!;
+    while (livestock.whyStays(cow.body.position) === null) barn.barn.animals.push({ ...first });
+    expect(livestock.whyStays(cow.body.position)).toBe('full');
+    home.pieces.list.splice(home.pieces.list.indexOf(barn), 1);
+    home.pieces.version += 1;
+    expect(livestock.whyStays(cow.body.position)).toBe('noShed');
+    let why = '';
+    home.events.on('cowStays', (event) => (why = event.why));
+    expect(home.herds.invite(cow)).toBe(false);
+    expect([cow.stands, player.stock.count('carrot')]).toEqual([true, 6]);
+    expect(why).toBe('noShed');
+  });
   it('move to the village for coins when they were born here', () => {
     const { livestock, barn, player } = start('hen');
     const [one, two] = barn.barn.animals;
