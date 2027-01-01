@@ -187,7 +187,7 @@ test('makes the anvil better, so that it saves bars', async ({ page }) => {
 
 test('names what is missing when something costs too much', async ({ page }) => {
   await start(page, ({ player, home }) => {
-    player.quests = { counts: {}, done: [...FIRST_DAY, 'smelt', 'forge'], pinned: 'staff' };
+    player.quests = { counts: {}, done: [...FIRST_DAY, 'smelt', 'forge'], pinned: 'betteranvil' };
     player.stock = { ...player.stock, hasChest: true, chest: { wood: 8, bar: 1, stone: 6 } };
     home.pieces = [
       { id: 'chest', ...snap('thing', 5, 3, 0) },
@@ -197,6 +197,7 @@ test('names what is missing when something costs too much', async ({ page }) => 
   });
   await page.getByRole('button', { name: 'Forge', exact: true }).tap({ force: true });
   const sheet = page.getByRole('dialog', { name: 'Anvil' });
+  await sheet.getByRole('tab', { name: 'Magic' }).tap();
   // Playwright waits for a button that is switched off, but a thumb does not.
   await sheet.getByRole('button', { name: /^(Make|Forge) Staff/ }).tap({ force: true });
   const card = page.locator('.price-card');
