@@ -411,6 +411,7 @@ export const palette = {
       cow: ['#6f6a88', '#625d7c'],
     },
   },
+  basket: { weave: '#c98d4e', rod: '#e6b06a', rim: '#a8703c' },
   egg: { shell: ['#fff4e2', '#eebd92', '#ffe3c4'], white: '#fffaf0', yolk: '#ffb52e' },
   wool: { ball: '#fff3e0', thread: '#ecc9a0' },
   hide: { fur: '#f6ead9', spots: '#40303a', inside: '#c9966a' },

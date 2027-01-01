@@ -29,6 +29,7 @@ import type { GreatFire } from './greatFire';
 import type { HomeSim } from './home';
 import { strongest } from './kitchen';
 import { HOME_RIVER, settledInland } from './island';
+import { KeeperShift } from './keeperShift';
 import { MineShift } from './mineShift';
 import { lieDown } from './night';
 import type { Piece } from './pieces';
@@ -90,7 +91,7 @@ const SEES_LEAVE = 12;
 
 export const heartsFor = (done: number) => FAVORS.hearts.filter((n) => done >= n).length;
 
-type Task = 'rest' | 'walk' | 'work' | 'toSeat' | 'sit' | 'asleep' | 'mine' | 'toHome';
+type Task = 'rest' | 'walk' | 'work' | 'toSeat' | 'sit' | 'asleep' | 'mine' | 'animals' | 'toHome';
 
 /** Someone of the village. They walk around, work a little, and sit by the fire in the evening. They change nothing. */
 export class Neighbor {
@@ -103,7 +104,8 @@ export class Neighbor {
   last: number | null;
   private readonly home: HomeSim;
   private readonly walker: Walker;
-  private readonly shift: MineShift;
+  private readonly mine: MineShift;
+  private readonly animals: KeeperShift;
   private readonly trip: Trip;
   private task: Task = 'rest';
   private wait: number;
@@ -122,7 +124,8 @@ export class Neighbor {
     this.body = new Body(home.freeSpot(this.door));
     this.walker = new Walker(home, this.body, NEIGHBOR.speed);
     this.trip = new Trip(home, this.body, this.walker);
-    this.shift = new MineShift(home, this.body, this.walker, this.id);
+    this.mine = new MineShift(home, this.body, this.walker, this.id);
+    this.animals = new KeeperShift(home, this.body, this.walker, this.id);
   }
   save(): NeighborState {
     const { id, done, favor, last } = this;
@@ -154,7 +157,8 @@ export class Neighbor {
     const { body, bed } = this;
     if (this.asleep) return;
     body.stop();
-    this.shift.leave();
+    this.mine.leave();
+    this.animals.leave();
     this.start('asleep');
     if (bed) lieDown(body, bed);
     else body.perform('sitDown', { onDone: () => body.move('sit') });
@@ -177,7 +181,7 @@ export class Neighbor {
     if (!sat) {
       body.stop();
       body.move('idle');
-      if (!this.digs) this.start('rest');
+      if (!this.isEmployed) this.start('rest');
       body.look(hero);
       body.perform('wave');
     }
@@ -201,24 +205,26 @@ export class Neighbor {
       body.look(home.hero.position);
     body.step(dt);
   }
-  /** Whether they work in the Deep Mine. */
-  get digs(): boolean {
-    return this.task === 'mine';
+  /** Whether the player gave them work: in the Deep Mine, or with the animals. */
+  get isEmployed(): boolean {
+    return this.task === 'mine' || this.task === 'animals';
   }
-  /** Leaves everything for the mine, and goes home when that is over. */
-  private followCrew(): void {
-    const isMiner = this.home.mine.has(this.id);
-    if (isMiner === this.digs) return;
-    if (isMiner) this.shift.begin();
-    else {
-      this.shift.leave();
-      this.trip.begin();
-    }
-    this.start(isMiner ? 'mine' : 'toHome');
+  /** What is in their basket, for the renderer. */
+  get carrying(): GoodId | null {
+    return this.task === 'animals' ? this.animals.carrying : null;
+  }
+  /** Leaves everything for the work that the player gave them, and goes home when that is over. */
+  private followOrders(): void {
+    const work = this.home.workOf(this.id);
+    if (work === (this.isEmployed ? this.task : null)) return;
+    if (this.task === 'mine' || this.task === 'animals') this[this.task].leave();
+    if (work) this[work].begin();
+    else this.trip.begin();
+    this.start(work ?? 'toHome');
   }
   private live(dt: number): void {
     const { body } = this;
-    this.followCrew();
+    this.followOrders();
     switch (this.task) {
       case 'rest':
         body.move('idle');
@@ -234,7 +240,7 @@ export class Neighbor {
         body.perform('sitDown', { onDone: () => body.move('sit') });
         return;
       case 'sit':
-        // The next morning wakes them. After a nap by the fire it can be day again.
+        // The next morning wakes them. After a short rest it can be day again.
         if (!this.isEvening) this.getUp();
         return;
       case 'work':
@@ -242,7 +248,8 @@ export class Neighbor {
         this.wait = this.home.rng.range(2, 6);
         return;
       case 'mine':
-        return this.shift.step(dt);
+      case 'animals':
+        return this[this.task].step(dt);
       case 'toHome':
         if (this.trip.go(this.door, 2, dt)) this.start('rest');
         return;

@@ -14,6 +14,7 @@ export * from './fishing';
 export * from './folk';
 export * from './food';
 export * from './gathering';
+export * from './keepers';
 export * from './livestock';
 export * from './mastery';
 export * from './quests';

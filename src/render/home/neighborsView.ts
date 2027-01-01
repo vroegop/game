@@ -9,6 +9,7 @@ import { isSolidMesh, type SolidMesh } from '../engine/geometry';
 import type { Models } from '../engine/models';
 import type { Stage, View } from '../engine/stage';
 import { palette } from '../palette';
+import { BasketHand } from './basketHand';
 import { LOOKS_OF } from './helpersView';
 import { SIGNS_FROM } from './overviewView';
 import { snore } from './snore';
@@ -29,10 +30,17 @@ const TOOLS: Partial<Record<FolkId, { move: MoveId; make: (models: Models) => Ob
   runa: { move: 'mine', make: (models) => models.make('pickaxe') },
 };
 
+interface Shown {
+  figure: Figure;
+  works: boolean;
+  solid: SolidMesh[];
+  basket: BasketHand;
+}
+
 /** The people of the village. A sign above them says when the player has what they asked for. */
 export class NeighborsView implements View {
   private readonly stage: Stage;
-  private readonly shown = new Map<Neighbor, { figure: Figure; works: boolean; solid: SolidMesh[] }>();
+  private readonly shown = new Map<Neighbor, Shown>();
 
   /** A Great Fire was just lit. Nobody asks for anything now. */
   private party = false;
@@ -58,7 +66,8 @@ export class NeighborsView implements View {
       // Whoever lives across the sea is made when the player gets there.
       if (!shown && distance(body.position, hero.position) > DRAWN_ABOVE) continue;
       if (!shown) {
-        shown = { figure: new Figure(stage.models, body, LOOKS_OF[id]), works: false, solid: [] };
+        const figure = new Figure(stage.models, body, LOOKS_OF[id]);
+        shown = { figure, works: false, solid: [], basket: new BasketHand(stage.models, figure) };
         const { solid } = shown;
         shown.figure.object.traverse((node) => isSolidMesh(node) && solid.push(node));
         this.shown.set(neighbor, shown);
@@ -83,6 +92,7 @@ export class NeighborsView implements View {
       }
       if (neighbor.asleep) snore(stage, body);
       figure.update();
+      shown.basket.update(neighbor.carrying);
     }
   }
 }

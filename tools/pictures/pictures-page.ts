@@ -42,6 +42,7 @@ import { lantern } from '../../src/render/craft/lantern';
 import { spellMark } from '../../src/render/craft/spells';
 import { goods, needle } from '../../src/render/craft/goods';
 import { HerdMesh } from '../../src/render/engine/animals';
+import { basket } from '../../src/render/craft/basket';
 import { mineCart, mineLift } from '../../src/render/craft/mineCart';
 import { pieceLook, type LookId } from '../../src/render/craft/pieces';
 import { board, flameOf, greatFire, heart } from '../../src/render/craft/greatFire';
@@ -311,6 +312,8 @@ function subject(models: Models, id: PictureId): readonly [Object3D, Direction] 
       return [build(chart()), [0.25, 0.3, 1.5]];
     case 'minecart':
       return [build(mineCart(3, ['amber', 'aquamarine', 'amethyst'])), USUAL];
+    case 'basket':
+      return [build(basket(models, 'egg')), USUAL];
     case 'minelift':
       return [build(mineLift()), USUAL];
     case 'lighthouse':

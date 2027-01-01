@@ -34,7 +34,8 @@ const tabs: Record<MenuTab, Tab> = {
     name: 'Collection book',
     short: 'Book',
     Page: Book,
-    begun: ({ quests, rod }) => quests.did('forge') || rod > 0,
+    begun: ({ quests, rod, gear, fish, crops }) =>
+      quests.did('forge') || rod > 0 || gear.hoe > 0 || Object.keys({ ...fish, ...crops }).length > 0,
     waits: ({ book }) => book.waiting.some(isOfBook),
   },
   settings: { name: 'Settings', Page: Settings },

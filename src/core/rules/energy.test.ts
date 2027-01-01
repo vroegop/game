@@ -5,7 +5,7 @@ import { awakeWith, dayWith, Energy } from './energy';
 /** After the longer days of a new player. */
 const LATER = 9;
 const withBed = () => {
-  const energy = new Energy({ left: dayWith(0), nights: LATER, meals: [] });
+  const energy = new Energy({ left: dayWith(0), nights: LATER, meals: [], rests: 0 });
   energy.slows = true;
   return energy;
 };
@@ -49,7 +49,7 @@ describe('energy', () => {
     expect(energy.pace).toBeLessThan(1);
   });
 
-  it('is the time of day, which only ever goes forward', () => {
+  it('is the time of day, which goes forward until the next morning', () => {
     const energy = withBed();
     expect(energy.hour).toBe(0);
     let last = 0;
@@ -59,7 +59,7 @@ describe('energy', () => {
       last = energy.hour;
     }
     expect(last).toBeCloseTo(0.8);
-    energy.startRest(dayWith(0));
+    energy.startNight(dayWith(0));
     for (const part of [0.2, 0.5, 0.9]) {
       energy.resting(part);
       expect(energy.hour).toBeGreaterThan(last);
@@ -67,6 +67,43 @@ describe('energy', () => {
     }
     energy.endRest();
     expect([energy.hour, energy.left]).toEqual([0, dayWith(0)]);
+  });
+
+  it('gives back a quarter of the time with a short rest, twice between two nights', () => {
+    const energy = withBed();
+    const rest = () => {
+      energy.startRest();
+      energy.endRest();
+    };
+    energy.use(44);
+    // It would not give back everything yet.
+    expect([energy.needsRest, energy.restsLeft]).toEqual([false, 2]);
+    energy.use(46);
+    expect(energy.needsRest).toBe(true);
+    const evening = energy.hour;
+    energy.startRest();
+    energy.resting(0.5);
+    // The sun climbs back, and no night goes by.
+    expect(energy.hour).toBeLessThan(evening);
+    energy.endRest();
+    expect([energy.untilTired, energy.restsLeft]).toEqual([135, 1]);
+    energy.use(1000);
+    rest();
+    expect([energy.untilTired, energy.restsLeft, energy.needsRest]).toEqual([45, 0, false]);
+    energy.startNight(dayWith(0));
+    energy.endRest();
+    expect(energy.restsLeft).toBe(2);
+  });
+
+  it('lets the player sleep once half of the time until they are tired has passed', () => {
+    const energy = withBed();
+    expect(energy.untilSleepy).toBe(90);
+    energy.use(89);
+    expect(energy.untilSleepy).toBe(1);
+    energy.use(1);
+    expect(energy.untilSleepy).toBe(0);
+    // Nobody has to wait for the first night.
+    expect(new Energy().untilSleepy).toBe(0);
   });
 
   it('gets longer at once with more comfort, but only once a day for the same comfort', () => {

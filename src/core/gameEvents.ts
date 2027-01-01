@@ -19,6 +19,7 @@ import type {
   JobId,
   LandmarkId,
   LivestockId,
+  KeeperId,
   WaystoneId,
   LooseId,
   MealId,
@@ -44,6 +45,7 @@ import type { SailSetting } from './home/boat';
 import type { Bed } from './home/fields';
 import type { Neighbor } from './home/folk';
 import type { Helper, WhyNot } from './home/helpers';
+import type { KeeperWhy } from './home/keepers';
 import type { Piece } from './home/pieces';
 import type { Rock, Tree } from './home/plants';
 import type { Stranger } from './home/strangers';
@@ -314,6 +316,19 @@ export interface GameEvents {
   /** The player looks down the shaft. */
   mineOpened: undefined;
   minerSent: { id: MinerId; down: boolean };
+  /** Somebody looks after a home for animals from now on, or not any more. */
+  keeperChosen: { id: KeeperId; who: LivestockId; on: boolean };
+  /** A keeper took what an animal had. */
+  keeperTook: { at: Vec2; who: LivestockId; good: GoodId; n: number };
+  /** And puts it in the chest, for the eye. */
+  keeperBrought: { at: Vec2; goods: Goods };
+  /** And a crop from the chest lands in a trough. */
+  keeperFed: { at: Vec2; delay: number };
+  /** Grain for the hens, or a brush for the others. Only for the eye. */
+  keeperFusses: { at: Vec2; who: LivestockId };
+  /** There is nowhere for a cow to live. */
+  cowStays: { why: 'noShed' | 'far' | 'full' };
+  keeperStuck: { id: KeeperId; who: LivestockId; why: KeeperWhy };
   /** One more piece in the cart. `isFirst` for the very first one. */
   mineDug: { good: GoodId; isFirst: boolean };
   /** For the eye: someone tips a load into the cart. */

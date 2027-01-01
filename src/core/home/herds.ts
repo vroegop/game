@@ -203,8 +203,10 @@ export class Herds {
   /** It comes along to live with the player. Another one is in its place tomorrow. */
   invite(cow = this.near): boolean {
     const { player, livestock, events } = this.home;
-    if (!cow?.stands || this.busy || !livestock.shedFor(cow.body.position)) return false;
-    if (!player.stock.pay(INVITE)) return false;
+    if (!cow?.stands || this.busy) return false;
+    const why = livestock.whyStays(cow.body.position);
+    if (why) events.emit('cowStays', { why });
+    if (why || !player.stock.pay(INVITE)) return false;
     const at = { ...cow.body.position };
     cow.gone = true;
     this.met = null;

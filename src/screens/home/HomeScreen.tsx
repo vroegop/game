@@ -19,6 +19,7 @@ import { MiniMap } from './MiniMap';
 import { Quest } from './Quest';
 import { Sun } from './Sun';
 import { Scene } from './Scene';
+import { RestNote } from './RestNote';
 import { Signs } from './Signs';
 import { WorkSwitch } from './WorkSwitch';
 import { ZoomButton } from './ZoomButton';
@@ -66,6 +67,7 @@ export function HomeScreen() {
         <Dock />
       </div>
       <BuilderPanel />
+      <RestNote />
       <Scene />
       {!busy && <Coach />}
       {!busy && <FishingCoach />}

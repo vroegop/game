@@ -36,7 +36,9 @@ import {
 import { levelOf } from '../rules/skills';
 import { Body, pushOut, type Obstacle } from '../sim/body';
 import { isDryWay, strideTo, type GrazePose } from './grazing';
+import type { Helper } from './helpers';
 import type { HomeSim, Offer, QuickMenu } from './home';
+import { Keepers, type KeeperReport } from './keepers';
 import type { Piece } from './pieces';
 import { inlandAt } from './sea';
 
@@ -68,7 +70,7 @@ export class Critter {
   pose: GrazePose = 'graze';
   goal: Vec2 | null = null;
   stays = 0;
-  /** Goes up every time the hero pets it, for whoever draws it. */
+  /** Goes up every time somebody pets or brushes it, for whoever draws it. */
   petted = 0;
 
   constructor(who: LivestockId, home: Barn, state: AnimalState, at: Vec2, yaw: number) {
@@ -97,12 +99,14 @@ export class Livestock {
   private readonly unreachable = new Set<Critter>();
   private due = 0;
   private untilCall = CALLS.least;
+  readonly keepers: Keepers;
   private readonly home: HomeSim;
   /** Their own, so that where they walk changes nothing else in the world. */
   private readonly rng = new Rng(50);
 
   constructor(home: HomeSim) {
     this.home = home;
+    this.keepers = new Keepers(home, this);
   }
 
   // ---------- Who lives where ----------
@@ -171,6 +175,13 @@ export class Livestock {
     this.version += 1;
     if (who === 'hen') this.home.player.reach('henhouse');
   }
+  /** Why a cow cannot come along: there is no shed, none on this isle, or none with a place. */
+  whyStays(at: Vec2): 'noShed' | 'far' | 'full' | null {
+    if (this.shedFor(at)) return null;
+    const sheds = this.barns.filter((barn) => whoIn(barn) === 'cow');
+    if (!sheds.length) return 'noShed';
+    return sheds.some((barn) => this.home.sameLand(barn, at)) ? 'full' : 'far';
+  }
   /** A cow from the wild moves in. */
   welcome(coat: number, from: Vec2): AnimalState {
     const shed = this.shedFor(from)!;
@@ -202,20 +213,27 @@ export class Livestock {
       const { ready, grown } = passBarn(whoIn(barn), barn.barn, this.due);
       if (ready || grown.length) this.home.events.emit('changed', undefined);
     }
+    this.keepers.pass(this.due);
     this.due = 0;
   }
-  /** One big step for the time the game was closed. Returns what waits since then. */
-  away(seconds: number): Goods {
+  /** One big step for the time the game was closed. Returns what waits since then, and what keepers did. */
+  away(seconds: number, busy: ReadonlyMap<Helper, number>): { made: Goods; kept: KeeperReport[] } {
     const made: Goods = {};
+    const kept: KeeperReport[] = [];
     for (const barn of this.barns) {
-      const { gives, n } = livestockInfo(whoIn(barn));
-      const { ready } = passBarn(whoIn(barn), barn.barn, seconds);
-      if (ready) made[gives] = (made[gives] ?? 0) + ready * n;
+      const { gives } = livestockInfo(whoIn(barn));
+      const before = this.chores(barn).goods;
+      const report = this.keepers.away(barn, seconds, busy);
+      if (report) kept.push(report);
+      else passBarn(whoIn(barn), barn.barn, seconds);
+      const more = this.chores(barn).goods - before;
+      if (more > 0) made[gives] = (made[gives] ?? 0) + more;
     }
-    return made;
+    return { made, kept };
   }
   /** A new morning. Returns who was born. */
   dawn(): { who: LivestockId; name: string; rare: boolean }[] {
+    this.keepers.dawn();
     const born = this.barns.flatMap((barn) => {
       const who = whoIn(barn);
       const young = dawnAt(who, barn.barn, this.places(who), this.home.rng);
@@ -386,6 +404,13 @@ export class Livestock {
 
   // ---------- What the animals do ----------
 
+  /** It stands still for whoever comes to it. */
+  calm(critter: Critter): void {
+    critter.goal = null;
+    critter.pose = 'look';
+    critter.stays = 0.8;
+  }
+
   step(dt: number): void {
     const { hero, events } = this.home;
     const close: Critter[] = [];
@@ -406,12 +431,7 @@ export class Livestock {
     const { body, who, home: barn } = critter;
     const { hero, walking, playing } = this.home;
     const { roams } = livestockInfo(who);
-    if (critter === this.next) {
-      critter.goal = null;
-      critter.pose = 'look';
-      critter.stays = 0.8;
-      return;
-    }
+    if (critter === this.next) return this.calm(critter);
     if (distance(body.position, barn) > roams + LOST) {
       body.place(this.placeBy(barn, who, barn.barn.animals.indexOf(critter.state)), body.yaw);
       critter.goal = null;
@@ -496,14 +516,17 @@ export class Livestock {
 }
 
 /** What quests count when an animal gives something. */
-const DEEDS = { hen: 'egg', sheep: 'wool', cow: 'milk' } as const satisfies Record<LivestockId, GoodId>;
+export const DEEDS = { hen: 'egg', sheep: 'wool', cow: 'milk' } as const satisfies Record<
+  LivestockId,
+  GoodId
+>;
 /** Nobody asks before they know that it is one. */
 export const whoIn = (piece: Piece): LivestockId => livesIn(piece.id)!;
 export const isBarn = (piece: Piece): piece is Barn => piece.barn !== undefined;
 /** Every kind of home for animals. */
 export const BARN_IDS: readonly PieceId[] = LIVESTOCK_IDS.map((id) => livestockInfo(id).home);
 /** The trough stands at the front, which looks where the piece is turned. */
-const troughOf = ({ x, z, turn }: Piece): Vec2 => ({
+export const troughOf = ({ x, z, turn }: Piece): Vec2 => ({
   x: x + Math.sin((turn * Math.PI) / 2) * 0.75,
   z: z + Math.cos((turn * Math.PI) / 2) * 0.75,
 });

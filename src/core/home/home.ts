@@ -20,6 +20,7 @@ import {
   GOODS,
   GOOD_IDS,
   GATE,
+  HELPER_IDS,
   HELPER,
   LANDMARK_IDS,
   type DutyId,
@@ -50,6 +51,7 @@ import {
   type GearId,
   type GoodId,
   type HelperId,
+  type MinerId,
   type Goods,
   type IsletId,
   type MadeId,
@@ -90,6 +92,7 @@ import { Drops } from './drops';
 import { Smithy } from './smithy';
 import { Collector } from './collector';
 import { Crew, type BuildState } from './crew';
+import type { KeeperReport } from './keepers';
 import { DeepMine, newMine, type MineReport, type MineState } from './deepMine';
 import { Fields, newFields, type FieldsState } from './fields';
 import { newWild, Wild, type WildState } from './wild';
@@ -331,6 +334,8 @@ export interface AwayReport {
   animals: Goods;
   /** From the Deep Mine. Null without a crew. */
   mine: MineReport | null;
+  /** What keepers did for the animals. */
+  kept: KeeperReport[];
 }
 
 export interface World {
@@ -776,8 +781,8 @@ export class HomeSim {
     }
     const crops = this.fields.pass(seconds, true);
     this.fillPots(seconds);
-    const animals = this.livestock.away(seconds);
     const { busy, built } = this.crew.pass(seconds);
+    const { made: animals, kept } = this.livestock.away(seconds, busy);
     const mine = this.mine.crew.length ? this.mine.pass(seconds, busy, true) : null;
     const brought: Goods = {};
     for (const helper of this.helpers)
@@ -785,7 +790,18 @@ export class HomeSim {
         brought[good] = (brought[good] ?? 0) + n;
     const flour = made('flour') - flourBefore;
     const cloth = made('cloth') - clothBefore;
-    return { brought, bars: countBars() - barsBefore, flour, cloth, trees, crops, built, animals, mine };
+    return {
+      brought,
+      bars: countBars() - barsBefore,
+      flour,
+      cloth,
+      trees,
+      crops,
+      built,
+      animals,
+      kept,
+      mine,
+    };
   }
 
   private fillPots(seconds: number): void {
@@ -922,6 +938,24 @@ export class HomeSim {
     return (this.dock.open ? dockHeight(p) : 0) || jettyHeight(p);
   }
   /** Whether two places are on the same land. */
+  /** Everyone who lives on an island, besides the player. */
+  people(land: LandId): MinerId[] {
+    return [
+      ...HELPER_IDS.filter((id) => this.helpers.some((h) => h.id === id && h.land === land)),
+      ...this.folk.livingOn(land).map(({ id }) => id),
+    ];
+  }
+  /** They go back to what they do by themselves. */
+  relieve(id: MinerId): void {
+    if (this.mine.has(id)) this.mine.send(id);
+    this.livestock.keepers.free(id);
+    this.events.emit('changed', undefined);
+  }
+  /** The work that the player gave somebody, instead of what they do by themselves. */
+  workOf(id: MinerId): 'mine' | 'animals' | null {
+    if (this.mine.has(id)) return 'mine';
+    return this.livestock.keepers.of(id).length ? 'animals' : null;
+  }
   sameLand(a: Vec2, b: Vec2): boolean {
     return outerAt(a) === outerAt(b);
   }
@@ -1307,10 +1341,10 @@ export class HomeSim {
     player.carried(good);
   }
   /** For the eye only: goods fly from the hero to a place. */
-  toss(good: GoodId, to: Vec2, y: number, height: number, delay = 0): void {
+  toss(good: GoodId, to: Vec2, y: number, height: number, delay = 0, by: Vec2 = this.hero.position): void {
     this.events.emit('tossed', {
       good,
-      from: { ...this.hero.position, y: 1.4 },
+      from: { x: by.x, z: by.z, y: 1.4 },
       to: { x: to.x, y, z: to.z },
       height,
       delay,
@@ -2018,7 +2052,12 @@ export class HomeSim {
       return { id: 'cook', label, ready: true, run: () => this.events.emit('kitchenOpened', undefined) };
     }
     if (this.night.canRest)
-      return { id: 'rest', label: 'Rest by the fire', ready: true, run: () => this.night.restByFire() };
+      return {
+        id: 'rest',
+        label: `Short rest (${player.energy.restsLeft} left)`,
+        ready: true,
+        run: () => this.night.restByFire(),
+      };
     for (const place of this.placesHere) {
       const offer = 'type' in place ? this.offerAtPlant(place) : this.offerAtPiece(place, opens);
       if (offer) return offer;
@@ -2035,6 +2074,12 @@ export class HomeSim {
     if (neighbor && !hero.busy && !this.spared) {
       const run = () => this.folk.talk(neighbor.id);
       return { id: 'greet', label: `Talk to ${neighbor.name}`, ready: true, run };
+    }
+    if (this.night.besideBed && !this.night.atBed) {
+      // In steps, so that the button does not change every second.
+      const wait = Math.ceil(player.energy.untilSleepy / 10) * 10;
+      const label = `Sleep in ${clock(wait)}`;
+      return { id: 'sleep', label, ready: false, run: () => undefined };
     }
     if (!this.spared) return this.offerMeal() ?? rod;
     const { spared } = this;
@@ -2281,6 +2326,8 @@ const samePlace = (a: Vec2, b: Vec2) => a.x === b.x && a.z === b.z;
 const sameMenu = (a: QuickMenu, b: QuickMenu) =>
   a.id === b.id &&
   (a.id === 'field' || (a.at && b.at ? samePlace(a.at, b.at) : a.piece === b.piece && a.cow === b.cow));
+/** For example "1:20". */
+const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 const sameOffer = (a: Offer | null, b: Offer | null) =>
   a?.id === b?.id &&
   a?.label === b?.label &&

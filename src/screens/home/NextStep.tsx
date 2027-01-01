@@ -161,6 +161,8 @@ function Words({ step }: { step: Step }) {
       return `Your ${livestockInfo(step.who).herd.toLowerCase()} have something for you`;
     case 'letgrow':
       return `Your ${livestockInfo(step.who).herd.toLowerCase()} are busy. Come back later`;
+    case 'keeper':
+      return `Stand beside the ${pieceInfo(livestockInfo(step.who).home).name.toLowerCase()} and tap Keeper`;
     case 'invite':
       return 'Stand beside a cow, and invite it home';
     case 'open':

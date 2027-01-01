@@ -9,7 +9,7 @@ import { wearing } from '../rules/items';
 import { Quests } from '../rules/quests';
 import { levelOf } from '../rules/skills';
 import { Stock } from '../rules/stock';
-import { defaultSave, migrations, parseSave, SAVE_VERSION } from './schema';
+import { defaultSave, migrations, parseSave, SAVE_VERSION, type SaveData } from './schema';
 import { SaveStore, type KeyValueStorage, type SaveOptions } from './store';
 
 function memory(initial: Record<string, string> = {}) {
@@ -193,7 +193,7 @@ describe('game save', () => {
         stock: { chestLevel: 2, pack: { wood: 5 }, chest: { wood: 45, stone: 10 }, seeds: 0, gems: 7 },
       },
     };
-    const loaded = parseSave(migrations[52]!(migrations[43]!(migrations[26]!(migrations[2]!(old)))));
+    const loaded = parseSave(migrations[54]!(migrations[43]!(migrations[26]!(migrations[2]!(old)))));
     expect(loaded.player.stock).toMatchObject({ hasChest: true, gems: 7, chest: { wood: 50, stone: 10 } });
     const now = new Stock(loaded.player.stock);
     expect([now.limit('wood'), now.limit('stone'), now.count('wood')]).toEqual([80, 40, 50]);
@@ -485,7 +485,7 @@ describe('game save', () => {
   it('starts a fresh, shorter day in saves of version 15', () => {
     const { player, home, settings } = defaultSave();
     const old = { settings, home, player: { ...player, energy: { left: 700, nights: 4, meals: 2 } } };
-    expect(parseSave(migrations[15]!(old)).player.energy).toEqual({ left: 240, nights: 4, meals: [] });
+    expect((migrations[15]!(old) as SaveData).player.energy).toEqual({ left: 240, nights: 4, meals: [] });
   });
 
   it('lets whoever had a rod in version 19 keep it, and sends the others out for string', () => {
@@ -710,17 +710,25 @@ describe('game save', () => {
     const { player, home, settings } = defaultSave();
     expect(fromVersion(50, { settings, player, home }).home).toEqual(home);
   });
+  it('gives who played version 52 both short rests of the day', () => {
+    const { player, home, settings } = defaultSave();
+    const energy = { left: 100, nights: 4, meals: [] };
+    expect(fromVersion(52, { settings, player: { ...player, energy }, home }).player.energy).toEqual({
+      ...energy,
+      rests: 0,
+    });
+  });
   it('keeps the stones in jewelry and the crew of the mine', () => {
     const save = defaultSave();
     save.player.items.worn.ring = { id: 'plainring', stone: { id: 'jade', size: 2 } };
     save.home.mine = { ...save.home.mine, crew: ['fern', 'poppy'], cart: { ore: 3, amber: 1 }, wall: 4 };
     expect(parseSave(JSON.parse(JSON.stringify(save)))).toEqual(save);
   });
-  it('gives a home of version 52 an empty book, and counts what is certain', () => {
+  it('gives a home of version 54 an empty book, and counts what is certain', () => {
     const { player, home, settings } = defaultSave();
     const items = { ...player.items, cape: undefined };
     const quests = { ...player.quests, counts: { stone: 7, star: 2, bar: 4, eat: 3 } };
-    const now = fromVersion(52, { settings, player: { ...player, items, quests, book: undefined }, home });
+    const now = fromVersion(54, { settings, player: { ...player, items, quests, book: undefined }, home });
     expect(now.player.book).toEqual({ found: [], taken: [] });
     expect(now.player.items.cape).toBeNull();
     expect(now.player.quests.counts).toEqual({
