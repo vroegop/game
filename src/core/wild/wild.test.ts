@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CAPTAIN_IDS,
   FOES,
+  MASTERY,
   PARTS,
   pieceInfo,
   SHIELDED,
@@ -453,6 +454,15 @@ describe('the bow', () => {
       return 99 - first.health;
     };
     expect(lost('mage')).toBeCloseTo(lost('archer') * 2);
+  });
+  it('counts for the feats of archery, and a mage for two of them', () => {
+    const { first, shoot, game } = facing('mage', 6);
+    first.health = 1;
+    shoot(false);
+    const { quests } = game.player;
+    expect(MASTERY.archery.flatMap((feat) => ('deed' in feat ? [quests.times(feat.deed)] : []))).toEqual([
+      1, 1, 0,
+    ]);
   });
   it('stops at the first one, unless the shot is perfect', () => {
     const hits = (perfect: boolean) => {

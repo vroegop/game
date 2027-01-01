@@ -3,7 +3,7 @@ import type { FishId } from './fishing';
 import type { FolkId } from './folk';
 import type { TreeKind } from './gathering';
 import { PART_IDS, type Goods } from './goods';
-import type { Needs } from './skills';
+import type { Needs, SkillId } from './skills';
 
 /** Side of a building square. */
 export const CELL = 2;
@@ -59,6 +59,10 @@ interface Piece {
   wonFrom?: CaptainId;
   /** The tree that comes out of a seed. Without one it depends on the island. */
   grows?: TreeKind;
+  /** Comes with a skill that the player mastered. */
+  masterOf?: SkillId;
+  /** Comes with the first full page of the collection book, or with the first quarter of it. */
+  fromBook?: 'page' | 'quarter';
   /** The legend that hangs here. It was caught, and costs nothing. */
   caught?: FishId;
 }
@@ -617,6 +621,126 @@ export const PIECES = {
     fourFires: true,
     note: 'A little of every Great Fire, for beside your bed',
   },
+  /** They tell what the player did, and give nothing else. So they have no comfort, and are no furniture for the book. */
+  showcase: {
+    name: 'Collector’s cabinet',
+    kind: 'thing',
+    cost: { wood: 16, nails: 8 },
+    fromBook: 'page',
+    note: 'Every full page of your book puts something on its shelves',
+  },
+  statue: {
+    name: 'Your statue',
+    kind: 'thing',
+    cost: { stone: 30 },
+    fromBook: 'quarter',
+    note: 'Stone at first. It becomes bronze, silver and gold as your book fills up',
+  },
+  bannerWoodcutting: {
+    name: 'Banner of woodcutting',
+    kind: 'thing',
+    cost: { wood: 10, goldbar: 2 },
+    masterOf: 'woodcutting',
+    note: 'It tells everybody what you are a master of',
+  },
+  bannerMining: {
+    name: 'Banner of mining',
+    kind: 'thing',
+    cost: { wood: 10, goldbar: 2 },
+    masterOf: 'mining',
+    note: 'It tells everybody what you are a master of',
+  },
+  bannerSmelting: {
+    name: 'Banner of smelting',
+    kind: 'thing',
+    cost: { wood: 10, goldbar: 2 },
+    masterOf: 'smelting',
+    note: 'It tells everybody what you are a master of',
+  },
+  bannerSmithing: {
+    name: 'Banner of smithing',
+    kind: 'thing',
+    cost: { wood: 10, goldbar: 2 },
+    masterOf: 'smithing',
+    note: 'It tells everybody what you are a master of',
+  },
+  bannerBuilding: {
+    name: 'Banner of building',
+    kind: 'thing',
+    cost: { wood: 10, goldbar: 2 },
+    masterOf: 'building',
+    note: 'It tells everybody what you are a master of',
+  },
+  bannerFarming: {
+    name: 'Banner of farming',
+    kind: 'thing',
+    cost: { wood: 10, goldbar: 2 },
+    masterOf: 'farming',
+    note: 'It tells everybody what you are a master of',
+  },
+  bannerFishing: {
+    name: 'Banner of fishing',
+    kind: 'thing',
+    cost: { wood: 10, goldbar: 2 },
+    masterOf: 'fishing',
+    note: 'It tells everybody what you are a master of',
+  },
+  bannerHunting: {
+    name: 'Banner of hunting',
+    kind: 'thing',
+    cost: { wood: 10, goldbar: 2 },
+    masterOf: 'hunting',
+    note: 'It tells everybody what you are a master of',
+  },
+  bannerCooking: {
+    name: 'Banner of cooking',
+    kind: 'thing',
+    cost: { wood: 10, goldbar: 2 },
+    masterOf: 'cooking',
+    note: 'It tells everybody what you are a master of',
+  },
+  bannerCarrying: {
+    name: 'Banner of strength',
+    kind: 'thing',
+    cost: { wood: 10, goldbar: 2 },
+    masterOf: 'carrying',
+    note: 'It tells everybody what you are a master of',
+  },
+  bannerCrafting: {
+    name: 'Banner of crafting',
+    kind: 'thing',
+    cost: { wood: 10, goldbar: 2 },
+    masterOf: 'crafting',
+    note: 'It tells everybody what you are a master of',
+  },
+  bannerCombat: {
+    name: 'Banner of combat',
+    kind: 'thing',
+    cost: { wood: 10, goldbar: 2 },
+    masterOf: 'combat',
+    note: 'It tells everybody what you are a master of',
+  },
+  bannerSwords: {
+    name: 'Banner of swords',
+    kind: 'thing',
+    cost: { wood: 10, goldbar: 2 },
+    masterOf: 'swords',
+    note: 'It tells everybody what you are a master of',
+  },
+  bannerArchery: {
+    name: 'Banner of archery',
+    kind: 'thing',
+    cost: { wood: 10, goldbar: 2 },
+    masterOf: 'archery',
+    note: 'It tells everybody what you are a master of',
+  },
+  bannerMagic: {
+    name: 'Banner of magic',
+    kind: 'thing',
+    cost: { wood: 10, goldbar: 2 },
+    masterOf: 'magic',
+    note: 'It tells everybody what you are a master of',
+  },
   wallOak: {
     name: 'Oak wall',
     kind: 'edge',
@@ -887,6 +1011,9 @@ export const CATCH_TROPHIES = PIECE_IDS.filter((id) => pieceInfo(id).caught);
 /** What needs a part that only a captain has. */
 export const RARE_PIECES = PIECE_IDS.filter((id) => PART_IDS.some((part) => pieceInfo(id).cost[part]));
 
+/** One for every skill. They share a card in the build menu, as the styles of a wall do. */
+export const MASTER_BANNERS = PIECE_IDS.filter((id) => pieceInfo(id).masterOf);
+
 const SLIM: readonly PieceId[] = [
   'light',
   'banner',
@@ -902,6 +1029,7 @@ const SLIM: readonly PieceId[] = [
   'spiritlamp',
   'scarecrow',
   'armorstand',
+  ...MASTER_BANNERS,
 ];
 /** Slim things leave more room to walk past, and nobody walks around a rug or a field. */
 export const pieceRadius = (id: PieceId) =>

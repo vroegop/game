@@ -1,5 +1,6 @@
 import { useLive } from '../../app/live';
 import {
+  bookPage,
   CROPS,
   entries,
   GOODS,
@@ -128,6 +129,10 @@ function Words({ step }: { step: Step }) {
       return 'Go to the anvil';
     case 'train':
       return `${TRAINING[step.skill] ?? 'Practise'} until ${SKILLS[step.skill].name.toLowerCase()} ${step.level}`;
+    case 'feat':
+      return `${step.text}: ${step.count.toLocaleString('en')} of ${step.of.toLocaleString('en')}`;
+    case 'book':
+      return `${bookPage(step.page).name}: ${step.left} more for a full page`;
     case 'nails':
       return 'Forge nails at the anvil';
     case 'crew':

@@ -18,6 +18,7 @@ import {
   POWER_OF,
   MAKES,
   TIER,
+  type CapeId,
   type ItemId,
   type JewelPerk,
   type JewelSlot,
@@ -49,8 +50,10 @@ export interface ItemsState {
   chest: Copy[];
   /** A helmet protects as well when it does not show. */
   hideHelmet: boolean;
+  /** Won with mastery or the book. It only shows what the player did, so it is no item that can be sold. */
+  cape: CapeId | null;
 }
-export const newItems = (): ItemsState => ({ worn: {}, bag: [], chest: [], hideHelmet: false });
+export const newItems = (): ItemsState => ({ worn: {}, bag: [], chest: [], hideHelmet: false, cape: null });
 
 /** The tools of the player by tier. 0 is none. */
 export type Gear = Readonly<Record<Exclude<WareId, 'rod'>, Tier>>;
@@ -89,6 +92,7 @@ export class Items {
   readonly bag: Copy[];
   readonly chest: Copy[];
   hideHelmet: boolean;
+  cape: CapeId | null;
   readonly gear: Gear = new ToolTiers(this);
   /** Goes up with every change of what is worn, so the hero is dressed again. */
   version = 0;
@@ -99,10 +103,11 @@ export class Items {
     this.bag = from.bag.map(copyOf);
     this.chest = from.chest.map(copyOf);
     this.hideHelmet = from.hideHelmet;
+    this.cape = from.cape;
   }
   save(): ItemsState {
-    const { worn, bag, chest, hideHelmet } = this;
-    return { worn: copyWorn(worn), bag: bag.map(copyOf), chest: chest.map(copyOf), hideHelmet };
+    const { worn, bag, chest, hideHelmet, cape } = this;
+    return { worn: copyWorn(worn), bag: bag.map(copyOf), chest: chest.map(copyOf), hideHelmet, cape };
   }
 
   // ---------- What it does ----------
@@ -220,6 +225,11 @@ export class Items {
   }
   showHelmet(shows: boolean): void {
     this.hideHelmet = !shows;
+    this.changed();
+  }
+  /** `Player.wearCape` knows which ones were won. */
+  wearCape(id: CapeId | null): void {
+    this.cape = id;
     this.changed();
   }
   /** Brings one item to the other side. */

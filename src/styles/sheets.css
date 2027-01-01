@@ -63,7 +63,7 @@
 }
 
 .tabs {
-  /* Seven of them only just fit beside each other, so larger text is not for these. */
+  /* They only just fit beside each other, so larger text is not for these. */
   --text: 1;
   display: flex;
   font-size: calc(16px * var(--text));
@@ -74,6 +74,7 @@
   background: var(--sand);
 }
 .tabs .btn-plain {
+  position: relative;
   flex: 1 1 auto;
   padding: 0 4px;
   min-height: 44px;
@@ -83,6 +84,11 @@
 .tabs [aria-checked='true'] {
   background: var(--ink);
   color: var(--cream);
+}
+/* Above the letters, and not over them. */
+.tabs .dot {
+  top: -3px;
+  right: -2px;
 }
 .tabs--small {
   margin: 0;
@@ -270,40 +276,227 @@ h3.load {
   flex: 1 0 auto;
 }
 
-.skill {
+.skill-row {
   display: grid;
-  grid-template-columns: 50px 1fr auto;
-  column-gap: 12px;
+  grid-template-columns: 50px 1fr auto 18px;
+  column-gap: 11px;
+  row-gap: 3px;
   align-items: center;
+  width: 100%;
   padding: 9px 0;
+  text-align: left;
 }
-.skill img {
-  grid-row: span 2;
+.skill-row + .skill-row {
+  border-top: 2px solid var(--sand);
+}
+.skill-row__picture {
+  position: relative;
+  grid-row: span 3;
+}
+.skill-row__picture img {
   width: 50px;
   height: 50px;
 }
-.skill b {
+.skill-row__picture .dot {
+  top: -3px;
+  right: -3px;
+}
+.skill-row b {
   font: 400 19px/1.2 var(--font-display);
 }
-.skill span {
+.skill-row .bar {
+  grid-column: 2 / 4;
+  height: 9px;
+}
+.skill-row small {
+  grid-column: 2 / 4;
+  font-size: calc(14px * var(--text));
+  line-height: 1.25;
+  color: var(--muted);
+}
+.skill-row .skill-row__more {
+  grid-area: 1 / 4 / span 3;
+  width: 18px;
+  height: 18px;
+  color: var(--sand-dark);
+}
+.stars {
+  display: inline-flex;
+  gap: 1px;
+}
+.stars .icon {
+  width: 17px;
+  height: 17px;
+  color: var(--gold-dark);
+}
+.stars .stars__empty {
+  color: var(--sand);
+}
+
+/* The head of one page in the menu */
+.leafing {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 12px;
+}
+.leafing h3 {
+  flex: 1;
+  font: 400 24px/1.1 var(--font-display);
+  text-align: center;
+}
+.leafing .btn {
+  flex: none;
+  gap: 3px;
+  min-width: 46px;
+  min-height: 46px;
+  padding: 0 10px;
+}
+.leafing .icon {
+  width: 20px;
+  height: 20px;
+}
+
+/* One skill */
+.skill-page header {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+.skill-page header img {
+  width: 68px;
+  height: 68px;
+}
+.skill-page header p {
+  flex: 1;
+}
+.skill-page header b {
+  font: 400 23px/1.1 var(--font-display);
+}
+.skill-page header .bar {
+  margin: 5px 0;
+}
+.skill-page header small {
   font-size: calc(14px * var(--text));
   color: var(--muted);
 }
-.skill .bar {
+.skill-page section > h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 18px 0 8px;
+  font: 400 20px/1.2 var(--font-display);
+}
+.skill-page h3 .stars .icon {
+  width: 24px;
+  height: 24px;
+}
+.skill-page .gift {
+  margin-top: 8px;
+}
+.opens__name {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+  padding: 7px 12px;
+  border-radius: 13px;
+  background: var(--card);
+  font-size: calc(15px * var(--text));
+  color: var(--muted);
+}
+.opens__name b {
+  color: var(--ink);
+}
+.feats {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.feat {
+  display: grid;
+  grid-template-columns: 26px 1fr auto;
+  column-gap: 9px;
+  row-gap: 4px;
+  align-items: center;
+  padding: 7px 12px 7px 8px;
+  border-radius: 14px;
+  background: var(--card);
+  font-size: calc(16px * var(--text));
+  line-height: 1.2;
+}
+.feat > .icon {
+  grid-row: span 2;
+  width: 26px;
+  height: 26px;
+  color: var(--card-edge);
+}
+.feat > span:not(.bar) {
   grid-column: 2 / 4;
 }
-.skill p {
-  grid-column: 2 / 4;
-  margin-top: 5px;
-  font-size: calc(14px * var(--text));
+.feat .bar {
+  height: 8px;
+  background: var(--card-edge);
 }
+.feat small {
+  font-size: calc(13px * var(--text));
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.feat--done {
+  background: var(--card-chosen);
+}
+.feat--done > .icon {
+  color: var(--gold-dark);
+  filter: drop-shadow(0 1px 0 var(--white));
+}
+
+/* Something to work for, with gems to pick up */
+.prize > img {
+  width: 54px;
+  height: 54px;
+}
+.prize b {
+  font: 400 18px/1.15 var(--font-display);
+}
+.prize__gems {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.prize__gems img {
+  width: 22px;
+  height: 22px;
+}
+.prize .btn {
+  flex: none;
+  min-height: 46px;
+  padding: 0 14px;
+  font-size: calc(17px * var(--text));
+}
+.prize .prize__take {
+  gap: 3px;
+  padding-left: 9px;
+  animation: breathe 1.6s ease-in-out infinite;
+}
+.prize__take img {
+  width: 28px;
+  height: 28px;
+}
+.prize--waits {
+  box-shadow: inset 0 0 0 3px var(--gold);
+}
+
 /* What a skill opens. Closed things show the level they wait for. */
 .unlocks {
-  grid-column: 2 / 4;
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 6px;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 .unlock {
   position: relative;
@@ -313,7 +506,7 @@ h3.load {
   border-radius: 13px;
   background: var(--card-chosen);
 }
-.skill .unlock img {
+.unlock img {
   width: 38px;
   height: 38px;
 }
@@ -334,6 +527,9 @@ h3.load {
 .unlock .icon {
   width: 13px;
   height: 13px;
+}
+.unlock[aria-pressed='true'] {
+  box-shadow: 0 0 0 3px var(--gold-dark);
 }
 .unlock--closed {
   background: var(--card);
@@ -635,14 +831,6 @@ h3.load {
   from {
     translate: 0 105%;
   }
-}
-
-.unlocks__all {
-  min-height: 44px;
-  padding: 0 12px;
-  border-radius: 13px;
-  font-size: calc(14px * var(--text));
-  color: var(--muted);
 }
 
 /* The quest list */
@@ -2030,36 +2218,342 @@ h3.load {
   color: var(--ink);
 }
 
-.fish-book {
-  display: grid;
-  gap: 8px;
-  margin-top: 10px;
+/* The collection book */
+.book ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-.fish {
-  display: grid;
-  grid-template-columns: 64px 1fr auto;
-  column-gap: 12px;
+.book__head {
+  display: flex;
   align-items: center;
-  padding: 8px 12px;
-  border-radius: 18px;
-  background: var(--card);
+  gap: 14px;
+  margin-bottom: 12px;
 }
-.fish img {
-  grid-row: span 3;
-  width: 64px;
-  height: 64px;
+.book__head .round {
+  width: 76px;
+  height: 76px;
 }
-.fish b {
-  font: 400 19px/1.2 var(--font-display);
+.book__head .round img {
+  width: 54px;
+  height: 54px;
 }
-.fish small {
-  grid-column: 2 / 4;
-  font-size: calc(14px * var(--text));
+.book__head .ring circle:not(.ring__part) {
+  stroke: var(--sand);
+}
+.book__head .ring .ring__part {
+  stroke: var(--gold-dark);
+}
+.book__head p {
+  flex: 1;
+}
+.book__head b {
+  font: 400 30px/1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+.book__head b small {
+  font-size: calc(17px * var(--text));
   color: var(--muted);
 }
-.fish--unknown img {
+.book__bar {
+  position: relative;
+  display: block;
+  margin-top: 8px;
+}
+.book__mark {
+  position: absolute;
+  top: -2px;
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
+  border: 3px solid var(--cream);
+  border-radius: 50%;
+  background: var(--sand-dark);
+}
+.book__mark--done {
+  background: var(--gold-dark);
+}
+/* The next thing to look for */
+.up-next {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  margin-top: 9px;
+  padding: 8px 12px 8px 8px;
+  border-radius: 18px;
+  background: var(--card);
+  text-align: left;
+}
+.up-next > span:nth-child(2) {
+  flex: 1;
+}
+.up-next .thing__plate {
+  flex: none;
+  width: 54px;
+  height: 54px;
+  border-radius: 14px;
+}
+.up-next .thing__plate img {
+  width: 44px;
+  height: 44px;
+}
+.up-next b,
+.up-next small {
+  display: block;
+}
+.up-next b {
+  font: 400 17px/1.2 var(--font-display);
+}
+.up-next small {
+  font-size: calc(14px * var(--text));
+  line-height: 1.25;
+  color: var(--muted);
+}
+.up-next > .icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--sand-dark);
+}
+.book__pages {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 9px;
+  margin-top: 12px;
+}
+.book .book__pages {
+  margin-top: 12px;
+}
+.book-card {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  padding: 8px 8px 9px;
+  border-radius: 20px;
+  background: var(--card);
+  box-shadow: inset 0 0 0 2px var(--card-edge);
+}
+.book-card > img {
+  width: 62px;
+  height: 62px;
+}
+.book-card b {
+  display: grid;
+  align-content: center;
+  min-height: 34px;
+  font: 400 17px/1 var(--font-display);
+  font-size: calc(16px * var(--text));
+  text-align: center;
+}
+.book-card .bar {
+  width: 100%;
+  height: 8px;
+  background: var(--card-edge);
+}
+.book-card small {
+  font-size: calc(13px * var(--text));
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.book-card--full {
+  background: var(--card-chosen);
+  box-shadow: inset 0 0 0 3px var(--gold);
+}
+.book-card__new,
+.book-card__gems {
+  position: absolute;
+  top: -5px;
+  right: -3px;
+  display: flex;
+  align-items: center;
+  padding: 4px 8px;
+  border-radius: 11px;
+  background: var(--coral);
+  color: var(--white);
+  font: 800 calc(13px * var(--text))/1 var(--font-body);
+}
+.book-card__gems {
+  padding: 1px 8px 1px 3px;
+  background: var(--gold);
+  color: var(--ink);
+  animation: breathe 1.6s ease-in-out infinite;
+}
+.book-card__gems img {
+  width: 22px;
+  height: 22px;
+}
+.book-card__done {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 22px;
+  height: 22px;
+  color: var(--mint-dark);
+}
+.book__later h3 {
+  margin: 18px 0 2px;
+  font: 400 18px/1.2 var(--font-display);
+  color: var(--muted);
+}
+.book__later .btn-plain {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  text-align: left;
+}
+.book__later img {
+  width: 42px;
+  height: 42px;
   filter: brightness(0);
   opacity: 0.35;
+}
+.book__later b,
+.book__later small {
+  display: block;
+}
+.book__later small {
+  font-size: calc(14px * var(--text));
+  line-height: 1.2;
+  color: var(--muted);
+}
+.book__things {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 9px 7px;
+}
+.thing {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 3px;
+  width: 100%;
+  height: 100%;
+}
+.thing small {
+  font-size: calc(13px * var(--text));
+  line-height: 1.1;
+  text-align: center;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+.thing__plate {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 76px;
+  border-radius: 18px;
+  background: var(--card-chosen);
+  box-shadow: inset 0 0 0 2px var(--gold);
+}
+.thing__plate img {
+  width: 62px;
+  height: 62px;
+}
+.thing__plate i {
+  font: 400 32px/1 var(--font-display);
+  color: var(--sand-dark);
+}
+.thing--legend .thing__plate {
+  box-shadow: inset 0 0 0 3px var(--gold-dark);
+}
+.thing--missing .thing__plate,
+.thing__plate--missing {
+  background: var(--card);
+  box-shadow: inset 0 0 0 2px var(--card-edge);
+}
+.thing--missing img,
+.thing__plate--missing img {
+  filter: grayscale(1) brightness(0.6);
+  opacity: 0.4;
+}
+.thing--missing small {
+  color: var(--muted);
+}
+.thing[aria-pressed='true'] .thing__plate {
+  box-shadow: inset 0 0 0 3px var(--ink);
+}
+.thing__plate em {
+  position: absolute;
+  top: -5px;
+  right: -2px;
+  padding: 3px 7px;
+  border-radius: 10px;
+  background: var(--coral);
+  color: var(--white);
+  font: 800 calc(12px * var(--text))/1 var(--font-body);
+}
+/* As high as the longest text, so that the page does not jump. */
+.book .picked {
+  flex-wrap: nowrap;
+  min-height: 92px;
+  margin-top: 4px;
+}
+.book .picked p {
+  flex: 1 1 0;
+}
+.entry .thing__plate {
+  flex: none;
+  width: 76px;
+}
+.entry .rarity {
+  display: inline-block;
+  margin-left: 8px;
+  vertical-align: 2px;
+}
+.entry .entry__record {
+  color: var(--ink);
+  font-weight: 800;
+}
+
+/* Capes on the gear page */
+.capes {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 7px;
+  margin-bottom: 14px;
+}
+.cape {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 56px;
+  border-radius: 15px;
+  background: var(--card-chosen);
+  box-shadow: inset 0 0 0 2px var(--gold);
+}
+.cape img {
+  width: 48px;
+  height: 48px;
+}
+.cape .icon {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 20px;
+  height: 20px;
+  padding: 3px;
+  border-radius: 50%;
+  background: var(--mint-dark);
+  color: var(--white);
+}
+.cape--closed {
+  background: var(--card);
+  box-shadow: inset 0 0 0 2px var(--card-edge);
+}
+.cape--closed img {
+  opacity: 0.32;
+  filter: grayscale(0.6);
+}
+.cape[aria-pressed='true'] {
+  box-shadow: 0 0 0 3px var(--ink);
 }
 
 /* The village */

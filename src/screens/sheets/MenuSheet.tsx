@@ -1,54 +1,82 @@
-import { type ComponentType, useState } from 'react';
+import { type ComponentType, useEffect, useRef } from 'react';
 import { useLive } from '../../app/live';
-import { GREAT_FIRE } from '../../core/data';
+import { type MenuTab, useGame } from '../../app/store';
 import type { Player } from '../../core/player';
 import { Button } from '../../ui/Button';
+import { Picture } from '../../ui/Picture';
 import { Sheet } from '../../ui/Sheet';
 import { Backpack } from './Backpack';
-import { CropBook } from './CropBook';
-import { FireBook } from './FireBook';
-import { FishBook } from './FishBook';
+import { Book } from './Book';
 import { Gear } from './Gear';
 import { Settings } from './Settings';
 import type { SheetProps } from './SheetLayer';
 import { Skills } from './Skills';
 
-const tabs = {
-  bag: { name: 'Backpack', Page: Backpack },
-  gear: { name: 'Gear', Page: Gear },
-  skills: { name: 'Skills', Page: Skills },
-  fish: { name: 'Fish book', Page: FishBook },
-  crops: { name: 'Crop book', Page: CropBook },
-  fires: { name: 'Book of fires', Page: FireBook },
+interface Tab {
+  name: string;
+  /** On the tab itself there is little room. */
+  short?: string;
+  Page: ComponentType;
+  /** It opens once the player has begun with what it is about. */
+  begun?: (player: Player) => boolean;
+  /** Something waits there to be picked up. */
+  waits?: (player: Player) => boolean;
+}
+const tabs: Record<MenuTab, Tab> = {
+  bag: { name: 'Backpack', short: 'Pack', Page: Backpack },
+  gear: { name: 'Gear', Page: Gear, begun: ({ quests }) => quests.did('forge') },
+  skills: {
+    name: 'Skills',
+    Page: Skills,
+    waits: ({ book }) => book.waiting.some((id) => !isOfBook(id)),
+  },
+  book: {
+    name: 'Collection book',
+    short: 'Book',
+    Page: Book,
+    begun: ({ quests, rod, gear, fish, crops }) =>
+      quests.did('forge') || rod > 0 || gear.hoe > 0 || Object.keys({ ...fish, ...crops }).length > 0,
+    waits: ({ book }) => book.waiting.some(isOfBook),
+  },
   settings: { name: 'Settings', Page: Settings },
-} satisfies Record<string, { name: string; Page: ComponentType }>;
-type TabId = keyof typeof tabs;
-/** On the tab itself there is little room. */
-const SHORT: Partial<Record<TabId, string>> = { bag: 'Pack', fish: 'Fish', crops: 'Crops', fires: 'Fires' };
-
-/** A book opens once the player has begun with what it is about. */
-const BEGUN: Partial<Record<TabId, (player: Player) => boolean>> = {
-  gear: ({ quests }) => quests.did('forge'),
-  fish: ({ rod, fish }) => rod > 0 || Object.keys(fish).length > 0,
-  fires: ({ quests }) => quests.times('fire') >= GREAT_FIRE.board,
-  crops: ({ gear, crops }) => gear.hoe > 0 || Object.keys(crops).length > 0,
 };
+const isOfBook = (prize: string) => prize.startsWith('page:') || prize.startsWith('book:');
 
 export function MenuSheet({ leaving, onClose }: SheetProps) {
-  const [tab, setTab] = useState<TabId>('bag');
+  const { tab, page, skill } = useGame((s) => s.menu);
+  const showMenu = useGame((s) => s.showMenu);
   const player = useLive((g) => g.player);
-  const shown = (Object.keys(tabs) as TabId[]).filter((id) => BEGUN[id]?.(player) ?? true);
+  const shown = (Object.keys(tabs) as MenuTab[]).filter((id) => tabs[id].begun?.(player) ?? true);
   const { name, Page } = tabs[tab];
+  const panel = useRef<HTMLDivElement>(null);
+  // Another page begins at its top.
+  useEffect(() => {
+    const body = panel.current?.closest('.sheet__body');
+    if (body) body.scrollTop = 0;
+  }, [tab, page, skill]);
+  const gems = (tab === 'skills' || tab === 'book') && (
+    <span className="purse" aria-label={`You have ${player.stock.gems} gems`}>
+      <Picture id="gem" />
+      {player.stock.gems}
+    </span>
+  );
   return (
-    <Sheet title={name} leaving={leaving} onClose={onClose}>
+    <Sheet title={name} leaving={leaving} onClose={onClose} aside={gems}>
       <div className="tabs" role="tablist">
         {shown.map((id) => (
-          <Button key={id} look="plain" role="tab" aria-selected={id === tab} onClick={() => setTab(id)}>
-            {SHORT[id] ?? tabs[id].name}
+          <Button
+            key={id}
+            look="plain"
+            role="tab"
+            aria-selected={id === tab}
+            onClick={() => showMenu({ tab: id })}
+          >
+            {tabs[id].short ?? tabs[id].name}
+            {tabs[id].waits?.(player) && <i className="dot" />}
           </Button>
         ))}
       </div>
-      <div role="tabpanel" aria-label={name}>
+      <div ref={panel} role="tabpanel" aria-label={name}>
         <Page />
       </div>
     </Sheet>

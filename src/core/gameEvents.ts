@@ -1,6 +1,9 @@
 import type {
   BoatId,
+  BookPageId,
+  CapeId,
   CaptainId,
+  EntryId,
   GearId,
   CropId,
   ItemId,
@@ -50,6 +53,7 @@ import type { Stranger } from './home/strangers';
 import type { Noticed, SoundId, WhyNoHunt } from './home/stalk';
 import type { Station } from './home/works';
 import type { Vec2 } from './math';
+import type { PrizeId } from './rules/book';
 import type { Room } from './rules/grid';
 import type { RoomState } from './rules/houses';
 import type { Quest } from './rules/quests';
@@ -75,6 +79,15 @@ export interface GameEvents {
   // The player
   /** `before` is the level that it was. */
   levelUp: { skill: SkillId; level: number; before: number };
+  /** One or more feats for the mastery of a skill are done. Three stars give its cape, and five make a master. */
+  starWon: { skill: SkillId; stars: number; before: number };
+  capeWorn: { cape: CapeId | null };
+  /** Something new stands in the collection book. */
+  collected: { ids: EntryId[] };
+  pageFull: { page: BookPageId };
+  /** Another quarter of the whole book is full. */
+  bookGrew: { stage: number };
+  prizeTaken: { id: PrizeId; gems: number };
   /** The pinned quest came a step closer. */
   questCounted: undefined;
   /** `pinned` when it was the one on the screen. */

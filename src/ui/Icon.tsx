@@ -47,6 +47,17 @@ const icons = {
       />
     </>
   ),
+  back: line('M14.500 5 8 12l6.500 7'),
+  forward: line('M9.500 5 16 12l-6.500 7'),
+  star: (
+    <path
+      d="M12 2.600 14.900 8.700 21.500 9.600 16.700 14.200 17.900 20.800 12 17.600 6.100 20.800 7.300 14.200 2.500 9.600 9.100 8.700z"
+      fill="currentColor"
+      stroke="currentColor"
+      strokeWidth="1.600"
+      strokeLinejoin="round"
+    />
+  ),
   further: line('M14 4h6v6M20 4l-6.500 6.500M10 20H4v-6M4 20l6.500-6.500'),
   closer: line('M20 10h-6V4M14 10l6.500-6.500M4 14h6v6M10 14l-6.500 6.500'),
   lock: (
@@ -212,12 +223,6 @@ const icons = {
         strokeLinecap="round"
       />
     </>
-  ),
-  star: (
-    <path
-      d="M12 2.500 14.300 9.700 21.500 12 14.300 14.300 12 21.500 9.700 14.300 2.500 12 9.700 9.700z"
-      fill="currentColor"
-    />
   ),
   wave: line(
     'M3 9c2-2.500 4-2.500 6 0s4 2.500 6 0 4-2.500 6 0M3 15.500c2-2.500 4-2.500 6 0s4 2.500 6 0 4-2.500 6 0',

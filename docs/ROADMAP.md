@@ -21,7 +21,8 @@ Valheim. The game design lives in its own document; this file is about building 
      furniture, and maps to buried treasure (done). Ideas for later: a caravan of visitors, a whale, a shooting star.
    - The Great Fire of Homestead Isle: six steps, three neighbours with a home of their own, and a board with requests
      (done). Each far island has a Great Fire of its own, with two neighbours and a page in the book of fires, and
-     something happens when all four burn (done). Next in the plan: mastery and a collection book, slower levels, a fifth island.
+     something happens when all four burn (done). Every skill has five feats with a cape and a banner for
+     who masters it, and one collection book has 231 things to find, a cabinet and a statue (done). Next in the plan: slower levels, a fifth island.
    - Fields: six crops to till, sow, water and harvest by hand, a hoe in five metals, flour from the repaired mill, and six
      meals that each do something of their own (done). A Deep Mine with precious stones for jewelry (done). Next in the plan: animals that eat what grows, machines
      that do the work, and wild animals.

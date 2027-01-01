@@ -1,4 +1,13 @@
-import { pieceInfo, PIECE_IDS, roleOf, STYLES, type PieceId, type PieceRole, type StyleId } from './building';
+import {
+  MASTER_BANNERS,
+  pieceInfo,
+  PIECE_IDS,
+  roleOf,
+  STYLES,
+  type PieceId,
+  type PieceRole,
+  type StyleId,
+} from './building';
 
 /** How many cards fit on a phone without scrolling: two rows of four. */
 export const PAGE_SIZE = 8;
@@ -54,6 +63,7 @@ export const PAGES = {
       'catchDeepking',
     ],
   },
+  glory: { name: 'Glory', ids: ['showcase', 'statue', 'bannerWoodcutting'] },
 } as const satisfies Record<string, { name: string; ids: readonly PieceId[] }>;
 export type PageId = keyof typeof PAGES;
 export const PAGE_IDS = Object.keys(PAGES) as PageId[];
@@ -68,7 +78,7 @@ export const SHELVES = {
     picture: 'armchair',
     pages: ['living', 'kitchen', 'lights', 'work', 'decor', 'friends'],
   },
-  trophies: { name: 'Trophies', picture: 'trophyGrumm', pages: ['trophies', 'hunting'] },
+  trophies: { name: 'Trophies', picture: 'trophyGrumm', pages: ['trophies', 'hunting', 'glory'] },
 } as const satisfies Record<string, { name: string; picture: PieceId; pages: readonly PageId[] }>;
 export type ShelfId = keyof typeof SHELVES;
 export const SHELF_IDS = Object.keys(SHELVES) as ShelfId[];
@@ -80,12 +90,15 @@ export const partOf = (role: PieceRole, style: StyleId): PieceId =>
 /** The card that a piece belongs to: a stone wall is a wall. */
 export function cardOf(id: PieceId): PieceId {
   const role = roleOf(id);
-  return role ? partOf(role, 'timber') : pieceInfo(id).kind === 'seed' ? 'seed' : id;
+  if (role) return partOf(role, 'timber');
+  if (pieceInfo(id).masterOf) return MASTER_BANNERS[0]!;
+  return pieceInfo(id).kind === 'seed' ? 'seed' : id;
 }
 /** Everything that one card stands for: the styles of a part of a house, or the trees that a seed can become. */
 export function variantsOf(card: PieceId): readonly PieceId[] {
   const role = roleOf(card);
   if (role) return STYLE_IDS.map((style) => partOf(role, style));
+  if (pieceInfo(card).masterOf) return MASTER_BANNERS;
   return card === 'seed' ? SEEDS : [card];
 }
 const SEEDS = PIECE_IDS.filter((id) => pieceInfo(id).kind === 'seed');

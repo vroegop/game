@@ -1,4 +1,6 @@
 import { CHAPTERS } from './chapters';
+import { ENTRY_IDS, stageSize } from './collection';
+import { SKILL_IDS } from './skills';
 import { SMELT } from './crafting';
 import type { CropId } from './farming';
 import { folkInfo, folkOf, type FolkId } from './folk';
@@ -9,7 +11,7 @@ import { ROCKS, TIMBER, type RockKind } from './gathering';
 import type { WoodId } from './goods';
 import type { IsleId } from './sailing';
 import { VILLAGE, VILLAGE_STEPS } from './village';
-import type { RankId } from './wildlands';
+import type { RankId, WeaponId } from './wildlands';
 
 const woodLevel = (id: WoodId) => `woodcutting level ${TIMBER[id].needs?.level}`;
 const rockLevel = (id: RockKind) => `mining level ${ROCKS[id].needs?.level}`;
@@ -163,7 +165,26 @@ export type DeedId =
   /** Beat a skeleton with what it fears. */
   | 'feared'
   /** Skeletons that were beaten, by kind. */
-  | `slay:${RankId}`;
+  | `slay:${RankId}`
+  /** With a weapon: everybody who fell, captains, and those who fear it. And perfect strikes. */
+  | `by:${WeaponId}`
+  | `boss:${WeaponId}`
+  | `fears:${WeaponId}`
+  | 'perfectblow'
+  /** Only for the mastery of a skill: loads of rock, bars, meals that were cooked, pieces that were brought home, and catches in a row. */
+  | 'load'
+  | 'bars'
+  | 'goldbars'
+  | 'starbars'
+  | 'cooked'
+  | 'hauled'
+  | 'streak'
+  /** Kinds of meals, things and full pages in the book, and skills with a cape and with all stars. */
+  | 'meals'
+  | 'collected'
+  | 'pages'
+  | 'capes'
+  | 'masters';
 /** For these the highest number counts, and not the sum. */
 export const BEST_DEEDS: readonly DeedId[] = [
   'wave',
@@ -192,6 +213,12 @@ export const BEST_DEEDS: readonly DeedId[] = [
   'bestfriends',
   'islet',
   'isle',
+  'streak',
+  'meals',
+  'collected',
+  'pages',
+  'capes',
+  'masters',
 ];
 
 /** In the order of the quest list: what brings the player further comes first. */
@@ -209,6 +236,7 @@ export const QUEST_GROUPS = {
   hunt: 'The hunt',
   wild: 'Wildlands',
   river: 'River and kitchen',
+  glory: 'Mastery and your book',
 } as const;
 export type QuestGroup = keyof typeof QUEST_GROUPS;
 
@@ -1204,7 +1232,7 @@ export const QUESTS = {
     after: 'seafish',
     icon: 'moonfish',
     text: 'Catch the legend of every island',
-    hint: 'They bite from fishing level 30. The fish book tells where, when and on what bait',
+    hint: 'They bite from fishing level 30. Your book tells where, when and on what bait',
     deed: 'legend',
     of: 5,
     gems: 50,
@@ -1550,6 +1578,96 @@ export const QUESTS = {
     of: 10,
     gems: 10,
   },
+  page: {
+    group: 'glory',
+    after: 'bronze',
+    icon: 'book',
+    text: 'Fill a whole page of your book',
+    hint: 'Your book writes down what you find, make and meet. Some pages are short',
+    deed: 'pages',
+    gems: 10,
+    gives: 'A cabinet for your collection',
+  },
+  bookquarter: {
+    group: 'glory',
+    after: 'bronze',
+    icon: 'statue',
+    text: 'Fill a quarter of your book',
+    hint: 'Tap an empty place in the book, and it tells where to look',
+    deed: 'collected',
+    of: stageSize(0),
+    gives: 'A statue of you',
+  },
+  bookhalf: {
+    group: 'glory',
+    after: 'bookquarter',
+    icon: 'statue2',
+    text: 'Fill half of your book',
+    hint: 'Far islands, neighbours and animals have pages too',
+    deed: 'collected',
+    of: stageSize(1),
+    gives: 'A statue of bronze',
+  },
+  bookmost: {
+    group: 'glory',
+    after: 'bookhalf',
+    icon: 'statue3',
+    text: 'Fill three quarters of your book',
+    hint: 'Rare fish, rare animals and the best armour are still out there',
+    deed: 'collected',
+    of: stageSize(2),
+    gives: 'A statue of silver',
+  },
+  bookfull: {
+    group: 'glory',
+    after: 'bookmost',
+    icon: 'statue4',
+    text: 'Fill your whole book',
+    hint: 'Everything there is to find on the Campfire Isles',
+    deed: 'collected',
+    of: ENTRY_IDS.length,
+    gives: 'A statue of gold and a cape',
+  },
+  cape: {
+    group: 'glory',
+    after: 'iron',
+    icon: 'capeWoodcutting',
+    text: 'Win your first cape',
+    hint: 'Every skill has five feats. Three of them give you its cape',
+    deed: 'capes',
+    gems: 10,
+  },
+  master: {
+    group: 'glory',
+    after: 'cape',
+    icon: 'bannerWoodcutting',
+    text: 'Master a skill',
+    hint: 'Do all five feats of one skill. Its cape gets a border of gold',
+    deed: 'masters',
+    gems: 20,
+    gives: 'A banner and a title',
+  },
+  master5: {
+    group: 'glory',
+    after: 'master',
+    icon: 'bannerMining',
+    text: 'Master five skills',
+    hint: 'What you did before counts too, so one may be closer than you think',
+    deed: 'masters',
+    of: 5,
+    gems: 50,
+  },
+  masterall: {
+    group: 'glory',
+    after: 'master5',
+    icon: 'capeKeeper',
+    text: 'Master every skill',
+    hint: 'The last goal of all. Nobody did this before you',
+    deed: 'masters',
+    of: SKILL_IDS.length,
+    gems: 200,
+    gives: 'The cape of the keeper',
+  },
   /** Never ends: there is always one more wave to beat. */
   beyond: {
     group: 'wild',
@@ -1637,6 +1755,8 @@ export const QUEST_PATH: readonly QuestId[] = [
   'starmetal',
   'isles',
   'harbor',
+  'page',
+  'cape',
   'landmarks',
   'mendOak',
   'mendMine',
@@ -1650,6 +1770,7 @@ export const QUEST_PATH: readonly QuestId[] = [
   'bread',
   'restored',
   'brig',
+  'bookquarter',
   'layer4',
   'stag',
   'friend',
@@ -1662,6 +1783,12 @@ export const QUEST_PATH: readonly QuestId[] = [
   'hunt',
   'wave10',
   'layer7',
+  'bookhalf',
+  'master',
+  'bookmost',
+  'master5',
+  'masterall',
+  'bookfull',
 ];
 /** A quest for the Great Fire of a far island: which island, and what there is to do. */
 export function farQuest(id: FarQuestId): { isle: IsleId; quest: FireQuest } {

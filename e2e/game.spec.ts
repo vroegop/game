@@ -1,6 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { DebugInfo } from '../src/app/debug';
-import { folkInfo, GATE, GREAT_FIRES, REPAIRS, VILLAGE, VILLAGE_STEPS, type FolkId } from '../src/core/data';
+import {
+  ENTRY_IDS,
+  folkInfo,
+  GATE,
+  GREAT_FIRES,
+  REPAIRS,
+  VILLAGE,
+  VILLAGE_STEPS,
+  type FolkId,
+} from '../src/core/data';
 import { newHelper } from '../src/core/home/helpers';
 import type { Game } from '../src/core/game';
 import { CAMP } from '../src/core/home/island';
@@ -232,10 +241,7 @@ test('an old save has the styles that its skills earned, and a wall changes with
   await page.getByRole('button', { name: /^Backpack/ }).tap();
   await page.getByRole('tab', { name: 'Skills' }).tap();
   await expect(page.getByText('Level 20 opens: Iron ore')).toBeVisible();
-  await page
-    .getByRole('button', { name: /^Show all/ })
-    .first()
-    .tap();
+  await page.getByRole('button', { name: /^Mining/ }).tap();
   await expect(page.getByLabel('Stone house, open')).toBeVisible();
 });
 
@@ -448,7 +454,8 @@ test('finds the fire of another island, and its page in the book of fires', asyn
   await expect(page.getByText('You found the Sun Bowl')).toBeVisible({ timeout: 15_000 });
   await page.getByRole('button', { name: 'Backpack, skills and settings' }).tap({ force: true });
   const sheet = page.getByRole('dialog');
-  await sheet.getByRole('tab', { name: 'Fires' }).tap();
+  await sheet.getByRole('tab', { name: 'Book' }).tap();
+  await sheet.getByRole('button', { name: /^Great Fires/ }).tap();
   await sheet.getByRole('tab', { name: /Sun Bowl/ }).tap();
   await expect(sheet.getByRole('tabpanel', { name: 'The Sun Bowl' })).toContainText('These pages are burnt');
   await expect(sheet).toContainText('1 of 4 fires burn');
@@ -683,7 +690,7 @@ test('shows a new player one chapter at a time, and everything to who asks for i
   await page.keyboard.press('Escape');
   await expect(page.getByRole('switch', { name: 'Automatic work' })).toBeVisible();
   await page.getByRole('button', { name: /^Backpack/ }).tap();
-  await expect(page.getByRole('tab')).toHaveText(['Pack', 'Gear', 'Skills', 'Settings']);
+  await expect(page.getByRole('tab')).toHaveText(['Pack', 'Gear', 'Skills', 'Book', 'Settings']);
 });
 
 test('shows what is left of a quest, and follows it from there', async ({ page }) => {
@@ -878,8 +885,9 @@ test('shows what may bite here, catches one with a perfect pull, and writes it i
     .toBeGreaterThan(0);
   expect(await ask(page, (g) => g.player.stock.count('worm'))).toBe(1);
   await page.getByRole('button', { name: /backpack/i }).tap({ force: true });
-  await page.getByRole('tab', { name: 'Fish' }).tap();
-  await expect(page.getByText('You caught 1 of 26 kinds')).toBeVisible();
+  await page.getByRole('tab', { name: 'Book' }).tap();
+  await page.getByRole('button', { name: /^Fish: 1 of 26/ }).tap();
+  await page.getByRole('button', { name: /, found$/ }).tap();
   await expect(page.getByText(/^Biggest \d+ cm, 1 caught$/)).toBeVisible();
 });
 
@@ -1393,7 +1401,9 @@ test('works a field with the thumb on the seeds, and harvests it after a while',
   await drag(page, [180, 460], [180, 380], { holdMs: 900 });
   await expect(menu).toHaveCount(0);
   await page.getByRole('button', { name: /^Backpack/ }).tap();
-  await page.getByRole('tab', { name: 'Crops' }).tap();
+  await page.getByRole('tab', { name: 'Book' }).tap();
+  await page.getByRole('button', { name: /^Crops/ }).tap();
+  await page.getByRole('button', { name: 'Potatoes, found' }).tap();
   await expect(page.getByText(/grown, \d+ perfect/)).toBeVisible();
 });
 
@@ -1604,6 +1614,33 @@ test('says when the player can sleep and rest, and what works on meanwhile', asy
   await ask(page, (g) => g.home.night.restByFire());
   await expect(page.getByText('Your furnace works on for 1 minute')).toBeVisible();
   await expect(page.getByText('One more short rest today')).toBeVisible();
+});
+
+test('wins a cape and wears it, and picks up the gems for a full page', async ({ page }) => {
+  await start(page, (save) => {
+    settled(save, 'storm');
+    save.player.quests.free = true;
+    save.player.xp.mining = 20_000;
+    save.player.quests.counts = { forge: 1, load: 600, layer: 5, star: 1 };
+    save.player.book.found = ENTRY_IDS.filter((entry) => entry.startsWith('stones:'));
+  });
+  await page.getByRole('button', { name: /^Backpack/ }).tap();
+  const sheet = page.getByRole('dialog');
+  await sheet.getByRole('tab', { name: 'Skills' }).tap();
+  await sheet.getByRole('button', { name: /^Mining/ }).tap();
+  const gems = () => ask(page, (g) => g.player.stock.gems);
+  const before = await gems();
+  await sheet.getByRole('button', { name: 'Pick up 20 gems' }).tap({ force: true });
+  await expect.poll(gems).toBe(before + 20);
+  await sheet.getByRole('button', { name: 'Wear it' }).first().tap();
+  expect(await ask(page, (g) => g.player.cape)).toEqual({ id: 'mining', isMaster: false });
+
+  await sheet.getByRole('tab', { name: 'Book' }).tap();
+  await sheet.getByRole('button', { name: /^Precious stones: 7 of 7, gems to pick up/ }).tap();
+  await sheet.getByRole('button', { name: 'Pick up 30 gems' }).tap({ force: true });
+  await expect.poll(gems).toBe(before + 50);
+  await sheet.getByRole('button', { name: 'Back to all pages' }).tap();
+  await expect(sheet.getByText('Look for')).toBeVisible();
 });
 
 test('hunts a deer far from home with a bow', async ({ page }) => {
