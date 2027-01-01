@@ -170,7 +170,8 @@ img {
   --edge: var(--rose-dark);
   color: var(--white);
 }
-.btn:disabled {
+.btn:disabled,
+.btn--off {
   --face: var(--off);
   --edge: var(--off-edge);
   color: var(--off-text);

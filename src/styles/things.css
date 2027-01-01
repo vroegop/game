@@ -358,3 +358,101 @@ button.slot:active:not(:disabled) {
     translate: 0 10px;
   }
 }
+
+/* Everything in a price by its name, beside what was tapped. */
+.price-card {
+  position: absolute;
+  left: var(--side);
+  right: var(--side);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 12px 13px;
+  overflow: hidden;
+  border-radius: 24px;
+  background: linear-gradient(var(--plum), var(--plum-dark));
+  box-shadow:
+    inset 0 2px 0 var(--light),
+    0 0 0 3px var(--cream),
+    0 12px 30px rgb(20 13 46 / 0.55);
+  color: var(--cream);
+  animation: price-card-in 0.22s var(--bounce);
+}
+@keyframes price-card-in {
+  from {
+    opacity: 0;
+    scale: 0.86;
+  }
+}
+.price-card__title {
+  padding-left: 4px;
+  font: 400 19px/1.1 var(--font-display);
+}
+.price-card ul {
+  display: grid;
+  gap: 7px;
+}
+.price-card li {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding-right: 6px;
+}
+.price-card__plate {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 13px;
+  background: var(--tray);
+}
+.price-card__plate img {
+  width: 32px;
+  height: 32px;
+}
+.price-card__short .price-card__plate {
+  width: 54px;
+  height: 54px;
+  border-radius: 17px;
+  box-shadow: inset 0 0 0 3px var(--coral);
+}
+.price-card__short .price-card__plate img {
+  width: 46px;
+  height: 46px;
+}
+.price-card__name {
+  flex: 1;
+  min-width: 0;
+}
+.price-card__name b {
+  display: block;
+  font-size: calc(15px * var(--text));
+  line-height: 1.15;
+}
+.price-card__short .price-card__name b {
+  font: 400 19px/1.1 var(--font-display);
+}
+.price-card__name small {
+  display: block;
+  margin-top: 2px;
+  font-size: calc(14px * var(--text));
+  line-height: 1.2;
+  color: var(--sand);
+}
+.price-card__count {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: calc(15px * var(--text));
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--mint);
+}
+.price-card__count .icon {
+  width: 18px;
+  height: 18px;
+}
+.price-card__short .price-card__count {
+  color: var(--warn);
+}

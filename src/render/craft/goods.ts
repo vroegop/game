@@ -13,6 +13,7 @@ import { featheredArrows, feathers, muttonLeg, rawChicken } from './game';
 import { cropSeeds, harvestGood, harvestMeal } from './farm';
 import { fish } from './fish';
 import { blossomRoast, fishPlatter, glowcap, grilledFish } from './food';
+import { ironOre, tinOre } from './ores';
 import { emberStone, oldGear, spiritGlass } from './rare';
 import { betterLog } from './logs';
 import { foldedCloth } from './loom';
@@ -44,11 +45,11 @@ export function goods(models: Models, what: LooseId): Group {
     case 'ore':
       return models.make('copperNugget', 1.1);
     case 'iron':
-      return tint(models.make('ironNugget', 1.1), palette.ironTint);
+      return ironOre();
     case 'bar':
       return models.make('bar');
     case 'tin':
-      return tint(models.make('ironNugget', 1.1), palette.tinTint);
+      return tinOre();
     case 'bronzebar':
       return tint(models.make('bar'), palette.bronzeBarTint, 'solid');
     case 'ironbar':

@@ -5,6 +5,7 @@ import { MEAL_IDS, mealInfo, PERKS, type MealId } from '../../core/data';
 import { mealGives } from '../../core/rules/energy';
 import { Button } from '../../ui/Button';
 import { Cost } from '../../ui/Cost';
+import { PriceButton } from '../../ui/PriceButton';
 import { Picture } from '../../ui/Picture';
 import { Sheet } from '../../ui/Sheet';
 import type { SheetProps } from './SheetLayer';
@@ -78,9 +79,14 @@ function Dish({ meal }: { meal: MealId }) {
         {knows && perk && <small className="perk">{PERKS[perk].text}</small>}
       </span>
       {knows && (
-        <Button disabled={!ready} aria-label={`Cook ${name.toLowerCase()}`} onClick={cook}>
+        <PriceButton
+          price={{ goods: cost }}
+          disabled={!ready}
+          aria-label={`Cook ${name.toLowerCase()}`}
+          onClick={cook}
+        >
           <Cost goods={cost} />
-        </Button>
+        </PriceButton>
       )}
     </div>
   );
