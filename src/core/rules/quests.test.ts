@@ -143,4 +143,20 @@ describe('Quests', () => {
     quests.hit('wave', 13);
     expect(quests.current.of).toBe(14);
   });
+
+  it('name a few good next steps, without the one that is followed or what a helper does', () => {
+    const quests = afterFirstDay();
+    const [first, ...rest] = quests.suggested;
+    expect(rest).toHaveLength(2);
+    expect(quests.suggested).not.toContain(quests.pinned);
+    quests.wait(first!);
+    expect(quests.isWaiting(first!)).toBe(true);
+    expect(quests.suggested).not.toContain(first);
+    quests.goOn(first!);
+    expect(quests.suggested[0]).toBe(first);
+  });
+
+  it('remember in which order they were done', () => {
+    expect(afterFirstDay().done).toEqual(FIRST_DAY);
+  });
 });

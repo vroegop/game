@@ -17,6 +17,7 @@ import {
   METAL_SLOWS,
   POWER_OF,
   MAKES,
+  type Make,
   TIER,
   type CapeId,
   type ItemId,
@@ -213,6 +214,45 @@ export class Items {
     this.changed();
     return true;
   }
+  /** The same hero with something else on, to see what it would change. Nothing really changes. */
+  tryOn(copy: Copy): Items {
+    const same = new Items(this.save());
+    same.worn[itemInfo(copy.id).slot] = copy;
+    return same;
+  }
+  /** Places in the bag of everything that fits in a slot, the best first. */
+  bagFor(slot: SlotId): number[] {
+    const tier = (i: number) => itemInfo(this.bag[i]!.id).tier;
+    return this.bag
+      .flatMap(({ id }, i) => (itemInfo(id).slot === slot ? [i] : []))
+      .sort((a, b) => tier(b) - tier(a));
+  }
+  /** The best armour of a make in the bag, for every part of the body where it beats what is worn of that make. */
+  dressing(make: Make): ItemId[] {
+    return ARMOUR_SLOTS.flatMap((slot) => {
+      const best = this.bagFor(slot)
+        .map((i) => itemInfo(this.bag[i]!.id))
+        .find((item) => item.make === make);
+      const now = this.worn[slot] && itemInfo(this.worn[slot].id);
+      return best && (now?.make !== make || best.tier > now.tier) ? [best.id] : [];
+    });
+  }
+  /** Puts all of that on, and says what it was. What was worn goes in the bag. */
+  dress(make: Make): ItemId[] {
+    const ids = this.dressing(make);
+    for (const id of ids) this.wear(this.bag.findIndex((copy) => copy.id === id));
+    return ids;
+  }
+  /** The suit that most of the armour belongs to, and how many pieces of it are worn. */
+  get nearestSuit(): { suit: SuitInfo; n: number } | null {
+    const all = ARMOUR_SLOTS.flatMap((slot) => {
+      const copy = this.worn[slot];
+      const suit = copy && suitWith(copy.id);
+      return suit ? [suit] : [];
+    });
+    const counted = all.map((suit) => ({ suit, n: all.filter((one) => one === suit).length }));
+    return counted.sort((a, b) => b.n - a.n || b.suit.tier - a.suit.tier)[0] ?? null;
+  }
   canTakeOff(slot: SlotId): boolean {
     return !!this.worn[slot] && !isToolSlot(slot) && this.roomIn('bag') > 0;
   }
@@ -239,6 +279,15 @@ export class Items {
     this[to].push(...this[from].splice(index, 1));
     this.onChange();
     return true;
+  }
+  /** One of each piece of a suit, from the chest to the bag, as far as there is room. Returns how many. */
+  fetchSuit(id: SuitId): number {
+    let n = 0;
+    for (const item of suitInfo(id).items) {
+      const index = this.chest.findIndex((copy) => copy.id === item);
+      if (index >= 0 && this.move('chest', index)) n += 1;
+    }
+    return n;
   }
   /** Everything from the bag that fits. Returns how much that was. */
   stowAll(): number {

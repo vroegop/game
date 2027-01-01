@@ -9,6 +9,10 @@ interface Props {
   leaving: boolean;
   /** Puts the menu away. */
   onClose: () => void;
+  /** A page with all about it, which a button opens. */
+  more?: { label: string; onOpen: () => void };
+  /** Two rows of cards, for many small ones. */
+  double?: boolean;
   /** A button above the menu, for what else can be done here. */
   beside?: ReactNode;
   /** One line above the cards. */
@@ -21,7 +25,7 @@ interface Props {
  * A small menu beside the thumb that never stops the player. A tap picks a card and a swipe along the cards
  * scrolls them. Every other drag that starts on it walks, as if the menu was not there.
  */
-export function QuickMenu({ label, leaving, onClose, beside, top, children }: Props) {
+export function QuickMenu({ label, leaving, onClose, more: page, double, beside, top, children }: Props) {
   const row = useRef<HTMLDivElement>(null);
   const from = useRef<{ id: number; x: number; y: number } | null>(null);
   const more = useMore(row);
@@ -59,6 +63,17 @@ export function QuickMenu({ label, leaving, onClose, beside, top, children }: Pr
     >
       <div className="quick__above">
         {beside}
+        {page && (
+          <Button
+            look="plum"
+            cue="open"
+            className="quick__close"
+            aria-label={page.label}
+            onClick={page.onOpen}
+          >
+            <Icon name="grid" />
+          </Button>
+        )}
         <Button
           look="plum"
           className="quick__close"
@@ -71,7 +86,7 @@ export function QuickMenu({ label, leaving, onClose, beside, top, children }: Pr
       <div className="quick__top">{top}</div>
       <div
         ref={row}
-        className={`quick__row ${sides}`}
+        className={`quick__row ${sides} ${double ? 'quick__row--double' : ''}`}
         onWheel={(e) => row.current?.scrollBy({ left: e.deltaY })}
       >
         {children}

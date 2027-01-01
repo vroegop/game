@@ -20,6 +20,7 @@ import {
   type LivestockId,
   type ItemId,
   type MinerId,
+  type QuestGroup,
   type WareId,
   type Loot,
   type Rank,
@@ -51,6 +52,24 @@ export const FIRE_PICTURES = {
   blossom: 'lanterntree',
   frost: 'icecrown',
 } as const satisfies Record<FireId, PictureId>;
+
+/** The lines of the quest list. */
+export const QUEST_GROUP_PICTURES = {
+  start: 'ember',
+  craft: 'anvil',
+  fire: 'greatfire',
+  golden: 'sunbowl',
+  blossom: 'lanterntree',
+  frost: 'icecrown',
+  farm: 'carrot',
+  explore: 'map',
+  mend: 'hammer',
+  home: 'house',
+  hunt: 'board',
+  wild: 'gate',
+  river: 'fish',
+  glory: 'statue4',
+} as const satisfies Record<QuestGroup, PictureId>;
 
 /** An oak is also a kind of wood, so the Great Oak has a picture with another name. */
 export const landmarkPicture = (id: LandmarkId): PictureId => (id === 'oak' ? 'greatoak' : id);

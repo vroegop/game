@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { gains } from '../../app/gear';
 import { useLive } from '../../app/live';
 import { itemPicture, lootLines } from '../../app/names';
 import { useGame } from '../../app/store';
@@ -243,12 +244,15 @@ function Counter() {
 }
 function Priced(props: { id: ItemId; verb: string; disabled?: boolean; onClick: () => void }) {
   const { id, verb, disabled = false, onClick } = props;
-  const { name, worth } = itemInfo(id);
+  const { name, worth, tier } = itemInfo(id);
+  // Nobody should sell what they would rather wear.
+  const isBetter = useLive((g) => verb === 'Sell' && gains(g.player.items, id));
   return (
     <Button
       look="plain"
       cue={null}
       className="slot slot--priced"
+      data-tier={tier}
       disabled={disabled}
       aria-label={`${verb}: ${name} for ${worth} coins`}
       onClick={onClick}
@@ -258,6 +262,7 @@ function Priced(props: { id: ItemId; verb: string; disabled?: boolean; onClick: 
         <Picture id="coin" />
         {worth}
       </b>
+      {isBetter && <Icon name="up" className="slot__better" />}
     </Button>
   );
 }
