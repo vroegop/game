@@ -116,6 +116,13 @@ export type DeedId =
   | 'wild'
   | 'milk'
   | 'cow'
+  /** Animals at home: their houses, what they gave, one from the wild, a young one, and the most hearts of one. */
+  | 'henhouse'
+  | 'egg'
+  | 'wool'
+  | 'homecow'
+  | 'young'
+  | 'bond'
   | 'watered'
   | 'harvest'
   | `grew:${CropId}`
@@ -539,6 +546,66 @@ export const QUESTS = {
     deed: 'milk',
     gems: 3,
     gives: 'Milk for soup and pancakes',
+  },
+  henhouse: {
+    group: 'farm',
+    after: 'nails',
+    icon: 'henhouse',
+    text: 'Build a hen house',
+    hint: 'Two hens move in. They eat what grows on your field, and never onions',
+    deed: 'henhouse',
+    gems: 5,
+    gives: 'Hens of your own',
+  },
+  eggs: {
+    group: 'farm',
+    after: 'henhouse',
+    icon: 'egg',
+    text: 'Collect 6 eggs',
+    hint: 'Fill the trough, and come back later. Hens lay while the game is closed too',
+    deed: 'egg',
+    of: 6,
+    gems: 5,
+    gives: 'Eggs for omelettes',
+  },
+  sheep: {
+    group: 'farm',
+    after: 'eggs',
+    icon: 'sheepfold',
+    text: 'Shear 8 pieces of wool',
+    hint: 'Build a sheepfold, and feed your sheep. A loom makes cloth of wool',
+    deed: 'wool',
+    of: 8,
+    gems: 5,
+    gives: 'Cloth without a cotton field',
+  },
+  homecow: {
+    group: 'farm',
+    after: 'sheep',
+    icon: 'cowshed',
+    text: 'Bring a cow home',
+    hint: 'Build a cow shed. Then stand beside a cow in the wild with six carrots',
+    deed: 'homecow',
+    gems: 10,
+    gives: 'Milk right at home',
+  },
+  young: {
+    group: 'farm',
+    after: 'eggs',
+    icon: 'hen',
+    text: 'Wake up to a young animal',
+    hint: 'Two grown ones, food in the trough and a free place. Some have a rare color',
+    deed: 'young',
+    gems: 10,
+  },
+  bond: {
+    group: 'farm',
+    after: 'eggs',
+    icon: 'heart',
+    text: 'Be best friends with an animal',
+    hint: 'Pet it once a day. Every heart makes it give twice as much more often',
+    deed: 'bond',
+    gems: 15,
   },
   farmer: {
     group: 'farm',
@@ -1330,6 +1397,8 @@ export const QUEST_PATH: readonly QuestId[] = [
   'largerfurnace',
   'betteranvil',
   'bronze',
+  'henhouse',
+  'eggs',
   'mendMill',
   'stones',
   'village',
@@ -1381,7 +1450,9 @@ export const QUEST_PATH: readonly QuestId[] = [
   'setstone',
   'layer2',
   'mendWreck',
+  'sheep',
   'farmer',
+  'homecow',
   'bread',
   'restored',
   'brig',

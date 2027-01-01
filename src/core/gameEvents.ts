@@ -14,6 +14,7 @@ import type {
   IsletId,
   JobId,
   LandmarkId,
+  LivestockId,
   WaystoneId,
   LooseId,
   MealId,
@@ -160,6 +161,8 @@ export interface GameEvents {
     surprise: { id: SurpriseId; lucky: boolean; chest: boolean; damaged: boolean } | null;
     /** What neighbours had for the player. */
     gifts: { id: FolkId; loot: Loot }[];
+    /** Animals that were born at home. */
+    born: { who: LivestockId; name: string; rare: boolean }[];
     /** The storm rained on the fields. */
     watered: boolean;
   };
@@ -213,6 +216,26 @@ export interface GameEvents {
   /** It falls over, and a moment later only what it gives is left. */
   cowFell: { at: Vec2 };
   cowGone: { at: Vec2; first: boolean };
+  /** One from the wild comes to live with the player. */
+  cowInvited: { at: Vec2; name: string; first: boolean };
+  // Animals at home
+  animalCalls: { at: Vec2; who: LivestockId };
+  /** `doubled` of the `n` pieces are a present of a good friend. */
+  animalGave: {
+    at: Vec2;
+    who: LivestockId;
+    good: GoodId;
+    n: number;
+    doubled: number;
+    name: string;
+    first: boolean;
+  };
+  /** `hearts` when that made another one, and otherwise 0. */
+  animalPetted: { at: Vec2; who: LivestockId; name: string; hearts: number };
+  /** It moved to the village, which paid coins when it was born here. */
+  animalLeft: { at: Vec2; who: LivestockId; name: string; coins: number };
+  /** A crop flies to a trough, after `delay` seconds. */
+  troughFilled: { at: Vec2; delay: number };
   cropChosen: undefined;
   /** `wasLow` when there was little left in it. */
   canFilled: { wasLow: boolean };

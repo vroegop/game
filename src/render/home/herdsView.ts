@@ -43,12 +43,10 @@ export class HerdsView implements View {
     stage.lay(this.ring);
   }
 
-  private make(herd: Herd, number: number): Drawn {
-    const { cows: coats } = palette;
-    // Most cows of a herd look alike.
+  private make(herd: Herd): Drawn {
     const shape = new HerdMesh(
-      this.stage.models.cow,
-      herd.cows.map((_, i) => coats[(number + (i % 3 === 2 ? 1 : 0)) % coats.length]!),
+      this.stage.models.animals.cow,
+      herd.cows.map(({ coat }) => palette.coats.cow[coat]!),
     );
     herd.cows.forEach((cow, i) => {
       const root = shape.root(i);
@@ -65,11 +63,11 @@ export class HerdsView implements View {
     const { stage } = this;
     const { herds, hero } = stage.game.home;
     const far = stage.overview ? DRAWN_ABOVE : DRAWN;
-    herds.list.forEach((herd, number) => {
+    herds.list.forEach((herd) => {
       const near = distance(herd.at, hero.position) < far;
       let drawn = this.drawn.get(herd);
       if (!near && !drawn) return;
-      if (!drawn) this.drawn.set(herd, (drawn = this.make(herd, number)));
+      if (!drawn) this.drawn.set(herd, (drawn = this.make(herd)));
       this.draw(drawn, near);
     });
     this.drawRing(herds.hunted);

@@ -17,7 +17,7 @@ export interface Camp extends Vec2 {
 }
 
 /** What a campfire has one of at most. */
-const ONE_FOR_EACH = ['chest', 'furnace', 'anvil', 'loom'] as const;
+const ONE_FOR_EACH = ['chest', 'furnace', 'anvil', 'loom', 'henhouse', 'sheepfold', 'cowshed'] as const;
 
 /** Closest first, so that the ground grows from the fire outwards. Things far away do not count. */
 function campAround(fire: Vec2, near: Piece[], homes: readonly Piece[]): Camp {
@@ -108,7 +108,7 @@ export class Camps {
         if (worksAs(id, kind) && others(kind).length)
           return pieceInfo(id).betterThan === kind
             ? `Place it over your old ${kind}`
-            : `One ${kind} for each campfire`;
+            : `One ${pieceInfo(kind).name.toLowerCase()} for each campfire`;
     if (id === 'spiritlamp' && others(id).length) return 'One spirit lantern lights the whole camp';
     if (id !== 'bed' || !moving) return '';
     const hasOwn = others('bed').some((bed) => bed.owner === PLAYER);

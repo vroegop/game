@@ -1,11 +1,10 @@
-import { COW, entries, HERDS } from '../data';
-import { angleDelta, clamp, distance, type Vec2 } from '../math';
+import { COW, entries, HERDS, INVITE, YOUNG } from '../data';
+import { distance, type Vec2 } from '../math';
 import { inRoom } from '../rules/grid';
 import { Rng } from '../rng';
 import { Body, pushOut, type Obstacle } from '../sim/body';
+import { isDryWay, strideTo, type GrazePose } from './grazing';
 import type { HomeSim } from './home';
-import { HOME_RIVER } from './island';
-import { inlandAt } from './sea';
 
 /** Cows that are not there until the next morning, and cows that gave their milk. Both by number. */
 export interface HerdsState {
@@ -13,8 +12,6 @@ export interface HerdsState {
   milked: number[];
 }
 export const newHerds = (): HerdsState => ({ gone: [], milked: [] });
-
-export type CowPose = 'idle' | 'look' | 'graze' | 'walk' | 'run';
 
 /** Only herds this close to the hero move. It is as far as the view from above. */
 const LIVE = 90;
@@ -36,7 +33,7 @@ export class Cow {
   readonly number: number;
   readonly herd: Herd;
   readonly body: Body;
-  pose: CowPose = 'graze';
+  pose: GrazePose = 'graze';
   /** Goes up with every blow, for whoever draws it. */
   blows = 0;
   /** Blows that it can still take. */
@@ -58,6 +55,11 @@ export class Cow {
     this.milked = milked;
     this.body = new Body(herd.at);
   }
+  /** Its colors, by number. Most cows of a herd look alike, and none has the rare one. */
+  get coat(): number {
+    const { list, cows } = this.herd;
+    return (list + (cows.indexOf(this) % 3 === 2 ? 1 : 0)) % (YOUNG.coats - 1);
+  }
   get stands(): boolean {
     return !this.gone && this.fallen === null;
   }
@@ -75,6 +77,8 @@ export class Cow {
   }
 }
 export interface Herd {
+  /** Which one it is, by number. */
+  readonly list: number;
   /** Where it belongs, and where it is now, because somebody may live there. */
   readonly home: Vec2;
   at: Vec2;
@@ -97,8 +101,8 @@ export class Herds {
   constructor(home: HomeSim, { gone, milked }: HerdsState) {
     this.home = home;
     let number = 0;
-    this.list = HERDS.map(({ at: [x, z], cows }) => {
-      const herd: Herd = { home: { x, z }, at: { x, z }, cows: [] };
+    this.list = HERDS.map(({ at: [x, z], cows }, list) => {
+      const herd: Herd = { list, home: { x, z }, at: { x, z }, cows: [] };
       for (let i = 0; i < cows; i++, number++)
         herd.cows.push(new Cow(number, herd, gone.includes(number), milked.includes(number)));
       return herd;
@@ -193,6 +197,19 @@ export class Herds {
         player.reach('milk');
       },
     });
+    return true;
+  }
+  /** It comes along to live with the player. Another one is in its place tomorrow. */
+  invite(cow = this.near): boolean {
+    const { player, livestock, events } = this.home;
+    if (!cow?.stands || this.busy || !livestock.shedFor(cow.body.position)) return false;
+    if (!player.stock.pay(INVITE)) return false;
+    const at = { ...cow.body.position };
+    cow.gone = true;
+    this.met = null;
+    const animal = livestock.welcome(cow.coat, at);
+    events.emit('cowInvited', { at, name: animal.name, first: !player.quests.did('homecow') });
+    player.reach('homecow');
     return true;
   }
   /** The hero strikes until it falls, or until the player walks away. */
@@ -338,12 +355,7 @@ export class Herds {
     const turn = cow.pose === 'run' ? TURN.run : TURN.walk;
     cow.stays -= dt;
     if (distance(position, goal) < 0.5 || cow.stays <= 0) return this.rest(cow);
-    body.look(goal);
-    const off = angleDelta(body.yaw, body.heading);
-    body.yaw += clamp(off, -turn * dt, turn * dt);
-    // It walks where it looks, and slower through a bend.
-    const length = speed * dt * clamp(Math.cos(off), 0.25, 1);
-    const next = { x: position.x + Math.sin(body.yaw) * length, z: position.z + Math.cos(body.yaw) * length };
+    const next = strideTo(body, goal, speed, turn, dt);
     const others = cow.herd.cows.filter((other) => other !== cow && other.stands);
     pushOut(
       next,
@@ -399,14 +411,4 @@ export class Herds {
     }
     return best;
   }
-}
-const isDry = (x: number, z: number) => inlandAt(x, z) > 1.5 && HOME_RIVER.edge(x, z) > 0.8;
-/** No water between two places. Looking once before a walk costs far less than at every step. */
-function isDryWay(from: Vec2, to: Vec2): boolean {
-  const steps = Math.ceil(distance(from, to));
-  for (let i = 1; i <= steps; i++) {
-    const k = i / steps;
-    if (!isDry(from.x + (to.x - from.x) * k, from.z + (to.z - from.z) * k)) return false;
-  }
-  return true;
 }

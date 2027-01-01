@@ -1,4 +1,6 @@
 /** Browser side of the sheet of models made in code. Runs in headless Chromium, started by sheet.ts. */
+import { barnPiece, feed } from '../../src/render/craft/barns';
+import { goods } from '../../src/render/craft/goods';
 import {
   Box3,
   Color,
@@ -44,6 +46,7 @@ import { VILLAGE_THINGS } from '../../src/core/home/villageLayout';
 import { hen } from '../../src/render/craft/village';
 import { partsOf as villageParts } from '../../src/render/home/villageView';
 import { waystone } from '../../src/render/craft/waystone';
+import { HerdMesh } from '../../src/render/engine/animals';
 import { build, type Part } from '../../src/render/engine/geometry';
 import { loadModels, type Models } from '../../src/render/engine/models';
 import { paint } from '../../src/render/engine/paint';
@@ -218,6 +221,39 @@ function subjects(models: Models): Record<string, () => Object3D> {
       ]),
     ),
     'village hen': () => hen(0),
+    ...Object.fromEntries(
+      (['henhouse', 'sheepfold', 'cowshed'] as const).map((id) => [id, of(barnPiece(id))]),
+    ),
+    feed: of(feed()),
+    ...Object.fromEntries(
+      (['egg', 'wool', 'omelette', 'cake'] as const).map((id) => [`good ${id}`, () => goods(models, id)]),
+    ),
+    ...Object.fromEntries(
+      (['cow', 'sheep', 'hen'] as const).flatMap((id) =>
+        (
+          [
+            ['idle', 0],
+            ['graze', 0.5],
+            ['walk', 0.25],
+            ['run', 0.3],
+            ['look', 0.2],
+          ] as const
+        ).flatMap(([clip, at], i) => [
+          [
+            `animal ${id} ${clip}`,
+            () => {
+              const coats = palette.coats[id];
+              const herd = new HerdMesh(models.animals[id], [coats[i % coats.length]!]);
+              herd.mesh.frustumCulled = false;
+              herd.play(0, clip, { from: at });
+              herd.update(0);
+              if (id === 'sheep' && clip === 'look') herd.wool(0, 0);
+              return herd.object;
+            },
+          ],
+        ]),
+      ),
+    ),
     ...Object.fromEntries(STYLES.map((style) => [`house ${style}`, () => house(style)])),
   };
 }

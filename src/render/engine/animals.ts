@@ -16,8 +16,12 @@ import {
   Sphere,
 } from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { lerp } from '../../core/math';
 import { plain } from './geometry';
 import { paint } from './paint';
+
+/** The size of wool that was just cut off. */
+const SHORN = 0.44;
 
 /** What `tools/animals` gives every animal. */
 export type AnimalClip = 'idle' | 'look' | 'graze' | 'walk' | 'run' | 'hurt' | 'fall';
@@ -62,7 +66,7 @@ export class Animal {
     return this.clips.get(id)!;
   }
   paintInto(out: Float32Array, first: number, coat: Coat): void {
-    const colors = coat.map((color) => new Color(color));
+    const colors = coat.map((color) => new Color(color || '#ffffff'));
     const { marks } = this;
     for (let i = 0; i < marks.count; i++) {
       const part = colors[Math.round((marks.getY(i) * 255) / 16)]!;
@@ -125,6 +129,15 @@ export class HerdMesh {
     // Whoever moves the members keeps this around them.
     this.mesh.boundingSphere = new Sphere();
     this.object.add(this.mesh);
+  }
+  /** How much wool a sheep has, from 0 to 1. Without any it is hidden under the skin. */
+  wool(i: number, part: number): void {
+    const { kind } = this;
+    const size = lerp(SHORN, 1, part);
+    kind.boneNames.forEach((name, k) => {
+      if (name.startsWith('Wool'))
+        this.mesh.skeleton.bones[i * kind.boneNames.length + k]!.scale.setScalar(size);
+    });
   }
   /** What to move, turn and scale. */
   root(i: number): Group {

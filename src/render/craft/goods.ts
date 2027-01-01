@@ -6,6 +6,7 @@ import { dye } from '../engine/paint';
 import { palette } from '../palette';
 import { block, shapes } from './block';
 import { crystal, star } from './crystal';
+import { eggs, wool } from './barns';
 import { beef, milk, rolledHide } from './cow';
 import { cropSeeds, harvestGood, harvestMeal } from './farm';
 import { fish } from './fish';
@@ -95,6 +96,10 @@ export function goods(models: Models, what: LooseId): Group {
       return blossomRoast(models);
     case 'milk':
       return milk();
+    case 'egg':
+      return eggs();
+    case 'wool':
+      return wool();
     case 'beef':
       return beef();
     case 'hide':
@@ -134,6 +139,8 @@ export function goods(models: Models, what: LooseId): Group {
     case 'creamsoup':
     case 'beefstew':
     case 'pancakes':
+    case 'omelette':
+    case 'cake':
       return harvestMeal(models, what);
     case 'seed': {
       const seed = build(timber('seed'));

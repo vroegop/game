@@ -73,6 +73,7 @@ export const MEALS = {
   },
   bread: { name: 'Fresh bread', level: 12, cost: { flour: 2 }, boost: 0.12, perk: 'helpers', xp: 100 },
   pancakes: { name: 'Pancakes', level: 14, cost: { milk: 1, flour: 1 }, boost: 0.16, perk: 'feet', xp: 110 },
+  omelette: { name: 'Omelette', level: 6, cost: { egg: 2 }, boost: 0.15, perk: 'rocks', xp: 70 },
   pumpkinpie: {
     name: 'Pumpkin pie',
     level: 18,
@@ -80,6 +81,14 @@ export const MEALS = {
     boost: 0.18,
     perk: 'heart',
     xp: 170,
+  },
+  cake: {
+    name: 'Cream cake',
+    level: 22,
+    cost: { egg: 2, milk: 1, flour: 2 },
+    boost: 0.2,
+    perk: 'helpers',
+    xp: 210,
   },
 } satisfies Record<string, Meal>;
 export type MealId = keyof typeof MEALS;

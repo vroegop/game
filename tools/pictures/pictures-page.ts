@@ -196,7 +196,7 @@ function subject(models: Models, id: PictureId): readonly [Object3D, Direction] 
   if (rod) return [tilted(tool(models, 'rod', Number(rod[1]) as Tier)), [1.5, 0.3, 0.2]];
   switch (id) {
     case 'cow': {
-      const cow = new HerdMesh(models.cow, [palette.cows[0]]);
+      const cow = new HerdMesh(models.animals.cow, [palette.coats.cow[0]]);
       cow.play(0, 'idle');
       cow.update(0);
       return [cow.object, [0.85, 0.4, 1.5]];

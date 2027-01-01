@@ -112,7 +112,10 @@ export class Works {
   jobsAt(id: StationId): JobId[] {
     const { stock, quests } = this.home.player;
     return stationInfo(id).jobs.filter((job) => {
-      if (job === 'ore' || job === 'flour' || job === 'cloth' || stock.count(JOBS[job].gives)) return true;
+      if (job === 'ore' || job === 'flour' || job === 'cloth') return true;
+      // Cloth of cotton says nothing about sheep.
+      if (job === 'woolcloth') return stock.count('wool') > 0 || !!quests.did('wool');
+      if (stock.count(JOBS[job].gives)) return true;
       // Whoever knows everything that goes in also sees what comes out, and what it takes.
       return entries(JOBS[job].needs).every(
         ([good]) =>
@@ -155,7 +158,7 @@ export class Works {
     player.barsMade(jobs.filter(isOre).map((ore) => JOBS[ore].gives));
     const flour = jobs.filter((job) => job === 'flour').length;
     if (flour) player.gain('cooking', MILLING.xp * flour);
-    const cloth = jobs.filter((job) => job === 'cloth').length;
+    const cloth = jobs.filter((job) => JOBS[job].gives === 'cloth').length;
     if (!cloth) return;
     player.gain('crafting', WEAVING.xp * cloth);
     player.reach('cloth', cloth);

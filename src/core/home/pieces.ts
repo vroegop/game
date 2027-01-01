@@ -2,6 +2,7 @@ import { pieceInfo, worksAs, type PieceId } from '../data';
 import { distance, type Vec2 } from '../math';
 import type { Soil } from '../rules/fields';
 import type { Copy } from '../rules/items';
+import type { BarnState } from '../rules/livestock';
 import { copyQueue, type WorkQueue } from '../rules/workQueue';
 import { stateOf } from '../rules/houses';
 import { findRooms, inRoom, type Placed, type Room, type Spot } from '../rules/grid';
@@ -17,6 +18,8 @@ export interface Piece extends Placed {
   soil?: Soil;
   /** A fish pot: how many are in it, and the seconds until the next. */
   pot?: { fish: number; left: number };
+  /** Animals, and what is in their trough. */
+  barn?: BarnState;
   /** The suit on an armour stand. */
   suit?: Copy[];
   /** Whose bed it is: 0 is the player, 1 the first helper. */
@@ -33,7 +36,11 @@ export class Pieces {
   private byKey = new Map<string, Piece>();
 
   constructor(list: readonly Piece[]) {
-    this.list = list.map((p) => (p.soil ? { ...p, soil: { ...p.soil } } : { ...p }));
+    this.list = list.map((p) => ({
+      ...p,
+      ...(p.soil && { soil: { ...p.soil } }),
+      ...(p.barn && { barn: copyBarn(p.barn) }),
+    }));
     this.refresh();
   }
 
@@ -44,6 +51,7 @@ export class Pieces {
       if (p.loom) copy.loom = copyQueue(p.loom);
       if (p.pot) copy.pot = { ...p.pot };
       if (p.soil) copy.soil = { ...p.soil };
+      if (p.barn) copy.barn = copyBarn(p.barn);
       if (p.suit) copy.suit = p.suit.map((item) => ({ ...item }));
       return copy;
     });
@@ -51,6 +59,9 @@ export class Pieces {
 
   get furnaces(): (Piece & { furnace: WorkQueue })[] {
     return this.list.filter((p): p is Piece & { furnace: WorkQueue } => p.furnace !== undefined);
+  }
+  get barns(): (Piece & { barn: BarnState })[] {
+    return this.list.filter((p): p is Piece & { barn: BarnState } => p.barn !== undefined);
   }
   get looms(): Piece[] {
     return this.list.filter((p) => p.loom);
@@ -125,3 +136,8 @@ export class Pieces {
     return this.rooms.filter((r) => !before.has(r.key));
   }
 }
+
+const copyBarn = ({ feed, animals }: BarnState): BarnState => ({
+  feed,
+  animals: animals.map((animal) => ({ ...animal })),
+});
