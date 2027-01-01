@@ -83,7 +83,7 @@ export const VILLAGERS_SAY: Record<VillagerId, { toStall: string; hello: string 
   },
   smith: {
     toStall: 'I sell nothing. Go to Juno, at the striped stall',
-    hello: 'Juno buys gear. You forge it, they sell it. Good deal!',
+    hello: 'Juno buys nearly everything, not only what you forge!',
   },
   farmer: {
     toStall: 'Too much wood or stone? Juno swaps it at the striped stall',

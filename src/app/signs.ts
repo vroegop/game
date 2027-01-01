@@ -154,7 +154,7 @@ function aboutPlace(name: string, game: Game): SignWords | null {
       return {
         picture: 'trader',
         name: `${TRADER.name} trades here`,
-        why: `Swap what you have too much of, sell gear, and buy with coins. Walk up to the stall.${gift}`,
+        why: `Sell nearly everything for coins, from wood to warm meals, and swap or buy what you need. Walk up to the stall.${gift}`,
         quest: questFor(game, 'trade'),
       };
     }
