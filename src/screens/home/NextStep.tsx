@@ -5,6 +5,7 @@ import {
   GOODS,
   GREAT_FIRES,
   LANDMARKS,
+  livestockInfo,
   pieceInfo,
   TRADER,
   VILLAGE,
@@ -149,6 +150,14 @@ function Words({ step }: { step: Step }) {
       return 'Make a needle at the anvil';
     case 'weave':
       return step.isOpen ? 'Tap the cloth' : 'Bring your cotton to a loom';
+    case 'feed':
+      return `Stand beside the ${pieceInfo(livestockInfo(step.who).home).name.toLowerCase()} and fill the trough`;
+    case 'tend':
+      return `Your ${livestockInfo(step.who).herd.toLowerCase()} have something for you`;
+    case 'letgrow':
+      return `Your ${livestockInfo(step.who).herd.toLowerCase()} are busy. Come back later`;
+    case 'invite':
+      return 'Stand beside a cow, and invite it home';
     case 'open':
       return `${pieceInfo(step.piece).name}: ${step.lock.toLowerCase()}`;
     case 'nearWater':

@@ -8,14 +8,17 @@ import { NodeIO, type Document, type Node } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { dedup, meshopt, prune, resample, unpartition } from '@gltf-transform/functions';
 import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
-import { IcosahedronGeometry, MathUtils, Matrix4, Vector3 } from 'three';
+import { Euler, IcosahedronGeometry, MathUtils, Matrix4, Quaternion, Vector3 } from 'three';
 import { ROOT } from '../assets/source.ts';
-import { ANIMALS, REGIONS, type Animal, type Region } from './animals.ts';
+import { ANIMALS, REGIONS, type Animal, type Point, type Region, type Round } from './animals.ts';
+import { hatch, HEN } from './hen.ts';
 
 /** Faces that meet at a sharper angle than this keep an edge between them. The rest is smooth, as in KayKit. */
 const CREASE = Math.cos(MathUtils.degToRad(52));
 /** Part of the triangles that stays. */
 const DETAIL = 0.62;
+/** A corner is deep inside something when it is within this part of its size. */
+const DEEP = 0.9;
 const SIDES = ['L', 'R'];
 
 interface Corner {
@@ -122,10 +125,12 @@ function spot({ corners, faces }: Shape, { at, reach }: NonNullable<Animal['patc
 
 function addRound(
   shape: Shape,
-  { region, at, reach }: NonNullable<Animal['extra']>[number],
+  { region, at, reach, turn = [0, 0, 0], taper = 0, detail }: Round,
   joint: number,
+  isOpen: (at: Vector3) => boolean,
 ): void {
-  const ball = new IcosahedronGeometry(1, reach[0] > 0.2 ? 2 : 1).getAttribute('position');
+  const ball = new IcosahedronGeometry(1, detail ?? (reach[0] > 0.2 ? 2 : 1)).getAttribute('position');
+  const turned = new Euler(...turn);
   const known = new Map<string, number>();
   const own = Array.from({ length: ball.count }, (_, i) => {
     const p = new Vector3().fromBufferAttribute(ball, i);
@@ -134,13 +139,33 @@ function addRound(
       .map((v) => v.toFixed(3))
       .join();
     if (!known.has(key)) {
-      const place = p.multiply(new Vector3(...reach)).add(new Vector3(...at));
+      const thin = 1 - (taper * (p.y + 1)) / 2;
+      const place = p
+        .multiply(new Vector3(reach[0] * thin, reach[1], reach[2] * thin))
+        .applyEuler(turned)
+        .add(new Vector3(...at));
       known.set(key, shape.corners.push({ at: place, hangs: new Map([[joint, 1]]) }) - 1);
     }
     return known.get(key)!;
   });
-  for (let i = 0; i < own.length; i += 3)
-    shape.faces.push({ corners: [own[i]!, own[i + 1]!, own[i + 2]!], region });
+  for (let i = 0; i < own.length; i += 3) {
+    const corners: Face['corners'] = [own[i]!, own[i + 1]!, own[i + 2]!];
+    if (corners.some((c) => isOpen(shape.corners[c]!.at))) shape.faces.push({ corners, region });
+  }
+}
+
+/** Leaves out what lies deep inside another round thing. Under wool everything stays, because wool gets thinner. */
+function open(rounds: readonly Round[], own: Round): (at: Vector3) => boolean {
+  const others = rounds.filter((o) => o !== own && !!o.wool === !!own.wool && !/eye|white/.test(o.region));
+  const undo = others.map(({ at, turn = [0, 0, 0], reach }) => ({
+    middle: new Vector3(...at),
+    back: new Quaternion().setFromEuler(new Euler(...turn)).invert(),
+    size: new Vector3(...reach).multiplyScalar(DEEP),
+  }));
+  return (at) =>
+    !undo.some(
+      ({ middle, back, size }) => at.clone().sub(middle).applyQuaternion(back).divide(size).length() < 1,
+    );
 }
 
 /** Smooth normals with edges where faces meet at a sharp angle, and a lighter top as KayKit has. */
@@ -187,7 +212,7 @@ function finish({ corners, faces }: Shape) {
 }
 
 /** Leaves out triangles that nobody misses, but never around the eyes. */
-function lighter(shape: Record<string, number[]>): Record<string, number[]> {
+function lighter(shape: Record<string, number[]>, detail = DETAIL, error = 0.01): Record<string, number[]> {
   const { position, normal, color, indices } = shape as Record<
     'position' | 'normal' | 'color' | 'indices',
     number[]
@@ -195,6 +220,8 @@ function lighter(shape: Record<string, number[]>): Record<string, number[]> {
   const places = Array.from({ length: position.length / 3 }, (_, i) =>
     new Vector3().fromArray(position, i * 3),
   );
+  /** This close to an eye everything stays. */
+  const near = Math.max(...places.map(({ y }) => y)) * 0.06;
   const eyes = places.filter((_, i) => color[i * 4 + 1] === REGIONS.indexOf('eye') * 16);
   const [kept] = MeshoptSimplifier.simplifyWithAttributes(
     new Uint32Array(indices),
@@ -203,9 +230,9 @@ function lighter(shape: Record<string, number[]>): Record<string, number[]> {
     new Float32Array(normal),
     3,
     [0.3, 0.3, 0.3],
-    new Uint8Array(places.map((p) => (eyes.some((eye) => eye.distanceTo(p) < 0.3) ? 1 : 0))),
-    Math.floor((indices.length / 3) * DETAIL) * 3,
-    0.01,
+    new Uint8Array(places.map((p) => (eyes.some((eye) => eye.distanceTo(p) < near) ? 1 : 0))),
+    Math.floor((indices.length / 3) * detail) * 3,
+    error,
   );
   const [remap, count] = MeshoptSimplifier.compactMesh(kept);
   const pick = (id: string, size: number) => {
@@ -227,7 +254,7 @@ function lighter(shape: Record<string, number[]>): Record<string, number[]> {
 }
 
 async function make(id: string, animal: Animal, folder: string): Promise<void> {
-  const doc = await new NodeIO().read(path.join(folder, animal.file));
+  const doc = animal === HEN ? hatch() : await new NodeIO().read(path.join(folder, animal.file));
   const root = doc.getRoot();
   const skin = root.listSkins()[0]!;
   const joints = skin.listJoints();
@@ -236,20 +263,44 @@ async function make(id: string, animal: Animal, folder: string): Promise<void> {
     if (joint < 0) throw new Error(`No bone ${bone} in ${animal.file}`);
     return joint;
   };
-  const shape = read(doc, animal);
+  /** A bone on top of another one, for the wool. */
+  const woolOn = (bone: string, at: Point) => {
+    const parent = joints[jointOf(bone)]!;
+    const name = `Wool${bone}`;
+    const known = joints.findIndex((node) => node.getName() === name);
+    if (known >= 0) return known;
+    const undo = new Matrix4().fromArray(inverses, jointOf(bone) * 16);
+    const middle = new Vector3(...at).applyMatrix4(undo);
+    const node = doc.createNode(name).setTranslation(middle.toArray());
+    parent.addChild(node);
+    skin.addJoint(node);
+    inverses.push(...undo.premultiply(new Matrix4().makeTranslation(middle.negate())).elements);
+    return joints.push(node) - 1;
+  };
+  const inverses = Array.from(skin.getInverseBindMatrices()!.getArray() as ArrayLike<number>);
+  const shape = animal.bare ? { corners: [], faces: [] } : read(doc, animal);
   for (const patch of animal.patches ?? []) shape.faces = spot(shape, patch);
-  const { bone, by } = animal.head;
-  const head = jointOf(bone);
-  const undo = new Matrix4().fromArray(skin.getInverseBindMatrices()!.getElement(head, []));
-  const neck = new Vector3().setFromMatrixPosition(undo.invert());
-  for (const { at, hangs } of shape.corners)
-    at.sub(neck)
-      .multiplyScalar(1 + (by - 1) * (hangs.get(head) ?? 0))
-      .add(neck);
-  for (const extra of animal.extra ?? []) addRound(shape, extra, jointOf(extra.bone));
+  if (animal.head) {
+    const { bone, by } = animal.head;
+    const head = jointOf(bone);
+    const undo = new Matrix4().fromArray(skin.getInverseBindMatrices()!.getElement(head, []));
+    const neck = new Vector3().setFromMatrixPosition(undo.invert());
+    for (const { at, hangs } of shape.corners)
+      at.sub(neck)
+        .multiplyScalar(1 + (by - 1) * (hangs.get(head) ?? 0))
+        .add(neck);
+  }
+  for (const extra of animal.extra ?? [])
+    addRound(
+      shape,
+      extra,
+      extra.wool ? woolOn(extra.bone, extra.wool) : jointOf(extra.bone),
+      open(animal.bare ? animal.extra! : [], extra),
+    );
+  skin.getInverseBindMatrices()!.setArray(new Float32Array(inverses));
 
   // One mesh with one material, so one draw call.
-  const done = lighter(finish(shape));
+  const done = lighter(finish(shape), animal.detail, animal.bare && 0.03);
   const buffer = root.listBuffers()[0]!;
   const add = (type: 'SCALAR' | 'VEC3' | 'VEC4', array: Float32Array | Uint16Array | Uint8Array) =>
     doc.createAccessor().setType(type).setArray(array).setBuffer(buffer);
@@ -328,4 +379,4 @@ const [folder] = process.argv.slice(2);
 if (!folder) throw new Error('Give the glTF folder of the pack. animals.ts says where it comes from');
 await MeshoptEncoder.ready;
 await MeshoptSimplifier.ready;
-for (const [id, animal] of Object.entries(ANIMALS)) await make(id, animal, folder);
+for (const [id, animal] of Object.entries({ ...ANIMALS, hen: HEN })) await make(id, animal, folder);

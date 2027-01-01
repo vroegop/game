@@ -327,16 +327,54 @@ export const palette = {
     pancake: ['#f4c878', '#c67c38'],
     butter: '#ffe680',
     syrup: '#9a4a1e',
+    omelette: ['#ffd560', '#f2b83f'],
+    cake: '#e8414f',
   },
   /**
-   * Every coat has the colors of the parts of a cow, in the order of `REGIONS` in tools/animals: coat, patches, light
-   * parts, nose, hooves, horns, eyes, their shine, udder.
+   * Every coat has the colors of the parts of an animal, in the order of `REGIONS` in tools/animals: coat, patches, light
+   * parts, nose, hooves, horns, eyes, their shine, udder. The last one of each kind is rare.
    */
-  cows: [
-    ['#f6ead9', '#40303a', '#f6ead9', '#e79a94', '#4a3a42', '#ead7b0', '#1d1420', '#ffffff', '#eba39b'],
-    ['#96604a', '#96604a', '#f2e0c6', '#e8a08f', '#4d3630', '#ecd9b0', '#1d1420', '#ffffff', '#eba39b'],
-    ['#e2b076', '#e2b076', '#f7e6cb', '#d98f80', '#5b4237', '#f1e2c0', '#1d1420', '#ffffff', '#eba39b'],
-  ],
+  coats: {
+    cow: [
+      ['#f6ead9', '#40303a', '#f6ead9', '#e79a94', '#4a3a42', '#ead7b0', '#1d1420', '#ffffff', '#eba39b'],
+      ['#96604a', '#96604a', '#f2e0c6', '#e8a08f', '#4d3630', '#ecd9b0', '#1d1420', '#ffffff', '#eba39b'],
+      ['#e2b076', '#e2b076', '#f7e6cb', '#d98f80', '#5b4237', '#f1e2c0', '#1d1420', '#ffffff', '#eba39b'],
+      ['#c9a6d8', '#8a63b0', '#f3e4f4', '#f0a3b4', '#5a4270', '#ffe9a8', '#1d1420', '#ffffff', '#f3b0c0'],
+    ],
+    // Wool, face and legs, skin, nose, hooves.
+    sheep: [
+      ['#fdf3e0', '#57424c', '#f3cdb6', '#8d6a70', '#3c2d36', '', '#1d1420', '#ffffff', ''],
+      ['#fff6e8', '#e9c3a2', '#f3cdb6', '#c98679', '#6b4c43', '', '#1d1420', '#ffffff', ''],
+      ['#8f6c58', '#4f3a38', '#d9ab92', '#7d5a56', '#33262b', '', '#1d1420', '#ffffff', ''],
+      ['#ffc4d6', '#fff0e2', '#ffdccb', '#e88a9b', '#b9788f', '', '#1d1420', '#ffffff', ''],
+    ],
+    // Feathers, wings and tail, breast, beak and legs, comb.
+    hen: [
+      ['#fbeeda', '#efd6b2', '#fff8ec', '#f2a33c', '', '#e2453f', '#1d1420', '#ffffff', ''],
+      ['#c87743', '#8c4a31', '#dc9a5c', '#f2b04a', '', '#e2453f', '#1d1420', '#ffffff', ''],
+      ['#5b4a5c', '#40324a', '#7c6a78', '#f2a33c', '', '#e2453f', '#1d1420', '#ffffff', ''],
+      ['#ffd24d', '#ef9b2c', '#ffe88f', '#f08a3c', '', '#ff5a5a', '#1d1420', '#ffffff', ''],
+    ],
+  },
+  /** Where the player's animals live. */
+  barns: {
+    hen: ['#ffd68a', '#f5c670'],
+    sheep: ['#c98f58', '#b87d49'],
+    cow: ['#c9503f', '#b94435'],
+    trim: '#fff1d6',
+    white: '#fff6e6',
+    leg: '#8a5a3a',
+    dark: '#3d2738',
+    straw: ['#f0cf74', '#e3ba58', '#d9ab48'],
+    feed: ['#e0b04f', '#ff9a3d', '#a8cf52'],
+    roofs: {
+      hen: ['#d9604a', '#c64f40'],
+      sheep: ['#c99a4a'],
+      cow: ['#6f6a88', '#625d7c'],
+    },
+  },
+  egg: { shell: ['#fff4e2', '#eebd92', '#ffe3c4'], white: '#fffaf0', yolk: '#ffb52e' },
+  wool: { ball: '#fff3e0', thread: '#ecc9a0' },
   hide: { fur: '#f6ead9', spots: '#40303a', inside: '#c9966a' },
   milk: { bottle: '#fffaf0', glass: '#cfe6ee', cork: '#c48a52' },
   beef: { meat: '#d8434a', vein: '#f3a9a0', fat: '#ffe6d0' },

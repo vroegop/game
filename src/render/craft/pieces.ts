@@ -16,6 +16,7 @@ import type { Placed } from '../../core/rules/grid';
 import { bake, build, type Part } from '../engine/geometry';
 import type { ModelId, Models } from '../engine/models';
 import { paint } from '../engine/paint';
+import { barnPiece, isBarnPiece } from './barns';
 import { loom } from './loom';
 import { cowRug } from './cow';
 import { farmPiece } from './farm';
@@ -68,6 +69,9 @@ const LOOKS: Record<Exclude<PieceId, InStyle | WallTrophy | WallCatch>, Look> = 
   field: 'made',
   well: 'made',
   scarecrow: 'made',
+  henhouse: 'made',
+  sheepfold: 'made',
+  cowshed: 'made',
   wall: { timber: 'wall' },
   door: { timber: 'door' },
   bed: { model: 'bed', size: 0.66 },
@@ -154,6 +158,7 @@ function make(models: Models, id: LookId): readonly Part[] | null {
   if (id === 'greatchest') return clockworkChest(models);
   if (id === 'spiritlamp') return spiritLantern(models);
   if (id === 'field' || id === 'well' || id === 'scarecrow') return farmPiece(models, id);
+  if (isBarnPiece(id)) return barnPiece(id);
   if (id === 'cowrug') return cowRug();
   if (id === 'loom') return loom();
   if (id === 'gearchest') return gearChest(models);

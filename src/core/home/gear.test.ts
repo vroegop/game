@@ -291,6 +291,22 @@ describe('what wizards use', () => {
   });
 });
 
+describe('a loom', () => {
+  it('makes cloth of wool too, once the player knows sheep', () => {
+    const { home, player, run } = start((s) => {
+      s.home.pieces.push({ id: 'loom', ...snap('thing', -7, -5, 0), loom: newQueue() });
+    });
+    expect(home.works.jobsAt('loom')).toEqual(['cloth']);
+    player.stock.chest.wool = 2;
+    expect(home.works.jobsAt('loom')).toEqual(['cloth', 'woolcloth']);
+    home.hero.place({ x: -7, z: -3.8 });
+    run(1);
+    expect(home.works.add('woolcloth')).toBe(true);
+    run(WEAVING.time + 1);
+    expect([player.stock.count('cloth'), player.stock.count('wool')]).toEqual([1, 0]);
+  });
+});
+
 describe('jewelry', () => {
   it('helps while it is worn, and only then', () => {
     const { home, player } = start((s) => {

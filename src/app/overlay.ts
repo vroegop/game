@@ -14,6 +14,9 @@ export const THREATS = 5;
 /** The sign of a camp in the view from above, by the place of its fire. */
 export const campSign = ({ x, z }: Vec2) => `far-camp-${x},${z}`;
 
+/** The sign above a home for animals. */
+export const barnSign = ({ x, z }: Vec2) => `barn-${x},${z}`;
+
 /** The sign above a campfire that needs wood. */
 export const fireSign = ({ x, z }: Vec2) => `campfire-${x},${z}`;
 

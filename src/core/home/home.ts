@@ -119,6 +119,7 @@ import { DeepMine, newMine, type MineReport, type MineState } from './deepMine';
 import { Fields, newFields, type FieldsState } from './fields';
 import { newWild, Wild, type WildState } from './wild';
 import { Herds, newHerds, type Cow, type HerdsState } from './herds';
+import { BARN_IDS, isBarn, Livestock } from './livestock';
 import { Fishing, newFish } from './fishing';
 import { Folk, newFolk, type FolkState } from './folk';
 import { type GreatFire, GreatFires, type GreatFiresState } from './greatFire';
@@ -263,7 +264,7 @@ export interface Site extends Vec2 {
 
 /** The menu of something that the hero stands at. The player can walk on without closing it first. */
 export type QuickMenu =
-  | { id: 'chest' | 'field'; piece: Piece; station?: undefined; at?: undefined; cow?: undefined }
+  | { id: 'chest' | 'field' | 'barn'; piece: Piece; station?: undefined; at?: undefined; cow?: undefined }
   /** To milk or to attack. */
   | { id: 'cow'; cow: Cow; piece?: undefined; station?: undefined; at?: undefined }
   /** What has a queue. The mill is no piece, because nobody built it here. */
@@ -363,6 +364,8 @@ export interface AwayReport {
   crops: number;
   /** What helpers rebuilt. */
   built: SiteId[];
+  /** Eggs, wool and milk that wait at home. */
+  animals: Goods;
   /** From the Deep Mine. Null without a crew. */
   mine: MineReport | null;
 }
@@ -429,6 +432,7 @@ export class HomeSim {
   readonly works: Works;
   readonly wild: Wild;
   readonly herds: Herds;
+  readonly livestock: Livestock;
   readonly kitchen: Kitchen;
   readonly hearths: Hearths;
   readonly explorer: Explorer;
@@ -562,6 +566,7 @@ export class HomeSim {
     this.works = new Works(this, state.works);
     this.wild = new Wild(this, state.wild);
     this.herds = new Herds(this, state.herds);
+    this.livestock = new Livestock(this);
     settle(this);
     this.layString();
     this.hero.place(this.freeSpot(START));
@@ -727,6 +732,7 @@ export class HomeSim {
     for (const helper of this.helpers) helper.step(dt);
     this.strangers.step(dt);
     this.herds.step(dt);
+    this.livestock.step(dt);
     this.folk.step(dt);
     this.surprises.step(dt);
     this.village.step(dt);
@@ -778,6 +784,7 @@ export class HomeSim {
     this.fields.pass(dt);
     this.fields.giveWay();
     this.fillPots(dt);
+    this.livestock.pass(dt);
     this.mine.pass(dt, this.crew.pass(dt).busy);
     for (const helper of this.helpers) helper.pass(dt);
     this.dropSeeds(dt);
@@ -804,6 +811,7 @@ export class HomeSim {
     }
     const crops = this.fields.pass(seconds, true);
     this.fillPots(seconds);
+    const animals = this.livestock.away(seconds);
     const { busy, built } = this.crew.pass(seconds);
     const mine = this.mine.crew.length ? this.mine.pass(seconds, busy, true) : null;
     const brought: Goods = {};
@@ -812,7 +820,7 @@ export class HomeSim {
         brought[good] = (brought[good] ?? 0) + n;
     const flour = made('flour') - flourBefore;
     const cloth = made('cloth') - clothBefore;
-    return { brought, bars: countBars() - barsBefore, flour, cloth, trees, crops, built, mine };
+    return { brought, bars: countBars() - barsBefore, flour, cloth, trees, crops, built, animals, mine };
   }
 
   private fillPots(seconds: number): void {
@@ -989,6 +997,7 @@ export class HomeSim {
     this.surprises.stop();
     this.fields.stop();
     this.herds.stop();
+    this.livestock.stop();
     this.still = 0;
     this.menuShut = false;
     if (this.hero.busy) this.hero.stop();
@@ -1014,7 +1023,7 @@ export class HomeSim {
       this.target = null;
       return;
     }
-    if (this.herds.work(dt)) {
+    if (this.herds.work(dt) || this.livestock.work(dt)) {
       this.target = null;
       return;
     }
@@ -1023,6 +1032,11 @@ export class HomeSim {
       return;
     }
     if (!this.asked && this.fields.work(dt)) {
+      this.target = null;
+      return;
+    }
+    // Only where the hero just stopped: an animal that comes by later disturbs nobody.
+    if (this.autoWork && !this.asked && this.still < SETTLE + 0.4 && this.livestock.start()) {
       this.target = null;
       return;
     }
@@ -1699,6 +1713,7 @@ export class HomeSim {
     const camp = this.camps.at(at);
     // The first bed at a campfire is always the player's.
     if (id === 'bed' && !camp?.bed) piece.owner = PLAYER;
+    this.livestock.moveIn(piece);
     const closed = this.pieces.add(piece);
     this.checkChest();
     if (piece.furnace) this.works.furnaceBuilt();
@@ -1802,6 +1817,7 @@ export class HomeSim {
       if (last && list.some((p) => p.suit)) return 'The suits on your stands belong in it';
     }
     if (piece.pot?.fish) return 'There are fish in it';
+    if (piece.barn?.animals.length) return 'Animals live here';
     const tooMuch = stock.tooMuch(cost);
     if (tooMuch) return `No room for the ${GOODS[tooMuch].name.toLowerCase()}`;
     const hung = roleOf(piece.id) && this.pieces.hungOn(piece);
@@ -2005,7 +2021,7 @@ export class HomeSim {
   private get placesHere(): (Piece | Plant)[] {
     const near = (p: Vec2) => distance(p, this.hero.position);
     const places: (Piece | Plant)[] = (
-      ['furnace', 'anvil', 'chest', 'gearchest', 'fishpot', 'loom', 'dummy'] as const
+      ['furnace', 'anvil', 'chest', 'gearchest', 'fishpot', 'loom', 'dummy', ...BARN_IDS] as const
     )
       .map((id) => this.pieces.nearest(id, this.hero.position))
       .filter((p): p is Piece => p !== null && near(p) < STATION_REACH);
@@ -2069,7 +2085,7 @@ export class HomeSim {
       if (offer) return offer;
     }
     const { herds } = this;
-    if (herds.busy) return null;
+    if (herds.busy || this.livestock.busy) return null;
     if (opens && herds.near && !this.asked) {
       const menu: QuickMenu = { id: 'cow', cow: herds.near };
       if (!this.isPutAway(menu)) return { id: 'menu', label: 'Cow', ready: true, menu, run: () => undefined };
@@ -2329,6 +2345,7 @@ export class HomeSim {
       return { id: 'empty', label: 'Empty the fish pot', ready: true, run: () => this.emptyPot(piece) };
     }
     if (!opens || this.putAway.some(({ menu }) => menu.piece === piece)) return null;
+    if (isBarn(piece)) return this.livestock.menuOf(piece);
     if (piece.furnace || piece.loom) return this.works.menuOf(this.works.stationOf(piece));
     const menu: QuickMenu = { id: 'chest', piece };
     return { id: 'menu', label: pieceInfo(piece.id).name, ready: true, menu, run: () => undefined };

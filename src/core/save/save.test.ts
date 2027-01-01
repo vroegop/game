@@ -678,6 +678,10 @@ describe('game save', () => {
       {},
     );
   });
+  it('takes a home of version 50 as it is, without any animals', () => {
+    const { player, home, settings } = defaultSave();
+    expect(fromVersion(50, { settings, player, home }).home).toEqual(home);
+  });
   it('keeps the stones in jewelry and the crew of the mine', () => {
     const save = defaultSave();
     save.player.items.worn.ring = { id: 'plainring', stone: { id: 'jade', size: 2 } };

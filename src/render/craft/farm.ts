@@ -630,6 +630,58 @@ const MEALS = {
     loaf.rotation.y = 0.15;
     g.add(loaf);
   },
+  omelette: (g: Group, models: Models) => {
+    const { white, yolk } = palette.egg;
+    const { omelette } = palette.meals;
+    g.add(models.make('plate', 1.2));
+    // Folded over, with an egg on it.
+    block(g, disc, { color: omelette[1], at: [0, 0.13, 0], size: [0.38, 0.07, 0.33], turn: [0, 0.4, 0] });
+    block(g, round, {
+      color: omelette[0],
+      at: [-0.02, 0.17, -0.06],
+      size: [0.37, 0.12, 0.23],
+      turn: [0, 0.3, 0],
+    });
+    block(g, round, {
+      color: white,
+      at: [0.03, 0.285, -0.02],
+      size: [0.2, 0.035, 0.17],
+      turn: [0, 0.5, 0.04],
+    });
+    block(g, round, { color: white, at: [0.13, 0.27, 0.04], size: [0.11, 0.03, 0.1] });
+    block(g, round, { color: yolk, at: [0.03, 0.315, -0.02], size: [0.085, 0.055, 0.085], fade: 0.2 });
+    block(g, round, { color: crops.tomato, at: [-0.27, 0.19, 0.2], size: [0.075, 0.07, 0.075] });
+    block(g, round, { color: crops.tomato, at: [-0.14, 0.18, 0.27], size: [0.065, 0.06, 0.065] });
+    herb(g, 0.24, 0.17, 0.17, 0.16);
+    herb(g, 0.27, 0.13, 0.14, 0.16);
+  },
+  cake: (g: Group, models: Models) => {
+    const { cake, pancake } = palette.meals;
+    const [cream] = palette.plate;
+    g.add(models.make('plate', 1.2));
+    for (const [i, y] of [0.18, 0.36].entries()) {
+      block(g, shapes.cylinder, {
+        color: pancake[0],
+        at: [0, y, 0],
+        size: [0.37 - i * 0.01, 0.13, 0.37 - i * 0.01],
+        worn: 0.025,
+      });
+      block(g, disc, {
+        color: cream,
+        at: [0, y + 0.09, 0],
+        size: [0.395 - i * 0.01, 0.06, 0.395 - i * 0.01],
+      });
+    }
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2;
+      const [x, z] = [Math.cos(a) * 0.37, Math.sin(a) * 0.37];
+      block(g, round, { color: cream, at: [x, 0.42 - (i % 3) * 0.03, z], size: [0.055, 0.075, 0.055] });
+      if (i % 2) continue;
+      block(g, round, { color: cake, at: [x * 0.66, 0.53, z * 0.66], size: [0.075, 0.07, 0.075] });
+    }
+    block(g, round, { color: cream, at: [0, 0.51, 0], size: [0.12, 0.07, 0.12] });
+    block(g, round, { color: cake, at: [0, 0.6, 0], size: [0.09, 0.085, 0.09] });
+  },
 } satisfies Record<string, (this: void, g: Group, models: Models) => void>;
 export type HarvestMeal = keyof typeof MEALS;
 export const harvestMeal = (models: Models, id: HarvestMeal): Group => made((g) => MEALS[id](g, models));

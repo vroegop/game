@@ -1,15 +1,16 @@
 import type { PictureId } from '../../assets/pictures';
-import { entries, FIRE, JOBS, LANDMARKS, REPAIRS, total, VILLAGE } from '../../core/data';
+import { entries, FIRE, JOBS, LANDMARKS, livestockInfo, REPAIRS, total, VILLAGE } from '../../core/data';
 import type { BuildState } from '../../core/home/crew';
 import type { Neighbor } from '../../core/home/folk';
 import type { HearthState } from '../../core/home/hearths';
 import type { Helper } from '../../core/home/helpers';
+import { whoIn, type Barn } from '../../core/home/livestock';
 import type { Station } from '../../core/home/works';
 import { distance } from '../../core/math';
 import { useLive } from '../../app/live';
 import { FIRE_PICTURES, landmarkPicture } from '../../app/names';
 import { useMessages } from '../../app/messages';
-import { buildSign, campSign, fireSign, overlay } from '../../app/overlay';
+import { barnSign, buildSign, campSign, fireSign, overlay } from '../../app/overlay';
 import { useGame } from '../../app/store';
 import { Cost } from '../../ui/Cost';
 import { Icon } from '../../ui/Icon';
@@ -22,6 +23,7 @@ export function Signs({ hidden }: { hidden: boolean }) {
   const hearths = useLive((g) => g.home.hearths.list);
   const helpers = useLive((g) => g.home.helpers);
   const builds = useLive((g) => g.home.crew.list);
+  const barns = useLive((g) => g.home.livestock.barns);
   const overview = useGame((s) => s.overview);
   const strangers = useLive((g) => g.home.strangers.list);
   const campers = useLive((g) => g.home.folk.campers);
@@ -59,6 +61,9 @@ export function Signs({ hidden }: { hidden: boolean }) {
       ))}
       {hearths.map((hearth) => (
         <HearthSign key={fireSign(hearth)} hearth={hearth} />
+      ))}
+      {barns.map((barn) => (
+        <AnimalSign key={barnSign(barn)} barn={barn} />
       ))}
       {overview && <FarSigns />}
       <div ref={overlay.ref('cast-ring')} className="cast-ring">
@@ -287,6 +292,27 @@ function HearthSign({ hearth }: { hearth: HearthState }) {
         <Picture id="wood" />
       </Ring>
       <small>!</small>
+    </div>
+  );
+}
+
+/** Above a home for animals: what waits there, or that the trough is empty. */
+function AnimalSign({ barn }: { barn: Barn }) {
+  const { livestock } = useGame((s) => s.game.home);
+  const { gives, eats, loves } = livestockInfo(whoIn(barn));
+  const goods = useLive(() => livestock.chores(barn).goods);
+  const isHungry = useLive(() => barn.barn.animals.length > 0 && barn.barn.feed < eats);
+  const isOpen = useLive(() => livestock.open === barn);
+  return (
+    <div
+      ref={overlay.ref(barnSign(barn))}
+      className={`furnace-sign ${goods ? '' : 'hearth-sign'}`}
+      hidden={isOpen || (!goods && !isHungry)}
+    >
+      <Ring part={0}>
+        <Picture id={goods ? gives : loves} />
+      </Ring>
+      <small>{goods || '!'}</small>
     </div>
   );
 }

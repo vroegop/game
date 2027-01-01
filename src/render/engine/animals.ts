@@ -5,6 +5,7 @@ import {
   type Bone,
   BufferAttribute,
   BufferGeometry,
+  Box3,
   Color,
   Group,
   LoopOnce,
@@ -16,8 +17,14 @@ import {
   Sphere,
 } from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { lerp } from '../../core/math';
 import { plain } from './geometry';
 import { paint } from './paint';
+
+/** The size of wool that was just cut off. */
+const SHORN = 0.44;
+/** Cells along the longest side of an animal, for the coarse shape of its shadow. */
+const SHADOW_CELLS = 9;
 
 /** What `tools/animals` gives every animal. */
 export type AnimalClip = 'idle' | 'look' | 'graze' | 'walk' | 'run' | 'hurt' | 'fall';
@@ -31,6 +38,8 @@ export class Animal {
   readonly joints: BufferAttribute;
   readonly weights: BufferAttribute;
   readonly index: BufferAttribute;
+  /** Fewer triangles between the same corners, for shadows and for the view from above. */
+  readonly coarse: readonly number[];
   /** How light each corner is, and which part it belongs to. */
   private readonly marks: BufferAttribute;
   /** The bones, without the shape. */
@@ -52,6 +61,7 @@ export class Animal {
     this.weights = plain(skinWeight!, 4);
     this.marks = plain(color!, 3);
     this.index = geometry.index!;
+    this.coarse = coarseIndex(this.position, this.joints, this.index);
     this.boneNames = skeleton.bones.map((bone) => bone.name);
     this.inverses = skeleton.boneInverses;
     skin!.removeFromParent();
@@ -62,7 +72,7 @@ export class Animal {
     return this.clips.get(id)!;
   }
   paintInto(out: Float32Array, first: number, coat: Coat): void {
-    const colors = coat.map((color) => new Color(color));
+    const colors = coat.map((color) => new Color(color || '#ffffff'));
     const { marks } = this;
     for (let i = 0; i < marks.count; i++) {
       const part = colors[Math.round((marks.getY(i) * 255) / 16)]!;
@@ -70,6 +80,25 @@ export class Animal {
       out.set([part.r * shade, part.g * shade, part.b * shade], (first + i) * 3);
     }
   }
+}
+
+/** Corners that lie close together on the same bone become one of them. */
+function coarseIndex(position: BufferAttribute, joints: BufferAttribute, index: BufferAttribute): number[] {
+  const { min, max } = new Box3().setFromBufferAttribute(position);
+  const cell = Math.max(max.x - min.x, max.y - min.y, max.z - min.z) / SHADOW_CELLS;
+  const first = new Map<string, number>();
+  const corners = Array.from({ length: position.count }, (_, i) => {
+    const at = [position.getX(i), position.getY(i), position.getZ(i)].map((v) => Math.round(v / cell));
+    const key = [...at, joints.getX(i)].join();
+    if (!first.has(key)) first.set(key, i);
+    return first.get(key)!;
+  });
+  const out: number[] = [];
+  for (let i = 0; i < index.count; i += 3) {
+    const [a, b, c] = [corners[index.getX(i)]!, corners[index.getX(i + 1)]!, corners[index.getX(i + 2)]!];
+    if (a !== b && b !== c && c !== a) out.push(a, b, c);
+  }
+  return out;
 }
 
 interface Member {
@@ -84,6 +113,10 @@ export class HerdMesh {
   /** Has to stay at the origin. The members move, and it holds what they are drawn with. */
   readonly object = new Group();
   readonly mesh: SkinnedMesh;
+  /** Seen from high above, where the coarse shape is enough. */
+  isFar = false;
+  /** Where the coarse shape begins in the list of triangles. */
+  private readonly fine: number;
   private readonly kind: Animal;
   private readonly members: Member[];
 
@@ -100,6 +133,7 @@ export class HerdMesh {
       skinWeight: new Float32Array(count * 4 * coats.length),
     };
     const index: number[] = [];
+    const coarse: number[] = [];
     this.members = coats.map((coat, i) => {
       const first = i * count;
       shape.position.set(kind.position.array, first * 3);
@@ -108,6 +142,7 @@ export class HerdMesh {
       kind.joints.array.forEach((joint, k) => (shape.skinIndex[first * 4 + k] = joint + bones.length));
       kind.paintInto(shape.color, first, coat);
       kind.index.array.forEach((corner) => index.push(corner + first));
+      kind.coarse.forEach((corner) => coarse.push(corner + first));
       const rig = kind.rig.clone(true);
       const root = new Group().add(rig);
       this.object.add(root);
@@ -118,13 +153,37 @@ export class HerdMesh {
     const geometry = new BufferGeometry();
     for (const [name, values] of Object.entries(shape))
       geometry.setAttribute(name, new BufferAttribute(values, name.startsWith('skin') ? 4 : 3));
-    geometry.setIndex(index);
+    geometry.setIndex([...index, ...coarse]);
+    this.fine = index.length;
     this.mesh = new SkinnedMesh(geometry, paint);
     this.mesh.bind(new Skeleton(bones, inverses), new Matrix4());
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     // Whoever moves the members keeps this around them.
     this.mesh.boundingSphere = new Sphere();
     this.object.add(this.mesh);
+    const show = (isCoarse: boolean) =>
+      geometry.setDrawRange(isCoarse ? this.fine : 0, isCoarse ? coarse.length : this.fine);
+    // Nobody sees the difference in a shadow.
+    this.mesh.onBeforeShadow = () => show(true);
+    this.mesh.onAfterShadow = () => show(this.isFar);
+    this.mesh.onBeforeRender = () => show(this.isFar);
+    show(false);
+  }
+  /** How much wool a sheep has, from 0 to 1. Without any it is hidden under the skin. */
+  wool(i: number, part: number): void {
+    const { kind } = this;
+    const size = lerp(SHORN, 1, part);
+    kind.boneNames.forEach((name, k) => {
+      if (name.startsWith('Wool'))
+        this.mesh.skeleton.bones[i * kind.boneNames.length + k]!.scale.setScalar(size);
+    });
+  }
+  /** A young one has a large head. */
+  head(i: number, size: number): void {
+    const { kind } = this;
+    this.mesh.skeleton.bones[i * kind.boneNames.length + kind.boneNames.indexOf('Head')]!.scale.setScalar(
+      size,
+    );
   }
   /** What to move, turn and scale. */
   root(i: number): Group {

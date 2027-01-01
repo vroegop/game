@@ -20,6 +20,7 @@ import {
   ISLET_IDS,
   LANDMARK_IDS,
   LANDMARKS,
+  INVITE,
   LAYERS,
   mealInfo,
   MILLING,
@@ -116,6 +117,26 @@ export function todoOf(home: HomeSim, id: QuestId): Todo[] {
     case 'pyre':
     case 'light':
       return fireOf('home', (questInfo(id).of ?? 1) - 1);
+    case 'eggs':
+      return [
+        line('Build a hen house', pieces.has('henhouse')),
+        line(
+          'Fill the trough',
+          pieces.barns.some(
+            ({ id: barn, barn: { feed, animals } }) =>
+              barn === 'henhouse' && (feed > 0 || animals.some((hen) => hen.left || hen.ready)),
+          ),
+        ),
+        counted('Collect eggs', count, of),
+      ];
+    case 'sheep':
+      return [line('Build a sheepfold', pieces.has('sheepfold')), counted('Shear wool', count, of)];
+    case 'homecow':
+      return [
+        line('Build a cow shed', pieces.has('cowshed')),
+        line('Bring 6 carrots', stock.has(INVITE)),
+        line('Invite a cow in the wild', false),
+      ];
     case 'homePoppy':
       return wishesOf('poppy');
     case 'homeTorben':

@@ -21,6 +21,7 @@ export const PAGES = {
     name: 'Garden',
     ids: ['seed', 'field', 'well', 'scarecrow', 'parasol', 'sandcastle', 'fishpot'],
   },
+  animals: { name: 'Animals', ids: ['henhouse', 'sheepfold', 'cowshed'] },
   living: {
     name: 'Living',
     ids: ['stool', 'table', 'armchair', 'sofa', 'rug', 'cowrug', 'bookcase', 'cabinet'],
@@ -56,11 +57,11 @@ export const PAGES = {
 export type PageId = keyof typeof PAGES;
 export const PAGE_IDS = Object.keys(PAGES) as PageId[];
 
-/** The tabs, each with a picture. Only furniture has more than one page. */
+/** The tabs, each with a picture. Some have more than one page. */
 export const SHELVES = {
   house: { name: 'House', picture: 'house', pages: ['house'] },
   camp: { name: 'Camp', picture: 'campfire', pages: ['camp'] },
-  garden: { name: 'Garden', picture: 'field', pages: ['garden'] },
+  garden: { name: 'Garden', picture: 'field', pages: ['garden', 'animals'] },
   furniture: {
     name: 'Furniture',
     picture: 'armchair',

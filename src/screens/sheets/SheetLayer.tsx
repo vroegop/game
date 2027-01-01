@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import { type SheetId, useGame } from '../../app/store';
 import { useLinger } from '../../ui/hooks';
+import { AnimalsSheet } from './AnimalsSheet';
 import { AnvilSheet } from './AnvilSheet';
 import { AwaySheet } from './AwaySheet';
 import { BoardSheet } from './BoardSheet';
@@ -29,6 +30,7 @@ const sheets: Record<SheetId, ComponentType<SheetProps>> = {
   quests: QuestSheet,
   map: MapSheet,
   anvil: AnvilSheet,
+  animals: AnimalsSheet,
   gearchest: GearChestSheet,
   kitchen: KitchenSheet,
   helpers: HelpersSheet,

@@ -20,11 +20,14 @@ export const WEAVING = { gives: 'cloth', needs: { cotton: 2 }, time: 40, xp: 25 
   time: number;
   xp: number;
 };
+/** Wool is as good as cotton. */
+export const SPINNING = { ...WEAVING, needs: { wool: 2 } } as const;
 /** Everything that can wait in a queue. */
 export const JOBS = {
   ...SMELT,
   flour: { ...MILLING, level: 1 },
   cloth: { ...WEAVING, level: 1 },
+  woolcloth: { ...SPINNING, level: 1 },
 } satisfies Record<string, Job>;
 export type JobId = keyof typeof JOBS;
 export const JOB_IDS = Object.keys(JOBS) as JobId[];
@@ -62,7 +65,7 @@ export const STATIONS = {
     larger: 'Larger mill',
   },
   loom: {
-    jobs: ['cloth'],
+    jobs: ['cloth', 'woolcloth'],
     places: 6,
     upgrades: [
       { places: 10, cost: { willow: 20, ironbar: 4 } },

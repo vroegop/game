@@ -65,6 +65,9 @@ import {
   type Goods,
   type IsleId,
   type LandmarkId,
+  type LivestockId,
+  livestockInfo,
+  INVITE,
   type LooseId,
   type OuterId,
   type MealId,
@@ -191,7 +194,11 @@ export type Step =
   | { do: 'runes' }
   | { do: 'needle' }
   /** At the loom, and in its menu. */
-  | { do: 'weave'; isOpen: boolean };
+  | { do: 'weave'; isOpen: boolean }
+  /** At home with the animals: fill their trough, take what they have, or come back later. */
+  | { do: 'feed' | 'tend' | 'letgrow'; who: LivestockId }
+  /** Beside a cow in the wild. */
+  | { do: 'invite' };
 
 /** A Great Fire as a place to go to. */
 export type FireSite = `fire:${FireId}`;
@@ -520,6 +527,15 @@ export class Guide {
       }
       case 'milk':
         return this.cow();
+      case 'henhouse':
+      case 'eggs':
+      case 'young':
+      case 'bond':
+        return this.toAnimals('hen');
+      case 'sheep':
+        return this.toAnimals('sheep');
+      case 'homecow':
+        return this.toHomeCow();
       case 'carrots':
       case 'farmer':
       case 'perfect':
@@ -1193,6 +1209,8 @@ export class Guide {
       if (good === 'fish') return this.fish();
       if (isCrop(good)) return this.toField(good);
       if (good === 'milk' || good === 'beef' || good === 'hide') return this.cow(good === 'milk');
+      if (good === 'egg') return this.toAnimals('hen');
+      if (good === 'wool') return this.toAnimals('sheep');
       if (good === 'flour') return this.toMill(n);
       if (isPart(good)) return { type: 'gate', gate: this.home.gate };
       if (isBar(good)) return this.smelting(good, n);
@@ -1204,6 +1222,37 @@ export class Guide {
       return isRock(good) ? this.mine(good) : null;
     }
     return null;
+  }
+  /** What a home for animals takes, and then what they need. */
+  private toAnimals(who: LivestockId): Landmark | null {
+    const { livestock, pieces, hero, player, fields } = this.home;
+    const { home: id, eats, n } = livestockInfo(who);
+    const piece = pieces.nearest(id, hero.position);
+    if (!piece?.barn) return this.toHomeFor(id);
+    const { animals, feed } = piece.barn;
+    const at: Landmark = { type: 'piece', piece };
+    if (animals.some(({ ready }) => ready * n > 0)) this.step = { do: 'tend', who };
+    else if (feed >= eats || animals.some(({ left }) => left > 0)) this.step = { do: 'letgrow', who };
+    else if (livestock.feeds.some((crop) => player.stock.count(crop))) this.step = { do: 'feed', who };
+    else return this.toField(fields.last === 'onion' || fields.last === 'cotton' ? 'carrot' : fields.last);
+    return at;
+  }
+  /** The place for animals, and until it is open the field that teaches about them. */
+  private toHomeFor(piece: PieceId): Landmark | null {
+    const lock = this.home.lockOn(piece);
+    if (!lock) return this.toBuild(piece);
+    const field = this.toField();
+    this.step = { do: 'open', piece, lock };
+    return field;
+  }
+  private toHomeCow(): Landmark | null {
+    const { livestock, herds } = this.home;
+    const cow = herds.closest(false);
+    if (!cow || !livestock.shedFor(cow.body.position)) return this.toHomeFor('cowshed');
+    const source = this.sourceOf(INVITE);
+    if (source) return source;
+    this.step = { do: 'invite' };
+    return { type: 'cow', at: cow.body.position };
   }
   /** The closest cow, or the closest one that has milk. */
   private cow(milk = true): Landmark | null {

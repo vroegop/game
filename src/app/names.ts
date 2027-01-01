@@ -12,6 +12,7 @@ import {
   type CaptainId,
   type FireId,
   type LandmarkId,
+  type LivestockId,
   type ItemId,
   type WareId,
   type Loot,
@@ -25,6 +26,10 @@ export const itemPicture = (id: ItemId): PictureId => (id === 'rod1' ? 'rod' : i
 /** The tool that the player has now, or the first one there is. */
 export const toolPicture = (tool: WareId, tier: Tier): PictureId =>
   itemPicture((itemOf(tool, tier) ?? forgedFor(tool)[0]!).id);
+
+/** An animal of the player, in its own colors. */
+export const animalPicture = (who: LivestockId, coat = 0): PictureId =>
+  coat ? (`${who}${coat}` as PictureId) : who;
 
 /** The Great Fires as they look when they burn. */
 export const FIRE_PICTURES = {

@@ -56,6 +56,8 @@ export const GOODS = {
   worm: { name: 'Worm' },
   glowcap: { name: 'Glowcap' },
   milk: { name: 'Milk' },
+  egg: { name: 'Eggs' },
+  wool: { name: 'Wool' },
   beef: { name: 'Beef' },
   hide: { name: 'Cowhide' },
   fish: { name: 'Fish' },
@@ -74,6 +76,8 @@ export const GOODS = {
   bread: { name: 'Fresh bread' },
   pancakes: { name: 'Pancakes' },
   pumpkinpie: { name: 'Pumpkin pie' },
+  omelette: { name: 'Omelette' },
+  cake: { name: 'Cream cake' },
 } as const;
 
 export type GoodId = keyof typeof GOODS;

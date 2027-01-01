@@ -1391,3 +1391,62 @@ test('the player chooses between milk and meat beside a cow', async ({ page }) =
     .poll(() => ask(page, (g) => g.home.herds.list[0]!.cows.some((cow) => cow.gone)), { timeout: 40_000 })
     .toBe(true);
 });
+
+test('animals at home give eggs, eat from their trough and get company from the wild', async ({ page }) => {
+  await start(page, ({ player, home }) => {
+    player.quests = { counts: {}, done: [...FIRST_DAY], pinned: 'eggs' };
+    player.stock.hasChest = true;
+    player.stock.pack = { carrot: 12 };
+    player.xp.farming = 20_000;
+    const animal = { coat: 0, pets: 0, petted: false, left: 0, ready: 0, grows: 0, born: false };
+    const [x, z] = [Math.round(CAMP.x), Math.round(CAMP.z)];
+    const at = (dx: number, dz: number) => ({ x: x + dx, z: z + dz, turn: 0, key: `${x + dx},${z + dz}` });
+    home.pieces.push(
+      {
+        id: 'henhouse',
+        ...at(-5, 2),
+        barn: {
+          feed: 0,
+          animals: [
+            { ...animal, name: 'Pip', ready: 2 },
+            { ...animal, name: 'Dot', coat: 3, born: true },
+          ],
+        },
+      },
+      { id: 'cowshed', ...at(5, -3), barn: { feed: 0, animals: [] } },
+    );
+  });
+  await ask(page, (g) => {
+    const house = g.home.livestock.barns[0]!;
+    g.home.hero.place({ x: house.x - 0.4, z: house.z + 1.3 });
+  });
+  const menu = page.getByRole('region', { name: 'Hen house' });
+  await expect(menu.getByText('The trough is empty')).toBeVisible();
+  await menu.getByRole('button', { name: /^Put carrots in the trough/ }).tap();
+  await expect(menu.getByText(/^Food for/)).toBeVisible();
+  await expect.poll(() => ask(page, (g) => g.player.stock.count('carrot'))).toBe(11);
+
+  await menu.getByRole('button', { name: /^Your hens/ }).tap();
+  const sheet = page.getByRole('dialog', { name: 'Your hens' });
+  await expect(sheet.getByText('Has 2 eggs for you')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Let Dot move to the village for 48 coins' }).tap();
+  await sheet.getByRole('button', { name: 'Yes, let Dot go' }).tap();
+  await expect.poll(() => ask(page, (g) => g.player.stock.coins)).toBe(48);
+  await page.keyboard.press('Escape');
+
+  await menu.getByRole('button', { name: /^Look after all/ }).tap();
+  await expect.poll(() => ask(page, (g) => g.player.stock.count('egg')), { timeout: 20_000 }).toBe(2);
+
+  await ask(page, (g) => {
+    const { hero, herds } = g.home;
+    const { position, yaw } = herds.list[0]!.cows[0]!.body;
+    hero.place({ x: position.x + Math.cos(yaw) * 1.4, z: position.z - Math.sin(yaw) * 1.4 });
+    herds.stop();
+  });
+  await page
+    .getByRole('region', { name: 'Cow' })
+    .getByRole('button', { name: /^Take it home/ })
+    .tap();
+  await expect.poll(() => ask(page, (g) => g.home.livestock.barns[1]!.barn.animals.length)).toBe(1);
+  await expect(page.getByText(/moves in$/)).toBeVisible();
+});

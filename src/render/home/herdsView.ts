@@ -1,19 +1,14 @@
 import type { Group } from 'three';
 import { COW } from '../../core/data';
 import type { Cow, Herd } from '../../core/home/herds';
-import { angleDelta, damp, distance, lerp } from '../../core/math';
+import { damp, distance, lerp } from '../../core/math';
 import { dial } from '../craft/marks';
 import { HerdMesh } from '../engine/animals';
 import { frame } from '../engine/frame';
-import { isHidden } from '../engine/sight';
 import type { Stage, View } from '../engine/stage';
 import { palette } from '../palette';
+import { drawnFrom, enclose, follow } from './herdShape';
 
-/** Paces between the hero and a herd that is drawn, from close by and from high above. */
-const DRAWN = 48;
-const DRAWN_ABOVE = 90;
-/** From here on shadows are too small to see. */
-const NO_SHADOWS = 0.5;
 /** How large the bucket is, and how far from the hero. */
 const BUCKET = 0.8;
 const BUCKET_FROM = 0.62;
@@ -43,12 +38,10 @@ export class HerdsView implements View {
     stage.lay(this.ring);
   }
 
-  private make(herd: Herd, number: number): Drawn {
-    const { cows: coats } = palette;
-    // Most cows of a herd look alike.
+  private make(herd: Herd): Drawn {
     const shape = new HerdMesh(
-      this.stage.models.cow,
-      herd.cows.map((_, i) => coats[(number + (i % 3 === 2 ? 1 : 0)) % coats.length]!),
+      this.stage.models.animals.cow,
+      herd.cows.map(({ coat }) => palette.coats.cow[coat]!),
     );
     herd.cows.forEach((cow, i) => {
       const root = shape.root(i);
@@ -64,12 +57,12 @@ export class HerdsView implements View {
   update(): void {
     const { stage } = this;
     const { herds, hero } = stage.game.home;
-    const far = stage.overview ? DRAWN_ABOVE : DRAWN;
-    herds.list.forEach((herd, number) => {
+    const far = drawnFrom(stage);
+    herds.list.forEach((herd) => {
       const near = distance(herd.at, hero.position) < far;
       let drawn = this.drawn.get(herd);
       if (!near && !drawn) return;
-      if (!drawn) this.drawn.set(herd, (drawn = this.make(herd, number)));
+      if (!drawn) this.drawn.set(herd, (drawn = this.make(herd)));
       this.draw(drawn, near);
     });
     this.drawRing(herds.hunted);
@@ -78,27 +71,13 @@ export class HerdsView implements View {
   private draw({ herd, shape, blows, gone }: Drawn, near: boolean): void {
     const { stage } = this;
     const { mesh } = shape;
-    const sphere = mesh.boundingSphere!;
-    // Around all that are there.
-    let [x, z, n] = [0, 0, 0];
-    for (const cow of herd.cows) {
-      if (cow.gone) continue;
-      x += cow.body.position.x;
-      z += cow.body.position.z;
-      n += 1;
-    }
-    let reach = 0;
-    if (n) {
-      [x, z] = [x / n, z / n];
-      for (const cow of herd.cows)
-        if (!cow.gone) reach = Math.max(reach, distance(cow.body.position, { x, z }));
-    }
-    sphere.center.set(x, stage.heightAt(x, z) + 1, z);
-    sphere.radius = reach + 3;
-    mesh.visible = near && n > 0 && stage.sees({ x, y: 1, z }, reach + 5);
-    mesh.castShadow = stage.overview < NO_SHADOWS;
+    enclose(
+      stage,
+      shape,
+      herd.cows.filter((cow) => !cow.gone).map(({ body }) => body),
+      near,
+    );
     herd.cows.forEach((cow, i) => {
-      const root = shape.root(i);
       if (cow.gone !== gone[i]) {
         gone[i] = cow.gone;
         const { x: ax, z: az } = cow.body.position;
@@ -106,13 +85,7 @@ export class HerdsView implements View {
           stage.dust({ x: ax, y: 0.5, z: az }, 20, 0.3);
         }
       }
-      const { position, previous, yaw } = cow.body;
-      root.position.x = lerp(previous.x, position.x, frame.alpha);
-      root.position.z = lerp(previous.z, position.z, frame.alpha);
-      root.rotation.y = previous.yaw + angleDelta(previous.yaw, yaw) * frame.alpha;
-      // Bones without any size leave nothing to draw.
-      root.visible = !cow.gone && !isHidden(position);
-      root.children[0]!.scale.setScalar(root.visible ? 1 : 0);
+      follow(shape, i, cow.body, !cow.gone);
       this.pose(cow, i, shape, blows);
     });
     if (mesh.visible) shape.update(frame.delta);

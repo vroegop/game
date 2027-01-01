@@ -25,7 +25,7 @@ export function AwaySheet({ leaving, onClose }: SheetProps) {
   // Closing the sheet clears the report, and the sheet still has to leave the screen.
   const [report] = useState(() => useGame.getState().away);
   if (!report) return null;
-  const { brought, bars, flour, cloth, trees, crops, built, mine } = report;
+  const { brought, bars, flour, cloth, trees, crops, built, mine, animals } = report;
   const lines: [PictureId, string][] = [];
   for (const [good, n] of entries(brought))
     lines.push([good, `Your helpers brought ${n} ${GOODS[good].name.toLowerCase()}`]);
@@ -39,6 +39,8 @@ export function AwaySheet({ leaving, onClose }: SheetProps) {
   if (cloth) lines.push(['cloth', `The loom made ${plural(cloth, 'piece', 'pieces')} of cloth`]);
   if (trees) lines.push(['tree', `${plural(trees, 'tree', 'trees')} grew up`]);
   if (crops) lines.push(['field', `${plural(crops, 'patch is', 'patches are')} ready to harvest`]);
+  for (const [good, n] of entries(animals))
+    lines.push([good, `Your animals have ${n} ${GOODS[good].name.toLowerCase()} for you`]);
   if (mine?.pieces) lines.push(['minecart', mineNews(mine)]);
   if (mine?.stones)
     lines.push(['amber', `${plural(mine.stones, 'precious stone lies', 'precious stones lie')} in the cart`]);

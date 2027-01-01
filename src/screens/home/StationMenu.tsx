@@ -3,11 +3,15 @@ import { useLive } from '../../app/live';
 import { overlay } from '../../app/overlay';
 import { CAN_FILLS, WATER_HELPS } from '../../app/feedback';
 import { say } from '../../app/messages';
-import { toolPicture } from '../../app/names';
+import { animalPicture, toolPicture } from '../../app/names';
 import { useGame } from '../../app/store';
 import {
   COW,
   cropInfo,
+  feedOf,
+  INVITE,
+  livestockInfo,
+  type FeedId,
   FIRE,
   FUEL,
   GOOD_IDS,
@@ -23,6 +27,8 @@ import {
   type GoodId,
   type JobId,
 } from '../../core/data';
+import type { Cow } from '../../core/home/herds';
+import { whoIn, type Barn } from '../../core/home/livestock';
 import type { HearthState } from '../../core/home/hearths';
 import type { QuickMenu as Menu } from '../../core/home/home';
 import type { Station } from '../../core/home/works';
@@ -57,6 +63,7 @@ const menus = {
   chest: ChestMenu,
   field: FieldMenu,
   cow: CowMenu,
+  barn: BarnMenu,
 } satisfies Record<Exclude<Menu['id'], 'campfire'>, unknown>;
 
 /** The menu of what the hero stands at. It opens and closes by itself. */
@@ -108,7 +115,7 @@ function QueueMenu({ menu, leaving }: Props) {
   const queue = useRef<HTMLButtonElement>(null);
   const isWanted = (job: JobId) => {
     if (step?.do === 'smelt') return JOBS[job].gives === step.bar;
-    return (step?.do === 'grind' && job === 'flour') || (step?.do === 'weave' && job === 'cloth');
+    return (step?.do === 'grind' && job === 'flour') || (step?.do === 'weave' && JOBS[job].gives === 'cloth');
   };
   const top = (
     <>
@@ -147,7 +154,8 @@ function JobCard({ job, isFull, isWanted, onFull }: JobProps) {
   const canPay = useLive(() => player.stock.has(needs));
   const count = useLive(() => player.stock.count(gives));
   const price = useRef<HTMLSpanElement>(null);
-  const { name } = GOODS[gives];
+  // Two ways to the same cloth are told apart by what goes in.
+  const name = job === 'woolcloth' ? 'Wool cloth' : GOODS[gives].name;
   const add = () => {
     if (home.works.add(job)) return;
     if (canPay && isKnown) onFull();
@@ -474,7 +482,7 @@ function About({ good, stock }: { good: GoodId; stock: Stock }) {
 
 // ---------- A cow ----------
 
-/** Milk or meat. Nothing happens to the cow before the player picks one. */
+/** Milk, meat or a new home. Nothing happens to the cow before the player picks one. */
 function CowMenu({ menu, leaving }: Props) {
   const { home, player } = useGame((s) => s.game);
   const cow = menu.cow!;
@@ -510,7 +518,192 @@ function CowMenu({ menu, leaving }: Props) {
         <b>Attack</b>
         <span className="quick-card__about">Beef and hide</span>
       </QuickCard>
+      <InviteCard cow={cow} />
     </Panel>
+  );
+}
+
+/** For whoever has a cow shed on this land: the cow comes to live there. */
+function InviteCard({ cow }: { cow: Cow }) {
+  const { home, player } = useGame((s) => s.game);
+  const { livestock, herds } = home;
+  const hasShed = useLive(() => livestock.barns.some((barn) => whoIn(barn) === 'cow'));
+  const hasPlace = useLive(() => !!livestock.shedFor(cow.body.position));
+  const canPay = useLive(() => player.stock.has(INVITE));
+  const isWanted = useLive(() => home.guide.next().step?.do === 'invite');
+  const price = useRef<HTMLSpanElement>(null);
+  if (!hasShed) return null;
+  return (
+    <QuickCard
+      label={hasPlace ? 'Take it home to live in your cow shed' : 'Your cow shed has no free place'}
+      className={isWanted && hasPlace && canPay ? 'quick-card--wanted' : ''}
+      off={!hasPlace || !canPay}
+      onPick={() => !herds.invite(cow) && refuse(price.current)}
+    >
+      <Picture id="cowshed" />
+      <b>Take home</b>
+      <span ref={price} className="quick-card__about">
+        {hasPlace ? <Cost goods={INVITE} /> : 'No free place'}
+      </span>
+    </QuickCard>
+  );
+}
+
+// ---------- A home for animals ----------
+
+/** Look after everybody with one tap, and fill the trough with what grows on the fields. */
+function BarnMenu({ menu, leaving }: Props) {
+  const { home } = useGame((s) => s.game);
+  const { livestock } = home;
+  const barn = menu.piece as Barn;
+  const who = whoIn(barn);
+  const { name, herd } = livestockInfo(who);
+  const feeds = useLive(() => livestock.feeds);
+  const wanted = useLive(() => {
+    const { step } = home.guide.next();
+    return step?.do === 'feed' && step.who === who;
+  });
+  const trough = useRef<HTMLSpanElement>(null);
+  const openSheet = useGame((s) => s.openSheet);
+  const animals = useLive(() => barn.barn.animals);
+  const count = useLive(() => animals.length);
+  return (
+    <Panel
+      label={pieceInfo(barn.id).name}
+      leaving={leaving}
+      top={<Trough barn={barn} isWanted={wanted} ref={trough} />}
+    >
+      {count > 0 && <LookAfter barn={barn} />}
+      {feeds.map((crop) => (
+        <Feed key={crop} crop={crop} barn={barn} onFull={() => refuse(trough.current)} />
+      ))}
+      <QuickCard label={`Your ${herd.toLowerCase()}, ${count}`} onPick={() => openSheet('animals')}>
+        <Picture id={animalPicture(who, animals[0]?.coat)} />
+        <i className="quick-card__count">{count}</i>
+        <b>{herd}</b>
+        <span className="quick-card__about">{count ? 'Who is who' : `No ${name.toLowerCase()} yet`}</span>
+      </QuickCard>
+    </Panel>
+  );
+}
+
+interface TroughProps {
+  barn: Barn;
+  isWanted: boolean;
+  ref: Ref<HTMLSpanElement>;
+}
+/** What is in the trough, how long it lasts, and a button for as much as fits. */
+function Trough({ barn, isWanted, ref }: TroughProps) {
+  const { home, player } = useGame((s) => s.game);
+  const { livestock } = home;
+  useSeconds();
+  const who = whoIn(barn);
+  const { trough, eats } = livestockInfo(who);
+  const feed = useLive(() => barn.barn.feed);
+  const canFill = useLive(
+    () => barn.barn.feed < trough - 1 && livestock.feeds.some((crop) => player.stock.count(crop) > 0),
+  );
+  const lasts = livestock.lasts(barn);
+  const words = !barn.barn.animals.length
+    ? who === 'cow'
+      ? 'Take a wild cow home'
+      : 'Nobody lives here'
+    : feed < eats
+      ? 'The trough is empty'
+      : `Food for ${shortTime(lasts)}`;
+  return (
+    <>
+      <p>
+        <b>{pieceInfo(barn.id).name}</b>
+        <small>{words}</small>
+      </p>
+      <span
+        ref={ref}
+        className={`bar trough ${feed < eats ? 'trough--empty' : ''}`}
+        role="img"
+        aria-label={`The trough holds ${Math.round(feed)} of ${trough}`}
+      >
+        <i style={{ width: `${(feed / trough) * 100}%` }} />
+      </span>
+      {canFill && (
+        <Button
+          cue={null}
+          className={`quick__fill ${isWanted ? 'quick__fill--wanted' : ''}`}
+          onClick={() => livestock.fill()}
+        >
+          Fill
+        </Button>
+      )}
+    </>
+  );
+}
+
+/** The hero goes around: takes what they have, and pets everybody. */
+function LookAfter({ barn }: { barn: Barn }) {
+  const { home } = useGame((s) => s.game);
+  const { livestock } = home;
+  const { gives } = livestockInfo(whoIn(barn));
+  const pets = useLive(() => livestock.chores(barn).pets);
+  const goods = useLive(() => livestock.chores(barn).goods);
+  const isWanted = useLive(() => {
+    const { step } = home.guide.next();
+    return step?.do === 'tend' && step.who === whoIn(barn);
+  });
+  const about = useRef<HTMLSpanElement>(null);
+  const isDone = !pets && !goods;
+  return (
+    <QuickCard
+      label={
+        isDone
+          ? 'Everybody is happy'
+          : `Look after all${goods ? `, ${goods} ${GOODS[gives].name.toLowerCase()} ready` : ''}`
+      }
+      className={isWanted && goods ? 'quick-card--wanted' : ''}
+      off={isDone}
+      onPick={() => {
+        if (livestock.lookAfter(barn)) {
+          audio.play('tap');
+          haptic('light');
+        } else refuse(about.current);
+      }}
+    >
+      <Picture id={goods ? gives : 'heart'} />
+      {goods > 0 && <i className="quick-card__count">{goods}</i>}
+      <b>Look after</b>
+      <span ref={about} className="quick-card__about">
+        {isDone ? 'All happy' : goods ? 'Take it' : 'Pet them'}
+      </span>
+    </QuickCard>
+  );
+}
+
+function Feed({ crop, barn, onFull }: { crop: FeedId; barn: Barn; onFull: () => void }) {
+  const { home, player } = useGame((s) => s.game);
+  const who = whoIn(barn);
+  const count = useLive(() => player.stock.count(crop));
+  const isFull = useLive(() => barn.barn.feed >= livestockInfo(who).trough);
+  const about = useRef<HTMLSpanElement>(null);
+  const { name } = GOODS[crop];
+  const isLoved = livestockInfo(who).loves === crop;
+  const add = () => {
+    if (home.livestock.add(crop)) return;
+    if (isFull) onFull();
+    else refuse(about.current);
+  };
+  return (
+    <QuickCard
+      label={`Put ${name.toLowerCase()} in the trough, you have ${count}${isLoved ? '. They love it' : ''}`}
+      off={!count || isFull}
+      onPick={add}
+    >
+      <Picture id={crop} />
+      <i className={`quick-card__count ${count ? '' : 'short'}`}>{count}</i>
+      <b>{name}</b>
+      <span ref={about} className={`quick-card__about ${isLoved ? 'quick-card__loved' : ''}`}>
+        {isLoved && <Icon name="heart" />}
+        {isFull ? 'It is full' : `Feeds ${feedOf(crop, who)}`}
+      </span>
+    </QuickCard>
   );
 }
 
