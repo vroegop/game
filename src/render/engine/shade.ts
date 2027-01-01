@@ -57,7 +57,16 @@ export function shaded(geometry: BufferGeometry): BufferGeometry {
   geometry.userData.shade = { from: index.count, count: shade.length } satisfies Shade;
   return geometry;
 }
-/** The same for a shape that others use too. The corners are shared. */
+/** Takes the simpler shape away again, for something that is built on further after all. */
+export function unshaded(geometry: BufferGeometry): BufferGeometry {
+  const shade = geometry.userData.shade as Shade | undefined;
+  if (!shade) return geometry;
+  geometry.setIndex(Array.from(geometry.index!.array.slice(0, shade.from)));
+  geometry.setDrawRange(0, Infinity);
+  delete geometry.userData.shade;
+  return geometry;
+}
+/** `shaded` for a shape that others use too. The corners are shared. */
 export function shadedCopy(source: BufferGeometry): BufferGeometry {
   const copy = new BufferGeometry();
   for (const [name, attribute] of Object.entries(source.attributes)) copy.setAttribute(name, attribute);

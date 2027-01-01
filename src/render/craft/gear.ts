@@ -11,9 +11,10 @@ import {
 import { bake, build, coarse, type Part } from '../engine/geometry';
 import type { Models } from '../engine/models';
 import { dye, paint } from '../engine/paint';
+import { unshaded } from '../engine/shade';
 import { palette } from '../palette';
 import { block, shapes, smooth } from './block';
-import { garment, metalColor, studs } from './outfit';
+import { garment, metalColor, details } from './outfit';
 import { tool } from './tools';
 
 /** One hand of a pair of gloves, pointing up as if somebody wears it. */
@@ -55,8 +56,8 @@ function garmentAlone(models: Models, id: ItemId): Part {
   const { slot } = itemInfo(id);
   if (!isArmourSlot(slot)) throw new Error(`${id} is not worn`);
   let shape: Part | undefined;
-  models.dressed([garment(slot, id)], studs(slot, id)).traverse((node) => {
-    if (node instanceof SkinnedMesh) shape = [node.geometry, paint];
+  models.dressed([garment(slot, id)], details(slot, id)).traverse((node) => {
+    if (node instanceof SkinnedMesh) shape = [unshaded((node as SkinnedMesh).geometry), paint];
   });
   return shape!;
 }
@@ -116,6 +117,15 @@ function jewel(id: JewelId): Group {
   return g;
 }
 
+/** A whole suit as somebody would stand in it. */
+export function worn(models: Models, id: SuitId): Part {
+  const { items } = suitInfo(id);
+  return models.standing(
+    ARMOUR_SLOTS.map((slot, i) => garment(slot, items[i])),
+    ARMOUR_SLOTS.flatMap((slot, i) => details(slot, items[i])),
+  );
+}
+
 /** How much of the detail of a suit is left on a stand, in cells along its height. */
 const STAND_CELLS = 30;
 /** A whole suit on a wooden stand. It never moves, so it is one shape with the material of everything else. */
@@ -125,11 +135,7 @@ export function armourStand(models: Models, id: SuitId): readonly Part[] {
   block(g, shapes.cylinder, { color: wood[1], at: [0, 0.07, 0], size: [0.56, 0.14, 0.56] });
   block(g, shapes.cylinder, { color: wood[0], at: [0, 0.6, 0], size: [0.08, 1.1, 0.08] });
   block(g, shapes.ball, { color: wood[2], at: [0, 1.62, 0], size: [0.34, 0.36, 0.34] });
-  const { items } = suitInfo(id);
-  const [suit, material] = models.standing(
-    ARMOUR_SLOTS.map((slot, i) => garment(slot, items[i])),
-    ARMOUR_SLOTS.flatMap((slot, i) => studs(slot, items[i])),
-  );
+  const [suit, material] = worn(models, id);
   const shown = new Mesh(coarse(suit, STAND_CELLS), material);
   shown.position.y = 0.16;
   return bake(g.add(shown));

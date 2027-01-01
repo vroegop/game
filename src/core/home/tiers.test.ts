@@ -268,26 +268,25 @@ describe('levels', () => {
 });
 
 describe('metals', () => {
-  it('melt only for who knows how', () => {
-    for (const ore of ORE_IDS) {
-      const { level, needs, gives } = SMELT[ore];
-      for (const isAble of level > 1 ? [false, true] : [true]) {
-        const { home, run, player } = smithy(
-          TIER.copper,
-          { ...needs },
-          { smelting: isAble ? level : level - 1 },
-          undefined,
-          true,
-        );
-        home.hero.place({ x: 1, z: 2.8 });
-        run(1);
-        expect(home.works.add(ore), ore).toBe(isAble);
-        const before = player.xp.smelting;
-        // Nothing lies in the furnace of who may not, so a minute shows enough. The whole time took CI too long.
-        run(isAble ? SMELT[ore].time + 1 : 60, () => player.stock.count(gives) > 0);
-        expect(player.stock.count(gives)).toBe(isAble ? 1 : 0);
-        expect(player.xp.smelting > before).toBe(isAble);
-      }
+  // One test for each, because the long wait for the last metals together took CI too long.
+  it.each(ORE_IDS)('melt %s only for who knows how', (ore) => {
+    const { level, needs, gives } = SMELT[ore];
+    for (const isAble of level > 1 ? [false, true] : [true]) {
+      const { home, run, player } = smithy(
+        TIER.copper,
+        { ...needs },
+        { smelting: isAble ? level : level - 1 },
+        undefined,
+        true,
+      );
+      home.hero.place({ x: 1, z: 2.8 });
+      run(1);
+      expect(home.works.add(ore), ore).toBe(isAble);
+      const before = player.xp.smelting;
+      // Nothing lies in the furnace of who may not, so a minute shows enough.
+      run(isAble ? SMELT[ore].time + 1 : 60, () => player.stock.count(gives) > 0);
+      expect(player.stock.count(gives)).toBe(isAble ? 1 : 0);
+      expect(player.xp.smelting > before).toBe(isAble);
     }
   });
 

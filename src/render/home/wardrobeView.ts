@@ -42,8 +42,8 @@ export class WardrobeView implements View {
     const back = new DirectionalLight(rim, 1.4);
     back.position.set(-3, 3, -4);
     this.scene.add(this.turntable, new HemisphereLight(light, shade, 2.1), key, back);
-    this.camera.position.set(0, 1.75, 7.4);
-    this.camera.lookAt(0, 1.18, 0);
+    this.camera.position.set(0, 1.85, 8);
+    this.camera.lookAt(0, 1.3, 0);
   }
 
   update(): void {

@@ -82,6 +82,7 @@ new things that repeat the flag that fits. An `assortment` with `farCells` shows
 - **Something to wear or to work with:** `core/data/items.ts`. Armour is a line in `ARMOUR` per slot, jewelry one in `JEWELS`, with a `perk` that
   is read with `player.perk()` where the work happens. Leave out `forge` for what is found or won, and give it with `items.receive`. A new stat, such
   as for bows or magic, is one line in `Stats`. How it looks is `render/craft/outfit.ts` on the hero and `craft/gear.ts` on its picture.
+  What a metal has of its own, such as ice or horns, hangs on a bone in `craft/ornaments.ts`. See a suit with `npm run assets:craft -- "suit metal6" out.png`.
 - **Work at the anvil or the dummy:** `core/home/smithy.ts`. What comes to lie in the world by itself, such as flint and what the sea brings, is `drops.ts`.
 - **A weapon:** `WEAPONS` in `core/data/wildlands.ts` with its skill and what it beats, a slot in `items.ts`, how it works in `core/wild/wild.ts`,
   and how it is held in `render/wild/fighterView.ts`. Its button in a fight comes by itself (`trip.weapons`).
@@ -436,6 +437,7 @@ overshoots a little and settles fast.
 | Armour that was one thing became five pieces                        | Nobody loses what they had: the save gets the whole suit of that metal, worn.                                                                                                                               |
 | Jewelry helps outside fights only                                   | Randy's rule. It gives gold a use, and one ring and one necklace make it a choice for the day.                                                                                                              |
 | The hero is dressed in parts of KayKit characters                   | `wardrobe-hero.glb` has them with colors in their corners, so any mix is one mesh with the shared material and one draw call.                                                                               |
+| Froststeel and embersteel get their shape from code                 | They differed from iron in color only. Ice, fur, horns and glowing plates sit on the KayKit parts, so any mix works, nothing is added to the download of models, and it is still one draw call.             |
 | Better gear is put on at once, the rest goes in a bag               | The bag has 20 places and weighs nothing. Forging stops before it is paid when there is no room.                                                                                                            |
 | A suit in the gear chest can go on an armour stand                  | Randy's rule: the stand has to be taken down to wear it again. The last gear chest stays while suits belong in it.                                                                                          |
 | Coins come from selling gear, and buy small things                  | Randy's rule. They are apart from gold bars in name and picture. Juno pays 75% of the material and sells no metal, so forging is no way to get rich.                                                        |
