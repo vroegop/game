@@ -198,6 +198,8 @@ export type Step =
   | { do: 'fill' }
   /** Everything is watered, and time does the rest. */
   | { do: 'ripen' }
+  /** Nobody waits for anything until the next morning. */
+  | { do: 'morning' }
   /** The farming level that a crop takes. */
   | { do: 'learn'; crop: CropId }
   /** At the mill, and in its menu. */
@@ -804,6 +806,13 @@ export class Guide {
         return this.toLoom(1);
       case 'robe':
         return this.home.smithy.hasNeedle ? this.toSuit('cloth4') : this.toNeedle();
+      case 'order':
+      case 'pleased':
+        if (!this.home.orders.isOpen) return this.toNeighborHome('torben');
+        if (this.home.orders.open.length) return this.piece('anvil') ?? this.toBuild('anvil');
+        // The book is empty until the morning.
+        this.step = { do: 'morning' };
+        return this.piece('bed');
       case 'jewel':
         return this.toCraft(this.home.smithy.craftOf('minerring'));
       case 'sell':

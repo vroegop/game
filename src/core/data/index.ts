@@ -8,6 +8,7 @@ export * from './captains';
 export * from './chapters';
 export * from './collection';
 export * from './crafting';
+export * from './quality';
 export * from './deepMine';
 export * from './dungeons';
 export * from './energy';
@@ -37,6 +38,8 @@ export * from './skills';
 export * from './stones';
 export * from './surprises';
 export * from './market';
+
+export * from './orders';
 export * from './time';
 export * from './unlocks';
 export * from './uses';

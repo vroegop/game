@@ -12,6 +12,7 @@ import {
   type CurioId,
   type MineralId,
   CAPTAIN_IDS,
+  CLIENT_IDS,
   ENTRY_IDS,
   DUNGEON_IDS,
   GREAT_CAPES,
@@ -24,6 +25,8 @@ import {
   ISLE_IDS,
   BOAT_IDS,
   FISH_IDS,
+  FLUX_IDS,
+  HEATED,
   LANDMARK_IDS,
   LARGEST_STONE,
   LAYERS,
@@ -80,7 +83,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 63;
+export const SAVE_VERSION = 65;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -103,7 +106,12 @@ const stone = z.object({
   id: z.enum(STONE_IDS as [StoneId, ...StoneId[]]),
   size: z.int().check(z.gte(1), z.lte(LARGEST_STONE)),
 }) as unknown as z.ZodMiniType<SetStone>;
-const item = z.object({ id: z.enum(ITEM_IDS as [ItemId, ...ItemId[]]), stone: z.optional(stone) });
+const item = z.object({
+  id: z.enum(ITEM_IDS as [ItemId, ...ItemId[]]),
+  stone: z.optional(stone),
+  grade: z.optional(z.union([z.literal(1), z.literal(2)])),
+  title: z.optional(count),
+});
 
 /** Steps of an upgrade of the Deep Mine. */
 const upTo = (id: MineUpgradeId) => z.int().check(z.gte(0), z.lte(MINE_UPGRADES[id].costs.length));
@@ -197,6 +205,7 @@ const workQueue = z.object({
   queue: z.array(z.enum(JOB_IDS)),
   left: amount,
   twin: z.optional(z.object({ left: amount })),
+  with: z.optional(z.array(z.array(z.enum(HEATED)))),
   out: z.array(good),
   overdue: z.optional(z.boolean()),
 });
@@ -327,7 +336,12 @@ const home = z.object({
     }),
   ),
   promised: z.array(helper),
-  works: z.object({ levels: z.record(z.enum(UPGRADED_IDS), count), furnaces: count, mill: workQueue }),
+  works: z.object({
+    levels: z.record(z.enum(UPGRADED_IDS), count),
+    furnaces: count,
+    mill: workQueue,
+    fluxes: z.array(z.enum(FLUX_IDS)),
+  }),
   fields: z.object({ crop, can: count, forSeeds: z.boolean() }),
   herds: z.object({ gone: z.array(count), milked: z.array(count) }),
   catching: z.object({
@@ -390,6 +404,17 @@ const home = z.object({
     }),
     lunch: amount,
     wall: z.nullable(count),
+  }),
+  orders: z.object({
+    open: z.array(
+      z.object({
+        client: z.enum(CLIENT_IDS),
+        needs: z.tuple([count, count]),
+        coins: count,
+        xp: count,
+      }),
+    ),
+    pleased: z.array(z.enum(CLIENT_IDS)),
   }),
   folk: z.object({
     promised: z.array(folk),
@@ -755,8 +780,17 @@ export const migrations: Migrations = {
     richerWoods(save as unknown as SaveV61);
     return save;
   }),
-  // Until version 63 every trip began at the stairs, because no dungeon had a campfire.
-  62: forGames((save) => {
+  // Until version 63 every copy of an item was plain. A copy without a grade still is, so nothing has to change.
+  62: (data) => data,
+  // Until version 64 nothing went into a furnace with the ore, and nobody ordered anything.
+  63: forGames((save) => {
+    const { home } = save as unknown as SaveV63;
+    Object.assign(home.works, { fluxes: [] });
+    Object.assign(home, { orders: { open: [], pleased: [] } });
+    return save;
+  }),
+  // Until version 65 every trip began at the stairs, because no dungeon had a campfire.
+  64: forGames((save) => {
     (save as unknown as { player: { hunts: { camps?: string[] } } }).player.hunts.camps = [];
     return save;
   }),
@@ -780,6 +814,9 @@ function errandsInstead({ player: { stock }, home }: SaveV58): void {
   delete home.brought;
 }
 
+interface SaveV63 {
+  home: { works: object };
+}
 interface SaveV61 {
   player: {
     book: { found: string[]; taken: string[]; full?: string[]; stage?: number };

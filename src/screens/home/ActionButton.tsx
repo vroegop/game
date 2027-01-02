@@ -8,7 +8,7 @@ export function ActionButton({ offer }: { offer: Offer }) {
   const { home } = useGame((s) => s.game);
   const { id, label, cost, gems, ready } = offer;
   // The moment counts, so these do not wait until the finger is up.
-  const isTimed = id === 'pull' || id === 'grab';
+  const isTimed = id === 'pull' || id === 'grab' || id === 'strike';
   return (
     <Button
       look={gems ? 'gem' : 'gold'}

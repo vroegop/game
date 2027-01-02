@@ -93,6 +93,7 @@ import type { Timers } from '../sim/timers';
 import { Builder } from './builder';
 import { Camps } from './camps';
 import { Drops } from './drops';
+import { newOrders, Orders, type OrdersState } from './orders';
 import { Smithy } from './smithy';
 import { Collector } from './collector';
 import { Crew, type BuildState } from './crew';
@@ -199,6 +200,7 @@ export interface HomeState extends PlantsState {
   mine: MineState;
   /** The neighbours of the old village. */
   folk: FolkState;
+  orders: OrdersState;
   /** Storms, the trader and buried treasure. */
   surprises: SurprisesState;
   village: VillageState;
@@ -247,6 +249,7 @@ export const newHome = (): HomeState => ({
   greatFires: {},
   mine: newMine(),
   folk: newFolk(),
+  orders: newOrders(),
   surprises: newSurprises(),
   village: newVillage(),
   elders: {},
@@ -311,6 +314,8 @@ export interface Offer {
     | 'make'
     | 'rod'
     | 'pull'
+    /** The hammer on hot metal. */
+    | 'strike'
     | 'cast'
     | 'empty'
     | 'practise'
@@ -492,6 +497,8 @@ export class HomeSim {
   readonly dungeons: Dungeons;
   readonly greatFires: GreatFires;
   readonly folk: Folk;
+  /** What people want from the anvil. */
+  readonly orders: Orders;
   readonly elders: Elders;
   readonly bones: Bones;
   /** What trees and deposits hide. */
@@ -612,6 +619,7 @@ export class HomeSim {
     this.kitchen = new Kitchen(this);
     this.hearths = new Hearths(this, state.hearths);
     this.folk = new Folk(this, state.folk);
+    this.orders = new Orders(this, state.orders);
     this.harbor = new Harbor(this, state.harbor);
     this.wind = new Wind(this, this.player.energy.nights);
     this.boat = new Boat(this, state.boat);
@@ -683,6 +691,7 @@ export class HomeSim {
       greatFires: this.greatFires.save(),
       mine: this.mine.save(),
       folk: this.folk.save(),
+      orders: this.orders.save(),
       surprises: this.surprises.save(),
       village: this.village.save(),
       elders: this.elders.save(),
@@ -699,6 +708,7 @@ export class HomeSim {
     // Homes from before there was comfort.
     if (this.night.comfort) this.player.reach('furnish', this.night.comfort);
     this.countSettled();
+    this.orders.fill();
     this.collector.catchUp();
     const { left, hero } = this;
     this.left = null;
@@ -737,7 +747,7 @@ export class HomeSim {
     this.time += dt;
     hero.begin();
     // The player opened build mode, moved away or did something else before the last blow.
-    this.smithy.update();
+    this.smithy.update(dt);
     this.look();
     this.hearths.update();
     this.pass(dt);
@@ -758,7 +768,8 @@ export class HomeSim {
       this.controllable &&
       (!this.menu || this.menu.id === 'field' || this.isBusyEating) &&
       (!this.boat.aboard || this.fishing.phase) &&
-      !this.catching.isGoing
+      !this.catching.isGoing &&
+      !this.smithy.hot
     )
       this.tire(dt);
     if (this.boat.hopping || this.boat.aboard) return this.stepAtSea(dt);
@@ -773,7 +784,7 @@ export class HomeSim {
     }
     if (this.walking > 0.5) hero.move('run', 0.75 + this.walking * 0.5);
     else if (this.walking) hero.move('walk', 1.3);
-    else if (!this.fishing.phase) hero.move('idle');
+    else if (!this.fishing.phase && !this.smithy.isWalking) hero.move('idle');
     if (this.controllable) this.fishing.step(dt);
     hero.lift = this.floorAt(hero.position);
     this.survey();
@@ -2171,6 +2182,7 @@ export class HomeSim {
     const { player, hero } = this;
     const { stock, gear } = player;
     if (!this.controllable || this.boat.hopping || this.stalk.active) return null;
+    if (this.smithy.hot) return this.smithy.offer;
     if (menus && this.kitchen.isChoosing)
       return { id: 'menu', label: 'Eat', ready: true, menu: { id: 'dishes' }, run: () => undefined };
     if (this.boat.aboard) return this.fishing.offer ?? this.boat.offer ?? this.offerMeal();
@@ -2407,6 +2419,7 @@ export class HomeSim {
    * height of a tree, because people tap the leaves and not the stem.
    */
   tapAt(foot: Vec2, top: Vec2): void {
+    if (this.smithy.tap()) return;
     if (!this.controllable || this.boat.aboard || this.boat.hopping || this.fishing.phase || this.still < 0)
       return;
     if (this.catching.busy || this.catching.ring) return;

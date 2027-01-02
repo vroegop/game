@@ -50,7 +50,7 @@ import { powderKeg } from '../../src/render/craft/mining';
 import { diggings, lyingBones, mammothHead, mammothPart } from '../../src/render/craft/oldBones';
 import { chart } from '../../src/render/craft/chart';
 import { dock } from '../../src/render/craft/dock';
-import { book } from '../../src/render/craft/glory';
+import { book, orderBook } from '../../src/render/craft/glory';
 import { pictureOfField } from '../../src/render/craft/farm';
 import { fishOf } from '../../src/render/craft/fish';
 import { lantern } from '../../src/render/craft/lantern';
@@ -283,6 +283,8 @@ function subject(models: Models, id: PictureId): readonly [Object3D, Direction] 
       return [build([...lyingBones('ribs'), ...diggings()]), [0.3, 0.7, 1.5]];
     case 'mammoth':
       return [mammothHead(), [0.5, 0.25, 1.5]];
+    case 'orderbook':
+      return [orderBook(), [0.3, 1.1, 1.5]];
     case 'book':
       return [book(), [0.5, 0.9, 1.5]];
     case 'fern':

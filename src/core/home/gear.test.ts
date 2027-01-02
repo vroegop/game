@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   ARROWS,
   entries,
+  GRADE,
+  GRADES,
   ITEM_IDS,
   itemInfo,
   PIECES,
@@ -18,11 +20,12 @@ import type { GameEvents } from '../gameEvents';
 import { Rng } from '../rng';
 import { snap } from '../rules/grid';
 import { levelOf } from '../rules/skills';
-import { wearing } from '../rules/items';
+import { nameOfCopy, wearing } from '../rules/items';
 import { newQueue } from '../rules/workQueue';
 import { homeLayout } from './layout';
 import { newMarket } from './market';
 import { todoOf } from './todo';
+import { hammer } from './testPilot';
 
 const DT = 1 / 60;
 const copies = (ids: readonly ItemId[]) => ids.map((id) => ({ id }));
@@ -67,7 +70,10 @@ function start(change: (state: GameState) => void = () => undefined) {
   const forge = (id: ItemId) => {
     sim.hero.place({ x: 1, z: 1.5 });
     const began = sim.smithy.forge(id);
-    run(6);
+    // Cloth and leather without metal need no blow of the player.
+    if (!sim.smithy.hot) run(5);
+    hammer(sim, run, false);
+    run(1);
     return began;
   };
   return { game, home: sim, player: game.player, events, run, forge };
@@ -85,30 +91,68 @@ describe('forging', () => {
     expect(player.items.count('helmet4')).toBe(2);
   });
 
-  it('finishes what was begun when the player goes on with something else', () => {
-    const { home, player, run } = start();
-    const cost = itemInfo('helmet4').forge!.cost.ironbar!;
-    const interruptions = [
-      () => home.openBuilder(),
-      () => home.arriveAt({ x: 1, z: 1.5 }, { x: 0, z: 0 }),
-      () => home.smithy.forge('boots4'),
-      () => home.smithy.forgeNails('ironbar'),
-    ];
-    for (const [i, interrupt] of interruptions.entries()) {
+  it('only the player strikes, and whoever walks away loses nothing', () => {
+    const { home, player, events, run } = start();
+    const left = [] as unknown[];
+    events.on('forgingLeft', () => left.push(1));
+    const bars = player.stock.count('ironbar');
+    const begin = () => {
       home.builder.close();
       home.hero.place({ x: 1, z: 1.5 });
-      const bars = player.stock.count('ironbar');
       expect(home.smithy.forge('helmet4')).toBe(true);
-      run(0.4);
-      // Nothing is paid yet, so nothing is lost when the game closes now.
-      expect(player.stock.count('ironbar')).toBe(bars);
-      interrupt();
-      run(0.1);
-      expect(player.stock.count('ironbar')).toBe(bars - cost);
-      expect(player.items.count('helmet4')).toBe(i + 1);
-      run(8);
+      run(2);
+    };
+    begin();
+    // It never finishes by itself, however long the player waits.
+    run(40);
+    expect(home.smithy.hot).toMatchObject({ blows: 0 });
+    expect(home.smithy.teaches).toBe(true);
+    const ways = [
+      () => home.openBuilder(),
+      () => home.smithy.forge('boots4'),
+      () => home.smithy.forgeNails('ironbar'),
+      () => Object.assign(home.input, { amount: 1, heading: 0 }),
+    ];
+    for (const [i, away] of ways.entries()) {
+      if (i) begin();
+      away();
+      run(0.5);
+      expect(left).toHaveLength(i + 1);
+      expect(player.items.count('helmet4')).toBe(0);
+      Object.assign(home.input, { amount: 0 });
+      home.smithy.leave();
+      left.length = i + 1;
     }
-    expect(player.items.count('boots4')).toBe(1);
+    expect(player.stock.count('ironbar')).toBeGreaterThan(bars - 3);
+  });
+  it('is fine with three blows on gold, and that makes it better', () => {
+    const { home, player, run } = start((s) => void (s.player.stock.chest.willow = 50));
+    home.hero.place({ x: 1, z: 1.5 });
+    home.rng.chance = () => false;
+    const make = (good: boolean) => {
+      expect(home.smithy.forge('sword4')).toBe(true);
+      hammer(home, run, good);
+      run(3);
+    };
+    make(false);
+    const plain = player.items.powerOf('sword');
+    expect(player.items.worn.sword).toEqual({ id: 'sword4' });
+    make(true);
+    // Better work goes on at once, and the other one in the bag.
+    expect(player.items.worn.sword).toEqual({ id: 'sword4', grade: GRADE.fine });
+    expect(player.items.bag).toEqual([{ id: 'sword4' }]);
+    expect(player.items.powerOf('sword')).toBeCloseTo(plain * (1 + GRADES[GRADE.fine].power));
+    expect(player.quests.times('goodblow')).toBe(3);
+    // Sometimes it is a masterpiece, with a name of its own.
+    home.rng.chance = () => true;
+    make(true);
+    const { sword } = player.items.worn;
+    expect(sword).toMatchObject({ grade: GRADE.master });
+    expect(nameOfCopy(sword!)).not.toBe(itemInfo('sword4').name);
+    // The lesson is over, until the player keeps missing.
+    for (let i = 0; i < 2; i++) make(false);
+    expect(home.smithy.forge('sword4')).toBe(true);
+    expect(home.smithy.teaches).toBe(true);
   });
 
   it('counts five different pieces for the quest of the iron suit', () => {

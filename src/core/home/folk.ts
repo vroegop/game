@@ -539,6 +539,7 @@ export class Folk {
   }
   /** Everyone without a request thinks of a new one. The others wait as long as it takes. */
   private fillBoard(): void {
+    this.home.orders.fill();
     const { player, rng } = this.home;
     for (const neighbor of this.living) {
       if (neighbor.favor) continue;

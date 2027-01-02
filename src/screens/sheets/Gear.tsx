@@ -18,7 +18,7 @@ import {
   type Make,
   type WeaponId,
 } from '../../core/data';
-import type { Copy, Items } from '../../core/rules/items';
+import { nameOfCopy, type Copy, type Items } from '../../core/rules/items';
 import { Button } from '../../ui/Button';
 import { Icon } from '../../ui/Icon';
 import { Picture } from '../../ui/Picture';
@@ -56,7 +56,7 @@ export function Gear() {
       key={id}
       slot={id}
       item={items.worn[id]}
-      better={items.bag.some((copy) => itemInfo(copy.id).slot === id && gains(items, copy.id))}
+      better={items.bag.some((copy) => itemInfo(copy.id).slot === id && gains(items, copy))}
       picked={isPicked({ slot: id })}
       onPick={() => choose({ slot: id })}
     />
@@ -111,12 +111,12 @@ export function Gear() {
                   className="slot"
                   data-tier={itemInfo(copy.id).tier}
                   aria-pressed={isPicked({ index })}
-                  aria-label={itemInfo(copy.id).name}
+                  aria-label={nameOfCopy(copy)}
                   onClick={() => choose({ index })}
                 >
                   <ItemPicture copy={copy} />
                   {n > 1 && <span className="slot__n">×{n}</span>}
-                  {gains(items, copy.id) && <Icon name="up" className="slot__better" />}
+                  {gains(items, copy) && <Icon name="up" className="slot__better" />}
                 </Button>
               ))}
               {Array.from({ length: Math.max(0, FEWEST - piles.length) }, (_, i) => (
@@ -184,11 +184,11 @@ function About({ pick, items, onPick, onTakeOff, onWear }: AboutProps) {
           look="plain"
           className="foot__other"
           data-tier={itemInfo(copy.id).tier}
-          aria-label={`See ${itemInfo(copy.id).name.toLowerCase()}`}
+          aria-label={`See ${nameOfCopy(copy)}`}
           onClick={() => onPick({ index })}
         >
           <ItemPicture copy={copy} />
-          {gains(items, copy.id) && <Icon name="up" className="slot__better" />}
+          {gains(items, copy) && <Icon name="up" className="slot__better" />}
         </Button>
       ))}
     </div>
@@ -268,7 +268,7 @@ function Slot({ slot, item, better, picked, onPick }: SlotProps) {
       className={`gear__slot ${item ? '' : 'gear__slot--empty'}`}
       data-tier={item && itemInfo(item.id).tier}
       aria-pressed={picked}
-      aria-label={`${SLOTS[slot]}: ${item ? itemInfo(item.id).name : 'nothing'}`}
+      aria-label={`${SLOTS[slot]}: ${item ? nameOfCopy(item) : 'nothing'}`}
       onClick={onPick}
     >
       {item ? <ItemPicture copy={item} /> : <Picture id={SLOT_PICTURES[slot]} />}

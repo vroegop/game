@@ -29,6 +29,10 @@ export class WorksView implements View {
       const at = stage.toScreen(x, 1.4, z);
       if (at) pops.emit('fly', { ...at, picture: good });
     });
+    stage.on('barMore', ({ station }) => {
+      const { x, z } = this.doorOf(station);
+      stage.sparks.burst({ x, y: 1.3, z }, [palette.gold, palette.goldLight], 18, { speed: 4, up: 5 });
+    });
     stage.on('stationGrown', ({ station }) => {
       const { x, z } = this.doorOf(station);
       stage.sparks.burst({ x, y: 1.6, z }, [palette.gold, palette.goldLight], 26, { speed: 4, up: 5 });

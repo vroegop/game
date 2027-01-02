@@ -101,6 +101,35 @@ function ring(): Trinket {
   return { bone: 'handl', parts: bake(g) };
 }
 
+/** Thick mitts of leather with wide cuffs, which a smith wears at the fire. */
+function smithGloves(): Trinket[] {
+  const [leather, cuff, seam] = palette.smithGloves;
+  return ([1, -1] as const).flatMap((side) => {
+    const hand = new Group();
+    block(hand, shapes.box, {
+      color: leather,
+      at: [side * 0.9, 1.1, 0],
+      size: [0.24, 0.2, 0.24],
+      worn: 0.06,
+    });
+    block(hand, shapes.box, {
+      color: leather,
+      at: [side * 0.87, 1.1, 0.14],
+      size: [0.13, 0.11, 0.12],
+      worn: 0.04,
+    });
+    const arm = new Group();
+    const turn = [0, 0, Math.PI / 2] as const;
+    block(arm, shapes.cylinder, { color: cuff, at: [side * 0.69, 1.1, 0], size: [0.165, 0.17, 0.165], turn });
+    block(arm, shapes.cylinder, { color: seam, at: [side * 0.77, 1.1, 0], size: [0.15, 0.04, 0.15], turn });
+    const end = side > 0 ? 'l' : 'r';
+    return [
+      { bone: `hand${end}`, parts: bake(hand) },
+      { bone: `lowerarm${end}`, parts: bake(arm) },
+    ];
+  });
+}
+
 /** What a piece of armour has on top of its garment. */
 export const details = (slot: ArmourSlot, id?: ItemId): Trinket[] =>
   id ? [...studs(slot, id), ...ornaments(slot, id)] : [];
@@ -124,10 +153,13 @@ function studs(slot: ArmourSlot, id: ItemId): Trinket[] {
 }
 
 /** The hero in everything that they wear now. */
-export function dressed(models: Models, { items, cape }: Player) {
+export function dressed(models: Models, { items, cape }: Player, isSmith = false) {
   const shown = (slot: ArmourSlot) =>
     slot === 'helmet' && items.hideHelmet ? undefined : items.worn[slot]?.id;
-  const garments = ARMOUR_SLOTS.map((slot) => garment(slot, shown(slot)));
+  // A smith takes off what would melt.
+  const worn = ARMOUR_SLOTS.filter((slot) => !isSmith || slot !== 'gloves');
+  const garments = worn.map((slot) => garment(slot, shown(slot)));
+  if (isSmith) garments.push({ id: 'rogue_gloves', hide: palette.smithGloves[0], whole: true });
   const helmet = shown('helmet');
   const { tier, make } = helmet ? itemInfo(helmet) : { tier: 0 as Tier, make: null };
   if (!cape) garments.push(...capeOf(items.worn.plate?.id));
@@ -135,10 +167,11 @@ export function dressed(models: Models, { items, cape }: Player) {
   const isClosed = make === 'leather' || (make === 'metal' && WINGED.includes(tier));
   if (!isClosed) garments.push({ id: 'barbarian_face' });
   const { necklace: chain, ring: band } = items.worn;
-  const trinkets: Trinket[] = ARMOUR_SLOTS.flatMap((slot) => details(slot, shown(slot)));
+  const trinkets: Trinket[] = worn.flatMap((slot) => details(slot, shown(slot)));
+  if (isSmith) trinkets.push(...smithGloves());
   if (cape) trinkets.push(capeOn(cape.id, cape.isMaster));
   if (chain) trinkets.push(necklace(stoneIn(chain)));
-  if (band) trinkets.push(ring());
+  if (band && !isSmith) trinkets.push(ring());
   return models.dressed(garments, trinkets);
 }
 /** The color on the chest: the precious stone, or what the necklace has of itself. */

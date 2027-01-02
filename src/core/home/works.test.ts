@@ -8,6 +8,7 @@ import { snap } from '../rules/grid';
 import { wearing } from '../rules/items';
 import { queueTime } from '../rules/workQueue';
 import { homeLayout } from './layout';
+import { hammer } from './testPilot';
 
 const empty = () => ({ queue: [], left: 0, out: [] });
 const RICH: Goods = {
@@ -236,7 +237,7 @@ describe('an anvil', () => {
     // Sure to save, to see where it happens.
     home.rng.chance = () => true;
     expect(home.smithy.forge('axe2')).toBe(true);
-    run(6);
+    hammer(home, run);
     expect(player.gear.axe).toBe(2);
     expect(player.stock.count('bar')).toBe(100);
     expect(saved).toHaveLength(1);
@@ -251,5 +252,48 @@ describe('an anvil', () => {
       s.player.quests.pinned = 'betteranvil';
     });
     expect(home.guide.next()).toMatchObject({ step: { do: 'improve' }, landmark: { type: 'piece' } });
+  });
+});
+
+describe('what goes into the furnace with the ore', () => {
+  const smelter = (xp: number, chest: Goods) => {
+    const at = start({ ore: 90, wood: 90, ...chest }, 1, ({ player }) => {
+      player.xp.smelting = xp;
+    });
+    return { ...at, furnace: () => at.home.works.list[0]!.work };
+  };
+  it('opens with smelting', () => {
+    expect(smelter(0, {}).home.works.knownFluxes).toEqual([]);
+    expect(smelter(1e7, {}).home.works.knownFluxes).toEqual(['charcoal', 'sand']);
+  });
+  it('is one thing at a time, until the best smelters use both', () => {
+    const { home, game } = smelter(1e7, {});
+    home.works.toggleFlux('charcoal');
+    home.works.toggleFlux('sand');
+    expect(home.works.save().fluxes).toEqual(['charcoal', 'sand']);
+    game.player.xp.smelting = 20000;
+    const other = smelter(20000, {}).home.works;
+    other.toggleFlux('charcoal');
+    other.toggleFlux('sand');
+    expect(other.save().fluxes).toEqual(['sand']);
+  });
+  it('makes a bar faster with charcoal, uses it up, and gives it back with the bar', () => {
+    const { home, player, furnace, stand } = smelter(3000, { charcoal: 2 });
+    stand();
+    const slow = home.works.timeFor('ore');
+    home.works.toggleFlux('charcoal');
+    expect(home.works.timeFor('ore')).toBeLessThan(slow);
+    home.works.add('ore');
+    expect(player.stock.count('charcoal')).toBe(1);
+    expect(queueTime(furnace())).toBeCloseTo(home.works.timeFor('ore'), 0);
+    home.works.takeBack();
+    expect(player.stock.count('charcoal')).toBe(2);
+  });
+  it('goes on without it when there is none left', () => {
+    const { home, furnace, stand } = smelter(3000, { charcoal: 0 });
+    stand();
+    home.works.toggleFlux('charcoal');
+    home.works.add('ore');
+    expect(furnace().queue).toHaveLength(1);
   });
 });

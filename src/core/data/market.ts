@@ -29,6 +29,8 @@ export const MARKET = {
 
 /** What the traders buy, but never ask for in a swap. That list is `WORTH`. */
 const ALSO: Partial<Record<GoodId, number>> = {
+  charcoal: 2,
+  sand: 1.5,
   nails: 2,
   arrow: 0.6,
   featherarrow: 1,

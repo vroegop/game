@@ -119,7 +119,7 @@ const SOLID: Partial<Record<VillageThing, readonly [wide: number, deep: number]>
   fence: [1, 0.12],
   beehive: [0.35, 0.35],
   scarecrow: [0.25, 0.25],
-  anvil: [0.45, 0.35],
+  anvil: [0.85, 0.85],
   waystone: [0.75, 0.75],
   boatOnLand: [0.9, 1.7],
   plinth: [3.4, 1.5],
@@ -192,7 +192,7 @@ const DETAILS: readonly Put[] = [
   // The forge.
   ['anvil', 6.9, -6.6, -0.6],
   ['lumber', 14.6, -1.4, -0.5, GOODS * 0.8],
-  ['bucket', 7.9, -7.6, 0, GOODS * 1.1],
+  ['bucket', 8.4, -7.9, 0, GOODS * 1.1],
   // The trader.
   ['openCrate', 9.6, 4.3, -0.9, GOODS],
   ['cask', 8.6, 5.1, 0, GOODS * 0.9],

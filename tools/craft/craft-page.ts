@@ -36,6 +36,7 @@ import {
   SUIT_IDS,
   type CapeId,
   type HallId,
+  FINISH_IDS,
   type StyleId,
   type TreeKind,
 } from '../../src/core/data';
@@ -61,7 +62,7 @@ import {
   type FormationSize,
 } from '../../src/render/craft/formation';
 import { flower, hearth, toadstool } from '../../src/render/craft/nature';
-import { betterAnvil } from '../../src/render/craft/rare';
+import { smithy } from '../../src/render/craft/forge';
 import { roof } from '../../src/render/craft/roof';
 import { landmark } from '../../src/render/craft/ruins';
 import { crossMark, pit, wreckage } from '../../src/render/craft/shore';
@@ -83,7 +84,8 @@ import { waystone } from '../../src/render/craft/waystone';
 import { HerdMesh } from '../../src/render/engine/animals';
 import { capeParts, masterBanner } from '../../src/render/craft/capes';
 import { dressed } from '../../src/render/craft/outfit';
-import { cabinet, exhibit, heroStatue } from '../../src/render/craft/glory';
+import { orderModel } from '../../src/render/craft/finish';
+import { cabinet, exhibit, heroStatue, orderBook } from '../../src/render/craft/glory';
 import { build, type Part } from '../../src/render/engine/geometry';
 import { loadModels, type Models } from '../../src/render/engine/models';
 import { paint } from '../../src/render/engine/paint';
@@ -287,7 +289,7 @@ function subjects(models: Models): Record<string, () => Object3D> {
         of(pieceLook(models, id).parts),
       ]),
     ),
-    ...Object.fromEntries([1, 2, 3, 4].map((n) => [`better anvil ${n}`, of(betterAnvil(models, n))])),
+    ...Object.fromEntries([0, 1, 2, 3, 4].map((n) => [`anvil ${n}`, of(smithy(models, n))])),
     wreckage: of(wreckage()),
     pit: of(pit()),
     cross: of(crossMark()),
@@ -348,6 +350,22 @@ function subjects(models: Models): Record<string, () => Object3D> {
         of(villageParts(models, id)),
       ]),
     ),
+    ...Object.fromEntries(
+      (['sword4', 'sword6', 'sword8', 'hoe2'] as const).map((id) => [
+        `orders ${id}`,
+        () => {
+          const g = new Group();
+          const woods = [...WOOD_IDS];
+          FINISH_IDS.forEach((finish, i) => {
+            const one = orderModel(models, id, { finish, wood: woods[i]! });
+            one.position.x = i * 1.1;
+            g.add(one);
+          });
+          return g;
+        },
+      ]),
+    ),
+    'order book': () => orderBook(),
     'village hen': () => hen(0),
     ...Object.fromEntries(
       (['henhouse', 'sheepfold', 'cowshed'] as const).map((id) => [id, of(barnPiece(id))]),
@@ -372,6 +390,8 @@ function subjects(models: Models): Record<string, () => Object3D> {
           'wool',
           'omelette',
           'cake',
+          'charcoal',
+          'sand',
           'venison',
           'antler',
           'silverantler',

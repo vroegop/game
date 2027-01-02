@@ -241,6 +241,13 @@ button.slot:active:not(:disabled) {
   display: block;
   font: 400 21px/1.1 var(--font-display);
 }
+.foot__name > em {
+  display: block;
+  margin-top: 2px;
+  font-size: calc(14px * var(--text));
+  font-style: normal;
+  color: var(--gold);
+}
 .foot__name > small {
   display: block;
   margin-top: 2px;

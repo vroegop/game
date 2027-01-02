@@ -1,6 +1,11 @@
 import {
   ANVIL,
   BAR_IDS,
+  CHARRING,
+  FLUX_IDS,
+  FLUXES,
+  HEAT,
+  HEAT_LEVELS,
   entries,
   JOBS,
   MILLING,
@@ -11,6 +16,8 @@ import {
   WEAVING,
   XP,
   type DeedId,
+  type FluxId,
+  type Heated,
   type GoodId,
   type Goods,
   type Job,
@@ -30,6 +37,7 @@ import {
   queueTime,
   runQueue,
   takeBack,
+  timeOf,
   type WorkQueue,
 } from '../rules/workQueue';
 import type { HomeSim, Offer, QuickMenu } from './home';
@@ -52,11 +60,14 @@ export interface WorksState {
   /** Furnaces that the player may have for the price of the first one. */
   furnaces: number;
   mill: WorkQueue;
+  /** What the player wants in the furnace with the ore. */
+  fluxes: FluxId[];
 }
 export const newWorks = (): WorksState => ({
   levels: { furnace: 0, mill: 0, loom: 0, anvil: 0 },
   furnaces: 1,
   mill: newQueue(),
+  fluxes: [],
 });
 
 /** How the player got to know a good. */
@@ -82,10 +93,12 @@ const isOre = (job: JobId): job is OreId => (ORE_IDS as readonly JobId[]).includ
 export class Works {
   readonly levels: Record<UpgradedId, number>;
   furnaces: number;
+  private fluxes: FluxId[];
   private readonly home: HomeSim;
   private readonly mill: Station;
 
-  constructor(home: HomeSim, { levels, furnaces, mill }: WorksState) {
+  constructor(home: HomeSim, { levels, furnaces, mill, fluxes }: WorksState) {
+    this.fluxes = [...fluxes];
     this.home = home;
     this.levels = { ...levels };
     this.furnaces = Math.max(furnaces, home.pieces.furnaces.length);
@@ -93,8 +106,8 @@ export class Works {
     this.mill = { id: 'mill', key: 'mill', x, z, work: copyQueue(mill), piece: null };
   }
   save(): WorksState {
-    const { levels, furnaces, mill } = this;
-    return { levels: { ...levels }, furnaces, mill: copyQueue(mill.work) };
+    const { levels, furnaces, mill, fluxes } = this;
+    return { levels: { ...levels }, furnaces, mill: copyQueue(mill.work), fluxes: [...fluxes] };
   }
 
   /** Every station that the player has. */
@@ -112,6 +125,7 @@ export class Works {
   jobsAt(id: StationId): JobId[] {
     const { stock, quests } = this.home.player;
     return stationInfo(id).jobs.filter((job) => {
+      if (job === 'charcoal') return this.opens(JOBS[job].level) || stock.count('charcoal') > 0;
       if (job === 'ore' || job === 'flour' || job === 'cloth') return true;
       // Cloth of cotton says nothing about sheep.
       if (job === 'woolcloth') return stock.count('wool') > 0 || !!quests.did('wool');
@@ -131,6 +145,55 @@ export class Works {
   needsEmbers(job: JobId): boolean {
     return !!(JOBS[job] as Job).embers && !this.home.greatFire.isLit;
   }
+  private opens(level: number): boolean {
+    return this.home.player.meets({ skill: 'smelting', level });
+  }
+
+  // ---------- What goes in with the ore ----------
+
+  /** What the player can add, good enough for it or not out of it. */
+  get knownFluxes(): FluxId[] {
+    return FLUX_IDS.filter((id) => this.opens(FLUXES[id].level));
+  }
+  isAdding(id: FluxId): boolean {
+    return this.fluxes.includes(id);
+  }
+  /** Until somebody is good enough for both, one takes the place of the other. */
+  toggleFlux(id: FluxId): void {
+    const others = this.opens(HEAT_LEVELS.both) ? this.fluxes.filter((one) => one !== id) : [];
+    this.fluxes = this.isAdding(id) ? this.fluxes.filter((one) => one !== id) : [...others, id];
+    this.home.events.emit('changed', undefined);
+  }
+  /** What goes in with a bar now: only what the player wants and has. */
+  private heatFor(job: JobId): Heated[] {
+    if (!isOre(job)) return [];
+    const ids: Heated[] = this.knownFluxes.filter(
+      (id) => this.isAdding(id) && this.home.player.stock.count(FLUXES[id].good) > 0,
+    );
+    return ids.includes('charcoal') && this.opens(HEAT_LEVELS.hotter) ? [...ids, 'hotter'] : ids;
+  }
+  /** Seconds that one more bar would take. */
+  timeFor(job: JobId): number {
+    return timeOf(job, this.heatFor(job));
+  }
+  /** The part of its time that charcoal saves, or the chance of a bar more with sand. */
+  fluxDoes(id: FluxId): number {
+    if (id === 'sand') return this.sandChance;
+    return 1 - (this.opens(HEAT_LEVELS.hotter) ? HEAT.hotter : HEAT.charcoal);
+  }
+  get sandChance(): number {
+    return this.opens(HEAT_LEVELS.purer) ? HEAT.purer : HEAT.sand;
+  }
+  /** A bar more with sand, and charcoal that was not used up. */
+  private readonly leftovers = (job: JobId, heated: readonly Heated[]): GoodId[] => {
+    const { rng } = this.home;
+    const more: GoodId[] = [];
+    if (heated.includes('sand') && rng.chance(this.sandChance)) more.push(JOBS[job].gives);
+    if (heated.includes('charcoal') && this.opens(HEAT_LEVELS.lasting) && rng.chance(HEAT.lasting))
+      more.push('charcoal');
+    return more;
+  };
+
   places({ id, work }: Station): number {
     return placesOf(work, id, this.levels[id]);
   }
@@ -146,16 +209,28 @@ export class Works {
   pass(dt: number, silence = false): void {
     for (const station of this.list) {
       const { work } = station;
-      const done = runQueue(work, work.overdue ? Infinity : dt);
+      const waiting = work.out.length;
+      const done = runQueue(work, work.overdue ? Infinity : dt, this.leftovers);
       delete work.overdue;
-      if (done.length && !silence) this.home.events.emit('jobsDone', { station });
+      if (done.length && !silence) {
+        this.home.events.emit('jobsDone', { station });
+        this.tellMore(station, done, waiting);
+      }
       this.finished(done);
       this.empty(station);
     }
   }
+  /** Says it when there are more bars than went in. */
+  private tellMore(station: Station, done: readonly JobId[], waiting: number): void {
+    const bars = station.work.out.slice(waiting).filter((good) => BARS.includes(good));
+    const n = bars.length - done.filter(isOre).length;
+    if (n > 0) this.home.events.emit('barMore', { station, good: bars[0]!, n });
+  }
   private finished(jobs: readonly JobId[]): void {
     const { player } = this.home;
     player.barsMade(jobs.filter(isOre).map((ore) => JOBS[ore].gives));
+    const coals = jobs.filter((job) => job === 'charcoal').length;
+    if (coals) player.gain('smelting', CHARRING.xp * coals);
     const flour = jobs.filter((job) => job === 'flour').length;
     if (flour) player.gain('cooking', MILLING.xp * flour);
     const cloth = jobs.filter((job) => JOBS[job].gives === 'cloth').length;
@@ -203,9 +278,15 @@ export class Works {
   add(job: JobId): boolean {
     const station = this.open;
     if (!station || !this.knows(job) || !stationInfo(station.id).jobs.includes(job)) return false;
-    if (!addJob(station.work, job, this.places(station), this.home.player.stock)) return false;
+    const { stock } = this.home.player;
+    // First the ore, so what is left of the charcoal is what really goes in.
+    if (!stock.has(JOBS[job].needs)) return false;
+    const heated = this.heatFor(job);
+    if (!addJob(station.work, job, this.places(station), stock, heated)) return false;
+    const extra = fluxGoods(heated);
+    stock.pay(extra);
     this.home.events.emit('jobAdded', { station, job });
-    this.tossAll(JOBS[job].needs, station);
+    this.tossAll({ ...JOBS[job].needs, ...extra }, station);
     return true;
   }
   /** Takes the last job out of the queue. What has no room in the stock lies beside the station. */
@@ -214,11 +295,12 @@ export class Works {
   }
   private takeLast(): void {
     const station = this.open;
+    const heated = station?.work.with?.at(-1) ?? [];
     const job = station && takeBack(station.work);
     if (!job) return;
     const { home } = this;
     const at = station.piece ?? home.hero.position;
-    for (const [good, n] of entries(JOBS[job].needs))
+    for (const [good, n] of entries({ ...JOBS[job].needs, ...fluxGoods(heated) }))
       for (let i = 0; i < n; i++) if (!home.player.stock.receive(good)) home.lay(good, at, 0.8);
     home.events.emit('jobTaken', { station, job });
   }
@@ -231,7 +313,10 @@ export class Works {
     const gems = this.rushPrice;
     if (!station || !gems || !this.home.player.stock.payGems(gems)) return;
     this.home.events.emit('gemsSpent', { at: this.edgeOf(station), n: gems });
-    this.finished(runQueue(station.work, Infinity));
+    const waiting = station.work.out.length;
+    const done = runQueue(station.work, Infinity, this.leftovers);
+    this.tellMore(station, done, waiting);
+    this.finished(done);
     this.empty(station);
   }
 
@@ -335,4 +420,6 @@ export class Works {
   }
 }
 
+const fluxGoods = (heated: readonly Heated[]): Goods =>
+  Object.fromEntries(FLUX_IDS.filter((id) => heated.includes(id)).map((id) => [FLUXES[id].good, 1]));
 const BARS: readonly GoodId[] = BAR_IDS;

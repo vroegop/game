@@ -8,6 +8,7 @@ import { snap } from '../rules/grid';
 import { xpAfter } from '../rules/skills';
 import { yieldOf, type Target } from './plants';
 import { wearing } from '../rules/items';
+import { hammer } from './testPilot';
 
 const DT = 1 / 60;
 function start(change: (state: GameState) => void = () => undefined, seed = 1) {
@@ -134,7 +135,7 @@ describe('bronze', () => {
     });
     home.hero.place({ x: -3, z: 2.6 });
     expect(home.smithy.forge('pick3')).toBe(true);
-    run(6);
+    hammer(home, run);
     expect(player.gear.pick).toBe(TIER.bronze);
     expect(player.quests.did('forge:bronze')).toBe(true);
     expect(home.smithy.nextFor('pick')).toMatchObject({

@@ -35,6 +35,8 @@ import { captainName, itemPicture } from './names';
 /** What the data cannot say in words. The rest follows from trees, rocks, recipes and crops. */
 type Other = Exclude<GoodId, WoodId | RockKind | BarId | StoneId | PartId | CropId | CropSeedId | MealId>;
 const FROM: Record<Other, string> = {
+  charcoal: 'Burn wood to it in a furnace',
+  sand: 'Lies on every beach, for who knows what to do with it',
   nails: 'Made at an anvil, from any bar',
   arrow: 'Made at an anvil, from wood and a bar',
   featherarrow: 'Made at an anvil, from arrows and feathers',
@@ -90,6 +92,7 @@ export function mealDoes(meal: MealId): string {
 
 const JOBS_FOR_IT: Record<JobForIt, { picture: PictureId; name: string }> = {
   fuel: { picture: 'campfire', name: 'Burns on a campfire' },
+  flux: { picture: 'furnace', name: 'Goes in the furnace with ore' },
   feed: { picture: 'hen', name: 'Feed for your animals' },
   bait: { picture: 'rod', name: 'Bait for your rod' },
   shoot: { picture: 'bow2', name: 'Shoot with a bow' },

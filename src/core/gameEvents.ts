@@ -1,4 +1,5 @@
 import type {
+  FinishId,
   VillagerId,
   BoatId,
   BookPageId,
@@ -57,6 +58,7 @@ import type { Neighbor } from './home/folk';
 import type { Helper } from './home/helpers';
 import type { KeeperWhy } from './home/keepers';
 import type { WhyStays } from './home/livestock';
+import type { Delivery } from './home/orders';
 import type { Piece } from './home/pieces';
 import type { Rock, Tree } from './home/plants';
 import type { Stranger } from './home/strangers';
@@ -67,6 +69,7 @@ import type { BellSign, FittingId } from './dungeon/plan';
 import type { Vec2 } from './math';
 import type { PrizeId } from './rules/book';
 import type { Room } from './rules/grid';
+import type { Copy } from './rules/items';
 import type { RoomState } from './rules/houses';
 import type { Quest } from './rules/quests';
 import type { Stroke } from './dungeon/bells';
@@ -173,8 +176,22 @@ export interface GameEvents {
   // Making things
   toolMade: { gear: GearId; tier: Tier };
   forgeBlow: { at: Vec2 };
+  /** Something lies in the coals, and waits for the hammer. */
+  metalLaid: {
+    item: ItemId;
+    metal: Vec2;
+    fire: Vec2;
+    turn: number;
+    look: { wood: WoodId; finish: FinishId } | null;
+  };
+  /** Something from Torben's book is done. */
+  orderDone: Delivery & { at: Vec2 };
+  /** `good` when it was gold. `n` of all `blows` were good. */
+  hotBlow: { at: Vec2; good: boolean; late: boolean; n: number; blows: number };
+  /** The player walked away from hot metal. Nothing was used up. */
+  forgingLeft: undefined;
   /** `worn` when the hero put it on or took it in hand at once. */
-  forged: { item: ItemId; worn: boolean };
+  forged: { item: ItemId; worn: boolean; copy: Copy };
   /** Something from the gear bag was put on, or taken off. */
   itemWorn: { item: ItemId };
   itemTakenOff: { item: ItemId };
@@ -202,6 +219,8 @@ export interface GameEvents {
   stationGrown: { station: Station; places: number; isLargest: boolean };
   /** The anvil is better: each bar now has this chance to be saved. */
   anvilGrown: { piece: Piece; saves: number; isBest: boolean };
+  /** Sand made more bars than went in. */
+  barMore: { station: Station; good: GoodId; n: number };
   barsSaved: { at: Vec2; good: GoodId; n: number };
   gemsSpent: { at: Vec2; n: number };
 

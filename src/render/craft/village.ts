@@ -457,24 +457,6 @@ export const wildflowers = () =>
       bloom(g, rng.pick(petals), [x, high, z + 0.03], 0.13);
     }
   });
-export const anvil = () =>
-  made((g) => {
-    const { iron } = village;
-    block(g, new CylinderGeometry(0.92, 1, 1, 9), {
-      color: wood[1],
-      ends: woodEnd,
-      at: [0, 0.27, 0],
-      size: [0.36, 0.54, 0.36],
-    });
-    block(g, shapes.box, { color: iron, at: [0, 0.62, 0], size: [0.36, 0.18, 0.26] });
-    block(g, shapes.box, { color: palette.stone[0], at: [0.02, 0.8, 0], size: [0.74, 0.2, 0.34] });
-    block(g, new ConeGeometry(1, 1, 6), {
-      color: palette.stone[0],
-      at: [-0.54, 0.82, 0],
-      size: [0.13, 0.4, 0.15],
-      turn: [0, 0, Math.PI / 2],
-    });
-  });
 export const wheelbarrow = () =>
   made((g) => {
     block(g, new CylinderGeometry(1, 0.72, 1, 4), {

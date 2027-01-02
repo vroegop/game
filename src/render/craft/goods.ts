@@ -13,7 +13,7 @@ import { featheredArrows, feathers, muttonLeg, rawChicken } from './game';
 import { cropSeeds, harvestGood, harvestMeal } from './farm';
 import { fish } from './fish';
 import { blossomRoast, fishPlatter, glowcap, grilledFish } from './food';
-import { ironOre, tinOre } from './ores';
+import { charcoal, fineSand, ironOre, tinOre } from './ores';
 import { emberStone, oldGear, spiritGlass } from './rare';
 import { geode } from './geodes';
 import { heartwood, honey, mushrooms, syrupBottle } from './woodland';
@@ -44,6 +44,10 @@ export function goods(models: Models, what: LooseId): Group {
       return models.make('woodLog', 0.62);
     case 'stone':
       return models.make('stoneChunks', 0.7);
+    case 'charcoal':
+      return charcoal();
+    case 'sand':
+      return fineSand();
     case 'ore':
       return models.make('copperNugget', 1.1);
     case 'iron':

@@ -6,6 +6,7 @@ import { BONE_IDS, CURIO_IDS, MINERAL_IDS, TREE_FINDS } from './finds';
 import { FISH_IDS } from './fishing';
 import { FOLK_IDS } from './folk';
 import { MEAL_IDS } from './food';
+import { CLIENT_IDS } from './orders';
 import { ROCK_KINDS } from './gathering';
 import { WOOD_IDS } from './goods';
 import { FIRE_IDS } from './greatFire';
@@ -31,7 +32,7 @@ const styles = Object.keys(STYLES) as StyleId[];
 const each = (n: number) => Array.from({ length: n }, (_, i) => i);
 
 /**
- * The collection book: everything that there is to find, catch, grow, make and meet, on fourteen pages. A page that is full
+ * The collection book: everything that there is to find, catch, grow, make and meet, on fifteen pages. A page that is full
  * gives gems once, and puts something on the shelves of the collector's cabinet. Something new that the player can have
  * only has to come in the list that it belongs to, and it stands in the book by itself.
  */
@@ -90,6 +91,8 @@ export const BOOK = {
     gems: 50,
     ids: [...MINERAL_IDS, ...BONE_IDS.map((id) => `bone-${id}`)],
   },
+  /** Everybody in Torben's book who got what they wished for, and the best that a smith can do. */
+  smithy: { name: 'The smithy', gems: 40, ids: ['fine', 'masterpiece', ...CLIENT_IDS] },
 } as const satisfies Record<string, { name: string; gems: number; ids: readonly string[] }>;
 export type BookPageId = keyof typeof BOOK;
 export const BOOK_PAGE_IDS = Object.keys(BOOK) as BookPageId[];

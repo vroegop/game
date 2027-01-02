@@ -37,6 +37,9 @@ export type DeedId =
   | 'tun'
   /** Entrances that were seen. */
   | 'dungeonsfound'
+  /** Things forged for people in Torben's book, and those that were exactly what they wished for. */
+  | 'order'
+  | 'pleased'
   | 'bar'
   | 'forge'
   /** Upgraded the queue of the furnace, and built a second one. */
@@ -121,6 +124,10 @@ export type DeedId =
   | 'seafish'
   /** Caught something by watching the float. */
   | 'float'
+  /** Struck hot metal on gold, and forged something fine, or a masterpiece. */
+  | 'goodblow'
+  | 'fine'
+  | 'masterpiece'
   /** Caught a legend of an island. */
   | 'legend'
   /** Woke up after a storm, met the trader, and got a treasure map. */
@@ -229,6 +236,8 @@ export const BEST_DEEDS: readonly DeedId[] = [
   'dungeon',
   'dungeons',
   'dungeonsfound',
+  'order',
+  'pleased',
   'captains',
   'golden',
   'meet',
@@ -590,6 +599,25 @@ export const QUESTS = {
     deed: 'home:torben',
     gems: 5,
     gives: 'Bars every morning',
+  },
+  order: {
+    group: 'craft',
+    after: 'homeTorben',
+    icon: 'orderbook',
+    text: 'Make something from Torben’s book',
+    hint: 'People write in it what they want. It is at every anvil',
+    deed: 'order',
+    gems: 5,
+  },
+  pleased: {
+    group: 'craft',
+    after: 'order',
+    icon: 'orderbook',
+    text: 'Please 6 people in Torben’s book',
+    hint: 'Choose what makes both wishes come true, and strike when it is gold',
+    deed: 'pleased',
+    of: 6,
+    gems: 15,
   },
   pillars: {
     group: 'fire',
@@ -1924,6 +1952,7 @@ export const QUEST_PATH: readonly QuestId[] = [
   'furnish',
   'meetTorben',
   'homeTorben',
+  'order',
   'keeper',
   'dock',
   'sail',

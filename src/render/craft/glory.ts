@@ -128,6 +128,7 @@ const EXHIBITS: Record<BookPageId, (models: Models) => Object3D> = {
   },
   woods: () => build(beesNest()),
   deep: () => mammothHead(),
+  smithy: () => littleAnvil(),
   friends: () => build(heart()),
   fires: () => {
     const g = new Group();
@@ -144,6 +145,20 @@ const EXHIBITS: Record<BookPageId, (models: Models) => Object3D> = {
   },
 };
 const hoop = smooth(new TorusGeometry(1, 0.06, 4, 14));
+function littleAnvil(): Group {
+  const g = new Group();
+  const { gold: bright } = palette.orders;
+  block(g, shapes.box, { color: goldDeep, at: [0, 0.09, 0], size: [0.66, 0.18, 0.46] });
+  block(g, shapes.box, { color: gold, at: [0, 0.28, 0], size: [0.34, 0.26, 0.3] });
+  block(g, shapes.box, { color: bright, at: [-0.04, 0.5, 0], size: [0.86, 0.22, 0.42] });
+  block(g, shapes.cone, {
+    color: bright,
+    at: [0.54, 0.5, 0],
+    size: [0.17, 0.42, 0.19],
+    turn: [0, 0, -Math.PI / 2],
+  });
+  return g;
+}
 const ROOM: Partial<Record<BookPageId, number>> = { places: 0.5, trophies: 0.5, fish: 0.5, gear: 0.46 };
 const TALL = 0.42;
 /** What KayKit made with many small faces, which nobody sees at this size. */
@@ -245,6 +260,45 @@ function torch(): Trinket {
     turn: [Math.PI / 2, 0, 0],
   });
   return { bone: 'handr', parts: bake(g) };
+}
+
+/** Torben's book of orders: open, with lines on its pages and a pencil beside it. */
+export function orderBook(): Group {
+  const g = new Group();
+  const { book: leather } = palette.orders;
+  const { cloth } = palette.sail;
+  for (const side of [-1, 1]) {
+    const lean = side * 0.1;
+    block(g, shapes.box, {
+      color: leather,
+      at: [side * 0.52, 0.06, 0],
+      size: [1.06, 0.09, 1.5],
+      turn: [0, 0, lean],
+    });
+    block(g, shapes.box, {
+      color: cloth,
+      at: [side * 0.48, 0.17, 0],
+      size: [0.92, 0.16, 1.34],
+      turn: [0, 0, lean],
+      worn: 0.05,
+    });
+    for (let i = 0; i < 4; i++)
+      block(g, shapes.box, {
+        color: wood[2],
+        at: [side * 0.5 - (i % 2) * 0.05, 0.255 + side * (side * 0.5) * 0.1, -0.44 + i * 0.28],
+        size: [0.6 - (i % 2) * 0.16, 0.02, 0.07],
+        turn: [0, 0, lean],
+        fade: 0,
+      });
+  }
+  block(g, shapes.box, { color: palette.orders.gold, at: [0.02, 0.27, 0.52], size: [0.14, 0.03, 0.72] });
+  block(g, shapes.cylinder, {
+    color: gold,
+    at: [0.5, 0.42, 0.1],
+    size: [0.05, 0.8, 0.05],
+    turn: [1.25, 0, 0.75],
+  });
+  return g;
 }
 
 /** The collection book, for its picture: thick, bound in leather, with a star of gold. */

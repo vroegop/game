@@ -5,7 +5,6 @@ import {
   grouped,
   isCropSeed,
   isLight,
-  itemInfo,
   MARKET,
   STAPLES,
   stonesIn,
@@ -13,6 +12,7 @@ import {
   type Goods,
 } from '../data';
 import type { Copy } from '../rules/items';
+import { worthOfCopy } from '../rules/items';
 import type { HomeSim } from './home';
 
 export interface MarketState {
@@ -122,10 +122,10 @@ export class Market {
     const { player, events } = this.home;
     const copy = player.items.give(index);
     if (!copy) return false;
-    const { worth: coins } = itemInfo(copy.id);
+    const coins = worthOfCopy(copy);
     // Nobody sells a precious stone along with a ring by mistake.
     if (copy.stone) player.stock.keep(copy.stone.id, stonesIn(copy.stone.size));
-    this.sold.unshift({ copy: { id: copy.id }, coins });
+    this.sold.unshift({ copy: { ...copy, stone: undefined }, coins });
     this.paid(coins);
     events.emit('itemSold', { item: copy.id, coins });
     return true;
