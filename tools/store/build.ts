@@ -78,7 +78,7 @@ const SHOTS: Record<string, Shot> = {
     then: async (page) => {
       await page.getByRole('button', { name: /^Cast/ }).tap({ force: true, timeout: 30_000 });
       await page.waitForFunction(
-        () => (window as unknown as { __game: Game }).__game.home.fishing.phase === 'ring',
+        () => (window as unknown as { __game: Game }).__game.home.fishing.phase === 'wait',
         null,
         { timeout: 30_000 },
       );

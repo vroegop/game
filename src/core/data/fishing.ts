@@ -9,18 +9,20 @@ export const FISHING = {
   perSpot: 5,
   /** From the water's edge. */
   reach: 1.7,
-  /** Seconds that the ring takes to close. With the cast and the catch, an easy fish takes ten seconds. */
-  ring: 7.2,
-  /** Seconds in which a pull is perfect, at fishing level 1 close to home. */
-  window: 0.5,
+  /** Seconds from the cast until a pull comes too late. With the cast and the catch, an easy fish takes ten seconds. */
+  wait: 7.2,
+  /** Seconds that the float is under water, which is when a pull is perfect, at fishing level 1 close to home. */
+  window: 1,
   /** Every fishing level adds this, and everything that makes a fish harder takes levels off. */
-  perLevel: 0.03,
-  /** However hard or easy, the window stays between these. */
-  least: 0.15,
-  most: 1.2,
-  /** The float dips this long before a pull is perfect. */
+  perLevel: 0.06,
+  /** However hard or easy, the window stays between these. Nobody can react to less, and nothing else warns them. */
+  least: 0.5,
+  most: 2.4,
+  /** Until the first catch, so that there is time to see what happens. */
+  first: 2.5,
+  /** The float jiggles this long before it goes under. */
   warning: 0.7,
-  /** After a miss, before the ring starts again. */
+  /** After a miss, before the next fish comes. */
   again: 1.4,
   /** Fishing level from which every catch gives one fish more. */
   more: 15,
@@ -29,7 +31,7 @@ export const FISHING = {
 export const WATERS = {
   near: 20,
   far: 400,
-  /** In the best water a fish is this many levels harder, and the ring takes this part longer. */
+  /** In the best water a fish is this many levels harder, and it takes this part longer to bite. */
   harder: 8,
   slower: 0.4,
 } as const;
@@ -42,7 +44,7 @@ interface Rarity {
   share: readonly [near: number, far: number];
   /** Levels that it is harder than a common fish. */
   harder: number;
-  /** Part that the ring takes longer. */
+  /** Part that it takes longer to bite. */
   slower: number;
   /** Perfect pulls that it takes. A fish that takes more than one fights back. */
   pulls: number;
@@ -61,14 +63,14 @@ export const RARITIES = {
 export type RarityId = keyof typeof RARITIES;
 export const RARITY_IDS = Object.keys(RARITIES) as RarityId[];
 
-/** A fish on the hook pulls back: the ring closes in this part of the time, and `faster` with every pull. */
+/** A fish on the hook pulls back: the next pull comes in this part of the time, and `faster` with every pull. */
 export const FIGHT = {
-  ring: 0.45,
+  wait: 0.45,
   faster: 0.88,
   /** Seconds between two pulls. */
   rest: 0.7,
-  /** Misses that the line can take. The next one loses the fish. */
-  slack: 1,
+  /** Misses that the line can take. The next one loses the fish. A better rod takes one more. */
+  slack: 0,
 } as const;
 /** Every perfect catch in a row makes gems more likely, and a miss ends it. */
 export const STREAK = { each: 0.1, most: 10 } as const;

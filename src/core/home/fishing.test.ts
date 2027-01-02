@@ -79,6 +79,8 @@ function start(change: (state: GameState) => void = () => undefined, seed = 1) {
 const withRod = (s: GameState) => {
   Object.assign(s.player.items.worn, wearing({ rod: 1 }).worn);
   s.player.quests.done.push('string');
+  // They know the float already.
+  s.player.quests.counts.float = 1;
 };
 
 describe('the rod', () => {
@@ -138,28 +140,60 @@ describe('fishing', () => {
     expect(firsts.size).toBeGreaterThan(2);
   });
 
-  it('keeps the same fish after an early pull or a new cast, and brings another after a late one', () => {
-    let changed = 0;
-    for (let seed = 1; seed <= 20; seed++) {
-      const { home, run, toWater } = start(withRod, seed);
-      toWater();
-      home.accept();
-      run(2);
-      const first = home.fishing.fish;
-      home.accept();
-      expect(home.fishing.phase).toBe('lost');
-      run(2);
-      expect(home.fishing.fish).toBe(first);
-      home.fishing.stop();
-      run(0.1);
-      home.accept();
-      run(2);
-      expect(home.fishing.phase).toBe('ring');
-      expect(home.fishing.fish).toBe(first);
-      run(12);
-      if (home.fishing.fish !== first) changed += 1;
+  it('keeps the same fish after a new cast, and loses it after a pull that is too early or too late', () => {
+    for (const early of [true, false]) {
+      let changed = 0;
+      for (let seed = 1; seed <= 20; seed++) {
+        const { home, run, toWater } = start(withRod, seed);
+        toWater();
+        home.accept();
+        run(2);
+        const first = home.fishing.fish;
+        home.fishing.stop();
+        run(0.1);
+        home.accept();
+        run(2);
+        expect(home.fishing.phase).toBe('wait');
+        expect(home.fishing.fish).toBe(first);
+        if (early) home.accept();
+        run(early ? 2 : 12);
+        expect(home.fishing.missed).toBe(early ? 'early' : 'late');
+        if (home.fishing.fish !== first) changed += 1;
+      }
+      expect(changed).toBeGreaterThan(5);
     }
-    expect(changed).toBeGreaterThan(5);
+  });
+
+  it('moves the float in three steps: still, jiggling, and under water until it is too late', () => {
+    const { home, events, run, toWater } = start(withRod);
+    toWater();
+    const seen: string[] = [];
+    let time = 0;
+    const at: Record<string, number> = {};
+    for (const name of ['fishBites', 'floatSinks', 'fishGone'] as const)
+      events.on(name, () => {
+        seen.push(name);
+        at[name] ??= time;
+      });
+    home.accept();
+    run(11, () => (time += DT));
+    expect(seen).toEqual(['fishBites', 'floatSinks', 'fishGone']);
+    expect(at.floatSinks! - at.fishBites!).toBeCloseTo(FISHING.warning, 1);
+    expect(at.fishGone! - at.floatSinks!).toBeCloseTo(home.fishing.window, 1);
+  });
+  it('gives who has to learn it more time, until the first catch', () => {
+    const { home, player, run, toWater, fish } = start((s) => {
+      withRod(s);
+      delete s.player.quests.counts.float;
+    });
+    toWater();
+    home.accept();
+    run(2);
+    expect([home.fishing.isLearning, home.fishing.window]).toEqual([true, FISHING.first]);
+    for (let t = 0; t < 40 && home.fishing.isLearning; t++) run(1, fish);
+    expect(player.quests.did('float')).toBe(true);
+    run(3, fish);
+    expect(home.fishing.window).toBeLessThan(FISHING.first);
   });
 
   it('catches a fish in about ten seconds with a perfect pull, after a warning', () => {
@@ -301,13 +335,13 @@ describe('the water', () => {
 
   it('makes rare fish slower and harder, until the player is good enough', () => {
     const first = challengeOf('perch', { rich: 0, level: 1 });
-    expect(first).toEqual({ ring: FISHING.ring, window: FISHING.window });
+    expect(first).toEqual({ wait: FISHING.wait, window: FISHING.window });
     expect(challengeOf('perch', { rich: 0, level: 5 }).window).toBeGreaterThan(first.window);
     const hard = challengeOf('moonfish', { rich: 1, level: 1 });
-    expect(hard.ring).toBeGreaterThan(first.ring * 1.5);
+    expect(hard.wait).toBeGreaterThan(first.wait * 1.5);
     expect(hard.window).toBe(FISHING.least);
     expect(challengeOf('moonfish', { rich: 1, level: 21 }).window).toBeCloseTo(FISHING.window);
-    expect(challengeOf('moonfish', { rich: 1, level: SEA_LEVEL }).window).toBeLessThan(FISHING.window / 2);
+    expect(challengeOf('moonfish', { rich: 1, level: SEA_LEVEL }).window).toBe(FISHING.least);
   });
 
   it('has fish of every size that the book promises', () => {
@@ -409,10 +443,10 @@ describe('a big fish', () => {
     home.accept();
     run(1.5);
     home.fishing.fish = 'pike';
-    const { ring, window } = challengeOf('pike', { rich: 0, level: 1 }, rod);
-    Object.assign(home.fishing, { ring, window, left: ring });
+    const { wait, window } = challengeOf('pike', { rich: 0, level: 1 }, rod);
+    Object.assign(home.fishing, { wait, window, left: wait });
     const pull = () => {
-      run(12, () => home.fishing.perfect && home.fishing.phase === 'ring' && !done() && home.accept());
+      run(12, () => home.fishing.perfect && home.fishing.phase === 'wait' && !done() && home.accept());
     };
     const before = home.fishing.pulled;
     const done = () => home.fishing.pulled > before;
@@ -425,24 +459,24 @@ describe('a big fish', () => {
     const caught: string[] = [];
     events.on('fishCaught', (e) => caught.push(e.fish));
     const first = challengeOf('pike', { rich: 0, level: 1 });
-    expect(home.fishing.ring).toBeLessThan(first.ring);
+    expect(home.fishing.wait).toBeLessThan(first.wait);
     run(0.1);
     home.rng.next = () => 0.5;
-    if (home.fishing.phase !== 'ring') run(0.8);
+    if (home.fishing.phase !== 'wait') run(0.8);
     run(8, () => home.fishing.perfect && home.accept());
     expect(caught[0]).toBe('pike');
     expect(player.fish.pike?.n).toBe(1);
   });
-  it('slips once, and is gone after the second miss. A better rod holds it once more', () => {
-    for (const [rod, chances] of [
-      [1, 1],
-      [3, 2],
+  it('is gone after a miss. A better rod holds it once', () => {
+    for (const [rod, slips] of [
+      [1, 0],
+      [3, 1],
     ] as const) {
       const { home, events, run } = hook(rod);
       const ends: (string | null)[] = [];
       events.on('fishGone', ({ fight }) => ends.push(fight));
       for (let i = 0; i < 60 && !ends.includes('lost'); i++) run(0.5);
-      expect(ends).toEqual([...Array<string>(chances).fill('slips'), 'lost']);
+      expect(ends).toEqual([...Array<string>(slips).fill('slips'), 'lost']);
       expect(home.fishing.pulled).toBe(0);
     }
   });
@@ -451,7 +485,7 @@ describe('a big fish', () => {
       [1, 2, 4, 3],
     );
     for (const id of FISH_IDS.filter(isLegend))
-      expect(challengeOf(id, { rich: 1, level: 30 }).window).toBeLessThan(0.4);
+      expect(challengeOf(id, { rich: 1, level: 30 }).window).toBeLessThan(FISHING.window);
   });
 });
 

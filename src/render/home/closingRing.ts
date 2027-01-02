@@ -27,6 +27,6 @@ export function drawClosing(
   line?.setAttribute('r', Math.max(2, RING.to + closing.left * pace).toFixed(1));
   band?.setAttribute('r', (RING.to + wide / 2).toFixed(1));
   band?.setAttribute('stroke-width', wide.toFixed(1));
-  element.classList.toggle('cast-ring--soon', closing.soon);
-  element.classList.toggle('cast-ring--now', closing.now);
+  element.classList.toggle('grab-ring--soon', closing.soon);
+  element.classList.toggle('grab-ring--now', closing.now);
 }

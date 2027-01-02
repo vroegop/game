@@ -45,6 +45,8 @@ export interface FishingSpot extends Vec2 {
 }
 /** How far the hero casts at sea. */
 const CAST = 4.4;
+/** From a boat to the side of the camera, in the south-east, because the hull and the sail would hide the float. */
+const IN_SIGHT = [0, 0.5, -0.5, 1, -1].map((turn) => Math.PI / 4 + turn);
 /** Quiet water, away from the fords. */
 const PLACES: readonly Vec2[] = [
   { x: 1.8, z: 7.6 },
@@ -57,20 +59,20 @@ const PLACES: readonly Vec2[] = [
 export const newFish = () => PLACES.map(() => FISHING.perSpot);
 
 /**
- * The hero with the rod. The player casts, a ring closes slowly around the float, and only a pull at the
- * right moment catches the fish. Too early or too late, and the ring starts again. A big fish takes several
- * pulls, and goes when the player misses too often.
+ * The hero with the rod. The player casts and watches the float. It jiggles when a fish comes, and only a pull
+ * while it is under water catches something. Too early or too late, and the fish escapes. A big fish takes
+ * several pulls.
  */
 export class Fishing {
   readonly spots: FishingSpot[];
   /** What the line does. Null when it is not in the water. */
-  phase: 'cast' | 'ring' | 'lost' | 'tug' | 'reel' | null = null;
+  phase: 'cast' | 'wait' | 'lost' | 'tug' | 'reel' | null = null;
   /** The kind on the line. The player sees it when it is caught. */
   fish: FishId = 'perch';
-  /** Seconds that the ring takes, and seconds at its end in which a pull is perfect. */
-  ring = 1;
+  /** Seconds that this fish takes, and seconds at their end in which the float is under water. */
+  wait = 1;
   window = 1;
-  /** Seconds until the ring is closed, or until something else is over. */
+  /** Seconds until a pull is too late, or until something else is over. */
   left = 0;
   /** Where the float lies. */
   readonly float: Vec2 = { x: 0, z: 0 };
@@ -80,17 +82,20 @@ export class Fishing {
   /** Perfect pulls so far. A fish that takes more of them is on the hook. */
   pulled = 0;
   private misses = 0;
+  /** How the last fish got away, since the cast. */
+  missed: 'early' | 'late' | null = null;
   /** Perfect catches in a row, since the game was opened. */
   streak = 0;
   /** What the player puts on the hook. */
   private chosen: BaitId | null = null;
   private wasNight = false;
   /**
-   * What decides the next fish at every spot, and at sea. It stays until that fish is caught or has eaten the
-   * bait, so pulling early or casting again is no way to skip the common ones.
+   * What decides the next fish at every spot, and at sea. It stays until that fish is caught or has
+   * escaped, so casting again brings no other one.
    */
   private readonly luck = new Map<number, number>();
   private warned = false;
+  private sank = false;
   private readonly home: HomeSim;
 
   constructor(home: HomeSim, fish: readonly number[]) {
@@ -110,13 +115,13 @@ export class Fishing {
   get atSea(): boolean {
     return this.phase !== null && !this.spot;
   }
-  /** The float dips: in a moment a pull is perfect. */
+  /** The float jiggles: in a moment it goes under. */
   get warning(): boolean {
-    return this.phase === 'ring' && this.left <= this.window + FISHING.warning;
+    return this.phase === 'wait' && this.left <= this.window + FISHING.warning;
   }
-  /** A pull right now would catch the fish. */
+  /** The float is under water. A pull right now would catch the fish. */
   get perfect(): boolean {
-    return this.phase === 'ring' && this.left <= this.window;
+    return this.phase === 'wait' && this.left <= this.window;
   }
   /** The spot whose bank the hero stands on. */
   get near(): FishingSpot | null {
@@ -132,26 +137,31 @@ export class Fishing {
   private get level(): number {
     return levelOf(this.home.player.xp.fishing).level;
   }
-  /** The ring for this fish, with the rod and the meal of the player. */
-  private challenge(fish: FishId, waters: Waters): { ring: number; window: number } {
+  /** Until the first catch the game explains the float, and a fish waits longer. */
+  get isLearning(): boolean {
+    return !this.home.player.quests.did('float');
+  }
+  /** The time for this fish, with the rod and the meal of the player. */
+  private challenge(fish: FishId, waters: Waters): { wait: number; window: number } {
     const { rod, energy } = this.home.player;
-    const { ring, window } = challengeOf(fish, waters, rod, this.pulled);
-    if (!energy.has('pull')) return { ring, window };
-    return { ring, window: Math.max(window, Math.min(FISHING.most, window * energy.perk('pull'))) };
+    const { wait, window } = challengeOf(fish, waters, rod, this.pulled);
+    if (this.isLearning) return { wait, window: Math.max(window, FISHING.first) };
+    if (!energy.has('pull')) return { wait, window };
+    return { wait, window: Math.max(window, Math.min(FISHING.most, window * energy.perk('pull'))) };
   }
 
-  /** What the button does while the line is out. It does not tell when to pull: the ring does. */
+  /** What the button does while the line is out. It does not tell when to pull: the float does. */
   get offer(): Offer | null {
     if (!this.phase) return null;
     const fight = `Pull! ${this.pulled} of ${this.pulls}`;
     const label = {
       cast: 'Wait…',
-      ring: this.pulled ? fight : 'Pull!',
+      wait: this.pulled ? fight : 'Pull!',
       lost: this.pulled ? 'Hold on…' : 'It got away',
       tug: 'It fights!',
       reel: 'Got it!',
     }[this.phase];
-    return { id: 'pull', label, ready: this.phase === 'ring', run: () => this.pull() };
+    return { id: 'pull', label, ready: this.phase === 'wait', run: () => this.pull() };
   }
   private get pulls(): number {
     return pullsOf(this.fish, this.home.player.rod);
@@ -268,16 +278,16 @@ export class Fishing {
   stop(): void {
     if (!this.phase) return;
     // Whoever walks away from a fight loses the fish.
-    if (this.pulled && this.phase !== 'reel') this.tellBait(this.nextFish(), false);
+    if (this.pulled && this.phase !== 'reel') this.tellBait(this.nextFish(true), false);
     this.phase = null;
     this.home.events.emit('changed', undefined);
   }
 
   step(dt: number): void {
-    if (this.phase !== 'ring' && this.phase !== 'lost' && this.phase !== 'tug') return;
+    if (this.phase !== 'wait' && this.phase !== 'lost' && this.phase !== 'tug') return;
     this.left -= dt;
-    if (this.phase !== 'ring') {
-      if (this.left <= 0) this.startRing();
+    if (this.phase !== 'wait') {
+      if (this.left <= 0) this.startWait();
       return;
     }
     if (this.warning && !this.warned) {
@@ -285,11 +295,16 @@ export class Fishing {
       this.home.hero.move('fishStruggle', 1.6);
       this.home.events.emit('fishBites', { at: this.float });
     }
+    if (this.perfect && !this.sank) {
+      this.sank = true;
+      this.home.hero.move('fishStruggle', 2.4);
+      this.home.events.emit('floatSinks', { at: this.float });
+    }
     if (this.left <= 0) this.lose(false);
   }
   /** The player pulls. Only a perfect pull catches something. */
   pull(): void {
-    if (this.phase !== 'ring') return;
+    if (this.phase !== 'wait') return;
     if (!this.perfect) return this.lose(true);
     const { hero, events } = this.home;
     this.pulled += 1;
@@ -317,6 +332,7 @@ export class Fishing {
     this.left = FISHING.again;
     this.streak = 0;
     this.misses += 1;
+    this.missed = early ? 'early' : 'late';
     const wasHooked = this.pulled > 0;
     if (wasHooked && this.misses <= slackOf(player.rod)) {
       // Some line runs out, but the fish stays on the hook.
@@ -324,8 +340,8 @@ export class Fishing {
       events.emit('fishGone', { at: this.float, early, fight: 'slips' });
       return;
     }
-    // One that is not on the hook yet comes back after an early pull. A late one has eaten the bait.
-    const eaten = wasHooked || !early ? this.nextFish() : null;
+    // Who pulls too late finds the bait eaten. After an early pull it is still on the hook.
+    const eaten = this.nextFish(wasHooked || !early);
     hero.move('fishIdle');
     events.emit('fishGone', { at: this.float, early, fight: wasHooked ? 'lost' : null });
     this.tellBait(eaten, false);
@@ -333,7 +349,14 @@ export class Fishing {
 
   private cast(spot: FishingSpot | null): void {
     const { hero, rng, events } = this.home;
-    Object.assign(this, { spot, waters: this.watersAt(spot), phase: 'cast', pulled: 0, misses: 0 });
+    Object.assign(this, {
+      spot,
+      waters: this.watersAt(spot),
+      phase: 'cast',
+      pulled: 0,
+      misses: 0,
+      missed: null,
+    });
     this.home.holding = 'rod';
     const { position, heading } = hero;
     if (spot) {
@@ -343,14 +366,19 @@ export class Fishing {
       this.float.x = spot.x + ((spot.x - position.x) / away) * beyond + rng.range(-0.25, 0.25);
       this.float.z = spot.z + ((spot.z - position.z) / away) * beyond + rng.range(-0.25, 0.25);
     } else {
-      this.float.x = position.x + Math.sin(heading) * CAST;
-      this.float.z = position.z + Math.cos(heading) * CAST;
+      const reach = (angle: number) => ({
+        x: position.x + Math.sin(angle) * CAST,
+        z: position.z + Math.cos(angle) * CAST,
+      });
+      const isWater = (angle: number) => inlandAt(reach(angle).x, reach(angle).z) < -0.5;
+      const side = this.home.boat.aboard ? IN_SIGHT.find(isWater) : undefined;
+      Object.assign(this.float, reach(side ?? heading));
     }
     hero.look(this.float);
     hero.perform('cast', {
       speed: 1.5,
       onImpact: () => events.emit('floatLands', { at: this.float }),
-      onDone: () => this.startRing(),
+      onDone: () => this.startWait(),
     });
     events.emit('changed', undefined);
   }
@@ -358,9 +386,9 @@ export class Fishing {
   private get place(): number {
     return this.spot ? this.spots.indexOf(this.spot) : this.spots.length;
   }
-  /** The bait is eaten, and another fish comes. Gives the bait that is gone. */
-  private nextFish(): BaitId | null {
-    const { bait } = this;
+  /** Another fish comes. Gives the bait that is gone, when this one took it. */
+  private nextFish(eats: boolean): BaitId | null {
+    const bait = eats ? this.bait : null;
     if (bait) this.home.player.stock.use(BAITS[bait].good);
     this.luck.delete(this.place);
     Object.assign(this, { pulled: 0, misses: 0, waters: this.watersAt(this.spot) });
@@ -371,14 +399,14 @@ export class Fishing {
     const left = this.home.player.stock.count(BAITS[bait].good);
     this.home.events.emit('baitUsed', { at: this.float, bait, left, caught });
   }
-  private startRing(): void {
+  private startWait(): void {
     const luck = this.luck.get(this.place) ?? this.home.rng.int(0, 0xffffffff);
     this.luck.set(this.place, luck);
     const waters = (this.waters ??= this.watersAt(this.spot));
     // A fish on the hook stays the same, whatever changes around it.
     if (!this.pulled) this.fish = pickFish(waters, new Rng(luck));
-    const { ring, window } = this.challenge(this.fish, waters);
-    Object.assign(this, { phase: 'ring', ring, window, left: ring, warned: false });
+    const { wait, window } = this.challenge(this.fish, waters);
+    Object.assign(this, { phase: 'wait', wait, window, left: wait, warned: false, sank: false });
     this.home.hero.move('fishIdle');
     this.home.events.emit('changed', undefined);
   }
@@ -387,10 +415,11 @@ export class Fishing {
     const { spot, fish, float: at } = this;
     const { rich } = this.waters!;
     if (spot) spot.fish -= 1;
-    const eaten = this.nextFish();
+    const eaten = this.nextFish(true);
     this.streak += 1;
     const { streak } = this;
     player.reach('streak', streak);
+    player.reach('float');
     const { gives, xp } = RARITIES[fishInfo(fish).rarity];
     const left = spot?.fish ?? Infinity;
     // Nobody should lose a legend to a gem.

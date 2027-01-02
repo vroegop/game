@@ -115,6 +115,8 @@ export type DeedId =
   | 'harbor'
   | 'isle'
   | 'seafish'
+  /** Caught something by watching the float. */
+  | 'float'
   /** Caught a legend of an island. */
   | 'legend'
   /** Woke up after a storm, met the trader, and got a treasure map. */
@@ -857,7 +859,7 @@ export const QUESTS = {
     after: 'string',
     icon: 'fish',
     text: 'Catch three fish',
-    hint: 'Make a rod where the river ripples. Pull when the ring closes',
+    hint: 'Make a rod where the river ripples. Pull when the float goes under',
     deed: 'fish',
     of: 3,
     gems: 3,

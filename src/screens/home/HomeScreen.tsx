@@ -16,6 +16,7 @@ import { Bag } from './Bag';
 import { BuilderPanel } from './BuilderPanel';
 import { Dock } from './Dock';
 import { Helm } from './Helm';
+import { FloatLesson } from './FloatLesson';
 import { HelpersButton } from './HelpersButton';
 import { HuntButton, HuntHud } from './HuntHud';
 import { MapButton } from './MapButton';
@@ -108,7 +109,7 @@ export function HomeScreen() {
       <RestNote />
       <Scene />
       {!away && <Coach />}
-      {!busy && <FishingCoach />}
+      {!busy && <FloatLesson />}
       {!away && <CatchCoach />}
       {!busy && <PenRoom />}
       {!busy && <HelmCoach />}
@@ -216,17 +217,4 @@ function CatchCoach() {
 function PenRoom() {
   const inside = useLive(({ home }) => (home.livestock.open ? null : home.pens.inside));
   return inside && <PenSign key={inside.key} barn={inside} />;
-}
-
-/** Explains the ring until the first fish. */
-function FishingCoach() {
-  const waiting = useLive(({ home, player }) => home.fishing.phase === 'ring' && !player.quests.did('fish'));
-  const atSea = useLive(({ home }) => home.boat.aboard);
-  const { shown, leaving } = useLinger(waiting ? true : null, 400);
-  if (!shown) return null;
-  return (
-    <div className={`coach ${atSea ? 'coach--sea' : ''} ${leaving ? 'leaving' : ''}`}>
-      <p>Pull when the ring is on the gold</p>
-    </div>
-  );
 }

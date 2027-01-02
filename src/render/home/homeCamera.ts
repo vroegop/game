@@ -27,6 +27,8 @@ const FAR_FROM_HOME = 40;
 const OVERVIEW = { fov: 42, tilt: 1.12, far: 100 };
 /** On a hunt: how far ahead of the eyes the middle of the shadows is, and half their width. */
 const HUNT_SHADOW = { ahead: 15, half: 21 };
+/** While fishing: close to the float, which says when to pull, and how far from the hero to it the middle is. */
+const FISHING_VIEW = { far: 40, towards: 0.6 };
 /** Paces above the ground that the camera looks at. */
 const LOOKS_AT = 0.6;
 /** Half the width of the area with shadows, from close by and from above. */
@@ -295,7 +297,7 @@ export class HomeCamera implements View, GroundPointer {
       goal.yaw = HOME_YAW;
       // Closer while the hero sleeps.
       // On the water there is more to look out for.
-      const { boat } = stage.game.home;
+      const { boat, fishing } = stage.game.home;
       const far = !boat.aboard ? 53 : boat.id === 'raft' ? 66 : 78;
       const { overview } = useGame.getState();
       const out = now ? 0 : (controls.zoom ?? (overview ? 1 : 0));
@@ -305,6 +307,11 @@ export class HomeCamera implements View, GroundPointer {
       goal.far = lerp(now === 'bed' ? 34 : now ? 42 : far, OVERVIEW.far, out) * wide;
       goal.up = LOOKS_AT;
       goal.ahead = 0;
+      if (fishing.phase && !out) {
+        goal.x = lerp(goal.x, fishing.float.x, FISHING_VIEW.towards);
+        goal.z = lerp(goal.z, fishing.float.z, FISHING_VIEW.towards);
+        goal.far = FISHING_VIEW.far * wide;
+      }
     }
     goal.up += stage.heightAt(goal.x, goal.z);
   }
