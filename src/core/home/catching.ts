@@ -305,6 +305,10 @@ export class Catching {
   get isRight(): boolean {
     return !!this.ring && this.ring.left <= this.window;
   }
+  /** It beats its wings: in a moment it hops. */
+  get isNearlyRight(): boolean {
+    return !!this.ring && this.ring.left <= this.window + HEN.flutters;
+  }
   /** Farming makes it easier. */
   get window(): number {
     const { level } = levelOf(this.home.player.xp.farming);
@@ -482,7 +486,9 @@ export class Catching {
     const { ring } = this;
     const gapTo = (hen: WildHen) => distance(hen.body.position, hero.position);
     if (ring) {
+      const wasRight = this.isRight;
       ring.left -= dt;
+      if (this.isRight && !wasRight) this.home.events.emit('henHops', { at: { ...ring.hen.body.position } });
       if (gapTo(ring.hen) < HEN.slips && ring.left > -HEN.late) return;
       this.ring = null;
       this.again = HEN.again;

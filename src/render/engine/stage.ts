@@ -374,7 +374,11 @@ export class Stage {
 
   /** Where a place in the world, `y` above the ground, is on the page, in CSS pixels. Null when it is behind the camera. */
   toScreen(x: number, y: number, z: number): { x: number; y: number } | null {
-    const v = projected.set(x, y + this.heightAt(x, z), z).project(this.camera);
+    return this.pageOf(projected.set(x, y + this.heightAt(x, z), z));
+  }
+  /** The same for a point of the world itself, such as the tip of something that is held. */
+  pageOf(at: Vector3): { x: number; y: number } | null {
+    const v = projected.copy(at).project(this.camera);
     if (v.z >= 1) return null;
     return { x: ((v.x + 1) / 2) * window.innerWidth, y: ((1 - v.y) / 2) * window.innerHeight };
   }

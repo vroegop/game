@@ -9,6 +9,7 @@ import {
   itemInfo,
   type GearId,
 } from '../../core/data';
+import { showsCircle } from '../../app/circles';
 import { damp } from '../../core/math';
 import { hitsNeeded } from '../../core/home/plants';
 import { goods } from '../craft/goods';
@@ -81,7 +82,7 @@ export class HeroView implements View {
       this.stage.dust({ x, y: 0.1, z }, 1, 0.15);
     }
     const { show, part } = this.ring.material.uniforms;
-    const target = home.isPlanning || !home.playing ? null : home.target;
+    const target = home.isPlanning || !home.playing || !showsCircle('work') ? null : home.target;
     if (target) {
       // Around the earth at the edge of a hollow.
       const isHollow = target.type === 'rock' && target.whole > 1;

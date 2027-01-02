@@ -213,6 +213,12 @@
   border-color: var(--gold);
 }
 
+/* The fight itself has to stay in view. */
+/* Not with `scale`, which would also move it: its place on the page is a transform. */
+.aim ~ .gleam {
+  --gleam: 45px;
+}
+
 .threat {
   position: absolute;
   width: 13px;

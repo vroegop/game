@@ -1,4 +1,5 @@
-import { Group, type Material, Mesh, Quaternion, Vector3, type WebGLRenderer } from 'three';
+import { Box3, Group, type Material, Mesh, Quaternion, Vector3, type WebGLRenderer } from 'three';
+import { showsCircle } from '../../app/circles';
 import { useGame } from '../../app/store';
 import { SHOT, type Tier } from '../../core/data';
 import { clamp } from '../../core/math';
@@ -7,6 +8,7 @@ import { leafFrame } from '../craft/cover';
 import { calm, ease, frame, smooth } from '../engine/frame';
 import type { Part } from '../engine/geometry';
 import { copyMaterial } from '../engine/models';
+import { drawGleam } from '../engine/mark';
 import type { Stage, View } from '../engine/stage';
 import type { Eyes } from './eyes';
 
@@ -32,6 +34,8 @@ const PULL = 0.62;
 const BENDS = { along: 0.07, back: 0.55 };
 /** Seconds for the next arrow to come from the quiver. */
 const NEXT = 0.85;
+/** How far the pulled bow sways while an arrow would miss, in paces from the eyes. */
+const SWAYS = { aside: 0.03, high: 0.022 };
 /** The leaves around the view of who hides, in paces from the eyes, and how far they go aside. */
 const LEAVES = { far: 0.62, aside: 0.17 };
 /** The lens for which the holds were chosen. */
@@ -66,6 +70,10 @@ export class BowView implements View {
   private pull = 0;
   /** Seconds since the last shot. */
   private since = NEXT;
+  /** The point of the arrow, from its middle. */
+  private readonly point = new Vector3();
+  /** How restless the pulled bow is, 0 to 1. */
+  private sways = 0;
   private was = { pitch: 0 };
   private lag = { x: 0, y: 0 };
 
@@ -114,6 +122,7 @@ export class BowView implements View {
     this.empty();
     this.limbs.add(...this.meshes(bowBefore(tier)));
     this.arrow.add(...this.meshes(arrowBefore()));
+    this.point.set(0, 0, new Box3().setFromObject(this.arrow).min.z);
     // The first of them starts with a clean slate for what is near and far.
     const first = this.limbs.children[0] as Mesh;
     first.renderOrder = ORDER;
@@ -134,7 +143,7 @@ export class BowView implements View {
     const { stage, all, eyes } = this;
     const { stalk } = stage.game.home;
     all.visible = stage.eyes > 0.6;
-    if (!all.visible) return;
+    if (!all.visible) return drawGleam(null, 0, false);
     this.make();
     const { camera } = stage;
     all.position.copy(camera.position);
@@ -153,8 +162,17 @@ export class BowView implements View {
       !stalk.active || stage.eyes < 0.9 ? 'away' : drawn !== null ? 'drawn' : stalk.target ? 'ready' : 'low',
     );
     this.string();
+    this.shine();
     this.look(camera.aspect);
     this.was.pitch = eyes.pitch;
+  }
+  /** Light runs to the arrowhead, and it shines for as long as an arrow would hit. */
+  private shine(): void {
+    const { stage, arrow, point } = this;
+    const { stalk } = stage.game.home;
+    const isOn = stalk.drawn !== null && stalk.drawn >= SHOT.draw && stalk.isClear && !showsCircle('hunting');
+    if (!isOn) return drawGleam(null, 0, false);
+    drawGleam(stage.pageOf(arrow.localToWorld(tip.copy(point))), 1 - (stalk.ring ?? 1), stalk.isSteady);
   }
   /** Out between the leaves of a bush. */
   private look(aspect: number): void {
@@ -194,9 +212,16 @@ export class BowView implements View {
     lag.y += (clamp(-nods * 0.025, -0.05, 0.05) - lag.y) * smooth(7);
     const still = calm ? 0 : 1 - 0.75 * this.pull;
     const step = eyes.stride * Math.PI;
-    const x = hold.x + lag.x + still * eyes.walks * Math.sin(step) * 0.014;
+    // It sways while the archer is not ready, and holds still when an arrow would hit.
+    const { stalk } = this.stage.game.home;
+    const restless = stalk.drawn === null || stalk.isSteady ? 0 : this.pull;
+    this.sways += (restless - this.sways) * smooth(restless ? 5 : 16);
+    const sway = calm ? 0 : this.sways;
+    const swayX = sway * Math.sin(frame.time * 5.3) * SWAYS.aside;
+    const swayY = sway * Math.sin(frame.time * 7.9 + 1) * SWAYS.high;
+    const x = hold.x + swayX + lag.x + still * eyes.walks * Math.sin(step) * 0.014;
     const breath = Math.sin(frame.time * 1.7) * 0.0045;
-    const y = hold.y + lag.y + still * (breath - eyes.walks * Math.abs(Math.cos(step)) * 0.016);
+    const y = hold.y + swayY + lag.y + still * (breath - eyes.walks * Math.abs(Math.cos(step)) * 0.016);
     // The bow jumps forward when the arrow goes.
     const kick = since < 0.4 ? Math.sin((since / 0.4) * Math.PI) * (1 - since / 0.4) : 0;
     bow.position.set(x, y, hold.z - kick * 0.09);

@@ -522,6 +522,139 @@ h3.load {
   flex: none;
   gap: 8px;
 }
+/* A switch per activity, with a moving picture of its circle. */
+.circles {
+  border-top: 2px solid var(--sand);
+  padding-top: 14px;
+}
+.circles h3 {
+  margin: 0 0 4px;
+  font: 400 21px/1.2 var(--font-display);
+}
+.circles > .note {
+  margin-bottom: 6px;
+}
+.circles__row {
+  min-height: 80px;
+  border-top-width: 1px;
+}
+.circles__row > span:nth-child(2) {
+  flex: 1;
+}
+.circle-example {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 64px;
+  border-radius: 13px;
+  background: var(--grass);
+  overflow: hidden;
+}
+.circle-example > * {
+  grid-area: 1 / 1;
+}
+.circle-example > img {
+  width: 44px;
+  height: 44px;
+}
+/* Over the picture, but the one of work lies on the ground. */
+.circle-example > img + svg,
+.circle-example > .float-picture + svg {
+  z-index: 1;
+}
+.circle-example--work > img {
+  position: relative;
+  translate: 0 -5px;
+}
+.circle-example > svg:not(.float-picture) {
+  position: relative;
+  width: 84px;
+  height: 64px;
+}
+.circle-example--fishing {
+  background: var(--water);
+}
+.circle-example--fishing > .float-picture {
+  width: 60px;
+  height: 45px;
+  border-radius: 0;
+  translate: 0 -4px;
+}
+.circle-example--fights {
+  background: var(--earth-7);
+}
+.circle-example circle {
+  fill: none;
+  stroke-width: 4px;
+  vector-effect: non-scaling-stroke;
+}
+.circle-example__rest {
+  stroke: rgb(255 244 220 / 0.4);
+}
+.circle-example__left {
+  stroke: var(--cream);
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0.35;
+  animation: circle-works 3s infinite;
+}
+.circle-example__band {
+  stroke: var(--gold);
+}
+.circle-example__closing {
+  stroke: var(--cream);
+  scale: 1.6;
+  animation: circle-closes 2.2s linear infinite;
+}
+@keyframes circle-closes {
+  0% {
+    scale: 2.6;
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  72% {
+    scale: 1;
+    stroke: var(--cream);
+  }
+  76%,
+  90% {
+    scale: 1;
+    stroke: var(--gold);
+    stroke-width: 8px;
+    opacity: 1;
+  }
+  100% {
+    scale: 1;
+    stroke: var(--gold);
+    opacity: 0;
+  }
+}
+/* A piece goes with every blow. */
+@keyframes circle-works {
+  0%,
+  16% {
+    stroke-dashoffset: 0;
+  }
+  22%,
+  38% {
+    stroke-dashoffset: 0.25;
+  }
+  44%,
+  60% {
+    stroke-dashoffset: 0.5;
+  }
+  66%,
+  82% {
+    stroke-dashoffset: 0.75;
+  }
+  88%,
+  100% {
+    stroke-dashoffset: 1;
+  }
+}
 .slider {
   --knob: 32px;
   appearance: none;

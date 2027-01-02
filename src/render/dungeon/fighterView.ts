@@ -1,4 +1,4 @@
-import { Object3D, Quaternion, Vector3 } from 'three';
+import { Box3, Object3D, Quaternion, Vector3 } from 'three';
 import type { WeaponId } from '../../core/data';
 import { dressed, shield } from '../craft/outfit';
 import { arrowInHand, tool } from '../craft/tools';
@@ -12,6 +12,7 @@ import { pops } from '../../app/pops';
 /** Where the top of a staff points while nothing is cast: up, and out from under a wide hat. */
 const RESTING = new Vector3(-0.62, 0.78, 0.1).normalize();
 const UP = new Vector3(0, 1, 0);
+const shining = new Vector3();
 const [top, turn] = [new Vector3(), new Quaternion()];
 
 /** The hero in a dungeon, with weapon and shield. */
@@ -22,6 +23,8 @@ export class FighterView implements View {
   /** What is in each hand with every weapon. */
   private readonly arms: Record<WeaponId, { right: Object3D; left: Object3D }>;
   private armed: WeaponId | null = null;
+  /** Where light gathers on each weapon, from the hand. */
+  private readonly tips: Record<WeaponId, Vector3>;
 
   constructor(stage: Stage, trip: DungeonRun) {
     this.stage = stage;
@@ -36,6 +39,15 @@ export class FighterView implements View {
       },
       bow: { right: arrowInHand(models), left: tool(models, 'bow', gear.bow) },
       staff: { right: tool(models, 'staff', gear.staff), left: new Object3D() },
+    };
+    const end = (weapon: Object3D, part: number) => {
+      const { min, max } = new Box3().setFromObject(weapon);
+      return new Vector3((min.x + max.x) / 2, min.y + (max.y - min.y) * part, (min.z + max.z) / 2);
+    };
+    this.tips = {
+      sword: end(this.arms.sword.right, 0.94),
+      bow: end(this.arms.bow.left, 0.5),
+      staff: end(this.arms.staff.right, 0.93),
     };
     stage.stand(this.figure.object);
 
@@ -78,6 +90,12 @@ export class FighterView implements View {
     if (trip.hero.gait === 'run' && !trip.hero.busy && now(5)) this.stage.dust({ x, y: 0.1, z }, 1, 0.16);
   }
 
+  /** The point of the sword, the middle of the bow or the stone of the staff. */
+  tip(): Vector3 {
+    const { weapon } = this.trip;
+    const held = this.arms[weapon][weapon === 'bow' ? 'left' : 'right'];
+    return held.localToWorld(shining.copy(this.tips[weapon]));
+  }
   /** Beside the hero, and forward as the hand swings it for a spell. */
   private holdStaff(): void {
     const staff = this.arms.staff.right;

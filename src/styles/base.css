@@ -374,6 +374,76 @@ img {
   animation: swipe 2s ease-in-out infinite;
 }
 
+/* Above whoever the player aims at. With a line it falls on it, and that is the right moment. */
+.mark svg {
+  position: absolute;
+  left: -24px;
+  top: -62px;
+  width: 48px;
+  height: 72px;
+  overflow: visible;
+  filter: drop-shadow(0 2px 0 rgb(29 18 56 / 0.45));
+}
+.mark path {
+  stroke: var(--ink-deep);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+.mark__arrow {
+  fill: var(--cream);
+  transform: translateY(calc(var(--drop, 0) * -32px));
+}
+.mark .mark__line {
+  stroke: var(--gold);
+  stroke-width: 5px;
+  stroke-linecap: round;
+}
+.mark--now svg {
+  scale: 1.28;
+  filter: drop-shadow(0 0 7px var(--gold));
+}
+.mark--now .mark__arrow {
+  fill: var(--gold);
+}
+.mark--late .mark__arrow {
+  opacity: 0.35;
+}
+.mark--blocked .mark__arrow {
+  fill: var(--warn);
+  opacity: 0.8;
+}
+
+/* Light on a weapon or an arrowhead. */
+.gleam > * {
+  position: absolute;
+  left: calc(var(--gleam, 60px) / -2);
+  top: calc(var(--gleam, 60px) / -2);
+  width: var(--gleam, 60px);
+  height: var(--gleam, 60px);
+}
+.gleam i {
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(255 226 140 / 0.85), transparent);
+  opacity: calc(var(--part, 0) * 0.7);
+  scale: calc(0.3 + var(--part, 0) * 0.6);
+}
+.gleam svg {
+  fill: var(--white);
+  opacity: 0;
+  scale: 0.3;
+  overflow: visible;
+}
+.gleam--now i {
+  opacity: 1;
+  scale: 1.35;
+}
+.gleam--now svg {
+  opacity: 1;
+  scale: 1;
+  filter: drop-shadow(0 0 5px var(--gold));
+  transition: scale 0.12s var(--bounce);
+}
+
 .debug {
   position: fixed;
   left: 8px;
