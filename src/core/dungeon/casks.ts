@@ -130,10 +130,11 @@ export class Casks {
     }
     return best;
   }
-  /** Rolls a cask away from somebody. It turns a little to what it may be meant for. */
-  roll(cask: Cask, from: Vec2, power = 1): void {
+  /** Which way it rolls after a blow from here, and what it turns to when something is close to that line. */
+  aim(cask: Cask, from: Vec2): { heading: number; mark: Vec2 | null } {
     const wanted = headingTo(from, cask);
     let heading = wanted;
+    let aimed: Vec2 | null = null;
     let most: number = CASK.aims;
     const plates = this.platesOf(cask.room).filter((plate) => !plate.cask);
     for (const mark of [...plates, ...this.world.marks(cask.room)]) {
@@ -143,8 +144,13 @@ export class Casks {
       if (off >= most) continue;
       most = off;
       heading = to;
+      aimed = mark;
     }
-    cask.heading = heading;
+    return { heading, mark: aimed };
+  }
+  /** Rolls a cask away from somebody. It turns a little to what it may be meant for. */
+  roll(cask: Cask, from: Vec2, power = 1): void {
+    cask.heading = this.aim(cask, from).heading;
     cask.speed = CASK.rolled * power;
     cask.struck.length = 0;
   }
