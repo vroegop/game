@@ -286,6 +286,26 @@ export const palette = {
     frostpine: { bark: '#5a6b86', end: '#dfeefc', leaf: '#ffffff' },
     starwood: { bark: '#3d3266', end: '#ffe39a', leaf: '#8a6cf0' },
   },
+  /** What people order at the anvil: the wood of its handle, and the last touch. */
+  orders: {
+    woods: {
+      wood: '#a8683f',
+      oak: '#6b4630',
+      willow: '#cfc887',
+      amberwood: '#f09a48',
+      blossom: '#f2a3bb',
+      frostpine: '#8ea6c8',
+      starwood: '#6a55a8',
+    },
+    grip: ['#8a4b2c', '#6b3620'],
+    rivet: '#ffe2a0',
+    hollow: '#3a3350',
+    ember: '#b8321a',
+    gold: '#ffc83d',
+    rune: '#7fe8ff',
+    shine: '#ffffff',
+    book: '#8a4b2c',
+  },
   acorn: { nut: '#c98a3c', cap: '#7a5230' },
   nail: ['#aeb8d0'],
   /** Wood and grip, by tier. */
@@ -429,6 +449,9 @@ export const palette = {
     petalqueen: { back: '#ff6fae', belly: '#ffe1ef', fin: '#b83f9a' },
     deepking: { back: '#3a2470', belly: '#7a4fd0', fin: '#5cf0d8' },
   },
+  /** Burnt logs with a bit of fire left in their ends. */
+  charcoal: { bark: '#2e2a3a', light: '#4a4458', core: '#ffab52' },
+  fineSand: { heap: '#f6dfa4', top: '#fff3cf', side: '#e2b96f', shell: '#ff9c8a', ridge: '#ffd9cc' },
   string: ['#e8cf9c', '#d1ab6c'],
   glowcap: { stem: '#e8f6ff', cap: '#43e0c8', spots: '#d4fff4' },
   potNet: '#d9c08a',

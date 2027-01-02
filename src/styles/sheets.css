@@ -868,6 +868,174 @@ h3.load {
   background: var(--card-chosen);
   box-shadow: inset 0 0 0 3px var(--gold-dark);
 }
+/* Torben's book */
+.orders__how {
+  margin: 0 0 10px;
+}
+.order {
+  margin-bottom: 10px;
+  border-radius: 22px;
+  background: var(--card);
+}
+.order--open {
+  background: var(--card-chosen);
+  box-shadow: inset 0 0 0 3px var(--gold-dark);
+}
+.order__who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 66px;
+  padding: 8px 12px 8px 8px;
+  text-align: left;
+}
+.order__who > img {
+  flex: none;
+  width: 50px;
+  height: 50px;
+}
+.order__who > span {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+.order__who b {
+  font: 400 19px/1.1 var(--font-display);
+}
+.order__who small {
+  font-size: calc(14px * var(--text));
+  color: var(--muted);
+}
+.order__who q {
+  font: 600 calc(14px * var(--text))/1.25 var(--font-body);
+  font-style: italic;
+}
+.order__who em {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  font: 400 19px/1 var(--font-display);
+}
+.order__who em img {
+  width: 24px;
+  height: 24px;
+}
+.order__bench {
+  display: grid;
+  gap: 6px;
+  padding: 2px 12px 14px;
+}
+.wish {
+  display: grid;
+  grid-template-columns: 88px 1fr 74px;
+  align-items: center;
+  gap: 8px;
+}
+.wish b {
+  font: 400 calc(17px * var(--text))/1 var(--font-display);
+}
+.wish > i {
+  position: relative;
+  height: 18px;
+  border-radius: 9px;
+  background:
+    linear-gradient(var(--gold-dark), var(--gold-dark)) 0 / var(--has) 100% no-repeat,
+    repeating-linear-gradient(120deg, var(--gold) 0 5px, var(--sand) 5px 10px) 0 / var(--may) 100% no-repeat,
+    var(--card-edge);
+  transition: background-size 0.25s var(--bounce);
+}
+/* The line that it has to reach. */
+.wish > i::after {
+  content: '';
+  position: absolute;
+  inset: -4px auto -4px calc(var(--needs) - 2px);
+  width: 4px;
+  border-radius: 2px;
+  background: var(--ink);
+}
+.wish--met > i {
+  background:
+    linear-gradient(var(--mint-dark), var(--mint-dark)) 0 / var(--has) 100% no-repeat,
+    var(--card-edge);
+}
+.wish > span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font: 400 18px/1 var(--font-display);
+  white-space: nowrap;
+}
+.wish small {
+  font: 700 calc(13px * var(--text)) / 1 var(--font-body);
+  color: var(--muted);
+}
+.wish--met > span {
+  color: var(--mint-dark);
+}
+.wish--far > span {
+  color: var(--short);
+}
+.wish .icon {
+  width: 15px;
+  height: 15px;
+}
+.order__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 9px;
+  margin: 8px 0 0;
+}
+.order__row b {
+  font: 400 calc(17px * var(--text)) / 1.1 var(--font-display);
+}
+.order__row small {
+  font-size: calc(13px * var(--text));
+  color: var(--muted);
+}
+.order__row .order__helps {
+  font-weight: 800;
+  color: var(--mint-dark);
+}
+.order__choice {
+  grid-auto-columns: minmax(0, 60px);
+}
+.order__closed img {
+  opacity: 0.35;
+  filter: grayscale(1);
+}
+.order__foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.order__foot > img {
+  flex: none;
+  width: 52px;
+  height: 52px;
+}
+.order__foot p {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+}
+.order__foot b {
+  font: 400 calc(17px * var(--text)) / 1.1 var(--font-display);
+}
+.order__foot small {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: calc(14px * var(--text));
+  color: var(--sand);
+}
+.order__foot small img {
+  width: 18px;
+  height: 18px;
+}
 .forge__title {
   align-items: baseline;
 }

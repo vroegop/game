@@ -3,6 +3,7 @@ import { isArmourSlot, itemInfo, type ItemId } from '../../core/data';
 import { bake, isSolidMesh, type Part } from '../engine/geometry';
 import type { Models } from '../engine/models';
 import { palette } from '../palette';
+import { HANDLE, orderModel, type OrderLook } from './finish';
 import { itemModel } from './gear';
 import { block, shapes } from './block';
 
@@ -10,9 +11,6 @@ import { block, shapes } from './block';
 const LONG = 1.15;
 const TALL = 0.58;
 const WIDE = 0.66;
-/** What part of a tool is its handle, from below. The smith puts that on at the end. */
-const HANDLE: Partial<Record<string, number>> = { sword: 0.2, axe: 0.55, pick: 0.62, hoe: 0.66 };
-
 const ramp = palette.hotMetal.map((color) => new Color(color));
 const skin = new Color(palette.coldMetal);
 
@@ -85,8 +83,9 @@ function laidDown(parts: readonly Part[], from: number, isFlat: boolean, longest
 }
 
 /** The thing itself, lying where its hot metal lay. */
-export function cooled(models: Models, id: ItemId): Group {
-  return laidDown(bake(itemModel(models, id)), -100, !isArmourSlot(itemInfo(id).slot));
+export function cooled(models: Models, id: ItemId, look: OrderLook | null = null): Group {
+  const made = look ? orderModel(models, id, look) : itemModel(models, id);
+  return laidDown(bake(made), -100, !isArmourSlot(itemInfo(id).slot));
 }
 /** Of these only the fittings are metal: a band for a bow or a staff, and studs with a buckle for leather. */
 const isFitted = (id: ItemId): boolean => {

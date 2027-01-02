@@ -9,7 +9,7 @@ import {
   JOBS,
   STATIONS,
   TWIN_PLACES,
-  WORTH,
+  worthOf,
 } from '../data';
 import { Rng } from '../rng';
 import {
@@ -210,8 +210,8 @@ describe('a queue', () => {
   });
   it('makes nothing that is worth less than what goes into it', () => {
     for (const { gives, needs } of Object.values(JOBS)) {
-      const material = entries(needs).reduce((sum, [good, n]) => sum + WORTH[good]! * n, 0);
-      expect(WORTH[gives], gives).toBeGreaterThanOrEqual(material);
+      const material = entries(needs).reduce((sum, [good, n]) => sum + worthOf(good) * n, 0);
+      expect(worthOf(gives), gives).toBeGreaterThanOrEqual(material);
     }
   });
   it('melts two at a time in a twin furnace, and goes on with what was in the old one', () => {

@@ -1,5 +1,6 @@
 import type { PictureId } from '../assets/pictures';
 import {
+  clientInfo,
   ALL_STARS,
   BOOK_STAGES,
   bookPage,
@@ -172,6 +173,8 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   stationGrown: ['level', 'success'],
   anvilGrown: ['level', 'success'],
   barsSaved: ['gem', 'light'],
+  orderDone: ['coin', 'success'],
+  barMore: ['gem', 'light'],
   gemsSpent: ['gem', 'light'],
   ghostMoved: ['snap', 'light'],
   pieceMoved: ['build', 'light'],
@@ -313,6 +316,7 @@ const HINTS: Record<HintId, (about: GameEvents['hint']) => [string, string]> = {
 };
 
 /** For example "3 minutes" or "4 min 20 s". */
+const ORDER_SAID = ['Well, it is something.', 'Nice, but not quite it.', 'Just what I wanted!'] as const;
 export function duration(seconds: number): string {
   const minutes = Math.floor(seconds / 60);
   const rest = Math.round(seconds % 60);
@@ -512,6 +516,11 @@ function connectHome(events: Emitter<GameEvents>): void {
     const place = worn ? gives : 'It is in your gear bag. Wear it, store it or sell it';
     const made = isMaster ? `A masterpiece! ${finerBy(copy)}` : finerBy(copy);
     proud(itemPicture(item), nameOfCopy(copy), made || place);
+  });
+  events.on('orderDone', ({ client, met, coins, isFirst }) => {
+    const { name, thanks } = clientInfo(client);
+    if (isFirst) proud('orderbook', name, `“${thanks}” ${coins} coins`);
+    else say(name, `${ORDER_SAID[met]} ${coins} coins`, { picture: 'coin' });
   });
   events.on('hotBlow', ({ good }) => {
     audio.play(good ? 'ring' : 'clank');
@@ -758,6 +767,7 @@ function connectHome(events: Emitter<GameEvents>): void {
       },
     ),
   );
+  events.on('barMore', ({ good, n }) => got(good, `${GOODS[good].name} more`, n));
   events.on('barsSaved', ({ good, n }) => got(good, `${GOODS[good].name} saved`, n));
   events.on('trophyFell', ({ piece }) =>
     say('The trophy came down', 'Hang it again from the build menu', { picture: piece.id }),

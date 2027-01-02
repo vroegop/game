@@ -18,6 +18,9 @@ import {
   FIRE,
   FUEL,
   GOOD_IDS,
+  FLUX_IDS,
+  FLUXES,
+  type FluxId,
   GOODS,
   HARVEST,
   isLight,
@@ -137,6 +140,7 @@ function QueueMenu({ menu, leaving }: Props) {
     <>
       <Queue station={station} ref={queue} />
       <Rush />
+      {station.id === 'furnace' && <Fluxes />}
     </>
   );
   return (
@@ -155,6 +159,45 @@ function QueueMenu({ menu, leaving }: Props) {
   );
 }
 
+/** What goes in the fire with the ore. A tap switches it on and off for every bar that comes after it. */
+function Fluxes() {
+  const { works } = useGame((s) => s.game.home);
+  const known = useLive(() => works.knownFluxes);
+  if (!known.length) return null;
+  return (
+    <div className="purposes fluxes" role="group" aria-label="Goes in with the ore">
+      {known.map((id) => (
+        <Flux key={id} id={id} />
+      ))}
+    </div>
+  );
+}
+function Flux({ id }: { id: FluxId }) {
+  const { home, player } = useGame((s) => s.game);
+  const { good } = FLUXES[id];
+  const count = useLive(() => player.stock.count(good));
+  const isOn = useLive(() => home.works.isAdding(id));
+  const does = useLive(() => home.works.fluxDoes(id));
+  const text =
+    id === 'charcoal' ? `${Math.round(does * 100)}% faster` : `1 in ${Math.round(1 / does)}: a bar more`;
+  const isOut = isOn && !count;
+  return (
+    <Button
+      look="plain"
+      aria-pressed={isOn}
+      aria-label={`${GOODS[good].name}, you have ${count}. ${text}`}
+      className={isOut ? 'flux--out' : ''}
+      onClick={() => home.works.toggleFlux(id)}
+    >
+      <Picture id={good} />
+      <span>
+        <b>{count}</b>
+        <small>{isOut ? 'None left' : text}</small>
+      </span>
+    </Button>
+  );
+}
+
 interface JobProps {
   job: JobId;
   isFull: boolean;
@@ -169,6 +212,8 @@ function JobCard({ job, isFull, isWanted, onFull }: JobProps) {
   const needsEmbers = useLive(() => home.works.needsEmbers(job));
   const canPay = useLive(() => player.stock.has(needs));
   const count = useLive(() => player.stock.count(gives));
+  const time = useLive(() => home.works.timeFor(job));
+  const isHot = time < JOBS[job].time;
   const price = useRef<HTMLSpanElement>(null);
   // Two ways to the same cloth are told apart by what goes in.
   const name = job === 'woolcloth' ? 'Wool cloth' : GOODS[gives].name;
@@ -182,7 +227,7 @@ function JobCard({ job, isFull, isWanted, onFull }: JobProps) {
     <QuickCard
       label={
         isKnown
-          ? `Add a ${name.toLowerCase()}, takes ${shortTime(JOBS[job].time)}, you have ${count}`
+          ? `Add a ${name.toLowerCase()}, takes ${shortTime(time)}, you have ${count}`
           : needsEmbers
             ? `${name}, takes embers of the Great Fire`
             : `${name}, opens at smelting level ${JOBS[job].level}`
@@ -196,7 +241,11 @@ function JobCard({ job, isFull, isWanted, onFull }: JobProps) {
       <Picture id={gives} />
       <i className="quick-card__count">{count}</i>
       <b>{name}</b>
-      {isKnown && <span className="quick-card__about">{shortTime(JOBS[job].time)}</span>}
+      {isKnown && (
+        <span className={`quick-card__about ${isHot ? 'quick-card__about--hot' : ''}`}>
+          {shortTime(time)}
+        </span>
+      )}
       <span ref={price}>
         {isKnown ? (
           <Cost goods={needs} />
@@ -281,6 +330,7 @@ function Queue({ station, ref }: { station: Station; ref: Ref<HTMLButtonElement>
       <span className="queue__row">
         {Array.from({ length: lanes }, (_, lane) => {
           const job = queue[lane];
+          const flux = FLUX_IDS.find((id) => work.with?.[lane]?.includes(id));
           if (!job) return <i key={lane} className="queue__free" />;
           return (
             // Another metal in the same place drops in anew.
@@ -288,6 +338,11 @@ function Queue({ station, ref }: { station: Station; ref: Ref<HTMLButtonElement>
               <Ring ref={overlay.ref(`working-${lane}`)}>
                 <Picture id={JOBS[job].gives} />
               </Ring>
+              {flux && (
+                <i className="queue__with">
+                  <Picture id={FLUXES[flux].good} />
+                </i>
+              )}
               {lane === queue.length - 1 && undo}
             </span>
           );

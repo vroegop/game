@@ -93,6 +93,7 @@ import type { Timers } from '../sim/timers';
 import { Builder } from './builder';
 import { Camps } from './camps';
 import { Drops } from './drops';
+import { newOrders, Orders, type OrdersState } from './orders';
 import { Smithy } from './smithy';
 import { Collector } from './collector';
 import { Crew, type BuildState } from './crew';
@@ -199,6 +200,7 @@ export interface HomeState extends PlantsState {
   mine: MineState;
   /** The neighbours of the old village. */
   folk: FolkState;
+  orders: OrdersState;
   /** Storms, the trader and buried treasure. */
   surprises: SurprisesState;
   village: VillageState;
@@ -247,6 +249,7 @@ export const newHome = (): HomeState => ({
   greatFires: {},
   mine: newMine(),
   folk: newFolk(),
+  orders: newOrders(),
   surprises: newSurprises(),
   village: newVillage(),
   elders: {},
@@ -494,6 +497,8 @@ export class HomeSim {
   readonly dungeons: Dungeons;
   readonly greatFires: GreatFires;
   readonly folk: Folk;
+  /** What people want from the anvil. */
+  readonly orders: Orders;
   readonly elders: Elders;
   readonly bones: Bones;
   /** What trees and deposits hide. */
@@ -614,6 +619,7 @@ export class HomeSim {
     this.kitchen = new Kitchen(this);
     this.hearths = new Hearths(this, state.hearths);
     this.folk = new Folk(this, state.folk);
+    this.orders = new Orders(this, state.orders);
     this.harbor = new Harbor(this, state.harbor);
     this.wind = new Wind(this, this.player.energy.nights);
     this.boat = new Boat(this, state.boat);
@@ -685,6 +691,7 @@ export class HomeSim {
       greatFires: this.greatFires.save(),
       mine: this.mine.save(),
       folk: this.folk.save(),
+      orders: this.orders.save(),
       surprises: this.surprises.save(),
       village: this.village.save(),
       elders: this.elders.save(),
@@ -701,6 +708,7 @@ export class HomeSim {
     // Homes from before there was comfort.
     if (this.night.comfort) this.player.reach('furnish', this.night.comfort);
     this.countSettled();
+    this.orders.fill();
     this.collector.catchUp();
     const { left, hero } = this;
     this.left = null;

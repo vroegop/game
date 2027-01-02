@@ -79,7 +79,8 @@ export class Collector {
 
   /** Everything that the player has or knows now. */
   private inSight(): EntryId[] {
-    const { player, pieces, explorer, village, plants, helpers, folk, greatFires, elders, bones } = this.home;
+    const { player, pieces, explorer, village, plants, helpers, folk, greatFires, elders, bones, orders } =
+      this.home;
     const { stock, items, energy, quests, hunts } = player;
     const all: EntryId[] = [];
     const add = (page: BookPageId, ids: Iterable<string>) => {
@@ -160,6 +161,11 @@ export class Collector {
       TREE_FINDS.filter((id) => quests.did(id)),
     );
     add('woods', player.finds.curios);
+    add(
+      'smithy',
+      (['fine', 'masterpiece'] as const).filter((id) => quests.did(id)),
+    );
+    add('smithy', orders.pleased);
     add('deep', Object.keys(player.finds.minerals));
     add(
       'deep',

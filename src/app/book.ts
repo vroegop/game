@@ -1,6 +1,10 @@
 import type { PictureId } from '../assets/pictures';
 import type { CAPTAIN_IDS } from '../core/data';
 import {
+  clientInfo,
+  ORDER_THINGS,
+  TRAITS,
+  type ClientId,
   BONES,
   CURIOS,
   ELDER,
@@ -118,6 +122,7 @@ export const PAGE_PICTURES: Record<BookPageId, PictureId> = {
   fires: 'greatfire',
   woods: 'nest',
   deep: 'mammoth',
+  smithy: 'orderbook',
 };
 /** What a full page puts on the cabinet, as `EXHIBITS` in `render/craft/glory.ts` has it. */
 export const EXHIBIT_NAMES: Record<BookPageId, string> = {
@@ -135,6 +140,7 @@ export const EXHIBIT_NAMES: Record<BookPageId, string> = {
   fires: 'a lantern that never goes out',
   woods: 'a golden nest',
   deep: 'the head of a mammoth',
+  smithy: 'a golden anvil',
 };
 /** How a page begins, for who has nothing on it yet. */
 export const PAGE_BEGINS: Record<BookPageId, string> = {
@@ -152,6 +158,7 @@ export const PAGE_BEGINS: Record<BookPageId, string> = {
   fires: 'Light the Great Fire in the middle of the isle',
   woods: 'Look for nests and hollow trunks when you fell trees',
   deep: 'Mine large deposits until a round stone falls out',
+  smithy: 'Strike every time the metal is gold, and find Torben the smith',
 };
 
 /** Where each wood grows and each rock lies. The level is added to it. */
@@ -397,6 +404,45 @@ function inDeep(id: string, { finds }: Player, home: HomeSim): EntryWords {
   };
 }
 
+/** What each of them ordered looks like, in another metal for everybody. */
+const ORDERED: Record<ClientId, ItemId> = {
+  marten: 'sword2',
+  berta: 'axe4',
+  lise: 'sword8',
+  pim: 'hoe3',
+  gruff: 'pick5',
+  fabio: 'sword3',
+  hilda: 'sword5',
+  amarant: 'axe8',
+  nia: 'hoe2',
+  bodo: 'axe7',
+  quill: 'pick6',
+  rider: 'sword7',
+};
+function atSmithy(id: string, home: HomeSim): EntryWords {
+  if (id === 'fine')
+    return { name: 'Something fine', picture: 'hammer', how: 'Strike three times while the metal is gold' };
+  if (id === 'masterpiece')
+    return {
+      name: 'A masterpiece',
+      picture: itemPicture('sword6'),
+      how: 'Now and then something fine turns out even better, and gets a name',
+      rarity: 'legend',
+    };
+  const client = id as ClientId;
+  const { name, thing, wishes, thanks } = clientInfo(client);
+  const [one, two] = wishes.map((trait) => TRAITS[trait]);
+  const [short] = name.split(',') as [string];
+  const isPleased = home.orders.pleased.includes(client);
+  return {
+    name: short,
+    picture: itemPicture(ORDERED[client]),
+    how: isPleased
+      ? `“${thanks}”`
+      : `Wants ${/^[aeiou]/.test(ORDER_THINGS[thing].name) ? 'an' : 'a'} ${ORDER_THINGS[thing].name}, ${one} and ${two}. Look in Torben’s book`,
+  };
+}
+
 /** How one thing stands in the book: its name, its picture, how to get it, and what the player did with it. */
 export function entryWords(entry: EntryId, { player, home }: Game): EntryWords {
   const [page, id] = entry.split(':') as [BookPageId, string];
@@ -488,6 +534,8 @@ export function entryWords(entry: EntryId, { player, home }: Game): EntryWords {
     }
     case 'woods':
       return inWoods(id, home);
+    case 'smithy':
+      return atSmithy(id, home);
     case 'deep':
       return inDeep(id, player, home);
     case 'places':
