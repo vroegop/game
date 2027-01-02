@@ -581,8 +581,21 @@ export interface GameEvents {
   foeDazzled: { foe: Foe };
   /** Somebody struck a bell: one of a song, one that moves water, or one that stops everybody. */
   bellRung: { at: Vec2; room: number; stroke: Stroke; sign: BellSign | null; sung: number };
-  /** A blow would ring a bell now, or not any more. */
-  bellNear: { isNear: boolean };
+  /** A blow would ring a bell or turn a lens now, or not any more. */
+  atHand: { what: 'bell' | 'lens' | null };
+  /** Somebody turned a lens, in a puzzle or in the middle of a fight. */
+  lensTurned: { at: Vec2; isFight: boolean };
+  /** Light fell on a lock, or left it. */
+  lockLit: { at: Vec2; isLit: boolean };
+  /** Nothing is left of the amber between two parts of a room, or in front of a door. */
+  amberMelted: { at: Vec2; isDoor: boolean };
+  /** Light burns somebody, takes a large shield away, or the coat of Grumm, which comes back after a while. */
+  foeBurns: { foe: Foe };
+  shieldMelted: { foe: Foe };
+  coatMelted: { foe: Foe };
+  coatHardens: { foe: Foe };
+  /** The hero sits down at a fire below the ground, and has all hearts back. */
+  campFound: { at: Vec2; isNew: boolean };
   /** Skeletons go faster with every beat. */
   drumBeat: { foe: Foe };
   /** Whisper made copies of itself, one of them is gone, or a bell took them all. */

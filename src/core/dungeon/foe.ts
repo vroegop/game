@@ -1,5 +1,5 @@
-import { FOES, type Fighting, type FoeKind } from '../data';
-import type { Vec2 } from '../math';
+import { BULWARK, FOES, type Fighting, type FoeKind } from '../data';
+import { angleDelta, headingTo, type Vec2 } from '../math';
 import { Body, type Gait, type MoveId } from '../sim/body';
 import type { Captain } from './captain';
 
@@ -71,6 +71,10 @@ export class Foe {
   cold = false;
   /** Seconds that a spell of ice still slows it. */
   chill = 0;
+  /** For who bears a large shield: light did not melt it yet. */
+  shield: boolean;
+  /** Seconds until light burns it again. */
+  burn = 0;
   /** Seconds before it does something again. */
   wait = 0.2;
   /** Seconds that it still walks away before it strikes, for who fights from afar. */
@@ -98,6 +102,7 @@ export class Foe {
     this.speed = options.speed;
     this.health = this.fullHealth = options.health;
     this.moves = this.captain?.id === 'grumm' ? GOLEM : SKELETON;
+    this.shield = options.kind === 'bulwark';
     this.body = new Body(options.at);
   }
 
@@ -112,6 +117,13 @@ export class Foe {
   get guarded(): boolean {
     const { action } = this.body;
     return this.kind === 'warrior' && this.ready && !this.striking && (!action || action.move === 'block');
+  }
+  /** Whether a blow from there only hits its large shield, which it also holds up while it strikes. */
+  covers(from: Vec2): boolean {
+    const { position, heading } = this.body;
+    return (
+      this.shield && this.ready && Math.abs(angleDelta(heading, headingTo(position, from))) < BULWARK.covers
+    );
   }
   /** Whether a blow of it is on its way. */
   get striking(): boolean {

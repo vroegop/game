@@ -525,7 +525,7 @@ describe('game save', () => {
       const quests = { counts: { wave }, done: ['sleep'], pinned: 'smelt' };
       return { settings, home, player: { ...player, hunts: undefined, quests } };
     };
-    expect(fromVersion(21, old(4)).player.hunts).toEqual({ beaten: {}, won: {} });
+    expect(fromVersion(21, old(4)).player.hunts).toEqual({ beaten: {}, won: {}, camps: [] });
     expect(fromVersion(21, old(12)).player.hunts.beaten).toEqual({ grumm: { n: 2, rank: 2 } });
     const best = fromVersion(21, old(23)).player;
     expect(best.hunts.beaten).toEqual({ grumm: { n: 4, rank: 3 } });
@@ -816,7 +816,7 @@ describe('game save', () => {
     expect(old({}).home.dungeons.open).toEqual(['cellar']);
     const beaten = { grumm: { n: 3, rank: 2 }, skitter: { n: 1, rank: 1 } };
     const far = old({ beaten, wave: 16, done: ['gate', 'wave2', 'wave5', 'hang', 'wave10'] });
-    expect(far.player.hunts).toEqual({ beaten, won: { cellar: 1, roots: 1, amber: 1 } });
+    expect(far.player.hunts).toEqual({ beaten, won: { cellar: 1, roots: 1, amber: 1 }, camps: [] });
     expect(far.home.dungeons.open).toEqual(['cellar', 'roots', 'amber']);
     expect(far.player.quests.done).toEqual(['sleep', 'rubble', 'dungeon1', 'dungeon2', 'hang', 'dungeon5']);
     // Wave 16 was a star of mastery, and still is one.

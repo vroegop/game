@@ -1,6 +1,7 @@
 import { DUNGEONS, HALLS, type DungeonId, type RankId } from '../data';
 import { clamp, distance, type Vec2 } from '../math';
 import type { Rng } from '../rng';
+import { amberPlan } from './amber';
 import { cellarPlan } from './cellar';
 import { chapelPlan } from './chapel';
 import { rootsPlan } from './roots';
@@ -27,7 +28,7 @@ const OPPOSITE: Record<Side, Side> = { up: 'down', down: 'up', left: 'right', ri
 
 /** What stands in a room. Barrels and crates break, and the rest is in the way. */
 /** A tun is a cask as large as a house. */
-export type FittingId = 'pillar' | 'barrel' | 'crate' | 'stairs' | 'chest' | 'tun';
+export type FittingId = 'pillar' | 'barrel' | 'crate' | 'stairs' | 'chest' | 'tun' | 'fire';
 export interface Fitting extends Vec2 {
   readonly id: FittingId;
   readonly r: number;
@@ -39,7 +40,9 @@ export const isBreakable = ({ id }: Fitting) => id === 'barrel' || id === 'crate
 export type Theme =
   | ('racks' | 'guard' | 'range' | 'lane' | 'channel' | 'vault')
   | ('library' | 'glade' | 'thicket' | 'grove' | 'hollow' | 'heart')
-  | ('chime' | 'cistern' | 'rose' | 'choir' | 'nave' | 'belfry');
+  | ('chime' | 'cistern' | 'rose' | 'choir' | 'nave' | 'belfry')
+  | ('prism' | 'gallery' | 'solar' | 'shaft' | 'hoard' | 'scarab')
+  | 'camp';
 /** A flower that holds light, or a bud that opens for who touches it. */
 export interface Flower extends Vec2 {
   /** It holds a light from the start. */
@@ -67,8 +70,24 @@ export interface BellPlace extends Vec2 {
 export interface Crossing extends Rect {
   readonly kind: 'ford' | 'raft';
 }
+/** Daylight that comes in through a hole in the wall, and where it goes. */
+export interface Sun extends Vec2 {
+  readonly to: Vec2;
+}
+/** A lens of amber on a stand, which a blow turns. */
+export interface LensPlace extends Vec2 {
+  /** What it can look at, one after the other. Without these it swings to whoever is close. */
+  readonly to?: readonly Vec2[];
+  /** At which of them it looks first. */
+  readonly at?: number;
+  /** It also sends light this much further round, in radians. */
+  readonly splits?: number;
+  /** Daylight falls on it from above. */
+  readonly isSun?: boolean;
+}
 export interface Room extends Area {
-  readonly kind: 'entry' | 'room' | 'puzzle' | 'hidden' | 'throne';
+  /** In a camp nobody waits, and a fire gives all hearts back. */
+  readonly kind: 'entry' | 'room' | 'puzzle' | 'hidden' | 'camp' | 'throne';
   /** How far along the way it lies. Two rooms to choose from share it, and a hidden one has that of its neighbour. */
   readonly step: number;
   /** Fights until here, this one included. They get harder with it. */
@@ -91,6 +110,12 @@ export interface Room extends Area {
   /** The bells that open its door, by their place in that list, in the order that its windows show. */
   readonly song?: readonly number[];
   readonly crossings?: readonly Crossing[];
+  readonly suns?: readonly Sun[];
+  readonly lenses?: readonly LensPlace[];
+  /** Its door opens when light falls on all of these. */
+  readonly locks?: readonly Vec2[];
+  /** Amber between two parts of the room, which light melts. */
+  readonly seams?: readonly Rect[];
   /** Where there is water, and whether it is high when somebody comes in. */
   readonly water?: { readonly areas: readonly Rect[]; readonly isHigh?: boolean };
   /** What falls down for whoever clears it. */
@@ -115,6 +140,8 @@ export interface Passage {
   readonly litBy?: number;
   /** Behind water that falls down, until it is low in the first room. */
   readonly isDrowned?: boolean;
+  /** Behind amber, until light fell on it. */
+  readonly isSealed?: boolean;
 }
 export interface Plan {
   readonly rooms: Room[];
@@ -194,6 +221,7 @@ const MADE: Partial<Record<DungeonId, (rng: Rng) => Plan>> = {
   cellar: cellarPlan,
   roots: rootsPlan,
   chapel: chapelPlan,
+  amber: amberPlan,
 };
 
 /** The hall of a captain that the camera shows before the fight. */
@@ -319,9 +347,11 @@ export class Ground {
     this.walks = rooms.map(
       ({ walk }, n) => walk?.map((area) => shrink(area, wall, wall)) ?? [this.rooms[n]!],
     );
-    this.gates = rooms.map(({ gates = [], crossings = [] }) =>
-      [...gates, ...crossings].map((gate) => shrink(gate, wall, wall)),
-    );
+    this.gates = rooms.map(({ gates = [], crossings = [], seams = [] }) => [
+      ...[...gates, ...crossings].map((gate) => shrink(gate, wall, wall)),
+      // They only fill the gap, so the way through reaches further than they do.
+      ...seams.map((seam) => shrink(seam, wall, -1.6)),
+    ]);
     this.halls = passages.map(({ hall, side, ...passage }) => {
       const through = (at: Vec2): Rect => {
         const [dx, dz] = SIDES[side].x ? [2.5, opening] : [opening, 2.5];

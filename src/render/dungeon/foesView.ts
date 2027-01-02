@@ -1,4 +1,4 @@
-import { Matrix4, Object3D, Vector3 } from 'three';
+import { Color, Matrix4, Object3D, Vector3 } from 'three';
 import type { CharacterId } from '../../assets/generated';
 import { SPELL_IDS, type CaptainId, type RankId, type SpellId } from '../../core/data';
 import { lerp, type Vec2 } from '../../core/math';
@@ -9,6 +9,7 @@ import { warningPatch } from '../craft/marks';
 import { spellParts } from '../craft/spells';
 import { tool, type ToolId } from '../craft/tools';
 import { Figure } from '../engine/figure';
+import { amberCoat, doorShield } from '../craft/amberwork';
 import { drum, mallet } from '../craft/chapelwork';
 import type { Assortment, FreeCopies } from '../engine/assortment';
 import { frame, now, random } from '../engine/frame';
@@ -19,7 +20,7 @@ import { palette } from '../palette';
 interface Look {
   character: CharacterId;
   weapon: ToolId | 'mallet';
-  other?: ToolId;
+  other?: ToolId | 'doorShield';
   /** What hangs in front of it. */
   wears?: 'drum';
   /** How tall the model is by itself, where a skeleton is 1. */
@@ -34,11 +35,26 @@ const LOOKS: Record<RankId | CaptainId, Look> = {
   archer: { character: 'skeletonRogue', weapon: 'crossbow', chest: 1.4, head: 2.2 },
   mage: { character: 'skeletonMage', weapon: 'boneStaff', chest: 1.4, head: 2.6 },
   drummer: { character: 'skeletonMinion', weapon: 'mallet', wears: 'drum', chest: 1.4, head: 2.2 },
+  bulwark: {
+    ...{ character: 'skeletonWarrior', weapon: 'sabre', other: 'doorShield', chest: 1.4, head: 2.3 },
+  },
   grumm: { character: 'skeletonGolem', weapon: 'maul', scale: 0.62, chest: 2.6, head: 4.4 },
   skitter: { character: 'skeletonRogue', weapon: 'dagger', other: 'dagger', chest: 2, head: 3.6 },
   whisper: { character: 'skeletonMage', weapon: 'boneStaff', chest: 2, head: 4 },
 };
-type Thing = ToolId | SpellId | 'arrow' | 'shot' | 'drum' | 'mallet';
+const COATS = ['chest', 'shoulder', 'head'] as const;
+type Coat = (typeof COATS)[number];
+type Thing = ToolId | SpellId | 'arrow' | 'shot' | 'drum' | 'mallet' | 'doorShield' | `coat-${Coat}`;
+/** What these are made of comes from the halls where they are used. */
+const isMadeHere = (id: ToolId | 'mallet' | 'doorShield'): id is 'mallet' | 'doorShield' =>
+  id === 'mallet' || id === 'doorShield';
+/** Amber on a captain: on which bone, where, how large, and how it is turned. */
+const COAT = [
+  ['chest', 'chest', [0, 0.55, 0.62], 1.75, [0, 0, 0]],
+  ['upperarml', 'shoulder', [0, 0.12, 0], 1.5, [0, 0, 0]],
+  ['upperarmr', 'shoulder', [0, 0.12, 0], 1.5, [0, 0, 0]],
+  ['head', 'head', [0, 0.95, 0], 1.5, [0, 0, 0]],
+] as const;
 const HELD = [
   ...new Set(Object.values(LOOKS).flatMap(({ weapon, other }) => (other ? [weapon, other] : [weapon]))),
 ];
@@ -49,6 +65,8 @@ export const chestOf = (foe: Foe): number => lookOf(foe).chest + foe.body.lift;
 /** Right above its head, for the arrow that says who it is about. */
 export const headOf = (foe: Foe): number => lookOf(foe).head + foe.body.lift;
 
+/** Amber has some light of its own. */
+const GLOWS = new Color().setScalar(1.4);
 const ARROW_HEIGHT = 1.25;
 const flight = new Matrix4();
 /** The model points down. */
@@ -80,6 +98,8 @@ interface Held {
   copies: FreeCopies;
   slot: number;
   hand: Object3D;
+  /** For what can get lost. */
+  isThere?: () => boolean;
 }
 interface Shown {
   figure: Figure;
@@ -104,9 +124,11 @@ export class FoesView implements View {
     // Their shadows would fall into the ones of the bodies.
     this.things = stage.assortment(
       new Map<Thing, readonly Part[]>([
-        ...HELD.flatMap((id) => (id === 'mallet' ? [] : [[id, bake(tool(models, id))] as const])),
+        ...HELD.flatMap((id) => (isMadeHere(id) ? [] : [[id, bake(tool(models, id))] as const])),
         ['drum', drum()],
         ['mallet', mallet()],
+        ['doorShield', doorShield()],
+        ...COATS.map((id): [Thing, readonly Part[]] => [`coat-${id}`, amberCoat(id)]),
         ['arrow', bake(models.make('boneArrow', 1.5))],
         ['shot', bake(models.make('arrow', 0.95))],
         ...SPELL_IDS.map((id) => [id, spellParts(id)] as const),
@@ -207,8 +229,8 @@ export class FoesView implements View {
       const visible = stage.sees(figure.object.position, ROOM * foe.size);
       figure.object.visible = visible;
       if (visible) figure.object.updateWorldMatrix(false, true);
-      for (const { copies, slot, hand } of held)
-        if (visible) copies.pose(slot, 0, 0, 0, hand.matrixWorld);
+      for (const { copies, slot, hand, isThere } of held)
+        if (visible && (!isThere || isThere())) copies.pose(slot, 0, 0, 0, hand.matrixWorld);
         else copies.hide(slot);
       for (const warning of foe.warnings) this.mark(used++, warning);
       if (foe.captain && !foe.dead) this.glow(foe, figure);
@@ -333,6 +355,12 @@ export class FoesView implements View {
     figure.object.scale.setScalar(foe.size * scale);
     const held = [this.give(figure, 'right', weapon)];
     if (other) held.push(this.give(figure, 'left', other));
+    if (other === 'doorShield') {
+      const shield = held.at(-1)!;
+      shield.copies.tint(shield.slot, GLOWS);
+      shield.isThere = () => foe.shield && !foe.dead;
+    }
+    if (foe.captain?.hasCoat) held.push(...this.cover(foe, figure));
     if (wears) {
       // It hangs in front of the ribs, from a strap around the neck.
       const hand = new Object3D();
@@ -349,7 +377,23 @@ export class FoesView implements View {
     this.shown.set(foe, shown);
     return shown;
   }
-  private give(figure: Figure, side: 'right' | 'left', thing: ToolId | 'mallet'): Held {
+  /** Amber on its shoulders, chest and head, until light melts it. */
+  private cover(foe: Foe, { object }: Figure): Held[] {
+    return COAT.flatMap(([name, thing, at, size, turn]): Held[] => {
+      const bone = object.getObjectByName(name);
+      if (!bone) return [];
+      const hand = new Object3D();
+      hand.position.set(at[0], at[1], at[2]);
+      hand.rotation.set(turn[0], turn[1], turn[2]);
+      hand.scale.setScalar(size);
+      bone.add(hand);
+      const copies = this.things.of(`coat-${thing}`);
+      const slot = copies.add(0, 0, 0);
+      copies.tint(slot, GLOWS);
+      return [{ copies, slot, hand, isThere: () => !!foe.captain?.hasCoat }];
+    });
+  }
+  private give(figure: Figure, side: 'right' | 'left', thing: ToolId | 'mallet' | 'doorShield'): Held {
     const copies = this.things.of(thing);
     const hand = new Object3D();
     figure.hold(side, hand);

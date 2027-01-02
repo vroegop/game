@@ -204,6 +204,45 @@ const CUES = {
     s.tone(98, 1.8, { gain: 0.4 });
     s.noise(0.08, 2600, { gain: 0.4 });
   },
+  /** Gold that turns on a stone, and glass that sings. */
+  lensTurns: (s, j) => {
+    for (let i = 0; i < 4; i++) s.noise(0.04, 2100 * j, { q: 2.5, gain: 0.3, delay: i * 0.055 });
+    s.tone(880 * j, 0.45, { gain: 0.1, to: 1175 * j, delay: 0.05 });
+    s.tone(1760 * j, 0.35, { gain: 0.04, to: 2350 * j, delay: 0.1 });
+  },
+  lensSwings: (s, j) => {
+    s.noise(0.5, 420 * j, { q: 0.8, gain: 0.5, type: 'lowpass' });
+    for (let i = 0; i < 7; i++) s.noise(0.04, 1700 * j, { q: 2.5, gain: 0.28, delay: i * 0.06 });
+    s.tone(440 * j, 0.9, { type: 'triangle', gain: 0.16, to: 880 * j });
+    s.tone(1320 * j, 0.7, { gain: 0.06, to: 1760 * j, delay: 0.1 });
+  },
+  lockLit: (s) => {
+    [784, 1175, 1568, 2349].forEach((f, i) => s.tone(f, 0.7, { gain: 0.11 - i * 0.02, delay: i * 0.06 }));
+  },
+  /** It runs down, and drips. */
+  amberMelts: (s, j) => {
+    s.noise(0.9, 900 * j, { q: 0.7, gain: 0.3, type: 'lowpass' });
+    s.noise(0.7, 4800, { q: 0.9, gain: 0.1 });
+    for (let i = 0; i < 6; i++)
+      s.tone(pick(240, 420), 0.12, { gain: 0.16, to: pick(130, 200), delay: 0.12 + i * 0.1 });
+  },
+  amberGrows: (s, j) => {
+    for (let i = 0; i < 6; i++)
+      s.tone((520 + i * 130) * j, 0.1, { type: 'triangle', gain: 0.12, delay: i * 0.05 });
+    s.noise(0.3, 2600, { q: 1.2, gain: 0.2, delay: 0.2 });
+  },
+  burns: (s, j) => {
+    s.noise(0.28, 3300 * j, { q: 0.9, gain: 0.22 });
+    s.noise(0.2, 620, { q: 0.7, gain: 0.22, type: 'lowpass' });
+  },
+  /** A warm chord above a fire. */
+  campfire: (s) => {
+    for (let i = 0; i < 8; i++)
+      s.noise(0.05, pick(900, 2600), { q: 1.5, gain: 0.22, delay: i * pick(0.1, 0.16) });
+    [262, 330, 392, 523].forEach((f, i) =>
+      s.tone(f, 1.3, { type: 'triangle', gain: 0.13, delay: 0.1 + i * 0.13 }),
+    );
+  },
   drum: (s, j) => {
     s.tone(104 * j, 0.22, { gain: 0.6, to: 54 });
     s.noise(0.06, 420 * j, { q: 1.2, gain: 0.3 });

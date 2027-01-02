@@ -15,6 +15,7 @@ import type { Bell, Stroke } from '../../core/dungeon/bells';
 import type { DungeonRun } from '../../core/dungeon/dungeon';
 import { middleOf, type Passage, type Rect, type Room } from '../../core/dungeon/plan';
 import { clamp, distance, type Vec2 } from '../../core/math';
+import { lightFall } from '../craft/lightFall';
 import { BELLS, chapelParts, songCells, surface, type ChapelThing } from '../craft/chapelwork';
 import type { HallThing } from '../craft/halls';
 import type { Assortment } from '../engine/assortment';
@@ -96,7 +97,7 @@ export class BellsView implements View {
   private readonly beams: { mesh: Mesh; at: Vec2 }[] = [];
   private readonly wet = waterPaint(false);
   private readonly falling = waterPaint(true);
-  private readonly moonlight = moonPaint();
+  private readonly moonlight = lightFall(moon);
   /** Seconds since somebody came into this room, or since a stroke went wrong. */
   private told = 0;
   private room = -1;
@@ -484,30 +485,6 @@ function shinePaint([light, dark]: readonly [string, string]): ShaderMaterial {
         vec2 pane = abs(fract(vec2(vAt.x * 2.5, high * 7.)) - .5);
         float lead = smoothstep(.5, .4, max(pane.x, pane.y));
         gl_FragColor = vec4(mix(dark, light, .1), inside * (.55 + .45 * lead) * power);
-        #include <colorspace_fragment>
-      }`,
-  });
-}
-/** A beam without edges: it fades to its sides, and towards the floor. */
-function moonPaint(): ShaderMaterial {
-  return new ShaderMaterial({
-    ...{ transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending },
-    uniforms: { uTime: shaderTime, color: { value: new Color(moon) } },
-    vertexShader: `
-      varying float vFace, vHigh;
-      void main() {
-        vec4 at = modelViewMatrix * vec4(position, 1.);
-        vFace = abs(dot(normalize(normalMatrix * normal), normalize(at.xyz)));
-        vHigh = position.y;
-        gl_Position = projectionMatrix * at;
-      }`,
-    fragmentShader: `
-      uniform vec3 color;
-      uniform float uTime;
-      varying float vFace, vHigh;
-      void main() {
-        float soft = vFace * vFace * smoothstep(0., 5., vHigh) * (1. - smoothstep(12., 19., vHigh) * .5);
-        gl_FragColor = vec4(color, soft * (.15 + .015 * sin(uTime * .8)));
         #include <colorspace_fragment>
       }`,
   });

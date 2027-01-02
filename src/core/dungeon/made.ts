@@ -1,6 +1,6 @@
 import { HALLS } from '../data';
 import { distance, type Vec2 } from '../math';
-import type { Area, Fitting, Passage, Plan, Rect, Room, Side } from './plan';
+import type { Area, Fitting, LensPlace, Passage, Plan, Rect, Room, Side } from './plan';
 
 // What the dungeons that are made by hand are built with.
 
@@ -24,6 +24,11 @@ export const circle = (x: number, z: number, r: number): Area => ({
 /** The same room seen in a mirror. */
 const flipped = <T extends Rect>({ x0, x1, ...rest }: T) => ({ ...rest, x0: -x1, x1: -x0 }) as T;
 const mirrored = <T extends Vec2>(at: T): T => ({ ...at, x: -at.x });
+const lensMirrored = ({ to, splits, ...lens }: LensPlace): LensPlace => ({
+  ...mirrored(lens),
+  ...(to && { to: to.map(mirrored) }),
+  ...(splits && { splits: -splits }),
+});
 export function mirror({ rooms, passages }: Plan): Plan {
   const area = (one: Area): Area => ({ ...flipped(one), ...(one.round && { round: mirrored(one.round) }) });
   const other: Record<Side, Side> = { up: 'up', down: 'down', left: 'right', right: 'left' };
@@ -39,6 +44,10 @@ export function mirror({ rooms, passages }: Plan): Plan {
       ...(room.gates && { gates: room.gates.map(flipped) }),
       ...(room.hedges && { hedges: room.hedges.map(flipped) }),
       ...(room.bells && { bells: room.bells.map(mirrored) }),
+      ...(room.suns && { suns: room.suns.map((sun) => ({ ...mirrored(sun), to: mirrored(sun.to) })) }),
+      ...(room.lenses && { lenses: room.lenses.map(lensMirrored) }),
+      ...(room.locks && { locks: room.locks.map(mirrored) }),
+      ...(room.seams && { seams: room.seams.map(flipped) }),
       ...(room.crossings && { crossings: room.crossings.map(flipped) }),
       ...(room.water && { water: { ...room.water, areas: room.water.areas.map(flipped) } }),
     })),

@@ -80,7 +80,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 62;
+export const SAVE_VERSION = 63;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -172,6 +172,7 @@ const player = z.object({
   hunts: z.object({
     beaten: z.partialRecord(captain, z.object({ n: count, rank })),
     won: z.partialRecord(dungeon, count),
+    camps: z.array(dungeon),
   }),
   book: z.object({
     found: z.array(z.enum(ENTRY_IDS as [EntryId, ...EntryId[]])),
@@ -752,6 +753,11 @@ export const migrations: Migrations = {
   // Until version 62 trees and rocks gave only wood and ore, and the book had 244 places.
   61: forGames((save) => {
     richerWoods(save as unknown as SaveV61);
+    return save;
+  }),
+  // Until version 63 every trip began at the stairs, because no dungeon had a campfire.
+  62: forGames((save) => {
+    (save as unknown as { player: { hunts: { camps?: string[] } } }).player.hunts.camps = [];
     return save;
   }),
 };

@@ -47,9 +47,10 @@ export function DungeonSheet({ leaving, onClose }: SheetProps) {
   const isHere = useLive(() => dungeons.near === id);
   const isWon = player.hunts.isWon(id);
   const { stone, flame } = palette.halls[hall];
-  const enter = () => {
+  const hasCamp = player.hunts.camps.has(id);
+  const enter = (toCamp: boolean) => {
     onClose();
-    dungeons.goDown(id);
+    dungeons.goDown(id, toCamp);
     dispatch({ type: 'go', to: 'dungeon' });
   };
   return (
@@ -78,9 +79,16 @@ export function DungeonSheet({ leaving, onClose }: SheetProps) {
         </>
       )}
       {isOpen && isHere && (
-        <Button cue={null} className="btn--wide crypt__enter" onClick={enter}>
-          Go down
-        </Button>
+        <div className="crypt__enter">
+          {hasCamp && (
+            <Button cue={null} look="plum" className="btn--wide" onClick={() => enter(false)}>
+              From the stairs
+            </Button>
+          )}
+          <Button cue={null} className="btn--wide" onClick={() => enter(hasCamp)}>
+            {hasCamp ? 'From the campfire' : 'Go down'}
+          </Button>
+        </div>
       )}
     </Sheet>
   );
