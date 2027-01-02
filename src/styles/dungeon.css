@@ -49,6 +49,24 @@
 .room .bar i {
   border-radius: 3px;
 }
+.room__puzzle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--gold);
+  animation: puzzle-in 0.45s var(--bounce);
+}
+.room__puzzle .icon {
+  width: 22px;
+  height: 22px;
+  filter: drop-shadow(0 2px 0 var(--ink));
+}
+@keyframes puzzle-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.7);
+  }
+}
 .room--boss {
   font-size: 18px;
 }

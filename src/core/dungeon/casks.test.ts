@@ -93,6 +93,28 @@ describe('casks', () => {
     expect(seen).toEqual(['puzzleHint']);
     expect(trip.hint).not.toBeNull();
   });
+  it('say before the blow where they go, and whether that is right', () => {
+    const { trip, run, enter, room } = cellar();
+    const racks = room('racks');
+    expect(trip.puzzling).toBe(false);
+    enter(racks);
+    expect(trip.puzzling).toBe(true);
+    const [cask] = trip.casks.loose(racks);
+    const [plate] = trip.casks.platesOf(racks);
+    expect(trip.aim).toBeNull();
+    // From the side it would roll past.
+    const aside = { x: cask!.x - (plate!.z - cask!.z), z: cask!.z + (plate!.x - cask!.x) };
+    trip.hero.place(behind(cask!, aside), 0);
+    expect(trip.aim!.mark).toBeNull();
+    trip.hero.place(behind(cask!, plate!), 0);
+    expect(trip.aim!.mark).toBe(plate);
+    expect(trip.aim!.heading).toBeCloseTo(headingTo(cask!, plate!));
+    trip.strike();
+    run(2);
+    expect(plate!.cask).toBe(cask);
+    expect(trip.aim).toBeNull();
+    expect(trip.puzzling).toBe(false);
+  });
   it('open every door from the start for who beat the dungeon before', () => {
     const { trip, room } = cellar(1, (s) => (s.player.hunts.won = { cellar: 1 }));
     const way = trip.plan.passages.findIndex(({ from }) => from === room('racks'));

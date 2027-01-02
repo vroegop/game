@@ -1667,6 +1667,9 @@ const gotAll = (loot: Loot) => `You get ${lootWords(loot.map ? { ...loot, map: u
 
 /** As long as the camera shows the great hall. */
 const VAULT_SHOWN_MS = 2600;
+/** The first one says how it works, and the next only what it asks for. */
+const FIRST_PUZZLE = 'The plate needs a cask. Stand behind one, and strike when the plate shines';
+const LATER_PUZZLE = 'A cask has to get onto every plate';
 function connectDungeon(events: Emitter<GameEvents>): void {
   events.on('roomEntered', ({ room, isThrone }) => {
     const { trip } = useGame.getState().game;
@@ -1691,7 +1694,16 @@ function connectDungeon(events: Emitter<GameEvents>): void {
   });
   events.on('roomFound', ({ room }) => {
     const { trip } = useGame.getState().game;
-    if (trip?.plan.rooms[room]!.kind !== 'hidden') return;
+    if (!trip) return;
+    const { kind, theme } = trip.plan.rooms[room]!;
+    if (kind === 'puzzle') {
+      audio.play('plate');
+      // Who solved it on an earlier visit can walk on, and may not know that it still gives something.
+      if (trip.done.has(room))
+        return say('A puzzle', 'The way is open, but solving it still gives something');
+      return say('A puzzle', theme === 'racks' ? FIRST_PUZZLE : LATER_PUZZLE);
+    }
+    if (kind !== 'hidden') return;
     audio.play('chest');
     haptic('success');
     say('A hidden room', 'Nobody was here for a long time', { picture: 'coin' });
