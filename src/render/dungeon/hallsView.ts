@@ -121,6 +121,8 @@ const turned = new Matrix4();
 const sized = new Vector3();
 const scaleOf = (x: number, y: number, z: number) => sized.set(x, y, z);
 
+const HIGH_UP: ReadonlySet<HallThing> = new Set(['aloft', 'lofty']);
+
 /**
  * The halls of a dungeon, as a doll's house: walls between the camera and the fight sink into the floor. Rooms are made
  * when their door opens, and everything shares two draw calls.
@@ -154,9 +156,11 @@ export class HallsView implements View {
     stage.sparks.covering = false;
     stage.blend(`below-${this.hall}`, `below-${this.hall}`, 0);
     const parts = hallParts(stage.models, this.hall);
-    const isFloor = (id: HallThing) => id === 'step' || id.startsWith('tiles') || id.startsWith('earth');
+    const isFloor = (id: HallThing) =>
+      HIGH_UP.has(id) || id === 'step' || id.startsWith('tiles') || id.startsWith('earth');
     const some = (floor: boolean) => new Map([...parts].filter(([id]) => isFloor(id) === floor));
     this.things = stage.assortment(some(false), { cast: true });
+    // Floors, and what is so high up that its shadow only costs time.
     this.floors = stage.assortment(some(true), { cast: false });
     this.build(0);
     this.reveal();
@@ -365,7 +369,7 @@ export class HallsView implements View {
     const levels = this.storeys(room).slice(1);
     for (const [i, y] of levels.entries()) {
       if (isHead && Math.abs(off) < 2) continue;
-      this.put(i === levels.length - 1 ? 'great' : off % 2 ? 'wall' : 'window', x, z, turn, 0, 0, y);
+      this.put(i === levels.length - 1 ? 'lofty' : 'aloft', x, z, turn, 0, 0, y);
     }
     if (!isHead || off) return;
     // The tree that all of these roots belong to. Its heart beats, which `LightsView` shows.
@@ -555,7 +559,7 @@ export class HallsView implements View {
     return k < 0.56 ? 'wall' : k < 0.72 ? 'arch' : k < 0.86 ? 'niche' : 'window';
   }
   private put(thing: HallThing, x: number, z: number, turn: number, r: number, up = STUB, y = 0): Standing {
-    const copies = this.things.of(thing);
+    const copies = (HIGH_UP.has(thing) ? this.floors : this.things).of(thing);
     const s: Standing = {
       ...{
         x,

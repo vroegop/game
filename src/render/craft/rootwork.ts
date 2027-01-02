@@ -14,7 +14,7 @@ import { between, sweep } from './sweep';
 
 export type RootThing =
   | ('signGuard' | 'signBook' | 'step' | 'lantern' | 'great' | 'shelf' | 'hedge' | 'tree' | 'heart' | 'bough')
-  | ('thorn' | 'bridgeHalf' | 'causeway' | 'bloom' | 'bud' | 'leafing' | 'seed' | 'vein');
+  | ('aloft' | 'lofty' | 'thorn' | 'bridgeHalf' | 'causeway' | 'bloom' | 'bud' | 'leafing' | 'seed' | 'vein');
 
 const ROOMY = 4;
 /** Where trunks cross the line between two storeys, so that they go on above it. */
@@ -64,7 +64,7 @@ const deep = '#35253a';
 const { glow, fungus, fungusDeep, moss, petal, petalDeep, leaf, thorny, thornTip } = palette.hollowRoots;
 
 /** Earth with trunks in front of it. They meet those of the next storey, and lean in with it. */
-function wall(seed: number, lean = 0): Group {
+function wall(seed: number, lean = 0, isHigh = false): Group {
   const g = new Group();
   const rng = new Rng(seed);
   slab(g, deep, [0, ROOMY / 2, -0.35 + lean * 0.3], [ROOMY + 0.1, ROOMY, 0.5]);
@@ -83,8 +83,7 @@ function wall(seed: number, lean = 0): Group {
         ],
         wide: [r, r * rng.range(0.8, 1.1), r * rng.range(0.85, 1.15), r],
         color: i % 2 ? bark : darkBark,
-        rings: 6,
-        sides: 6,
+        ...(isHigh ? { rings: 4, sides: 4 } : { rings: 6, sides: 6 }),
       }),
     );
   });
@@ -100,8 +99,7 @@ function wall(seed: number, lean = 0): Group {
       ],
       wide: [0.16, 0.14, 0.15, 0.12],
       color: moss,
-      rings: 7,
-      sides: 5,
+      ...(isHigh ? { rings: 5, sides: 3 } : { rings: 7, sides: 5 }),
     }),
   );
   return g;
@@ -613,7 +611,9 @@ function makeAll(models: Models): [HallThing, readonly Part[]][] {
     ['window', bake(wall(8))],
     ['arch', bake(withMushrooms())],
     ['niche', bake(lit(wall(14), [[-0.9, 1.5, 1.3], [-0.4, 2.1, 1], [-1.2, 2.5, 0.8], [1.1, 1.1, 0.9]]))], // prettier-ignore
-    ['great', bake(wall(5, 1.7))],
+    // Storeys above the first, where nobody comes close.
+    ['aloft', bake(wall(3, 0, true))],
+    ['lofty', bake(wall(5, 1.7, true))],
     ['door', bake(gateway())],
     ['post', bake(column())],
     ['shelf', bake(shelf())],
