@@ -1,4 +1,5 @@
 import {
+  SWING,
   entries,
   FLOTSAM,
   LANDMARK_IDS,
@@ -364,7 +365,7 @@ export class Surprises {
     home.holdFor('chop');
     hero.look(at);
     hero.perform('chop', {
-      speed: 1.7 * player.energy.pace,
+      speed: SWING.chop * player.energy.pace,
       onImpact: () => {
         this.blows[index]! += 1;
         const breaks = this.blows[index]! >= WRECK.blows;

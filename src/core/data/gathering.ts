@@ -12,6 +12,8 @@ export const TAP_HEIGHT = 2.6;
 export const TAP_ROCK = 0.35;
 /** How close they stand while working. */
 export const WORK_DISTANCE = 0.72;
+/** How fast an axe or pickaxe swings before levels and meals, and how fast a hammer does. 1 is as it was animated. */
+export const SWING = { chop: 0.85, mine: 0.85, hammer: 1.7 };
 /** Seconds the thumb is off the screen before they start. */
 export const SETTLE = 0.14;
 /** Loose goods fly to the hero from this far. */

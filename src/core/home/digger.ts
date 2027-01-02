@@ -1,4 +1,4 @@
-import { ENTRANCE } from '../data';
+import { ENTRANCE, SWING } from '../data';
 import { distance } from '../math';
 import { Body } from '../sim/body';
 import { doorstepOf, rubbleAt, type Dungeons } from './dungeons';
@@ -46,6 +46,7 @@ export class Digger {
     this.wait -= dt;
     if (!body.busy && this.wait <= 0) {
       body.perform('mine', {
+        speed: SWING.mine,
         onImpact: () => home.events.emit('rubbleBlow', { id, at }),
         onDone: () => (this.wait = PAUSE),
       });
