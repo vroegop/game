@@ -266,7 +266,7 @@ test('an old save has the styles that its skills earned, and a wall changes with
 
   await page.getByRole('button', { name: /^Backpack/ }).tap();
   await page.getByRole('tab', { name: 'Skills' }).tap();
-  await expect(page.getByText('Level 20 opens: Iron ore')).toBeVisible();
+  await expect(page.getByText('Level 15 opens: Geodes in large deposits')).toBeVisible();
   await page.getByRole('button', { name: /^Mining/ }).tap();
   await expect(page.getByLabel('Stone house, open')).toBeVisible();
 });
@@ -1867,7 +1867,7 @@ test('wins a cape and wears it, and picks up the gems for a full page', async ({
   await sheet.getByRole('button', { name: 'Pick up 30 gems' }).tap({ force: true });
   await expect.poll(gems).toBe(before + 50);
   await sheet.getByRole('button', { name: 'Back to all pages' }).tap();
-  await expect(sheet.getByText('Look for')).toBeVisible();
+  await expect(sheet.getByText('Look for:')).toBeVisible();
 });
 
 test('hunts a deer far from home with a bow', async ({ page }) => {
