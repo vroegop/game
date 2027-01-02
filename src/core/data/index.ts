@@ -8,6 +8,7 @@ export * from './captains';
 export * from './chapters';
 export * from './collection';
 export * from './crafting';
+export * from './quality';
 export * from './deepMine';
 export * from './dungeons';
 export * from './energy';

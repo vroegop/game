@@ -8,6 +8,7 @@ import { snap } from '../rules/grid';
 import { wearing } from '../rules/items';
 import { queueTime } from '../rules/workQueue';
 import { homeLayout } from './layout';
+import { hammer } from './testPilot';
 
 const empty = () => ({ queue: [], left: 0, out: [] });
 const RICH: Goods = {
@@ -236,7 +237,7 @@ describe('an anvil', () => {
     // Sure to save, to see where it happens.
     home.rng.chance = () => true;
     expect(home.smithy.forge('axe2')).toBe(true);
-    run(6);
+    hammer(home, run);
     expect(player.gear.axe).toBe(2);
     expect(player.stock.count('bar')).toBe(100);
     expect(saved).toHaveLength(1);

@@ -25,3 +25,12 @@ export function stopBoat(home: HomeSim): void {
   letGo(home);
   home.boat.trim(0);
 }
+
+/** For tests: whoever strikes at the anvil until the work is done, each time while the metal is gold or else too early. */
+export function hammer(home: HomeSim, run: (seconds: number) => unknown, good = true): void {
+  for (let i = 0; i < 3000 && home.smithy.hot; i++) {
+    const { hot } = home.smithy;
+    if (!good || hot.isGold) home.smithy.tap();
+    run(1 / 60);
+  }
+}

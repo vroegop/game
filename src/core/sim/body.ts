@@ -8,6 +8,11 @@ export const MOVES = {
   chop: { clip: 'chopping', from: 0, to: 1.33, impact: 0.38 },
   mine: { clip: 'pickaxing', from: 1.45, to: 2.6, impact: 2.1 },
   hammer: { clip: 'hammering', from: 1.1, to: 2.1, impact: 1.6 },
+  /** The two halves of it, for hot metal: up, and down at the right moment. */
+  liftHammer: { clip: 'hammering', from: 0.95, to: 1.26, impact: 1.2 },
+  strikeHammer: { clip: 'hammering', from: 1.26, to: 2.1, impact: 1.6 },
+  /** Metal in the coals, with the tongs in the other hand. */
+  heat: { clip: 'idle', from: 0, to: 1, impact: 0.5 },
   slash: { clip: 'sliceDiagonal', from: 0, to: 1, impact: 0.4 },
   slashBack: { clip: 'sliceHorizontal', from: 0.1, to: 1.2, impact: 0.27 },
   hack: { clip: 'chopAttack', from: 0, to: 1.07, impact: 0.58 },

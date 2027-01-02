@@ -83,6 +83,8 @@ new things that repeat the flag that fits. An `assortment` with `farCells` shows
 - **A material:** `core/data/goods.ts` at a place in the list that fits its part (`GROUPS`, the headings in the chest), then how it lies on the ground in `render/craft/goods.ts`, then the pictures.
 - **What a material is for and where it comes from:** the chest works out the uses from the other lists of data (`core/data/uses.ts`), so a new price shows by itself.
   A good that is no wood, ore, bar, crop, fish or meal needs a line in `FROM` in `app/goods.ts`, and a test fails for a good without any use.
+- **How well something is made:** a copy has a `grade` (1 is Fine, 2 a masterpiece with a `title` from `MASTER_NAMES`, by number, so new names go last). What it adds is `GRADES`, read where the item itself is read.
+  Show a copy with `nameOfCopy`, and never an item with `itemInfo(id).name` alone.
 - **Numbers of gear:** `STATS` and `toolNumbers` in `app/gear.ts`. The gear page, the gear chest and the anvil compare with them (`ItemFoot`, `Deltas`), always for the hero as a whole.
 - **What a sheet says about the thing that was tapped:** `SheetFoot` in `ui/Sheet.tsx` stays at the bottom while the list scrolls. Use it instead of text above or between a list.
 - **A line of quests:** `QUEST_GROUPS` in `core/data/quests.ts` and its picture in `QUEST_GROUP_PICTURES` in `app/names.ts`.
@@ -93,7 +95,8 @@ new things that repeat the flag that fits. An `assortment` with `farCells` shows
   is read with `player.perk()` where the work happens. Leave out `forge` for what is found or won, and give it with `items.receive`. A new stat, such
   as for bows or magic, is one line in `Stats`. How it looks is `render/craft/outfit.ts` on the hero and `craft/gear.ts` on its picture.
   What a metal has of its own, such as ice or horns, hangs on a bone in `craft/ornaments.ts`. See a suit with `npm run assets:craft -- "suit metal6" out.png`.
-- **Work at the anvil or the dummy:** `core/home/smithy.ts`. What comes to lie in the world by itself, such as flint and what the sea brings, is `drops.ts`.
+- **Work at the anvil or the dummy:** `core/home/smithy.ts`. Whatever is forged is a `HotMetal` (`hotMetal.ts`) with times in `HOT` in `core/data/quality.ts`: hot in the coals, gold on the anvil, dark again, until
+  the player strikes. It is drawn by `render/home/forgeView.ts`, with the shape of every item in `render/craft/hotMetal.ts`. Nothing is forged without the player, and tests do it with `hammer` in `testPilot.ts`. What comes to lie in the world by itself, such as flint and what the sea brings, is `drops.ts`.
 - **A weapon:** `WEAPONS` in `core/data/fighting.ts` with its skill and what it beats, a slot in `items.ts`, how it works in `core/dungeon/dungeon.ts`,
   and how it is held in `render/dungeon/fighterView.ts`. Its button in a fight comes by itself (`trip.weapons`).
 - **A bow, or armour that is not metal:** `BOW` in `core/data/crafting.ts`, `LEATHER` and `STUDS` in `items.ts`. A suit is a make and a tier (`SuitId`),
@@ -254,7 +257,7 @@ new things that repeat the flag that fits. An `assortment` with `farCells` shows
 - **Something to do at the right moment:** give it a sign of its own in the world first, as the float is for fishing. A small arrow (`ui/Mark`) and light on a weapon (`Gleam`) are in `render/engine/mark.ts`.
   Its circle is off at first: a `CircleId` in `settings.circles`, `showsCircle(id)` in the view, a line in `CIRCLES` in `app/circles.ts` and its picture in `sheets/CircleExample.tsx`.
 - **A setting:** `settings` in `core/save/schema.ts` with a migration, `connectSettings` in `app/bootstrap.ts` and a row in `sheets/Settings.tsx`.
-- **An upgrade of the anvil:** `ANVIL` in `core/data/works.ts`, and its look per level in `betterAnvil` in `render/craft/rare.ts`.
+- **An upgrade of the anvil:** `ANVIL` in `core/data/works.ts`, and its look per level in `smithy` in `render/craft/forge.ts`. The anvil and its fire are one prop, in Lantern Cove too.
 - **Any sign that hangs in the world:** its words in `aboutSign` in `app/signs.ts`, by its name in the overlay. A tap on every sign says why it is there
   (`screens/home/SignCard.tsx`), and `overlay.under` finds it, so a thumb still walks when it lands on one. The map uses the same words.
 - **A sign on the map:** a `MapPlace` in `MapSheet.tsx`, with `style={at(place)}`, or `towards(place)` when it may lie beyond the map. The class
@@ -570,7 +573,12 @@ overshoots a little and settles fast.
 | A slow phone gives up sharpness first, then things                  | `AdaptiveQuality`: one step of sharpness, then `sight.light`, then the rest. Randy's rule: it tries a better picture after four seconds, and twice as long after every try that fails, up to a minute.   |
 | Indoors a slow phone shows only the room                            | Randy's idea. The world around fades to dark, as if a lamp stood in the room (`SpotView`), and only then it is left out. It never happens with Graphics on High.                                         |
 | What nobody can see is never drawn, on any phone                    | People out of the picture, furniture under a closed roof and shadows that fall outside the picture took a sixth of a large home (`engine/sight.ts`).                                                     |
-| A forged item is paid for when it is done                           | Bars went first, and opening build mode or closing the game lost the item. Whoever goes on with something else gets it at once.                                                                          |
+| A forged item is paid for when it is done                           | Bars went first, and opening build mode or closing the game lost the item. Whoever walks away leaves the work and has lost nothing.                                                                      |
+| Only the player strikes at the anvil                                | Randy's rule: nothing finishes by itself. A blow beside the right moment only makes the item plain, so it never costs anything.                                                                          |
+| The metal goes back in the coals between blows                      | Randy's idea. The wait is something to look at, and the color of the metal says when. Nothing is drawn over it.                                                                                          |
+| The anvil has its fire in the same prop                             | Randy's rule. The hero stands between both, so nothing has to be placed beside each other.                                                                                                               |
+| The lesson at the anvil comes back                                  | Randy's rule: the first time, after standing there for too long, and for who never hits the right moment.                                                                                                |
+| Fine items are a bit better, in fights too                          | Randy's rule, or it would feel useless. Three good blows always give one, and one in eight of those is a masterpiece.                                                                                    |
 | Bars and forging give more XP than ore needs                        | Half of the wait for the furnace was for bars that only trained a level. The times stay as Randy set them.                                                                                               |
 | A gem skips more of a long wait                                     | Ten seconds for the first minute, then one minute, then two (`GEM_SKIPS`). Before, a steel axe cost 360 gems to skip.                                                                                    |
 | Feedback goes through the share menu of the phone                   | There is no server, and no address in a public repository. Testers read everything that goes along, and Google's form can keep saying that nothing is collected.                                         |

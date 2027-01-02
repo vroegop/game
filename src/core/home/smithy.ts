@@ -5,6 +5,13 @@ import {
   FEATHERED,
   entries,
   FORGE_BLOWS,
+  FORGE_SHOWN,
+  FORGE_SPOTS,
+  BAR_IDS,
+  GRADE,
+  MASTER_NAME_COUNT,
+  type Grade,
+  HOT,
   forgedFor,
   isJewelSlot,
   isToolSlot,
@@ -28,10 +35,12 @@ import {
   type WeaponId,
   type GeodeId,
 } from '../data';
-import type { Vec2 } from '../math';
+import { angleDelta, damp, distance, headingTo, type Vec2 } from '../math';
 import { levelOf } from '../rules/skills';
+import type { Copy } from '../rules/items';
 import type { Action } from '../sim/body';
-import type { HomeSim } from './home';
+import type { HomeSim, Offer } from './home';
+import { HotMetal } from './hotMetal';
 import type { Piece } from './pieces';
 
 /** What it takes to make something at the anvil. */
@@ -45,20 +54,117 @@ export interface Craft {
   isOpen: boolean;
 }
 
+/** The camera looks from this side. */
+const CAMERA = Math.PI / 4;
+/** How far from the middle the hero stands to work. */
+const BESIDE = 1.2;
+/** How far the hero turns to the left of what the hammer has to hit. */
+const HAMMER_SIDE = 0.24;
+/** An anvil has its own fire, so there are two places to turn to. */
+export interface ForgeSpots {
+  metal: Vec2;
+  fire: Vec2;
+  /** How the anvil is turned, as an angle. */
+  turn: number;
+}
+export function spotsOf({ x, z, turn }: Piece): ForgeSpots {
+  const angle = (turn * Math.PI) / 2;
+  const at = (side: number) => ({ x: x + Math.cos(angle) * side, z: z - Math.sin(angle) * side });
+  return { metal: at(FORGE_SPOTS.metal), fire: at(FORGE_SPOTS.fire), turn: angle };
+}
+
 /** What the hero makes at the anvil, and what they learn at the practice dummy. */
 export class Smithy {
   /** What is on the anvil now, and the blow that belongs to it. */
-  private forging: { item: ItemInfo; anvil: Vec2; blow: Action | null } | null = null;
+  private forging: { item: ItemInfo; anvil: Piece; spots: ForgeSpots; blow: Action | null } | null = null;
+  /** The metal that waits for the right moment, for whoever is good enough to see it. */
+  hot: HotMetal | null = null;
+  /** Where the hero walks to around the anvil first, and for how long. */
+  private goal: number | null = null;
+  private walked = 0;
+  private told = '';
+  /** What the hero is turned to. */
+  private place: 'fire' | 'anvil' = 'fire';
+  /** Seconds that the player pushes the stick, to walk away from it. */
+  private pushed = 0;
+  /** The blow of small work, such as nails. */
+  private small: Action | null = null;
+  /** The lesson came back. */
+  private helps = false;
+  /** Blows beside the right moment, one after the other. */
+  private misses = 0;
+  /** Seconds that the finished piece still lies there. */
+  private showing = 0;
+  private shownAt: Vec2 | null = null;
   private readonly home: HomeSim;
 
   constructor(home: HomeSim) {
     this.home = home;
   }
-  /** Whoever went on with something else has the item at once. */
-  update(): void {
-    if (this.forging && this.home.hero.action !== this.forging.blow) this.endForging();
+  /** Whoever went on with something else has the item at once, or finds hot metal as it was before. */
+  update(dt: number): void {
+    const { home, forging, hot } = this;
+    const { hero } = home;
+    this.showing = Math.max(0, this.showing - dt);
+    if (!hot) {
+      if (forging && hero.action !== forging.blow) this.endForging();
+      return;
+    }
+    if (home.isPlanning || home.night.now) return this.leave();
+    // Nothing else begins while the metal waits.
+    home.still = -9;
+    if (this.goal !== null) return this.stepAside(dt);
+    if (hero.action !== forging?.blow) return this.leave();
+    if (home.sheetOpen) return;
+    this.pushed = home.input.amount > 0.5 && !hot.struck ? this.pushed + dt : 0;
+    if (this.pushed > HOT.leaves) return this.leave();
+    hot.pass(dt);
+    const place = hot.inFire ? 'fire' : 'anvil';
+    if (!hot.struck && place !== this.place) this.turnTo(place);
+    if (hot.missed >= HOT.idle) this.helps = true;
+    this.tellLesson(hot);
   }
-
+  /** What the lesson says changes with the metal. */
+  private tellLesson({ inFire, isGold, last, struck }: HotMetal): void {
+    const now = this.teaches ? `${inFire}${isGold}${last}${struck}` : '';
+    if (now === this.told) return;
+    this.told = now;
+    this.home.events.emit('changed', undefined);
+  }
+  /** Everything that it takes is still there, because it is paid for once it is done. */
+  leave(): void {
+    if (!this.hot) return;
+    this.forging = this.hot = this.goal = null;
+    this.home.hero.stop();
+    this.home.still = -0.3;
+    this.home.takeTool('axe');
+    this.home.events.emit('forgingLeft', undefined);
+  }
+  /** Before something else is made. */
+  private putDown(): void {
+    if (this.hot) this.leave();
+    else this.endForging();
+  }
+  /** Whether the game explains when to strike: the first time, and again for whoever waits or keeps missing. */
+  get teaches(): boolean {
+    return this.hot !== null && (this.helps || this.isLearning);
+  }
+  private get isLearning(): boolean {
+    return !this.home.player.quests.did('fine') && this.home.player.quests.times('goodblow') < FORGE_BLOWS;
+  }
+  /** Whether the hero wears the gloves of a smith. */
+  get isWorking(): boolean {
+    const { action } = this.home.hero;
+    return !!this.forging || this.showing > 0 || (action !== null && action === this.small);
+  }
+  get isWalking(): boolean {
+    return this.goal !== null;
+  }
+  /** The anvil that the player looks at: while the metal is hot, and until they have seen what it became. */
+  get watched(): Vec2 | null {
+    if (this.hot) return this.forging?.anvil ?? null;
+    return this.showing ? this.shownAt : null;
+  }
   /** What it takes to forge something, or null when nobody can. */
   craftOf(id: ItemId): Craft | null {
     const { forge } = itemInfo(id);
@@ -81,25 +187,149 @@ export class Smithy {
   }
   /** Something is paid for once it is done, so nothing is lost when the game closes halfway. */
   forge(id: ItemId): boolean {
-    this.endForging();
+    this.putDown();
     const { hero, player, events } = this.home;
     const craft = this.craftOf(id);
     const anvil = this.home.pieces.nearest('anvil', hero.position);
     if (!craft?.isOpen || !anvil || this.forgeProblem(id) || !player.stock.has(craft.cost)) return false;
-    hero.look(anvil);
+    const spots = spotsOf(anvil);
+    hero.look(spots.metal);
     this.home.holding = 'hammer';
     // Below -2 the stick is off, so the work at the anvil is always finished.
     this.home.still = -9;
+    if (this.glows(id)) {
+      this.helps = this.misses >= HOT.misses;
+      this.pushed = 0;
+      this.hot = new HotMetal(
+        this.home.rng,
+        levelOf(player.xp.smithing).level,
+        this.isLearning || this.helps,
+      );
+      this.forging = { item: itemInfo(id), anvil, spots, blow: null };
+      events.emit('metalLaid', { item: id, ...spots });
+      this.goal = this.sideOf(anvil);
+      this.walked = 0;
+      if (this.goal === null) this.turnTo('fire');
+      return true;
+    }
     const blow = (n: number): void => {
       hero.perform('hammer', {
         speed: 1.5,
-        onImpact: () => events.emit('forgeBlow', { at: anvil }),
+        onImpact: () => events.emit('forgeBlow', { at: spots.metal }),
         onDone: () => (n < FORGE_BLOWS ? blow(n + 1) : this.endForging(true)),
       });
-      this.forging = { item: itemInfo(id), anvil, blow: hero.action };
+      this.forging = { item: itemInfo(id), anvil, spots, blow: hero.action };
     };
     blow(1);
     return true;
+  }
+  /** Whether there is metal in it, which the player strikes. Plain leather and cloth never glow. */
+  private glows(id: ItemId): boolean {
+    return BAR_IDS.some((bar) => itemInfo(id).forge?.cost[bar]);
+  }
+  /**
+   * Where the hero stands between the fire and the anvil without hiding either, as an angle around the middle.
+   * That is behind them, or else in front. Null when they stay where they are.
+   */
+  private sideOf(anvil: Piece): number | null {
+    const now = headingTo(anvil, this.home.hero.position);
+    const behind = (angle: number) => Math.abs(angleDelta(CAMERA, angle));
+    const best = [0, Math.PI]
+      .map((side) => (anvil.turn * Math.PI) / 2 + side)
+      .sort((a, b) => behind(b) - behind(a))
+      .find((angle) => {
+        const at = { x: anvil.x + Math.sin(angle) * BESIDE, z: anvil.z + Math.cos(angle) * BESIDE };
+        const pushed = { ...at };
+        this.home.keepOut(pushed, 0.35, 0.35);
+        return distance(at, pushed) < 0.08;
+      });
+    return best === undefined || Math.abs(angleDelta(now, best)) < 0.15 ? null : best;
+  }
+  /** A few steps around the anvil. */
+  private stepAside(dt: number): void {
+    const { forging, goal, home } = this;
+    if (!forging || goal === null) return;
+    const { hero } = home;
+    const now = headingTo(forging.anvil, hero.position);
+    const left = angleDelta(now, goal);
+    this.walked += dt;
+    const next = now + Math.sign(left) * Math.min(Math.abs(left), dt * 3.6);
+    const { x, z } = forging.anvil;
+    const far = damp(distance(forging.anvil, hero.position), BESIDE, 12, dt);
+    const at = { x: x + Math.sin(next) * far, z: z + Math.cos(next) * far };
+    // Something in between ends it too.
+    if (Math.abs(left) > 0.04 && this.walked < 1.4) {
+      hero.heading = headingTo(hero.position, at);
+      Object.assign(hero.position, at);
+      return hero.move('walk', 1.5);
+    }
+    this.goal = null;
+    hero.move('idle');
+    this.turnTo('fire');
+  }
+  /** To the fire with the metal, or to the anvil with the hammer up. */
+  private turnTo(place: 'fire' | 'anvil'): void {
+    const { forging } = this;
+    const { hero } = this.home;
+    if (!forging) return;
+    this.place = place;
+    if (place === 'fire') {
+      hero.look(forging.spots.fire);
+      hero.perform('heat', { hold: true });
+    } else {
+      this.faceMetal(forging.spots.metal);
+      hero.perform('liftHammer', { speed: 1.5, hold: true });
+    }
+    forging.blow = hero.action;
+  }
+  /** The hammer is in the right hand, so the hero turns a bit further for it to land on the metal. */
+  private faceMetal(metal: Vec2): void {
+    const { hero } = this.home;
+    hero.look(metal);
+    hero.heading += HAMMER_SIDE;
+  }
+  /** The player says when. Returns whether the tap was for the anvil. */
+  tap(): boolean {
+    if (!this.hot || !this.forging) return false;
+    if (this.goal === null && this.hot.listens) this.strike();
+    return true;
+  }
+  get offer(): Offer | null {
+    const { hot } = this;
+    return (
+      hot && {
+        id: 'strike',
+        label: 'Strike!',
+        ready: this.goal === null && !hot.struck,
+        run: () => void this.tap(),
+      }
+    );
+  }
+  private strike(): void {
+    const { hot, forging, home } = this;
+    if (!hot || !forging) return;
+    const { hero, events } = home;
+    const good = hot.strike();
+    const { metal } = forging.spots;
+    // Whoever does not wait takes it out of the fire too early.
+    this.place = 'anvil';
+    this.faceMetal(metal);
+    hero.perform('strikeHammer', {
+      speed: 1.6,
+      onImpact: () => {
+        hot.blows += 1;
+        this.misses = good ? 0 : this.misses + 1;
+        if (good) home.player.reach('goodblow');
+        if (this.misses >= HOT.misses) this.helps = true;
+        events.emit('hotBlow', { at: metal, good, late: hot.last === 'late', n: hot.good, blows: hot.blows });
+      },
+      onDone: () => {
+        if (hot.isDone) return this.endForging(true);
+        hot.glowAgain();
+        this.turnTo('fire');
+      },
+    });
+    forging.blow = hero.action;
   }
   /**
    * The hero makes nails of one bar after the other, until the bars run out or the player walks on. A bar is only
@@ -177,11 +407,12 @@ export class Smithy {
     });
   }
   /** Small work at the anvil. The material is used when the work is done, and with `on` it starts again. */
-  private hammerOut(cost: Goods, on: boolean, make: (anvil: Piece) => void): boolean {
-    this.endForging();
+  private hammerOut(cost: Goods, on: boolean, make: (anvil: Vec2) => void): boolean {
+    this.putDown();
     const { hero, player, events } = this.home;
-    const anvil = this.home.pieces.nearest('anvil', hero.position);
-    if (!anvil || !player.stock.has(cost)) return false;
+    const piece = this.home.pieces.nearest('anvil', hero.position);
+    if (!piece || !player.stock.has(cost)) return false;
+    const anvil = spotsOf(piece).metal;
     hero.look(anvil);
     this.home.holding = 'hammer';
     const blow = (n: number): void => {
@@ -192,12 +423,13 @@ export class Smithy {
           if (n < NAIL_BLOWS) return blow(n + 1);
           if (!player.stock.pay(cost)) return this.home.takeTool('axe');
           // First, because what is made tells how much is left.
-          this.home.works.saveBars(cost, anvil);
+          this.home.works.saveBars(cost, piece);
           make(anvil);
           if (on && player.stock.has(cost)) blow(1);
           else this.home.takeTool('axe');
         },
       });
+      this.small = hero.action;
     };
     blow(1);
     return true;
@@ -236,11 +468,19 @@ export class Smithy {
         },
       });
   }
+  private fineness(): Grade {
+    return this.home.rng.chance(HOT.masterpiece) ? GRADE.master : GRADE.fine;
+  }
   /** The item is done, also when the player went on with something else before the last blow. */
   private endForging(watched = false): void {
     if (!this.forging) return;
     const { item, anvil } = this.forging;
-    this.forging = null;
+    const grade = this.hot?.isFine ? this.fineness() : undefined;
+    if (this.hot && watched) {
+      this.showing = FORGE_SHOWN;
+      this.shownAt = anvil;
+    }
+    this.forging = this.hot = this.goal = null;
     const { id, slot, tier, make, forge } = item;
     const { player, hero } = this.home;
     if (!forge || this.forgeProblem(id) || !player.stock.pay(forge.cost)) return;
@@ -249,12 +489,19 @@ export class Smithy {
     const isNew = isMetal && tier >= TIER.iron && !player.items.hasLike(`${slot as ArmourSlot}4`);
     const isNewLeather = make === 'leather' && !player.items.hasLike(`leather${slot as ArmourSlot}2`);
     const isNewCloth = make === 'cloth' && !player.items.hasLike(`cloth${slot as ArmourSlot}4`);
-    const worn = player.items.receive({ id }) === 'worn';
+    const copy: Copy = {
+      id,
+      ...(grade && { grade }),
+      ...(grade === GRADE.master && { title: this.home.rng.int(0, MASTER_NAME_COUNT - 1) }),
+    };
+    const worn = player.items.receive(copy) === 'worn';
     this.home.still = 0;
     this.home.takeTool(isToolSlot(slot) ? slot : 'axe');
-    this.home.events.emit('forged', { item: id, worn });
+    this.home.events.emit('forged', { item: id, worn, copy });
     this.home.works.saveBars(forge.cost, anvil);
     player.gain(forge.trains, forge.xp);
+    if (grade) player.reach('fine');
+    if (grade === GRADE.master) player.reach('masterpiece');
     // Leather and cloth are no work for a smith.
     if (make !== 'leather' && make !== 'cloth') player.reach('forge');
     if (isNewCloth) player.reach('robe');

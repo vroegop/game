@@ -15,7 +15,6 @@ import type { Vec2 } from '../math';
 import { crack, findCurio, findsIn, type FindsState } from '../rules/finds';
 import { levelOf } from '../rules/skills';
 import type { HomeSim } from './home';
-import type { Piece } from './pieces';
 import type { Plant, Rock, Tree } from './plants';
 
 /** Until the first round stone they come this much more often, so that everybody gets to know them. */
@@ -87,7 +86,7 @@ export class Finds {
     player.reach('geode');
   }
   /** At the anvil. The stone was paid for. */
-  crack(geode: GeodeId, anvil: Piece): MineralId {
+  crack(geode: GeodeId, anvil: Vec2): MineralId {
     const { home, had } = this;
     const { player, events, rng } = home;
     const id = crack(geode, had.minerals, rng);

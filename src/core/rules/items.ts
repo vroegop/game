@@ -18,6 +18,10 @@ import {
   POWER_OF,
   MAKES,
   type Make,
+  type Grade,
+  GRADES,
+  MASTER_NAMES,
+  nameKind,
   TIER,
   type CapeId,
   type ItemId,
@@ -39,6 +43,10 @@ export interface Copy {
   readonly id: ItemId;
   /** In jewelry only. */
   readonly stone?: SetStone | undefined;
+  /** How well it was forged. Nothing for what is ordinary. */
+  readonly grade?: Grade | undefined;
+  /** The name of a masterpiece, by its number. */
+  readonly title?: number | undefined;
 }
 /** Where a ring or a necklace is: worn, or at this place in the gear bag. */
 export type JewelAt = JewelSlot | number;
@@ -119,7 +127,7 @@ export class Items {
   }
   /** All that is worn adds up. */
   sum(stat: keyof Stats): number {
-    return this.wornIds.reduce((sum, id) => sum + (itemInfo(id).stats[stat] ?? 0), 0);
+    return SLOT_IDS.reduce((sum, slot) => sum + (this.worn[slot] ? statOf(this.worn[slot], stat) : 0), 0);
   }
   /** What the jewelry that is worn does, with the stones in it: 0 without it. */
   bonus(perk: JewelPerk): number {
@@ -129,8 +137,15 @@ export class Items {
       const own = itemInfo(copy.id).perk;
       const { stone } = copy;
       const shines = stone && STONES[stone.id].perk === perk ? stonePower(stone) : 0;
-      return sum + (own?.id === perk ? own.power : 0) + shines;
+      return sum + ((own?.id === perk ? own.power : 0) + shines) * (1 + powerOf(copy));
     }, 0);
+  }
+  /** What the work of a good smith multiplies a tool or a weapon with. */
+  craft(slot: SlotId): number {
+    return 1 + powerOf(this.worn[slot]);
+  }
+  gradeIn(slot: SlotId): number {
+    return gradeOf(this.worn[slot]);
   }
   get hearts(): number {
     return heartsOf(this.sum('armour'));
@@ -145,7 +160,8 @@ export class Items {
   powerOf(weapon: WeaponId): number {
     const { by } = WEAPONS[weapon];
     const { suit } = this;
-    return 1 + this.sum(POWER_OF[by]) + (suit && MAKES[suit.make].by === by ? SET_POWER : 0);
+    const set = suit && MAKES[suit.make].by === by ? SET_POWER : 0;
+    return (1 + this.sum(POWER_OF[by]) + set) * this.craft(weapon);
   }
   /** What to multiply the speed of shooting and casting with. Metal is stiff. */
   get draw(): number {
@@ -177,10 +193,12 @@ export class Items {
     });
   }
   /** Whether a new one would be put on at once: the slot is empty, or it is a better one of the same kind. */
-  isBetter(id: ItemId): boolean {
-    const { slot, tier, make } = itemInfo(id);
+  isBetter(copy: Copy): boolean {
+    const { slot, tier, make } = itemInfo(copy.id);
     const now = this.worn[slot];
-    return !now || (itemInfo(now.id).make === make && tier > this.tierOf(slot));
+    if (!now) return true;
+    const isFiner = now.id === copy.id && gradeOf(copy) > gradeOf(now) && !now.stone;
+    return isFiner || (itemInfo(now.id).make === make && tier > this.tierOf(slot));
   }
   /** Whether there is a place for one more of this. */
   hasRoomFor(id: ItemId): boolean {
@@ -191,7 +209,7 @@ export class Items {
   receive(copy: Copy): 'worn' | 'bag' {
     const { slot } = itemInfo(copy.id);
     const old = this.worn[slot];
-    if (!this.isBetter(copy.id)) {
+    if (!this.isBetter(copy)) {
       this.bag.push(copy);
       this.onChange();
       return 'bag';
@@ -222,26 +240,28 @@ export class Items {
   }
   /** Places in the bag of everything that fits in a slot, the best first. */
   bagFor(slot: SlotId): number[] {
-    const tier = (i: number) => itemInfo(this.bag[i]!.id).tier;
+    // A fine one goes before an ordinary one of the same metal.
+    const tier = (i: number) => itemInfo(this.bag[i]!.id).tier + gradeOf(this.bag[i]) / 10;
     return this.bag
       .flatMap(({ id }, i) => (itemInfo(id).slot === slot ? [i] : []))
       .sort((a, b) => tier(b) - tier(a));
   }
   /** The best armour of a make in the bag, for every part of the body where it beats what is worn of that make. */
-  dressing(make: Make): ItemId[] {
+  dressing(make: Make): Copy[] {
+    const isOf = (copy: Copy) => itemInfo(copy.id).make === make;
     return ARMOUR_SLOTS.flatMap((slot) => {
       const best = this.bagFor(slot)
-        .map((i) => itemInfo(this.bag[i]!.id))
-        .find((item) => item.make === make);
-      const now = this.worn[slot] && itemInfo(this.worn[slot].id);
-      return best && (now?.make !== make || best.tier > now.tier) ? [best.id] : [];
+        .map((i) => this.bag[i]!)
+        .find(isOf);
+      const now = this.worn[slot];
+      return best && (!now || !isOf(now) || this.isBetter(best)) ? [best] : [];
     });
   }
   /** Puts all of that on, and says what it was. What was worn goes in the bag. */
   dress(make: Make): ItemId[] {
-    const ids = this.dressing(make);
-    for (const id of ids) this.wear(this.bag.findIndex((copy) => copy.id === id));
-    return ids;
+    const copies = this.dressing(make);
+    for (const copy of copies) this.wear(this.bag.indexOf(copy));
+    return copies.map(({ id }) => id);
   }
   /** The suit that most of the armour belongs to, and how many pieces of it are worn. */
   get nearestSuit(): { suit: SuitInfo; n: number } | null {
@@ -284,7 +304,7 @@ export class Items {
   fetchSuit(id: SuitId): number {
     let n = 0;
     for (const item of suitInfo(id).items) {
-      const index = this.chest.findIndex((copy) => copy.id === item);
+      const index = this.chest.indexOf(this.made(item).at(-1)!);
       if (index >= 0 && this.move('chest', index)) n += 1;
     }
     return n;
@@ -324,7 +344,7 @@ export class Items {
   set(at: JewelAt, stone: SetStone | null): void {
     const copy = this.jewelAt(at);
     if (!copy) return;
-    const now: Copy = stone ? { id: copy.id, stone: { ...stone } } : { id: copy.id };
+    const now = copyOf({ ...copy, stone: stone ?? undefined });
     if (typeof at === 'number') this.bag[at] = now;
     else this.worn[at] = now;
     this.changed();
@@ -338,15 +358,15 @@ export class Items {
       suitInfo(suit).items.every((id) => this.chest.some((copy) => copy.id === id)),
     ).sort((a, b) => suitInfo(b).tier - suitInfo(a).tier);
   }
-  /** Takes a whole suit out of the chest, for a stand. */
+  /** Every copy of something in the chest, the best made last. */
+  private made(id: ItemId): Copy[] {
+    return this.chest.filter((copy) => copy.id === id).sort((a, b) => (a.grade ?? 0) - (b.grade ?? 0));
+  }
+  /** Takes a whole suit out of the chest, for a stand. The best made pieces stay for the player. */
   takeSuit(id: SuitId): Copy[] | null {
     if (!this.suits.includes(id)) return null;
     const suit = suitInfo(id).items.map(
-      (id) =>
-        this.chest.splice(
-          this.chest.findIndex((copy) => copy.id === id),
-          1,
-        )[0]!,
+      (id) => this.chest.splice(this.chest.indexOf(this.made(id)[0]!), 1)[0]!,
     );
     this.onChange();
     return suit;
@@ -368,7 +388,31 @@ export const heartsOf = (armour: number) => Math.round(armour / ARMOUR_PER_HEART
 export const suitOf = (suit: readonly Copy[]): SuitId | null =>
   suit[0] ? (suitWith(suit[0].id)?.id ?? null) : null;
 const isFlint = ({ id }: Copy) => itemInfo(id).tier === TIER.flint;
-const copyOf = ({ id, stone }: Copy): Copy => (stone ? { id, stone: { ...stone } } : { id });
+const copyOf = ({ id, stone, grade, title }: Copy): Copy => ({
+  id,
+  ...(stone && { stone: { ...stone } }),
+  ...(grade && { grade }),
+  ...(title !== undefined && { title }),
+});
+export const gradeOf = (copy: Copy | undefined): number => copy?.grade ?? 0;
+const powerOf = (copy: Copy | undefined): number => (copy?.grade ? GRADES[copy.grade].power : 0);
+/** What one copy adds to a number of the hero, with what a good smith put into it. */
+export function statOf({ id, grade }: Copy, stat: keyof Stats): number {
+  const plain = itemInfo(id).stats[stat] ?? 0;
+  if (!plain || !grade) return plain;
+  return plain + GRADES[grade][stat === 'armour' ? 'armour' : 'part'];
+}
+/** What the player calls it. A masterpiece has a name of its own. */
+export function nameOfCopy({ id, grade, title }: Copy): string {
+  const { name, slot } = itemInfo(id);
+  if (!grade) return name;
+  if (title === undefined) return `${GRADES[grade].name} ${name.toLowerCase()}`;
+  const names = MASTER_NAMES[nameKind(slot)];
+  return names[title % names.length]!;
+}
+/** Coins that a trader pays for it. */
+export const worthOfCopy = ({ id, grade }: Copy): number =>
+  Math.round(itemInfo(id).worth * (grade ? GRADES[grade].worth : 1));
 const copyWorn = (worn: Worn): Worn =>
   Object.fromEntries(Object.entries(worn).flatMap(([slot, copy]) => (copy ? [[slot, copyOf(copy)]] : [])));
 

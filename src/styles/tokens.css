@@ -48,6 +48,12 @@
   --tier-7: #ee5f3a;
   --tier-8: #9a6ce0;
 
+  /* Metal on the anvil, and the fire beside it */
+  --hot-red: #d9431a;
+  --hot-gold: #ffc42e;
+  --hot-dark: #6d3a38;
+  --hot-flame: #ff8a1f;
+
   /* The ground of the Deep Mine, from the top down */
   --grass: #7fa845;
   --water: #3fb0d2;

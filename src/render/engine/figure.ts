@@ -22,6 +22,7 @@ const from = new Vector3();
 const to = new Vector3();
 const turn = new Quaternion();
 const around = new Quaternion();
+const at = new Vector3();
 
 /** Turns a bone so that the next one lies in a direction of the world. */
 function aim(bone: Object3D, next: Object3D, way: Vector3, part: number): void {
@@ -119,6 +120,21 @@ export class Figure {
       const out = side === 'l' ? 1 : -1;
       aim(upper, lower, ahead.set(0.34 * out, -0.62, 0.7).applyQuaternion(object.quaternion), part);
       aim(lower, hand, ahead.set(-0.52 * out, 0.12, 0.85).applyQuaternion(object.quaternion), part);
+    }
+  }
+
+  /** Stretches the left arm towards a place in the world, `part` of the way, after the clip moved it. */
+  reach(to: Vector3, part: number): void {
+    const [upper, lower, hand] = (['upperarml', 'lowerarml', 'handl'] as const).map((name) =>
+      this.skin!.getObjectByName(name),
+    );
+    if (part < 0.01 || !upper || !lower || !hand) return;
+    for (const [bone, next] of [
+      [upper, lower],
+      [lower, hand],
+    ] as const) {
+      bone.updateWorldMatrix(true, false);
+      aim(bone, next, ahead.copy(to).sub(at.setFromMatrixPosition(bone.matrixWorld)), part);
     }
   }
 

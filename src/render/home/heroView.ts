@@ -36,7 +36,7 @@ export class HeroView implements View {
   private readonly ring = dial();
   private packed = '';
   private held = '';
-  private dressedFor: number;
+  private dressedFor: string;
   private item: Group | null = null;
   /** How far the arms are around a hen. */
   private embraces = 0;
@@ -45,7 +45,7 @@ export class HeroView implements View {
     this.stage = stage;
     const { game, models } = stage;
     const { hero } = game.home;
-    this.dressedFor = game.player.items.version;
+    this.dressedFor = `${game.player.items.version}`;
     this.figure = new Figure(models, hero, dressed(models, game.player));
     stage.stand(this.figure.object);
     // Carried, so it is as high as the hero is.
@@ -69,7 +69,7 @@ export class HeroView implements View {
     if (home.night.now === 'bed') snore(this.stage, home.hero);
     // Nobody sees their own head.
     const isSeen = this.stage.eyes < 0.8;
-    this.pack.visible = !home.night.now && isSeen;
+    this.pack.visible = !home.night.now && isSeen && !home.smithy.hot;
     this.figure.object.visible = isSeen;
     this.getDressed();
     this.takeInHand();
@@ -100,11 +100,12 @@ export class HeroView implements View {
   }
   /** Puts on what the player chose. */
   private getDressed(): void {
-    const { player } = this.stage.game;
-    const { items } = player;
-    if (items.version === this.dressedFor) return;
-    this.dressedFor = items.version;
-    const old = this.figure.wear(dressed(this.stage.models, player));
+    const { player, home } = this.stage.game;
+    const isSmith = home.smithy.isWorking;
+    const key = `${player.items.version}${isSmith ? 'smith' : ''}`;
+    if (key === this.dressedFor) return;
+    this.dressedFor = key;
+    const old = this.figure.wear(dressed(this.stage.models, player, isSmith));
     if (old) undress(old);
   }
   private takeInHand(): void {
@@ -123,6 +124,11 @@ export class HeroView implements View {
     this.figure.hold('right', holding === 'bow' ? null : item);
     this.figure.hold('left', holding === 'bow' ? item : null);
     this.item = item;
+  }
+  /** Holds the left hand out to a place in the world. Returns where the hand is then. */
+  holdOut(to: Vector3, part: number, at: Vector3): Vector3 {
+    this.figure.reach(to, part);
+    return this.figure.handAt('left', at);
   }
   /** Where the hero holds a rope. */
   hand(at: Vector3): Vector3 {

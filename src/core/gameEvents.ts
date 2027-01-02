@@ -67,6 +67,7 @@ import type { BellSign, FittingId } from './dungeon/plan';
 import type { Vec2 } from './math';
 import type { PrizeId } from './rules/book';
 import type { Room } from './rules/grid';
+import type { Copy } from './rules/items';
 import type { RoomState } from './rules/houses';
 import type { Quest } from './rules/quests';
 import type { Stroke } from './dungeon/bells';
@@ -173,8 +174,14 @@ export interface GameEvents {
   // Making things
   toolMade: { gear: GearId; tier: Tier };
   forgeBlow: { at: Vec2 };
+  /** Something lies in the coals, and waits for the hammer. */
+  metalLaid: { item: ItemId; metal: Vec2; fire: Vec2; turn: number };
+  /** `good` when it was gold. `n` of all `blows` were good. */
+  hotBlow: { at: Vec2; good: boolean; late: boolean; n: number; blows: number };
+  /** The player walked away from hot metal. Nothing was used up. */
+  forgingLeft: undefined;
   /** `worn` when the hero put it on or took it in hand at once. */
-  forged: { item: ItemId; worn: boolean };
+  forged: { item: ItemId; worn: boolean; copy: Copy };
   /** Something from the gear bag was put on, or taken off. */
   itemWorn: { item: ItemId };
   itemTakenOff: { item: ItemId };

@@ -31,9 +31,10 @@ import { farmPiece } from './farm';
 import { fourLamp, goldMirror, modelShip, roundRug } from './keepsakes';
 import { fishPot, wallCatch } from './food';
 import { formation } from './formation';
+import { smithy } from './forge';
 import { armourStand, gearChest } from './gear';
 import { hearth } from './nature';
-import { betterAnvil, clockworkChest, spiritLantern, twinFurnace, wallTrophy, largerFurnace } from './rare';
+import { clockworkChest, spiritLantern, twinFurnace, wallTrophy, largerFurnace } from './rare';
 import { styled, type MadeStyle } from './styles';
 import { crystalCase, elderClock, inCase, mushroomLamp, syrupIn, syrupTree, tuskArch } from './woodland';
 import { timber, type TimberId } from './timber';
@@ -83,7 +84,7 @@ const LOOKS: Record<Exclude<PieceId, InStyle | WallTrophy | WallCatch | Banner>,
   house: 'plan',
   chest: { model: 'chest', size: 0.78 },
   furnace: { model: 'woodstove', size: 1 },
-  anvil: { model: 'anvil', size: 1 },
+  anvil: 'made',
   dummy: { model: 'dummy', size: 1 },
   greatfurnace: 'made',
   greatchest: 'made',
@@ -193,7 +194,8 @@ const made = new Map<LookId, readonly Part[]>();
 function make(models: Models, id: LookId): readonly Part[] | null {
   if (id === 'greatfurnace') return twinFurnace(models);
   const [, what, level] = /^(furnace|anvil)(\d)$/.exec(id) ?? [];
-  if (level) return (what === 'anvil' ? betterAnvil : largerFurnace)(models, Number(level));
+  if (id === 'anvil') return smithy(models);
+  if (level) return (what === 'anvil' ? smithy : largerFurnace)(models, Number(level));
   if (id === 'greatchest') return clockworkChest(models);
   if (id === 'spiritlamp') return spiritLantern(models);
   if (id === 'field' || id === 'well' || id === 'scarecrow') return farmPiece(models, id);

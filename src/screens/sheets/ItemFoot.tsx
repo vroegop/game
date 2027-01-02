@@ -1,15 +1,15 @@
 import type { ReactNode } from 'react';
-import { changesWith, isSame, toolFacts, type Change } from '../../app/gear';
+import { changesWith, isSame, toolFacts, type Change, finerBy } from '../../app/gear';
 import { useLive } from '../../app/live';
-import { ARMOUR_SLOTS, itemInfo, stoneGives, suitInfo, suitWith } from '../../core/data';
-import type { Copy, Items } from '../../core/rules/items';
+import { ARMOUR_SLOTS, GRADE, itemInfo, stoneGives, suitInfo, suitWith } from '../../core/data';
+import { nameOfCopy, type Copy, type Items } from '../../core/rules/items';
 import { Picture } from '../../ui/Picture';
 import { SheetFoot } from '../../ui/Sheet';
 import { ItemPicture } from './ItemPicture';
 
-/** What it does, with the stone in it. */
-const givesOf = ({ id, stone }: Copy) =>
-  [itemInfo(id).gives, stone && stoneGives(stone)].filter(Boolean).join('. ');
+/** What it does, with the stone in it and how well it was made. */
+const givesOf = (copy: Copy) =>
+  [itemInfo(copy.id).gives, copy.stone && stoneGives(copy.stone), finerBy(copy)].filter(Boolean).join('. ');
 
 interface Props {
   copy: Copy;
@@ -24,7 +24,8 @@ interface Props {
 
 /** Everything about a piece of gear: what it does, and what changes for the hero with it on. */
 export function ItemFoot({ copy, items, worn = false, children, more }: Props) {
-  const { name, slot, tier } = itemInfo(copy.id);
+  const { slot, tier } = itemInfo(copy.id);
+  const name = nameOfCopy(copy);
   const now = items.worn[slot];
   return (
     <SheetFoot label={name}>
@@ -34,6 +35,7 @@ export function ItemFoot({ copy, items, worn = false, children, more }: Props) {
         </span>
         <p className="foot__name">
           <b>{name}</b>
+          {copy.grade === GRADE.master && <em>Masterpiece, {itemInfo(copy.id).name.toLowerCase()}</em>}
           <small>{givesOf(copy)}</small>
         </p>
         {children}
@@ -74,7 +76,7 @@ function Compared({ copy, items }: { copy: Copy; items: Items }) {
       <Deltas changes={changes} />
       {now && (
         <p className="foot__now">
-          Now: {itemInfo(now.id).name}
+          Now: {nameOfCopy(now)}
           {/* Jewelry has no numbers to show above. */}
           {!changes.length && `. ${givesOf(now)}`}
         </p>

@@ -311,6 +311,8 @@ export interface Offer {
     | 'make'
     | 'rod'
     | 'pull'
+    /** The hammer on hot metal. */
+    | 'strike'
     | 'cast'
     | 'empty'
     | 'practise'
@@ -737,7 +739,7 @@ export class HomeSim {
     this.time += dt;
     hero.begin();
     // The player opened build mode, moved away or did something else before the last blow.
-    this.smithy.update();
+    this.smithy.update(dt);
     this.look();
     this.hearths.update();
     this.pass(dt);
@@ -758,7 +760,8 @@ export class HomeSim {
       this.controllable &&
       (!this.menu || this.menu.id === 'field' || this.isBusyEating) &&
       (!this.boat.aboard || this.fishing.phase) &&
-      !this.catching.isGoing
+      !this.catching.isGoing &&
+      !this.smithy.hot
     )
       this.tire(dt);
     if (this.boat.hopping || this.boat.aboard) return this.stepAtSea(dt);
@@ -773,7 +776,7 @@ export class HomeSim {
     }
     if (this.walking > 0.5) hero.move('run', 0.75 + this.walking * 0.5);
     else if (this.walking) hero.move('walk', 1.3);
-    else if (!this.fishing.phase) hero.move('idle');
+    else if (!this.fishing.phase && !this.smithy.isWalking) hero.move('idle');
     if (this.controllable) this.fishing.step(dt);
     hero.lift = this.floorAt(hero.position);
     this.survey();
@@ -2171,6 +2174,7 @@ export class HomeSim {
     const { player, hero } = this;
     const { stock, gear } = player;
     if (!this.controllable || this.boat.hopping || this.stalk.active) return null;
+    if (this.smithy.hot) return this.smithy.offer;
     if (menus && this.kitchen.isChoosing)
       return { id: 'menu', label: 'Eat', ready: true, menu: { id: 'dishes' }, run: () => undefined };
     if (this.boat.aboard) return this.fishing.offer ?? this.boat.offer ?? this.offerMeal();
@@ -2407,6 +2411,7 @@ export class HomeSim {
    * height of a tree, because people tap the leaves and not the stem.
    */
   tapAt(foot: Vec2, top: Vec2): void {
+    if (this.smithy.tap()) return;
     if (!this.controllable || this.boat.aboard || this.boat.hopping || this.fishing.phase || this.still < 0)
       return;
     if (this.catching.busy || this.catching.ring) return;

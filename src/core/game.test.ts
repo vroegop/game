@@ -24,6 +24,7 @@ import { inRoom, snap } from './rules/grid';
 import type { QuestState } from './rules/quests';
 import { defaultSave, parseSave } from './save/schema';
 import { wearing } from './rules/items';
+import { hammer } from './home/testPilot';
 
 const DT = 1 / 60;
 
@@ -704,7 +705,7 @@ describe('stations', () => {
     expect(home.offer?.id).toBe('forge');
     expect(home.smithy.forge('plate4')).toBe(false);
     expect(home.smithy.forge('pick2')).toBe(true);
-    run(5);
+    hammer(home, run);
     expect(game.player.gear.pick).toBe(2);
     expect(home.smithy.nextFor('pick')?.id).toBe('pick3');
   });

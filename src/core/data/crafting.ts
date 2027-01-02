@@ -269,5 +269,10 @@ export const wareInfo = (id: WareId): GearInfo => WARES[id];
 export const RODS = { window: { from: 2, adds: 0.16 }, slack: { from: 3 }, strong: { from: 4 } } as const;
 /** Hammer blows it takes to forge something. */
 export const FORGE_BLOWS = 3;
+/** Seconds that what was made lies on the anvil before the hero takes it. */
+export const FORGE_SHOWN = 1.6;
 export const toolGives = (id: WareId, tier: Tier): string =>
   wareInfo(id).tiers[tier]?.gives ?? wareInfo(id).gives;
+
+/** An anvil and its coal fire are one piece. This far from its middle they lie, to its right and its left. */
+export const FORGE_SPOTS = { metal: 0.46, fire: -0.46 } as const;

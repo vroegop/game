@@ -61,7 +61,7 @@ import {
   type FormationSize,
 } from '../../src/render/craft/formation';
 import { flower, hearth, toadstool } from '../../src/render/craft/nature';
-import { betterAnvil } from '../../src/render/craft/rare';
+import { smithy } from '../../src/render/craft/forge';
 import { roof } from '../../src/render/craft/roof';
 import { landmark } from '../../src/render/craft/ruins';
 import { crossMark, pit, wreckage } from '../../src/render/craft/shore';
@@ -287,7 +287,7 @@ function subjects(models: Models): Record<string, () => Object3D> {
         of(pieceLook(models, id).parts),
       ]),
     ),
-    ...Object.fromEntries([1, 2, 3, 4].map((n) => [`better anvil ${n}`, of(betterAnvil(models, n))])),
+    ...Object.fromEntries([0, 1, 2, 3, 4].map((n) => [`anvil ${n}`, of(smithy(models, n))])),
     wreckage: of(wreckage()),
     pit: of(pit()),
     cross: of(crossMark()),

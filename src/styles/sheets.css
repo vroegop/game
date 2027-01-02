@@ -2967,6 +2967,31 @@ h3.load {
 /* ---------- Precious stones ---------- */
 
 /* What sits in a ring or a necklace, on the corner of its picture. */
+/* Fine work has a star, and a masterpiece a larger one in gold. */
+.smiths-mark {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+.smiths-mark svg {
+  width: 14px;
+  fill: var(--silver);
+}
+.smiths-mark--2 {
+  width: 25px;
+  height: 25px;
+  box-shadow: 0 0 0 2px var(--gold);
+}
+.smiths-mark--2 svg {
+  width: 17px;
+  fill: var(--gold);
+}
 .set-stone {
   position: absolute;
   right: 5px;

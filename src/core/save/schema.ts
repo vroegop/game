@@ -80,7 +80,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 62;
+export const SAVE_VERSION = 63;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -103,7 +103,12 @@ const stone = z.object({
   id: z.enum(STONE_IDS as [StoneId, ...StoneId[]]),
   size: z.int().check(z.gte(1), z.lte(LARGEST_STONE)),
 }) as unknown as z.ZodMiniType<SetStone>;
-const item = z.object({ id: z.enum(ITEM_IDS as [ItemId, ...ItemId[]]), stone: z.optional(stone) });
+const item = z.object({
+  id: z.enum(ITEM_IDS as [ItemId, ...ItemId[]]),
+  stone: z.optional(stone),
+  grade: z.optional(z.union([z.literal(1), z.literal(2)])),
+  title: z.optional(count),
+});
 
 /** Steps of an upgrade of the Deep Mine. */
 const upTo = (id: MineUpgradeId) => z.int().check(z.gte(0), z.lte(MINE_UPGRADES[id].costs.length));
@@ -754,6 +759,8 @@ export const migrations: Migrations = {
     richerWoods(save as unknown as SaveV61);
     return save;
   }),
+  // Until version 63 every copy of an item was plain. A copy without a grade still is, so nothing has to change.
+  62: (data) => data,
 };
 
 interface SaveV58 {

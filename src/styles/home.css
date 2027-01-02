@@ -1162,6 +1162,34 @@
 .float-picture--under g {
   transform: translateY(24px);
 }
+/* Metal at the anvil, in the colors that it has in the world. */
+.hot-bar {
+  width: 100%;
+  height: 48px;
+}
+.hot-bar__anvil {
+  fill: var(--ink);
+}
+.hot-bar__metal {
+  fill: var(--hot-red);
+  stroke: var(--ink);
+  stroke-width: 2px;
+}
+.hot-bar__flames {
+  fill: var(--hot-flame);
+}
+.hot-bar--gold .hot-bar__metal {
+  fill: var(--hot-gold);
+}
+.hot-bar--dark .hot-bar__metal {
+  fill: var(--hot-dark);
+}
+.hot-bar__rays {
+  fill: none;
+  stroke: var(--hot-flame);
+  stroke-width: 3px;
+  stroke-linecap: round;
+}
 @keyframes float-jiggle {
   from {
     transform: rotate(-16deg) translateY(-1px);

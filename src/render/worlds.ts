@@ -43,6 +43,7 @@ import { SceneryView } from './home/sceneryView';
 import { BonesView } from './home/bonesView';
 import { EldersView } from './home/eldersView';
 import { HidingView } from './home/hidingView';
+import { ForgeView } from './home/forgeView';
 import { KnackView } from './home/knackView';
 import { ScoutView } from './home/scoutView';
 import { meadow } from './home/meadow';
@@ -164,6 +165,7 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
         new CloudsView(stage),
         new GuideView(stage),
         new KnackView(stage, sites),
+        new ForgeView(stage, hero),
         // After the camera, because its signs hang in the world.
         new StalkView(stage),
         new NewsView(stage),

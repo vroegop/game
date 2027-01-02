@@ -17,6 +17,7 @@ import { BuilderPanel } from './BuilderPanel';
 import { Dock } from './Dock';
 import { Helm } from './Helm';
 import { FloatLesson } from './FloatLesson';
+import { HammerLesson } from './HammerLesson';
 import { HelpersButton } from './HelpersButton';
 import { HuntButton, HuntHud } from './HuntHud';
 import { MapButton } from './MapButton';
@@ -110,6 +111,7 @@ export function HomeScreen() {
       <Scene />
       {!away && <Coach />}
       {!busy && <FloatLesson />}
+      {!busy && <HammerLesson />}
       {!away && <CatchCoach />}
       {!busy && <PenRoom />}
       {!busy && <HelmCoach />}

@@ -44,6 +44,7 @@ import { PLAYER, type Piece } from './pieces';
 import { yieldOf, type Rock, type Tree } from './plants';
 import { outerAt } from './sea';
 import { wearing } from '../rules/items';
+import { hammer } from './testPilot';
 
 const DT = 1 / 60;
 type Plan = readonly [PieceId, number, number, number];
@@ -328,7 +329,7 @@ describe('steel and froststeel gear', () => {
       for (const slot of [...GEAR_IDS, ...ARMOUR_SLOTS]) {
         for (const id of GOOD_IDS) player.stock.chest[id] = 20;
         expect(home.smithy.forge(itemOf(slot, next)!.id), slot).toBe(true);
-        run(12, () => player.items.tierOf(slot) === next);
+        hammer(home, run);
         run(3);
       }
       expect(player.items.suit?.id).toBe(`metal${next}`);

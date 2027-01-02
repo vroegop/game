@@ -658,6 +658,16 @@ export const palette = {
   embers: ['#ffb04a', '#ff7a2b'],
   furnaceSparks: ['#ffb04a', '#ffe08a'],
   forge: ['#ffd257', '#ff8f3f', '#fff2c0'],
+  /** The fire beside an anvil. */
+  coals: { dark: '#3a3340', ash: '#5d5463', bellows: '#8a4b32' },
+  /** Leather, the cuff and its seam. */
+  smithGloves: ['#b5622c', '#ecc88e', '#7d4630'],
+  forgeSparks: ['#ff7a22', '#ff5316'],
+  /** Metal on the anvil as it gets hotter, and what its cold skin looks like. */
+  hotMetal: ['#2a0d0c', '#7d1a12', '#d9431a', '#ff8a1f', '#ffc42e'],
+  coldMetal: '#5b4a55',
+  /** Dark flakes that fall off it. */
+  scale: ['#3b2f38', '#5b4a55'],
   /** Iron plates, which other metals tint. */
   armorIron: '#8d9698',
   armor: ['#dfe8ff', '#ffffff'],

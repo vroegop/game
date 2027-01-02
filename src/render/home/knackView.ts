@@ -1,6 +1,7 @@
 import { type Group } from 'three';
 import type { GameEvents } from '../../core/gameEvents';
 import type { Vec2 } from '../../core/math';
+import { ANVIL_TOP } from '../craft/forge';
 import { halfGeode } from '../craft/geodes';
 import { powderKeg, FUSE_TOP } from '../craft/mining';
 import { ease, frame, now, random } from '../engine/frame';
@@ -13,8 +14,6 @@ import type { SitesView } from './sitesView';
 const CUT = 1.25;
 /** Seconds that both halves of a stone lie on the anvil. */
 const OPEN = 3.2;
-/** How high the top of an anvil is. */
-const ANVIL_TOP = 0.95;
 
 /** The strong blow at the right moment, the keg that bursts in a deposit, and the stone that opens on the anvil. */
 export class KnackView implements View {
