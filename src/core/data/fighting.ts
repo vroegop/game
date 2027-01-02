@@ -163,6 +163,18 @@ export const FOES = {
     rest: 0.5,
     size: 1.04,
   },
+  /** Behind a shield as large as a door. It turns slowly, and light melts the shield. */
+  bulwark: {
+    style: 'melee',
+    hp: 5,
+    speed: 1.9,
+    from: 1.95,
+    keeps: 0,
+    reach: 2.25,
+    windup: 1.05,
+    rest: 1.3,
+    size: 1.14,
+  },
 } as const satisfies Record<string, FoeInfo>;
 export type RankId = keyof typeof FOES;
 /** Captains have their own numbers in captains.ts. */
@@ -178,6 +190,7 @@ export const MIX = {
   archer: { from: 3, share: 0.2, together: 1, twoFrom: 6 },
   mage: { from: 4, share: 0.16, together: 1, twoFrom: 11 },
   drummer: { together: 1, twoFrom: 14 },
+  bulwark: { together: 1, twoFrom: 8 },
 } as const;
 /** While a drum sounds: how much of a windup is left, and how much faster everybody walks. Seconds between two beats. */
 export const DRUM = { windup: 0.74, pace: 1.32, every: 0.22 } as const;
@@ -187,6 +200,8 @@ export const RETREAT = 1.1;
 export const ARROW = { speed: 13, half: 0.5, hits: 0.5 };
 /** The part of a quick blow that goes past a shield. A perfect strike breaks through it, and so does a spell. */
 export const SHIELDED = 0.5;
+/** The large shield: what goes past it from the front, half of the angle that it covers, and how fast its bearer turns. */
+export const BULWARK = { lets: 0.15, covers: 1.05, turns: 1.7 } as const;
 
 /** What to do about each kind. It shows until the player beat a few of them. */
 export const FOE_TIPS: Partial<Record<RankId, string>> = {
@@ -194,6 +209,7 @@ export const FOE_TIPS: Partial<Record<RankId, string>> = {
   archer: 'Step off the red line. Your sword hits archers hard',
   mage: 'Leave the circle. Arrows hit mages hard',
   drummer: 'Its drum drives the others on. Arrows hit it hard',
+  bulwark: 'Get behind that shield, or let sunlight melt it',
 };
 export const TIPS_UNTIL = 2;
 /** Per step of danger: more health and quicker blows, down to `fastest` of the normal windup. */

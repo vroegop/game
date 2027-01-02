@@ -40,8 +40,8 @@ const halls: Record<HallId, HallColors> = {
     motes: ['#a8e6ff', '#e2f8ff'],
   },
   amber: {
-    stone: '#b0917c',
-    floor: '#cbb091',
+    stone: '#a27b74',
+    floor: '#a88878',
     earth: '#94735a',
     cloth: ['#d9822b', '#ffe3ae'],
     flame: ['#ffa52e', '#ffe38a'],
@@ -1015,6 +1015,25 @@ export const palette = {
     water: ['#0f3f5e', '#2f8fb0', '#d2f6ff'],
     moon: '#a9ccff',
     drum: ['#b0455e', '#f2e2c0', '#e0a04a'],
+  },
+  amberVaults: {
+    /** From what light falls through to what lies deep inside. */
+    honey: ['#ffdc8f', '#f7a325', '#b5560f', '#5e2410'],
+    gold: ['#ffd257', '#c4832a'],
+    wood: ['#54303a', '#754648'],
+    /** Stones that are polished, and the dark between shelves. */
+    pale: '#e9cfae',
+    ink: '#2b1822',
+    /** Sunlight in a hall, and how it starts at its middle. */
+    beam: ['#ffb53a', '#fff6d2'],
+    /** A crystal that no light fell on yet. */
+    asleep: '#9a72d8',
+    beetle: ['#1d8a86', '#37c29a', '#0f3b4c'],
+    jewels: ['#e2574c', '#4aa8d8', '#62bd78', '#a873dc', '#fff0d8'],
+    books: ['#8f3f46', '#3f6f8f', '#a8762e', '#4f7a5c', '#70508a', '#d9c199'],
+    vases: ['#3f8f96', '#c9583f', '#e6d3b0', '#5f4a8a'],
+    blanket: ['#b84a44', '#f0dcb0', '#3f6f8f'],
+    mirror: ['#fff1cf', '#e3b377', '#9a6a5c'],
   },
   daylightBelow: '#ffd9a0',
   wayOn: '#ffd257',

@@ -1,5 +1,5 @@
-import { ARROW, DRUM, foeInfo, RETREAT, type RankId } from '../data';
-import { distance } from '../math';
+import { ARROW, BULWARK, DRUM, foeInfo, RETREAT, type RankId } from '../data';
+import { angleDelta, clamp, distance, headingTo } from '../math';
 import { windupAt } from '../rules/rooms';
 import type { Field } from './captain';
 import type { Foe } from './foe';
@@ -9,7 +9,11 @@ export function fight(foe: Foe, kind: RankId, field: Field, dt: number): void {
   const { body } = foe;
   if (foe.striking || body.busy) return;
   const { from, keeps, reach, windup } = foeInfo(kind);
-  body.look(field.hero);
+  if (kind === 'bulwark' && foe.shield) {
+    // So somebody who is quick gets behind it.
+    const by = BULWARK.turns * dt;
+    body.heading += clamp(angleDelta(body.heading, headingTo(body.position, field.hero)), -by, by);
+  } else body.look(field.hero);
   if (foe.wait > 0) return body.move(foe.moves.idle);
   const d = distance(body.position, field.hero);
   if (d > from) return field.walk(foe, dt, 1);

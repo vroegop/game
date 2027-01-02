@@ -65,7 +65,7 @@ export const DUNGEONS = {
     difficulty: 4,
     hall: 'amber',
     danger: 7,
-    rooms: 4,
+    rooms: 8,
     sword: 3,
   },
   iron: {
@@ -263,6 +263,32 @@ export const BELL = {
   flows: 1.1,
   stuns: 3.4,
 } as const;
+/** Lenses of amber that lead sunlight through a hall. A blow turns them. */
+export const BEAM = {
+  /** Of a lens, and of the lock that light has to fall on. */
+  radius: 0.6,
+  lock: 0.55,
+  /** Half as wide as the light, for who stands in it. */
+  half: 0.3,
+  /** From so close, and when the hero looks at it: half an angle in radians. */
+  reach: 2,
+  ahead: 1.1,
+  /** Radians per second in a puzzle, and in a fight. */
+  turns: 6.5,
+  swings: 3.4,
+  /** In a fight its light goes this much further than whoever it is meant for. */
+  past: 0.5,
+  /** Seconds until it turns again, in a puzzle and in a fight. */
+  rests: 0.4,
+  sleeps: 4.5,
+  /** Seconds of light that amber needs to melt. */
+  melts: 0.9,
+  /** What light does to skeletons: blows by the hero, every so many seconds. */
+  burns: 0.9,
+  every: 0.45,
+} as const;
+/** The coat of amber that Grumm wears in the vaults: what goes through it, and seconds without it after light took it off. */
+export const COAT = { lets: 0.14, off: 7, stuns: 2.6 } as const;
 /** What a solved puzzle or a hidden room gives: coins that lie around, and sometimes a gem. */
 export const FOUND = {
   puzzle: { coins: 4, gems: 0 },

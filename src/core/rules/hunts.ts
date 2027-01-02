@@ -18,22 +18,26 @@ export interface HuntState {
   beaten: Partial<Record<CaptainId, { n: number; rank: Rank }>>;
   /** How often each dungeon was beaten. */
   won: Partial<Record<DungeonId, number>>;
+  /** Dungeons where the next trip can begin at the campfire, because the player sat there and has not won since. */
+  camps: DungeonId[];
 }
-export const newHunts = (): HuntState => ({ beaten: {}, won: {} });
+export const newHunts = (): HuntState => ({ beaten: {}, won: {}, camps: [] });
 
 /** What the player knows about the dungeons and their captains, and what they take along. */
 export class Hunts {
   readonly beaten: HuntState['beaten'];
   readonly won: HuntState['won'];
+  readonly camps: Set<DungeonId>;
   /** Parts for the next trip. They are paid when it starts. */
   readonly packed = new Set<PartId>();
 
   constructor(from: HuntState = newHunts()) {
     this.beaten = structured(from.beaten);
     this.won = { ...from.won };
+    this.camps = new Set(from.camps);
   }
   save(): HuntState {
-    return { beaten: structured(this.beaten), won: { ...this.won } };
+    return { beaten: structured(this.beaten), won: { ...this.won }, camps: [...this.camps] };
   }
 
   isWon(id: DungeonId): boolean {
@@ -49,6 +53,7 @@ export class Hunts {
   /** Returns whether it was the first time. */
   conquer(id: DungeonId): boolean {
     this.won[id] = (this.won[id] ?? 0) + 1;
+    this.camps.delete(id);
     return this.won[id] === 1;
   }
 

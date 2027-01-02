@@ -39,6 +39,8 @@ export class Dungeons {
   version = 0;
   /** Where the player went down last. */
   at: DungeonId | null = null;
+  /** That trip begins at the campfire below. */
+  toCamp = false;
   private readonly home: HomeSim;
 
   constructor(home: HomeSim, state: DungeonsState) {
@@ -165,9 +167,10 @@ export class Dungeons {
     player.reach('cleared', this.open.size);
   }
 
-  /** The next trip goes down here. */
-  goDown(id: DungeonId): void {
+  /** The next trip goes down here: down the stairs, or right away to the campfire that the player found there. */
+  goDown(id: DungeonId, toCamp = false): void {
     this.at = id;
+    this.toCamp = toCamp && this.home.player.hunts.camps.has(id);
   }
   /** The player comes back up. The first time, what lay in the chest says where the next ones are. */
   comeUp(id: DungeonId): void {

@@ -95,13 +95,20 @@ function panel(shape: Shape, x: number, points: readonly [number, number][], z: 
   }
 }
 /** Rows of cut stones. */
-function ashlar(shape: Shape, rng: Rng, y0: number, y1: number, z: number, rows: number): void {
+export function ashlar(
+  shape: Shape,
+  rng: Rng,
+  [y0, y1]: readonly [number, number],
+  z: number,
+  rows: number,
+  tone: string = stone,
+): void {
   shape.quad(
     [-WIDE / 2, y0, z - 0.02],
     [WIDE / 2, y0, z - 0.02],
     [WIDE / 2, y1, z - 0.02],
     [-WIDE / 2, y1, z - 0.02],
-    shaded(stone, 0.5),
+    shaded(tone, 0.5),
   );
   const high = (y1 - y0) / rows;
   const gap = 0.028;
@@ -110,7 +117,7 @@ function ashlar(shape: Shape, rng: Rng, y0: number, y1: number, z: number, rows:
     const [low, top] = [y0 + row * high + gap, y0 + (row + 1) * high - gap];
     for (let i = 1; i < cuts.length; i++) {
       const [x0, x1] = [cuts[i - 1]! + gap, cuts[i]! - gap];
-      const color = shaded(stone, rng.range(0.82, 1.06));
+      const color = shaded(tone, rng.range(0.82, 1.06));
       shape.quad([x0, low, z], [x1, low, z], [x1, top, z], [x0, top, z], color);
     }
   }
@@ -137,7 +144,7 @@ function done(g: Group, shape: Shape, material: Material = paint): Group {
 function masonry(seed: number, hasPillars = true): { g: Group; shape: Shape } {
   const g = new Group();
   const shape = new Shape();
-  ashlar(shape, new Rng(seed), 0, HIGH, 0.06, 5);
+  ashlar(shape, new Rng(seed), [0, HIGH], 0.06, 5);
   box(g, deep, [0, HIGH / 2, -0.2], [WIDE + 0.06, HIGH, 0.44], 0);
   box(g, stone, [0, 0.2, 0.16], [WIDE + 0.04, 0.4, 0.28]);
   box(g, pale, [0, HIGH - 0.14, 0.18], [WIDE + 0.04, 0.2, 0.34]);
@@ -358,7 +365,7 @@ const TALL = { w: 1.22, foot: 0.55, spring: 5.1, rise: 2.1 } as const;
 function tallFrame(): { g: Group; shape: Shape } {
   const g = new Group();
   const shape = new Shape();
-  ashlar(shape, new Rng(9), 0, HIGH * 2, 0.06, 8);
+  ashlar(shape, new Rng(9), [0, HIGH * 2], 0.06, 8);
   box(g, deep, [0, HIGH, -0.2], [WIDE + 0.06, HIGH * 2, 0.44], 0);
   moulding(shape, { ...TALL, thick: 0.3, front: 0.3, back: 0.07, color: new Color(pale), steps: 6 });
   moulding(shape, {
@@ -421,7 +428,7 @@ function plaque(kind: Plaque): readonly Part[] {
 function gallery(): readonly Part[] {
   const g = new Group();
   const shape = new Shape();
-  ashlar(shape, new Rng(4), 0, HIGH, 0.06, 4);
+  ashlar(shape, new Rng(4), [0, HIGH], 0.06, 4);
   box(g, deep, [0, HIGH / 2, -0.2], [WIDE + 0.06, HIGH, 0.44], 0);
   for (const x of [-1.08, 0, 1.08]) {
     const way = { w: 0.36, foot: 0.7, spring: 2, rise: 0.66, steps: 3 };
@@ -437,7 +444,7 @@ function gallery(): readonly Part[] {
 function vault(): readonly Part[] {
   const g = new Group();
   const shape = new Shape();
-  ashlar(shape, new Rng(6), 0, 3, 0.06, 3);
+  ashlar(shape, new Rng(6), [0, 3], 0.06, 3);
   box(g, deep, [0, 1.5, -0.2], [WIDE + 0.06, 3, 0.44], 0);
   const tone = new Color(pale);
   for (const x of [-1.92, 1.92])
@@ -740,8 +747,8 @@ function chandelier(): readonly Part[] {
   }
   return bake(g);
 }
-/** An open book on a board, for a place where mages sing. */
-function bookSign(): readonly Part[] {
+/** An open book on a board, for a place where mages live. */
+export function bookSign(): readonly Part[] {
   return sign((g) => {
     for (const side of [-1, 1]) {
       box(g, palette.hollowRoots.book, [side * 0.36, 0, 0.1], [0.72, 1, 0.08], 0);

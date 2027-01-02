@@ -1827,6 +1827,43 @@ function connectDungeon(events: Emitter<GameEvents>): void {
         : 'The windows show the order, from left to right',
     );
   });
+  events.on('lensTurned', ({ isFight }) => {
+    audio.play(isFight ? 'lensSwings' : 'lensTurns');
+    haptic(isFight ? 'medium' : 'light');
+  });
+  events.on('lockLit', ({ isLit }) => {
+    audio.play(isLit ? 'lockLit' : 'lightGone');
+    if (isLit) haptic('medium');
+  });
+  events.on('amberMelted', ({ isDoor }) => {
+    audio.play('amberMelts');
+    haptic('success');
+    if (isDoor) say('There was a door behind the amber', 'Somebody did not want it to be found');
+  });
+  events.on('foeBurns', () => audio.play('burns'));
+  events.on('shieldMelted', () => {
+    audio.play('amberMelts');
+    haptic('medium');
+  });
+  events.on('coatMelted', ({ foe }) => {
+    audio.play('amberMelts');
+    audio.play('solved');
+    haptic('heavy');
+    const { id } = foe.captain!;
+    say('The amber is gone', 'Strike now, it hurts much more', { picture: id });
+  });
+  events.on('coatHardens', ({ foe }) => {
+    audio.play('amberGrows');
+    say('The amber is back', 'Strike a lens, and sunlight melts it again', { picture: foe.captain!.id });
+  });
+  events.on('campFound', ({ isNew }) => {
+    audio.play('campfire');
+    haptic('success');
+    say(
+      'A campfire',
+      isNew ? 'All hearts are back, and your next visit can start here' : 'All hearts are back',
+    );
+  });
   events.on('drumBeat', () => audio.play('drum'));
   events.on('copiesMade', () => audio.play('ghosts'));
   events.on('copyFades', () => audio.play('ghosts'));

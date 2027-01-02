@@ -38,7 +38,9 @@ export class Game {
   }
 
   startTrip(id: DungeonId = this.home.dungeons.at ?? 'cellar'): void {
-    this.trip = new DungeonRun({ player: this.player, events: this.events, rng: this.rng }, id);
+    this.trip = new DungeonRun({ player: this.player, events: this.events, rng: this.rng }, id, {
+      atCamp: this.home.dungeons.toCamp,
+    });
   }
   endTrip(): void {
     if (!this.trip) return;

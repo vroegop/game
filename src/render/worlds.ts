@@ -69,6 +69,7 @@ import { WorksView } from './home/worksView';
 import { palette } from './palette';
 import { WardrobeView } from './home/wardrobeView';
 import { WaystonesView } from './home/waystonesView';
+import { BeamsView } from './dungeon/beamsView';
 import { BellsView } from './dungeon/bellsView';
 import { CasksView } from './dungeon/casksView';
 import { Depths } from './dungeon/depths';
@@ -201,10 +202,22 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
     const casks = new CasksView(stage, trip);
     const lights = new LightsView(stage, trip, fighter);
     const bells = new BellsView(stage, trip);
+    const beams = new BeamsView(stage, trip);
     const guide = new RattleView(stage, trip);
     return {
       stage,
-      views: [halls, casks, lights, bells, guide, fighter, new FoesView(stage), new DropsView(stage), camera],
+      views: [
+        halls,
+        casks,
+        lights,
+        bells,
+        beams,
+        guide,
+        fighter,
+        new FoesView(stage),
+        new DropsView(stage),
+        camera,
+      ],
       steer() {
         const { x, y, amount } = controls.stick;
         trip.input.heading = camera.yaw + Math.atan2(-x, -y);

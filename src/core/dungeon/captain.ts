@@ -1,4 +1,4 @@
-import { CAPTAIN_MOVES, captainInfo, type CaptainId, type Rank } from '../data';
+import { CAPTAIN_MOVES, captainInfo, COAT, type CaptainId, type Rank } from '../data';
 import { clamp, distance, lerp, type Vec2 } from '../math';
 import { windupAt } from '../rules/rooms';
 import { MOVES } from '../sim/body';
@@ -28,6 +28,8 @@ export interface Field {
   copies(): number;
   /** It makes some, and hides among them. */
   split(foe: Foe): void;
+  /** The coat of amber is back. */
+  hardened(foe: Foe): void;
   warned(foe: Foe): void;
   leapt(foe: Foe): void;
   blinked(foe: Foe, from: Vec2): void;
@@ -47,6 +49,9 @@ export class Captain {
   dizzy = 0;
   /** Its weapon is stuck, so it cannot guard itself and every blow counts for more. */
   isOpen = false;
+  /** It wears amber, and seconds until that is back after light took it off. */
+  hasCoat = false;
+  private bare = 0;
   /** Blows of the same series that still have to come, and seconds until the next one. */
   private more = 0;
   private next = 0;
@@ -76,6 +81,10 @@ export class Captain {
     this.dizzy = Math.max(0, this.dizzy - dt);
     if (!this.dizzy) this.isOpen = false;
     this.untilCall -= dt;
+    if (this.bare > 0 && (this.bare -= dt) <= 0) {
+      this.hasCoat = true;
+      field.hardened(foe);
+    }
     if (this.leap) this.fly(foe);
     if (this.more && (this.next -= dt) <= 0) this.goOn(foe, field);
     if (foe.striking || this.more || foe.body.busy || this.dizzy) {
@@ -96,6 +105,13 @@ export class Captain {
     this.more = 0;
     this.dizzy = Math.max(this.dizzy, seconds);
     this.isOpen ||= isOpen;
+  }
+
+  /** Light took its coat off. It is open to every blow for a moment, and softer for a while. */
+  melt(foe: Foe): void {
+    this.hasCoat = false;
+    this.bare = COAT.off;
+    this.stun(foe, COAT.stuns, true);
   }
 
   /** One of its blows fell. */

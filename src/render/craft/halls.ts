@@ -6,6 +6,7 @@ import type { ModelId, Models } from '../engine/models';
 import { dye } from '../engine/paint';
 import { palette } from '../palette';
 import { block, faceted, shapes, smooth } from './block';
+import { amberParts, type AmberThing } from './amberwork';
 import { cellarParts, type CellarThing } from './cellar';
 import { chapelParts, type ChapelThing } from './chapelwork';
 import { rootParts, type RootThing } from './rootwork';
@@ -18,6 +19,7 @@ export type HallThing =
   | ('torch' | 'flame' | 'banner' | 'bannerWide' | 'candles' | 'arms')
   | ('barrel' | 'crate' | 'gold' | 'rocks' | 'bones' | 'growth' | 'growthSmall')
   | ('chest' | 'lid' | 'bars')
+  | AmberThing
   | CellarThing
   | ChapelThing
   | RootThing;
@@ -297,5 +299,6 @@ export function hallParts(models: Models, hall: HallId): Map<HallThing, readonly
     ...(hall === 'cellar' ? cellarParts() : []),
     ...(hall === 'roots' ? rootParts(models) : []),
     ...(hall === 'chapel' ? chapelParts() : []),
+    ...(hall === 'amber' ? amberParts(models) : []),
   ]);
 }

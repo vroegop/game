@@ -44,6 +44,13 @@ const WIDE: Partial<Record<Theme, { back: number; low: number; fog: readonly [nu
   nave: { back: 2.8, low: 0.06, fog: [28, 66] },
   belfry: { back: 4, low: 0.05, fog: [32, 76] },
   heart: { back: 3.8, low: 0.05, fog: [30, 70] },
+  prism: { back: 2.6, low: 0.03, fog: [25, 56] },
+  gallery: { back: 3.6, low: 0, fog: [28, 62] },
+  solar: { back: 3, low: 0.02, fog: [26, 60] },
+  camp: { back: -0.6, low: 0.08, fog: [18, 42] },
+  shaft: { back: 4.2, low: -0.05, fog: [32, 74] },
+  hoard: { back: 2.6, low: 0.03, fog: [28, 64] },
+  scarab: { back: 4.4, low: 0.06, fog: [34, 80] },
 };
 /** Who comes into the hall of a captain sees all of it first: steps back, how low, and for how long. */
 const REVEAL = { back: 8, low: 0.14, up: 3.4, seconds: 3 } as const;

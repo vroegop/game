@@ -42,6 +42,8 @@ const DT = 1 / 60;
 type Skill = 'taps' | 'steps aside' | 'is slow';
 interface Plan {
   skill?: Skill;
+  /** It melts the amber of Grumm. */
+  turnsLenses?: boolean;
   sword?: Tier;
   combat?: number;
   /** Without these the player only has a sword. `both` and `all` take what hits the target hardest. */
@@ -129,7 +131,9 @@ function play(seed: number, plan: Plan = {}) {
     if (skilled && danger) {
       input.heading = wayOut(blows, hero.position, wild.open);
       input.amount = 1;
-    } else if (!foe && (song(wild) || solve(wild))) {
+    } else if (plan.turnsLenses && melt(wild)) {
+      // It strikes a lens, and light does the rest.
+    } else if (!foe && (song(wild) || shine(wild) || solve(wild))) {
       // It pushes or rolls a cask.
     } else if (foe && !wild.target) {
       input.heading = headingTo(hero.position, foe.body.position);
@@ -152,6 +156,30 @@ function song(run: Inside): boolean {
   input.heading = headingTo(hero.position, bells.towards(room, hero.position, bell));
   if (run.bellInReach === bell) run.strike();
   else input.amount = 1;
+  return true;
+}
+/** One step of somebody who sees where the light has to go. */
+function shine(run: Inside): boolean {
+  const { beams, room, hero, input, done } = run;
+  const lens = done.has(room) || run.hint ? null : beams.next(room, hero.position);
+  if (!lens) return false;
+  input.heading = headingTo(hero.position, beams.towards(room, hero.position, lens));
+  if (run.lensInReach === lens) run.strike();
+  else input.amount = distance(hero.position, lens) < 1.4 ? 0.2 : 1;
+  return true;
+}
+/** One step towards a lens that burns a captain out of its amber. */
+function melt(run: Inside): boolean {
+  const { beams, boss, room, hero, input } = run;
+  if (!boss?.ready || !boss.captain?.hasCoat) return false;
+  const [lens] = beams
+    .of(room)
+    .filter(({ rest }) => !rest)
+    .sort((a, b) => distance(a, hero.position) - distance(b, hero.position));
+  if (!lens) return false;
+  input.heading = headingTo(hero.position, lens);
+  if (run.lensInReach === lens) run.strike();
+  else input.amount = distance(hero.position, lens) < 1.6 ? 0.2 : 1;
   return true;
 }
 /** One step of somebody who knows how casks work. Returns false when there is nothing to solve here. */
@@ -249,6 +277,21 @@ describe('a dungeon', () => {
     const { sword, difficulty } = DUNGEONS[id];
     const combat = 400 * difficulty ** 2;
     expect(won(id, { sword, suit: sword, combat, skill: 'steps aside' })).toBeGreaterThanOrEqual(3);
+  });
+  it('is over sooner for who melts the amber of Grumm, and with fewer bruises', () => {
+    const { sword, difficulty } = DUNGEONS.amber;
+    const seconds = (turnsLenses: boolean) => {
+      const runs = [1, 2, 3, 4].map((seed) =>
+        play(seed, {
+          ...{ id: 'amber', sword, suit: sword, combat: 400 * difficulty ** 2, skill: 'steps aside' },
+          turnsLenses,
+        }),
+      );
+      return [runs.reduce((n, { time }) => n + time, 0), runs.reduce((n, { hurt }) => n + hurt, 0)] as const;
+    };
+    const [[plain, bruises], [melted, fewer]] = [seconds(false), seconds(true)];
+    expect(plain - melted).toBeGreaterThan(4 * 15);
+    expect(fewer).toBeLessThan(bruises);
   });
   it('takes half of everything that was picked up after a fall', () => {
     const { trip: run, game } = [1, 2, 3, 4, 5, 6]
@@ -425,7 +468,11 @@ describe('captains', () => {
     expect(wild.result).toMatchObject({ safe: true, won: true, rooms: 4, parts: { cog: 3 }, lost: 0 });
     expect(wild.result!.trophy).toEqual({ captain: 'skitter', rank: 2, isNew: true });
     expect(game.player.stock.count('cog')).toBe(3);
-    expect(game.save().player.hunts).toEqual({ beaten: { skitter: { n: 1, rank: 2 } }, won: { iron: 1 } });
+    expect(game.save().player.hunts).toEqual({
+      beaten: { skitter: { n: 1, rank: 2 } },
+      won: { iron: 1 },
+      camps: [],
+    });
   });
   it('give less the second time', () => {
     const change = (s: GameState) => {

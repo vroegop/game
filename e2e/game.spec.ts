@@ -1221,7 +1221,7 @@ test('beats the captain of a dungeon and brings its treasure home', async ({ pag
       boots: { id: 'boots4' },
     };
     player.stock.pack = { cog: 1 };
-    player.hunts = { beaten: { grumm: { n: 1, rank: 1 } }, won: { cellar: 1 } };
+    player.hunts = { beaten: { grumm: { n: 1, rank: 1 } }, won: { cellar: 1 }, camps: [] };
     home.dungeons = { ...home.dungeons, open: ['cellar', 'roots'], found: ['cellar', 'roots'] };
   });
   await standBefore(page, 'roots');
@@ -1264,7 +1264,7 @@ test('beats the captain of a dungeon and brings its treasure home', async ({ pag
 test('rings the bells of the chapel in the order of its windows', async ({ page }) => {
   await start(page, ({ player, home }) => {
     player.items.worn = { axe: { id: 'axe4' }, sword: { id: 'sword4' } };
-    player.hunts = { beaten: { grumm: { n: 1, rank: 1 } }, won: { cellar: 1 } };
+    player.hunts = { beaten: { grumm: { n: 1, rank: 1 } }, won: { cellar: 1 }, camps: [] };
     home.dungeons = { ...home.dungeons, open: ['cellar', 'chapel'], found: ['cellar', 'chapel'] };
   });
   await standBefore(page, 'chapel');
@@ -1292,6 +1292,57 @@ test('rings the bells of the chapel in the order of its windows', async ({ page 
     await expect.poll(() => ask(page, (g) => g.trip!.bells.sungIn(1)), { timeout: 15_000 }).toBe(n + 1);
   }
   expect(await ask(page, (g) => g.trip!.done.has(1))).toBe(true);
+});
+
+test('turns a lens of the vaults, finds the campfire below, and starts there the next time', async ({
+  page,
+}) => {
+  await start(page, ({ player, home }) => {
+    player.items.worn = { axe: { id: 'axe4' }, sword: { id: 'sword4' } };
+    player.hunts = { beaten: { grumm: { n: 1, rank: 1 } }, won: { cellar: 1 }, camps: [] };
+    home.dungeons = { ...home.dungeons, open: ['cellar', 'amber'], found: ['cellar', 'amber'] };
+  });
+  const sheet = page.getByRole('dialog', { name: 'The Amber Vaults' });
+  const goDown = async (button: string) => {
+    await standBefore(page, 'amber');
+    await ask(page, (g) => g.events.emit('entranceOpened', { id: 'amber' }));
+    await sheet.getByRole('button', { name: button }).tap();
+    await expect.poll(() => ask(page, (g) => !!g.trip), { timeout: 40_000 }).toBe(true);
+    await loaded(page);
+  };
+
+  await goDown('Go down');
+  await ask(page, (g) => {
+    const trip = g.trip!;
+    trip.done.add(0);
+    const { x0, x1, z1 } = trip.plan.rooms[1]!;
+    trip.hero.place({ x: (x0 + x1) / 2, z: z1 - 4 });
+  });
+  await expect(page.getByText('Strike a lens to turn it')).toBeVisible({ timeout: 20_000 });
+  const before = await ask(page, (g) => {
+    const { beams, hero } = g.trip!;
+    const lens = beams.of(1)[0]!;
+    hero.place({ x: lens.x, z: lens.z + 1.5 }, Math.PI);
+    return lens.goal;
+  });
+  await page.getByRole('button', { name: 'Turn the lens' }).tap();
+  await expect.poll(() => ask(page, (g) => g.trip!.beams.of(1)[0]!.goal)).not.toBe(before);
+
+  await ask(page, (g) => {
+    const trip = g.trip!;
+    const camp = trip.plan.rooms.findIndex(({ theme }) => theme === 'camp');
+    const way = trip.plan.passages.find(({ to }) => to === camp)!;
+    trip.done.add(way.from);
+    const { x0, x1, z1 } = trip.plan.rooms[camp]!;
+    trip.hero.place({ x: (x0 + x1) / 2, z: z1 - 4 });
+  });
+  await expect.poll(() => ask(page, (g) => g.home.player.hunts.camps.has('amber'))).toBe(true);
+  await ask(page, (g) => g.trip!.leave());
+  await page.getByRole('button', { name: 'Back to the light' }).tap();
+  await expect.poll(() => ask(page, (g) => !g.trip), { timeout: 40_000 }).toBe(true);
+  await loaded(page);
+  await goDown('From the campfire');
+  expect(await ask(page, (g) => g.trip!.plan.rooms[g.trip!.room]!.theme)).toBe('camp');
 });
 
 test('wears a helmet from the gear bag, hides it, and puts a suit on a stand', async ({ page }) => {

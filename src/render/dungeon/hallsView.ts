@@ -2,6 +2,7 @@ import { type Group, Matrix4, Vector3 } from 'three';
 import { DUNGEONS, HALLS, type HallId } from '../../core/data';
 import type { DungeonRun } from '../../core/dungeon/dungeon';
 import { BANKS } from '../../core/dungeon/cellar';
+import { WELL } from '../../core/dungeon/amber';
 import { BANKS as EDGES } from '../../core/dungeon/roots';
 import {
   isBreakable,
@@ -16,6 +17,7 @@ import {
 } from '../../core/dungeon/plan';
 import { clamp, distance, type Vec2 } from '../../core/math';
 import { Rng } from '../../core/rng';
+import { honeyFloor } from '../craft/amberwork';
 import { songCells, tiling } from '../craft/chapelwork';
 import { paving, slabs, type FloorLook } from '../craft/cellar';
 import { HEART, soil } from '../craft/rootwork';
@@ -88,6 +90,8 @@ interface Torch extends Vec2 {
   slot: number;
   turn: number;
   wall: Standing;
+  /** Larger than that of a torch. */
+  size?: number;
 }
 
 const { cell: CELL } = HALLS;
@@ -116,13 +120,20 @@ const EARTH: Record<HallId, number> = {
 /** What floats goes down in these, as snow or petals do, and up in the others. */
 const FALLS = new Set<HallId>(['petal', 'ice', 'sand']);
 /** Dungeons that are made by hand. */
-const isMade = (hall: HallId) => hall === 'cellar' || hall === 'roots' || hall === 'chapel';
+const isMade = (hall: HallId) =>
+  hall === 'cellar' || hall === 'roots' || hall === 'chapel' || hall === 'amber';
 const how = new Matrix4();
 const turned = new Matrix4();
 const sized = new Vector3();
 const scaleOf = (x: number, y: number, z: number) => sized.set(x, y, z);
 
-const HIGH_UP: ReadonlySet<HallThing> = new Set([...(['aloft', 'lofty', 'lancet', 'songFrame'] as const)]);
+const HIGH_UP: ReadonlySet<HallThing> = new Set([
+  ...(['aloft', 'lofty', 'lancet', 'songFrame', 'drawers', 'rafter'] as const),
+]);
+/** Where the beetle of the vaults hangs in its amber: the middle of the wall behind the chest. */
+export const beetleWall = ({ round }: Room): Vec2 => ({ x: round!.x, z: round!.z - round!.r });
+/** How deep the pits of the vaults are, and the one that goes down through all floors. */
+const PITS = { low: 1.9, shaft: 15 } as const;
 
 /**
  * The halls of a dungeon, as a doll's house: walls between the camera and the fight sink into the floor. Rooms are made
@@ -226,7 +237,8 @@ export class HallsView implements View {
         if (isStairs) this.stairsUp(spot);
         else if (door?.passage?.isCracked) {
           // Thorns in front of a door belong to `LightsView`.
-          if (door.passage.litBy === undefined && !door.passage.isDrowned) this.pileUp(spot, door.way);
+          if (door.passage.litBy === undefined && !door.passage.isDrowned && !door.passage.isSealed)
+            this.pileUp(spot, door.way);
         } else if (door) this.hangDoor(spot, spot.turn, wall, door.way);
         if (door?.passage?.isChoice) this.hangSign(wall, plan.rooms[door.passage.to]!);
       } else this.dress(room, spot);
@@ -248,6 +260,7 @@ export class HallsView implements View {
     if (room.kind !== 'entry') this.strew(room, spots);
     if (room.kind === 'throne') this.hoard();
     if (this.hall === 'chapel') this.flood(room);
+    if (this.hall === 'amber') this.furnishVault(room);
     if (room.kind === 'hidden') this.treasure(room);
   }
 
@@ -296,6 +309,10 @@ export class HallsView implements View {
       const count = theme === 'belfry' ? 5 : kind === 'entry' || kind === 'hidden' ? 3 : 4;
       return Array.from({ length: count }, (_, i) => i * STOREY);
     }
+    if (this.hall === 'amber') {
+      const count = theme === 'scarab' ? 5 : theme === 'shaft' ? 4 : theme && theme !== 'camp' ? 3 : 2;
+      return Array.from({ length: count }, (_, i) => i * STOREY);
+    }
     if (theme === 'heart') return [0, STOREY, STOREY * 2, STOREY * 3];
     if (theme === 'vault' || theme === 'hollow' || theme === 'grove') return [0, STOREY, STOREY * 2];
     return theme || (kind === 'entry' && isMade(this.hall)) ? [0, STOREY] : [0];
@@ -307,6 +324,7 @@ export class HallsView implements View {
     const even = off % 2 === 0;
     const { theme, kind } = room;
     if (this.hall === 'roots') return this.grow(room, { x, z, turn, side, off });
+    if (this.hall === 'amber') return this.collect(room, { x, z, turn, side, off });
     if (this.hall === 'chapel' && theme !== 'guard' && theme !== 'range')
       return this.carve(room, { x, z, turn, side, off });
     switch (theme) {
@@ -392,6 +410,150 @@ export class HallsView implements View {
         });
     }
   }
+  /** Whether this part of the wall is where the beetle hangs. */
+  private isBeetle(room: Room, { side, off }: Spot): boolean {
+    return room.theme === 'scarab' && side === 'up' && Math.abs(off) <= 1;
+  }
+  /** Shelves, mirrors and honeycombs. */
+  private collect(room: Room, spot: Spot): void {
+    const { x, z, turn, side, off } = spot;
+    const at = { x, z };
+    const even = off % 2 === 0;
+    switch (room.theme) {
+      case 'guard':
+        if (off % 3 === 0) return this.wall('wall', at, turn, { lantern: true });
+        return this.wall('wall', at, turn, {
+          hangs: even ? [['shield', 0.42, 2.05, 1.05]] : [['arms', 0.45, 2.1, 1.15]],
+        });
+      case 'library':
+        return this.wall(off % 3 === 2 ? 'window' : 'shelf', at, turn, { lantern: off % 3 === 2 });
+      case 'gallery':
+        return this.wall(even ? 'arch' : off % 4 === 1 ? 'vitrine' : 'niche', at, turn);
+      case 'solar':
+        return this.wall(even ? 'niche' : 'window', at, turn);
+      case 'shaft':
+        return this.wall(even ? 'vitrine' : 'window', at, turn, { lantern: !even && off % 4 === 1 });
+      case 'hoard':
+        if (side !== 'down' && !even && off % 4 === 1)
+          return this.wall('wall', at, turn, { hangs: [['target', 0.3, 0, 1.05]] });
+        return this.wall(even ? 'arch' : 'wall', at, turn, { lantern: !even });
+      case 'camp':
+        return this.wall('wall', at, turn, { lantern: side !== 'up' && off === 1 });
+      case 'scarab':
+        if (this.isBeetle(room, spot)) return;
+        return this.wall(even ? 'vitrine' : 'window', at, turn, { lantern: !even && off % 4 === 1 });
+      default:
+        return this.wall(even ? 'niche' : 'window', at, turn, { lantern: !even && off % 4 === 1 });
+    }
+  }
+  /** More drawers than anybody ever opened, and a dome above them. */
+  private stack(room: Room, spot: Spot): void {
+    if (this.isBeetle(room, spot)) return;
+    const { x, z, turn, off } = spot;
+    const levels = this.storeys(room).slice(1);
+    for (const [i, y] of levels.entries()) {
+      if (room.theme === 'camp') {
+        if (off % 2 === 0 && off) this.put('rafter', x, z, turn, 0, 0, y - 0.6);
+        continue;
+      }
+      const isShelves = room.theme === 'library' || room.theme === 'gallery' || room.theme === 'hoard';
+      const thing = i === levels.length - 1 ? 'lofty' : isShelves && off % 2 === 0 ? 'drawers' : 'aloft';
+      this.put(thing, x, z, turn, 0, 0, y);
+    }
+  }
+  /** What stands in the rooms of the vaults, and the hole that the sun shines through. */
+  private furnishVault(room: Room): void {
+    const { things, rng, stage } = this;
+    const { x0, x1, z0, z1, theme, suns = [], kind } = room;
+    const middle = { x: (x0 + x1) / 2, z: (z0 + z1) / 2 };
+    for (const sun of suns) {
+      if (theme === 'shaft') continue;
+      const way = sun.to.x > sun.x ? 1 : -1;
+      const at = { x: way > 0 ? x0 : x1, z: sun.z };
+      const hole = this.put('sunHole', at.x, at.z, (way * Math.PI) / 2, 0, 0);
+      hole.light = { x: at.x + way * 0.5, y: 1.36, z: at.z, size: 4.5 };
+    }
+    for (const pit of this.pitsOf(room)) this.railAround(pit, room);
+    const heaps = (list: readonly (readonly [x: number, z: number, size: number])[], y = 0) => {
+      for (const [x, z, size] of list) {
+        how.makeRotationY(rng.range(0, 6)).multiply(turned.makeScale(size, size, size));
+        const copies = things.of('heap');
+        copies.pose(copies.add(x, 0, z), x, y, z, how);
+      }
+    };
+    if (theme === 'gallery')
+      for (const { x0: a, x1: b, z0: c, z1: d } of this.pitsOf(room))
+        for (let x = a + 1.6; x < b - 1; x += 2.9) heaps([[x, (c + d) / 2, rng.range(0.7, 0.95)]], -PITS.low);
+    if (theme === 'hoard')
+      heaps([
+        [x0 + 0.5, z0 + 0.6, 1.25],
+        [x1 - 0.5, z0 + 0.6, 1.3],
+        [x0 + 0.1, middle.z - 1, 0.95],
+        [x1 - 0.1, middle.z - 1, 0.95],
+        [middle.x - 7.5, z0 + 0.1, 0.9],
+        [middle.x + 7.5, z0 + 0.1, 0.9],
+      ]);
+    if (theme === 'camp') return this.pitchCamp(middle);
+    if (theme === 'prism' || theme === 'shaft' || kind === 'entry')
+      for (const side of [-1, 1]) {
+        const at = { x: middle.x + side * (theme === 'shaft' ? 3.2 : 2.7), z: z0 + 1 };
+        this.put('statue', at.x, at.z, 0, 0.01, 1);
+      }
+    if (theme !== 'scarab') return;
+    const wall = beetleWall(room);
+    this.put('amberFrame', wall.x, wall.z, 0, 0, 1);
+    this.put('giantBeetle', wall.x, wall.z - 2, 0, 0, 1);
+    for (const side of [-1, 1]) heaps([[wall.x + side * 4.6, wall.z + 1.9, 0.85]]);
+    stage.halo({ x: wall.x, y: 13.3, z: wall.z + 0.5 }, palette.amberVaults.honey[0], 8, true);
+  }
+  /** Where the floor of a room is open. Amber fills some of it. */
+  private pitsOf({ theme, hedges = [], seams = [], x0, x1, z0, z1 }: Room): readonly Rect[] {
+    if (theme === 'shaft') {
+      const [x, z] = [(x0 + x1) / 2, (z0 + z1) / 2];
+      return [{ x0: x - WELL, x1: x + WELL, z0: z - WELL, z1: z + WELL }];
+    }
+    return hedges.flatMap((hedge) => {
+      const over = seams.find((seam) => seam.z0 < hedge.z1 && seam.z1 > hedge.z0);
+      if (!over) return [hedge];
+      return [
+        { ...hedge, x1: over.x0 },
+        { ...hedge, x0: over.x1 },
+      ].filter((pit) => pit.x1 - pit.x0 > 0.5);
+    });
+  }
+  private railAround({ x0, x1, z0, z1 }: Rect, room: Room): void {
+    const line = (ax: number, az: number, bx: number, bz: number) => {
+      const long = Math.hypot(bx - ax, bz - az);
+      const count = Math.max(1, Math.round(long / 2));
+      const turn = ax === bx ? Math.PI / 2 : 0;
+      const copies = this.things.of('rail');
+      for (let i = 0; i < count; i++) {
+        const k = (i + 0.5) / count;
+        const [x, z] = [ax + (bx - ax) * k, az + (bz - az) * k];
+        how.makeRotationY(turn).multiply(turned.makeScale(long / count / 2, 1, 1));
+        copies.pose(copies.add(x, 0, z), x, 0, z, how);
+      }
+    };
+    const out = 0.22;
+    line(x0, z0 - out, x1, z0 - out);
+    line(x0, z1 + out, x1, z1 + out);
+    if (x0 > room.x0 + 0.1) line(x0 - out, z0, x0 - out, z1);
+    if (x1 < room.x1 - 0.1) line(x1 + out, z0, x1 + out, z1);
+  }
+  /** What somebody left around the fire. */
+  private pitchCamp({ x, z }: Vec2): void {
+    const { things } = this;
+    for (const [thing, dx, dz, turn] of [
+      ['bedroll', -3.4, -2.6, 0.9],
+      ['bedroll', 3.6, -2.9, -0.8],
+      ['flask', 1.5, -1.5, 0.4],
+      ['seat', -2.5, 1.2, 0.5],
+      ['seat', 2.6, 1, 2.4],
+      ['heap', -7.6, -5.6, 1],
+      ['gold', 7.9, -5.8, 2],
+    ] as const)
+      things.of(thing).add(x + dx, 0, z + dz, turn, thing === 'heap' ? 0.55 : 1);
+  }
   /** Tall windows between rows of arches, and the ribs that once held a roof. */
   private vault(room: Room, { x, z, turn, side, off }: Spot): void {
     const levels = this.storeys(room).slice(1);
@@ -467,6 +629,7 @@ export class HallsView implements View {
   private raise(room: Room, { x, z, turn, side, off }: Spot): void {
     if (this.hall === 'roots') return this.growUp(room, { x, z, turn, side, off });
     if (this.hall === 'chapel') return this.vault(room, { x, z, turn, side, off });
+    if (this.hall === 'amber') return this.stack(room, { x, z, turn, side, off });
     const even = off % 2 === 0;
     for (const y of this.storeys(room).slice(1)) {
       const isTop = y > STOREY;
@@ -507,6 +670,7 @@ export class HallsView implements View {
     if (!sign) return;
     // Below the windows, which have signs of their own.
     if (this.hall === 'chapel') return void this.hang(wall, sign, 0.86, 3, 0.72);
+    if (this.hall === 'amber') return void this.hang(wall, sign, 0.95, 3.2, 0.78);
     this.hang(wall, sign, this.hall === 'roots' ? 1.05 : 0.85, 3.55, 1.05);
   }
 
@@ -514,6 +678,7 @@ export class HallsView implements View {
     const { round, theme } = room;
     if (this.hall === 'roots') return this.grass(room);
     if (this.hall === 'chapel' && !round) return this.tile(room);
+    if (this.hall === 'amber') return this.comb(room);
     if (!round) return this.hall === 'cellar' ? this.lay(room) : this.pave(room);
     const shape = made(
       paving({
@@ -553,6 +718,27 @@ export class HallsView implements View {
         ...(round && { r: round.r + 0.2 }),
         ...(theme === 'hollow' && { gap: [EDGES.far, EDGES.near] as const }),
         path: theme === 'hollow' ? path.filter(([, z]) => z < EDGES.far - 1 || z > EDGES.near + 1) : path,
+      }),
+      false,
+    );
+    this.grounds.push({ ...at, r: Math.hypot(x1 - x0, z1 - z0) / 2, shape });
+    shape.position.set(at.x, 0, at.z);
+    shape.traverse((part) => (part.receiveShadow = true));
+    this.stage.stand(shape);
+  }
+  /** Tiles of a honeycomb, open where there is a pit. */
+  private comb(room: Room): void {
+    const { x0, x1, z0, z1, round, theme } = room;
+    const at = { x: (x0 + x1) / 2, z: (z0 + z1) / 2 };
+    const shape = made(
+      honeyFloor({
+        ...{ wide: x1 - x0, deep: z1 - z0, seed: Math.round(z1 * -3) + 1 },
+        ...(round && { r: round.r }),
+        pits: this.pitsOf(room).map((pit) => ({
+          ...{ x0: pit.x0 - at.x, x1: pit.x1 - at.x, z0: pit.z0 - at.z, z1: pit.z1 - at.z },
+        })),
+        down: theme === 'shaft' ? PITS.shaft : PITS.low,
+        sun: theme === 'scarab' ? 5.4 : theme === 'solar' ? 4.2 : 0,
       }),
       false,
     );
@@ -739,8 +925,23 @@ export class HallsView implements View {
       const { rooms } = this.trip.plan;
       // Trees of the grove and of the last hall go up as far as their walls.
       if (this.hall !== 'cellar' && isMade(this.hall) && this.storeys(rooms[n]!).length > 2)
-        for (const y of this.storeys(rooms[n]!).slice(1)) this.put('post', x, z, 0, CROWN, 0, y);
+        for (const y of this.storeys(rooms[n]!).slice(1))
+          this.put(this.hall === 'amber' ? 'postHigh' : 'post', x, z, 0, CROWN, 0, y);
       if (this.hall === 'chapel') pillar.light = { x, y: 0.5, z, size: 1.4 };
+    } else if (id === 'fire') {
+      const fire = this.put('campfire', x, z, 0, 0.3, 1);
+      const flames = this.things.of('flame');
+      for (const [dx, dz, size] of [
+        [0, 0, 2.1],
+        [0.24, 0.12, 1.5],
+        [-0.22, 0.14, 1.6],
+        [0.02, -0.24, 1.4],
+      ] as const)
+        this.torches.push({
+          ...{ x: x + dx, y: 0.16, z: z + dz, size, turn: dx * 9, wall: fire, copies: flames },
+          slot: flames.add(x + dx, 0, z + dz),
+        });
+      fire.light = { x, y: 0.7, z, size: 4.5 };
     } else if (isBreakable(fitting)) {
       const copies = this.things.of(id);
       const slot = copies.add(x, 0, z, turn, id === 'barrel' ? 1.08 : 0.95);
@@ -748,14 +949,19 @@ export class HallsView implements View {
     }
   }
   /** Bones, and what grows along the walls. Nobody walks there, so nothing is in the way. */
-  private strew({ fittings, kind, casks = [], plates = [], blooms = [] }: Room, edge: readonly Spot[]): void {
+  private strew(room: Room, edge: readonly Spot[]): void {
+    const { fittings, kind, casks = [], plates = [], blooms = [], lenses = [], locks = [], suns = [] } = room;
     const { rng, things, trip } = this;
     const doors = trip.plan.passages.flatMap(({ out, in: into }) => [out, into]);
-    const taken = [...fittings, ...[...casks, ...plates, ...blooms].map(({ x, z }) => ({ x, z, r: 1 }))];
+    const taken = [
+      ...fittings,
+      ...[...casks, ...plates, ...blooms, ...lenses, ...locks, ...suns].map(({ x, z }) => ({ x, z, r: 1 })),
+    ];
+    const pits = this.pitsOf(room);
     const spots = edge.map(
       ({ x, z, turn }) => [{ x: x + Math.sin(turn) * 0.95, z: z + Math.cos(turn) * 0.95 }, turn] as const,
     );
-    let count = kind === 'throne' ? 9 : 7;
+    let count = kind === 'throne' ? 9 : kind === 'camp' ? 3 : 7;
     for (const [spot, turn] of rng.shuffle(spots)) {
       if (!count) break;
       const at = {
@@ -764,6 +970,10 @@ export class HallsView implements View {
       };
       if (doors.some((door) => distance(door, at) < 2.8)) continue;
       if (taken.some((other) => distance(other, at) < other.r + 1.3)) continue;
+      if (
+        pits.some((pit) => at.x > pit.x0 - 1 && at.x < pit.x1 + 1 && at.z > pit.z0 - 1 && at.z < pit.z1 + 1)
+      )
+        continue;
       count -= 1;
       const k = rng.next();
       const id = k < 0.42 ? 'growth' : k < 0.78 ? 'growthSmall' : 'bones';
@@ -925,10 +1135,18 @@ export class HallsView implements View {
     let closest: Torch | null = null;
     let shortest = Infinity;
     torches.forEach((torch, i) => {
-      const { copies, slot, x, y, z, turn, wall } = torch;
+      const { copies, slot, x, y, z, turn, wall, size = 1 } = torch;
       if (wall.up < 0.9 || wall.isDark) return copies.hide(slot);
       const flicker = 1 + Math.sin(frame.time * 11 + i * 2.1) * 0.08 + Math.sin(frame.time * 17 + i) * 0.07;
-      copies.set(slot, x, y, z, turn + Math.sin(frame.time * 3 + i) * 0.3, 1.05, flicker * 1.05);
+      copies.set(
+        slot,
+        x,
+        y,
+        z,
+        turn + Math.sin(frame.time * 3 + i) * 0.3,
+        1.05 * size,
+        flicker * 1.05 * size,
+      );
       const d = distance(torch, position);
       if (d < IN_SIGHT && now(2.2))
         stage.sparks.add({ x, y: y + 0.4, z }, colors, {

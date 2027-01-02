@@ -121,7 +121,7 @@
 .strike.calm .btn {
   opacity: 0.72;
 }
-.strike[data-bell] .btn {
+.strike[data-hand] .btn {
   --face: var(--card-chosen);
   opacity: 1;
 }
@@ -618,7 +618,13 @@
 .crypt__enter {
   position: sticky;
   bottom: 0;
+  display: flex;
+  gap: 8px;
   margin-top: 16px;
+}
+.crypt__enter .btn {
+  flex: 1;
+  padding-inline: 8px;
 }
 .blocked,
 .lord {
