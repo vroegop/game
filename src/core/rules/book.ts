@@ -21,8 +21,11 @@ export interface BookState {
   found: EntryId[];
   /** Prizes that were picked up. */
   taken: PrizeId[];
+  /** Pages that were full once, and the quarters of the book. New things in the game never take them away. */
+  full: BookPageId[];
+  stage: number;
 }
-export const newBook = (): BookState => ({ found: [], taken: [] });
+export const newBook = (): BookState => ({ found: [], taken: [], full: [], stage: 0 });
 
 /** Gems that wait until the player picks them up: for stars, for a full page and for a part of the whole book. */
 export type PrizeId = `${SkillId}:${StarPrize}` | `page:${BookPageId}` | `book:${number}`;
@@ -46,14 +49,30 @@ export class Book {
   private readonly found: Set<EntryId>;
   private readonly taken: Set<PrizeId>;
   private readonly mastery: Mastery;
+  private readonly full: Set<BookPageId>;
+  private best: number;
 
   constructor(from: BookState, mastery: Mastery) {
     this.found = new Set(from.found);
     this.taken = new Set(from.taken);
     this.mastery = mastery;
+    this.full = new Set(from.full);
+    this.best = from.stage;
+    this.note();
   }
   save(): BookState {
-    return { found: [...this.found], taken: [...this.taken] };
+    return {
+      found: [...this.found],
+      taken: [...this.taken],
+      full: [...this.full],
+      stage: this.best,
+    };
+  }
+  private note(): void {
+    for (const page of BOOK_PAGE_IDS)
+      if (entriesOf(page).every((id) => this.found.has(id))) this.full.add(page);
+    const { total } = this;
+    this.best = Math.max(this.best, BOOK_STAGES.filter((_, i) => total >= stageSize(i)).length);
   }
 
   has(id: EntryId): boolean {
@@ -66,7 +85,7 @@ export class Book {
     return entriesOf(page).filter((id) => this.found.has(id)).length;
   }
   isFull(page: BookPageId): boolean {
-    return entriesOf(page).every((id) => this.found.has(id));
+    return this.full.has(page);
   }
   get fullPages(): BookPageId[] {
     return BOOK_PAGE_IDS.filter((id) => this.isFull(id));
@@ -80,18 +99,18 @@ export class Book {
     return { page, entry: missing[0]!, left: missing.length };
   }
   get isComplete(): boolean {
-    return this.total === ENTRY_IDS.length;
+    return this.best === BOOK_STAGES.length;
   }
   /** How many parts of the whole book are full. The statue is as good as this. */
   get stage(): number {
-    const { total } = this;
-    return BOOK_STAGES.filter((_, i) => total >= stageSize(i)).length;
+    return this.best;
   }
 
   /** Writes down what is new. Returns only that. */
   add(ids: Iterable<EntryId>): EntryId[] {
     const news = [...ids].filter((id) => !this.found.has(id));
     for (const id of news) this.found.add(id);
+    if (news.length) this.note();
     return news;
   }
   /** The player looked at a page. */

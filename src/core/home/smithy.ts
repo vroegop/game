@@ -26,6 +26,7 @@ import {
   type RuneId,
   type SlotId,
   type WeaponId,
+  type GeodeId,
 } from '../data';
 import type { Vec2 } from '../math';
 import { levelOf } from '../rules/skills';
@@ -156,6 +157,10 @@ export class Smithy {
       player.gain('crafting', xp);
       player.reach('runes', gives);
     });
+  }
+  /** One for every tap, because what comes out is the best part of it. */
+  openGeode(id: GeodeId): boolean {
+    return this.hammerOut({ [id]: 1 }, false, (anvil) => void this.home.finds.crack(id, anvil));
   }
   get hasNeedle(): boolean {
     return this.home.player.quests.did('needle');

@@ -11,6 +11,7 @@ import {
   helperInfo,
   HEART_TURNS,
   HOME_REGIONS,
+  OLD_PLACES,
   ISLE_IDS,
   ISLES,
   regionInfo,
@@ -474,6 +475,7 @@ function withSites(
     for (const prop of props) clear(prop, prop.r + 0.6);
   }
   for (const round of late.flatMap(footprint)) clear(round, round.r + 0.7);
+  for (const place of OLD_PLACES) clear(place, place.r);
   return {
     trees: trees.map((tree, i) => (gone.has(i) ? { ...tree, cleared: true } : tree)),
     // Stars come first, so they keep their numbers when more sites are laid out.

@@ -204,6 +204,8 @@ export class Night {
     const tide = home.highTide();
     const ore = home.repairs.morningOre();
     home.restoreVeins();
+    home.elders.dawn();
+    home.powder.used = 0;
     const star = home.starFalls();
     const day = energy.nights + 1;
     const surprise = home.surprises.dawn();

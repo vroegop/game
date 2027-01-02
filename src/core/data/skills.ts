@@ -77,6 +77,7 @@ export const XP = {
     frostpine: 6,
     starwood: 7,
     star: 8,
+    heartwood: 8,
   } as Partial<Record<GoodId, number>>,
   ship: 60,
   harbor: 100,

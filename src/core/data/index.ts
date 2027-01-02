@@ -14,6 +14,7 @@ export * from './energy';
 export * from './farming';
 export * from './fishing';
 export * from './folk';
+export * from './finds';
 export * from './food';
 export * from './gathering';
 export * from './keepers';

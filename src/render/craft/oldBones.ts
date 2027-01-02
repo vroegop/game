@@ -1,4 +1,5 @@
 import { Color, Group, type Mesh } from 'three';
+import { BONE_IDS, type BoneId } from '../../core/data';
 import { bake, type Part } from '../engine/geometry';
 import { palette } from '../palette';
 import { block, shapes, type Triple } from './block';
@@ -72,8 +73,7 @@ function vertebra(g: Group, x: number, y: number, size: number, blade: number, l
   );
 }
 
-function mammothSkull(): Group {
-  const skull = new Group();
+function skullBone(skull: Group): void {
   knob(skull, [0.3, 0.28, 0], [0.56, 0.72, 0.52]);
   knob(skull, [0.52, -0.22, 0], [0.42, 0.48, 0.42]);
   knob(skull, [0.72, -0.62, 0], [0.26, 0.42, 0.34], WORN);
@@ -98,9 +98,13 @@ function mammothSkull(): Group {
       ],
       between(0.09, 0.12, 0.08),
     );
-    // Tusks that go down, out and up again.
+  }
+}
+/** They go down, out and up again. */
+function tusks(g: Group): void {
+  for (const s of [-1, 1])
     bend(
-      skull,
+      g,
       [
         [0.72, -0.62, s * 0.26],
         [1.15, -1.45, s * 0.52],
@@ -113,48 +117,6 @@ function mammothSkull(): Group {
       16,
       IVORY,
     );
-  }
-  return skull;
-}
-/** What sticks out of the ground before somebody digs: half a skull with a tusk, and ribs like the beams of a boat. */
-export function buriedBones(): readonly Part[] {
-  const g = new Group();
-  for (const [x, z, size, high] of [
-    [0, 0, 2.5, 0.2],
-    [1.7, 0.5, 1.5, 0.22],
-    [-1.6, -0.2, 1.4, 0.17],
-  ] as const)
-    block(g, shapes.ball, {
-      color: palette.bareEarth,
-      at: [x, -0.02, z],
-      size: [size, high, size * 0.72],
-      fade: 0.1,
-    });
-  for (let i = 0; i < 5; i++)
-    for (const s of [-1, 1]) {
-      const [x, high] = [-0.2 - i * 0.52, 1.75 - Math.abs(i - 1.5) * 0.28];
-      bend(
-        g,
-        [
-          [x, -0.1, s * 0.95],
-          [x - 0.06, high * 0.62, s * 1.0],
-          [x - 0.16, high, s * (i === 3 && s > 0 ? 0.75 : 0.34)],
-        ],
-        between(0.11, 0.1, 0.05),
-        between(0.13, 0.12, 0.06),
-      );
-    }
-  const skull = mammothSkull();
-  skull.position.set(1.2, 0.3, 0.25);
-  skull.rotation.set(0.25, -0.45, 1.05);
-  g.add(skull);
-  for (const [x, z, r] of [
-    [2.5, -0.7, 0.2],
-    [-2.6, 0.9, 0.16],
-    [0.5, 1.6, 0.14],
-  ] as const)
-    block(g, shapes.lump, { color: palette.stone[0], at: [x, r * 0.5, z], size: [r, r * 0.8, r] });
-  return bake(g);
 }
 
 /** A low stone floor with a worn edge, for what stands in the village. */
@@ -172,61 +134,214 @@ export function plinth(long: number, deep: number): readonly Part[] {
   return bake(g);
 }
 
-/** A mammoth, looking to +x. */
+/** A great tusk along a path, thick at its foot. */
+export function mammothTusk(path: readonly Point[], wide: number): Group {
+  const g = new Group();
+  bend(g, path, between(wide * 1.1, wide, wide * 0.85, wide * 0.6, wide * 0.2), undefined, 16, IVORY);
+  return g;
+}
+
+/** Where the spine runs, from the neck (0) to the hips (1). */
+const spine = (k: number): [number, number] => [1.15 - k * 3.5, 3.55 - 1.5 * (k - 0.12) ** 2];
+/** Every part where it belongs in the whole animal, which looks to +x. */
+const PARTS: Record<BoneId, (g: Group) => void> = {
+  forelegs: (g) => {
+    for (const s of [-1, 1]) {
+      // Shoulder blade and leg.
+      bend(
+        g,
+        [
+          [0.55, 3.4, s * 0.5],
+          [0.95, 2.2, s * 0.72],
+        ],
+        between(0.07, 0.1),
+        between(0.42, 0.18),
+        4,
+      );
+      long(g, [0.98, 2.2, s * 0.72], [0.72, 1.2, s * 0.72], 0.16);
+      long(g, [0.72, 1.16, s * 0.72], [0.82, 0.22, s * 0.72], 0.14);
+      foot(g, 0.86, s * 0.72);
+    }
+  },
+  hindlegs: (g) => {
+    for (const s of [-1, 1]) {
+      bend(
+        g,
+        [
+          [-1.95, 2.95, s * 0.2],
+          [-2.0, 2.45, s * 0.62],
+        ],
+        between(0.12, 0.14),
+        between(0.42, 0.24),
+        4,
+      );
+      long(g, [-2.0, 2.4, s * 0.62], [-1.72, 1.25, s * 0.66], 0.17);
+      long(g, [-1.72, 1.2, s * 0.66], [-1.95, 0.22, s * 0.66], 0.14);
+      foot(g, -1.9, s * 0.66);
+    }
+  },
+  ribs: (g) => {
+    for (let i = 0; i < 7; i++)
+      ribs(g, spine(0.1 + i * 0.1), 0.86 - Math.abs(i - 2.5) * 0.06, 1.72 - i * 0.13, 0.35);
+  },
+  spine: (g) => {
+    for (let i = 0; i <= 10; i++) {
+      const [x, y] = spine(i / 10);
+      vertebra(g, x, y, 0.19, i < 5 ? 0.55 - i * 0.07 : 0.2);
+    }
+  },
+  tail: (g) =>
+    [0, 1, 2, 3, 4].forEach((i) =>
+      knob(g, [-2.55 - i * 0.16, 2.12 - i * 0.27, 0], [0.11 - i * 0.015, 0.15, 0.1 - i * 0.012]),
+    ),
+  neck: (g) => {
+    knob(g, [1.32, 3.5, 0], [0.2, 0.2, 0.22]);
+    knob(g, [1.55, 3.44, 0], [0.2, 0.2, 0.22]);
+  },
+  skull: (g) => inHead(g, skullBone),
+  tusks: (g) => inHead(g, tusks),
+};
+function foot(g: Group, x: number, z: number): void {
+  knob(g, [x, 0.14, z], [0.26, 0.15, 0.25], WORN);
+  for (const dz of [-0.13, 0, 0.13]) knob(g, [x + 0.22, 0.08, z + dz], [0.1, 0.09, 0.065]);
+}
+function inHead(g: Group, add: (g: Group) => void): void {
+  const head = new Group();
+  add(head);
+  head.position.set(1.7, 3.45, 0);
+  head.rotation.z = -0.06;
+  g.add(head);
+}
+/** One part of the mammoth in its place, looking to +x. */
+export function mammothPart(id: BoneId): readonly Part[] {
+  const g = new Group();
+  PARTS[id](g);
+  return bake(g);
+}
 export function mammoth(): readonly Part[] {
   const g = new Group();
-  const spine = (k: number): [number, number] => [1.15 - k * 3.5, 3.55 - 1.5 * (k - 0.12) ** 2];
-  for (let i = 0; i <= 10; i++) {
-    const [x, y] = spine(i / 10);
-    vertebra(g, x, y, 0.19, i < 5 ? 0.55 - i * 0.07 : 0.2);
+  for (const id of BONE_IDS) PARTS[id](g);
+  return bake(g);
+}
+/** The head alone on its jaw, for a shelf and for pictures. */
+export function mammothHead(): Group {
+  const g = new Group();
+  skullBone(g);
+  tusks(g);
+  g.rotation.y = -0.7;
+  return new Group().add(g);
+}
+
+/** Posts and ropes that hold the bones in the village, until there are more of them. Front is +z. */
+export function boneStand(): readonly Part[] {
+  const g = new Group();
+  const [light, main, dark] = palette.wood;
+  for (const x of [-1.35, 0.35]) {
+    const [, top] = spine((1.15 - x) / 3.5);
+    block(g, shapes.cylinder, { color: main, at: [x, top / 2 + 0.05, 0], size: [0.085, top - 0.25, 0.085] });
+    block(g, shapes.box, { color: dark, at: [x, top - 0.2, 0], size: [0.34, 0.1, 0.44] });
+    block(g, shapes.box, { color: dark, at: [x, 0.24, 0], size: [0.6, 0.12, 0.6] });
+    for (const s of [-1, 1])
+      block(g, shapes.cylinder, {
+        color: main,
+        at: [x, 0.6, s * 0.26],
+        size: [0.055, 0.9, 0.055],
+        turn: [-s * 0.55, 0, 0],
+      });
   }
-  for (let i = 0; i < 7; i++) {
-    const [x, y] = spine(0.1 + i * 0.1);
-    ribs(g, [x, y], 0.86 - Math.abs(i - 2.5) * 0.06, 1.72 - i * 0.13, 0.35);
+  block(g, shapes.cylinder, { color: main, at: [1.72, 1.6, 0], size: [0.085, 2.9, 0.085] });
+  block(g, shapes.box, { color: dark, at: [1.72, 0.24, 0], size: [0.6, 0.12, 0.6] });
+  block(g, shapes.cylinder, {
+    color: light,
+    at: [0.2, 1.05, 0],
+    size: [0.05, 3.1, 0.05],
+    turn: [0, 0, Math.PI / 2],
+  });
+  return bake(g);
+}
+
+// ---------- In the ground ----------
+
+/** How each part lies when it was just found: turned, and moved so that its middle is at the origin. */
+const LYING: Record<BoneId, { at: Triple; turn: Triple; lies: number }> = {
+  forelegs: { at: [-0.8, -1.7, 0], turn: [0.12, 0.3, 1.42], lies: 0.5 },
+  hindlegs: { at: [1.9, -1.5, 0], turn: [-0.1, -0.35, -1.4], lies: 0.5 },
+  ribs: { at: [0.3, -2.6, 0], turn: [0.25, 0.3, -0.12], lies: 0.95 },
+  spine: { at: [0.6, -3.3, 0], turn: [0.5, 0.4, 0.1], lies: 0.35 },
+  tail: { at: [2.8, -1.6, 0], turn: [0.3, 0.8, 0.95], lies: 0.25 },
+  neck: { at: [-1.45, -3.45, 0], turn: [0.3, 0.5, 0.2], lies: 0.3 },
+  skull: { at: [-2.1, -3.1, 0], turn: [0.35, -0.5, 0.55], lies: 0.5 },
+  tusks: { at: [-3.5, -2.2, 0], turn: [1.25, 0.35, 0.2], lies: 0.35 },
+};
+/** So deep it lies at first. */
+export const BURIED = 0.75;
+/** One part as it comes out of the ground. Tail and neck are small, so a few bones lie beside them. */
+export function lyingBones(id: BoneId): readonly Part[] {
+  const g = new Group();
+  const part = new Group();
+  PARTS[id](part);
+  const { at, turn, lies } = LYING[id];
+  part.position.set(...at);
+  const holder = new Group().add(part);
+  holder.rotation.set(...turn);
+  holder.position.y = lies;
+  g.add(holder);
+  if (id === 'tail' || id === 'neck') {
+    holder.scale.setScalar(1.7);
+    long(g, [-0.9, 0.16, 0.65], [0.5, 0.24, 0.95], 0.13);
+    long(g, [0.3, 0.14, -0.9], [1.25, 0.3, -0.3], 0.12);
   }
-  // A short tail.
-  [0, 1, 2, 3].forEach((i) =>
-    knob(g, [-2.55 - i * 0.16, 2.12 - i * 0.27, 0], [0.11 - i * 0.015, 0.15, 0.1 - i * 0.012]),
-  );
-  for (const s of [-1, 1]) {
-    // Shoulder blade and front leg.
-    bend(
-      g,
-      [
-        [0.55, 3.4, s * 0.5],
-        [0.95, 2.2, s * 0.72],
-      ],
-      between(0.07, 0.1),
-      between(0.42, 0.18),
-      4,
-    );
-    long(g, [0.98, 2.2, s * 0.72], [0.72, 1.2, s * 0.72], 0.16);
-    long(g, [0.72, 1.16, s * 0.72], [0.82, 0.22, s * 0.72], 0.14);
-    // Hips and back leg.
-    bend(
-      g,
-      [
-        [-1.95, 2.95, s * 0.2],
-        [-2.0, 2.45, s * 0.62],
-      ],
-      between(0.12, 0.14),
-      between(0.42, 0.24),
-      4,
-    );
-    long(g, [-2.0, 2.4, s * 0.62], [-1.72, 1.25, s * 0.66], 0.17);
-    long(g, [-1.72, 1.2, s * 0.66], [-1.95, 0.22, s * 0.66], 0.14);
-    for (const x of [0.86, -1.9]) {
-      knob(g, [x, 0.14, s * (x > 0 ? 0.72 : 0.66)], [0.26, 0.15, 0.25], WORN);
-      for (const dz of [-0.13, 0, 0.13])
-        knob(g, [x + 0.22, 0.08, s * (x > 0 ? 0.72 : 0.66) + dz], [0.1, 0.09, 0.065]);
-    }
+  return bake(g);
+}
+/** The earth over it, with a ring of stones and two flags that say: somebody has to dig here. */
+export function diggings(): readonly Part[] {
+  const g = new Group();
+  const [light, , dark] = palette.wood;
+  for (const [x, z, size, high] of [
+    [0, 0, 1.55, 0.2],
+    [1.05, 0.5, 0.95, 0.24],
+    [-1.05, -0.35, 1.0, 0.2],
+    [-0.5, 0.95, 0.7, 0.16],
+  ] as const)
+    block(g, shapes.ball, {
+      color: palette.bareEarth,
+      at: [x, -0.03, z],
+      size: [size, high, size * 0.78],
+      fade: 0.12,
+    });
+  for (let i = 0; i < 9; i++) {
+    const a = i * 0.72 + 0.3;
+    const r = 0.11 + ((i * 7) % 5) * 0.03;
+    block(g, shapes.lump, {
+      color: palette.stone[i % 3]!,
+      at: [Math.sin(a) * 1.85, r * 0.4, Math.cos(a) * 1.5],
+      size: [r * 1.2, r, r],
+      turn: [0, i, 0],
+    });
   }
-  // The neck, and a high skull with a dome.
-  knob(g, [1.32, 3.5, 0], [0.2, 0.2, 0.22]);
-  knob(g, [1.55, 3.44, 0], [0.2, 0.2, 0.22]);
-  const skull = mammothSkull();
-  skull.position.set(1.7, 3.45, 0);
-  skull.rotation.z = -0.06;
-  g.add(skull);
+  for (const [x, z, lean] of [
+    [-1.75, 0.75, 0.1],
+    [1.7, -0.7, -0.12],
+  ] as const) {
+    block(g, shapes.cylinder, { color: dark, at: [x, 0.5, z], size: [0.04, 1.1, 0.04], turn: [0, 0, lean] });
+    block(g, shapes.box, {
+      color: palette.curios.saddle,
+      at: [x + 0.2, 0.88, z],
+      size: [0.4, 0.24, 0.03],
+      turn: [0, 0.2, lean - 0.08],
+    });
+  }
+  block(g, shapes.cylinder, {
+    color: light,
+    at: [1.5, 0.3, 1.0],
+    size: [0.035, 0.9, 0.035],
+    turn: [0.3, 0, -0.5],
+  });
+  block(g, shapes.ball, {
+    color: palette.blade.iron[0],
+    at: [1.27, 0.0, 0.93],
+    size: [0.13, 0.2, 0.05],
+    turn: [0.3, 0, -0.5],
+  });
   return bake(g);
 }

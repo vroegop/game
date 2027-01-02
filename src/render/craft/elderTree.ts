@@ -8,6 +8,7 @@ import {
   MeshBasicMaterial,
   Vector3,
 } from 'three';
+import type { WoodId } from '../../core/data';
 import { bake, type Part } from '../engine/geometry';
 import type { Models } from '../engine/models';
 import { palette } from '../palette';
@@ -17,27 +18,23 @@ import { sheet, type Point } from './sheet';
 import { between, sweep } from './sweep';
 
 const { elders } = palette;
-export type ElderId = Exclude<keyof typeof elders, 'moss' | 'heart' | 'shelf'>;
-export const ELDER_IDS: readonly ElderId[] = [
-  'wood',
-  'oak',
-  'willow',
-  'amberwood',
-  'blossom',
-  'frostpine',
-  'starwood',
-];
 /** What shines in the cut, also at night. */
-const glowing = new MeshBasicMaterial({ name: 'heartwood', vertexColors: true });
+export const glowing = new MeshBasicMaterial({ name: 'heartwood', vertexColors: true });
 
+const PINES: readonly WoodId[] = ['frostpine', 'starwood'];
+/** The open heart of a tree, for so much of its heartwood that was cut (0 to 1). */
+export function elderHeart(id: WoodId, cut: number): readonly Part[] {
+  const g = new Group();
+  heart(g, elders[id].bark, cut, PINES.includes(id));
+  return bake(g);
+}
 /** The front of an elder tree is +z, where the cut is. Nothing of the crown hangs low there, so the trunk shows. */
-export function elderTree(models: Models, id: ElderId, cut = 0.5): readonly Part[] {
+export function elderTree(models: Models, id: WoodId): readonly Part[] {
   const g = new Group();
   const look = elders[id];
-  const isPine = id === 'frostpine' || id === 'starwood';
+  const isPine = PINES.includes(id);
   trunk(g, look.bark, isPine);
   roots(g, look.bark);
-  heart(g, look.bark, cut);
   if (isPine) tiers(g, look.leaves, id === 'starwood');
   else if (id === 'willow') curtains(g, look.bark, look.leaves);
   else clouds(g, look.bark, look.leaves, id === 'oak' ? OAK : ROUND);
@@ -152,7 +149,7 @@ function roots(g: Group, bark: readonly string[]): void {
 }
 
 /** The cut that gets wider with every visit, with warm light from the heart of the tree. */
-function heart(g: Group, bark: readonly string[], cut: number): void {
+function heart(g: Group, bark: readonly string[], cut: number, isPine: boolean): void {
   const [dark, warm, light, white] = elders.heart.map((c) => new Color(c)) as [Color, Color, Color, Color];
   const middle = 1.75;
   const half = { x: 0.16 + cut * 0.36, y: 0.62 + cut * 0.42 };
@@ -163,7 +160,7 @@ function heart(g: Group, bark: readonly string[], cut: number): void {
     const s = Math.sin(t);
     const x = Math.sign(s) * Math.pow(Math.abs(s), 1.5) * half.x * grow * (1 + 0.22 * Math.sin(k * 2.7 + 1));
     const y = Math.cos(t) * half.y * grow + middle;
-    return [x + 0.08, y, Math.sqrt(Math.max(0, (girth(y) * 1.07) ** 2 - x * x)) + out];
+    return [x + 0.08, y, Math.sqrt(Math.max(0, (girth(y, isPine) * 1.07) ** 2 - x * x)) + out];
   };
   add(
     g,
@@ -214,7 +211,7 @@ function heart(g: Group, bark: readonly string[], cut: number): void {
 
 const SUN = new Vector3(-0.25, 0.95, 0.2).normalize();
 /** A cloud of leaves with soft bumps, flat below, and with lighter facets on top where the sun is, as KayKit's trees have. */
-function cloud(seed: number, leaves: readonly string[], detail = 3): BufferGeometry {
+export function cloud(seed: number, leaves: readonly string[], detail = 3): BufferGeometry {
   const ball = new IcosahedronGeometry(1, detail);
   const at = ball.getAttribute('position');
   const v = new Vector3();

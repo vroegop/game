@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GREAT_FIRES, itemInfo, TIER, WORLD, type QuestId } from '../data';
+import { ENTRY_IDS, GREAT_FIRES, itemInfo, TIER, WORLD, type QuestId } from '../data';
 import { Game } from '../game';
 import { CHART_CELLS } from '../home/explore';
 import { newHelper } from '../home/helpers';
@@ -194,7 +194,9 @@ describe('game save', () => {
         stock: { chestLevel: 2, pack: { wood: 5 }, chest: { wood: 45, stone: 10 }, seeds: 0, gems: 7 },
       },
     };
-    const loaded = parseSave(migrations[54]!(migrations[43]!(migrations[26]!(migrations[2]!(old)))));
+    const loaded = parseSave(
+      migrations[61]!(migrations[54]!(migrations[43]!(migrations[26]!(migrations[2]!(old))))),
+    );
     expect(loaded.player.stock).toMatchObject({ hasChest: true, gems: 7, chest: { wood: 50, stone: 10 } });
     const now = new Stock(loaded.player.stock);
     expect([now.limit('wood'), now.limit('stone'), now.count('wood')]).toEqual([80, 40, 50]);
@@ -735,7 +737,7 @@ describe('game save', () => {
     const items = { ...player.items, cape: undefined };
     const quests = { ...player.quests, counts: { stone: 7, star: 2, bar: 4, eat: 3 } };
     const now = fromVersion(54, { settings, player: { ...player, items, quests, book: undefined }, home });
-    expect(now.player.book).toEqual({ found: [], taken: [] });
+    expect(now.player.book).toEqual({ found: [], taken: [], full: [], stage: 0 });
     expect(now.player.items.cape).toBeNull();
     expect(now.player.quests.counts).toEqual({
       stone: 7,
@@ -820,9 +822,26 @@ describe('game save', () => {
     // Wave 16 was a star of mastery, and still is one.
     expect(far.player.quests.counts).toMatchObject({ dungeon: 8, dungeons: 3, cleared: 3 });
   });
+  it('keeps full pages full when there is more to find, and turns fish in a pot into what fills it', () => {
+    const { player, home, settings } = defaultSave();
+    const meals = ENTRY_IDS.filter((id) => /^meals:(?!mushroomsoup|honeycake|waffles)/.test(id));
+    expect(meals).toHaveLength(22);
+    const book = { found: [...meals, 'fish:carp'], taken: ['book:0'] };
+    const pieces = [{ id: 'fishpot', key: 'f4:4', x: 8, z: 8, turn: 0, pot: { fish: 3, left: 20 } }];
+    const old = { ...player, book, finds: undefined } as never;
+    const save = fromVersion(60, { settings, player: old, home: { ...home, pieces } });
+    expect(save.player.book).toMatchObject({ full: ['meals'], stage: 1 });
+    expect(save.player.finds).toEqual({ curios: [], minerals: {} });
+    expect(save.home).toMatchObject({ elders: {}, bones: {}, kegs: 0, pieces: [{ pot: { n: 3, left: 20 } }] });
+  });
   it('keeps the book, its prizes and the cape', () => {
     const save = defaultSave();
-    save.player.book = { found: ['fish:carp', 'animals:hen-3'], taken: ['page:fish', 'book:0', 'mining:3'] };
+    save.player.book = {
+      found: ['fish:carp', 'animals:hen-3'],
+      taken: ['page:fish', 'book:0', 'mining:3'],
+      full: ['fish'],
+      stage: 1,
+    };
     save.player.items.cape = 'keeper';
     expect(parseSave(JSON.parse(JSON.stringify(save)))).toEqual(save);
   });

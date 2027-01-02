@@ -16,8 +16,8 @@ export interface Piece extends Placed {
   loom?: WorkQueue;
   /** Of a field bed. */
   soil?: Soil;
-  /** A fish pot: how many are in it, and the seconds until the next. */
-  pot?: { fish: number; left: number };
+  /** What fills up by itself: how many are in it, and the seconds until the next. */
+  pot?: { n: number; left: number };
   /** Animals, and what is in their trough. */
   barn?: BarnState;
   /** The suit on an armour stand. */

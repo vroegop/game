@@ -131,6 +131,30 @@ export const MEALS = {
     perk: 'helpers',
     xp: 210,
   },
+  mushroomsoup: {
+    name: 'Mushroom soup',
+    level: 13,
+    cost: { mushroom: 3, onion: 1 },
+    boost: 0.16,
+    perk: 'quiet',
+    xp: 115,
+  },
+  honeycake: {
+    name: 'Honey cakes',
+    level: 16,
+    cost: { honey: 1, egg: 1, flour: 1 },
+    boost: 0.18,
+    perk: 'trees',
+    xp: 150,
+  },
+  waffles: {
+    name: 'Syrup waffles',
+    level: 25,
+    cost: { syrup: 2, milk: 1, flour: 1 },
+    boost: 0.2,
+    perk: 'rocks',
+    xp: 240,
+  },
 } satisfies Record<string, Meal>;
 export type MealId = keyof typeof MEALS;
 export const MEAL_IDS = Object.keys(MEALS) as MealId[];

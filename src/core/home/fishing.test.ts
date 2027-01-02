@@ -500,10 +500,10 @@ describe('the fish pot', () => {
       x: position.x,
       z: position.z,
       turn: 0,
-      pot: { fish: 0, left: 5 },
+      pot: { n: 0, left: 5 },
     });
     home.away(FISH_POT.every * 20);
-    expect(home.pieces.pots[0]!.pot.fish).toBe(FISH_POT.holds);
+    expect(home.pieces.pots[0]!.pot.n).toBe(FISH_POT.holds);
     spot.fish = 0;
     run(0.2);
     expect(home.offer).toMatchObject({ id: 'empty' });

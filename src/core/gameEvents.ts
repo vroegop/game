@@ -4,6 +4,13 @@ import type {
   BookPageId,
   CapeId,
   CaptainId,
+  BoneId,
+  CurioId,
+  GeodeId,
+  MineralId,
+  PotId,
+  TreeFindId,
+  WoodId,
   EntryId,
   GearId,
   CropId,
@@ -107,13 +114,45 @@ export interface GameEvents {
   // Gathering
   treeHit: { tree: Tree; away: Vec2 };
   /** The last blow. The tree starts to fall and lands when `treeDown` comes. */
-  treeFalls: { tree: Tree; away: Vec2 };
+  treeFalls: { tree: Tree; away: Vec2; clean: boolean };
   treeDown: { tree: Tree; away: Vec2 };
   rockHit: { rock: Rock };
-  /** One load came out of a vein, and there is more in it. */
-  loadBreaks: { rock: Rock };
+  /** Loads came out of a vein, mostly one, and there is more in it. */
+  loadBreaks: { rock: Rock; n: number };
   /** The last load came out. */
   rockBreaks: { rock: Rock };
+  /** Nearly through: a tap now fells it cleanly. */
+  treeCreaks: { tree: Tree };
+  /** One piece of a deposit glints: a tap breaks it together with the one beside it. */
+  pieceGlints: { rock: Rock };
+  /** The player tapped one of them in time. */
+  knackTapped: { at: Vec2; isTree: boolean };
+  /** A keg of powder burns in a deposit, and bursts. */
+  kegLit: { at: Vec2; seconds: number };
+  kegBursts: { at: Vec2 };
+  /** What was hidden in a tree that fell in the direction `away`. `first` for the first one of its kind. */
+  treeGave: {
+    at: Vec2;
+    away: Vec2;
+    find: TreeFindId;
+    first: boolean;
+    coins: number;
+    curio: CurioId | null;
+  };
+  /** A round stone fell out of a deposit, and was opened at an anvil. */
+  geodeFell: { at: Vec2; geode: GeodeId; first: boolean };
+  geodeOpened: { at: Vec2; geode: GeodeId; mineral: MineralId; isNew: boolean; coins: number };
+  /** `found` is how many elder trees the player knows now. */
+  elderFound: { elder: WoodId; found: number };
+  /** A blow on an elder tree. `part` is how far the next piece of heartwood is loose. */
+  elderHit: { elder: WoodId; at: Vec2; part: number };
+  heartwoodCut: { elder: WoodId; at: Vec2; left: number; first: boolean };
+  /** Bones of a mammoth stick out of the ground. */
+  bonesSeen: { bone: BoneId; first: boolean };
+  /** `part` is how far they are out of the ground, 0 to 1, in steps. */
+  boneDug: { bone: BoneId; at: Vec2; part: number };
+  /** They are on their way to the village. `count` is how many stand there now. */
+  boneFound: { bone: BoneId; at: Vec2; count: number; gems: number };
   /** Goods start to fly to the hero; `pickedUp` comes when they arrive. */
   gained: { what: LooseId; n: number };
   pickedUp: { what: LooseId };
@@ -300,8 +339,8 @@ export interface GameEvents {
   baitUsed: { at: Vec2; bait: BaitId; left: number; caught: boolean };
   /** A big fish took a perfect pull, and fights on. */
   fishFights: { at: Vec2; first: boolean };
-  /** Fish out of a pot by the water. */
-  potEmptied: { at: Vec2; n: number };
+  /** Fish out of a pot by the water, or syrup out of a bucket. */
+  potEmptied: { at: Vec2; pot: PotId; n: number };
   /** `left` is how many are still in this spot. */
   fishCaught: {
     at: Vec2;

@@ -28,7 +28,7 @@ export const PAGES = {
   },
   garden: {
     name: 'Garden',
-    ids: ['seed', 'field', 'well', 'scarecrow', 'parasol', 'sandcastle', 'fishpot'],
+    ids: ['seed', 'field', 'well', 'scarecrow', 'parasol', 'sandcastle', 'fishpot', 'saptree'],
   },
   animals: { name: 'Animals', ids: ['henhouse', 'sheepfold', 'cowshed'] },
   living: {
@@ -36,7 +36,7 @@ export const PAGES = {
     ids: ['stool', 'table', 'armchair', 'sofa', 'rug', 'cowrug', 'woolrug', 'pillows'],
   },
   kitchen: { name: 'Kitchen', ids: ['barrel', 'dinner', 'keg', 'fishbarrel', 'logs', 'cauldron', 'cabinet'] },
-  lights: { name: 'Lights', ids: ['light', 'candles', 'lamp', 'lavalamp', 'beacon'] },
+  lights: { name: 'Lights', ids: ['light', 'candles', 'lamp', 'lavalamp', 'beacon', 'mushroomlamp'] },
   work: {
     name: 'Work',
     ids: ['crates', 'grindstone', 'workbench', 'wheelbarrow', 'loom', 'bookcase', 'armorstand', 'dummy'],
@@ -63,7 +63,10 @@ export const PAGES = {
       'catchDeepking',
     ],
   },
-  glory: { name: 'Glory', ids: ['showcase', 'statue', 'bannerWoodcutting'] },
+  glory: {
+    name: 'Glory',
+    ids: ['showcase', 'statue', 'bannerWoodcutting', 'crystalcase', 'elderclock', 'tuskarch'],
+  },
 } as const satisfies Record<string, { name: string; ids: readonly PieceId[] }>;
 export type PageId = keyof typeof PAGES;
 export const PAGE_IDS = Object.keys(PAGES) as PageId[];

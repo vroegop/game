@@ -857,15 +857,56 @@ export const palette = {
     eggs: ['#9fdbe0', '#f6ecd6', '#8fcbd6'],
     hollow: ['#3a2026', '#8a5838', '#a87349'],
   },
-  /** A plain crust outside, and a pale edge around what glitters. */
+  /** A plain crust outside with a seam that glitters, and a pale edge around what grows in it. */
   geodes: {
-    crust: ['#8d8078', '#a3958b', '#776b66'],
-    band: ['#f2e6d4', '#cfae95'],
-    dawn: ['#c9446f', '#f58aa8', '#ffd1da'],
-    sea: ['#1d7f92', '#45c4cf', '#b9f4f0'],
-    dusk: ['#5a35a8', '#9a6cf0', '#dcc6ff'],
-    ember: ['#c04a1c', '#ff9a34', '#ffe08a'],
+    geode: {
+      crust: ['#8d8078', '#a3958b', '#776b66'],
+      seam: ['#5a35a8', '#9a6cf0', '#dcc6ff'],
+      band: ['#f2e6d4', '#cfae95'],
+    },
+    farstone: {
+      crust: ['#b0926f', '#cbb08a', '#927659'],
+      seam: ['#1d7f92', '#45c4cf', '#b9f4f0'],
+      band: ['#fff3da', '#e2b98a'],
+    },
+    starstone: {
+      crust: ['#453f66', '#5f5788', '#332e50'],
+      seam: ['#e0942c', '#ffce5a', '#fff2b4'],
+      band: ['#d9d2f4', '#8f84c0'],
+    },
   },
+  /** Deep, middle and light. */
+  minerals: {
+    rosequartz: ['#c9446f', '#f58aa8', '#ffd1da'],
+    citrine: ['#c98212', '#ffc93e', '#fff2a8'],
+    malachite: ['#0f6b4e', '#2ba873', '#8fe6b6'],
+    bluelace: ['#4a78c2', '#9cc4f0', '#eef7ff'],
+    smokequartz: ['#4c3a38', '#8c6f66', '#d0b9ab'],
+    garnet: ['#7d1226', '#cc273f', '#ff8084'],
+    tidecrystal: ['#1d7f92', '#45c4cf', '#b9f4f0'],
+    suncrystal: ['#c04a1c', '#ff9a34', '#ffe08a'],
+    icerose: ['#4f9fd6', '#a9def8', '#ffffff'],
+    petalstone: ['#cf4f88', '#ff94be', '#ffe2ee'],
+    nightbloom: ['#3b2390', '#7a52e0', '#d9b8ff'],
+    stardust: ['#28225c', '#5a6ae0', '#ffe9a0'],
+  },
+  /** What lay forgotten in hollow trunks. */
+  curios: {
+    brass: ['#e9b84a', '#b07c2a', '#ffe09a'],
+    silver: ['#c9d3e2', '#8d9ab4', '#f2f7ff'],
+    face: '#fff6e0',
+    needle: ['#d9452f', '#4a5a8c'],
+    horse: ['#c98a4e', '#9a6233', '#e8b67a'],
+    mane: '#6a4128',
+    saddle: '#c23b4e',
+    leather: '#7d4630',
+    ribbon: '#4f9fd6',
+  },
+  syrup: { main: '#d9701f', light: '#f0942e', glass: '#d9ecec', cork: '#c89a62', label: '#fff1d6' },
+  /** A soft pink light, and the cloth behind the crystals. */
+  mushroomLamp: { stem: '#fff1dc', cap: '#ff8f6b', spots: '#ffe9b8' },
+  caseCloth: ['#3a2f5c', '#5a4a86'],
+  honeyPot: { clay: ['#c9764a', '#9f5636'], honey: '#ffb52e', light: '#ffd66b' },
   snowflake: '#ffffff',
   fallingPetal: '#ffc2dc',
   islet: { grass: ['#8dbb5e', '#76a656'], dry: '#c6bd6a', sand: '#f3dca4' },

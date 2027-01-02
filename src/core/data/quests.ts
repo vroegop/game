@@ -5,10 +5,11 @@ import { SMELT } from './crafting';
 import type { CropId } from './farming';
 import { folkInfo, folkOf, type FolkId } from './folk';
 import { GREAT_FIRES } from './greatFire';
+import { BONE_IDS, CURIO_IDS, FIND_LEVELS, MINERAL_IDS } from './finds';
 import type { LandmarkId } from './regions';
 import { REPAIRS } from './repairs';
 import { ROCKS, TIMBER, type RockKind } from './gathering';
-import type { WoodId } from './goods';
+import { WOOD_IDS, type WoodId } from './goods';
 import type { IsleId } from './sailing';
 import { VILLAGE, VILLAGE_STEPS } from './village';
 import type { RankId, WeaponId } from './fighting';
@@ -196,6 +197,26 @@ export type DeedId =
   | 'cooked'
   | 'hauled'
   | 'streak'
+  /** Tapped a tree that creaks, and a piece that glints. Used a keg of powder. */
+  | 'cleanfall'
+  | 'glintbreak'
+  | 'blast'
+  /** Trees with something in them, and how many of the old things. */
+  | 'bees'
+  | 'nest'
+  | 'hollow'
+  | 'curio'
+  /** Emptied a bucket of syrup, cut heartwood, and found elder trees. */
+  | 'syrup'
+  | 'heartwood'
+  | 'elders'
+  /** A round stone fell out of a deposit, was opened, and kinds of crystals. */
+  | 'geode'
+  | 'opened'
+  | 'minerals'
+  /** Saw old bones in the ground, and parts that stand in the village. */
+  | 'bonesseen'
+  | 'bones'
   /** Kinds of meals, things and full pages in the book, and skills with a cape and with all stars. */
   | 'meals'
   | 'collected'
@@ -234,6 +255,10 @@ export const BEST_DEEDS: readonly DeedId[] = [
   'islet',
   'isle',
   'streak',
+  'curio',
+  'elders',
+  'minerals',
+  'bones',
   'meals',
   'collected',
   'pages',
@@ -256,6 +281,7 @@ export const QUEST_GROUPS = {
   hunt: 'The hunt',
   wild: 'Dungeons',
   river: 'River and kitchen',
+  finds: 'Woods and stone',
   glory: 'Mastery and your book',
 } as const;
 export type QuestGroup = keyof typeof QUEST_GROUPS;
@@ -1648,6 +1674,117 @@ export const QUESTS = {
     of: 9,
     gems: 75,
   },
+  cleanfall: {
+    group: 'finds',
+    after: 'forge',
+    icon: 'tree',
+    text: 'Fell five trees cleanly',
+    hint: `When a tree creaks and leans, tap it. It takes woodcutting level ${FIND_LEVELS.creak.level}`,
+    deed: 'cleanfall',
+    of: 5,
+    gems: 2,
+    gives: 'One more log every time',
+  },
+  honey: {
+    group: 'finds',
+    after: 'cleanfall',
+    icon: 'honey',
+    text: 'Find a tree with bees',
+    hint: 'Look for a golden nest in the leaves, with bees around it. Then fell the tree',
+    deed: 'bees',
+    gems: 3,
+    gives: 'Honey',
+  },
+  hollow: {
+    group: 'finds',
+    after: 'honey',
+    icon: 'mushroom',
+    text: 'Find a hollow trunk',
+    hint: `Something shines at the foot of the tree. It takes woodcutting level ${FIND_LEVELS.hollow.level}`,
+    deed: 'hollow',
+    gems: 3,
+    gives: 'Coins, and now and then something old',
+  },
+  heartwood: {
+    group: 'finds',
+    after: 'hollow',
+    icon: 'heartwood',
+    text: 'Cut heartwood from an elder tree',
+    hint: `One grows behind the camp, in Whispering Pines. It is twice as high as the others. It takes woodcutting level ${FIND_LEVELS.elder.level}`,
+    deed: 'heartwood',
+    gems: 5,
+    gives: 'Wood for a clock',
+  },
+  curios: {
+    group: 'finds',
+    after: 'hollow',
+    icon: 'compass',
+    text: 'Find all six forgotten things',
+    hint: 'They lie in hollow trunks. Nobody knows who put them there',
+    deed: 'curio',
+    of: CURIO_IDS.length,
+    gems: 20,
+  },
+  elders: {
+    group: 'finds',
+    after: 'heartwood',
+    icon: 'heartwood',
+    text: 'Find all seven elder trees',
+    hint: 'One for every kind of wood. Your book says where each of them grows',
+    deed: 'elders',
+    of: WOOD_IDS.length,
+    gems: 30,
+  },
+  glints: {
+    group: 'finds',
+    after: 'bronze',
+    icon: 'pick2',
+    text: 'Break five glinting pieces',
+    hint: `When a piece of a deposit glints, tap it. The one beside it breaks too. It takes mining level ${FIND_LEVELS.glint.level}`,
+    deed: 'glintbreak',
+    of: 5,
+    gems: 2,
+    gives: 'Two pieces at once',
+  },
+  geode: {
+    group: 'finds',
+    after: 'glints',
+    icon: 'geode',
+    text: 'Open a geode at the anvil',
+    hint: `Round stones fall out of deposits now and then. It takes mining level ${FIND_LEVELS.geode.level}`,
+    deed: 'opened',
+    gems: 5,
+    gives: 'A crystal for your book',
+  },
+  crystals: {
+    group: 'finds',
+    after: 'geode',
+    icon: 'starstone',
+    text: 'Find all twelve crystals',
+    hint: 'Far isles and fallen stars hold geodes of their own',
+    deed: 'minerals',
+    of: MINERAL_IDS.length,
+    gems: 40,
+  },
+  bones: {
+    group: 'finds',
+    after: 'glints',
+    icon: 'bones',
+    text: 'Dig up old bones',
+    hint: `Something large sticks out of the ground in the Mill Meadows. It takes mining level ${FIND_LEVELS.bones.level}`,
+    deed: 'bones',
+    gives: 'They stand in Lantern Cove from then on',
+  },
+  mammoth: {
+    group: 'finds',
+    after: 'bones',
+    icon: 'mammoth',
+    text: 'Put the whole mammoth together',
+    hint: 'Two parts lie on each of the four isles. Your book says where',
+    deed: 'bones',
+    of: BONE_IDS.length,
+    gives: 'A gate of mammoth tusks',
+  },
   page: {
     group: 'glory',
     after: 'bronze',
@@ -1768,6 +1905,7 @@ export const QUEST_PATH: readonly QuestId[] = [
   'bowl',
   'oak',
   'nails',
+  'cleanfall',
   'milk',
   'largerfurnace',
   'betteranvil',
@@ -1779,8 +1917,10 @@ export const QUEST_PATH: readonly QuestId[] = [
   'stones',
   'village',
   'trade',
+  'glints',
   'iron',
   'willow',
+  'honey',
   'furnish',
   'meetTorben',
   'homeTorben',
@@ -1790,6 +1930,8 @@ export const QUEST_PATH: readonly QuestId[] = [
   'outfit',
   'pillars',
   'armor',
+  'hollow',
+  'geode',
   'meetWren',
   'homeWren',
   'pyre',
@@ -1807,6 +1949,8 @@ export const QUEST_PATH: readonly QuestId[] = [
   'runes',
   'feared',
   'sailboat',
+  'heartwood',
+  'bones',
   'gold',
   'jewel',
   'amberwood',
@@ -1854,6 +1998,10 @@ export const QUEST_PATH: readonly QuestId[] = [
   'dungeon2',
   'rare',
   'hunt',
+  'elders',
+  'curios',
+  'mammoth',
+  'crystals',
   'dungeon5',
   'layer7',
   'bookhalf',

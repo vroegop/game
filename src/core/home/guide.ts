@@ -58,6 +58,11 @@ import {
   ROD_COST,
   SMELT,
   SMELT_ORDER,
+  FIND_LEVELS,
+  GEODE_IDS,
+  TREE_FIND,
+  type BoneId,
+  type TreeFindId,
   TIER,
   CROPS,
   MILLING,
@@ -130,6 +135,9 @@ export type Landmark =
   /** Animals in the wild. */
   | { type: 'herd'; who: LivestockId; at: Vec2 }
   | { type: 'pen'; at: Vec2 }
+  /** An old tree, and bones in the ground. */
+  | { type: 'elder'; id: WoodId; at: Vec2 }
+  | { type: 'bones'; id: BoneId; at: Vec2 }
   /** Where deer may be. */
   | { type: 'hunt'; at: Vec2 }
   /** Where something can be built. */
@@ -208,6 +216,17 @@ export type Step =
   | { do: 'crew' | 'deeper' | 'props' | 'breakwall' }
   /** In the cart lies a stone. */
   | { do: 'emptycart' }
+  /** A tap at the right moment, on a tree or on a deposit. */
+  | { do: 'creak' | 'glint' }
+  /** A tree that hides something. */
+  | { do: 'hiding'; find: TreeFindId }
+  /** Beside an elder tree, or beside old bones. */
+  | { do: 'heartwood' | 'dig' }
+  /** A large deposit, which may hold a round stone. */
+  | { do: 'geode' }
+  | { do: 'opengeode' }
+  /** At the tree with the bucket: take it, or wait. */
+  | { do: 'syrup'; ready: boolean }
   | { do: 'setstone' }
   | { do: 'arrows' | 'feathers' }
   | { do: 'runes' }
@@ -230,6 +249,8 @@ export type Step =
 /** A Great Fire as a place to go to. */
 export type FireSite = `fire:${FireId}`;
 
+/** From this close the button says what to do. */
+const BESIDE = 6;
 /** What cannot go on with a full backpack. */
 const FILLS_PACK: readonly Step['do'][] = ['get', 'farm', 'train'];
 /** Paces that a longer way to a better tree has to be worth. */
@@ -251,6 +272,8 @@ export function placeOf(landmark: Landmark): Vec2 {
     case 'plan':
     case 'wild':
     case 'pen':
+    case 'elder':
+    case 'bones':
     case 'herd':
     case 'hunt':
     case 'water':
@@ -571,6 +594,25 @@ export class Guide {
         this.step = { do: 'wild', crop: 'carrot' };
         return at && { type: 'wild', crop: 'carrot', at };
       }
+      case 'cleanfall':
+        return this.toKnack('tree');
+      case 'glints':
+        return this.toKnack('rock');
+      case 'honey':
+        return this.toHiding('bees');
+      case 'hollow':
+      case 'curios':
+        return this.toHiding('hollow');
+      case 'heartwood':
+        return this.toElder();
+      case 'elders':
+        return this.toElder(true);
+      case 'geode':
+      case 'crystals':
+        return this.toGeode();
+      case 'bones':
+      case 'mammoth':
+        return this.toBones();
       case 'milk':
         return this.cow();
       case 'henhouse':
@@ -1341,11 +1383,90 @@ export class Guide {
       if (good === 'arrow') return this.toArrows();
       if (good === 'featherarrow') return this.toFeathers();
       if (good === 'rune') return this.toRunes();
+      if (good === 'honey') return this.toHiding('bees');
+      if (good === 'mushroom') return this.toHiding('hollow');
+      if (good === 'heartwood') return this.toElder();
+      if (good === 'syrup') return this.toSyrup();
       if (good === 'cloth') return this.toLoom(n);
       if (isWood(good)) return this.timber(good);
       return isRock(good) ? this.mine(good) : null;
     }
     return null;
+  }
+  // ---------- What woods and rocks hide ----------
+
+  /** To a tree or a deposit that the player can work on, to tap it at the right moment. */
+  private toKnack(type: 'tree' | 'rock'): Landmark | null {
+    const { player, knack } = this.home;
+    const needs = type === 'tree' ? FIND_LEVELS.creak : FIND_LEVELS.glint;
+    if (!player.meets(needs)) return this.train(needs);
+    const at = type === 'tree' ? this.practicePlant('tree') : this.deposit();
+    if (at && (knack.target || at.type === 'plant')) this.step = { do: type === 'tree' ? 'creak' : 'glint' };
+    return at;
+  }
+  /** The closest deposit with more than one piece that the player has the level and the pickaxe for. */
+  private deposit(): Landmark | null {
+    const { plants, hero, finds } = this.home;
+    const here = this.landHere;
+    const fits = (p: Plant): p is Rock =>
+      p.type === 'rock' && p.whole > 1 && p.outer === here && this.home.masters(p) && !!finds.geodeIn(p);
+    const any = (p: Plant): p is Rock =>
+      p.type === 'rock' && p.whole > 1 && p.outer === here && this.home.masters(p);
+    const plant = plants.nearest(hero.position, fits) ?? plants.nearest(hero.position, any);
+    return plant?.type === 'rock' ? { type: 'plant', plant } : null;
+  }
+  private toHiding(find: TreeFindId): Landmark | null {
+    const { player, plants, hero, finds } = this.home;
+    const needs = FIND_LEVELS[TREE_FIND[find].opens];
+    if (!player.meets(needs)) return this.train(needs);
+    const here = this.landHere;
+    const holds = (p: Plant) =>
+      p.type === 'tree' && p.outer === here && finds.in(p).includes(find) && this.home.masters(p);
+    const plant = plants.nearest(hero.position, holds);
+    this.step = { do: 'hiding', find };
+    return plant?.type === 'tree' ? { type: 'plant', plant } : null;
+  }
+  /** To an old tree with heartwood in it, or to one that the player has not seen yet. */
+  private toElder(isNew = false): Landmark | null {
+    const { elders, player, hero } = this.home;
+    const all = elders.list.filter((elder) => (isNew ? !elder.found : elder.left > 0));
+    const open = all.filter(({ info }) => isNew || player.meets(info.needs));
+    if (!open.length && !isNew) return this.train(FIND_LEVELS.elder);
+    const elder = this.closest(open);
+    if (!elder) return null;
+    if (!isNew && distance(elder, hero.position) < BESIDE) this.step = { do: 'heartwood' };
+    return { type: 'elder', id: elder.id, at: { x: elder.x, z: elder.z } };
+  }
+  private toBones(): Landmark | null {
+    const { bones, player, hero } = this.home;
+    if (!player.meets(FIND_LEVELS.bones)) return this.train(FIND_LEVELS.bones);
+    const bone = this.closest(bones.list.filter(({ isOut }) => !isOut));
+    if (!bone) return null;
+    if (distance(bone, hero.position) < BESIDE) this.step = { do: 'dig' };
+    return { type: 'bones', id: bone.id, at: { x: bone.x, z: bone.z } };
+  }
+  /** On this land before any other, because a voyage takes long. */
+  private closest<T extends Vec2>(all: readonly T[]): T | null {
+    const { position } = this.home.hero;
+    const away = (at: Vec2) => distance(at, position) + (this.home.sameLand(at, position) ? 0 : 10_000);
+    return all.reduce<T | null>((best, at) => (best && away(best) <= away(at) ? best : at), null);
+  }
+  private toGeode(): Landmark | null {
+    const { player } = this.home;
+    if (GEODE_IDS.some((id) => player.stock.count(id))) {
+      if (!this.piece('anvil')) return this.toBuild('anvil');
+      this.step = { do: 'opengeode' };
+      return this.piece('anvil');
+    }
+    if (!player.meets(FIND_LEVELS.geode)) return this.train(FIND_LEVELS.geode);
+    this.step = { do: 'geode' };
+    return this.deposit();
+  }
+  private toSyrup(): Landmark | null {
+    const tree = this.home.pieces.nearest('saptree', this.home.hero.position);
+    if (!tree) return this.toHomeFor('saptree');
+    this.step = { do: 'syrup', ready: !!tree.pot?.n };
+    return { type: 'piece', piece: tree };
   }
   /** What a home for animals takes, and then what they need. */
   private toAnimals(who: LivestockId): Landmark | null {

@@ -15,6 +15,8 @@ import { fish } from './fish';
 import { blossomRoast, fishPlatter, glowcap, grilledFish } from './food';
 import { ironOre, tinOre } from './ores';
 import { emberStone, oldGear, spiritGlass } from './rare';
+import { geode } from './geodes';
+import { heartwood, honey, mushrooms, syrupBottle } from './woodland';
 import { betterLog } from './logs';
 import { foldedCloth } from './loom';
 import { runes } from './spells';
@@ -68,6 +70,18 @@ export function goods(models: Models, what: LooseId): Group {
     case 'amethyst':
     case 'diamond':
       return looseStone(what);
+    case 'heartwood':
+      return heartwood();
+    case 'geode':
+    case 'farstone':
+    case 'starstone':
+      return build(geode(what));
+    case 'honey':
+      return honey();
+    case 'syrup':
+      return syrupBottle();
+    case 'mushroom':
+      return mushrooms(models);
     case 'star':
       return star();
     case 'embersteelbar':
@@ -164,6 +178,9 @@ export function goods(models: Models, what: LooseId): Group {
     case 'roastchicken':
     case 'chickensoup':
     case 'muttonstew':
+    case 'mushroomsoup':
+    case 'honeycake':
+    case 'waffles':
       return harvestMeal(models, what);
     case 'seed': {
       const seed = build(timber('seed'));

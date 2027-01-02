@@ -1,4 +1,12 @@
 import {
+  BONE_IDS,
+  CURIO_IDS,
+  MINERAL_IDS,
+  WOOD_IDS,
+  type BoneId,
+  type CurioId,
+  type MineralId,
+  type WoodId,
   FISH_IDS,
   ITEM_IDS,
   GOOD_IDS,
@@ -117,6 +125,11 @@ const EXTRA = [
   'spellFire',
   'spellIce',
   'spellLightning',
+  'nest',
+  'hollowtrunk',
+  'powderkeg',
+  'bones',
+  'mammoth',
 ] as const;
 
 /** Capes of mastery: `capeMining`, and `capeMiningMaster` with the gold on it. */
@@ -129,7 +142,17 @@ const CAPES = [
 ] as CapePicture[];
 
 export type PictureId =
-  Exclude<ItemId, 'rod1'> | GoodId | FishId | PieceId | QuestIcon | CapePicture | (typeof EXTRA)[number];
+  | MineralId
+  | CurioId
+  | `elder-${WoodId}`
+  | `bone-${BoneId}`
+  | Exclude<ItemId, 'rod1'>
+  | GoodId
+  | FishId
+  | PieceId
+  | QuestIcon
+  | CapePicture
+  | (typeof EXTRA)[number];
 /** Drawn from the game's own models by `npm run assets:pictures`. */
 export const PICTURE_IDS = [
   ...new Set<PictureId>([
@@ -138,6 +161,10 @@ export const PICTURE_IDS = [
     ...FISH_IDS,
     ...PIECE_IDS,
     ...EXTRA,
+    ...MINERAL_IDS,
+    ...CURIO_IDS,
+    ...WOOD_IDS.map((id) => `elder-${id}` as const),
+    ...BONE_IDS.map((id) => `bone-${id}` as const),
     ...CAPES,
   ]),
 ];

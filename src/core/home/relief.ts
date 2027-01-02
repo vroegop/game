@@ -7,6 +7,7 @@ import {
   helperInfo,
   HILLS,
   ISLE_IDS,
+  OLD_PLACES,
   RELIEF,
   VILLAGE,
   WAYSTONE_IDS,
@@ -244,6 +245,7 @@ const PLACES: readonly Round[] = [
     return camp ? [{ ...camp, r: RELIEF.aroundPlace }] : [];
   }),
   ...FOLK_IDS.map((id) => ({ ...folkInfo(id).camp, r: RELIEF.aroundPlace })),
+  ...OLD_PLACES,
 ];
 
 /** Every place that has to be level now, so that whatever stands there stands straight. */

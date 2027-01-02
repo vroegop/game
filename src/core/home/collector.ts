@@ -8,6 +8,7 @@ import {
   ROCK_KINDS,
   STONE_IDS,
   SUIT_IDS,
+  TREE_FINDS,
   suitInfo,
   WILD_ONES,
   WOOD_IDS,
@@ -78,7 +79,7 @@ export class Collector {
 
   /** Everything that the player has or knows now. */
   private inSight(): EntryId[] {
-    const { player, pieces, explorer, village, plants, helpers, folk, greatFires } = this.home;
+    const { player, pieces, explorer, village, plants, helpers, folk, greatFires, elders, bones } = this.home;
     const { stock, items, energy, quests, hunts } = player;
     const all: EntryId[] = [];
     const add = (page: BookPageId, ids: Iterable<string>) => {
@@ -149,6 +150,20 @@ export class Collector {
     add(
       'friends',
       folk.living.map(({ id }) => id),
+    );
+    add(
+      'woods',
+      elders.found.map(({ id }) => `elder-${id}`),
+    );
+    add(
+      'woods',
+      TREE_FINDS.filter((id) => quests.did(id)),
+    );
+    add('woods', player.finds.curios);
+    add('deep', Object.keys(player.finds.minerals));
+    add(
+      'deep',
+      bones.out.map(({ id }) => `bone-${id}`),
     );
     add(
       'fires',

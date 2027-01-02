@@ -2,13 +2,14 @@ import { PIECE_IDS, pieceInfo, STYLED, type PieceId } from './building';
 import { HOLD, ORE_IDS, SMELT, type OreId, type Tier } from './crafting';
 import { ROCK_KINDS, ROCKS, TIMBER, type RockKind } from './gathering';
 import { WOOD_IDS, type WoodId } from './goods';
-import { FISHING, FISHING_LEVELS, SEA_LEVEL } from './fishing';
+import { FIND_LEVEL_IDS, FIND_LEVELS, type FindLevelId } from './finds';
+import { BAIT_IDS, BAITS, FISHING, FISHING_LEVELS, SEA_LEVEL, type BaitId } from './fishing';
 import { WHITE_STAG } from './hunting';
 import { CROP_IDS, CROPS, type CropId } from './farming';
 import { MEAL_IDS, MEALS, type MealId } from './food';
 import { ITEM_IDS, itemInfo, type ItemId } from './items';
 import type { Needs, SkillId } from './skills';
-import { BOOST_IDS, boostInfo, type BoostId } from './fighting';
+import { BOOST_IDS, boostInfo, SPELL_IDS, SPELLS, type BoostId, type SpellId } from './fighting';
 
 /** Something that a skill level opens. */
 export type Unlock = Needs &
@@ -24,6 +25,9 @@ export type Unlock = Needs &
     | { type: 'crop'; id: CropId }
     | { type: 'boost'; id: BoostId }
     | { type: 'hunt'; id: 'whitestag' }
+    | { type: 'find'; id: FindLevelId }
+    | { type: 'spell'; id: SpellId }
+    | { type: 'bait'; id: BaitId }
     | { type: 'catch'; id: 'sea' | 'more' | keyof typeof FISHING_LEVELS }
   );
 
@@ -59,6 +63,11 @@ function collect(): Unlock[] {
   }
   for (const id of MEAL_IDS)
     if (MEALS[id].level > 1) all.push({ type: 'meal', id, skill: 'cooking', level: MEALS[id].level });
+  for (const id of FIND_LEVEL_IDS) all.push({ type: 'find', id, ...FIND_LEVELS[id] });
+  for (const id of SPELL_IDS)
+    if (SPELLS[id].level > 1) all.push({ type: 'spell', id, skill: 'magic', level: SPELLS[id].level });
+  for (const id of BAIT_IDS)
+    if (BAITS[id].level > 1) all.push({ type: 'bait', id, skill: 'fishing', level: BAITS[id].level });
   for (const id of CROP_IDS)
     if (CROPS[id].level > 1) all.push({ type: 'crop', id, skill: 'farming', level: CROPS[id].level });
   for (const id of BOOST_IDS) {

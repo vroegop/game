@@ -34,6 +34,11 @@ import {
   repairInfo,
   stationInfo,
   TIER,
+  CURIOS,
+  CURIO_IDS,
+  ELDERS,
+  FIND_LEVELS,
+  WOOD_IDS,
   VILLAGE_STEPS,
   wareInfo,
   WAYSTONES,
@@ -58,6 +63,8 @@ import { landAt } from './sea';
 
 /** The quests of a far island that are steps of its Great Fire, in their order. */
 const FIRE_STEPS: readonly FireQuest[] = ['clear', 'hearth', 'build', 'crown', 'pyre', 'light'];
+
+const lowerFirst = (text: string) => text.replace(/^./, (c) => c.toLowerCase());
 
 /** One line of the checklist of a quest. */
 export interface Todo {
@@ -87,6 +94,34 @@ export function todoOf(home: HomeSim, id: QuestId): Todo[] {
 
   if (isFarQuest(id)) return farOf(farQuest(id));
   switch (id) {
+    case 'heartwood':
+      return [
+        line('Find an elder tree', quests.did('elders')),
+        line(`Reach woodcutting ${FIND_LEVELS.elder.level}`, player.meets(FIND_LEVELS.elder)),
+        line('Cut a piece out of its heart', false),
+      ];
+    case 'elders':
+      return WOOD_IDS.map((wood) =>
+        line(
+          ELDERS[wood].name,
+          home.elders.list.some((elder) => elder.id === wood && elder.found),
+        ),
+      );
+    case 'mammoth':
+      return home.bones.list.map(({ info, isOut }) => line(`${info.name}: ${lowerFirst(info.where)}`, isOut));
+    case 'bones':
+      return [
+        line(`Reach mining ${FIND_LEVELS.bones.level}`, player.meets(FIND_LEVELS.bones)),
+        line('Find them in the Mill Meadows', quests.did('bonesseen')),
+        line('Dig until they are out of the ground', false),
+      ];
+    case 'curios':
+      return CURIO_IDS.map((curio) => {
+        const had = player.finds.curios.includes(curio);
+        return line(had ? CURIOS[curio].name : 'Something old', had);
+      });
+    case 'geode':
+      return [line('Mine large deposits', quests.did('geode')), line('Break it open at the anvil', false)];
     case 'mendLighthouse':
       return repairOf('lighthouse');
     case 'cove':

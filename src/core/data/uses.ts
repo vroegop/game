@@ -12,6 +12,7 @@ import {
 } from './crafting';
 import { MINE_UPGRADE_IDS, mineUpgrade } from './deepMine';
 import { BAIT_IDS, BAITS, ROD_COST } from './fishing';
+import { GEODE_IDS } from './finds';
 import { MEAL_IDS, mealInfo } from './food';
 import { entries, GOOD_IDS, SEEDS, type GoodId, type Goods } from './goods';
 import { ITEM_IDS, itemInfo, type ItemId } from './items';
@@ -28,7 +29,8 @@ export type Use =
   | { type: 'boat'; id: BoatId }
   | { type: 'job'; id: JobForIt };
 /** What it does without becoming something else. */
-export type JobForIt = 'fuel' | 'bait' | 'feed' | 'shoot' | 'cast' | 'jewel' | 'mine' | 'needle' | 'better';
+export type JobForIt =
+  'fuel' | 'bait' | 'feed' | 'shoot' | 'cast' | 'jewel' | 'mine' | 'needle' | 'better' | 'open';
 
 function collect(): Record<GoodId, readonly Use[]> {
   const all = Object.fromEntries(GOOD_IDS.map((good) => [good, [] as Use[]])) as Record<GoodId, Use[]>;
@@ -52,6 +54,7 @@ function collect(): Record<GoodId, readonly Use[]> {
   for (const id of ARROW_IDS) add({ [id]: 1 }, { type: 'job', id: 'shoot' });
   add({ rune: 1 }, { type: 'job', id: 'cast' });
   for (const id of STONE_IDS) add({ [id]: 1 }, { type: 'job', id: 'jewel' });
+  for (const id of GEODE_IDS) add({ [id]: 1 }, { type: 'job', id: 'open' });
   add(ROD_COST, { type: 'item', id: 'rod1' });
   add(FLINT_PICK_COST, { type: 'item', id: 'pick1' });
   // Furniture and styles are many, so the plain things to build stand before them.
