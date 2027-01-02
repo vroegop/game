@@ -21,6 +21,7 @@ run on that commit is green, and merge only if `main` has not moved in the meant
   they lie flat, and `stage.drape` for wide flat meshes. `stage.root.add` is only for the sea, the sky and what stands in water.
 - **No React state per frame.** Components read the game with `useLive`, which runs again only after an event.
   Signs that follow something in the world register with `overlay.ref(name)` and a view moves them.
+  Never give such a sign `scale` in CSS, only what is in it: the browser scales its place on the page too.
 - **Never commit KayKit source files.** Use the asset pipeline. Do not edit `src/assets/generated.ts` by hand.
 - **Save format changes** need a higher `SAVE_VERSION` and a migration. Never edit a shipped migration.
 - **No text says north, east, south or west.** The map and the camera are turned, so say left, right, top, bottom or name a place.
@@ -206,6 +207,10 @@ new things that repeat the flag that fits. An `assortment` with `farCells` shows
   `palette.halls` and a light in `hallLooks`, what grows and lies there is in `render/craft/halls.ts`, its picture is `dungeon-<id>`. Captains and their ranks follow from the difficulty, so nine is a full round.
 - **Rooms of a dungeon:** sizes are `HALLS`, the plan is `core/dungeon/plan.ts`, who waits where is `core/rules/rooms.ts`, and it is drawn by `render/dungeon/hallsView.ts`. Something more in the way changes how hard
   the first dungeon is, so measure it with `play` in `dungeon.test.ts`. What only looks nice goes along the walls in the view.
+- **A dungeon made by hand:** a plan such as `core/dungeon/cellar.ts`, named in `MADE` in `plan.ts`. A room has a `step` on the way to the captain, a `level` for how hard it is, a `floor` and a `theme`, and may be
+  `round`, a `puzzle`, `hidden` or one of two (`isChoice`). A phone is high and narrow, so what belongs together lies ahead and not beside each other. `plan.test.ts` checks every layout, and the player in
+  `dungeon.test.ts` has to solve and win it. What a theme looks like is `dress`, `raise` and `floor` in `hallsView.ts`, its models are a file such as `craft/cellar.ts`, and how far the camera steps back is `WIDE` in `dungeonCamera.ts`.
+- **Casks and plates:** numbers are `CASK` and `TUN` in `core/data/dungeons.ts`, what they do is `core/dungeon/casks.ts`, and how they look is `render/dungeon/casksView.ts`. Floors below are `render/dungeon/depths.ts`, which the stage reads like hills.
 - **An entrance:** `render/craft/entrance.ts` and `render/home/entrancesView.ts`. Times to clear and their price in gems are `RUBBLE`, the rules are `core/home/dungeons.ts`, who
   clears is `crew.ts`, Rattle with a pickaxe is `digger.ts`, and its page is `sheets/DungeonSheet.tsx`.
 - **Rattle, who shows the way:** `SCOUT` in `core/data/dungeons.ts`, what it does in `core/home/scout.ts`, how it looks in `render/home/scoutView.ts`.
@@ -450,6 +455,13 @@ overshoots a little and settles fast.
 | Gems for rubble have prices of their own                            | A day at the normal price (`GEM_SKIPS`) would cost hundreds. `RUBBLE.gems` asks less for every hour, and an hour can be bought by itself.                                                                |
 | Who leaves keeps everything, who falls half                         | The stairs up stay open between fights, so going on with few hearts is a real choice. The captain's chest also leads home.                                                                               |
 | A dungeon is laid out anew on every visit                           | Rooms follow from the `Rng` of the trip, so a second visit is no walk from memory. Only its look, captain and number of rooms stay.                                                                      |
+| The Rattling Cellar is made by hand, the others by chance           | Randy found them boring. The cellar comes first, to judge the fun: each room does one new thing with casks, and Grumm is beaten with all of it.                                                          |
+| Dungeons get larger and higher with every level                     | Randy wants them more and more grandiose. Walls go up in storeys, floors go down, and the hall of a captain is shown as a whole before the fight.                                                        |
+| Puzzles shut the way only until the first win                       | Randy's choice. Later their doors are open, and a solved puzzle gives a little treasure.                                                                                                                 |
+| A sign above a door shows who is behind it                          | A shield for guards and a target for archers, so the player can take the right weapon before the fight.                                                                                                  |
+| Casks turn to a plate, a crack or a foe                             | A thumb does not aim well. A puzzle should ask what to do, and not how exactly.                                                                                                                          |
+| Rattle shows a puzzle after a while                                 | Nobody should get stuck. It waits 35 seconds without progress, so most players find it alone.                                                                                                            |
+| No floor is red                                                     | Red ground is where a blow falls.                                                                                                                                                                        |
 | Rattle shows the way to a dungeon                                   | Randy wants players pointed there in a way that fits the world. A small skeleton waves, runs ahead and waits, and no quest or arrow has to say it.                                                       |
 | Rattle comes up in the picture, above or below the hero             | A phone is narrow: ten paces to the side is out of view. It never stands behind a tree, and a sign on the edge shows where it went.                                                                      |
 | Barrels stand only in some corners                                  | With more of them a careful player with the first sword lost the first dungeon one time in five, and before that never.                                                                                  |

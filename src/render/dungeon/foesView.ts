@@ -253,7 +253,7 @@ export class FoesView implements View {
     if (!patch) {
       patch = warningPatch();
       this.patches.push(patch);
-      this.stage.root.add(patch);
+      this.stage.stand(patch);
     }
     patch.visible = true;
     patch.position.set(x, 0.06, z);
@@ -321,13 +321,13 @@ export class FoesView implements View {
   }
 
   private show(foe: Foe): Shown {
-    const { models, root } = this.stage;
+    const { models } = this.stage;
     const { character, weapon, other, scale = 1 } = lookOf(foe);
     const figure = new Figure(models, foe.body, character);
     figure.object.scale.setScalar(foe.size * scale);
     const held = [this.give(figure, 'right', weapon)];
     if (other) held.push(this.give(figure, 'left', other));
-    root.add(figure.object);
+    this.stage.stand(figure.object);
     const shown = { figure, held };
     this.shown.set(foe, shown);
     return shown;

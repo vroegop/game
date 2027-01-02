@@ -26,10 +26,8 @@ export interface Newcomer {
   captain?: CaptainId;
 }
 
-/** How dangerous a room is, counted from 1. Everything below grows with it. */
-export const dangerOf = (id: DungeonId, room: number) => DUNGEONS[id].danger + Math.max(0, room - 1);
-/** The last room is the hall of the captain. */
-export const isThrone = (id: DungeonId, room: number) => room === DUNGEONS[id].rooms;
+/** How dangerous a room is, by how many fights came before it. Everything below grows with it. */
+export const dangerOf = (id: DungeonId, level: number) => DUNGEONS[id].danger + Math.max(0, level - 1);
 /** Foes get much tougher every few steps. */
 export const stageOf = (danger: number) => Math.floor((danger - 1) / STAGE);
 /** Parts that a captain of this rank leaves behind. */
@@ -54,19 +52,21 @@ export function togetherAt(kind: FoeKind, danger: number, besideCaptain: boolean
 }
 
 /** Who waits in a room, in order. */
-export function companyOf(id: DungeonId, room: number, rng: Rng): Newcomer[] {
-  const danger = dangerOf(id, room);
+export function companyOf(
+  id: DungeonId,
+  { kind, level, company }: { kind: string; level: number; company?: readonly RankId[] },
+  rng: Rng,
+): Newcomer[] {
+  const danger = dangerOf(id, level);
   const { difficulty } = DUNGEONS[id];
-  const throne = isThrone(id, room);
+  const throne = kind === 'throne';
   const { first, perRoom, perLevel, guards, guardsPerLevel } = COMPANY;
   const count = Math.floor(
-    throne ? guards + guardsPerLevel * difficulty : first + perRoom * room + perLevel * difficulty,
+    throne ? guards + guardsPerLevel * difficulty : first + perRoom * level + perLevel * difficulty,
   );
-  const list = Array.from({ length: count }, (): Newcomer => ({
-    kind: rankIn(danger, rng.next()),
-    gem: false,
-  }));
-  const carriers = Math.min(count, COMPANY.gems + Math.floor(difficulty * COMPANY.gemsPerLevel));
+  const ranks = company ?? Array.from({ length: count }, () => rankIn(danger, rng.next()));
+  const list = ranks.map((rank): Newcomer => ({ kind: rank, gem: false }));
+  const carriers = Math.min(list.length, COMPANY.gems + Math.floor(difficulty * COMPANY.gemsPerLevel));
   for (const foe of rng.shuffle(list).slice(0, carriers)) foe.gem = true;
   return throne ? [{ kind: 'boss', gem: true, captain: captainOf(id) }, ...list] : list;
 }

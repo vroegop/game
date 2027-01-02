@@ -5,6 +5,7 @@ import { overlay, THREATS } from '../../app/overlay';
 import { RING } from '../../core/data';
 import { angleDelta, clamp, distance, headingTo, lerpAngle } from '../../core/math';
 import type { Vec2 } from '../../core/math';
+import type { Theme } from '../../core/dungeon/plan';
 import type { Foe } from '../../core/dungeon/foe';
 import type { DungeonRun } from '../../core/dungeon/dungeon';
 import { frame, smooth } from '../engine/frame';
@@ -22,6 +23,16 @@ const FIGHTING_PITCH = 0.62;
 const RESTING_PITCH = 0.42;
 /** Steps back when a fight gets crowded. */
 const FAR = { one: 12.4, many: 14, crowd: 4 };
+/** Rooms that are larger than the others: steps back, how low it looks, and where the dark begins. */
+const USUAL = { back: 0, low: 0, fog: [17, 40] } as const;
+const WIDE: Partial<Record<Theme, { back: number; low: number; fog: readonly [number, number] }>> = {
+  racks: { back: 1.5, low: 0.04, fog: [20, 46] },
+  lane: { back: 2, low: 0.02, fog: [22, 50] },
+  channel: { back: 2.6, low: 0, fog: [22, 50] },
+  vault: { back: 3.4, low: 0.05, fog: [28, 64] },
+};
+/** Who comes into the hall of a captain sees all of it first: steps back, how low, and for how long. */
+const REVEAL = { back: 8, low: 0.14, up: 3.4, seconds: 3 } as const;
 /** Foes within this many paces of the hero are part of the fight. */
 const FIGHT = 6.5;
 /** Archers and mages strike from further away. */
@@ -50,6 +61,12 @@ export class DungeonCamera implements View {
   private readonly fight: (Seen & Vec2)[] = [];
   private readonly lean = new Vector3();
   private far = FAR.one;
+  /** The floor under the hero. Stairs do not shake the picture. */
+  private floor = 0;
+  private readonly fog = { near: 17, far: 40 };
+  private revealed = Infinity;
+  /** How much the picture looks up to what is high above the hero. */
+  private upward = 0;
   /** Radians per second. It starts and stops softly. */
   private turning = 0;
   /** Jumps closer for a moment on a perfect strike. */
@@ -61,6 +78,10 @@ export class DungeonCamera implements View {
     this.halls = halls;
     this.fighter = fighter;
     this.at.copy(fighter.figure.object.position);
+    stage.on(
+      'roomEntered',
+      ({ isThrone }) => void (isThrone && this.room === WIDE.vault && (this.revealed = 0)),
+    );
     stage.on('perfectStrike', () => (this.kick = 0.6));
   }
 
@@ -73,19 +94,38 @@ export class DungeonCamera implements View {
     this.kick *= Math.exp(-8 * frame.delta);
     at.lerp(hero, smooth(12));
     const crowd = clamp((this.fight.length - 1) / (FAR.crowd - 1), 0, 1);
-    this.far += (FAR.one + (FAR.many - FAR.one) * crowd - this.far) * smooth(1.5);
+    this.revealed += frame.delta;
+    const shows = this.revealed < REVEAL.seconds ? 1 : 0;
+    const { back, fog } = this.room;
+    const goal = FAR.one + (FAR.many - FAR.one) * crowd + back + REVEAL.back * shows;
+    this.far += (goal - this.far) * smooth(shows ? 2.6 : 1.5);
+    this.fog.near += (fog[0] + REVEAL.back * shows - this.fog.near) * smooth(2);
+    this.fog.far += (fog[1] + REVEAL.back * shows - this.fog.far) * smooth(2);
+    stage.haze([this.fog.near, this.fog.far]);
+    this.floor += (stage.heightAt(hero.x, hero.z) - this.floor) * smooth(7);
+    this.upward += (shows * REVEAL.up - this.upward) * smooth(2.6);
+    const { floor, upward } = this;
     const far = this.far - this.kick;
     const flat = far * Math.cos(pitch);
     const [x, z] = [at.x + this.lean.x, at.z + this.lean.z];
-    camera.position.set(x - Math.sin(yaw) * flat, 1.6 + far * Math.sin(pitch), z - Math.cos(yaw) * flat);
-    camera.lookAt(x + Math.sin(yaw) * 1.6, 1.5, z + Math.cos(yaw) * 1.6);
+    camera.position.set(
+      x - Math.sin(yaw) * flat,
+      floor + 1.6 + far * Math.sin(pitch),
+      z - Math.cos(yaw) * flat,
+    );
+    camera.lookAt(x + Math.sin(yaw) * 1.6, floor + 1.5 + upward, z + Math.cos(yaw) * 1.6);
     camera.updateMatrixWorld();
     stage.lightAt(at.x + Math.sin(yaw) * 7, at.z + Math.cos(yaw) * 7);
-    this.halls.clearView(hero, this.fight);
+    this.halls.clearView(hero, this.fight, this.fog.far);
     this.drawAim();
     this.drawEdges();
   }
 
+  private get room(): { back: number; low: number; fog: readonly [number, number] } {
+    const { plan, room } = this.trip;
+    const { theme } = plan.rooms[room]!;
+    return (theme && WIDE[theme]) ?? USUAL;
+  }
   /** Who is close, and how much each of them matters. The picture leans to where they stand. */
   private watch(): void {
     const { trip, fight, lean } = this;
@@ -130,10 +170,14 @@ export class DungeonCamera implements View {
     const { turning } = this;
     this.turning = 0;
     if (this.sinceLook < HANDS_OFF) return;
-    const pitch = this.fight.length ? FIGHTING_PITCH : RESTING_PITCH;
+    const resting = RESTING_PITCH - this.room.low - (this.revealed < REVEAL.seconds ? REVEAL.low : 0);
+    const pitch = this.fight.length ? FIGHTING_PITCH : resting;
     this.pitch += (pitch - this.pitch) * smooth(this.fight.length ? 2 : 0.8);
     const { boss } = trip;
-    if (boss && !boss.ready) {
+    if (this.revealed < REVEAL.seconds) {
+      // All of the hall at once, with the chest that it is about.
+      this.yaw = lerpAngle(this.yaw, headingTo(hero.position, trip.chest), smooth(4));
+    } else if (boss && !boss.ready) {
       // A captain is shown while it climbs up.
       this.yaw = lerpAngle(this.yaw, headingTo(hero.position, boss.body.position), smooth(4));
     } else if (this.fight.length) {

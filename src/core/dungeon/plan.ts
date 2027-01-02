@@ -1,6 +1,7 @@
-import { DUNGEONS, HALLS, type DungeonId } from '../data';
+import { DUNGEONS, HALLS, type DungeonId, type RankId } from '../data';
 import { clamp, distance, type Vec2 } from '../math';
 import type { Rng } from '../rng';
+import { cellarPlan } from './cellar';
 
 /** Squares of the world with straight sides, between the lines of their walls. */
 export interface Rect {
@@ -8,6 +9,10 @@ export interface Rect {
   z0: number;
   x1: number;
   z1: number;
+}
+/** Ground to stand on. A round one is what lies within its circle too. */
+export interface Area extends Rect {
+  readonly round?: { readonly x: number; readonly z: number; readonly r: number };
 }
 export type Side = 'up' | 'right' | 'down' | 'left';
 export const SIDES: Record<Side, Vec2> = {
@@ -19,7 +24,8 @@ export const SIDES: Record<Side, Vec2> = {
 const OPPOSITE: Record<Side, Side> = { up: 'down', down: 'up', left: 'right', right: 'left' };
 
 /** What stands in a room. Barrels and crates break, and the rest is in the way. */
-export type FittingId = 'pillar' | 'barrel' | 'crate' | 'stairs' | 'chest';
+/** A tun is a cask as large as a house. */
+export type FittingId = 'pillar' | 'barrel' | 'crate' | 'stairs' | 'chest' | 'tun';
 export interface Fitting extends Vec2 {
   readonly id: FittingId;
   readonly r: number;
@@ -27,18 +33,42 @@ export interface Fitting extends Vec2 {
 }
 export const isBreakable = ({ id }: Fitting) => id === 'barrel' || id === 'crate';
 
-export interface Room extends Rect {
-  readonly kind: 'entry' | 'room' | 'throne';
+/** What a room is for. It says who lives there before anybody climbs up. */
+export type Theme = 'racks' | 'guard' | 'range' | 'lane' | 'channel' | 'vault';
+export interface Room extends Area {
+  readonly kind: 'entry' | 'room' | 'puzzle' | 'hidden' | 'throne';
+  /** How far along the way it lies. Two rooms to choose from share it, and a hidden one has that of its neighbour. */
+  readonly step: number;
+  /** Fights until here, this one included. They get harder with it. */
+  readonly level: number;
   readonly fittings: Fitting[];
+  readonly theme?: Theme;
+  /** Paces that the floor lies above the stairs. Nothing but pictures asks for it. */
+  readonly floor?: number;
+  /** Who waits here, in order, where that is not left to chance. */
+  readonly company?: readonly RankId[];
+  /** Where somebody can walk, when that is not everywhere. Casks can cross the rest. */
+  readonly walk?: readonly Area[];
+  readonly casks?: readonly Vec2[];
+  readonly plates?: readonly Vec2[];
+  /** What falls down for whoever clears it. */
+  readonly prize?: 'hearts' | 'coins';
 }
-/** Between room n and room n + 1. */
+/** Between two rooms. */
 export interface Passage {
+  /** Rooms by number. Its door opens when everything in the first one is done. */
+  readonly from: number;
+  readonly to: number;
   /** The way it leads. */
   readonly side: Side;
   readonly hall: Rect;
   /** The middle of both openings, on the line of the wall. */
   readonly out: Vec2;
   readonly in: Vec2;
+  /** Whoever takes one of these leaves the others shut. */
+  readonly isChoice?: boolean;
+  /** Behind a cracked wall, which a rolling cask breaks. */
+  readonly isCracked?: boolean;
 }
 export interface Plan {
   readonly rooms: Room[];
@@ -113,8 +143,15 @@ const inPaces = ({ x0, z0, x1, z1 }: Rect): Rect => ({
   z1: z1 * CELL,
 });
 
+/** Dungeons whose rooms are made by hand. What stands where still changes with every visit. */
+const MADE: Partial<Record<DungeonId, (rng: Rng) => Plan>> = { cellar: cellarPlan };
+
 /** Another layout on every visit. */
 export function planOf(id: DungeonId, rng: Rng): Plan {
+  return MADE[id]?.(rng) ?? chancePlan(id, rng);
+}
+/** Square rooms in a row. */
+function chancePlan(id: DungeonId, rng: Rng): Plan {
   let made = tryPlan(id, rng);
   while (!made) made = tryPlan(id, rng);
   const { squares, halls, sides } = made;
@@ -124,6 +161,8 @@ export function planOf(id: DungeonId, rng: Rng): Plan {
     const { x: mx, z: mz } = middleOf(hall);
     const half = (HALLS.corridor * CELL) / 2;
     return {
+      from: i,
+      to: i + 1,
       side: sides[i]!,
       hall,
       out: { x: mx - x * half, z: mz - z * half },
@@ -134,7 +173,7 @@ export function planOf(id: DungeonId, rng: Rng): Plan {
     const rect = inPaces(square);
     const kind = n === 0 ? 'entry' : n === squares.length - 1 ? 'throne' : 'room';
     const doors = [passages[n - 1]?.in, passages[n]?.out].filter((door) => door !== undefined);
-    return { ...rect, kind, fittings: furnish(rect, kind, doors, sides[n - 1], rng) };
+    return { ...rect, kind, step: n, level: n, fittings: furnish(rect, kind, doors, sides[n - 1], rng) };
   });
   return { rooms, passages };
 }
@@ -208,52 +247,71 @@ function furnish(rect: Rect, kind: Room['kind'], doors: Vec2[], side: Side | und
   return list;
 }
 
-/** The ground that somebody can walk on, as rectangles that overlap in the doors. */
+/** The ground that somebody can walk on, as areas that overlap in the doors. */
 export class Ground {
-  private readonly rooms: Rect[];
-  private readonly halls: Rect[];
-  private readonly doors: { out: Rect; in: Rect }[];
+  /** Everywhere between its walls, and the part of it where somebody can walk. */
+  readonly rooms: Area[];
+  private readonly walks: readonly (readonly Area[])[];
+  private readonly halls: Area[][];
   constructor({ rooms, passages }: Plan) {
     const { wall, opening } = HALLS;
-    const shrink = (rect: Rect, x: number, z: number): Rect => ({
-      x0: rect.x0 + x,
-      z0: rect.z0 + z,
-      x1: rect.x1 - x,
-      z1: rect.z1 - z,
+    const shrink = (area: Area, x: number, z: number): Area => ({
+      x0: area.x0 + x,
+      z0: area.z0 + z,
+      x1: area.x1 - x,
+      z1: area.z1 - z,
+      ...(area.round && { round: { ...area.round, r: area.round.r - x } }),
     });
     this.rooms = rooms.map((room) => shrink(room, wall, wall));
-    this.halls = passages.map(({ hall }) => shrink(hall, wall, wall));
-    this.doors = passages.map(({ side, ...passage }) => {
+    this.walks = rooms.map(
+      ({ walk }, n) => walk?.map((area) => shrink(area, wall, wall)) ?? [this.rooms[n]!],
+    );
+    this.halls = passages.map(({ hall, side, ...passage }) => {
       const through = (at: Vec2): Rect => {
         const [dx, dz] = SIDES[side].x ? [2.5, opening] : [opening, 2.5];
         return { x0: at.x - dx, z0: at.z - dz, x1: at.x + dx, z1: at.z + dz };
       };
-      return { out: through(passage.out), in: through(passage.in) };
+      return [shrink(hall, wall, wall), through(passage.out), through(passage.in)];
     });
   }
-  /** Where somebody can go who is in a room with closed doors, or who opened every door before room `reached` + 1. */
-  within(room: number, shut: boolean, reached: number): Rect[] {
-    if (shut) return [this.rooms[room]!];
-    const list: Rect[] = [];
-    for (let n = 0; n <= reached; n++) list.push(this.rooms[n]!);
-    for (let n = 0; n <= Math.min(reached, this.halls.length - 1); n++) {
-      list.push(this.halls[n]!, this.doors[n]!.out, this.doors[n]!.in);
-      if (n === reached) list.push(this.rooms[n + 1]!);
-    }
+  /** Where somebody can go who is in a room with closed doors. */
+  inRoom(room: number): Area[] {
+    return [...this.walks[room]!];
+  }
+  /** The same for who can reach these rooms and passages. */
+  within(rooms: Iterable<number>, passages: Iterable<number>): Area[] {
+    const list: Area[] = [];
+    for (const n of rooms) list.push(...this.walks[n]!);
+    for (const n of passages) list.push(...this.halls[n]!);
     return list;
   }
 }
 /** Whether a round body stands on one of them. */
-export const standsOn = (rects: readonly Rect[], { x, z }: Vec2, r = 0) =>
-  rects.some((a) => x >= a.x0 + r && x <= a.x1 - r && z >= a.z0 + r && z <= a.z1 - r);
+export const standsOn = (areas: readonly Area[], { x, z }: Vec2, r = 0) =>
+  areas.some(
+    (a) =>
+      x >= a.x0 + r &&
+      x <= a.x1 - r &&
+      z >= a.z0 + r &&
+      z <= a.z1 - r &&
+      (!a.round || Math.hypot(x - a.round.x, z - a.round.z) <= a.round.r - r + 1e-6),
+  );
 /** Brings a round body back to the closest place where it can stand. */
-export function keepOn(rects: readonly Rect[], p: Vec2, r: number): void {
-  if (standsOn(rects, p, r)) return;
+export function keepOn(areas: readonly Area[], p: Vec2, r: number): void {
+  if (standsOn(areas, p, r)) return;
   let best = Infinity;
   let [bx, bz] = [p.x, p.z];
-  for (const { x0, z0, x1, z1 } of rects) {
-    const x = clamp(p.x, x0 + r, x1 - r);
-    const z = clamp(p.z, z0 + r, z1 - r);
+  for (const { x0, z0, x1, z1, round } of areas) {
+    let x = clamp(p.x, x0 + r, x1 - r);
+    let z = clamp(p.z, z0 + r, z1 - r);
+    if (round) {
+      const far = Math.hypot(x - round.x, z - round.z);
+      const most = round.r - r;
+      if (far > most) {
+        x = clamp(round.x + ((x - round.x) / far) * most, x0 + r, x1 - r);
+        z = clamp(round.z + ((z - round.z) / far) * most, z0 + r, z1 - r);
+      }
+    }
     const d = Math.hypot(x - p.x, z - p.z);
     if (d >= best) continue;
     best = d;
@@ -262,6 +320,3 @@ export function keepOn(rects: readonly Rect[], p: Vec2, r: number): void {
   p.x = bx;
   p.z = bz;
 }
-/** Which room somebody is in, a little way from its walls, or -1. */
-export const roomAt = (rooms: readonly Rect[], p: Vec2, r: number) =>
-  rooms.findIndex((room) => standsOn([room], p, r));

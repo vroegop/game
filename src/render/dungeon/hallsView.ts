@@ -1,12 +1,25 @@
-import { Matrix4, Vector3 } from 'three';
+import { type Group, Matrix4, Vector3 } from 'three';
 import { DUNGEONS, HALLS, type HallId } from '../../core/data';
 import type { DungeonRun } from '../../core/dungeon/dungeon';
-import { isBreakable, SIDES, type Fitting, type Rect, type Side } from '../../core/dungeon/plan';
+import { BANKS } from '../../core/dungeon/cellar';
+import {
+  isBreakable,
+  SIDES,
+  type Fitting,
+  type Passage,
+  type Rect,
+  type Room,
+  type Side,
+  type Theme,
+} from '../../core/dungeon/plan';
 import { clamp, distance, type Vec2 } from '../../core/math';
 import { Rng } from '../../core/rng';
+import { paving, slabs, type FloorLook } from '../craft/cellar';
 import { BARS, hallParts, type HallThing } from '../craft/halls';
 import { ease, frame, now, random, smooth } from '../engine/frame';
+import { build as made, isSolidMesh } from '../engine/geometry';
 import type { Assortment, FreeCopies } from '../engine/assortment';
+import type { Point } from '../engine/particles';
 import type { Stage, View } from '../engine/stage';
 import { palette } from '../palette';
 
@@ -18,8 +31,16 @@ interface Standing extends Vec2 {
   slot: number;
   /** How much of it is there, from `STUB` to 1. */
   up: number;
+  /** The way that it looks into its room. Who stands behind it sees right through. Null for what has no back. */
+  faces: number | null;
+  /** How high its foot is when all of it is there, and how much it is stretched. */
+  y: number;
+  tall: number;
   /** It only sinks when somebody is right behind it, because one can see past it. */
   r: number;
+  isDark: boolean;
+  /** What is left of it when it sank, for what is no stone. */
+  curb: { copies: FreeCopies; slot: number } | null;
   hangs: Hanging[];
   /** Takes its light away. */
   dark: (() => void) | null;
@@ -32,8 +53,23 @@ interface Hanging {
   turn: number;
   size: number;
 }
+/** A place along a wall, and the way that it looks. */
+interface Spot extends Vec2 {
+  turn: number;
+  /** On which side of the room, and how many walls from the middle of that side. */
+  side: Side;
+  off: number;
+}
+/** What hangs on a wall. */
+interface Trim {
+  torch?: boolean;
+  lantern?: boolean;
+  hangs?: readonly (readonly [HallThing, out: number, y: number, size?: number])[];
+}
 /** Bars that fall down in an opening. */
 interface Door extends Vec2 {
+  /** Which way it is in, by its number. */
+  way: number;
   turn: number;
   copies: FreeCopies;
   slot: number;
@@ -55,6 +91,12 @@ const { cell: CELL } = HALLS;
 const STUB = 0.13;
 /** A wall is in the way from this far in front of the hero on. */
 const BEFORE = 1.1;
+/** How high a wall is. */
+const STOREY = 4;
+/** Walls along stairs reach deeper, so that no dark shows under them. */
+const STAIRS = { deeper: 0.8, tall: 1.4, step: 0.5 } as const;
+/** Lanterns hang so far from their wall, and so high. */
+const LANTERN = { out: 2.1, high: 4.5 } as const;
 /** Around a pillar. */
 const CROWN = 0.95;
 const TORCH = { high: 2.05, out: 0.5, size: 1.1 } as const;
@@ -88,10 +130,15 @@ export class HallsView implements View {
   private readonly standing: Standing[] = [];
   private readonly doors: Door[] = [];
   private readonly torches: Torch[] = [];
+  /** The floors of rooms that are one shape. */
+  private readonly grounds: (Vec2 & { shape: Group; r: number })[] = [];
   private readonly breakable: { fitting: Fitting; copies: FreeCopies; slot: number; isGone: boolean }[] = [];
   private lid: { copies: FreeCopies; slot: number; open: number } | null = null;
-  /** Rooms that are there. */
-  private shown = 0;
+  /** Rooms and stairs that are there. */
+  private readonly shown = new Set<Room | Passage>();
+  /** Stones in a cracked wall. */
+  private crack: { copies: FreeCopies; slot: number; way: number; light: Point; dark: () => void } | null =
+    null;
   /** Takes away the light on the way on. */
   private beacon: { at: string; dark: () => void } | null = null;
 
@@ -102,12 +149,12 @@ export class HallsView implements View {
     stage.sparks.covering = false;
     stage.blend(`below-${this.hall}`, `below-${this.hall}`, 0);
     const parts = hallParts(stage.models, this.hall);
-    const isFloor = (id: HallThing) => id.startsWith('tiles') || id.startsWith('earth');
+    const isFloor = (id: HallThing) => id === 'step' || id.startsWith('tiles') || id.startsWith('earth');
     const some = (floor: boolean) => new Map([...parts].filter(([id]) => isFloor(id) === floor));
     this.things = stage.assortment(some(false), { cast: true });
     this.floors = stage.assortment(some(true), { cast: false });
     this.build(0);
-    this.build(1);
+    this.reveal();
 
     const { chips, sparks } = stage;
     stage.on('crateBroken', ({ at, id }) => {
@@ -117,6 +164,15 @@ export class HallsView implements View {
       stage.shake(0.06);
     });
     stage.on('roomEntered', ({ isThrone }) => stage.shake(isThrone ? 0.3 : 0.16));
+    stage.on('foeStrikes', ({ foe }) => {
+      if (!foe.captain || this.hall !== 'cellar') return;
+      // Every blow shakes something loose from the roof.
+      const { x, z } = trip.hero.position;
+      for (let i = 0; i < 4; i++) {
+        const at = { x: x + random(-7, 7), y: random(6, 9), z: z + random(-7, 7) };
+        chips.burst(at, palette.halls[this.hall].stone, 4, { speed: 0.6, up: 0, size: 0.13 });
+      }
+    });
     stage.on('hoardOpened', ({ at, isFirst }) => {
       stage.shake(0.15);
       const colors = [palette.gold, palette.goldLight, palette.gem];
@@ -129,34 +185,221 @@ export class HallsView implements View {
 
   // ---------- Laying the halls out ----------
 
-  /** A room with the corridor that leads to it. */
+  /** Every room behind a door that can be opened now, with the stairs to it. */
+  private reveal(): void {
+    const { trip } = this;
+    trip.plan.passages.forEach((passage, n) => {
+      if (this.shown.has(passage)) return;
+      if (!trip.isOpen(n) && trip.room !== passage.to) return;
+      this.shown.add(passage);
+      this.stairs(passage);
+      if (!this.shown.has(trip.plan.rooms[passage.to]!)) this.build(passage.to);
+      // Somebody broke through this wall, so what is behind it has to be closed at its sides too.
+      if (this.crack?.way === n) this.breakCrack();
+    });
+  }
   private build(n: number): void {
     const { plan } = this.trip;
-    const room = plan.rooms[n];
-    if (!room) return;
-    this.shown = n;
-    const before = plan.passages[n - 1];
-    const after = plan.passages[n];
-    if (before) {
-      this.pave(before.hall);
-      this.enclose(before.hall, n, [before.out, before.in], true);
+    const room = plan.rooms[n]!;
+    this.shown.add(room);
+    this.floor(room);
+    const openings = plan.passages.flatMap((one, way) => [
+      ...(one.from === n ? [{ ...one.out, way, passage: one }] : []),
+      ...(one.to === n ? [{ ...one.in, way, passage: null }] : []),
+    ]);
+    const spots = this.spotsAround(room);
+    for (const spot of spots) {
+      const door = openings.find((o) => distance(o, spot) < 1);
+      const isStairs = n === 0 && spot.side === 'down' && spot.off === 0;
+      if (door || isStairs) {
+        const wall = this.put('door', spot.x, spot.z, spot.turn, 0, 0);
+        if (isStairs) this.stairsUp(spot);
+        else if (door?.passage?.isCracked) this.pileUp(spot, door.way);
+        else if (door) this.hangDoor(spot, spot.turn, wall, door.way);
+        if (door?.passage?.isChoice) this.hangSign(wall, plan.rooms[door.passage.to]!);
+      } else this.dress(room, spot);
+      this.raise(room, spot);
     }
-    this.pave(room);
-    this.enclose(
-      room,
-      n,
-      [before?.in, after?.out].filter((at) => at !== undefined),
-    );
-    for (const [x, z] of [
-      [room.x0, room.z0],
-      [room.x1, room.z0],
-      [room.x0, room.z1],
-      [room.x1, room.z1],
-    ] as const)
-      this.put('post', x, z, 0, 0, 0);
+    if (room.round) this.cornersOf(room, spots.length);
+    else
+      for (const [x, z] of [
+        [room.x0, room.z0],
+        [room.x1, room.z0],
+        [room.x0, room.z1],
+        [room.x1, room.z1],
+      ] as const)
+        for (const y of this.storeys(room)) {
+          const post = this.put('post', x, z, 0, 0, 0, y);
+          post.faces = Math.atan2((room.x0 + room.x1) / 2 - x, (room.z0 + room.z1) / 2 - z);
+        }
     for (const fitting of room.fittings) this.furnish(fitting, n);
-    if (room.kind !== 'entry') this.strew(room, n);
+    if (room.kind !== 'entry') this.strew(room, spots);
     if (room.kind === 'throne') this.hoard();
+    if (room.kind === 'hidden') this.treasure(room);
+  }
+
+  /** The places of all walls of a room. */
+  private spotsAround(room: Room): Spot[] {
+    const spots: Spot[] = [];
+    const { round } = room;
+    if (round) {
+      const count = Math.round(Math.PI / Math.atan(CELL / 2 / round.r));
+      for (let i = 0; i < count; i++) {
+        const angle = (i / count) * Math.PI * 2;
+        const quarter = Math.round((i / count) * 4) % 4;
+        const side = (['down', 'right', 'up', 'left'] as const)[quarter]!;
+        const off = i - Math.round((i / count) * 4) * (count / 4);
+        const at = { x: round.x + Math.sin(angle) * round.r, z: round.z + Math.cos(angle) * round.r };
+        spots.push({ ...at, turn: angle + Math.PI, side, off });
+      }
+      return spots;
+    }
+    for (const side of ['up', 'down', 'left', 'right'] as const) {
+      const out = SIDES[side];
+      const flat = out.x === 0;
+      const [from, to] = flat ? [room.x0, room.x1] : [room.z0, room.z1];
+      const line = { up: room.z0, down: room.z1, left: room.x0, right: room.x1 }[side];
+      const count = Math.round((to - from) / CELL);
+      for (let i = 0; i < count; i++) {
+        const along = from + (i + 0.5) * CELL;
+        const at = flat ? { x: along, z: line } : { x: line, z: along };
+        spots.push({ ...at, turn: Math.atan2(-out.x, -out.z), side, off: i - Math.floor((count - 1) / 2) });
+      }
+    }
+    return spots;
+  }
+  private cornersOf({ round }: Room, count: number): void {
+    const { x, z, r } = round!;
+    const far = r / Math.cos(Math.PI / count) + 0.12;
+    for (let i = 0; i < count; i++) {
+      const angle = ((i + 0.5) / count) * Math.PI * 2;
+      const post = this.put('post', x + Math.sin(angle) * far, z + Math.cos(angle) * far, angle, 0, 0);
+      post.faces = angle + Math.PI;
+    }
+  }
+  /** How high the foot of every row of walls is. Deeper down the halls get higher. */
+  private storeys({ theme, kind }: Room): readonly number[] {
+    if (theme === 'vault') return [0, STOREY, STOREY * 2];
+    return theme || (kind === 'entry' && this.hall === 'cellar') ? [0, STOREY] : [0];
+  }
+
+  /** The wall at the height of the eyes, which tells what kind of room this is. */
+  private dress(room: Room, { x, z, turn, side, off }: Spot): void {
+    const at = { x, z };
+    const even = off % 2 === 0;
+    const { theme, kind } = room;
+    switch (theme) {
+      case 'racks':
+        return this.wall(even ? 'rack' : 'wall', at, turn, even ? {} : { lantern: true });
+      case 'guard':
+        // Shields and swords wherever one looks.
+        if (off % 3 === 0) return this.wall('wall', at, turn, { torch: true });
+        return this.wall('wall', at, turn, {
+          hangs: even ? [['shield', 0.58, 2.1]] : [['arms', 0.62, 2.1, 1.15]],
+        });
+      case 'range':
+        // None beside the door, or the arrows in them go through who comes in.
+        if (side === 'up' || (side !== 'down' && even && z < room.z1 - CELL * 1.5))
+          return this.wall('wall', at, turn, { hangs: [['target', 0.3, 0, 1.05]], lantern: side === 'up' });
+        return this.wall(even ? 'wall' : 'arch', at, turn, { torch: even });
+      case 'lane':
+        return off % 3 === 1
+          ? this.wall('wall', at, turn, { torch: true })
+          : this.wall(off % 3 === 0 ? 'rack' : this.pickWall(), at, turn);
+      case 'channel':
+        return this.wall(even ? 'arch' : 'wall', at, turn, { torch: !even && off % 4 === 1 });
+      case 'vault':
+        if (side === this.headOf(room) && Math.abs(off) < 2) return this.wall('wall', at, turn);
+        return this.wall(even ? 'wall' : 'niche', at, turn, {
+          torch: even && off % 4 === 0,
+          lantern: side === this.headOf(room) && Math.abs(off) === 2,
+          hangs: even && off % 4 ? [['banner', 0.06, 0.1, 1.02]] : [],
+        });
+      default: {
+        const isHead = kind === 'throne' && side === this.headOf(room);
+        const torch = kind === 'entry' ? off === 0 : kind === 'throne' ? even === isHead : off % 3 === 0;
+        const isWide = isHead && off === 0;
+        const isBanner = isWide || (kind === 'throne' && !torch);
+        this.wall(this.pickWall(), at, turn, {
+          torch: torch && !isWide,
+          hangs: isBanner ? [[isWide ? 'bannerWide' : 'banner', isWide ? 0.04 : 0.06, 0.1, 1.02]] : [],
+        });
+      }
+    }
+  }
+  /** The side of a hall where the chest stands. */
+  private headOf({ x0, x1, z0, z1 }: Room): Side {
+    const { x, z } = this.trip.chest;
+    const [dx, dz] = [x - (x0 + x1) / 2, z - (z0 + z1) / 2];
+    return Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 'right' : 'left') : dz > 0 ? 'down' : 'up';
+  }
+  /** The walls above that, up into the dark. */
+  private raise(room: Room, { x, z, turn, side, off }: Spot): void {
+    const even = off % 2 === 0;
+    for (const y of this.storeys(room).slice(1)) {
+      const isTop = y > STOREY;
+      const isHead = side === this.headOf(room) && off === 0;
+      if (isTop && off % 3 === 0 && !isHead) this.put('rib', x, z, turn, 0, 0, y + STOREY - 0.6);
+      if (room.theme === 'vault' && side === this.headOf(room) && Math.abs(off) <= 1) {
+        // Wood from one side to the other, above the chest.
+        if (off === 0 && !isTop) {
+          const face = this.put('colossus', x, z, turn, 0, 0, y - 0.2);
+          // Somebody made a fire behind its eyes.
+          const [sin, cos] = [Math.sin(turn), Math.cos(turn)];
+          face.light = { x: x + sin * 1.6, y: y + 5.6, z: z + cos * 1.6, size: 7 };
+        }
+        this.put('wall', x, z, turn, 0, 0, y);
+        continue;
+      }
+      const thing: HallThing =
+        room.theme === 'vault'
+          ? isTop
+            ? even
+              ? 'window'
+              : 'wall'
+            : 'great'
+          : room.theme === 'racks' || room.theme === 'lane'
+            ? 'great'
+            : even
+              ? 'window'
+              : 'wall';
+      this.put(thing, x, z, turn, 0, 0, y);
+    }
+  }
+  /** What is behind a door, above it. So nobody has to guess which weapon to take. */
+  private hangSign(wall: Standing, { theme }: Room): void {
+    if (theme === 'guard' || theme === 'range')
+      this.hang(wall, theme === 'guard' ? 'signGuard' : 'signRange', 0.85, 3.55, 1.05);
+  }
+
+  private floor(room: Room): void {
+    const { round, theme } = room;
+    if (!round) return this.hall === 'cellar' ? this.lay(room) : this.pave(room);
+    const shape = made(
+      paving({
+        r: round.r,
+        ...(theme === 'channel' && { gap: [BANKS.near, BANKS.far] as const }),
+        star: theme === 'vault' ? 4.4 : theme ? 0 : 2.2,
+      }),
+      false,
+    );
+    // The channel lies across the way ahead.
+    shape.rotation.y = theme === 'channel' ? Math.PI / 2 : 0;
+    this.grounds.push({ x: round.x, z: round.z, r: round.r, shape });
+    shape.position.set(round.x, 0, round.z);
+    shape.traverse((part) => (part.receiveShadow = true));
+    this.stage.stand(shape);
+  }
+  /** One floor for the whole room, with something in it that fits who lives there. */
+  private lay({ x0, x1, z0, z1, theme }: Room): void {
+    const looks: Partial<Record<Theme, FloorLook>> = { guard: 'square', range: 'lanes', lane: 'rails' };
+    const look = (theme && looks[theme]) ?? 'plain';
+    const shape = made(slabs(x1 - x0, z1 - z0, look), false);
+    const at = { x: (x0 + x1) / 2, z: (z0 + z1) / 2 };
+    this.grounds.push({ ...at, r: Math.hypot(x1 - x0, z1 - z0) / 2, shape });
+    shape.position.set(at.x, 0, at.z);
+    shape.traverse((part) => (part.receiveShadow = true));
+    this.stage.stand(shape);
   }
   private pave({ x0, z0, x1, z1 }: Rect): void {
     const { rng, floors, hall } = this;
@@ -175,52 +418,54 @@ export class HallsView implements View {
         floors.of(id).add(x, sunk, z, (rng.int(0, 3) * Math.PI) / 2, 1.012);
       }
   }
-  /** Walls around a room, or along a corridor. */
-  private enclose(rect: Rect, n: number, openings: readonly Vec2[], isCorridor = false): void {
-    const sides: [Side, number, boolean][] = [
-      ['up', rect.z0, true],
-      ['down', rect.z1, true],
-      ['left', rect.x0, false],
-      ['right', rect.x1, false],
-    ];
-    const isThrone = this.trip.plan.rooms[n]?.kind === 'throne';
-    for (const [side, line, flat] of sides) {
-      const [from, to] = flat ? [rect.x0, rect.x1] : [rect.z0, rect.z1];
-      const inward = SIDES[side];
-      const turn = Math.atan2(-inward.x, -inward.z);
-      const count = Math.round((to - from) / CELL);
-      for (let i = 0; i < count; i++) {
-        const along = from + (i + 0.5) * CELL;
-        const at = flat ? { x: along, z: line } : { x: line, z: along };
-        const door = openings.find((o) => distance(o, at) < 1);
-        if (isCorridor) {
-          // Its ends are walls of the rooms.
-          if (!openings.some((o) => Math.abs(flat ? o.z - line : o.x - line) < 0.5))
-            this.wall('wall', at, turn);
-          continue;
-        }
-        const isStairs = n === 0 && side === 'down' && i === (count - 1) / 2;
-        if (door || isStairs) {
-          const wall = this.put('door', at.x, at.z, turn, 0, 0);
-          if (door) this.hangDoor(at, turn, wall);
-          else this.stairsUp(at);
-          continue;
-        }
-        const middle = i === Math.floor((count - 1) / 2);
-        const isHead = isThrone && !openings.some((o) => Math.abs(flat ? o.z - line : o.x - line) < 0.5);
-        this.wall(this.pickWall(), at, turn, {
-          torch: n === 0 ? middle : isThrone ? i % 2 === (isHead ? 0 : 1) : i % 3 === 1,
-          banner: isHead && middle ? 'bannerWide' : isThrone && i % 2 === 0 && !isHead ? 'banner' : null,
-        });
+  /** From one door to the next. Most of them go down. */
+  private stairs(passage: Passage): void {
+    const { hall, side, out, in: into, from, to } = passage;
+    const { rooms } = this.trip.plan;
+    const isSteep = (rooms[from]!.floor ?? 0) !== (rooms[to]!.floor ?? 0);
+    const way = SIDES[side];
+    const long = Math.abs(into.x - out.x + into.z - out.z);
+    const turn = Math.atan2(way.x, way.z);
+    if (isSteep)
+      for (let d = STAIRS.step / 2; d < long; d += STAIRS.step)
+        this.floors.of('step').add(out.x + way.x * d, 0.03, out.z + way.z * d, turn);
+    else this.pave(hall);
+    for (let d = CELL / 2; d < long; d += CELL)
+      for (const hand of [-1, 1]) {
+        const at = {
+          x: out.x + way.x * d + way.z * hand * (CELL / 2),
+          z: out.z + way.z * d - way.x * hand * (CELL / 2),
+        };
+        const wall = this.put('wall', at.x, at.z, turn - (hand * Math.PI) / 2, 0, 0);
+        if (isSteep) Object.assign(wall, { y: -STAIRS.deeper, tall: STAIRS.tall });
+        this.pose(wall);
       }
-    }
+  }
+  /** Loose stones in a door that nobody knows about. */
+  private pileUp({ x, z, turn }: Spot, way: number): void {
+    const copies = this.things.of('crack');
+    const light = { x: x + Math.sin(turn) * 0.5, y: 1.3, z: z + Math.cos(turn) * 0.5 };
+    const dark = this.stage.halo(light, palette.wayOn, 2.6, true);
+    this.crack = { copies, slot: copies.add(x, 0, z, turn), way, light, dark };
+  }
+  private breakCrack(): void {
+    const { crack, stage, trip } = this;
+    if (!crack) return;
+    crack.copies.hide(crack.slot);
+    crack.dark();
+    this.crack = null;
+    const { out } = trip.plan.passages[crack.way]!;
+    stage.shake(0.45);
+    for (const y of [0.5, 1.3, 2.1])
+      stage.chips.burst({ ...out, y }, palette.halls[this.hall].stone, 12, { speed: 6, up: 4, size: 0.26 });
+    stage.dust({ ...out, y: 0.6 }, 26, 0.5);
   }
   private pickWall(): HallThing {
     const { rng } = this;
     const k = rng.next();
     return k < 0.56 ? 'wall' : k < 0.72 ? 'arch' : k < 0.86 ? 'niche' : 'window';
   }
-  private put(thing: HallThing, x: number, z: number, turn: number, r: number, up = STUB): Standing {
+  private put(thing: HallThing, x: number, z: number, turn: number, r: number, up = STUB, y = 0): Standing {
     const copies = this.things.of(thing);
     const s: Standing = {
       ...{
@@ -232,47 +477,62 @@ export class HallsView implements View {
         copies,
         slot: copies.add(x, 0, z, turn),
         up,
+        y,
+        tall: 1,
+        faces: r ? null : turn,
+        curb: null,
+        isDark: false,
         hangs: [],
         dark: null,
         light: null,
       },
     };
+    if (thing === 'rack') {
+      const wall = this.things.of('wall');
+      s.curb = { copies: wall, slot: wall.add(x, 0, z, turn) };
+    }
     this.standing.push(s);
     this.pose(s);
     return s;
+  }
+  private hang(wall: Standing, id: HallThing, out: number, y: number, size = 1): Hanging['at'] {
+    const { x, z, turn } = wall;
+    const copies = this.things.of(id);
+    const spot = [x + Math.sin(turn) * out, y, z + Math.cos(turn) * out] as const;
+    wall.hangs.push({ copies, slot: copies.add(...spot, turn, size), at: spot, turn, size });
+    return spot;
   }
   private wall(
     thing: HallThing,
     at: Vec2,
     turn: number,
-    { torch = false, banner = null }: { torch?: boolean; banner?: 'banner' | 'bannerWide' | null } = {},
+    { torch = false, lantern = false, hangs = [] }: Trim = {},
   ): void {
     // Something hangs there, so it needs a whole wall.
-    const wall = this.put(torch || banner ? 'wall' : thing, at.x, at.z, turn, 0, 0);
+    const wall = this.put(torch || hangs.length ? 'wall' : thing, at.x, at.z, turn, 0, 0);
     const [sin, cos] = [Math.sin(turn), Math.cos(turn)];
-    const hang = (id: HallThing, out: number, y: number, size = 1) => {
-      const copies = this.things.of(id);
-      const spot = [at.x + sin * out, y, at.z + cos * out] as const;
-      wall.hangs.push({ copies, slot: copies.add(...spot, turn, size), at: spot, turn, size });
-      return spot;
-    };
+    for (const [id, out, y, size] of hangs) this.hang(wall, id, out, y, size);
     if (torch) {
-      const [x, y, z] = hang('torch', TORCH.out - 0.04, TORCH.high, TORCH.size);
+      const [x, y, z] = this.hang(wall, 'torch', TORCH.out - 0.04, TORCH.high, TORCH.size);
       const copies = this.things.of('flame');
       const fire = { x: x + sin * 0.34, y: y + 0.35, z: z + cos * 0.34 };
       this.torches.push({ ...fire, copies, slot: copies.add(fire.x, fire.y, fire.z), turn, wall });
       wall.light = { ...fire, y: fire.y + 0.25, size: 5.2 };
-    } else if (banner) hang(banner, banner === 'banner' ? 0.06 : 0.04, 0.1, 1.02);
-    else if (this.hall === 'iron' && thing === 'wall' && this.rng.chance(0.45)) hang('arms', 0.62, 2.1, 1);
+    }
+    if (lantern) {
+      const [x, y, z] = this.hang(wall, 'lantern', LANTERN.out, LANTERN.high, 1.25);
+      wall.light = { x, y: y + 0.4, z, size: 6.5 };
+    } else if (torch || hangs.length) return;
+    else if (this.hall === 'iron' && thing === 'wall' && this.rng.chance(0.45))
+      this.hang(wall, 'arms', 0.62, 2.1, 1);
     else if (thing === 'niche') wall.light = { x: at.x + sin * 0.5, y: 1.5, z: at.z + cos * 0.5, size: 2 };
   }
-  private hangDoor(at: Vec2, turn: number, wall: Standing): void {
+  private hangDoor({ x, z }: Vec2, turn: number, wall: Standing, way: number): void {
     const copies = this.things.of('bars');
     this.doors.push({
-      ...at,
-      turn,
+      ...{ x, z, turn, way },
       copies,
-      slot: copies.add(at.x, 0, at.z, turn),
+      slot: copies.add(x, 0, z, turn),
       shut: 0,
       isShut: false,
       wall,
@@ -295,15 +555,13 @@ export class HallsView implements View {
     }
   }
   /** Bones, and what grows along the walls. Nobody walks there, so nothing is in the way. */
-  private strew(room: Rect, n: number): void {
+  private strew({ fittings, kind, casks = [], plates = [] }: Room, edge: readonly Spot[]): void {
     const { rng, things, trip } = this;
-    const { fittings, kind } = trip.plan.rooms[n]!;
     const doors = trip.plan.passages.flatMap(({ out, in: into }) => [out, into]);
-    const spots: (readonly [Vec2, number])[] = [];
-    for (let x = room.x0 + CELL / 2; x < room.x1; x += CELL)
-      spots.push([{ x, z: room.z0 + 0.95 }, 0], [{ x, z: room.z1 - 0.95 }, Math.PI]);
-    for (let z = room.z0 + CELL / 2; z < room.z1; z += CELL)
-      spots.push([{ x: room.x0 + 0.95, z }, Math.PI / 2], [{ x: room.x1 - 0.95, z }, -Math.PI / 2]);
+    const taken = [...fittings, ...[...casks, ...plates].map(({ x, z }) => ({ x, z, r: 1 }))];
+    const spots = edge.map(
+      ({ x, z, turn }) => [{ x: x + Math.sin(turn) * 0.95, z: z + Math.cos(turn) * 0.95 }, turn] as const,
+    );
     let count = kind === 'throne' ? 9 : 7;
     for (const [spot, turn] of rng.shuffle(spots)) {
       if (!count) break;
@@ -312,13 +570,34 @@ export class HallsView implements View {
         z: spot.z + Math.sin(turn) * rng.range(-1, 1),
       };
       if (doors.some((door) => distance(door, at) < 2.8)) continue;
-      if (fittings.some((other) => distance(other, at) < other.r + 1.3)) continue;
+      if (taken.some((other) => distance(other, at) < other.r + 1.3)) continue;
       count -= 1;
       const k = rng.next();
       const id = k < 0.42 ? 'growth' : k < 0.78 ? 'growthSmall' : 'bones';
       const size = rng.range(0.8, 1.1);
       if (id === 'bones') things.of(id).add(at.x, 0, at.z, rng.range(0, 6), size);
       else this.put(id, at.x, at.z, turn, 0.01, 0);
+    }
+  }
+  /** What somebody hid behind a wall, by the light of candles that never went out. */
+  private treasure({ x0, x1, z0, z1 }: Room): void {
+    const { things, rng, stage } = this;
+    const [x, z] = [(x0 + x1) / 2, (z0 + z1) / 2];
+    for (const [dx, dz, size] of [
+      [0.6, -3.6, 1.7],
+      [-0.9, -4, 1.2],
+      [2, -4.1, 1.3],
+      [3.9, 0.3, 1.4],
+      [4.1, -1.4, 1],
+    ] as const)
+      things.of('gold').add(x + dx, 0, z + dz, rng.range(0, 6), size);
+    for (const [dx, dz] of [
+      [-2.3, -4.2],
+      [4.1, 1.9],
+      [-3.9, 3.9],
+    ] as const) {
+      things.of('candles').add(x + dx, 0, z + dz, rng.range(0, 6), 1.2);
+      stage.halo({ x: x + dx, y: 0.7, z: z + dz }, palette.halls[this.hall].flame[0], 2.6, true);
     }
   }
   /** The chest of the captain, and what did not fit in it. */
@@ -348,7 +627,7 @@ export class HallsView implements View {
 
   update(): void {
     const { trip, stage } = this;
-    if (trip.cleared + 1 > this.shown) this.build(trip.cleared + 1);
+    this.reveal();
     for (const door of this.doors) this.moveDoor(door);
     for (const thing of this.breakable) {
       if (thing.isGone || !trip.isBroken(thing.fitting)) continue;
@@ -356,6 +635,12 @@ export class HallsView implements View {
       thing.copies.remove(thing.slot);
     }
     this.openLid();
+    // Whoever looks closely sees that there is something behind the stones.
+    if (this.crack && now(3)) {
+      const { x, z } = this.crack.light;
+      const at = { x: x + random(-0.5, 0.5), y: random(0.3, 2.3), z: z + random(-0.5, 0.5) };
+      stage.sparks.add(at, palette.wayOn, { velocity: [0, 0.35, 0], size: 0.12, life: 1.6, wander: 0.3 });
+    }
     this.burn();
     this.lead();
     const { position } = trip.hero;
@@ -377,6 +662,10 @@ export class HallsView implements View {
       );
     }
   }
+  dispose(): void {
+    for (const { shape } of this.grounds)
+      shape.traverse((part) => void (isSolidMesh(part) && part.geometry.dispose()));
+  }
   /** Light at the door that leads on, or at the chest. */
   private lead(): void {
     const { trip, stage } = this;
@@ -384,7 +673,10 @@ export class HallsView implements View {
     const key = at ? `${at.x.toFixed(1)},${at.z.toFixed(1)}` : '';
     if (key !== (this.beacon?.at ?? '')) {
       this.beacon?.dark();
-      this.beacon = at && { at: key, dark: stage.halo({ ...at, y: 0.9 }, palette.wayOn, 4.2, true) };
+      this.beacon = at && {
+        at: key,
+        dark: stage.halo({ ...at, y: 0.9 }, palette.wayOn, trip.task ? 2.6 : 4.2, true),
+      };
     }
     if (!at || !now(7)) return;
     const spot = { x: at.x + random(-0.9, 0.9), y: 0.1, z: at.z + random(-0.9, 0.9) };
@@ -392,11 +684,7 @@ export class HallsView implements View {
   }
   private moveDoor(door: Door): void {
     const { trip, stage } = this;
-    const { passages } = trip.plan;
-    const isAt = (at: Vec2) => distance(at, door) < 1;
-    const n = passages.findIndex((passage) => isAt(passage.out) || isAt(passage.in));
-    const isOut = isAt(passages[n]!.out);
-    const isShut = isOut ? trip.cleared < n : trip.fighting && trip.room === n + 1;
+    const isShut = !trip.isOpen(door.way);
     if (isShut !== door.isShut) {
       door.isShut = isShut;
       // Those that nobody saw open stand as they are.
@@ -445,7 +733,7 @@ export class HallsView implements View {
     let shortest = Infinity;
     torches.forEach((torch, i) => {
       const { copies, slot, x, y, z, turn, wall } = torch;
-      if (wall.up < 0.9) return copies.hide(slot);
+      if (wall.up < 0.9 || wall.isDark) return copies.hide(slot);
       const flicker = 1 + Math.sin(frame.time * 11 + i * 2.1) * 0.08 + Math.sin(frame.time * 17 + i) * 0.07;
       copies.set(slot, x, y, z, turn + Math.sin(frame.time * 3 + i) * 0.3, 1.05, flicker * 1.05);
       const d = distance(torch, position);
@@ -458,27 +746,53 @@ export class HallsView implements View {
       shortest = d;
       closest = torch;
     });
+    // The chest of a captain shines on everything around it.
+    const { chest } = trip;
+    const isVault = trip.plan.rooms[trip.room]!.theme === 'vault';
     // There is one real lamp, and it hangs at the torch beside the hero.
     const { lamp } = stage;
     const near = closest as Torch | null;
     lamp.color.set(colors[0]);
+    lamp.distance = isVault ? 22 : 11;
+    if (isVault) {
+      const [sin, cos] = [Math.sin(chest.turn), Math.cos(chest.turn)];
+      const flicker = 1 + Math.sin(frame.time * 9) * 0.05;
+      lamp.intensity += (100 * flicker - lamp.intensity) * smooth(2);
+      const high = stage.heightAt(chest.x, chest.z) + 4.6;
+      return void lamp.position.set(chest.x + sin * 3.4, high, chest.z + cos * 3.4);
+    }
     lamp.intensity += ((near && shortest < 13 ? 26 : 0) - lamp.intensity) * smooth(5);
     if (near && distance(near, lamp.position) > 0.5 && lamp.intensity < 24) {
       const sin = Math.sin(near.turn);
-      lamp.position.set(near.x + sin * 0.8, near.y + 0.5, near.z + Math.cos(near.turn) * 0.8);
+      lamp.position.set(
+        near.x + sin * 0.8,
+        stage.heightAt(near.x, near.z) + near.y + 0.5,
+        near.z + Math.cos(near.turn) * 0.8,
+      );
     } else if (near && distance(near, lamp.position) > 1.2) lamp.intensity *= 1 - smooth(9);
   }
 
   /** Whatever stands between the camera and the fight sinks into the floor. */
-  clearView(hero: Vec2, foes: readonly Vec2[]): void {
+  clearView(hero: Vec2, foes: readonly Vec2[], dark: number): void {
     const { position: eye } = this.stage.camera;
     const far = Math.hypot(hero.x - eye.x, hero.z - eye.z) || 1;
     const [dx, dz] = [(hero.x - eye.x) / far, (hero.z - eye.z) / far];
+    for (const { shape, x, z, r } of this.grounds)
+      shape.visible = Math.hypot(x - eye.x, z - eye.z) - r < dark;
     for (const s of this.standing) {
+      // Nobody sees what lies in the dark, and a whole dungeon is a lot to draw.
+      const isDark = Math.hypot(s.x - eye.x, s.z - eye.z) > dark;
+      if (isDark !== s.isDark) {
+        s.isDark = isDark;
+        this.pose(s);
+      }
+      if (isDark) continue;
       const along = (s.x - eye.x) * dx + (s.z - eye.z) * dz;
+      const isBehind =
+        s.faces !== null && (eye.x - s.x) * Math.sin(s.faces) + (eye.z - s.z) * Math.cos(s.faces) < 0.3;
       const isBefore = s.r
         ? along < far && (this.between(hero, s, s.r) || foes.some((foe) => this.between(foe, s, s.r)))
-        : along < far - BEFORE;
+        : isBehind || along < far - BEFORE;
       const goal = isBefore ? STUB : 1;
       if (Math.abs(s.up - goal) < 0.002) {
         if (s.up === goal) continue;
@@ -488,9 +802,18 @@ export class HallsView implements View {
     }
   }
   private pose(s: Standing): void {
-    const { copies, slot, x, z, turn, up, hangs, light } = s;
-    copies.set(slot, x, 0, z, turn, 1, Math.max(0.02, up));
-    const isWhole = up > 0.9;
+    const { copies, slot, x, z, turn, up, y, tall, hangs, light } = s;
+    // A wall above another one comes down with it, and nothing is left of it in the end.
+    const isGone = up < 0.3 && (y > 0 || s.curb !== null);
+    if (s.curb && isGone) s.curb.copies.set(s.curb.slot, x, y, z, turn, 1, up);
+    else s.curb?.copies.hide(s.curb.slot);
+    if (isGone) copies.hide(slot);
+    else copies.set(slot, x, y > 0 ? y * up : y, z, turn, 1, Math.max(0.02, up) * tall);
+    if (s.isDark) {
+      copies.hide(slot);
+      s.curb?.copies.hide(s.curb.slot);
+    }
+    const isWhole = up > 0.9 && !s.isDark;
     for (const { copies: what, slot: n, at, turn: way, size } of hangs)
       if (isWhole) what.set(n, ...at, way, size);
       else what.hide(n);

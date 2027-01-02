@@ -49,7 +49,7 @@ export class FighterView implements View {
       bow: end(this.arms.bow.left, 0.5),
       staff: end(this.arms.staff.right, 0.93),
     };
-    stage.root.add(this.figure.object);
+    stage.stand(this.figure.object);
 
     const gold = [palette.gold, palette.goldLight];
     const { position } = this.figure.object;

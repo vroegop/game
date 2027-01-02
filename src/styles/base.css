@@ -337,6 +337,13 @@ img {
 .coach--dungeon {
   bottom: auto;
   top: calc(var(--top) + 150px);
+  width: max-content;
+  max-width: calc(100% - 40px);
+}
+.coach.coach--dungeon p {
+  white-space: normal;
+  text-align: center;
+  text-wrap: balance;
 }
 /* Above the boat, because the wheel and the map are below it. */
 .coach--sea {
@@ -409,10 +416,10 @@ img {
 /* Light on a weapon or an arrowhead. */
 .gleam > * {
   position: absolute;
-  left: -30px;
-  top: -30px;
-  width: 60px;
-  height: 60px;
+  left: calc(var(--gleam, 60px) / -2);
+  top: calc(var(--gleam, 60px) / -2);
+  width: var(--gleam, 60px);
+  height: var(--gleam, 60px);
 }
 .gleam i {
   border-radius: 50%;

@@ -1,5 +1,6 @@
 import { BatchedMesh, type Color, Euler, Group, type Material, Matrix4, Quaternion, Vector3 } from 'three';
-import type { Area, Relief } from '../../core/home/relief';
+import type { Area } from '../../core/home/relief';
+import type { Heights } from './heights';
 import type { Copies } from './flock';
 import { coarse, type Part } from './geometry';
 import { shadeAlone } from './shade';
@@ -77,7 +78,7 @@ export class Assortment<Id extends string> {
   /** Every copy of every part, to change its shape. */
   private readonly copies: { part: PlacedPart; instance: number }[] = [];
   private isFar = false;
-  private readonly relief: Relief | null;
+  private readonly relief: Heights | null;
   /** The copies of every model that is in use. */
   private readonly used = new Map<Id, FreeCopies>();
   private readonly settlers: ((area: Area) => void)[] = [];
@@ -86,7 +87,7 @@ export class Assortment<Id extends string> {
   constructor(
     models: ReadonlyMap<Id, readonly Part[]>,
     { room = 32, cast = true, farCells = 0 } = {},
-    relief: Relief | null = null,
+    relief: Heights | null = null,
   ) {
     this.relief = relief;
     const shades = new Map<Part[0], Part[0] | null>();
