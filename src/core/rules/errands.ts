@@ -1,8 +1,9 @@
 import {
+  effortOf,
   ERRAND,
   findsOf,
+  isHardWon,
   WAY_IDS,
-  worthOf,
   type FindKind,
   type GoodId,
   type Goods,
@@ -86,7 +87,11 @@ function weighted(list: readonly { good: GoodId; weight: number }[], rng: Rng): 
   return (list.find(({ weight }) => (left -= weight) < 0) ?? list.at(-1))?.good;
 }
 
-/** So much of each that all of it has this worth. `more` gives another kind when the chest cannot hold enough of these. */
+/**
+ * So much of each that all of it has this worth, and at least one. What is hard to get counts for more (`effortOf`), so
+ * there is less of it. `more` gives another kind when the chest cannot hold
+ * enough of these.
+ */
 function fill(
   kinds: readonly GoodId[],
   worth: number,
@@ -99,21 +104,22 @@ function fill(
   const add = (good: GoodId, value: number) => {
     const has = goods[good] ?? 0;
     const room = Math.floor(stock.limit(good, land) * ERRAND.ofStorage) - has;
-    const n = Math.min(room, Math.max(has ? 0 : 1, Math.round(value / worthOf(good))));
+    const n = Math.min(room, Math.max(has ? 0 : 1, Math.round(value / effortOf(good))));
     if (n <= 0) return;
     goods[good] = has + n;
-    left -= n * worthOf(good);
+    left -= n * effortOf(good);
   };
   const [main, ...sides] = kinds as [GoodId, ...GoodId[]];
   add(main, sides.length ? worth * ERRAND.main : worth);
-  sides.forEach((good, i) => add(good, left / (sides.length - i)));
-  for (const good of kinds) add(good, left);
-  // The chest holds too little of these, so something common fills the basket.
+  for (const good of sides) add(good, (worth * (1 - ERRAND.main)) / sides.length);
+  // What is left goes to what is easy to get, so that a small chest never means a basket full of fish.
+  for (const good of kinds) if (!isHardWon(good)) add(good, left);
+  // The chest holds too little of these, so something else fills the basket.
   const other = left > worth * 0.15 ? more() : undefined;
   if (other) {
     const last = kinds.length < ERRAND.kinds ? null : kinds.at(-1)!;
     if (last) {
-      left += goods[last]! * worthOf(last);
+      left += goods[last]! * effortOf(last);
       delete goods[last];
     }
     add(other, left);
