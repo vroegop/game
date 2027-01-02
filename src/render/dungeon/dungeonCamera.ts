@@ -6,7 +6,7 @@ import { ui } from '../../app/scale';
 import { RING } from '../../core/data';
 import { angleDelta, clamp, distance, headingTo, lerpAngle } from '../../core/math';
 import type { Vec2 } from '../../core/math';
-import type { Theme } from '../../core/dungeon/plan';
+import { isGreat, type Theme } from '../../core/dungeon/plan';
 import type { Foe } from '../../core/dungeon/foe';
 import type { DungeonRun } from '../../core/dungeon/dungeon';
 import { frame, smooth } from '../engine/frame';
@@ -31,6 +31,13 @@ const WIDE: Partial<Record<Theme, { back: number; low: number; fog: readonly [nu
   lane: { back: 2, low: 0.02, fog: [22, 50] },
   channel: { back: 2.6, low: 0, fog: [22, 50] },
   vault: { back: 3.4, low: 0.05, fog: [28, 64] },
+  glade: { back: 1.5, low: 0.04, fog: [20, 46] },
+  library: { back: 1, low: 0, fog: [20, 46] },
+  // Nobody sees far in the dark, and that is what the buds are for.
+  grove: { back: 1.6, low: 0, fog: [13, 30] },
+  thicket: { back: 3, low: -0.1, fog: [24, 52] },
+  hollow: { back: 3.4, low: -0.04, fog: [25, 56] },
+  heart: { back: 3.8, low: 0.05, fog: [30, 70] },
 };
 /** Who comes into the hall of a captain sees all of it first: steps back, how low, and for how long. */
 const REVEAL = { back: 8, low: 0.14, up: 3.4, seconds: 3 } as const;
@@ -82,10 +89,7 @@ export class DungeonCamera implements View {
     this.halls = halls;
     this.fighter = fighter;
     this.at.copy(fighter.figure.object.position);
-    stage.on(
-      'roomEntered',
-      ({ isThrone }) => void (isThrone && this.room === WIDE.vault && (this.revealed = 0)),
-    );
+    stage.on('roomEntered', ({ room }) => void (isGreat(trip.plan.rooms[room]!) && (this.revealed = 0)));
     stage.on('perfectStrike', () => (this.kick = 0.6));
   }
 

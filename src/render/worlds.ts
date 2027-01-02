@@ -74,6 +74,8 @@ import { DropsView } from './dungeon/dropsView';
 import { FighterView } from './dungeon/fighterView';
 import { FoesView } from './dungeon/foesView';
 import { HallsView } from './dungeon/hallsView';
+import { LightsView } from './dungeon/lightsView';
+import { RattleView } from './dungeon/rattleView';
 import { DUNGEON_FOV, DungeonCamera } from './dungeon/dungeonCamera';
 
 /** A world is a stage with views on it, in the order in which they update. */
@@ -193,9 +195,11 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
     const fighter = new FighterView(stage, trip);
     const camera = new DungeonCamera(stage, trip, halls, fighter);
     const casks = new CasksView(stage, trip);
+    const lights = new LightsView(stage, trip, fighter);
+    const guide = new RattleView(stage, trip);
     return {
       stage,
-      views: [halls, casks, fighter, new FoesView(stage), new DropsView(stage), camera],
+      views: [halls, casks, lights, guide, fighter, new FoesView(stage), new DropsView(stage), camera],
       steer() {
         const { x, y, amount } = controls.stick;
         trip.input.heading = camera.yaw + Math.atan2(-x, -y);

@@ -90,7 +90,7 @@ function WayOn({ trip }: { trip: DungeonRun }) {
     trip.hoard
       ? 'The chest'
       : trip.task
-        ? { cask: 'The cask', plate: 'The plate' }[trip.task]
+        ? { cask: 'The cask', plate: 'The plate', light: 'The light', flower: 'The flower' }[trip.task]
         : trip.cleared + 1 === trip.rooms
           ? 'The last door'
           : 'Next door',

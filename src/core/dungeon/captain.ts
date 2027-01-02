@@ -18,6 +18,8 @@ export interface Field {
   call(foe: Foe, n: number): void;
   /** An open place about this far from the hero. */
   openSpot(distance: number): Vec2;
+  /** Whether a light shines here, which then goes out. Seconds that somebody who lands in it sees nothing, or 0. */
+  dazzled(foe: Foe): number;
   warned(foe: Foe): void;
   leapt(foe: Foe): void;
   blinked(foe: Foe, from: Vec2): void;
@@ -97,6 +99,8 @@ export class Captain {
     foe.body.lift = 0;
     if (this.more) this.next = 0.12;
     else this.dizzy = CAPTAIN_MOVES.skitter.dizzy;
+    const blind = field.dazzled(foe);
+    if (blind) this.stun(foe, blind, true);
   }
   /** It was hit. Whisper vanishes with every third of its health. Returns whether it did. */
   vanishes(foe: Foe, field: Field): boolean {

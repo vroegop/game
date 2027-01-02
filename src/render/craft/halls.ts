@@ -7,6 +7,7 @@ import { dye } from '../engine/paint';
 import { palette } from '../palette';
 import { block, faceted, shapes, smooth } from './block';
 import { cellarParts, type CellarThing } from './cellar';
+import { rootParts, type RootThing } from './rootwork';
 import { sweep } from './sweep';
 
 /** What the halls below are made of. Each hall has the same pieces in its own colors. */
@@ -16,7 +17,8 @@ export type HallThing =
   | ('torch' | 'flame' | 'banner' | 'bannerWide' | 'candles' | 'arms')
   | ('barrel' | 'crate' | 'gold' | 'rocks' | 'bones' | 'growth' | 'growthSmall')
   | ('chest' | 'lid' | 'bars')
-  | CellarThing;
+  | CellarThing
+  | RootThing;
 
 const strength = ({ r, g, b }: Color) => 1 - Math.min(r, g, b) / Math.max(r, g, b, 0.001);
 const isGrey = (color: Color) => strength(color) < 0.45;
@@ -291,5 +293,6 @@ export function hallParts(models: Models, hall: HallId): Map<HallThing, readonly
     ['lid', models.parts('hoardLid')],
     ['bars', bars()],
     ...(hall === 'cellar' ? cellarParts() : []),
+    ...(hall === 'roots' ? rootParts(models) : []),
   ]);
 }

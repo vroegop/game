@@ -571,6 +571,13 @@ export interface GameEvents {
   wallBroken: { at: Vec2 };
   /** A cask as large as a house, around the hammer of Grumm. */
   tunBroken: { at: Vec2 };
+  /** A light jumped to the hero, into a flower, or back to where it came from. */
+  lightMoved: { at: Vec2; to: 'hero' | 'flower' | 'back' };
+  /** A bud opened beside the hero, or its light went out. */
+  budOpened: { at: Vec2 };
+  budClosed: { at: Vec2 };
+  /** A captain landed in the light of a bud, and sees nothing for a while. */
+  foeDazzled: { foe: Foe };
   /** A captain sees stars. */
   foeDizzy: { foe: Foe };
   /** A barrel or a crate. */

@@ -45,7 +45,7 @@ export const DUNGEONS = {
     difficulty: 2,
     hall: 'roots',
     danger: 3,
-    rooms: 3,
+    rooms: 6,
     sword: 2,
   },
   chapel: {
@@ -231,6 +231,23 @@ export const CASK = {
 } as const;
 /** The great casks around Grumm. The hammer gets stuck in one, and then it takes more harm for so long. */
 export const TUN = { radius: 1.75, dizzy: 4.2, open: 1.75 } as const;
+/** Flowers that hold a light. Roots flee from it, and skeletons cannot stand it. */
+export const LIGHT = {
+  /** Nobody walks through a flower. */
+  radius: 0.45,
+  /** From this close a light jumps over, and it does not jump back until the hero was this far away. */
+  touch: 1.45,
+  leaves: 2.3,
+  /** How far a bud shines, for how many seconds, and how long it sleeps after that. */
+  shines: 4.6,
+  lasts: 9,
+  sleeps: 7,
+  /** Seconds that skeletons do nothing when one opens beside them, and how much harder blows are in its light. */
+  dazzles: 1.3,
+  weakens: 1.4,
+  /** Seconds that Skitter sees nothing after it landed in the light. */
+  blinds: 3.4,
+} as const;
 /** What a solved puzzle or a hidden room gives: coins that lie around, and sometimes a gem. */
 export const FOUND = {
   puzzle: { coins: 4, gems: 0 },

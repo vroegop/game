@@ -83,6 +83,8 @@ import {
 } from '../core/data';
 import type { Emitter } from '../core/events';
 import type { GameEvents, HintId } from '../core/gameEvents';
+import { CHOICES, FIGHT_TIPS, HALL_TIPS, PUZZLE_ASKS, PUZZLE_HINTS, SOLVED_AGAIN } from './dungeonWords';
+import { isGreat } from '../core/dungeon/plan';
 import { siteName } from '../core/home/crew';
 import type { WhyStays } from '../core/home/livestock';
 import type { SoundId, WhyNoHunt } from '../core/home/stalk';
@@ -1667,9 +1669,6 @@ const gotAll = (loot: Loot) => `You get ${lootWords(loot.map ? { ...loot, map: u
 
 /** As long as the camera shows the great hall. */
 const VAULT_SHOWN_MS = 2600;
-/** The first one says how it works, and the next only what it asks for. */
-const FIRST_PUZZLE = 'The plate needs a cask. Stand behind one, and strike when the plate shines';
-const LATER_PUZZLE = 'A cask has to get onto every plate';
 function connectDungeon(events: Emitter<GameEvents>): void {
   events.on('roomEntered', ({ room, isThrone }) => {
     const { trip } = useGame.getState().game;
@@ -1680,14 +1679,19 @@ function connectDungeon(events: Emitter<GameEvents>): void {
     audio.setHeat(
       Math.min(1, 0.3 + dangerOf(trip.id, trip.plan.rooms[room]!.level) * 0.05 + (isThrone ? 0.3 : 0)),
     );
+    const { theme: here } = trip.plan.rooms[room]!;
+    const first = here && FIGHT_TIPS[here];
+    if (first && !useGame.getState().game.player.hunts.conquered.includes(trip.id)) say(...first);
     if (!isThrone) return;
     const { hunts } = useGame.getState().game.player;
     const id = captainOf(trip.id);
     const { tip, later } = captainInfo(id);
     // Who beat it before knows how it fights, and hears what is new.
-    const words = rankOf(trip.id) > 1 && hunts.rankOf(id) ? later : tip;
+    const { theme } = trip.plan.rooms[room]!;
+    const ofHall = hunts.conquered.includes(trip.id) ? undefined : theme && HALL_TIPS[theme];
+    const words = ofHall ?? (rankOf(trip.id) > 1 && hunts.rankOf(id) ? later : tip);
     // First the hall is seen, and nothing covers it.
-    const waits = trip.plan.rooms[room]!.theme === 'vault' ? VAULT_SHOWN_MS : 0;
+    const waits = isGreat(trip.plan.rooms[room]!) ? VAULT_SHOWN_MS : 0;
     window.setTimeout(() => {
       if (useGame.getState().game.trip === trip && !trip.result) say(captainName(id), words, { picture: id });
     }, waits);
@@ -1701,7 +1705,7 @@ function connectDungeon(events: Emitter<GameEvents>): void {
       // Who solved it on an earlier visit can walk on, and may not know that it still gives something.
       if (trip.done.has(room))
         return say('A puzzle', 'The way is open, but solving it still gives something');
-      return say('A puzzle', theme === 'racks' ? FIRST_PUZZLE : LATER_PUZZLE);
+      return say('A puzzle', (theme && PUZZLE_ASKS[theme]) ?? '');
     }
     if (kind !== 'hidden') return;
     audio.play('chest');
@@ -1732,15 +1736,42 @@ function connectDungeon(events: Emitter<GameEvents>): void {
     audio.play('solved');
     haptic('success');
     const { trip } = useGame.getState().game;
+    const theme = trip?.plan.rooms[room]!.theme;
     if (!isNew)
-      return say('Somebody hid something here', 'The plates gave you a little treasure', { picture: 'gem' });
+      return say(
+        'Somebody hid something here',
+        (theme && SOLVED_AGAIN[theme]) ?? 'The flowers gave you a little treasure',
+        { picture: 'gem' },
+      );
     if (trip?.plan.passages.some(({ from, isChoice }) => from === room && isChoice))
-      return say('Two doors open, take one', 'Guards behind the shield, archers behind the target');
+      return say('Two doors open, take one', (theme && CHOICES[theme]) ?? '');
     say('The way on is open');
   });
   events.on('puzzleHint', () => {
     audio.play('bones');
-    say('Rattle has an idea', 'Push or strike the cask along the arrows', { picture: 'rattle' });
+    const { trip } = useGame.getState().game;
+    const theme = trip?.plan.rooms[trip.room]!.theme;
+    say('Rattle has an idea', (theme && PUZZLE_HINTS[theme]) ?? '', { picture: 'rattle' });
+  });
+  events.on('lightMoved', ({ to }) => {
+    audio.play(to === 'hero' ? 'lightTaken' : 'lightGiven');
+    haptic('light');
+    if (to === 'back') return say('The light went back', 'It stays in its own cave');
+    const { trip } = useGame.getState().game;
+    if (trip?.plan.rooms[trip.room]!.gates) audio.play('rootsMove');
+  });
+  events.on('budOpened', () => {
+    audio.play('lightGiven');
+    haptic('light');
+  });
+  events.on('budClosed', () => audio.play('lightGone'));
+  events.on('foeDazzled', ({ foe }) => {
+    audio.play('solved');
+    haptic('medium');
+    if (foe.captain)
+      say(`${captainInfo(foe.captain.id).name} sees nothing`, 'Strike now, it hurts much more', {
+        picture: foe.captain.id,
+      });
   });
   events.on('tunBroken', () =>
     say('The hammer is stuck', 'Strike now, it hurts much more', { picture: 'grumm' }),

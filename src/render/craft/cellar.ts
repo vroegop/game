@@ -14,7 +14,7 @@ export type CellarThing =
   | ('signGuard' | 'signRange' | 'shield' | 'target' | 'crack');
 
 /** Triangles that know their color. Every one looks in its own way, as planks do. */
-class Shape {
+export class Shape {
   private readonly corners: number[] = [];
   private readonly colors: number[] = [];
   quad(a: Triple, b: Triple, c: Triple, d: Triple, color: Color): void {
@@ -36,7 +36,7 @@ class Shape {
     return shape;
   }
 }
-const shaded = (color: string, by: number) => new Color(color).multiplyScalar(by);
+export const shaded = (color: string, by: number) => new Color(color).multiplyScalar(by);
 
 /** How wide a barrel is from one end to the other. */
 const BULGE = [
@@ -124,7 +124,12 @@ function barrel({ r, long, planks, end: isEnd = false, plain = false }: Barrel):
   }
   return shape.done();
 }
-function put(group: Group, shape: BufferGeometry, at: Triple = [0, 0, 0], turn: Triple = [0, 0, 0]): void {
+export function put(
+  group: Group,
+  shape: BufferGeometry,
+  at: Triple = [0, 0, 0],
+  turn: Triple = [0, 0, 0],
+): void {
   const mesh = new Mesh(shape, paint);
   mesh.position.set(...at);
   mesh.rotation.set(...turn);
@@ -293,7 +298,7 @@ function ramp(): readonly Part[] {
 }
 
 /** A board on two chains. `thing` is drawn on it. */
-function sign(thing: (g: Group) => void): readonly Part[] {
+export function sign(thing: (g: Group) => void): readonly Part[] {
   const g = new Group();
   const [wood, light] = palette.crateWood;
   block(g, shapes.box, { color: light, at: [0, 0, 0], size: [1.9, 1.75, 0.14] });
@@ -306,7 +311,7 @@ function sign(thing: (g: Group) => void): readonly Part[] {
   thing(g);
   return bake(g);
 }
-function roundShield(g: Group, r: number, z: number, [cloth, trim]: readonly [string, string]): void {
+export function roundShield(g: Group, r: number, z: number, [cloth, trim]: readonly [string, string]): void {
   const flat = [Math.PI / 2, 0, 0] as const;
   const disc = (color: string, wide: number, at: number, high: number) =>
     block(g, shapes.cylinder, { color, at: [0, 0, z + at], size: [wide, high, wide], turn: flat });

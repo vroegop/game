@@ -1233,7 +1233,7 @@ test('beats the captain of a dungeon and brings its treasure home', async ({ pag
   await loaded(page);
 
   // The rooms before it are a matter of time, so this goes straight to the captain and makes it weak.
-  await enterRoom(page, 3);
+  await enterRoom(page, 4);
   await expect.poll(() => ask(page, (g) => g.trip!.boss?.captain?.id), { timeout: 30_000 }).toBe('skitter');
   await expect(page.getByText('Skitter the Leaper').first()).toBeVisible();
   await expect
