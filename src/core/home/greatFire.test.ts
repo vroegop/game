@@ -96,7 +96,7 @@ function start(state?: GameState) {
       if (home.offer?.id === 'repair') home.accept();
       run(1);
     }
-    run(5);
+    run(4);
   };
   const settle = (id: keyof typeof HOMES) => {
     home.folk.promise(id);

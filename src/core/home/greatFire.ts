@@ -1,4 +1,5 @@
 import {
+  SWING,
   FIRE_IDS,
   GREAT_FIRE,
   GREAT_FIRES,
@@ -213,7 +214,7 @@ export class GreatFire implements Vec2 {
     home.hero.look(this);
     const { edge: at } = this;
     home.hero.perform(now.move, {
-      speed: home.player.speed('mining') * (now.move === 'use' ? 0.8 : 1.7),
+      speed: home.player.speed('mining') * (now.move === 'use' ? 0.8 : SWING[now.move]),
       onImpact: () => {
         this.blows -= 1;
         home.events.emit('fireBlow', { fire: this.id, at, move: now.move });

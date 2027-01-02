@@ -214,7 +214,7 @@ describe('gathering', () => {
     run(5);
     expect(felled).toHaveLength(0);
     home.accept();
-    run(5);
+    run(9);
     expect(felled).toHaveLength(1);
     // The logs wait on the ground.
     const logs = () => home.loose.filter((l) => l.what === 'wood').length;

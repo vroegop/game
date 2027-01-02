@@ -1,4 +1,5 @@
 import {
+  SWING,
   DUNGEON_IDS,
   dungeonAt,
   dungeonInfo,
@@ -164,7 +165,7 @@ export class Dungeons {
     this.home.holdFor('mine');
     hero.look(at);
     hero.perform('mine', {
-      speed: player.speed('mining') * 1.7,
+      speed: player.speed('mining') * SWING.mine,
       onImpact: () => {
         const build = crew.of(id);
         if (!build) return;
