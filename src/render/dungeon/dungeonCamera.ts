@@ -2,6 +2,7 @@ import { MathUtils, Vector3 } from 'three';
 import { showsCircle } from '../../app/circles';
 import { controls } from '../../app/controls';
 import { overlay, THREATS } from '../../app/overlay';
+import { ui } from '../../app/scale';
 import { RING } from '../../core/data';
 import { angleDelta, clamp, distance, headingTo, lerpAngle } from '../../core/math';
 import type { Vec2 } from '../../core/math';
@@ -33,6 +34,9 @@ const WIDE: Partial<Record<Theme, { back: number; low: number; fog: readonly [nu
 };
 /** Who comes into the hall of a captain sees all of it first: steps back, how low, and for how long. */
 const REVEAL = { back: 8, low: 0.14, up: 3.4, seconds: 3 } as const;
+/** The arrow keeps this far from the top, where the hearts and the words are, and from the sides, in pixels of the interface. */
+const MARK_TOP = 264;
+const MARK_SIDE = 30;
 /** Foes within this many paces of the hero are part of the fight. */
 const FIGHT = 6.5;
 /** Archers and mages strike from further away. */
@@ -228,10 +232,12 @@ export class DungeonCamera implements View {
     if (!shown || !isCircle) overlay.place('aim', null);
     if (!shown) return;
     const { x, z } = shown.body.position;
+    const middle = (RING.from + RING.to) / 2;
     if (!isCircle) {
-      const isLate = !perfect && ring > RING.from;
-      const part = perfect ? 1 : isLate ? 0 : ring / RING.from;
-      drawMark('strike-mark', stage.toScreen(x, headOf(shown) + 0.35, z), {
+      // It lands in the middle of the right time, where the two rings meet. So a bit early or late is fine too.
+      const isLate = !perfect && ring > middle;
+      const part = isLate ? 0 : Math.min(1, ring / middle);
+      drawMark('strike-mark', this.overTarget(shown), {
         drop: 1 - part,
         isRight: perfect,
         isLate,
@@ -241,10 +247,26 @@ export class DungeonCamera implements View {
     overlay.place('aim', stage.toScreen(x, chestOf(shown), z));
     const aim = overlay.get('aim');
     if (!aim) return;
-    const middle = (RING.from + RING.to) / 2;
     aim.style.setProperty('--size', String(Math.max(0.8, 1 + (middle - ring) * 2.6)));
     aim.style.setProperty('--shine', String(ring > RING.to ? 0.25 : 0.4 + ring * 0.6));
     aim.classList.toggle('gold', perfect);
+  }
+
+  /**
+   * Where the arrow lands: on the head, and on the chest of a captain, who is so tall that it would be far from the
+   * hero. Whoever stands high on the page gets it lower, below the words, and it never leaves the page.
+   */
+  private overTarget(foe: Foe): { x: number; y: number } | null {
+    const { stage } = this;
+    const { x, z } = foe.body.position;
+    const chest = stage.toScreen(x, chestOf(foe), z);
+    if (!chest) return null;
+    const head = foe.isBoss ? chest : (stage.toScreen(x, headOf(foe) + 0.35, z) ?? chest);
+    const side = MARK_SIDE * ui.scale;
+    return {
+      x: clamp(head.x, side, window.innerWidth - side),
+      y: Math.max(head.y, Math.min(chest.y, MARK_TOP * ui.scale)),
+    };
   }
 
   /** Marks at the edge of the screen: who comes from behind, and the way on. */
