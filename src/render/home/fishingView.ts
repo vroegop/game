@@ -15,12 +15,14 @@ import { HOME_RIVER } from '../../core/home/island';
 import type { Vec2 } from '../../core/math';
 import { Rng } from '../../core/rng';
 import { BAITS, type FishId } from '../../core/data';
+import { showsCircle } from '../../app/circles';
 import { pops } from '../../app/pops';
 import { fishOf } from '../craft/fish';
 import { ease, frame, now, random, shaderTime, smooth } from '../engine/frame';
 import { tint } from '../engine/models';
 import type { Stage, View } from '../engine/stage';
 import { palette } from '../palette';
+import { drawClosing } from './closingRing';
 import type { HeroView } from './heroView';
 
 const WATER = -0.22;
@@ -111,6 +113,7 @@ export class FishingView implements View {
         this.splash({ x: spot.x + random(-0.5, 0.5), z: spot.z + random(-0.5, 0.5) }, 4);
     }
     this.fish(fishing);
+    this.drawRing(fishing);
   }
   dispose(): void {
     for (const { mesh } of this.pools) {
@@ -121,6 +124,15 @@ export class FishingView implements View {
     this.line.material.dispose();
   }
 
+  /** Only for who wants it: the float says the same. */
+  private drawRing({ phase, float, left, wait, window: open, warning, perfect: now }: Fishing): void {
+    const isOn = phase === 'wait' && showsCircle('fishing');
+    drawClosing(
+      'cast-ring',
+      isOn ? this.stage.toScreen(float.x, this.water + 0.15, float.z) : null,
+      isOn ? { left, ring: wait, window: open, soon: warning, now } : null,
+    );
+  }
   private say(at: Vec2, text: string, tone: 'plain' | 'gold'): void {
     const screen = this.stage.toScreen(at.x, 1, at.z);
     if (screen) pops.emit('float', { ...screen, text, tone });

@@ -968,6 +968,37 @@ test('shows what may bite here, catches one with a perfect pull, and writes it i
   await expect(page.getByText(/^Biggest \d+ cm, 1 caught$/)).toBeVisible();
 });
 
+test('shows a circle around the float only after the player asks for it', async ({ page }) => {
+  await start(page, ({ player }) => {
+    player.quests = { counts: { string: 1 }, done: ['sleep', 'string'], pinned: 'fish' };
+    player.items.worn.rod = { id: 'rod1' };
+  });
+  await ask(page, (g) => {
+    const [spot] = g.home.fishing.spots;
+    g.home.hero.place({ x: spot!.x + 0.3, z: spot!.z - spot!.half - 0.9 });
+  });
+  const cast = async () => {
+    await page.getByRole('button', { name: /^Cast/ }).tap({ force: true, timeout: 20_000 });
+    await expect.poll(() => ask(page, (g) => g.home.fishing.phase), { timeout: 20_000 }).toBe('wait');
+  };
+  const circle = page.locator('.closing-ring svg').first();
+  await cast();
+  await expect(page.getByText('Watch the float')).toBeVisible();
+  await expect(circle).toBeHidden();
+  await ask(page, (g) => g.home.fishing.stop());
+
+  await page.getByRole('button', { name: /^Backpack/ }).tap();
+  await page.getByRole('tab', { name: 'Settings' }).tap();
+  const choice = page.getByRole('switch', { name: 'Fishing' });
+  await expect(choice).toHaveAttribute('aria-checked', 'false');
+  await choice.tap();
+  await expect(choice).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('switch', { name: 'Hunting' })).toHaveAttribute('aria-checked', 'false');
+  await page.getByRole('button', { name: 'Close' }).tap();
+  await cast();
+  await expect(circle).toBeVisible();
+});
+
 test('leaves trees alone with automatic work off, and chops with the button', async ({ page }) => {
   await start(page, ({ player, home }) => {
     player.items.worn = { axe: { id: 'axe2' }, pick: { id: 'pick2' } };

@@ -198,9 +198,11 @@ function HelmCoach() {
 
 /** Explains what the player does with a wild animal, until the first of its kind lives at home. */
 function CatchCoach() {
+  const circle = useGame((s) => s.settings.circles.hens);
   const text = useLive(({ home: { catching, pens }, player: { quests } }) => {
     if (pens.inside) return null;
-    if (catching.ring && !quests.did('catchhen')) return 'Tap when the ring is on the gold';
+    if (catching.ring && !quests.did('catchhen'))
+      return circle ? 'Tap when the ring is on the gold' : 'Tap when it hops up';
     if (catching.isHerding && !quests.did('catchsheep')) return 'Stay behind them, and not too close';
     return null;
   });

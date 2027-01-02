@@ -213,6 +213,11 @@
   border-color: var(--gold);
 }
 
+/* The fight itself has to stay in view. */
+.aim ~ .gleam {
+  scale: 0.75;
+}
+
 .threat {
   position: absolute;
   width: 13px;

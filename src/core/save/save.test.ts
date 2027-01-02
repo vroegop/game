@@ -820,6 +820,13 @@ describe('game save', () => {
     // Wave 16 was a star of mastery, and still is one.
     expect(far.player.quests.counts).toMatchObject({ dungeon: 8, dungeons: 3, cleared: 3 });
   });
+  it('hides every circle in version 60, and keeps the other settings', () => {
+    const { settings, ...game } = defaultSave();
+    const { circles, ...before } = { ...settings, largeText: true, music: 3 };
+    const now = fromVersion(60, { settings: before, ...game });
+    expect(now.settings).toEqual({ ...before, circles });
+    expect(Object.values(now.settings.circles)).not.toContain(true);
+  });
   it('keeps the book, its prizes and the cape', () => {
     const save = defaultSave();
     save.player.book = { found: ['fish:carp', 'animals:hen-3'], taken: ['page:fish', 'book:0', 'mining:3'] };

@@ -90,6 +90,21 @@ describe('wild animals', () => {
 });
 
 describe('a wild hen', () => {
+  it('beats its wings first, and hops once for as long as a tap is right', () => {
+    const { catching, hero, home, run, walk, rest } = start();
+    const hen = catching.hens[0]!;
+    const seen: string[] = [];
+    home.events.on('henHops', () => seen.push('hops'));
+    hero.place({ x: hen.body.position.x + 1, z: hen.body.position.z + 1 });
+    run(6, () => {
+      if (seen.includes('over')) return rest();
+      walk(catching.ring?.hen.body.position ?? hen.body.position);
+      const now = catching.isRight ? 'right' : catching.isNearlyRight ? 'flutters' : null;
+      if (now && seen.at(-1) !== now) seen.push(now);
+      if (!catching.ring && seen.length) seen.push('over');
+    });
+    expect(seen.slice(0, 4)).toEqual(['flutters', 'hops', 'right', 'over']);
+  });
   it('is caught by who stays behind it and taps at the right moment', () => {
     const { chase, catching, heard } = start(['hen']);
     const seconds = chase(40);

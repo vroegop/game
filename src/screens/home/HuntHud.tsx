@@ -1,4 +1,5 @@
 import { type KeyboardEvent, useEffect, useRef } from 'react';
+import { BOW_SAYS } from '../../app/circles';
 import { controls } from '../../app/controls';
 import { useLive } from '../../app/live';
 import { toolPicture } from '../../app/names';
@@ -10,6 +11,7 @@ import { Button } from '../../ui/Button';
 import { motion, useGameEvent, useLinger } from '../../ui/hooks';
 import { Icon } from '../../ui/Icon';
 import { Feed } from '../../ui/Messages';
+import { Gleam, Mark } from '../../ui/Mark';
 import { Picture } from '../../ui/Picture';
 
 const LEAVE_MS = 260;
@@ -78,6 +80,8 @@ export function HuntHud({ hidden }: { hidden: boolean }) {
             <circle className="shot-ring__closing" />
           </svg>
         </div>
+        <Mark name="shot-mark" />
+        <Gleam />
       </div>
       <div className={`stalk ${hidden || leaving ? 'stalk--away' : ''}`} inert={hidden || leaving}>
         <HuntWind />
@@ -231,7 +235,7 @@ function tipFor({ home: { stalk }, player }: Game): string | null {
   const learns = !(['deer', 'hunthen', 'huntsheep', 'cow'] as const).some((deed) => player.quests.did(deed));
   const { target, isClear, drawn, alarm, step, watcher, heard, seen } = stalk;
   if (drawn !== null && !target) return 'Drag to an animal close by';
-  if (drawn !== null) return learns ? 'Let go when the ring is gold' : null;
+  if (drawn !== null) return learns ? `Let go when ${BOW_SAYS()}` : null;
   if (alarm >= 1) return null;
   if (alarm >= ALARM.looks) return learns || alarm > 0.6 ? 'It looks up. Stand still!' : null;
   if (target && !isClear) return 'A tree is in the way';

@@ -1,6 +1,7 @@
 import type { BufferGeometry } from 'three';
 import { BufferAttribute, CatmullRomCurve3, Color, type Group, Mesh, TubeGeometry, Vector3 } from 'three';
 import { HEN, LASSO, SHEEP, type LivestockId } from '../../core/data';
+import { showsCircle } from '../../app/circles';
 import type { Pair, WildHen, WildSheep } from '../../core/home/catching';
 import type { Prey } from '../../core/home/prey';
 import { clamp, damp, distance, lerp, type Vec2 } from '../../core/math';
@@ -10,6 +11,7 @@ import { HerdMesh } from '../engine/animals';
 import { ease, frame, now, random, smooth } from '../engine/frame';
 import { build } from '../engine/geometry';
 import { paint } from '../engine/paint';
+import { drawMark } from '../engine/mark';
 import type { Stage, View } from '../engine/stage';
 import { palette } from '../palette';
 import { drawClosing } from './closingRing';
@@ -23,6 +25,8 @@ const ARMS = { ahead: 0.5, high: 0.72, size: 0.94 };
 const NECK = { ahead: 0.72, high: 1.28, size: 0.86, lean: 0.95 };
 /** The rope: how thick, and how many bends it has. */
 const ROPE = { knots: 12, sides: 5, thick: 0.035 };
+/** How high a hen jumps when it can be caught, and before that, and how fast it beats its wings. */
+const HOP = { high: 1.15, flutter: 0.2, beats: 17 };
 /** Arrows lie this far in front of the sheep, and are this long and wide. */
 const ARROWS = { ahead: 2.3, long: 2.9, wide: 1.7 };
 /** How high above the ground the middle of one is that lies on its side. */
@@ -154,6 +158,7 @@ export class CatchingView implements View {
         root.rotation.z = lean * Math.sin(stumbling * 22) * 0.28;
         root.position.y = lean * Math.abs(Math.sin(stumbling * 11)) * 0.1;
       }
+      this.hop(root, hen);
       const isRunning = pose === 'run' || pose === 'stumble';
       const speed = isRunning ? HEN.run / STRIDE.hen.run : pose === 'walk' ? HEN.walk / STRIDE.hen.walk : 1;
       shape.play(i, isRunning ? 'run' : pose, { speed, fade: 0.15, from: (i * 0.37) % 1 });
@@ -163,6 +168,28 @@ export class CatchingView implements View {
       }
     });
     if (shape.mesh.visible) shape.update(frame.delta);
+  }
+  /** What the circle would show: it beats its wings in small jumps, and then hops up high for as long as a tap is right. */
+  private hop(root: Group, hen: WildHen): void {
+    const { ring, window: open, isRight, isNearlyRight } = this.stage.game.home.catching;
+    if (ring?.hen !== hen || !isNearlyRight) return;
+    const { x, z } = root.position;
+    root.rotation.order = 'YXZ';
+    if (isRight) {
+      const part = clamp(1 - ring.left / open, 0, 1);
+      root.position.y = HOP.high * Math.sin(Math.PI * lerp(0.12, 1, part) ** 0.8);
+      root.rotation.x = -0.45;
+    } else {
+      root.position.y = Math.abs(Math.sin(frame.time * HOP.beats)) * HOP.flutter;
+      root.rotation.z = Math.sin(frame.time * HOP.beats * 1.7) * 0.22;
+    }
+    const feathers = palette.herding.feathers;
+    if (now(isRight ? 26 : 10))
+      this.stage.chips.burst({ x, y: root.position.y + 0.35, z }, feathers, 1, {
+        speed: 1.6,
+        up: 1.2,
+        size: 0.09,
+      });
   }
   /** It tips over to its side, and is gone a moment later. */
   private lieDown(shape: HerdMesh, i: number, one: Prey, high: number): void {
@@ -191,8 +218,16 @@ export class CatchingView implements View {
   }
   private drawRing(): void {
     const { ring, isRight, window: open } = this.stage.game.home.catching;
-    if (!ring) return drawClosing('grab-ring', null, null);
+    const isCircle = showsCircle('hens');
+    if (!ring || isCircle) drawMark('hen-mark', null, { drop: 0, isRight: false });
+    if (!ring || !isCircle) drawClosing('grab-ring', null, null);
+    if (!ring) return;
     const { position } = ring.hen.body;
+    if (!isCircle) {
+      // A hen is small from up here, so the arrow falls on its line while it gets ready to hop.
+      const drop = clamp((ring.left - open) / (HEN.ring - open), 0, 1);
+      return drawMark('hen-mark', this.stage.toScreen(position.x, 2.8, position.z), { drop, isRight });
+    }
     drawClosing('grab-ring', this.stage.toScreen(position.x, 0.45, position.z), {
       left: ring.left,
       ring: HEN.ring,

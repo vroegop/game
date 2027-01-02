@@ -103,6 +103,7 @@ import {
 } from './names';
 import { entryWords, EXHIBIT_NAMES, PAGE_PICTURES } from './book';
 import { cheer, clearBanner, got, note, say } from './messages';
+import { BOW_SAYS } from './circles';
 import { useGame } from './store';
 import { unlockName, unlockPicture } from './unlocks';
 
@@ -192,6 +193,7 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   henFlees: ['flap', 'light'],
   henStumbles: ['cluck'],
   henClose: ['notice', 'light'],
+  henHops: ['flap', 'medium'],
   henSlips: ['flap', 'heavy'],
   henCaught: ['perfect', 'success'],
   henDown: ['cluck', 'light'],
@@ -207,6 +209,7 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   huntRefused: ['no', 'light'],
   huntEnds: ['back'],
   huntDraws: ['pull', 'light'],
+  bowSteady: ['snap', 'light'],
   bowLowered: ['back'],
   arrowLoosed: ['loose', 'medium'],
   twigSnaps: ['twig', 'heavy'],
@@ -1221,7 +1224,7 @@ function connectHunt(events: Emitter<GameEvents>): void {
   );
   events.on('arrowMissed', ({ at }) => {
     playAt('twig', at);
-    say('Missed', 'The arrow broke. Let go when the ring is gold', { bad: true, picture: 'arrow' });
+    say('Missed', `The arrow broke. Let go when ${BOW_SAYS()}`, { bad: true, picture: 'arrow' });
   });
   events.on('preyFell', ({ quarry, first }) => {
     if (first) proud(quarry, `Your first ${quarry}`, FIRST_PREY[quarry]);

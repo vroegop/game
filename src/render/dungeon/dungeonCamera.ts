@@ -1,4 +1,5 @@
 import { MathUtils, Vector3 } from 'three';
+import { showsCircle } from '../../app/circles';
 import { controls } from '../../app/controls';
 import { overlay, THREATS } from '../../app/overlay';
 import { RING } from '../../core/data';
@@ -7,9 +8,10 @@ import type { Vec2 } from '../../core/math';
 import type { Foe } from '../../core/dungeon/foe';
 import type { DungeonRun } from '../../core/dungeon/dungeon';
 import { frame, smooth } from '../engine/frame';
+import { drawGleam, drawMark } from '../engine/mark';
 import type { Stage, View } from '../engine/stage';
 import type { FighterView } from './fighterView';
-import { chestOf } from './foesView';
+import { chestOf, headOf } from './foesView';
 import { clearestYaw, type Seen } from './framing';
 import type { HallsView } from './hallsView';
 
@@ -161,7 +163,10 @@ export class DungeonCamera implements View {
     return best;
   }
 
-  /** Two rings on the target: strike when the outer one meets the inner one. */
+  /**
+   * When to strike. A small arrow falls on a line above the target, and light grows on the weapon. Who wants the circle
+   * gets two rings instead: strike when the outer one meets the inner one.
+   */
   private drawAim(): void {
     const { trip, stage } = this;
     const { target, ring, perfect } = trip;
@@ -170,9 +175,26 @@ export class DungeonCamera implements View {
     strike?.classList.toggle('ready', perfect);
     overlay.get('leaving')?.style.setProperty('--part', String(trip.result ? 0 : Math.min(1, trip.leaving)));
     overlay.get('leaving')?.toggleAttribute('hidden', !trip.leaving || !!trip.result);
-    if (!target || trip.choice) return overlay.place('aim', null);
-    const { x, z } = target.body.position;
-    overlay.place('aim', stage.toScreen(x, chestOf(target), z));
+    const shown = trip.choice ? null : target;
+    const isCircle = showsCircle('fights');
+    if (!shown || isCircle) {
+      drawMark('strike-mark', null, NO_MARK);
+      drawGleam(null, 0, false);
+    }
+    if (!shown || !isCircle) overlay.place('aim', null);
+    if (!shown) return;
+    const { x, z } = shown.body.position;
+    if (!isCircle) {
+      const isLate = !perfect && ring > RING.from;
+      const part = perfect ? 1 : isLate ? 0 : ring / RING.from;
+      drawMark('strike-mark', stage.toScreen(x, headOf(shown) + 0.35, z), {
+        drop: 1 - part,
+        isRight: perfect,
+        isLate,
+      });
+      return drawGleam(stage.pageOf(this.fighter.tip()), part, perfect);
+    }
+    overlay.place('aim', stage.toScreen(x, chestOf(shown), z));
     const aim = overlay.get('aim');
     if (!aim) return;
     const middle = (RING.from + RING.to) / 2;
@@ -211,3 +233,4 @@ export class DungeonCamera implements View {
   }
 }
 const leaning = new Vector3();
+const NO_MARK = { drop: 0, isRight: false };

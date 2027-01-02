@@ -513,6 +513,11 @@
   stroke-width: 6;
   stroke-linecap: round;
 }
+.lesson__shaft {
+  fill: none;
+  stroke: var(--sand-dark);
+  stroke-width: 6;
+}
 .lesson__gold {
   fill: rgb(255 200 61 / 0.6);
   stroke: var(--gold);

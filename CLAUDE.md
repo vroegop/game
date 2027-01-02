@@ -138,7 +138,7 @@ new things that repeat the flag that fits. An `assortment` with `farCells` shows
 - **Pens:** squares and the gate are in `barn.pen`, the shape of them (fences, walls, staying inside) is `core/rules/pen.ts`, and what the player changes is `core/home/pens.ts`. How many
   squares one animal needs, how many there may be and the life of an animal are in `LIVESTOCK`. Nights are `dawnAt` in `core/rules/livestock.ts`. Fences are `render/craft/fences.ts`, drawn by `render/home/pensView.ts`.
 - **Catching:** numbers, and where hens and sheep live in the wild, are `core/data/catching.ts`, what happens is `core/home/catching.ts`, and how it looks is `render/home/catchingView.ts`. Whatever lets
-  an animal go calls `catching.letGo()`. While `catching.busy` no day passes and nothing is built. The ring that closes is `render/home/closingRing.ts`.
+  an animal go calls `catching.letGo()`. While `catching.busy` no day passes and nothing is built. The ring that closes is `render/home/closingRing.ts`, and without it a hen hops (`hop` in the view).
 - **Who looks after animals:** `core/home/keepers.ts` counts what a keeper feeds and brings, also in time away, and `keeperShift.ts` is what the player sees of it. What
   everyone likes best is `FOND` in `core/data/keepers.ts`, which a new helper or neighbour needs too. Other work that the player gives somebody goes through `home.workOf(id)`,
   with a shift of its own in `helpers.ts` and `folk.ts`, and `home.relieve(id)` ends it. What lies in a basket is `HEAP` in `render/craft/basket.ts`.
@@ -232,6 +232,8 @@ new things that repeat the flag that fits. An `assortment` with `farCells` shows
   `core/data/works.ts`, where it stands in `Works.list`, and its `id` in `menus` in `StationMenu.tsx`. Waiting, gems, taking
   back, upgrades, saving and time away come with it.
 - **Something to wait for that the phone may tell:** `comingUp` in `core/home/ready.ts` and its words in `app/reminderPlan.ts`.
+- **Something to do at the right moment:** give it a sign of its own in the world first, as the float is for fishing. A small arrow (`ui/Mark`) and light on a weapon (`Gleam`) are in `render/engine/mark.ts`.
+  Its circle is off at first: a `CircleId` in `settings.circles`, `showsCircle(id)` in the view, a line in `CIRCLES` in `app/circles.ts` and its picture in `sheets/CircleExample.tsx`.
 - **A setting:** `settings` in `core/save/schema.ts` with a migration, `connectSettings` in `app/bootstrap.ts` and a row in `sheets/Settings.tsx`.
 - **An upgrade of the anvil:** `ANVIL` in `core/data/works.ts`, and its look per level in `betterAnvil` in `render/craft/rare.ts`.
 - **Any sign that hangs in the world:** its words in `aboutSign` in `app/signs.ts`, by its name in the overlay. A tap on every sign says why it is there
@@ -325,6 +327,9 @@ overshoots a little and settles fast.
 | Only the first of each kind of furniture gives comfort              | A varied house looks better than a room full of stools, and new kinds stay worth finding.                                                                                                                |
 | Helpers sleep only while the player does                            | Days are short. If helpers stopped when the player is worn out, they would stand still on every voyage.                                                                                                  |
 | Fishing is a float to watch, without a circle                       | Randy found the circle too much. The float jiggles for 0.7 s and then goes under, and only a pull in that time catches. `FISHING.least` stays long enough to react to.                                   |
+| Circles are hidden, with a switch for each activity                 | Randy's wish. Some people like them, so the settings show a picture of each. Every activity has another sign that is just as exact.                                                                      |
+| An arrow falls on a line in a fight and on a hen                    | It is as easy to time as the circle was and covers less. Light on the weapon says the same for who looks at the hero.                                                                                    |
+| A hen can be caught for longer than before                          | As with the float: a hop is less exact than a ring, so 0.36 s instead of 0.2 s.                                                                                                                          |
 | The float is explained until the first catch with it                | Three pictures light up with what happens, and the float stays under longer. The deed `float` remembers it, so older saves see it once too.                                                              |
 | Which fish bites is left to chance                                  | Randy wants a surprise. The button shows every fish that may bite, with its chance, and rarer fish have a smaller one.                                                                                   |
 | A pull that is too early or too late loses the fish                 | Randy's rule, for big fish too. Casting again keeps the same one, and after an early pull the bait is still on the hook.                                                                                 |
