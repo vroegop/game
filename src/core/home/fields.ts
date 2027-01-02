@@ -1,6 +1,7 @@
 import {
   bedsAt,
   CAN_HOLDS,
+  GRADES,
   CROP_IDS,
   cropInfo,
   FIELD,
@@ -115,7 +116,9 @@ export class Fields {
     return bedsAt(this.level);
   }
   get canHolds(): number {
-    return CAN_HOLDS[this.home.player.gear.hoe];
+    const { gear, items } = this.home.player;
+    const grade = items.worn.hoe?.grade;
+    return CAN_HOLDS[gear.hoe] + (grade ? GRADES[grade].water : 0);
   }
   knows(crop: CropId): boolean {
     return cropInfo(crop).level <= this.level;

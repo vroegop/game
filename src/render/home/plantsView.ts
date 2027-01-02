@@ -23,6 +23,8 @@ const scale = new Vector3();
 
 /** A tree further away than this never hides the hero. */
 const HIDES = 5.5;
+/** At the anvil the camera is close and low, so more of them do. */
+const HIDES_FORGE = 9;
 
 /** How a tree shakes that is nearly through: how far it leans over, how far and how fast it shakes, and for how long each time. */
 const SHAKE = { lean: 0.03, far: 0.07, speed: 36, every: 1.05, part: 0.72 } as const;
@@ -68,12 +70,16 @@ export class PlantsView implements View {
   }
 
   update(): void {
-    const { plants, hero } = this.stage.game.home;
+    const { plants, hero, smithy } = this.stage.game.home;
     if (plants.version !== this.version) this.sync();
     for (const sapling of plants.saplings) this.grow(sapling);
     this.rattle();
-    const close = plants.near.around(hero.position, HIDES).filter((p): p is Tree => p.type === 'tree');
-    for (const tree of new Set([...this.inFront, ...close])) this.uncover(tree, hero.position);
+    const { watched } = smithy;
+    const seen = watched ?? hero.position;
+    const close = plants.near
+      .around(seen, watched ? HIDES_FORGE : HIDES)
+      .filter((p): p is Tree => p.type === 'tree');
+    for (const tree of new Set([...this.inFront, ...close])) this.uncover(tree, seen, !!watched);
   }
 
   // ---------- Keeping up with the simulation ----------
@@ -150,15 +156,16 @@ export class PlantsView implements View {
     );
   }
   /** The camera looks from the south-east, so a tree there hides the hero. */
-  private uncover(tree: Tree, hero: Vec2): void {
+  private uncover(tree: Tree, hero: Vec2, isForge: boolean): void {
     const copy = this.copies.get(tree);
     if (!copy) return void this.inFront.delete(tree);
     const dx = tree.x - hero.x;
     const dz = tree.z - hero.z;
     const inFront = (dx + dz) * Math.SQRT1_2;
     // From the eyes of the hero nothing is in front of them.
+    const [far, aside] = isForge ? [8, 3.4] : [4.4, 1.25];
     const hides =
-      !this.stage.eyes && inFront > 0.2 && inFront < 4.4 && Math.abs(dx - dz) * Math.SQRT1_2 < 1.25;
+      !this.stage.eyes && inFront > 0.2 && inFront < far && Math.abs(dx - dz) * Math.SQRT1_2 < aside;
     if (hides === (copy.glass !== null)) return;
     if (hides) {
       this.inFront.add(tree);

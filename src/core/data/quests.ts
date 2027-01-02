@@ -121,6 +121,10 @@ export type DeedId =
   | 'seafish'
   /** Caught something by watching the float. */
   | 'float'
+  /** Struck hot metal on gold, and forged something fine, or a masterpiece. */
+  | 'goodblow'
+  | 'fine'
+  | 'masterpiece'
   /** Caught a legend of an island. */
   | 'legend'
   /** Woke up after a storm, met the trader, and got a treasure map. */

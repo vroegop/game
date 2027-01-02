@@ -191,7 +191,8 @@ export class Player {
   /** What to multiply the wood from a tree or the ore from a rock with. */
   yield(skill: 'woodcutting' | 'mining'): number {
     const perk = this.perk(skill === 'woodcutting' ? 'trees' : 'rocks');
-    return workYield(this.xp[skill]) * this.energy.extra * perk;
+    const tool = this.items.craft(skill === 'woodcutting' ? 'axe' : 'pick');
+    return workYield(this.xp[skill]) * this.energy.extra * perk * tool;
   }
 
   /** Felling and breaking make strong too, so whoever comes far enough for a metal can hold what is made of it. */
@@ -208,7 +209,7 @@ export class Player {
   /** After anything that changes how much the player can carry. */
   fitBackpack(): void {
     const meal = this.energy.has('pack') ? PERKS.pack.power : 0;
-    this.stock.carry = carryWith(this.xp.carrying) + this.items.bonus('pack') + meal;
+    this.stock.carry = carryWith(this.xp.carrying) + Math.round(this.items.bonus('pack')) + meal;
   }
   gain(skill: SkillId, amount: number): void {
     const before = levelOf(this.xp[skill]).level;

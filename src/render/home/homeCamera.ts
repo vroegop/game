@@ -6,7 +6,7 @@ import { pieceInfo, roleOf, VILLAGE } from '../../core/data';
 import { CAMP } from '../../core/home/island';
 import { PAVED, SQUARE, VILLAGE_THINGS } from '../../core/home/villageLayout';
 import { LANDMARK_SPOTS } from '../../core/home/layout';
-import { clamp, distance, lerp, type Vec2 } from '../../core/math';
+import { angleDelta, clamp, distance, headingTo, lerp, type Vec2 } from '../../core/math';
 import { calm, ease, frame, smooth } from '../engine/frame';
 import type { Stage, View } from '../engine/stage';
 import { audio } from '../../platform/audio';
@@ -29,6 +29,8 @@ const OVERVIEW = { fov: 42, tilt: 1.12, far: 100 };
 const HUNT_SHADOW = { ahead: 15, half: 21 };
 /** While fishing: close to the float, which says when to pull, and how far from the hero to it the middle is. */
 const FISHING_VIEW = { far: 40, towards: 0.6 };
+/** At the anvil the metal says when to strike. */
+const FORGE_VIEW = { far: 21, towards: 0.62, tilt: 0.66, around: 0.6 };
 /** Paces above the ground that the camera looks at. */
 const LOOKS_AT = 0.6;
 /** Half the width of the area with shadows, from close by and from above. */
@@ -311,6 +313,16 @@ export class HomeCamera implements View, GroundPointer {
         goal.x = lerp(goal.x, fishing.float.x, FISHING_VIEW.towards);
         goal.z = lerp(goal.z, fishing.float.z, FISHING_VIEW.towards);
         goal.far = FISHING_VIEW.far * wide;
+      }
+      const forged = stage.game.home.smithy.watched;
+      if (forged && !out) {
+        goal.x = lerp(goal.x, forged.x, FORGE_VIEW.towards);
+        goal.z = lerp(goal.z, forged.z, FORGE_VIEW.towards);
+        goal.far = FORGE_VIEW.far * wide;
+        goal.tilt = FORGE_VIEW.tilt;
+        // Around to where the face of the hero is, with the metal and the fire in front of it.
+        const across = angleDelta(HOME_YAW, headingTo(hero.position, forged));
+        if (Math.abs(across) < 1) goal.yaw += across * FORGE_VIEW.around;
       }
     }
     goal.up += stage.heightAt(goal.x, goal.z);

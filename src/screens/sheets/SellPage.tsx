@@ -4,6 +4,7 @@ import { useLive } from '../../app/live';
 import { itemPicture } from '../../app/names';
 import { GOODS, grouped, itemInfo, type GoodId, type GroupName } from '../../core/data';
 import type { Market, Sale } from '../../core/home/market';
+import { nameOfCopy, worthOfCopy } from '../../core/rules/items';
 import { Button } from '../../ui/Button';
 import { Cost } from '../../ui/Cost';
 import { useHold } from '../../ui/hooks';
@@ -82,7 +83,7 @@ export function SellPage({ market, name }: Props) {
         <ItemFoot copy={copy} items={items} more={undo}>
           <Button
             cue={null}
-            aria-label={`Sell ${itemInfo(copy.id).name} for ${itemInfo(copy.id).worth} coins`}
+            aria-label={`Sell ${nameOfCopy(copy)} for ${worthOfCopy(copy)} coins`}
             onClick={() => {
               market.sellItem(item!);
               // What slides into its place is not what the player picked.
@@ -90,7 +91,7 @@ export function SellPage({ market, name }: Props) {
             }}
           >
             Sell
-            <Cost coins={itemInfo(copy.id).worth} />
+            <Cost coins={worthOfCopy(copy)} />
           </Button>
         </ItemFoot>
       )}
@@ -143,7 +144,7 @@ function GearSlot({ index, picked, onPick }: SlotProps & { index: number }) {
   const copy = useLive((g) => g.player.items.bag[index])!;
   const { name, worth, tier } = itemInfo(copy.id);
   // Nobody should sell what they would rather wear.
-  const isBetter = useLive((g) => gains(g.player.items, copy.id));
+  const isBetter = useLive((g) => gains(g.player.items, copy));
   return (
     <Button
       look="plain"
@@ -260,7 +261,7 @@ function Step(props: { by: 1 | -1; n: number; most: number; onStep: (n: number) 
 }
 
 const nameOf = (sale: Sale) =>
-  'copy' in sale ? itemInfo(sale.copy.id).name : `${sale.n} ${GOODS[sale.good].name.toLowerCase()}`;
+  'copy' in sale ? nameOfCopy(sale.copy) : `${sale.n} ${GOODS[sale.good].name.toLowerCase()}`;
 /** What was sold last. Each one that comes back shows the one before it, until the player walks on. */
 function Undo({ market }: { market: Market }) {
   const sale = useLive(() => market.sold[0]);

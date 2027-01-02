@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useLive } from '../../app/live';
 import { useGame } from '../../app/store';
-import { GOODS, itemInfo, stoneGives, stoneName, type StoneId } from '../../core/data';
-import type { JewelAt } from '../../core/rules/items';
+import { GOODS, stoneGives, stoneName, type StoneId } from '../../core/data';
+import { nameOfCopy, type JewelAt } from '../../core/rules/items';
 import { Button } from '../../ui/Button';
 import { Cost } from '../../ui/Cost';
 import { PriceButton } from '../../ui/PriceButton';
@@ -43,7 +43,7 @@ export function StoneSetter() {
               role="radio"
               className="slot"
               aria-checked={one === at}
-              aria-label={itemInfo(jewel.id).name}
+              aria-label={nameOfCopy(jewel)}
               onClick={() => setPicked(one)}
             >
               <ItemPicture copy={jewel} />
@@ -54,7 +54,7 @@ export function StoneSetter() {
       </div>
       <div className="setter__now">
         <p>
-          <b>{itemInfo(copy.id).name}</b>
+          <b>{nameOfCopy(copy)}</b>
           <small>
             {stone ? `${stoneName(stone)}: ${lower(stoneGives(stone))}` : 'Nothing is set in it yet'}
           </small>

@@ -1,6 +1,8 @@
 import type { PictureId } from '../assets/pictures';
 import {
   CAN_HOLDS,
+  GRADES,
+  isArmourSlot,
   isToolSlot,
   itemInfo,
   JEWEL_SLOTS,
@@ -9,7 +11,7 @@ import {
   TOOL_YIELD,
   WEAPON_POWER,
   type ArmourSlot,
-  type ItemId,
+  type Grade,
   type SlotId,
   type Tier,
 } from '../core/data';
@@ -86,32 +88,36 @@ export interface Change {
 function toolNumbers(
   slot: SlotId,
   tier: Tier,
+  grade?: Grade,
 ): { name: string; picture: PictureId; n: number; text: string }[] {
   const picture = SLOT_PICTURES[slot];
+  const fine = 1 + (grade ? GRADES[grade].power : 0);
   const plain = (name: string, n: number) => ({ name, picture, n, text: `${n}` });
   const part = (name: string, n: number) => ({ name, picture, n, text: `+${round(n - 1)}%` });
   if (slot === 'sword' || slot === 'bow' || slot === 'staff')
     return [plain('strength', WEAPON_POWER[slot][tier])];
-  if (slot === 'axe') return [plain('strength', TOOL_POWER[tier]), part('wood', TOOL_YIELD[tier])];
-  if (slot === 'pick') return [plain('strength', TOOL_POWER[tier]), part('ore', TOOL_YIELD[tier])];
-  if (slot === 'hoe') return [plain('water', CAN_HOLDS[tier])];
+  if (slot === 'axe') return [plain('strength', TOOL_POWER[tier]), part('wood', TOOL_YIELD[tier] * fine)];
+  if (slot === 'pick') return [plain('strength', TOOL_POWER[tier]), part('ore', TOOL_YIELD[tier] * fine)];
+  if (slot === 'hoe') return [plain('water', CAN_HOLDS[tier] + (grade ? GRADES[grade].water : 0))];
   return [];
 }
 /** What a tool can do, in numbers. */
-export const toolFacts = ({ id }: Copy): { name: string; picture: PictureId; text: string }[] =>
-  toolNumbers(itemInfo(id).slot, itemInfo(id).tier);
+export const toolFacts = ({ id, grade }: Copy): { name: string; picture: PictureId; text: string }[] =>
+  toolNumbers(itemInfo(id).slot, itemInfo(id).tier, grade);
 
 /** What would be different with it on, the bonus of a whole suit included. */
 export function changesWith(items: Items, copy: Copy, combatXp: number): Change[] {
   const { slot, tier } = itemInfo(copy.id);
-  const then = toolNumbers(slot, tier);
-  const tools = toolNumbers(slot, items.tierOf(slot)).map(({ name, picture, n, text }, i) => ({
-    name,
-    picture,
-    from: text,
-    to: then[i]!.text,
-    better: then[i]!.n > n,
-  }));
+  const then = toolNumbers(slot, tier, copy.grade);
+  const tools = toolNumbers(slot, items.tierOf(slot), items.worn[slot]?.grade).map(
+    ({ name, picture, n, text }, i) => ({
+      name,
+      picture,
+      from: text,
+      to: then[i]!.text,
+      better: then[i]!.n > n,
+    }),
+  );
   const after = items.tryOn(copy);
   const worn = statsOf(items).map((id) => {
     const { name, picture, read } = STATS[id];
@@ -122,7 +128,7 @@ export function changesWith(items: Items, copy: Copy, combatXp: number): Change[
 }
 
 /** Whether something is better than what is worn in its place. Leather and metal are each for something else. */
-export const gains = (items: Items, id: ItemId) => itemInfo(id).tier > 0 && items.isBetter(id);
+export const gains = (items: Items, copy: Copy) => itemInfo(copy.id).tier > 0 && items.isBetter(copy);
 
 export interface Pile {
   copy: Copy;
@@ -140,10 +146,30 @@ export function pilesOf(copies: readonly Copy[]): Pile[] {
   }
   const place = ({ copy }: Pile) => SLOT_IDS.indexOf(itemInfo(copy.id).slot);
   const tier = ({ copy }: Pile) => itemInfo(copy.id).tier;
-  return piles.sort((a, b) => place(a) - place(b) || tier(b) - tier(a));
+  return piles.sort(
+    (a, b) => place(a) - place(b) || tier(b) - tier(a) || (b.copy.grade ?? 0) - (a.copy.grade ?? 0),
+  );
 }
 export const isSame = (a: Copy, b: Copy) =>
-  a.id === b.id && a.stone?.id === b.stone?.id && a.stone?.size === b.stone?.size;
+  a.id === b.id &&
+  a.grade === b.grade &&
+  a.title === b.title &&
+  a.stone?.id === b.stone?.id &&
+  a.stone?.size === b.stone?.size;
 
 export const isTool = ({ id }: Copy) => isToolSlot(itemInfo(id).slot);
 export const isJewel = ({ id }: Copy) => (JEWEL_SLOTS as readonly SlotId[]).includes(itemInfo(id).slot);
+
+/** What good work adds to it. */
+export function finerBy({ id, grade }: Copy): string {
+  if (!grade) return '';
+  const { power, armour, part, water } = GRADES[grade];
+  const { slot, stats } = itemInfo(id);
+  const more = (n: number) => `${Math.round(n * 100)}%`;
+  if (slot === 'axe' || slot === 'pick') return `Good work adds ${more(power)} to what it brings`;
+  if (slot === 'hoe') return `Good work adds room for ${water} more beds of water`;
+  if (slot === 'rod') return 'Good work adds a bit of time to every pull';
+  if (slot === 'ring' || slot === 'necklace') return `Good work makes it ${more(power)} stronger`;
+  if (!isArmourSlot(slot)) return `Good work makes it hit ${more(power)} harder`;
+  return `Good work adds ${stats.armour ? `${armour} armour` : more(part)}`;
+}

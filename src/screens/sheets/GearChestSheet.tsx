@@ -14,7 +14,7 @@ import {
   suitInfo,
   type SuitId,
 } from '../../core/data';
-import type { GearPlace, Items } from '../../core/rules/items';
+import { nameOfCopy, type GearPlace, type Items } from '../../core/rules/items';
 import { Button } from '../../ui/Button';
 import { Cost } from '../../ui/Cost';
 import { Icon } from '../../ui/Icon';
@@ -194,8 +194,10 @@ function Suit({
       </header>
       <div className="slots slots--gear">
         {parts.map((item) => {
-          const pile = piles.find(({ copy }) => copy.id === item);
-          if (pile) return <PileSlot key={item} pile={pile} picked={pile.index === index} onPick={onPick} />;
+          const mine = piles.filter(({ copy }) => copy.id === item);
+          // The best made one is on top, and more of them come below the suit.
+          if (mine[0])
+            return <PileSlot key={item} pile={mine[0]} picked={mine[0].index === index} onPick={onPick} />;
           const elsewhere = items.count(item) > 0;
           const isWorn = items.worn[itemInfo(item).slot]?.id === item;
           return (
@@ -208,6 +210,14 @@ function Suit({
             </div>
           );
         })}
+        {parts.flatMap((item) =>
+          piles
+            .filter(({ copy }) => copy.id === item)
+            .slice(1)
+            .map((pile) => (
+              <PileSlot key={`${pile.index}`} pile={pile} picked={pile.index === index} onPick={onPick} />
+            )),
+        )}
       </div>
     </section>
   );
@@ -241,7 +251,8 @@ function PileSlot({
   picked: boolean;
   onPick: (index: number) => void;
 }) {
-  const { name, tier } = itemInfo(copy.id);
+  const { tier } = itemInfo(copy.id);
+  const name = nameOfCopy(copy);
   return (
     <Button
       look="plain"

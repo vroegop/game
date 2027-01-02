@@ -8,6 +8,7 @@ import {
   FISHING,
   FISHING_LEVELS,
   FORAGE,
+  GRADES,
   ISLE_IDS,
   isLegend,
   LEGENDS,
@@ -144,7 +145,9 @@ export class Fishing {
   /** The time for this fish, with the rod and the meal of the player. */
   private challenge(fish: FishId, waters: Waters): { wait: number; window: number } {
     const { rod, energy } = this.home.player;
-    const { wait, window } = challengeOf(fish, waters, rod, this.pulled);
+    const grade = this.home.player.items.worn.rod?.grade;
+    const { wait, window: plain } = challengeOf(fish, waters, rod, this.pulled);
+    const window = plain + (grade ? GRADES[grade].window : 0);
     if (this.isLearning) return { wait, window: Math.max(window, FISHING.first) };
     if (!energy.has('pull')) return { wait, window };
     return { wait, window: Math.max(window, Math.min(FISHING.most, window * energy.perk('pull'))) };

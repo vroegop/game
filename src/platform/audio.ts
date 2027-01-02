@@ -180,6 +180,20 @@ const CUES = {
     s.tone(2600, 0.5, { gain: 0.08 });
     s.noise(0.05, 4000, { gain: 0.4 });
   },
+  /** On gold: the anvil sings. */
+  ring: (s, j) => {
+    s.noise(0.05, 4200, { gain: 0.5 });
+    s.tone(1318 * j, 0.9, { type: 'triangle', gain: 0.16 });
+    s.tone(1976 * j, 1.1, { gain: 0.1 });
+    s.tone(3322 * j, 0.7, { gain: 0.05 });
+    s.tone(160, 0.12, { type: 'triangle', gain: 0.4, to: 90 });
+  },
+  /** On metal that is too cold or still dark. */
+  clank: (s, j) => {
+    s.tone(720 * j, 0.12, { type: 'square', gain: 0.05, to: 560 });
+    s.noise(0.07, 2200, { q: 1.4, gain: 0.45 });
+    s.tone(140, 0.1, { type: 'triangle', gain: 0.35, to: 80 });
+  },
   fire: (s) => {
     s.noise(0.35, 700, { q: 0.6, gain: 0.3 });
     s.noise(0.2, 2400, { gain: 0.12, delay: 0.05 });

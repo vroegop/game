@@ -22,6 +22,7 @@ import { distance, lerp, type Vec2 } from '../../core/math';
 import { Rng } from '../../core/rng';
 import type { MoveId } from '../../core/sim/body';
 import { fieldShape, type Patch } from '../craft/field';
+import { smithy } from '../craft/forge';
 import { farmLooks, farmPiece, SINKS, wateringCan } from '../craft/farm';
 import { stall } from '../craft/stall';
 import {
@@ -40,7 +41,6 @@ import {
   glowingPaint,
   hen,
   jetty,
-  anvil,
   wheelbarrow,
   wildflowers,
   LAMP_HEIGHT,
@@ -99,7 +99,8 @@ const LOOKS: Partial<Record<VillageThing, (models: Models) => readonly Part[]>> 
   laundry,
   beehive,
   jetty,
-  anvil,
+  // The same as at a camp, with the first two upgrades.
+  anvil: (models) => smithy(models, 2),
   wheelbarrow,
   wildflowers,
   scarecrow: (models) => farmPiece(models, 'scarecrow'),
