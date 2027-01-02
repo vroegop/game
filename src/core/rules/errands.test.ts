@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { entries, ERRAND, findsOf, WAY_IDS, worthOfAll, type FindKind, type GoodId } from '../data';
+import { effortOf, entries, ERRAND, findsOf, WAY_IDS, worthOf, type FindKind, type GoodId } from '../data';
 import { Rng } from '../rng';
 import { haulWorth, planErrands, type Errand } from './errands';
 import { Quests } from './quests';
@@ -44,13 +44,29 @@ describe('what a helper can fetch', () => {
     for (const worth of [50, 120])
       for (const seed of seeds)
         for (const { goods } of plan(everything, worth, seed, stock)) {
-          expect(worthOfAll(goods)).toBeGreaterThan(worth * 0.6);
-          expect(worthOfAll(goods)).toBeLessThan(worth * 1.3);
+          const worthOfThose = (least: number) =>
+            entries(goods).reduce((sum, [good, n]) => sum + (n < least ? 0 : n * effortOf(good)), 0);
+          expect(worthOfThose(1)).toBeGreaterThan(worth * 0.6);
+          // One of something rare may come on top.
+          expect(worthOfThose(2)).toBeLessThan(worth * 1.3);
         }
     const levels = [0, 20, 60, 150, 300].map((n) => haulWorth(n, 1));
     expect(levels).toEqual([...new Set(levels)].sort((a, b) => a - b));
     expect(haulWorth(100, 20)).toBeGreaterThan(haulWorth(100, 1));
     expect(haulWorth(9999, 1)).toBe(ERRAND.worth.most);
+  });
+  it('holds little of what is hard to get, and more of it later', () => {
+    const big = new Stock({ hasChest: true, upgrades: { wood: 4, stone: 4, ore: 4, fish: 4, milk: 4 } });
+    const mostOf = (good: GoodId, worth: number) =>
+      Math.max(
+        ...Array.from({ length: 300 }, (_, i) => plan(everything, worth, i + 1, big)).flatMap((errands) =>
+          errands.map(({ goods }) => goods[good] ?? 0),
+        ),
+      );
+    expect([24, 120, 340].map((worth) => mostOf('fish', worth))).toEqual([1, 3, 8]);
+    expect([24, 120, 340].map((worth) => mostOf('milk', worth))).toEqual([1, 2, 4]);
+    for (const { good } of findsOf('wild'))
+      expect(effortOf(good), good).toBeGreaterThanOrEqual(2 * worthOf(good));
   });
   it('fits in the chest, and is rather something that is not full', () => {
     const stock = new Stock({ hasChest: true });
