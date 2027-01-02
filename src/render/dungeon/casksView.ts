@@ -3,11 +3,10 @@ import type { Cask, Plate } from '../../core/dungeon/casks';
 import { BANKS } from '../../core/dungeon/cellar';
 import type { DungeonRun } from '../../core/dungeon/dungeon';
 import { CASK } from '../../core/data';
-import { angleDelta, clamp, distance, headingTo, lerp, type Vec2 } from '../../core/math';
+import { angleDelta, clamp, distance, lerp, type Vec2 } from '../../core/math';
 import { cellarParts, type CellarThing } from '../craft/cellar';
 import { trailArrows } from '../craft/marks';
 import type { Assortment, FreeCopies } from '../engine/assortment';
-import { Figure } from '../engine/figure';
 import { ease, frame, now, random, smooth } from '../engine/frame';
 import type { Stage, View } from '../engine/stage';
 import { palette } from '../palette';
@@ -35,12 +34,10 @@ const HOP = 0.75;
 const FALLS = 0.55;
 /** How far the arrows go that show where a cask rolls. */
 const AIM = 4.5;
-/** A little skeleton. */
-const RATTLE = 0.66;
 const how = new Matrix4();
 const spin = new Matrix4();
 
-/** Casks that roll, plates that they press down, the great ones around Grumm, and who shows what to do with them. */
+/** Casks that roll, plates that they press down, the great ones around Grumm. */
 export class CasksView implements View {
   private readonly stage: Stage;
   private readonly trip: DungeonRun;
@@ -48,7 +45,6 @@ export class CasksView implements View {
   private readonly casks: Shown[] = [];
   private readonly plates: ShownPlate[] = [];
   private readonly channel: { x: number; z: number; r: number } | null = null;
-  private readonly arrows = trailArrows();
   /** Where the cask beside the hero goes after a blow. Gold when that is the right way. */
   private readonly aim = trailArrows();
   /** A cask made of light on every empty plate, so that it shows what belongs there. */
@@ -56,7 +52,6 @@ export class CasksView implements View {
   private readonly asks = ghostly();
   /** The same on the plate that a blow would reach now. */
   private readonly answers = ghostly();
-  private rattle: Figure | null = null;
 
   constructor(stage: Stage, trip: DungeonRun) {
     this.stage = stage;
@@ -91,9 +86,6 @@ export class CasksView implements View {
         const slot = copies.add(x, 0, z, turn);
         this.tuns.push({ x, z, slot, copies });
       }
-    const { uniforms } = this.arrows.material;
-    uniforms.calm!.value = new Color(palette.wayOn);
-    stage.lay(this.arrows);
     const { calm, hurried } = this.aim.material.uniforms;
     calm!.value = new Color(palette.ring);
     hurried!.value = new Color(palette.gold);
@@ -173,7 +165,6 @@ export class CasksView implements View {
     if (!this.things) return;
     for (const shown of this.casks) this.drawCask(shown);
     for (const shown of this.plates) this.drawPlate(shown);
-    this.drawHint();
     this.drawAim();
     this.glint();
   }
@@ -213,8 +204,6 @@ export class CasksView implements View {
     stage.sparks.add(at, palette.homeSea.foam, { velocity: [0.25, 0, 0], size: 0.09, life: 1.1 });
   }
   dispose(): void {
-    this.arrows.geometry.dispose();
-    this.arrows.material.dispose();
     this.aim.geometry.dispose();
     this.aim.material.dispose();
     this.asks.dispose();
@@ -288,34 +277,6 @@ export class CasksView implements View {
     const a = random(0, Math.PI * 2);
     const at = { x: plate.x + Math.cos(a) * 0.95, y: 0.15, z: plate.z + Math.sin(a) * 0.95 };
     stage.sparks.add(at, palette.wayOn, { velocity: [0, random(0.5, 1), 0], size: 0.13, life: 1.1 });
-  }
-  /** Rattle stands behind the cask and waves, and arrows on the floor go where it has to go. */
-  private drawHint(): void {
-    const { stage, trip, arrows } = this;
-    const { hint, guide } = trip;
-    const { uniforms } = arrows.material;
-    const goal = hint ? 1 : 0;
-    uniforms.show!.value += (goal - uniforms.show!.value) * smooth(4);
-    arrows.visible = uniforms.show!.value > 0.02;
-    uniforms.time!.value = frame.time * 1.4;
-    if (hint) {
-      const { from, to } = hint;
-      const long = Math.max(1, distance(from, to) - 1);
-      arrows.position.set((from.x + to.x) / 2, 0.07, (from.z + to.z) / 2);
-      arrows.rotation.z = headingTo(from, to);
-      arrows.scale.set(1.5, long, 1);
-    }
-    if (guide.hidden) {
-      if (this.rattle) this.rattle.object.visible = false;
-      return;
-    }
-    if (!this.rattle) {
-      this.rattle = new Figure(stage.models, guide, 'skeletonMinion');
-      this.rattle.object.scale.setScalar(RATTLE);
-      stage.stand(this.rattle.object);
-    }
-    this.rattle.object.visible = true;
-    this.rattle.update();
   }
 }
 const ghostly = () =>

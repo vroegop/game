@@ -346,6 +346,14 @@ export class Stage {
     };
   }
 
+  /** The same around something that moves. */
+  haloOn(at: Readonly<Point>, color: string, size: number): () => void {
+    const off = this.halo(at, color, size, true);
+    const halo = this.sparks.halos.at(-1)!;
+    for (const key of ['x', 'y', 'z'] as const) Object.defineProperty(halo, key, { get: () => at[key] });
+    return off;
+  }
+
   // ---------- Movement ----------
 
   /** Runs `step` from 0 to 1 in some seconds of game time. */

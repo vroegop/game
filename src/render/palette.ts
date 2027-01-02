@@ -24,11 +24,11 @@ const halls: Record<HallId, HallColors> = {
   roots: {
     stone: '#7f9377',
     floor: '#b3ad92',
-    earth: '#9a7a60',
+    earth: '#94707a',
     cloth: ['#5f8a4a', '#d9d2a6'],
-    flame: ['#9bea5c', '#e6ffb0'],
-    grows: ['#8a6242', '#6f4c36'],
-    motes: ['#b6ff8a', '#eaffc2'],
+    flame: ['#4fe0a4', '#d2ffe6'],
+    grows: ['#9a6a58', '#74505a'],
+    motes: ['#8affd0', '#ffe9b0'],
   },
   chapel: {
     stone: '#7c95bd',
@@ -936,6 +936,27 @@ export const palette = {
   /** Light that falls in from above ground, and the way on. */
   /** Nobody knows how deep it is. */
   hallWater: '#1f5a66',
+  /** What gives light in the Hollow Roots, its flowers, and the books that somebody left there. */
+  hollowRoots: {
+    glow: '#fff2b8',
+    glowDeep: '#ffb648',
+    heart: '#ffd27a',
+    heartDeep: '#ff8458',
+    fungus: '#c8ffd0',
+    fungusDeep: '#4fd6a0',
+    moss: '#5f9a5e',
+    leaf: '#3f9468',
+    petal: '#ffe9f6',
+    petalDeep: '#c58be8',
+    thorny: '#5b4060',
+    thornTip: '#d9c6ae',
+    below: '#173a33',
+    vein: '#4a3844',
+    books: ['#8f4b5f', '#4d6fa3', '#b98a3f', '#5d7f52', '#6e5590', '#c9b48c'],
+    book: '#6e4a9a',
+    page: '#fff3d6',
+    line: '#9a7bc4',
+  },
   daylightBelow: '#ffd9a0',
   wayOn: '#ffd257',
 } as const;
@@ -975,6 +996,12 @@ function hallLooks<Id extends string>(
   ) as unknown as Record<`below-${Id}`, Look>;
 }
 export const looks = {
+  /** Where only flowers give light. */
+  'below-grove': {
+    ...{ sky: '#0c1a1c', zenith: '#0c1a1c', sea: '#0c1a1c' },
+    ...{ sun: '#8fc0c8', sunPower: 0.7, angle: [-0.55, 1, -0.42] },
+    ...{ up: '#5f8a90', down: '#2c3a34', fill: 0.95, rim: '#7ad0c0', rimPower: 0.9, glow: 1 },
+  },
   day: {
     sky: '#9fe0ea',
     zenith: '#3f9fd8',
@@ -1047,7 +1074,7 @@ export const looks = {
   },
   ...hallLooks({
     cellar: { dark: '#1d1529', sun: '#ffdebc', up: '#b3a6d5', down: '#6e5861', rim: '#ff9a6a' },
-    roots: { dark: '#141f1a', sun: '#f5f7cc', up: '#acbfb9', down: '#655a56', rim: '#9be86a' },
+    roots: { dark: '#14202a', sun: '#ffeccb', up: '#a9b4de', down: '#5c4a68', rim: '#7fe0b0' },
     chapel: { dark: '#101a33', sun: '#ebecec', up: '#aab5e1', down: '#5b5b74', rim: '#7fd0ff' },
     amber: { dark: '#2a1712', sun: '#ffe2b7', up: '#ceb3b9', down: '#7e5e53', rim: '#ffb04a' },
     iron: { dark: '#17131f', sun: '#ffdac1', up: '#a6a4c9', down: '#63525e', rim: '#ff6a4a' },

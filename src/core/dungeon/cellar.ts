@@ -1,69 +1,13 @@
 import { HALLS, TUN, type RankId } from '../data';
-import { distance, type Vec2 } from '../math';
 import type { Rng } from '../rng';
-import type { Area, Fitting, Passage, Plan, Rect, Room, Side, Theme } from './plan';
+import { circle, corridor, fit, LONG, mirror, pillar, Rooms, roundOf, square } from './made';
+import type { Plan } from './plan';
 
 const { cell: CELL } = HALLS;
-/** Paces from the middle of a round room to the middle of its walls, for so many walls of one square. */
-export const roundOf = (walls: number) => CELL / 2 / Math.tan(Math.PI / walls);
 /** Walls around the stairs, around the channel and around the great vault. */
 const ENTRY = roundOf(12);
 const CHANNEL = roundOf(16);
 const VAULT = roundOf(24);
-const LONG = HALLS.corridor * CELL;
-
-const square = (x: number, z: number, wide: number, deep: number): Rect => ({
-  x0: x - wide / 2,
-  z0: z - deep / 2,
-  x1: x + wide / 2,
-  z1: z + deep / 2,
-});
-const circle = (x: number, z: number, r: number): Area => ({
-  ...square(x, z, r * 2, r * 2),
-  round: { x, z, r },
-});
-
-/** The same room seen in a mirror. */
-const flipped = <T extends Rect>({ x0, x1, ...rest }: T) => ({ ...rest, x0: -x1, x1: -x0 }) as T;
-const mirrored = <T extends Vec2>(at: T): T => ({ ...at, x: -at.x });
-function mirror({ rooms, passages }: Plan): Plan {
-  const area = (one: Area): Area => ({ ...flipped(one), ...(one.round && { round: mirrored(one.round) }) });
-  const other: Record<Side, Side> = { up: 'up', down: 'down', left: 'right', right: 'left' };
-  return {
-    rooms: rooms.map((room) => ({
-      ...room,
-      ...area(room),
-      fittings: room.fittings.map((one) => ({ ...mirrored(one), turn: -one.turn })),
-      ...(room.walk && { walk: room.walk.map(area) }),
-      ...(room.casks && { casks: room.casks.map(mirrored) }),
-      ...(room.plates && { plates: room.plates.map(mirrored) }),
-    })),
-    passages: passages.map((one) => ({
-      ...one,
-      side: other[one.side],
-      hall: flipped(one.hall),
-      out: mirrored(one.out),
-      in: mirrored(one.in),
-    })),
-  };
-}
-
-/** A corridor that goes up from a place on a wall, or to the right. */
-function corridor(from: number, to: number, out: Vec2, side: 'up' | 'right', long: number): Passage {
-  const into = side === 'up' ? { x: out.x, z: out.z - long } : { x: out.x + long, z: out.z };
-  const hall =
-    side === 'up' ? square(out.x, out.z - long / 2, CELL, long) : square(out.x + long / 2, out.z, long, CELL);
-  return { from, to, side, hall, out, in: into };
-}
-
-const fit = (id: Fitting['id'], x: number, z: number, r: number, turn = 0): Fitting => ({
-  id,
-  x,
-  z,
-  r,
-  turn,
-});
-const pillar = (x: number, z: number) => fit('pillar', x, z, HALLS.pillar);
 
 const GUARDS: readonly RankId[] = ['minion', 'minion', 'minion', 'minion', 'minion'];
 const ARCHERS: readonly RankId[] = ['archer', 'minion', 'archer', 'archer'];
@@ -86,22 +30,11 @@ const CROWD: readonly RankId[] = [
  *       0 stairs
  */
 export function cellarPlan(rng: Rng): Plan {
-  const rooms: Room[] = [];
-  const passages: Passage[] = [];
-  const add = (
-    area: Area,
-    kind: Room['kind'],
-    about: {
-      step: number;
-      level: number;
-      floor: number;
-      theme?: Theme;
-      fittings?: Fitting[];
-    } & Partial<Room>,
-  ) => rooms.push({ ...area, kind, ...about, fittings: about.fittings ?? [] });
+  const made = new Rooms();
+  const { rooms, passages } = made;
 
   // 0. The stairs.
-  add(circle(0, 0, ENTRY), 'entry', {
+  made.add(circle(0, 0, ENTRY), 'entry', {
     step: 0,
     level: 0,
     floor: 0,
@@ -120,7 +53,7 @@ export function cellarPlan(rng: Rng): Plan {
     { cask: { x: 3.2, z: 2 }, plate: { x: -2.8, z: -2 } },
     { cask: { x: 0, z: 1.4 }, plate: { x: 4.6, z: -2.2 } },
   ]);
-  add(square(0, racks.z, racks.wide, racks.deep), 'puzzle', {
+  made.add(square(0, racks.z, racks.wide, racks.deep), 'puzzle', {
     step: 1,
     level: 0,
     floor: -1.6,
@@ -136,7 +69,7 @@ export function cellarPlan(rng: Rng): Plan {
   const swapped = rng.chance(0.5);
   const sideOf = (one: 'guard' | 'range') => ((one === 'guard') === swapped ? 12 : -12);
   const [guard, range] = [sideOf('guard'), sideOf('range')];
-  add(square(guard, fight.z, fight.wide, fight.deep), 'room', {
+  made.add(square(guard, fight.z, fight.wide, fight.deep), 'room', {
     step: 2,
     level: 1,
     floor: -1.6,
@@ -151,7 +84,7 @@ export function cellarPlan(rng: Rng): Plan {
       fit('crate', guard + Math.sign(guard) * 8.3, fight.z + 7, 0.55, 1.1),
     ],
   });
-  add(square(range, fight.z, fight.wide, fight.deep), 'room', {
+  made.add(square(range, fight.z, fight.wide, fight.deep), 'room', {
     step: 2,
     level: 1,
     floor: -1.6,
@@ -178,7 +111,7 @@ export function cellarPlan(rng: Rng): Plan {
 
   // 4. The lane, narrow and long. Casks lie ready at its foot, and the crowd comes from the other end.
   const lane = { z: fight.z - 10 - LONG - 18, wide: 12, deep: 36 };
-  add(square(0, lane.z, lane.wide, lane.deep), 'room', {
+  made.add(square(0, lane.z, lane.wide, lane.deep), 'room', {
     step: 3,
     level: 2,
     floor: -3.6,
@@ -205,7 +138,7 @@ export function cellarPlan(rng: Rng): Plan {
     [{ x: 4.8, z: 4.4 }, 2],
   ] as const);
   const walk = { ...circle(0, ring, CHANNEL), z0: ring - BANKS.near };
-  add(circle(0, ring, CHANNEL), 'puzzle', {
+  made.add(circle(0, ring, CHANNEL), 'puzzle', {
     step: 4,
     level: 2,
     floor: -5.6,
@@ -225,7 +158,7 @@ export function cellarPlan(rng: Rng): Plan {
   // 6. Grumm, between casks as large as houses.
   const vault = { x: CHANNEL + LONG + VAULT, z: ring };
   const turned = rng.range(-0.12, 0.12);
-  add(circle(vault.x, vault.z, VAULT), 'throne', {
+  made.add(circle(vault.x, vault.z, VAULT), 'throne', {
     step: 5,
     level: 3,
     floor: -8.4,
@@ -248,7 +181,7 @@ export function cellarPlan(rng: Rng): Plan {
   // 7. Behind a crack at one end of the lane.
   const crack = { x: lane.wide / 2, z: lane.z - 4 };
   const nook = square(crack.x + CELL + 6, crack.z, 12, 12);
-  add(nook, 'hidden', {
+  made.add(nook, 'hidden', {
     step: 3,
     level: 2,
     floor: -3.6,
@@ -265,7 +198,3 @@ export function cellarPlan(rng: Rng): Plan {
 }
 /** Both sides of the channel, in paces from the middle of its room. */
 export const BANKS = { near: 1.9, far: 4.6 } as const;
-
-/** The closest of a few places. */
-export const closest = <T extends Vec2>(list: readonly T[], to: Vec2): T | undefined =>
-  [...list].sort((a, b) => distance(a, to) - distance(b, to))[0];

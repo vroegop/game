@@ -26,7 +26,8 @@ describe('the rooms of a dungeon', () => {
   });
   it('can be walked from the stairs to the chest, past whatever stands there', () => {
     for (const { plan } of plans) {
-      const open = new Ground(plan).within(plan.rooms.keys(), plan.passages.keys());
+      const ground = new Ground(plan);
+      const open = ground.within(plan.rooms.keys(), plan.passages.keys());
       const walk = (from: { x: number; z: number }, to: { x: number; z: number }) => {
         for (let k = 0; k <= 1; k += 0.02)
           expect(
@@ -48,7 +49,7 @@ describe('the rooms of a dungeon', () => {
     }
   });
   it('keeps whoever fights in the room, and opens one more after every fight', () => {
-    const { plan } = plans.find(({ id }) => id === 'roots')!;
+    const { plan } = plans.find(({ id }) => id === 'chapel')!;
     const ground = new Ground(plan);
     const second = middleOf(plan.rooms[2]!);
     expect(standsOn(ground.within([0, 1, 2], [0, 1]), second)).toBe(true);

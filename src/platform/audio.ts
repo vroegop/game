@@ -146,6 +146,28 @@ const CUES = {
     s.tone(1240, 0.24, { type: 'triangle', gain: 0.1, delay: 0.2 });
     s.noise(0.05, 2400, { gain: 0.3, delay: 0.2 });
   },
+  /** A light jumps to the hand, and into a flower. */
+  lightTaken: (s, j) => {
+    [587, 880, 1175].forEach((f, i) =>
+      s.tone(f * j, 0.4, { type: 'triangle', gain: 0.14, to: f * j * 1.06, delay: i * 0.05 }),
+    );
+    s.noise(0.3, 5200, { q: 1.4, gain: 0.07 });
+  },
+  lightGiven: (s, j) => {
+    [1175, 880, 1319].forEach((f, i) =>
+      s.tone(f * j, 0.55, { type: 'triangle', gain: 0.13, delay: i * 0.07 }),
+    );
+    s.tone(294 * j, 0.7, { gain: 0.16 });
+  },
+  lightGone: (s, j) => {
+    s.tone(660 * j, 0.5, { type: 'triangle', gain: 0.1, to: 260 });
+  },
+  /** Roots that move. */
+  rootsMove: (s, j) => {
+    for (let i = 0; i < 4; i++)
+      s.tone((130 + i * 16) * j, 0.11, { type: 'sawtooth', gain: 0.07, to: 96 * j, delay: 0.08 + i * 0.1 });
+    s.noise(0.5, 340, { q: 0.9, gain: 0.3, type: 'lowpass', delay: 0.08 });
+  },
   solved: (s) => {
     [392, 523, 659, 784, 1047].forEach((f, i) => {
       s.tone(f, 0.5, { type: 'triangle', gain: 0.16, delay: 0.25 + i * 0.09 });

@@ -2,6 +2,7 @@ import { DUNGEONS, HALLS, type DungeonId, type RankId } from '../data';
 import { clamp, distance, type Vec2 } from '../math';
 import type { Rng } from '../rng';
 import { cellarPlan } from './cellar';
+import { rootsPlan } from './roots';
 
 /** Squares of the world with straight sides, between the lines of their walls. */
 export interface Rect {
@@ -34,7 +35,24 @@ export interface Fitting extends Vec2 {
 export const isBreakable = ({ id }: Fitting) => id === 'barrel' || id === 'crate';
 
 /** What a room is for. It says who lives there before anybody climbs up. */
-export type Theme = 'racks' | 'guard' | 'range' | 'lane' | 'channel' | 'vault';
+export type Theme =
+  | ('racks' | 'guard' | 'range' | 'lane' | 'channel' | 'vault')
+  | ('library' | 'glade' | 'thicket' | 'grove' | 'hollow' | 'heart');
+/** A flower that holds light, or a bud that opens for who touches it. */
+export interface Flower extends Vec2 {
+  /** It holds a light from the start. */
+  readonly lit?: boolean;
+  /** Its room is solved when all of these hold one. */
+  readonly goal?: boolean;
+  /** It has a light of its own, which goes out after a while. These stand where somebody fights. */
+  readonly bud?: boolean;
+}
+/** Roots that flee from the light of a flower: thorns in the way then open, and a bridge of roots is gone. */
+export interface Gate extends Rect {
+  readonly kind: 'thorns' | 'bridge';
+  /** The flower, by its place in the list of the room. */
+  readonly by: number;
+}
 export interface Room extends Area {
   readonly kind: 'entry' | 'room' | 'puzzle' | 'hidden' | 'throne';
   /** How far along the way it lies. Two rooms to choose from share it, and a hidden one has that of its neighbour. */
@@ -51,6 +69,10 @@ export interface Room extends Area {
   readonly walk?: readonly Area[];
   readonly casks?: readonly Vec2[];
   readonly plates?: readonly Vec2[];
+  readonly blooms?: readonly Flower[];
+  readonly gates?: readonly Gate[];
+  /** Where a hedge of roots stands between the parts of a room. */
+  readonly hedges?: readonly Rect[];
   /** What falls down for whoever clears it. */
   readonly prize?: 'hearts' | 'coins';
 }
@@ -69,6 +91,8 @@ export interface Passage {
   readonly isChoice?: boolean;
   /** Behind a cracked wall, which a rolling cask breaks. */
   readonly isCracked?: boolean;
+  /** Behind thorns, which flee from this flower of the first room. */
+  readonly litBy?: number;
 }
 export interface Plan {
   readonly rooms: Room[];
@@ -144,8 +168,13 @@ const inPaces = ({ x0, z0, x1, z1 }: Rect): Rect => ({
 });
 
 /** Dungeons whose rooms are made by hand. What stands where still changes with every visit. */
-const MADE: Partial<Record<DungeonId, (rng: Rng) => Plan>> = { cellar: cellarPlan };
+const MADE: Partial<Record<DungeonId, (rng: Rng) => Plan>> = {
+  cellar: cellarPlan,
+  roots: rootsPlan,
+};
 
+/** The hall of a captain that the camera shows before the fight. */
+export const isGreat = ({ kind, theme }: Room) => kind === 'throne' && theme !== undefined;
 /** Another layout on every visit. */
 export function planOf(id: DungeonId, rng: Rng): Plan {
   return MADE[id]?.(rng) ?? chancePlan(id, rng);
@@ -253,6 +282,7 @@ export class Ground {
   readonly rooms: Area[];
   private readonly walks: readonly (readonly Area[])[];
   private readonly halls: Area[][];
+  private readonly gates: readonly (readonly Area[])[];
   constructor({ rooms, passages }: Plan) {
     const { wall, opening } = HALLS;
     const shrink = (area: Area, x: number, z: number): Area => ({
@@ -266,6 +296,7 @@ export class Ground {
     this.walks = rooms.map(
       ({ walk }, n) => walk?.map((area) => shrink(area, wall, wall)) ?? [this.rooms[n]!],
     );
+    this.gates = rooms.map(({ gates = [] }) => gates.map((gate) => shrink(gate, wall, wall)));
     this.halls = passages.map(({ hall, side, ...passage }) => {
       const through = (at: Vec2): Rect => {
         const [dx, dz] = SIDES[side].x ? [2.5, opening] : [opening, 2.5];
@@ -277,6 +308,14 @@ export class Ground {
   /** Where somebody can go who is in a room with closed doors. */
   inRoom(room: number): Area[] {
     return [...this.walks[room]!];
+  }
+  /** What a gate of a room adds to it while it lets somebody through. */
+  gate(room: number, n: number): Area {
+    return this.gates[room]![n]!;
+  }
+  /** The parts of a room, each without anything in the way. */
+  partsOf(room: number): readonly Area[] {
+    return this.walks[room]!;
   }
   /** The same for who can reach these rooms and passages. */
   within(rooms: Iterable<number>, passages: Iterable<number>): Area[] {

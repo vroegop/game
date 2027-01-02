@@ -146,7 +146,14 @@ function play(seed: number, plan: Plan = {}) {
 }
 /** One step of somebody who knows how casks work. Returns false when there is nothing to solve here. */
 function solve(run: Inside): boolean {
-  const { casks, room, hero, input, plan, done } = run;
+  const { casks, lights, room, hero, input, plan, done } = run;
+  if (plan.rooms[room]!.blooms && !done.has(room) && !run.hint) {
+    const bloom = lights.next(room, hero.position)?.bloom;
+    if (!bloom) return false;
+    input.heading = headingTo(hero.position, lights.towards(room, hero.position, bloom));
+    input.amount = 1;
+    return true;
+  }
   const plate = casks
     .platesOf(room)
     .filter((one) => !one.cask)

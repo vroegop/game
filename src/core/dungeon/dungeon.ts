@@ -13,6 +13,7 @@ import {
   FOES,
   HALLS,
   hoardOf,
+  LIGHT,
   LOOT,
   PART_IDS,
   PARTS,
@@ -62,11 +63,13 @@ import {
 } from '../rules/rooms';
 import { Body, MOVES, pushOut } from '../sim/body';
 import { Captain, type Field } from './captain';
+import { Lights, type Bloom } from './lights';
 import { Casks, type Cask } from './casks';
 import { Foe, type Warning } from './foe';
 import {
   Ground,
   isBreakable,
+  isGreat,
   keepOn,
   planOf,
   SIDES,
@@ -75,6 +78,7 @@ import {
   type Area,
   type Passage,
   type Plan,
+  middleOf,
 } from './plan';
 import { fight } from './ranks';
 
@@ -185,6 +189,8 @@ export class DungeonRun {
   private readonly broken = new Set<number>();
   /** Casks that the hero pushes and rolls, and their plates. */
   readonly casks: Casks;
+  /** Lights that the hero carries from flower to flower, and the roots that flee from them. */
+  readonly lights: Lights;
   /** What to do in this room, when nobody found it for a while. */
   hint: { from: Vec2; to: Vec2 } | null = null;
   /** Rattle, who waves beside the cask then. */
@@ -271,6 +277,22 @@ export class DungeonRun {
         if (this.casks.platesOf(room).every((plate) => plate.cask)) this.solved(room);
       },
     });
+    this.lights = new Lights({
+      plan: this.plan,
+      ground: this.ground,
+      moved: ({ x, z, room }, isTaken) => {
+        this.stuck = Math.max(0, this.stuck - CASK.hint / 5);
+        this.events.emit('lightMoved', { at: { x, z }, to: isTaken ? 'hero' : 'flower' });
+        this.openDoors();
+        if (!this.isLit.has(room) && this.lights.isSolved(room)) this.solved(room);
+        else if (this.hint) this.showLight();
+      },
+      returned: ({ x, z }) => {
+        this.events.emit('lightMoved', { at: { x, z }, to: 'back' });
+        this.openDoors();
+      },
+      bud: (bloom) => this.budTurned(bloom),
+    });
     // Whoever beat this dungeon knows how its doors work.
     if (this.player.hunts.conquered.includes(id))
       this.plan.rooms.forEach(({ kind }, n) => void (kind === 'puzzle' && this.done.add(n)));
@@ -293,6 +315,13 @@ export class DungeonRun {
       followers: () => this.foes.filter((f) => f.called && !f.dead).length,
       call: (foe, n) => this.callUp(foe, n),
       openSpot: (d) => this.openSpot(d, d + 2),
+      dazzled: (foe) => {
+        const bud = this.lights.shiningOn(foe.body.position);
+        if (!bud) return 0;
+        this.lights.close(bud);
+        events.emit('foeDazzled', { foe });
+        return LIGHT.blinds;
+      },
       warned: (foe) => events.emit('foeWarns', { foe }),
       leapt: (foe) => events.emit('foeLeaps', { foe }),
       blinked: (foe, from) => events.emit('foeBlinks', { foe, from }),
@@ -359,9 +388,15 @@ export class DungeonRun {
       (here >= 0 && !this.seen.has(here)
         ? passages.find(({ to }) => to === here)
         : this.nextFrom(here < 0 ? this.room : here));
-    if (!next) return this.toCask(here);
+    if (!next) {
+      const goal = this.toTask(here);
+      return goal && here >= 0 ? this.lights.towards(here, position, goal) : goal;
+    }
     const { side, out, in: door } = next;
     const { x, z } = SIDES[side];
+    // Around what lies between the parts of a room.
+    const first = here >= 0 && !hall ? this.lights.towards(here, position, out) : out;
+    if (first !== out) return first;
     for (const at of [out, door])
       if ((at.x - position.x) * x + (at.z - position.z) * z > 0)
         return { x: at.x + x * 0.8, z: at.z + z * 0.8 };
@@ -371,8 +406,14 @@ export class DungeonRun {
   isOpen(n: number): boolean {
     const { from, isCracked } = this.plan.passages[n]!;
     if (this.fighting && (from === this.room || this.plan.passages[n]!.to === this.room)) return false;
-    if (isCracked && !this.broken.has(n)) return false;
+    if (!this.isFree(n)) return false;
     return (isCracked || this.done.has(from)) && !this.shut.has(n);
+  }
+  /** Nothing of the dungeon itself is in the way: no cracked wall, and no thorns. */
+  private isFree(n: number): boolean {
+    const { from, isCracked, litBy } = this.plan.passages[n]!;
+    if (!isCracked) return true;
+    return litBy === undefined ? this.broken.has(n) : this.lights.isLit(from, litBy);
   }
   /** The door to go on through, when it is open. Of two, the one closest to where the hero looks. */
   private nextFrom(room: number): Passage | null {
@@ -389,20 +430,23 @@ export class DungeonRun {
     return ways.sort((a, b) => distance(a.out, position) - distance(b.out, position))[0]!;
   }
   /** What the light leads to in a room with casks, or null when it leads to a door. */
-  get task(): 'cask' | 'plate' | null {
+  get task(): 'cask' | 'plate' | 'light' | 'flower' | null {
     if (this.fighting || this.result) return null;
     const { position } = this.hero;
     const { rooms, passages } = this.plan;
     if (passages.some(({ hall }) => standsOn([hall], position))) return null;
     const room = rooms.findIndex((one) => standsOn([one], position));
     if (room < 0 || !this.seen.has(room) || this.done.has(room)) return null;
-    const at = this.toCask(room);
+    const at = this.toTask(room);
+    if (at && this.plan.rooms[room]!.blooms) return this.lights.carries ? 'flower' : 'light';
     return at && (this.casks.platesOf(room).some((plate) => plate === at) ? 'plate' : 'cask');
   }
   /** In the first room with casks: the cask, and then the plate. Later the player finds that alone. */
-  private toCask(room: number): Vec2 | null {
+  private toTask(room: number): Vec2 | null {
+    const { theme, blooms } = this.plan.rooms[room] ?? {};
+    if (blooms) return theme === 'glade' || this.hint ? this.nextLight(room) : null;
     if (this.hint) return this.hint.from;
-    if (this.plan.rooms[room]?.theme !== 'racks') return null;
+    if (theme !== 'racks') return null;
     const [cask] = this.casks.loose(room);
     const plate = this.casks.platesOf(room).find((one) => !one.cask);
     if (!cask || !plate) return null;
@@ -511,6 +555,7 @@ export class DungeonRun {
     if (!this.result) this.runRoom(dt);
     this.walk(dt);
     this.casks.step(dt);
+    this.stepLights(dt);
     this.wave(dt);
     if (!this.result) {
       this.leaveByStairs(dt);
@@ -540,6 +585,7 @@ export class DungeonRun {
     }
     this.casks.pushedBy(position, HERO_RADIUS, amount, dt);
     pushOut(position, HERO_RADIUS, this.solid);
+    pushOut(position, HERO_RADIUS, this.lights.list);
     keepOn(this.open, position, HERO_RADIUS);
     if (amount > 0.1) hero.move('run', 0.7 + input.amount * 0.5);
     else hero.move('idle');
@@ -581,16 +627,14 @@ export class DungeonRun {
 
   private openDoors(): void {
     const { plan, ground } = this;
-    if (this.fighting) this.open = ground.inRoom(this.room);
+    if (this.fighting) this.open = [...ground.inRoom(this.room), ...this.lights.ways([this.room])];
     else {
       const ways = plan.passages.map((_, n) => n).filter((n) => this.isOpen(n));
       const reached = new Set([0]);
       for (const n of ways) reached.add(plan.passages[n]!.from).add(plan.passages[n]!.to);
-      this.open = ground.within(reached, ways);
+      this.open = [...ground.within(reached, ways), ...this.lights.ways(reached)];
     }
-    const all = plan.passages
-      .map((_, n) => n)
-      .filter((n) => !plan.passages[n]!.isCracked || this.broken.has(n));
+    const all = plan.passages.map((_, n) => n).filter((n) => this.isFree(n));
     // Shots fly over a channel too.
     this.everywhere = [...ground.rooms, ...ground.within([], all)];
   }
@@ -637,7 +681,7 @@ export class DungeonRun {
     }
     this.queue = companyOf(this.id, room, this.rng);
     this.company = this.foesLeft = this.queue.length;
-    this.arrival = room.theme === 'vault' ? 1.9 : 0.35;
+    this.arrival = isGreat(room) ? 1.9 : 0.35;
     this.hasCast = false;
     this.guarded = this.count('guard') > 0;
     this.openDoors();
@@ -648,8 +692,12 @@ export class DungeonRun {
 
   /** Somebody who does not find it is shown what to do. */
   private puzzle(dt: number): void {
-    const { kind, walk } = this.plan.rooms[this.room]!;
+    const { kind, walk, blooms } = this.plan.rooms[this.room]!;
     if (kind !== 'puzzle' || this.hint || this.result) return;
+    if (blooms) {
+      if (this.isLit.has(this.room) || (this.stuck += dt) < CASK.hint || !this.showLight()) return;
+      return this.events.emit('puzzleHint', this.hint!);
+    }
     const plates = this.casks.platesOf(this.room).filter((plate) => !plate.cask);
     if (!plates.length || (this.stuck += dt) < CASK.hint) return;
     const plate = plates.find((one) => !walk || standsOn(walk, one)) ?? plates[0]!;
@@ -661,12 +709,55 @@ export class DungeonRun {
       from: { x: cask.x + Math.sin(angle) * 1.5, z: cask.z + Math.cos(angle) * 1.5 },
       to: { x: plate.x, z: plate.z },
     };
+    this.callGuide({ x: cask.x + Math.sin(angle + 0.9) * 2, z: cask.z + Math.cos(angle + 0.9) * 2 });
+    this.events.emit('puzzleHint', this.hint);
+  }
+  private callGuide(at: Vec2): void {
     const { guide } = this;
-    guide.place({ x: cask.x + Math.sin(angle + 0.9) * 2, z: cask.z + Math.cos(angle + 0.9) * 2 });
+    guide.place(at);
     guide.hidden = false;
     guide.look(this.hero.position);
     guide.perform('rise', { speed: 2 });
-    this.events.emit('puzzleHint', this.hint);
+  }
+
+  // ---------- Lights ----------
+
+  /** Rooms whose flowers all had their light on this visit. */
+  private readonly isLit = new Set<number>();
+  private stepLights(dt: number): void {
+    if (!this.lights.list.length || this.result) return;
+    const { position } = this.hero;
+    this.lights.step(
+      position,
+      this.plan.rooms.findIndex((room) => standsOn([room], position)),
+      dt,
+    );
+  }
+  /** The flower to walk up to next. */
+  private nextLight(room: number): Vec2 | null {
+    return this.lights.next(room, this.hero.position)?.bloom ?? null;
+  }
+  /** Rattle waves beside the flower that is next, until everything is done. */
+  private showLight(): boolean {
+    const bloom = this.nextLight(this.room);
+    if (!bloom) return false;
+    const { x, z } = this.hero.position;
+    const { x: toX, z: toZ } = bloom;
+    this.hint = { from: { x, z }, to: { x: toX, z: toZ } };
+    const middle = middleOf(this.plan.rooms[this.room]!);
+    const away = headingTo(middle, bloom);
+    this.callGuide({ x: toX + Math.sin(away) * 1.3, z: toZ + Math.cos(away) * 1.3 });
+    return true;
+  }
+  /** Skeletons close to a bud that opens are blinded for a moment. */
+  private budTurned({ x, z, lit }: Bloom): void {
+    this.events.emit(lit ? 'budOpened' : 'budClosed', { at: { x, z } });
+    if (!lit) return;
+    for (const foe of this.foes) {
+      if (!foe.inReach || foe.isBoss || distance(foe.body.position, { x, z }) > LIGHT.shines) continue;
+      foe.interrupt();
+      foe.wait = Math.max(foe.wait, LIGHT.dazzles);
+    }
   }
   /** Rattle stays until the cask is where it belongs. */
   private wave(dt: number): void {
@@ -687,10 +778,12 @@ export class DungeonRun {
   private solved(room: number): void {
     const isNew = !this.done.has(room);
     this.done.add(room);
-    const [plate] = this.casks.platesOf(room);
+    this.isLit.add(room);
+    this.hint = null;
+    const at = this.casks.platesOf(room)[0] ?? this.lights.of(room).find(({ isGoal }) => isGoal)!;
     const { coins, gems } = FOUND.puzzle;
-    for (let i = 0; i < coins; i++) this.drop('coin', plate!, 2.5);
-    for (let i = 0; i < (isNew ? gems : 1); i++) this.drop('gem', plate!, 2);
+    for (let i = 0; i < coins; i++) this.drop('coin', at, 2.5);
+    for (let i = 0; i < (isNew ? gems : 1); i++) this.drop('gem', at, 2);
     this.openDoors();
     this.events.emit('puzzleSolved', { room, isNew });
   }
@@ -704,7 +797,10 @@ export class DungeonRun {
   /** What a cask in this room may be meant for, besides plates. */
   private marksOf(room: number): Vec2[] {
     const cracks = this.plan.passages
-      .filter(({ from, isCracked }, n) => isCracked && from === room && !this.broken.has(n))
+      .filter(
+        ({ from, isCracked, litBy }, n) =>
+          isCracked && litBy === undefined && from === room && !this.broken.has(n),
+      )
       .map(({ out }) => out);
     return [...cracks, ...this.foes.filter((foe) => foe.inReach).map((foe) => foe.body.position)];
   }
@@ -936,11 +1032,7 @@ export class DungeonRun {
   }
   /** The hero stands in a puzzle that is not solved on this visit. */
   get puzzling(): boolean {
-    return (
-      this.plan.rooms[this.room]!.kind === 'puzzle' &&
-      !this.result &&
-      this.casks.platesOf(this.room).some((plate) => !plate.cask)
-    );
+    return this.plan.rooms[this.room]!.kind === 'puzzle' && !this.result && !this.isLit.has(this.room);
   }
   private swingAt(at: Vec2): void {
     const { hero } = this;
@@ -1151,7 +1243,11 @@ export class DungeonRun {
     // Spells go right through a shield.
     const blocked = foe.guarded && !perfect && by !== 'magic';
     const damage =
-      power * (weak ? WEAK_POWER : 1) * (blocked ? SHIELDED : 1) * (foe.captain?.isOpen ? TUN.open : 1);
+      power *
+      (weak ? WEAK_POWER : 1) *
+      (blocked ? SHIELDED : 1) *
+      (foe.captain?.isOpen ? TUN.open : 1) *
+      (!foe.isBoss && this.lights.shiningOn(foe.body.position) ? LIGHT.weakens : 1);
     foe.health -= damage;
     if (this.count('frost')) foe.cold = true;
     const push = foe.isBoss ? 1.5 : perfect ? 9 : blocked ? 2.5 : 5;
@@ -1370,6 +1466,7 @@ export class DungeonRun {
   private keepApart(foe: Foe): void {
     const { position } = foe.body;
     pushOut(position, 0.4 * foe.size, this.solid);
+    pushOut(position, 0.4 * foe.size, this.lights.list);
     for (const { x, z } of this.casks.standing) pushOut(position, 0.4 * foe.size, [{ x, z, r: CASK.radius }]);
     for (const other of this.foes) {
       if (other === foe || other.dead) continue;
