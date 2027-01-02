@@ -197,7 +197,7 @@ export type DeedId =
   | 'cooked'
   | 'hauled'
   | 'streak'
-  /** Tapped a tree that creaks, and a piece that glints. Used a keg of powder. */
+  /** Tapped a tree that shakes, and a piece with a crack. Used a keg of powder. */
   | 'cleanfall'
   | 'glintbreak'
   | 'blast'
@@ -1679,7 +1679,7 @@ export const QUESTS = {
     after: 'forge',
     icon: 'tree',
     text: 'Fell five trees cleanly',
-    hint: `When a tree creaks and leans, tap it. It takes woodcutting level ${FIND_LEVELS.creak.level}`,
+    hint: `When a tree shakes, tap it. It takes woodcutting level ${FIND_LEVELS.creak.level}`,
     deed: 'cleanfall',
     of: 5,
     gems: 2,
@@ -1739,8 +1739,8 @@ export const QUESTS = {
     group: 'finds',
     after: 'bronze',
     icon: 'pick2',
-    text: 'Break five glinting pieces',
-    hint: `When a piece of a deposit glints, tap it. The one beside it breaks too. It takes mining level ${FIND_LEVELS.glint.level}`,
+    text: 'Break five cracked pieces',
+    hint: `When a piece of a deposit gets a crack, tap it. The one beside it breaks too. It takes mining level ${FIND_LEVELS.glint.level}`,
     deed: 'glintbreak',
     of: 5,
     gems: 2,

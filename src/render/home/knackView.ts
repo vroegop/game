@@ -1,5 +1,4 @@
 import { type Group } from 'three';
-import { overlay } from '../../app/overlay';
 import type { GameEvents } from '../../core/gameEvents';
 import type { Vec2 } from '../../core/math';
 import { halfGeode } from '../craft/geodes';
@@ -10,14 +9,14 @@ import type { Stage, View } from '../engine/stage';
 import { palette } from '../palette';
 import type { SitesView } from './sitesView';
 
-/** How high a tree is cut, where the star hangs. */
+/** How high a tree is cut. */
 const CUT = 1.25;
 /** Seconds that both halves of a stone lie on the anvil. */
 const OPEN = 3.2;
 /** How high the top of an anvil is. */
 const ANVIL_TOP = 0.95;
 
-/** The star that says: tap now. Also the keg that bursts in a deposit, and the stone that opens on the anvil. */
+/** The strong blow at the right moment, the keg that bursts in a deposit, and the stone that opens on the anvil. */
 export class KnackView implements View {
   private readonly stage: Stage;
   private readonly sites: SitesView;
@@ -38,7 +37,7 @@ export class KnackView implements View {
     });
     stage.on('kegBursts', ({ at }) => this.burst(at));
     stage.on('knackTapped', ({ at, isTree }) =>
-      stage.sparks.burst({ ...at, y: isTree ? CUT : 1 }, [palette.goldLight, palette.white], 12, {
+      stage.chips.burst({ ...at, y: isTree ? CUT : 1 }, isTree ? palette.chips : palette.rock.stone, 10, {
         speed: 4,
         up: 3,
       }),
@@ -47,26 +46,7 @@ export class KnackView implements View {
   }
 
   update(): void {
-    this.star();
     this.burn();
-  }
-
-  // ---------- The star ----------
-
-  private star(): void {
-    const { stage } = this;
-    const { home } = stage.game;
-    const { tree, rock, target, teaches } = home.knack;
-    let at: { x: number; y: number } | null = null;
-    if (target && home.playing && !home.sheetOpen && !stage.overview) {
-      if (tree) at = stage.toScreen(tree.x + 0.3, CUT, tree.z + 0.3);
-      else if (rock) {
-        const piece = this.sites.looseAt(rock);
-        if (piece) at = stage.toScreen(piece.x, piece.y + 0.25, piece.z);
-      }
-    }
-    overlay.place('knack', at);
-    if (at) overlay.get('knack')?.classList.toggle('knack--teaches', teaches);
   }
 
   // ---------- Powder ----------

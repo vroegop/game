@@ -15,7 +15,7 @@ import { bake, build } from '../engine/geometry';
 import type { Stage, View } from '../engine/stage';
 import { palette } from '../palette';
 import { SIGNS_FROM } from './overviewView';
-import { fallen } from './plantsView';
+import { fallen, type PlantsView } from './plantsView';
 
 /** Everything in a tree looks at the camera, or nobody would see it. */
 const TO_CAMERA = Math.PI / 4;
@@ -55,6 +55,9 @@ interface Swarm {
  */
 export class HidingView implements View {
   private readonly stage: Stage;
+  private readonly trunks: PlantsView;
+  /** The tree that shakes, with what hangs in it. */
+  private shaking: Tree | null = null;
   private readonly things: Assortment<TreeFindId>;
   private readonly trees = new Map<Tree, readonly Hung[]>();
   private readonly shapes = new Map<TreeKind, Mesh[]>();
@@ -65,8 +68,9 @@ export class HidingView implements View {
   private level = -1;
   private ready = { left: 0, right: 0, top: 0, bottom: 0 };
 
-  constructor(stage: Stage) {
+  constructor(stage: Stage, trunks: PlantsView) {
     this.stage = stage;
+    this.trunks = trunks;
     this.things = stage.assortment<TreeFindId>(
       new Map([
         ['bees', beesNest()],
@@ -106,6 +110,7 @@ export class HidingView implements View {
         };
       this.sync();
     }
+    this.rattle();
     this.fly();
   }
   dispose(): void {
@@ -216,7 +221,29 @@ export class HidingView implements View {
       if (swarm.left !== null && (swarm.left -= frame.delta) <= 0) swarms.delete(tree);
   }
 
-  // ---------- When the tree falls ----------
+  // ---------- When the tree shakes or falls ----------
+
+  private rattle(): void {
+    const { shake } = this.trunks;
+    const tree = shake?.tree ?? null;
+    if (this.shaking && this.shaking !== tree) this.tilt(this.shaking, { x: 1, z: 0 }, 0);
+    this.shaking = tree;
+    if (shake) this.tilt(shake.tree, shake.away, shake.angle);
+  }
+  /** Leans what hangs in a tree over, as the tree does. */
+  private tilt(tree: Tree, away: Vec2, angle: number, hung = this.trees.get(tree)): void {
+    if (!hung) return;
+    lean.setFromAxisAngle(axis.set(away.z, 0, -away.x), angle);
+    for (const { id, slot, at, size } of hung) {
+      if (id === 'hollow') continue;
+      pose
+        .makeRotationFromQuaternion(lean)
+        .multiply(step.makeTranslation(at.x, at.y, at.z))
+        .multiply(step.makeRotationY(TO_CAMERA))
+        .multiply(step.makeScale(size, size, size));
+      this.things.of(id).pose(slot, tree.x, 0, tree.z, pose);
+    }
+  }
 
   /** Nests go down with the crown. A hollow trunk stays where it is until the tree lies on the ground. */
   private falls(tree: Tree, away: Vec2): void {
@@ -229,18 +256,7 @@ export class HidingView implements View {
     const { seconds, end } = fallen(stage, tree, away);
     stage.tween(
       seconds,
-      (k) => {
-        for (const { id, slot, at, size } of hung) {
-          if (id === 'hollow') continue;
-          lean.setFromAxisAngle(axis.set(away.z, 0, -away.x), end * k ** 3);
-          pose
-            .makeRotationFromQuaternion(lean)
-            .multiply(step.makeTranslation(at.x, at.y, at.z))
-            .multiply(step.makeRotationY(TO_CAMERA))
-            .multiply(step.makeScale(size, size, size));
-          things.of(id).pose(slot, tree.x, 0, tree.z, pose);
-        }
-      },
+      (k) => this.tilt(tree, away, end * k ** 3, hung),
       () => {
         for (const { id, slot } of hung) things.of(id).remove(slot);
       },

@@ -1,7 +1,8 @@
-import { Color, Matrix4, type MeshLambertMaterial, Quaternion, Vector3 } from 'three';
+import { Color, Matrix4, Mesh, MeshLambertMaterial, Quaternion, Vector3 } from 'three';
 import { PROP_IDS, ROCK_KINDS, type PropId, type RockKind } from '../../core/data';
 import { type Prop, regionAt } from '../../core/home/layout';
 import { hitsNeeded, type Rock } from '../../core/home/plants';
+import { crackOver } from '../craft/crack';
 import {
   formation,
   type FormationSize,
@@ -16,7 +17,7 @@ import { LAMP, propParts } from '../craft/mining';
 import { glowingPaint } from '../craft/village';
 import type { Assortment, FreeCopies } from '../engine/assortment';
 import type { Copies } from '../engine/flock';
-import { frame } from '../engine/frame';
+import { frame, now, smooth } from '../engine/frame';
 import type { Part } from '../engine/geometry';
 import { PALE } from './groundView';
 import type { Stage, View } from '../engine/stage';
@@ -45,8 +46,17 @@ interface Shown {
   readonly chunks: Map<number, Chunk>;
   /** The edge of earth around it, and the stones there or what is left of it. */
   readonly ground: { parts: Chunk['parts']; isEmpty: boolean } | null;
-  /** The piece that the hero works on. */
+  /** The piece that the hero works on, and the one that breaks after it when that is clear already. */
   loose: number | null;
+  next: number | null;
+}
+interface Cracked {
+  readonly chunk: Chunk;
+  /** One over each piece, and how much of it to draw while it grows. */
+  readonly lines: readonly { mesh: Mesh; grownTo: (part: number) => number }[];
+  age: number;
+  /** The last blow, which fades away. */
+  jolt: number;
 }
 interface ShownProp {
   copies: Copies;
@@ -61,9 +71,17 @@ const FAR_CELLS = 5;
 /** Seconds that a broken piece lies there, and how long it takes to go. */
 const FALL = { stays: 0.55, goes: 0.3, gravity: 17 } as const;
 
+/** A crack grows in so many seconds, and the piece trembles so far, so often. */
+const CRACK = { grows: 0.32, far: 0.022, speed: 40, every: 1.15, part: 0.4 } as const;
+
+/** How much the hero hides behind them, in paces. */
+const BEHIND = { far: 2.4, wide: 1.15 } as const;
+
 const tint = new Color();
 const land = new Color();
 const pose = new Matrix4();
+/** The same with the place of the rock in the world. */
+const posed = new Matrix4();
 const step = new Matrix4();
 const spin = new Quaternion();
 const spot = new Vector3();
@@ -87,8 +105,9 @@ export class SitesView implements View {
   private version = -1;
   /** The ground that the rocks were put on. */
   private ground = -1;
-  /** The piece that glints. */
-  private bright: Chunk | null = null;
+  /** The crack through the piece that is about to break and the one beside it. */
+  private crack: Cracked | null = null;
+  private readonly cracks = new MeshLambertMaterial({ name: 'crack', vertexColors: true });
   private ready = { left: 0, right: 0, top: 0, bottom: 0 };
 
   constructor(stage: Stage) {
@@ -132,7 +151,7 @@ export class SitesView implements View {
     const { stage, ready } = this;
     const { left, right, top, bottom } = stage.ground;
     const { plants } = stage.game.home;
-    this.glint();
+    this.rend();
     this.things.lookFrom(stage.overview > SIGNS_FROM);
     const lit = Math.max(0, (stage.glow - 0.4) / 0.6);
     this.light.value.set(palette.window.lit).multiplyScalar(Math.min(1, lit * 1.7));
@@ -160,16 +179,91 @@ export class SitesView implements View {
     at.y += this.footOf(rock);
     return at;
   }
-  /** Light goes over the piece that breaks next. */
-  private glint(): void {
+  // ---------- Cracks ----------
+
+  /** A piece that is about to break has a crack in it, which goes on in the piece that breaks with it. */
+  private rend(): void {
     const { rock } = this.stage.game.home.knack;
-    const chunk =
-      rock && this.looseAt(rock) && this.rocks.get(rock)?.chunks.get(this.rocks.get(rock)!.loose!);
-    if (this.bright && this.bright !== chunk) paintAll(this.bright, tint.setScalar(1));
-    this.bright = chunk || null;
-    if (chunk) paintAll(chunk, tint.setScalar(1.3 + 0.55 * Math.sin(frame.time * 7)));
+    const shown = rock && this.open(rock);
+    // A crack that nobody sees is no use, so it never starts behind the hero.
+    if (shown && !this.crack) shown.loose = this.choose(rock, shown, null, true);
+    const chunk = shown && this.pick(rock, shown);
+    if (this.crack && this.crack.chunk !== chunk) this.heal();
+    if (!chunk) return;
+    this.crack ??= this.split(rock, shown, chunk);
+    const { crack, stage } = this;
+    crack.age += frame.delta;
+    crack.jolt -= crack.jolt * smooth(9);
+    const grown = crack.age / CRACK.grows;
+    // First through this piece, then through the other one.
+    crack.lines.forEach(({ mesh, grownTo }, i) =>
+      mesh.geometry.setDrawRange(0, grownTo(Math.min(1, Math.max(0, grown * crack.lines.length - i)))),
+    );
+    const k = (crack.age % CRACK.every) / (CRACK.every * CRACK.part);
+    const tremble = (k < 1 ? Math.sin(k * Math.PI) : 0) * CRACK.far * Math.sin(crack.age * CRACK.speed);
+    const away = outward(chunk.piece.at).multiplyScalar(0.05 + crack.jolt * 0.06 + tremble);
+    this.lean(rock, chunk, away.x, Math.abs(tremble), away.z, 0.035 + crack.jolt * 0.06 + tremble);
+    crack.lines[0]!.mesh.matrix.copy(posed);
+    if (k < 1 && now(9)) {
+      const at = place(chunk.piece.at, rock);
+      stage.chips.burst({ x: at.x, y: at.y + 0.25, z: at.z }, palette.rock[rock.kind], 1, {
+        speed: 1.6,
+        up: 2,
+        size: 0.09,
+        spread: 0.35,
+      });
+    }
+  }
+  private split(rock: Rock, shown: Shown, chunk: Chunk): Cracked {
+    const { stage } = this;
+    const beside = this.follow(rock, shown);
+    const size = scaleOf(rock);
+    const rise = stage.heightAt(rock.x, rock.z) + this.footOf(rock);
+    // Everything in the measures of the formation, which the pieces have too.
+    const inForm = (at: Vector3) =>
+      at
+        .sub(spot.set(rock.x, rise, rock.z))
+        .applyAxisAngle(UP, -rock.turn)
+        .divideScalar(size);
+    const eye = inForm(stage.camera.position.clone());
+    const a = chunk.piece.at;
+    const way = beside ? beside.piece.at.clone().sub(a) : new Vector3(eye.z, 0, -eye.x);
+    const lines = [chunk, beside].flatMap((one, i) => {
+      if (!one) return [];
+      const { shape, grown } = crackOver(one.piece.shape, {
+        middle: one.piece.at,
+        eye,
+        way,
+        lip: new Color(palette.veins[rock.kind].rock).lerp(land.set(palette.white), 0.6),
+        seed: (rock.index ?? 0) * 7 + rock.loads * 2 + i,
+      });
+      const mesh = new Mesh(shape, this.cracks);
+      mesh.receiveShadow = true;
+      mesh.matrixAutoUpdate = false;
+      mesh.matrix
+        .makeTranslation(rock.x, rise, rock.z)
+        .multiply(step.makeRotationY(rock.turn))
+        .multiply(step.makeScale(size, size, size));
+      shape.setDrawRange(0, 0);
+      stage.root.add(mesh);
+      return [{ mesh, grownTo: grown }];
+    });
+    const at = place(a, rock);
+    stage.dust({ x: at.x, y: at.y + 0.2, z: at.z }, 5, 0.22);
+    stage.chips.burst(at, palette.rock[rock.kind], 9, { speed: 3, up: 3, size: 0.11, spread: 0.4 });
+    stage.shake(0.08);
+    return { chunk, lines, age: 0, jolt: 1 };
+  }
+  private heal(): void {
+    for (const { mesh } of this.crack?.lines ?? []) {
+      this.stage.root.remove(mesh);
+      mesh.geometry.dispose();
+    }
+    this.crack = null;
   }
   dispose(): void {
+    this.heal();
+    this.cracks.dispose();
     this.material.dispose();
   }
 
@@ -251,7 +345,7 @@ export class SitesView implements View {
       edge.copies.tint(edge.slot, tint);
       ground = { parts: [edge, add(`${rock.kind} ${wide} ${isEmpty ? 'rubble' : 'chips'}`)], isEmpty };
     }
-    const shown: Shown = { form, whole, chunks, ground, loose: null };
+    const shown: Shown = { form, whole, chunks, ground, loose: null, next: null };
     this.rocks.set(rock, shown);
     return shown;
   }
@@ -281,17 +375,44 @@ export class SitesView implements View {
 
   /** The piece to break next: high up, and on the side of the hero. */
   private pick(rock: Rock, shown: Shown): Chunk | null {
-    const pieces = this.forms.get(shown.form)!;
-    if (shown.loose === null || !shown.chunks.has(shown.loose)) {
-      const { x, z } = this.stage.game.home.hero.position;
-      const gone = new Set(pieces.keys());
-      for (const i of shown.chunks.keys()) gone.delete(i);
-      shown.loose = nextOf(pieces, gone, ({ at, rank }) => {
-        place(at, rock);
-        return rank * 0.75 - Math.hypot(x - spot.x, z - spot.z);
-      });
-    }
+    if (shown.loose === null || !shown.chunks.has(shown.loose)) shown.loose = this.choose(rock, shown, null);
     return shown.loose === null ? null : (shown.chunks.get(shown.loose) ?? null);
+  }
+  /** The piece that breaks after the loose one. */
+  private follow(rock: Rock, shown: Shown): Chunk | null {
+    shown.next = this.choose(rock, shown, shown.loose, true);
+    return shown.next === null ? null : (shown.chunks.get(shown.next) ?? null);
+  }
+  private choose(rock: Rock, shown: Shown, without: number | null, isClear = false): number | null {
+    const pieces = this.forms.get(shown.form)!;
+    const gone = new Set(pieces.keys());
+    for (const i of shown.chunks.keys()) gone.delete(i);
+    if (without !== null) gone.add(without);
+    const beside = without === null ? null : pieces[without]!.at;
+    const { x, z } = this.stage.game.home.hero.position;
+    return nextOf(pieces, gone, ({ at, rank, shape }) => {
+      // The neighbour of the loose piece, so that one crack goes through both.
+      const far = beside ? beside.distanceTo(at) * 2 : 0;
+      place(at, rock);
+      const worth = rank * 0.75 - Math.hypot(x - spot.x, z - spot.z) - far;
+      if (!isClear) return worth;
+      // A crack shows best on a wide piece.
+      if (!shape.boundingSphere) shape.computeBoundingSphere();
+      return worth + shape.boundingSphere!.radius - this.hiddenBy(spot);
+    });
+  }
+  /** More than nothing when the hero stands between the camera and a place. */
+  private hiddenBy({ x, z }: Vector3): number {
+    const { camera, game } = this.stage;
+    const hero = game.home.hero.position;
+    const [cx, cz] = [hero.x - camera.position.x, hero.z - camera.position.z];
+    const far = Math.hypot(cx, cz);
+    const [dx, dz] = [x - hero.x, z - hero.z];
+    const behind = (dx * cx + dz * cz) / far;
+    const beside = Math.abs(dx * cz - dz * cx) / far;
+    return behind > -0.4 && behind < BEHIND.far && beside < BEHIND.wide
+      ? 6 * (1 - beside / (2 * BEHIND.wide))
+      : 0;
   }
   private hit(rock: Rock): void {
     const { stage } = this;
@@ -302,6 +423,7 @@ export class SitesView implements View {
     stage.shake(0.06);
     stage.chips.burst(at, palette.rock[rock.kind], 8, { speed: 4 });
     if (rock.kind !== 'stone') stage.sparks.burst(at, palette.oreSpark[rock.kind], 4, { speed: 4 });
+    if (this.crack?.chunk === chunk) return void (this.crack.jolt = 1);
     // It comes loose a little more with every blow.
     const done = 1 - rock.hits / hitsNeeded(rock);
     const away = outward(chunk.piece.at).multiplyScalar(0.05 + done * 0.1);
@@ -325,6 +447,7 @@ export class SitesView implements View {
       .multiply(step.makeTranslation(-at.x, -at.y, -at.z));
     const y = this.footOf(rock);
     for (const { copies, slot } of chunk.parts) copies.pose(slot, rock.x, y, rock.z, pose);
+    posed.makeTranslation(rock.x, y + this.stage.heightAt(rock.x, rock.z), rock.z).multiply(pose);
   }
 
   private loadBreaks(rock: Rock): void {
@@ -339,12 +462,10 @@ export class SitesView implements View {
     const chunk = this.pick(rock, shown);
     if (!chunk) return shown.chunks.clear();
     const i = shown.loose!;
-    if (this.bright === chunk) {
-      paintAll(chunk, tint.setScalar(1));
-      this.bright = null;
-    }
+    if (this.crack?.chunk === chunk) this.heal();
     shown.chunks.delete(i);
-    shown.loose = null;
+    shown.loose = shown.next;
+    shown.next = null;
     const gone = this.gone.get(rock) ?? new Set();
     this.gone.set(rock, gone.add(i));
 
@@ -425,9 +546,6 @@ function place(at: Vector3, rock: Rock): Vector3 {
   spot.x += rock.x;
   spot.z += rock.z;
   return spot;
-}
-function paintAll({ parts }: Chunk, color: Color): void {
-  for (const { copies, slot } of parts) copies.tint(slot, color);
 }
 const outward = ({ x, z }: Vector3) => new Vector3(x, 0, z).normalize();
 function remove(parts: Chunk['parts']): void {
