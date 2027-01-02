@@ -2,6 +2,7 @@ import { DUNGEONS, HALLS, type DungeonId, type RankId } from '../data';
 import { clamp, distance, type Vec2 } from '../math';
 import type { Rng } from '../rng';
 import { cellarPlan } from './cellar';
+import { chapelPlan } from './chapel';
 import { rootsPlan } from './roots';
 
 /** Squares of the world with straight sides, between the lines of their walls. */
@@ -37,7 +38,8 @@ export const isBreakable = ({ id }: Fitting) => id === 'barrel' || id === 'crate
 /** What a room is for. It says who lives there before anybody climbs up. */
 export type Theme =
   | ('racks' | 'guard' | 'range' | 'lane' | 'channel' | 'vault')
-  | ('library' | 'glade' | 'thicket' | 'grove' | 'hollow' | 'heart');
+  | ('library' | 'glade' | 'thicket' | 'grove' | 'hollow' | 'heart')
+  | ('chime' | 'cistern' | 'rose' | 'choir' | 'nave' | 'belfry');
 /** A flower that holds light, or a bud that opens for who touches it. */
 export interface Flower extends Vec2 {
   /** It holds a light from the start. */
@@ -52,6 +54,18 @@ export interface Gate extends Rect {
   readonly kind: 'thorns' | 'bridge';
   /** The flower, by its place in the list of the room. */
   readonly by: number;
+}
+/** What a window and its bell have in common, besides their color. */
+export const BELL_SIGNS = ['sun', 'moon', 'star', 'drop'] as const;
+export type BellSign = (typeof BELL_SIGNS)[number];
+/** One that belongs to a song, one that calls or sends away water, or one that stops everybody around. */
+export interface BellPlace extends Vec2 {
+  readonly does: 'song' | 'tide' | 'alarm';
+  readonly sign?: BellSign;
+}
+/** A way that lies dry at low water, or planks that only float at high water. */
+export interface Crossing extends Rect {
+  readonly kind: 'ford' | 'raft';
 }
 export interface Room extends Area {
   readonly kind: 'entry' | 'room' | 'puzzle' | 'hidden' | 'throne';
@@ -73,6 +87,12 @@ export interface Room extends Area {
   readonly gates?: readonly Gate[];
   /** Where a hedge of roots stands between the parts of a room. */
   readonly hedges?: readonly Rect[];
+  readonly bells?: readonly BellPlace[];
+  /** The bells that open its door, by their place in that list, in the order that its windows show. */
+  readonly song?: readonly number[];
+  readonly crossings?: readonly Crossing[];
+  /** Where there is water, and whether it is high when somebody comes in. */
+  readonly water?: { readonly areas: readonly Rect[]; readonly isHigh?: boolean };
   /** What falls down for whoever clears it. */
   readonly prize?: 'hearts' | 'coins';
 }
@@ -93,6 +113,8 @@ export interface Passage {
   readonly isCracked?: boolean;
   /** Behind thorns, which flee from this flower of the first room. */
   readonly litBy?: number;
+  /** Behind water that falls down, until it is low in the first room. */
+  readonly isDrowned?: boolean;
 }
 export interface Plan {
   readonly rooms: Room[];
@@ -171,6 +193,7 @@ const inPaces = ({ x0, z0, x1, z1 }: Rect): Rect => ({
 const MADE: Partial<Record<DungeonId, (rng: Rng) => Plan>> = {
   cellar: cellarPlan,
   roots: rootsPlan,
+  chapel: chapelPlan,
 };
 
 /** The hall of a captain that the camera shows before the fight. */
@@ -296,7 +319,9 @@ export class Ground {
     this.walks = rooms.map(
       ({ walk }, n) => walk?.map((area) => shrink(area, wall, wall)) ?? [this.rooms[n]!],
     );
-    this.gates = rooms.map(({ gates = [] }) => gates.map((gate) => shrink(gate, wall, wall)));
+    this.gates = rooms.map(({ gates = [], crossings = [] }) =>
+      [...gates, ...crossings].map((gate) => shrink(gate, wall, wall)),
+    );
     this.halls = passages.map(({ hall, side, ...passage }) => {
       const through = (at: Vec2): Rect => {
         const [dx, dz] = SIDES[side].x ? [2.5, opening] : [opening, 2.5];
@@ -312,6 +337,9 @@ export class Ground {
   /** What a gate of a room adds to it while it lets somebody through. */
   gate(room: number, n: number): Area {
     return this.gates[room]![n]!;
+  }
+  gatesOf(room: number): readonly Area[] {
+    return this.gates[room]!;
   }
   /** The parts of a room, each without anything in the way. */
   partsOf(room: number): readonly Area[] {

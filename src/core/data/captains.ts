@@ -114,6 +114,9 @@ export const CAPTAIN_MOVES = {
     most: 3,
     /** It vanishes when a third of its health is gone, and comes back this far away. */
     blink: 8,
+    /** Where bells hang it makes copies of itself: how many, and how long after the last ones are gone. */
+    copies: 2,
+    copyEvery: 11,
   },
 } as const;
 

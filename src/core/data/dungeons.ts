@@ -55,7 +55,7 @@ export const DUNGEONS = {
     difficulty: 3,
     hall: 'chapel',
     danger: 5,
-    rooms: 3,
+    rooms: 7,
     sword: 3,
   },
   amber: {
@@ -247,6 +247,21 @@ export const LIGHT = {
   weakens: 1.4,
   /** Seconds that Skitter sees nothing after it landed in the light. */
   blinds: 3.4,
+} as const;
+/** Bells that somebody strikes with whatever is in hand. */
+export const BELL = {
+  radius: 0.5,
+  /** From so close, and when the hero looks at it: half an angle in radians. */
+  reach: 1.9,
+  ahead: 1.1,
+  /** Seconds between two strokes, and before the one in a fight has its voice back. */
+  rests: 0.7,
+  sleeps: 12,
+  /** Seconds that skeletons stand still when it rings, and that Whisper does. */
+  stops: 2.6,
+  /** Seconds in which water runs in or out. Ways over it open at once. */
+  flows: 1.1,
+  stuns: 3.4,
 } as const;
 /** What a solved puzzle or a hidden room gives: coins that lie around, and sometimes a gem. */
 export const FOUND = {

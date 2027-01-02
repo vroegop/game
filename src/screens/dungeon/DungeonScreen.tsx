@@ -90,7 +90,13 @@ function WayOn({ trip }: { trip: DungeonRun }) {
     trip.hoard
       ? 'The chest'
       : trip.task
-        ? { cask: 'The cask', plate: 'The plate', light: 'The light', flower: 'The flower' }[trip.task]
+        ? {
+            cask: 'The cask',
+            plate: 'The plate',
+            light: 'The light',
+            flower: 'The flower',
+            bell: 'The bell',
+          }[trip.task]
         : trip.cleared + 1 === trip.rooms
           ? 'The last door'
           : 'Next door',
@@ -137,6 +143,7 @@ function LookZone({ trip }: { trip: DungeonRun }) {
 function Strike({ trip }: { trip: DungeonRun }) {
   const { gear } = useGame((s) => s.game.player);
   const weapon = useLive(() => trip.weapon);
+  const isAtBell = useLive(() => !!trip.bellInReach);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat || isTyping()) return;
@@ -152,10 +159,21 @@ function Strike({ trip }: { trip: DungeonRun }) {
   // Timing is everything here, so this button acts on touch down. It is out of the tab order,
   // because Space already strikes.
   return (
-    <span ref={overlay.ref('strike')} className="strike">
-      <Button cue={null} tabIndex={-1} aria-label="Strike" onPointerDown={() => trip.strike()}>
-        <Picture id={weaponPicture(weapon, gear)} />
-        <Quiver trip={trip} weapon={weapon} />
+    <span ref={overlay.ref('strike')} className="strike" data-bell={isAtBell || undefined}>
+      <Button
+        cue={null}
+        tabIndex={-1}
+        aria-label={isAtBell ? 'Ring the bell' : 'Strike'}
+        onPointerDown={() => trip.strike()}
+      >
+        {isAtBell ? (
+          <Icon name="bell" />
+        ) : (
+          <>
+            <Picture id={weaponPicture(weapon, gear)} />
+            <Quiver trip={trip} weapon={weapon} />
+          </>
+        )}
       </Button>
     </span>
   );

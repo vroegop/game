@@ -8,6 +8,19 @@ import { Synth } from './synth';
 
 const pick = (min: number, max: number) => min + Math.random() * (max - min);
 
+/** Metal that rings: its overtones are no whole steps, and the high ones end first. */
+function bell(s: Synth, f: number, loud = 1): void {
+  const tones = [
+    [0.5, 0.11, 2.2],
+    [1, 0.2, 1.8],
+    [1.19, 0.08, 1.3],
+    [1.5, 0.05, 1],
+    [2, 0.1, 0.9],
+    [2.74, 0.06, 0.5],
+    [4.1, 0.035, 0.25],
+  ] as const;
+  for (const [by, gain, long] of tones) s.tone(f * by, long, { gain: gain * loud });
+}
 /** `j` is a small random pitch, so a repeated sound does not feel like a machine. */
 const CUES = {
   tap: (s) => s.tone(440, 0.07, { type: 'triangle', gain: 0.28, to: 660 }),
@@ -167,6 +180,38 @@ const CUES = {
     for (let i = 0; i < 4; i++)
       s.tone((130 + i * 16) * j, 0.11, { type: 'sawtooth', gain: 0.07, to: 96 * j, delay: 0.08 + i * 0.1 });
     s.noise(0.5, 340, { q: 0.9, gain: 0.3, type: 'lowpass', delay: 0.08 });
+  },
+  /** One bell for every sign of the chapel. */
+  bellSun: (s) => bell(s, 523),
+  bellMoon: (s) => bell(s, 392),
+  bellStar: (s) => bell(s, 659),
+  bellDrop: (s) => bell(s, 587),
+  /** A bell that somebody stops with a hand. */
+  bellWrong: (s) => {
+    for (const f of [233, 247, 349]) s.tone(f, 0.32, { type: 'triangle', gain: 0.17, to: f * 0.94 });
+    s.noise(0.06, 1400, { q: 1.4, gain: 0.3 });
+  },
+  /** Deep, and then the water runs. */
+  bellTide: (s) => {
+    bell(s, 294);
+    s.noise(1.5, 520, { q: 0.7, gain: 0.42, type: 'lowpass', delay: 0.15 });
+    for (let i = 0; i < 7; i++)
+      s.tone(pick(300, 560), 0.12, { gain: 0.07, to: pick(620, 900), delay: 0.25 + i * 0.13 });
+  },
+  /** The whole hall hears it. */
+  bellAlarm: (s) => {
+    bell(s, 196, 1.5);
+    s.tone(98, 1.8, { gain: 0.4 });
+    s.noise(0.08, 2600, { gain: 0.4 });
+  },
+  drum: (s, j) => {
+    s.tone(104 * j, 0.22, { gain: 0.6, to: 54 });
+    s.noise(0.06, 420 * j, { q: 1.2, gain: 0.3 });
+  },
+  /** Somebody who was never there. */
+  ghosts: (s, j) => {
+    [740, 622, 880].forEach((f, i) => s.tone(f * j, 0.5, { gain: 0.1, to: f * j * 0.6, delay: i * 0.06 }));
+    s.noise(0.5, 3200, { q: 1, gain: 0.1 });
   },
   solved: (s) => {
     [392, 523, 659, 784, 1047].forEach((f, i) => {

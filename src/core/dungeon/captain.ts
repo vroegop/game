@@ -20,6 +20,14 @@ export interface Field {
   openSpot(distance: number): Vec2;
   /** Whether a light shines here, which then goes out. Seconds that somebody who lands in it sees nothing, or 0. */
   dazzled(foe: Foe): number;
+  /** A drum sounds. */
+  readonly driven: boolean;
+  drummed(foe: Foe): void;
+  /** Whether there are bells, and so copies. How many of Whisper's still stand. */
+  readonly mirrors: boolean;
+  copies(): number;
+  /** It makes some, and hides among them. */
+  split(foe: Foe): void;
   warned(foe: Foe): void;
   leapt(foe: Foe): void;
   blinked(foe: Foe, from: Vec2): void;
@@ -45,6 +53,8 @@ export class Captain {
   private leap: { from: Vec2; to: Vec2 } | null = null;
   private slashed = false;
   private untilCall = 0;
+  /** Seconds without copies until it makes new ones. */
+  private untilCopies = 0;
   /** Seconds that it still walks away before it strikes. */
   private retreat = 0;
   /** Thirds of its health that it still had when it vanished last. */
@@ -117,6 +127,7 @@ export class Captain {
     foe.wait = 0.5;
     this.untilCall = 0;
     field.blinked(foe, from);
+    if (field.mirrors) this.untilCopies = 0;
     return true;
   }
 
@@ -182,6 +193,11 @@ export class Captain {
 
   private haunt(foe: Foe, field: Field, dt: number): void {
     const { keeps, callEvery, calls, most, thriceFrom } = CAPTAIN_MOVES.whisper;
+    if (field.mirrors && !field.copies() && (this.untilCopies -= dt) <= 0) {
+      this.untilCopies = CAPTAIN_MOVES.whisper.copyEvery;
+      foe.wait = 0.7;
+      return field.split(foe);
+    }
     const free = Math.min(most - field.followers(), field.room());
     if (this.untilCall <= 0 && free > 0) {
       this.untilCall = callEvery;
