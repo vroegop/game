@@ -64,6 +64,10 @@ import { stall } from '../../src/render/craft/stall';
 import { styled } from '../../src/render/craft/styles';
 import { timber } from '../../src/render/craft/timber';
 import { treeParts } from '../../src/render/craft/trees';
+import { bee, beesNest, birdsNest, hollowTrunk } from '../../src/render/craft/finds';
+import { GEODE_IDS, geode, openGeode } from '../../src/render/craft/geodes';
+import { buriedBones, mammoth } from '../../src/render/craft/oldBones';
+import { ELDER_IDS, elderTree } from '../../src/render/craft/elderTree';
 import { VILLAGE_THINGS } from '../../src/core/home/villageLayout';
 import { hen } from '../../src/render/craft/village';
 import { partsOf as villageParts } from '../../src/render/home/villageView';
@@ -173,6 +177,17 @@ function subjects(models: Models): Record<string, () => Object3D> {
         [`${id} young`, inBed(['wet', `${id}Young`])],
         [`${id} ripe`, inBed(['tilled', `${id}Ripe`])],
       ]),
+    ),
+    'find bees': toCamera(of(beesNest())),
+    'find bee': of(bee()),
+    'find nest': of(birdsNest()),
+    'find hollow': toCamera(of(hollowTrunk(models))),
+    'geode whole': of(geode()),
+    ...Object.fromEntries(GEODE_IDS.map((id) => [`geode ${id}`, toCamera(of(openGeode(id)))])),
+    'bones mammoth': of(mammoth()),
+    'bones buried': of(buriedBones()),
+    ...Object.fromEntries(
+      ELDER_IDS.map((id) => [`elder ${id}`, toCamera(() => build(elderTree(models, id)))]),
     ),
     ...Object.fromEntries(
       (['round', 'oak', 'willow', 'palm', 'starPine'] satisfies TreeKind[]).map((kind) => [
@@ -389,6 +404,13 @@ function subjects(models: Models): Record<string, () => Object3D> {
     ...Object.fromEntries(STYLES.map((style) => [`house ${style}`, () => house(style)])),
   };
 }
+
+/** Turns the front (+z) to the camera. */
+const toCamera = (make: () => Object3D) => () => {
+  const object = make();
+  object.rotation.y = Math.PI / 4;
+  return new Group().add(object);
+};
 
 export interface CraftOptions {
   filter: string;

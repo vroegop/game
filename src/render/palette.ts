@@ -197,6 +197,8 @@ export const palette = {
   },
   earth: ['#4d3b2c', '#6d543a'],
   bones: ['#f3ead8', '#cfc4b0'],
+  socket: '#57413a',
+  ivory: ['#c9a878', '#f6e3bd'],
   rock: {
     stone: ['#8d8f98', '#b8bac2'],
     ore: ['#e0804a', '#8d8f98', '#ffb37c'],
@@ -821,6 +823,49 @@ export const palette = {
   oak: { trunk: ['#7a5535', '#69472b'], leaves: ['#4f8436', '#5f9640', '#73a84a'] },
   willow: { trunk: ['#94805f', '#83704f'], leaves: ['#93b551', '#a4c65f', '#b4d36d'] },
   palm: { trunk: ['#a8794a', '#8f6238'], leaf: ['#7fb53f', '#5f9a34'], nut: '#6b3f2a' },
+  /** The seven oldest trees: bark from its grooves to its ridges, and leaves from the shade to the sun. */
+  elders: {
+    moss: ['#6f9a3c', '#8fb84c'],
+    shelf: ['#f0d3a2', '#d98a4a'],
+    heart: ['#5a2c1c', '#e8862e', '#ffcf5e', '#fff2b8'],
+    wood: { bark: ['#5f3a29', '#8a5838', '#a87349'], leaves: ['#3f7f35', '#57993f', '#7dbb4c', '#a3d25c'] },
+    oak: { bark: ['#4d3324', '#755036', '#94694a'], leaves: ['#3c6f35', '#4f8436', '#6da145', '#93c056'] },
+    willow: { bark: ['#6c5c46', '#94805f', '#b3a079'], leaves: ['#7fa146', '#9dbf58', '#b9d870', '#d8ec92'] },
+    amberwood: {
+      bark: ['#8d7768', '#cdb8a2', '#efe0cb'],
+      leaves: ['#c4551f', '#e67a26', '#ffa52e', '#ffcb52'],
+    },
+    blossom: {
+      bark: ['#5c3742', '#8a5560', '#ad7480'],
+      leaves: ['#d76a98', '#f089b2', '#ffaacb', '#ffd0e2'],
+    },
+    frostpine: {
+      bark: ['#3d4a63', '#5a6b86', '#7d90ab'],
+      leaves: ['#4f7f92', '#7fb0c4', '#c5e0ee', '#f4faff'],
+    },
+    starwood: {
+      bark: ['#2b2450', '#453a78', '#6454a0'],
+      leaves: ['#4a35a8', '#6b50d6', '#8d73f0', '#b9a4ff'],
+    },
+  },
+  /** What a tree hides. */
+  finds: {
+    comb: ['#f2b53c', '#e29a2c', '#ffce62'],
+    honey: '#ffb52e',
+    bee: { body: '#ffc83a', stripe: '#4a2f2a', wing: '#f4fbff' },
+    twigs: ['#9a7048', '#7d5836', '#b58a5a'],
+    eggs: ['#9fdbe0', '#f6ecd6', '#8fcbd6'],
+    hollow: ['#3a2026', '#8a5838', '#a87349'],
+  },
+  /** A plain crust outside, and a pale edge around what glitters. */
+  geodes: {
+    crust: ['#8d8078', '#a3958b', '#776b66'],
+    band: ['#f2e6d4', '#cfae95'],
+    dawn: ['#c9446f', '#f58aa8', '#ffd1da'],
+    sea: ['#1d7f92', '#45c4cf', '#b9f4f0'],
+    dusk: ['#5a35a8', '#9a6cf0', '#dcc6ff'],
+    ember: ['#c04a1c', '#ff9a34', '#ffe08a'],
+  },
   snowflake: '#ffffff',
   fallingPetal: '#ffc2dc',
   islet: { grass: ['#8dbb5e', '#76a656'], dry: '#c6bd6a', sand: '#f3dca4' },
