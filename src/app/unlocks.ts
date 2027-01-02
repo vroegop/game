@@ -1,5 +1,7 @@
 import type { PictureId } from '../assets/pictures';
 import {
+  finishInfo,
+  type FinishId,
   BAITS,
   BOOSTS,
   GOODS,
@@ -12,6 +14,7 @@ import {
   TIERS,
   type BoostId,
   type FindLevelId,
+  type HeatId,
   type SpellId,
   type Unlock,
 } from '../core/data';
@@ -58,6 +61,24 @@ const FINDS: Record<FindLevelId, readonly [name: string, picture: PictureId]> = 
   powder: ['A powder keg breaks five pieces', 'powderkeg'],
   starstone: ['Star geodes in fallen stars', 'starstone'],
 };
+const HEATS: Record<HeatId, readonly [name: string, picture: PictureId]> = {
+  charcoal: ['Charcoal, so bars melt faster', 'charcoal'],
+  sand: ['Fine sand, for now and then a bar more', 'sand'],
+  hotter: ['Charcoal burns even hotter', 'charcoal'],
+  purer: ['Sand gives a bar more often', 'sand'],
+  lasting: ['Half of your charcoal is left over', 'charcoal'],
+  both: ['Charcoal and sand in the same fire', 'furnace'],
+};
+/** What each of them uses up, and nothing for who wants it plain. */
+export const FINISH_PICTURES: Record<FinishId, PictureId> = {
+  plain: 'hammer',
+  grip: 'hide',
+  polish: 'sand',
+  rivets: 'nails',
+  hollow: 'charcoal',
+  inlay: 'goldbar',
+  runes: 'rune',
+};
 const SPELL_PICTURES: Record<SpellId, PictureId> = {
   fire: 'spellFire',
   ice: 'spellIce',
@@ -87,6 +108,10 @@ export function unlockName(unlock: Unlock): string {
       return `${BOOSTS[unlock.id].name} in a dungeon`;
     case 'find':
       return FINDS[unlock.id][0];
+    case 'heat':
+      return HEATS[unlock.id][0];
+    case 'finish':
+      return `${finishInfo(unlock.id).name}, a last touch for what people order`;
     case 'spell':
       return `${SPELLS[unlock.id].name}, a spell for your staff`;
     case 'bait':
@@ -111,6 +136,10 @@ export function unlockPicture(unlock: Unlock): PictureId {
       return CATCHES[unlock.id][1];
     case 'find':
       return FINDS[unlock.id][1];
+    case 'heat':
+      return HEATS[unlock.id][1];
+    case 'finish':
+      return FINISH_PICTURES[unlock.id];
     case 'spell':
       return SPELL_PICTURES[unlock.id];
     case 'bait':

@@ -52,6 +52,7 @@ import { Picture } from '../../ui/Picture';
 import { Sheet } from '../../ui/Sheet';
 import { AnvilUpgrade } from './AnvilUpgrade';
 import { Deltas } from './ItemFoot';
+import { OrderBook } from './OrderBook';
 import type { SheetProps } from './SheetLayer';
 import { StoneSetter } from './StoneSetter';
 
@@ -61,6 +62,7 @@ const PAGES = {
   archery: 'Archery',
   magic: 'Magic',
   jewels: 'Jewelry',
+  orders: 'Orders',
 } as const;
 type PageId = keyof typeof PAGES;
 
@@ -84,12 +86,15 @@ export function AnvilSheet({ leaving, onClose }: SheetProps) {
   const isUpgrading = useLive(() => game.home.guide.next().step?.do === 'improve');
   const [page, setPage] = useState<PageId>(
     () =>
+      (isForOrders(game) ? 'orders' : undefined) ??
       (jewelSteps(game) ? 'jewels' : undefined) ??
       CRAFT_PAGES.find((id) => (CRAFTS[id].quests as readonly QuestId[]).includes(player.quests.pinned)) ??
       'tools',
   );
   const hasMine = useLive(() => game.home.mine.isOpen);
-  const pages = (Object.keys(PAGES) as PageId[]).filter((id) => id !== 'jewels' || knowsGold || hasMine);
+  const hasBook = useLive(() => game.home.orders.isOpen);
+  const isThere = { jewels: knowsGold || hasMine, orders: hasBook } as Partial<Record<PageId, boolean>>;
+  const pages = (Object.keys(PAGES) as PageId[]).filter((id) => isThere[id] ?? true);
   return (
     <Sheet title="Anvil" leaving={leaving} onClose={onClose}>
       {!isNew && (
@@ -106,7 +111,9 @@ export function AnvilSheet({ leaving, onClose }: SheetProps) {
       {page === 'archery' && <Arrows />}
       {page === 'magic' && <Runes />}
       {isCraft(page) && <Needle />}
-      {page === 'jewels' ? (
+      {page === 'orders' ? (
+        <OrderBook />
+      ) : page === 'jewels' ? (
         <>
           {hasMine && <StoneSetter />}
           <div className="forge">
@@ -129,6 +136,8 @@ export function AnvilSheet({ leaving, onClose }: SheetProps) {
   );
 }
 
+const isForOrders = ({ player, home }: Game) =>
+  home.orders.isOpen && (['order', 'pleased'] as string[]).includes(player.quests.pinned);
 /** Whether the player comes for a stone, or for something to set it in. */
 const jewelSteps = ({ player, home }: Game) =>
   player.quests.pinned === 'setstone' &&

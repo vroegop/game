@@ -1,3 +1,4 @@
+import { FINISH_IDS, FINISHES, type FinishId } from './orders';
 import { PIECE_IDS, pieceInfo, STYLED, type PieceId } from './building';
 import { HOLD, ORE_IDS, SMELT, type OreId, type Tier } from './crafting';
 import { ROCK_KINDS, ROCKS, TIMBER, type RockKind } from './gathering';
@@ -9,6 +10,7 @@ import { CROP_IDS, CROPS, type CropId } from './farming';
 import { MEAL_IDS, MEALS, type MealId } from './food';
 import { ITEM_IDS, itemInfo, type ItemId } from './items';
 import type { Needs, SkillId } from './skills';
+import { FLUX_IDS, FLUXES, HEAT_LEVELS, type HeatId } from './works';
 import { BOOST_IDS, boostInfo, SPELL_IDS, SPELLS, type BoostId, type SpellId } from './fighting';
 
 /** Something that a skill level opens. */
@@ -26,6 +28,8 @@ export type Unlock = Needs &
     | { type: 'boost'; id: BoostId }
     | { type: 'hunt'; id: 'whitestag' }
     | { type: 'find'; id: FindLevelId }
+    | { type: 'heat'; id: HeatId }
+    | { type: 'finish'; id: FinishId }
     | { type: 'spell'; id: SpellId }
     | { type: 'bait'; id: BaitId }
     | { type: 'catch'; id: 'sea' | 'more' | keyof typeof FISHING_LEVELS }
@@ -64,6 +68,12 @@ function collect(): Unlock[] {
   for (const id of MEAL_IDS)
     if (MEALS[id].level > 1) all.push({ type: 'meal', id, skill: 'cooking', level: MEALS[id].level });
   for (const id of FIND_LEVEL_IDS) all.push({ type: 'find', id, ...FIND_LEVELS[id] });
+  for (const id of FLUX_IDS) all.push({ type: 'heat', id, skill: 'smelting', level: FLUXES[id].level });
+  for (const [id, level] of Object.entries(HEAT_LEVELS))
+    all.push({ type: 'heat', id: id as HeatId, skill: 'smelting', level });
+  for (const id of FINISH_IDS)
+    if (FINISHES[id].level > 1)
+      all.push({ type: 'finish', id, skill: 'smithing', level: FINISHES[id].level });
   for (const id of SPELL_IDS)
     if (SPELLS[id].level > 1) all.push({ type: 'spell', id, skill: 'magic', level: SPELLS[id].level });
   for (const id of BAIT_IDS)

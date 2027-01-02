@@ -129,6 +129,8 @@ function Words({ step }: { step: Step }) {
       return 'Fill your watering can at the water';
     case 'ripen':
       return 'It grows now. Come back later';
+    case 'morning':
+      return 'Sleep. New people write in the book in the morning';
     case 'learn':
       return `Opens at ${SKILLS.farming.name.toLowerCase()} level ${CROPS[step.crop].level}`;
     case 'grind':

@@ -38,6 +38,8 @@ export * from './skills';
 export * from './stones';
 export * from './surprises';
 export * from './market';
+
+export * from './orders';
 export * from './time';
 export * from './unlocks';
 export * from './uses';

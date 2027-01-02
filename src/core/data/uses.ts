@@ -19,7 +19,7 @@ import { ITEM_IDS, itemInfo, type ItemId } from './items';
 import { FEED } from './livestock';
 import { BOAT_IDS, boatInfo, type BoatId } from './sailing';
 import { STONE_IDS } from './stones';
-import { ANVIL, JOB_IDS, JOBS, STATION_IDS, stationInfo } from './works';
+import { ANVIL, FLUX_IDS, FLUXES, JOB_IDS, JOBS, STATION_IDS, stationInfo } from './works';
 
 /** Something that a material goes into. */
 export type Use =
@@ -30,7 +30,7 @@ export type Use =
   | { type: 'job'; id: JobForIt };
 /** What it does without becoming something else. */
 export type JobForIt =
-  'fuel' | 'bait' | 'feed' | 'shoot' | 'cast' | 'jewel' | 'mine' | 'needle' | 'better' | 'open';
+  'fuel' | 'flux' | 'bait' | 'feed' | 'shoot' | 'cast' | 'jewel' | 'mine' | 'needle' | 'better' | 'open';
 
 function collect(): Record<GoodId, readonly Use[]> {
   const all = Object.fromEntries(GOOD_IDS.map((good) => [good, [] as Use[]])) as Record<GoodId, Use[]>;
@@ -43,6 +43,7 @@ function collect(): Record<GoodId, readonly Use[]> {
   for (const [seed, crop] of Object.entries(SEEDS)) add({ [seed]: 1 }, { type: 'good', id: crop });
   for (const id of MEAL_IDS) add(mealInfo(id).cost, { type: 'good', id });
   for (const [good] of entries(FUEL)) add({ [good]: 1 }, { type: 'job', id: 'fuel' });
+  for (const id of FLUX_IDS) add({ [FLUXES[id].good]: 1 }, { type: 'job', id: 'flux' });
   for (const [good] of entries(FEED)) add({ [good]: 1 }, { type: 'job', id: 'feed' });
   for (const id of BAIT_IDS) add({ [BAITS[id].good]: 1 }, { type: 'job', id: 'bait' });
   for (const bar of NAIL_BAR_IDS) {

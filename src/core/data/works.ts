@@ -22,16 +22,53 @@ export const WEAVING = { gives: 'cloth', needs: { cotton: 2 }, time: 40, xp: 25 
 };
 /** Wool is as good as cotton. */
 export const SPINNING = { ...WEAVING, needs: { wool: 2 } } as const;
+/** Charcoal is made in the furnace itself, out of plain wood. */
+export const CHARRING = {
+  gives: 'charcoal',
+  needs: { wood: 2 },
+  time: 10,
+  level: 5,
+  xp: 12,
+} as const satisfies Job & {
+  xp: number;
+};
 /** Everything that can wait in a queue. */
 export const JOBS = {
   ...SMELT,
+  charcoal: CHARRING,
   flour: { ...MILLING, level: 1 },
   cloth: { ...WEAVING, level: 1 },
   woolcloth: { ...SPINNING, level: 1 },
 } satisfies Record<string, Job>;
 export type JobId = keyof typeof JOBS;
 export const JOB_IDS = Object.keys(JOBS) as JobId[];
-export type MadeId = BarId | 'flour' | 'cloth';
+export type MadeId = BarId | 'charcoal' | 'flour' | 'cloth';
+
+/** What can go into the furnace with the ore, one for every bar. The player switches each on and off. */
+export const FLUXES = {
+  charcoal: { good: 'charcoal', level: CHARRING.level, note: 'Bars melt faster' },
+  sand: { good: 'sand', level: 15, note: 'Now and then a bar more' },
+} as const satisfies Record<string, { good: GoodId; level: number; note: string }>;
+export type FluxId = keyof typeof FLUXES;
+export const FLUX_IDS = Object.keys(FLUXES) as FluxId[];
+/** What gets better with smelting, between one metal and the next. */
+export const HEAT_LEVELS = { hotter: 25, purer: 35, lasting: 45, both: 55 } as const;
+export type HeatId = FluxId | keyof typeof HEAT_LEVELS;
+/** What went in with a bar. How hot charcoal burns for it is decided then. */
+export type Heated = FluxId | 'hotter';
+export const HEATED = [...FLUX_IDS, 'hotter'] as const satisfies readonly Heated[];
+export const HEAT = {
+  /** The part of its time that a bar takes with charcoal. */
+  charcoal: 0.75,
+  hotter: 0.65,
+  /** The chance of a bar more with sand. */
+  sand: 0.2,
+  purer: 0.33,
+  /** The chance that charcoal is not used up. */
+  lasting: 0.5,
+} as const;
+/** Fine sand lies on every beach: how often some comes up near the hero, how many, and how far from them it goes again. */
+export const SAND = { every: 2.5, most: 7, from: 3, to: 13, gone: 34 } as const;
 
 interface StationInfo {
   jobs: readonly JobId[];
@@ -45,7 +82,7 @@ interface StationInfo {
 /** What works through a queue, also while the game is closed. */
 export const STATIONS = {
   furnace: {
-    jobs: ORE_IDS,
+    jobs: [...ORE_IDS, 'charcoal'],
     places: 6,
     upgrades: [
       { places: 9, cost: { stone: 15, bar: 5 } },

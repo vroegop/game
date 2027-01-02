@@ -1,4 +1,13 @@
-import { LANDMARK_IDS, regionInfo, SEED_FALL, type DeedId, type GoodId, type IsleId } from '../data';
+import {
+  FLUXES,
+  LANDMARK_IDS,
+  regionInfo,
+  SAND,
+  SEED_FALL,
+  type DeedId,
+  type GoodId,
+  type IsleId,
+} from '../data';
 import { distance, type Vec2 } from '../math';
 import { BUILDABLE, HOME_RIVER, onLand } from './island';
 import { LANDMARK_SPOTS } from './layout';
@@ -14,7 +23,7 @@ const STRING_OFF = 1.8;
 /** What comes to lie in the world by itself: seeds under trees, flint on the river bank, and what the sea brings. */
 export class Drops {
   /** Seconds until the next. */
-  private readonly cooldown = { seed: 15, flint: 0 };
+  private readonly cooldown = { seed: 15, flint: 0, sand: 0 };
   private readonly home: HomeSim;
 
   constructor(home: HomeSim) {
@@ -23,6 +32,7 @@ export class Drops {
   update(dt: number): void {
     this.dropSeeds(dt);
     this.dropFlint(dt);
+    this.dropSand(dt);
   }
 
   private dropSeeds(dt: number): void {
@@ -39,6 +49,29 @@ export class Drops {
     const angle = this.home.rng.range(0, Math.PI * 2);
     const at = { x: tree.x + Math.cos(angle) * 1.5, z: tree.z + Math.sin(angle) * 1.5 };
     if (this.isOpen(at, 0.3)) this.home.lay('seed', at);
+  }
+  /** Fine sand comes up on the beach close to the hero, and the sea takes back what they left behind. */
+  private dropSand(dt: number): void {
+    this.cooldown.sand -= dt;
+    if (this.cooldown.sand > 0) return;
+    this.cooldown.sand = SAND.every;
+    const { player, loose, hero, rng } = this.home;
+    for (let i = loose.length - 1; i >= 0; i--) {
+      const one = loose[i]!;
+      if (one.what === 'sand' && !one.own && !one.taken && distance(one, hero.position) > SAND.gone)
+        loose.splice(i, 1);
+    }
+    if (!player.meets({ skill: 'smelting', level: FLUXES.sand.level })) return;
+    if (loose.filter((l) => l.what === 'sand' && !l.own).length >= SAND.most) return;
+    for (let tries = 0; tries < 12; tries++) {
+      const angle = rng.range(0, Math.PI * 2);
+      const away = rng.range(SAND.from, SAND.to);
+      const at = { x: hero.position.x + Math.sin(angle) * away, z: hero.position.z + Math.cos(angle) * away };
+      const inland = inlandAt(at.x, at.z);
+      const isBeach = inland > 0.9 && inland < 2.6 && HOME_RIVER.edge(at.x, at.z) > 1;
+      if (!isBeach || this.home.isBlocked(at, 0.4) || loose.some((l) => distance(l, at) < 1.2)) continue;
+      return void this.home.lay('sand', at);
+    }
   }
   /** While the player still needs flint, there is always some on the river bank. */
   private dropFlint(dt: number): void {

@@ -25,6 +25,7 @@ import {
 /** Things without an own place in the data: tools per tier, and signs for quests and boosts. */
 const EXTRA = [
   'book',
+  'orderbook',
   'statue2',
   'statue3',
   'statue4',

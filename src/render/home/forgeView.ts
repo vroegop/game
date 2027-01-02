@@ -14,6 +14,7 @@ import type { Piece } from '../../core/home/pieces';
 import { spotsOf } from '../../core/home/smithy';
 import { clamp, damp, distance, lerp, type Vec2 } from '../../core/math';
 import { ANVIL_TOP, COALS_TOP, embers } from '../craft/forge';
+import type { OrderLook } from '../craft/finish';
 import { cooled, HotMaterial, hotStages } from '../craft/hotMetal';
 import { ease, frame, now, random, smooth } from '../engine/frame';
 import { bake, isSolidMesh, type Part } from '../engine/geometry';
@@ -53,6 +54,7 @@ interface Laid {
   at: Vec2;
   fire: Vec2;
   turn: number;
+  look: OrderLook | null;
   bar: Group;
   done: Group;
   object: Group;
@@ -92,6 +94,7 @@ export class ForgeView implements View {
     stage.on('metalLaid', (laid) => this.lay(laid));
     stage.on('hotBlow', ({ at, good, n }) => this.blow(at, good, n));
     stage.on('forged', () => this.finish());
+    stage.on('orderDone', () => this.finish());
   }
 
   /** Where it glows, for the one real light, and how much. */
@@ -137,7 +140,7 @@ export class ForgeView implements View {
     this.material.dispose();
   }
 
-  private lay({ item: id, metal: at, fire, turn }: GameEvents['metalLaid']): void {
+  private lay({ item: id, metal: at, fire, turn, look }: GameEvents['metalLaid']): void {
     this.clear();
     if (this.cold) this.takeAway(this.cold);
     const { stage } = this;
@@ -151,7 +154,7 @@ export class ForgeView implements View {
     stage.stand(object);
     stage.pop(object);
     this.heat = 0.1;
-    this.metal = { id, at, fire, turn, bar, done, object, from, out: 0 };
+    this.metal = { id, at, fire, turn, look, bar, done, object, from, out: 0 };
   }
   /** Between the coals and the anvil, in an arc. A blow that comes too early is quick about it. */
   private carry(metal: Laid, inFire: boolean, isStruck: boolean): void {
@@ -287,10 +290,10 @@ export class ForgeView implements View {
   private finish(): void {
     const { metal, stage } = this;
     if (!metal) return;
-    const { id, at, turn } = metal;
+    const { id, at, turn, look } = metal;
     this.clear();
     stage.dust({ ...at, y: TOP + 0.2 }, 7, 0.17);
-    const object = cooled(stage.models, id);
+    const object = cooled(stage.models, id, look);
     object.position.set(at.x, TOP, at.z);
     object.rotation.y = turn + Math.PI / 2;
     object.traverse((node) => {

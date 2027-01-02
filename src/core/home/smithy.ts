@@ -1,6 +1,7 @@
 import {
   ARROW_WOOD,
   arrowCost,
+  clientInfo,
   ARROWS,
   FEATHERED,
   entries,
@@ -41,6 +42,7 @@ import type { Copy } from '../rules/items';
 import type { Action } from '../sim/body';
 import type { HomeSim, Offer } from './home';
 import { HotMetal } from './hotMetal';
+import { costOfOrder, shapeOf, type Order, type Recipe } from './orders';
 import type { Piece } from './pieces';
 
 /** What it takes to make something at the anvil. */
@@ -76,7 +78,14 @@ export function spotsOf({ x, z, turn }: Piece): ForgeSpots {
 /** What the hero makes at the anvil, and what they learn at the practice dummy. */
 export class Smithy {
   /** What is on the anvil now, and the blow that belongs to it. */
-  private forging: { item: ItemInfo; anvil: Piece; spots: ForgeSpots; blow: Action | null } | null = null;
+  private forging: {
+    item: ItemInfo;
+    anvil: Piece;
+    spots: ForgeSpots;
+    blow: Action | null;
+    /** For somebody in Torben's book. */
+    order?: { order: Order; recipe: Recipe };
+  } | null = null;
   /** The metal that waits for the right moment, for whoever is good enough to see it. */
   hot: HotMetal | null = null;
   /** Where the hero walks to around the anvil first, and for how long. */
@@ -192,24 +201,10 @@ export class Smithy {
     const craft = this.craftOf(id);
     const anvil = this.home.pieces.nearest('anvil', hero.position);
     if (!craft?.isOpen || !anvil || this.forgeProblem(id) || !player.stock.has(craft.cost)) return false;
-    const spots = spotsOf(anvil);
-    hero.look(spots.metal);
-    this.home.holding = 'hammer';
-    // Below -2 the stick is off, so the work at the anvil is always finished.
-    this.home.still = -9;
+    const spots = this.begin(anvil);
     if (this.glows(id)) {
-      this.helps = this.misses >= HOT.misses;
-      this.pushed = 0;
-      this.hot = new HotMetal(
-        this.home.rng,
-        levelOf(player.xp.smithing).level,
-        this.isLearning || this.helps,
-      );
       this.forging = { item: itemInfo(id), anvil, spots, blow: null };
-      events.emit('metalLaid', { item: id, ...spots });
-      this.goal = this.sideOf(anvil);
-      this.walked = 0;
-      if (this.goal === null) this.turnTo('fire');
+      this.heatUp();
       return true;
     }
     const blow = (n: number): void => {
@@ -222,6 +217,42 @@ export class Smithy {
     };
     blow(1);
     return true;
+  }
+  /** The same for somebody in Torben's book. It is paid for once it is done, too. */
+  forgeOrder(order: Order, recipe: Recipe): boolean {
+    this.putDown();
+    const { player, pieces, hero, orders } = this.home;
+    const { thing } = clientInfo(order.client);
+    const anvil = pieces.nearest('anvil', hero.position);
+    if (!anvil || !orders.open.includes(order) || orders.problem(recipe)) return false;
+    if (!player.stock.has(costOfOrder(thing, recipe))) return false;
+    const item = itemInfo(shapeOf(thing, recipe.bar));
+    this.forging = { item, anvil, spots: this.begin(anvil), blow: null, order: { order, recipe } };
+    this.heatUp();
+    return true;
+  }
+  private begin(anvil: Piece): ForgeSpots {
+    const spots = spotsOf(anvil);
+    this.home.hero.look(spots.metal);
+    this.home.holding = 'hammer';
+    // Below -2 the stick is off, so the work at the anvil is always finished.
+    this.home.still = -9;
+    return spots;
+  }
+  /** The metal goes in the coals, and the hero to where nobody hides it. */
+  private heatUp(): void {
+    const { forging, home } = this;
+    if (!forging) return;
+    this.helps = this.misses >= HOT.misses;
+    this.pushed = 0;
+    const { level } = levelOf(home.player.xp.smithing);
+    this.hot = new HotMetal(home.rng, level, this.isLearning || this.helps);
+    const { item, spots, order, anvil } = forging;
+    const look = order ? { wood: order.recipe.wood, finish: order.recipe.finish } : null;
+    home.events.emit('metalLaid', { item: item.id, ...spots, look });
+    this.goal = this.sideOf(anvil);
+    this.walked = 0;
+    if (this.goal === null) this.turnTo('fire');
   }
   /** Whether there is metal in it, which the player strikes. Plain leather and cloth never glow. */
   private glows(id: ItemId): boolean {
@@ -471,16 +502,37 @@ export class Smithy {
   private fineness(): Grade {
     return this.home.rng.chance(HOT.masterpiece) ? GRADE.master : GRADE.fine;
   }
+  /** Torben sends it on, and the coins come right away. */
+  private handOver(
+    { order, recipe }: { order: Order; recipe: Recipe },
+    good: number,
+    anvil: Piece,
+    watched: boolean,
+  ): void {
+    const { home } = this;
+    const cost = costOfOrder(clientInfo(order.client).thing, recipe);
+    home.still = 0;
+    home.takeTool('axe');
+    if (!home.player.stock.pay(cost)) return;
+    const delivery = home.orders.deliver(order, recipe, good);
+    if (!delivery) return;
+    home.events.emit('orderDone', { ...delivery, at: spotsOf(anvil).metal });
+    home.works.saveBars(cost, anvil);
+    if (good >= FORGE_BLOWS) home.player.reach('fine');
+    if (watched) home.hero.perform('cheer', { speed: 1.2 });
+  }
   /** The item is done, also when the player went on with something else before the last blow. */
   private endForging(watched = false): void {
     if (!this.forging) return;
-    const { item, anvil } = this.forging;
-    const grade = this.hot?.isFine ? this.fineness() : undefined;
+    const { item, anvil, order } = this.forging;
+    const good = this.hot?.good ?? 0;
+    const grade = this.hot?.isFine && !order ? this.fineness() : undefined;
     if (this.hot && watched) {
       this.showing = FORGE_SHOWN;
       this.shownAt = anvil;
     }
     this.forging = this.hot = this.goal = null;
+    if (order) return this.handOver(order, good, anvil, watched);
     const { id, slot, tier, make, forge } = item;
     const { player, hero } = this.home;
     if (!forge || this.forgeProblem(id) || !player.stock.pay(forge.cost)) return;
