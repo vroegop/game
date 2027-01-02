@@ -1557,6 +1557,8 @@ function onceClosed(run: () => void): void {
 /** What was in a chest. The map in it has a moment of its own. */
 const gotAll = (loot: Loot) => `You get ${lootWords(loot.map ? { ...loot, map: undefined } : loot)}`;
 
+/** As long as the camera shows the great hall. */
+const VAULT_SHOWN_MS = 2600;
 function connectDungeon(events: Emitter<GameEvents>): void {
   events.on('roomEntered', ({ room, isThrone }) => {
     const { trip } = useGame.getState().game;
@@ -1564,24 +1566,76 @@ function connectDungeon(events: Emitter<GameEvents>): void {
     audio.play('crash');
     audio.play(isThrone ? 'roar' : 'horn');
     haptic('medium');
-    audio.setHeat(Math.min(1, 0.3 + dangerOf(trip.id, room) * 0.05 + (isThrone ? 0.3 : 0)));
+    audio.setHeat(
+      Math.min(1, 0.3 + dangerOf(trip.id, trip.plan.rooms[room]!.level) * 0.05 + (isThrone ? 0.3 : 0)),
+    );
     if (!isThrone) return;
     const { hunts } = useGame.getState().game.player;
     const id = captainOf(trip.id);
     const { tip, later } = captainInfo(id);
     // Who beat it before knows how it fights, and hears what is new.
-    say(captainName(id), rankOf(trip.id) > 1 && hunts.rankOf(id) ? later : tip, { picture: id });
+    const words = rankOf(trip.id) > 1 && hunts.rankOf(id) ? later : tip;
+    // First the hall is seen, and nothing covers it.
+    const waits = trip.plan.rooms[room]!.theme === 'vault' ? VAULT_SHOWN_MS : 0;
+    window.setTimeout(() => {
+      if (useGame.getState().game.trip === trip && !trip.result) say(captainName(id), words, { picture: id });
+    }, waits);
   });
+  events.on('roomFound', ({ room }) => {
+    const { trip } = useGame.getState().game;
+    if (trip?.plan.rooms[room]!.kind !== 'hidden') return;
+    audio.play('chest');
+    haptic('success');
+    say('A hidden room', 'Nobody was here for a long time', { picture: 'coin' });
+  });
+  events.on('caskRolls', () => {
+    audio.play('roll');
+    haptic('light');
+  });
+  events.on('caskPushed', () => audio.play('trundle'));
+  events.on('caskBumps', () => audio.play('knock'));
+  events.on('wallBroken', () => audio.play('crumble'));
+  for (const name of ['caskBroken', 'tunBroken'] as const)
+    events.on(name, () => {
+      audio.play('burst');
+      haptic('medium');
+    });
+  events.on('caskLost', () => {
+    audio.play('splash');
+    say('Too slow', 'Strike the cask, and it flies over the water');
+  });
+  events.on('plateTaken', () => {
+    audio.play('plate');
+    haptic('medium');
+  });
+  events.on('puzzleSolved', ({ room, isNew }) => {
+    audio.play('solved');
+    haptic('success');
+    const { trip } = useGame.getState().game;
+    if (!isNew)
+      return say('Somebody hid something here', 'The plates gave you a little treasure', { picture: 'gem' });
+    if (trip?.plan.passages.some(({ from, isChoice }) => from === room && isChoice))
+      return say('Two doors open, take one', 'Guards behind the shield, archers behind the target');
+    say('The way on is open');
+  });
+  events.on('puzzleHint', () => {
+    audio.play('bones');
+    say('Rattle has an idea', 'Push or strike the cask along the arrows', { picture: 'rattle' });
+  });
+  events.on('tunBroken', () =>
+    say('The hammer is stuck', 'Strike now, it hurts much more', { picture: 'grumm' }),
+  );
   events.on('roomCleared', ({ room }) => {
     const { trip } = useGame.getState().game;
     audio.play('fanfare');
     audio.setHeat(0.1);
     if (!trip) return;
-    if (room === trip.rooms) return say(`${captainInfo(captainOf(trip.id)).name} fell`, 'Open its chest');
+    if (trip.plan.rooms[room]!.kind === 'throne')
+      return say(`${captainInfo(captainOf(trip.id)).name} fell`, 'Open its chest');
   });
   events.on('boostTaken', () => {
     const { trip, player } = useGame.getState().game;
-    if (trip?.cleared === 1 && !player.hunts.conquered.length)
+    if (trip?.plan.rooms[trip.room]!.level === 1 && !player.hunts.conquered.length)
       say('The next door is open', 'Go on, or go up with what you have');
   });
   events.on('hoardOpened', ({ gems, coins }) => {

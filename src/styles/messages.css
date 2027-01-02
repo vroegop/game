@@ -83,6 +83,7 @@
   -webkit-text-stroke: 9px var(--ink);
 }
 .cheer span {
+  text-wrap: balance;
   margin-top: 6px;
   padding: 6px 14px;
   border-radius: 14px;

@@ -84,7 +84,13 @@ function Trip({ trip }: { trip: DungeonRun }) {
 
 function WayOn({ trip }: { trip: DungeonRun }) {
   return useLive(() =>
-    trip.hoard ? 'The chest' : trip.cleared + 1 === trip.rooms ? 'The last door' : 'Next door',
+    trip.hoard
+      ? 'The chest'
+      : trip.task
+        ? { cask: 'The cask', plate: 'The plate' }[trip.task]
+        : trip.cleared + 1 === trip.rooms
+          ? 'The last door'
+          : 'Next door',
   );
 }
 

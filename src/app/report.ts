@@ -47,7 +47,7 @@ function whereabouts(): string {
   const { game, screen } = useGame.getState();
   const { player, home, trip } = game;
   const day = `day ${player.energy.nights + 1}, quest "${player.quests.current.text}"`;
-  if (trip) return `${dungeonInfo(trip.id).name}, room ${trip.room} of ${trip.rooms}, ${day}`;
+  if (trip) return `${dungeonInfo(trip.id).name}, room ${trip.onTheWay} of ${trip.rooms}, ${day}`;
   if (screen.current === 'title') return `Title, ${day}`;
   const { x, z } = home.hero.position;
   return `${regionInfo(home.explorer.region).name} at ${Math.round(x)}, ${Math.round(z)}, ${day}`;

@@ -11,7 +11,8 @@ import {
   Quaternion,
   Vector3,
 } from 'three';
-import type { Area, Relief } from '../../core/home/relief';
+import type { Area } from '../../core/home/relief';
+import type { Heights } from './heights';
 import { coarse, type Part } from './geometry';
 import { shadedCopy } from './shade';
 import { sight } from './sight';
@@ -98,7 +99,7 @@ export class Flock implements Copies {
   private above: Float32Array;
   /** Copies that know how high the ground is under them. The rest find out when they come into view. */
   private settled: Uint8Array;
-  private readonly relief: Relief | null;
+  private readonly relief: Heights | null;
   private changed = true;
   private readonly free: number[] = [];
   /** From the foot of the model to its furthest point. */
@@ -123,7 +124,7 @@ export class Flock implements Copies {
   constructor(
     parts: readonly Part[],
     { room = 16, cast = true, receive = true, small = false, many = false, fine, beyond }: FlockOptions = {},
-    relief: Relief | null = null,
+    relief: Heights | null = null,
   ) {
     this.relief = relief;
     this.small = small;

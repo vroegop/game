@@ -419,10 +419,11 @@ describe('what better fighters choose', () => {
     const events = new Emitter<GameEvents>();
     const wild = new DungeonRun({ player, events, rng: new Rng(3) }, 'cellar');
     wild.boosts.push(...boosts);
+    for (const room of [0, 1]) wild.done.add(room);
     const enough = () => wild.foes.some((f) => f.ready);
-    // The stairs are empty, and the first foes wait behind the first door.
+    // The stairs and the first puzzle are empty, and the first foes wait behind the door after them.
     for (let t = 0; t < 20 && !enough(); t += DT) {
-      wild.hero.place(middleOf(wild.plan.rooms[1]!));
+      wild.hero.place(middleOf(wild.plan.rooms[2]!));
       wild.step(DT);
     }
     return { game, wild, inside: wild as unknown as Inside, foe: wild.foes.find((f) => f.ready)! };

@@ -845,6 +845,8 @@ export const palette = {
   crateWood: ['#a85a3a', '#c07a4c', '#9aa0ac'],
   hallBones: ['#efe6d2', '#d8ccb4'],
   /** Light that falls in from above ground, and the way on. */
+  /** Nobody knows how deep it is. */
+  hallWater: '#1f5a66',
   daylightBelow: '#ffd9a0',
   wayOn: '#ffd257',
 } as const;

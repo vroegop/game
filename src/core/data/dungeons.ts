@@ -18,7 +18,7 @@ interface DungeonInfo {
   hall: HallId;
   /** How strong those in the first room are. Every room after it is one more. */
   danger: number;
-  /** Rooms with skeletons. Their captain waits in the last one. */
+  /** Rooms on the way to the captain, who waits in the last one. */
   rooms: number;
   /** A sword of this tier is about right. */
   sword: Tier;
@@ -35,7 +35,7 @@ export const DUNGEONS = {
     difficulty: 1,
     hall: 'cellar',
     danger: 1,
-    rooms: 3,
+    rooms: 5,
     sword: 2,
   },
   roots: {
@@ -200,6 +200,42 @@ export const HALLS = {
   /** The fight begins this far beyond the door. */
   begins: 2.6,
   pillar: 0.75,
+} as const;
+/** Heavy casks that the hero pushes, and that roll away from a blow. They hold floor plates down. */
+export const CASK = {
+  radius: 0.72,
+  /** Paces per second while somebody pushes, and after a blow. */
+  pushed: 3.3,
+  rolled: 14,
+  /** How much of its speed it loses per second, and keeps when it meets a wall. */
+  slows: 6.5,
+  bounce: 0.35,
+  /** It stays this far from every wall, so the hero always fits behind it. */
+  margin: 1.5,
+  /** A plate takes it from this close. */
+  plate: 0.85,
+  /** A blow from this close rolls it, when it lies this far to the side at most, in radians. */
+  reach: 2.5,
+  aside: 1.15,
+  /** It turns to what it may be meant for within this angle. */
+  aims: 0.42,
+  /** From this speed on it runs somebody over. A blow is worth so much of one by the hero. */
+  hurts: 4.5,
+  power: 2,
+  /** Seconds that a captain sees stars after it broke on them. */
+  dizzy: 1.6,
+  /** Seconds until another one rolls out of the wall for one that broke or got lost. */
+  again: 2.4,
+  /** Seconds without luck until Rattle shows what to do. */
+  hint: 35,
+} as const;
+/** The great casks around Grumm. The hammer gets stuck in one, and then it takes more harm for so long. */
+export const TUN = { radius: 1.75, dizzy: 4.2, open: 1.75 } as const;
+/** What a solved puzzle or a hidden room gives: coins that lie around, and sometimes a gem. */
+export const FOUND = {
+  puzzle: { coins: 4, gems: 0 },
+  hidden: { coins: 9, gems: 2 },
+  prize: { coins: 5 },
 } as const;
 /** Barrels and crates break with any blow. What may be in one. */
 export const LOOT = { coin: 0.45, heart: 0.08, reach: 2.3 } as const;

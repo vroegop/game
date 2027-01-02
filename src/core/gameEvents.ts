@@ -510,6 +510,26 @@ export interface GameEvents {
   roomEntered: { room: number; isThrone: boolean };
   /** Everybody fell, and the door to the next room opens. */
   roomCleared: { room: number };
+  /** The hero stands in a room without skeletons for the first time. */
+  roomFound: { room: number };
+  /** All plates of a room are down. Whoever did it before finds a little more. */
+  puzzleSolved: { room: number; isNew: boolean };
+  /** Nobody found it for a while, so Rattle shows where to push from, and where to. */
+  puzzleHint: { from: Vec2; to: Vec2 };
+  /** A heavy cask: a blow rolls it, it hits a wall, breaks, falls into a channel, or holds a plate down. */
+  caskRolls: { at: Vec2 };
+  /** Somebody pushed it a pace further. */
+  caskPushed: { at: Vec2 };
+  caskBumps: { at: Vec2 };
+  caskBroken: { at: Vec2 };
+  caskLost: { at: Vec2 };
+  plateTaken: { at: Vec2 };
+  /** A cracked wall, with a room behind it. */
+  wallBroken: { at: Vec2 };
+  /** A cask as large as a house, around the hammer of Grumm. */
+  tunBroken: { at: Vec2 };
+  /** A captain sees stars. */
+  foeDizzy: { foe: Foe };
   /** A barrel or a crate. */
   crateBroken: { at: Vec2; id: FittingId };
   coinPicked: undefined;
