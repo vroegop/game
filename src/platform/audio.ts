@@ -51,7 +51,8 @@ const CUES = {
     s.tone(3520 * j, 0.5, { gain: 0.04, delay: 0.17 });
   },
   fuse: (s) => {
-    for (let i = 0; i < 17; i++) s.noise(0.13, pick(4200, 6500), { q: 0.9, gain: 0.14 + i * 0.012, delay: i * 0.1 });
+    for (let i = 0; i < 17; i++)
+      s.noise(0.13, pick(4200, 6500), { q: 0.9, gain: 0.14 + i * 0.012, delay: i * 0.1 });
   },
   boom: (s) => {
     s.noise(1.1, 260, { q: 0.5, gain: 1, type: 'lowpass' });

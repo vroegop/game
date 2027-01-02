@@ -73,18 +73,43 @@ function vertebra(g: Group, x: number, y: number, size: number, blade: number, l
   );
 }
 
+/** High, with two domes, a hollow face, a hole where the trunk was and a thick socket for each tusk. */
 function skullBone(skull: Group): void {
-  knob(skull, [0.3, 0.28, 0], [0.56, 0.72, 0.52]);
-  knob(skull, [0.52, -0.22, 0], [0.42, 0.48, 0.42]);
-  knob(skull, [0.72, -0.62, 0], [0.26, 0.42, 0.34], WORN);
-  knob(skull, [0.74, 0.1, 0], [0.14, 0.15, 0.13], palette.socket);
+  knob(skull, [0.12, 0.06, 0], [0.46, 0.5, 0.42]);
+  knob(skull, [0.46, -0.12, 0], [0.34, 0.46, 0.33]);
+  // The hole of the trunk sits high, between the eyes.
+  knob(skull, [0.66, 0.2, 0], [0.17, 0.15, 0.2], palette.socket, [0, 0, -0.5]);
+  knob(skull, [0.38, 0.38, 0], [0.34, 0.34, 0.34], PALE, [0, 0, -0.6]);
   for (const s of [-1, 1]) {
-    knob(skull, [0.63, 0.02, s * 0.31], [0.15, 0.15, 0.1], palette.socket, [0, -s * 0.75, 0]);
+    knob(skull, [0.13, 0.43, s * 0.14], [0.38, 0.46, 0.3], PALE, [s * 0.12, 0, 0.1]);
+    knob(skull, [0.43, 0.08, s * 0.375], [0.19, 0.2, 0.1], palette.socket, [0, -s * 0.35, 0]);
+    // Brow over the eye, and bone around it.
     bend(
       skull,
       [
-        [0.3, -0.05, s * 0.46],
-        [0.62, -0.25, s * 0.48],
+        [0.16, 0.12, s * 0.42],
+        [0.36, 0.32, s * 0.45],
+        [0.62, 0.24, s * 0.36],
+        [0.66, 0.0, s * 0.33],
+      ],
+      between(0.07, 0.095, 0.085, 0.06),
+      undefined,
+      9,
+    );
+    bend(
+      skull,
+      [
+        [0.5, 0.0, s * 0.19],
+        [0.64, -0.38, s * 0.24],
+        [0.76, -0.78, s * 0.27],
+      ],
+      between(0.17, 0.19, 0.215),
+    );
+    bend(
+      skull,
+      [
+        [0.3, -0.05, s * 0.4],
+        [0.62, -0.3, s * 0.38],
       ],
       () => 0.07,
     );

@@ -1563,7 +1563,11 @@ function connectFinds(events: Emitter<GameEvents>): void {
     window.setTimeout(
       () =>
         count === all
-          ? proud('mammoth', 'The mammoth is whole again!', `It stands in ${VILLAGE.name}, for everybody to see`)
+          ? proud(
+              'mammoth',
+              'The mammoth is whole again!',
+              `It stands in ${VILLAGE.name}, for everybody to see`,
+            )
           : proud(
               `bone-${bone}`,
               BONES[bone].name,

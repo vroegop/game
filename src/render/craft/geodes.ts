@@ -199,7 +199,7 @@ function inside(g: Group, id: MineralId): void {
     const long = (isNeedle ? 0.3 - k * 0.12 : 0.13 + k * 0.13) + (i % 3) * 0.035;
     const lean = k * (isNeedle ? -0.75 : 0.62);
     block(g, crystal, {
-      color: tints[i % 5 === 0 ? 2 : i % 2 ? 1 : 0]!,
+      color: tints[i % 5 === 0 ? 2 : i % 2 ? 1 : 0],
       at: [Math.sin(a) * r * 1.04, 0, Math.cos(a) * r * 0.97],
       size: [(0.062 + k * 0.014) * wide, long * tall, (0.062 + k * 0.014) * wide],
       turn: [-Math.cos(a) * lean, i, Math.sin(a) * lean],

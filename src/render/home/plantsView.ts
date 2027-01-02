@@ -218,12 +218,17 @@ export class PlantsView implements View {
     }
     if (!copy.tween) this.tilt(creaking.tree, copy, creaking.away, this.leanOf(creaking.tree));
     if (goal && now(7))
-      stage.chips.burst({ x: creaking.tree.x, y: 1, z: creaking.tree.z }, palette.chips, 1, { speed: 2, up: 2 });
+      stage.chips.burst({ x: creaking.tree.x, y: 1, z: creaking.tree.z }, palette.chips, 1, {
+        speed: 2,
+        up: 2,
+      });
   }
   private leanOf(tree: Tree): number {
     const { creaking } = this;
     if (creaking?.tree !== tree) return 0;
-    return creaking.part * (LEAN + 0.022 * Math.sin(frame.time * 9) * (0.6 + 0.4 * Math.sin(frame.time * 2.3)));
+    return (
+      creaking.part * (LEAN + 0.022 * Math.sin(frame.time * 9) * (0.6 + 0.4 * Math.sin(frame.time * 2.3)))
+    );
   }
   private straighten(tree: Tree): void {
     const copy = this.copies.get(tree);

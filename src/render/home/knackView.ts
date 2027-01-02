@@ -89,11 +89,15 @@ export class KnackView implements View {
     object.rotation.x = Math.cos(frame.time * 39) * shake;
     if (keg.age > 0.45) object.scale.setScalar(1 + k ** 4 * 0.35);
     if (now(26))
-      stage.sparks.add({ x: at.x, y: object.position.y - stage.heightAt(at.x, at.z) + FUSE_TOP * (1 - k * 0.5), z: at.z }, palette.fire, {
-        velocity: [random(-1.5, 1.5), random(1.5, 3.5), random(-1.5, 1.5)],
-        size: 0.15,
-        life: 0.4,
-      });
+      stage.sparks.add(
+        { x: at.x, y: object.position.y - stage.heightAt(at.x, at.z) + FUSE_TOP * (1 - k * 0.5), z: at.z },
+        palette.fire,
+        {
+          velocity: [random(-1.5, 1.5), random(1.5, 3.5), random(-1.5, 1.5)],
+          size: 0.15,
+          life: 0.4,
+        },
+      );
   }
   private burst(at: Vec2): void {
     const { stage, keg } = this;
@@ -137,11 +141,11 @@ export class KnackView implements View {
     object.rotation.y = Math.PI / 4;
     stage.stand(object);
     const [, main, light] = palette.minerals[mineral];
-    const dark = stage.halo({ ...at, y: ANVIL_TOP + 0.3 }, main!, isNew ? 5 : 3, true);
+    const dark = stage.halo({ ...at, y: ANVIL_TOP + 0.3 }, main, isNew ? 5 : 3, true);
     const shown = { object, dark };
     this.opened = shown;
     stage.shake(0.12);
-    stage.sparks.burst({ ...at, y: ANVIL_TOP + 0.3 }, [main!, light!, palette.white], isNew ? 44 : 22, {
+    stage.sparks.burst({ ...at, y: ANVIL_TOP + 0.3 }, [main, light, palette.white], isNew ? 44 : 22, {
       speed: 5,
       up: 6,
     });

@@ -41,10 +41,10 @@ function start(levels: Partial<Record<SkillId, number>> = {}, seed = 1) {
   const events = new Emitter<GameEvents>();
   const heard: { [K in keyof GameEvents]?: GameEvents[K][] } = {};
   const emit = events.emit.bind(events);
-  events.emit = ((name: keyof GameEvents, data: never) => {
+  events.emit = (name: keyof GameEvents, data: never) => {
     ((heard[name] ??= []) as unknown[]).push(data);
     emit(name, data);
-  }) as typeof events.emit;
+  };
   const game = new Game(state, new Rng(seed), events);
   const { home, player } = game;
   home.playing = true;
@@ -95,7 +95,10 @@ describe('what trees hide', () => {
       ['nest', 'feather'],
       ['hollow', 'mushroom'],
     ] as const) {
-      const tree = first(home.plants.list, (p) => p.type === 'tree' && home.finds.in(p).includes(find)) as Tree;
+      const tree = first(
+        home.plants.list,
+        (p) => p.type === 'tree' && home.finds.in(p).includes(find),
+      ) as Tree;
       standAt(tree);
       run(30, () => !home.plants.has(tree));
       run(4);

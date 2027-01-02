@@ -106,8 +106,7 @@ const looksOf = (id: PieceId): readonly LookId[] => {
   if (id === 'statue') return STATUES;
   if (id === 'showcase') return [id, ...BOOK_PAGE_IDS.map(exhibitLook)];
   if (id === 'crystalcase') return [id, ...MINERAL_IDS.map(crystalLook)];
-  if (id === 'saptree')
-    return [id, ...Array.from({ length: SAP_TREE.holds }, (_, i) => syrupLook(i + 1))];
+  if (id === 'saptree') return [id, ...Array.from({ length: SAP_TREE.holds }, (_, i) => syrupLook(i + 1))];
   return TROPHIES.includes(id) ? RANKS.map((rank) => lookOf(id, rank)) : [id];
 };
 

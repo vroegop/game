@@ -254,7 +254,7 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
             className={`map__sign--herd ${target?.type === 'bones' && target.id === id ? 'map__sign--goal map__at--edge' : ''}`}
             style={towards({ x, z })}
           >
-            <Picture id="bones" label="Old bones" />
+            <Picture id="bone-skull" label="Old bones" />
           </MapPlace>
         ))}
         {explorer.stones.map((id) => (

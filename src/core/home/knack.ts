@@ -82,8 +82,8 @@ export class Knack {
       onImpact: () => {
         this.leave();
         if (!home.plants.has(target)) return;
-        if (isTree) home.fell(target as Tree, true);
-        else home.breakLoads(target as Rock, KNACK.breaks);
+        if (isTree) home.fell(target, true);
+        else home.breakLoads(target, KNACK.breaks);
         player.gain(isTree ? 'woodcutting' : 'mining', KNACK.xp);
         player.reach(isTree ? 'cleanfall' : 'glintbreak');
       },

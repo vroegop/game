@@ -168,7 +168,9 @@ export class HidingView implements View {
   private hit(tree: Tree, right: number, other: number, way: Vector3): number | null {
     let meshes = this.shapes.get(tree.kind);
     if (!meshes) {
-      meshes = treeParts(this.stage.models, tree.kind).map(([geometry, material]) => new Mesh(geometry, material));
+      meshes = treeParts(this.stage.models, tree.kind).map(
+        ([geometry, material]) => new Mesh(geometry, material),
+      );
       this.shapes.set(tree.kind, meshes);
     }
     if (way === AWAY) from.copy(spotOf(right, other, 6));
@@ -203,7 +205,8 @@ export class HidingView implements View {
       const x = tree.x + nest.x + Math.sin(t) * wide;
       const z = tree.z + nest.z + Math.cos(t * 1.1) * wide;
       const rise = left === null ? 0 : (ANGRY - left) * 1.1;
-      const y = Math.max(0.5, nest.y * (left === null ? 1 : 0.3)) + rise + 0.35 * Math.sin(t * 1.7 + one.phase);
+      const y =
+        Math.max(0.5, nest.y * (left === null ? 1 : 0.3)) + rise + 0.35 * Math.sin(t * 1.7 + one.phase);
       const size = (left === null ? 1 : Math.min(1, left)) * 1.15;
       bees.set(one.slot, x, y, z, Math.atan2(x - one.x, z - one.z), Math.max(0.01, size));
       one.x = x;

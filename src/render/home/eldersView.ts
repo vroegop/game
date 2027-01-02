@@ -115,7 +115,7 @@ export class EldersView implements View {
       if (elder.left > 0 !== (one.dark !== null)) {
         one.dark?.();
         one.dark = elder.left
-          ? stage.halo({ x: elder.x + 0.95, y: HEART, z: elder.z + 0.95 }, palette.elders.heart[1]!, 4.2, true)
+          ? stage.halo({ x: elder.x + 0.95, y: HEART, z: elder.z + 0.95 }, palette.elders.heart[1], 4.2, true)
           : null;
       }
       this.uncover(one, hero.position);
@@ -124,7 +124,7 @@ export class EldersView implements View {
       if (elder.left && now(2.5))
         stage.sparks.add(
           { x: elder.x + 1 + random(-0.5, 0.5), y: random(1, 2.4), z: elder.z + 1 + random(-0.5, 0.5) },
-          palette.elders.heart[2]!,
+          palette.elders.heart[2],
           { velocity: [0.15, random(0.4, 0.9), 0.15], size: 0.13, life: 1.6 },
         );
     }

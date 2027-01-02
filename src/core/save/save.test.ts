@@ -832,7 +832,12 @@ describe('game save', () => {
     const save = fromVersion(61, { settings, player: old, home: { ...home, pieces } });
     expect(save.player.book).toMatchObject({ full: ['meals'], stage: 1 });
     expect(save.player.finds).toEqual({ curios: [], minerals: {} });
-    expect(save.home).toMatchObject({ elders: {}, bones: {}, kegs: 0, pieces: [{ pot: { n: 3, left: 20 } }] });
+    expect(save.home).toMatchObject({
+      elders: {},
+      bones: {},
+      kegs: 0,
+      pieces: [{ pot: { n: 3, left: 20 } }],
+    });
   });
   it('hides every circle in version 60, and keeps the other settings', () => {
     const { settings, ...game } = defaultSave();

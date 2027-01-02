@@ -163,7 +163,8 @@ export class SitesView implements View {
   /** Light goes over the piece that breaks next. */
   private glint(): void {
     const { rock } = this.stage.game.home.knack;
-    const chunk = rock && this.looseAt(rock) && this.rocks.get(rock)?.chunks.get(this.rocks.get(rock)!.loose!);
+    const chunk =
+      rock && this.looseAt(rock) && this.rocks.get(rock)?.chunks.get(this.rocks.get(rock)!.loose!);
     if (this.bright && this.bright !== chunk) paintAll(this.bright, tint.setScalar(1));
     this.bright = chunk || null;
     if (chunk) paintAll(chunk, tint.setScalar(1.3 + 0.55 * Math.sin(frame.time * 7)));

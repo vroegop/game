@@ -1,6 +1,7 @@
 import {
   DUNGEON_IDS,
   dungeonAt,
+  OLD_PLACES,
   regionInfo,
   WAYSTONE,
   WAYSTONE_IDS,
@@ -86,6 +87,8 @@ export function openGround(stage: Stage): OpenGround {
     ...plants.scenery.flatMap(footprint),
     ...WAYSTONE_IDS.map((id) => ({ ...waystoneAt(id), r: WAYSTONE.radius })),
     ...villageGround(),
+    // Nothing grows over old bones or between the roots of an elder tree.
+    ...OLD_PLACES.map((c) => ({ ...c, r: c.r * 0.6 })),
     ...plants.sites.flatMap(({ earth }) => earth.map((c) => ({ ...c, r: c.r * 0.8 }))),
   ]);
   const isOpen = (x: number, z: number) =>
