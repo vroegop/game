@@ -122,9 +122,9 @@ export interface GameEvents {
   /** The last load came out. */
   rockBreaks: { rock: Rock };
   /** Nearly through: a tap now fells it cleanly. */
-  treeCreaks: { tree: Tree };
-  /** One piece of a deposit glints: a tap breaks it together with the one beside it. */
-  pieceGlints: { rock: Rock };
+  treeShakes: { tree: Tree };
+  /** One piece of a deposit has a crack: a tap breaks it together with the one beside it. */
+  pieceCracks: { rock: Rock };
   /** The player tapped one of them in time. */
   knackTapped: { at: Vec2; isTree: boolean };
   /** A keg of powder burns in a deposit, and bursts. */

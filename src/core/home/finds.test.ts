@@ -119,7 +119,7 @@ describe('what trees hide', () => {
 });
 
 describe('the right moment', () => {
-  const creaking = (level: number) => {
+  const shaking = (level: number) => {
     const world = start({ woodcutting: level });
     const { home, run, standAt } = world;
     // A hard wood and a plain axe, so that it takes many blows.
@@ -128,8 +128,8 @@ describe('the right moment', () => {
     run(40, () => !!home.knack.tree || !home.plants.has(tree));
     return { ...world, tree };
   };
-  it('fells a leaning tree with one tap, and it gives one log more', () => {
-    const { home, heard, player, tree, tapOn, run } = creaking(60);
+  it('fells a shaking tree with one tap, and it gives one log more', () => {
+    const { home, heard, player, tree, tapOn, run } = shaking(60);
     expect(home.knack.tree).toBe(tree);
     expect(home.knack.teaches).toBe(true);
     tapOn(tree);
@@ -138,11 +138,11 @@ describe('the right moment', () => {
     expect(player.quests.times('cleanfall')).toBe(1);
   });
   it('costs nothing when nobody taps', () => {
-    const { home, heard, tree, run } = creaking(60);
+    const { home, heard, tree, run } = shaking(60);
     run(20, () => !home.plants.has(tree));
     expect(heard.treeFalls!.at(-1)).toMatchObject({ clean: false });
   });
-  it('breaks two pieces when a glinting one is tapped', () => {
+  it('breaks two pieces when a cracked one is tapped', () => {
     const { home, player, heard, run, standAt, tapOn } = start({ mining: 60 });
     const rock = first(
       home.plants.list,

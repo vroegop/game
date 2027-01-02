@@ -160,9 +160,9 @@ function Words({ step }: { step: Step }) {
     case 'emptycart':
       return 'Empty the cart at the mine';
     case 'creak':
-      return 'Fell a tree, and tap it when it leans';
+      return 'Fell a tree, and tap it when it shakes';
     case 'glint':
-      return 'Mine a deposit, and tap the piece that glints';
+      return 'Mine a deposit, and tap the piece that cracks';
     case 'hiding':
       return HIDING[step.find];
     case 'heartwood':

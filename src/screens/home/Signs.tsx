@@ -29,7 +29,7 @@ import { Cost } from '../../ui/Cost';
 import { Difficulty } from '../../ui/Difficulty';
 import { Icon } from '../../ui/Icon';
 import { Picture } from '../../ui/Picture';
-import { KnackStar, Mark } from '../../ui/Mark';
+import { Mark } from '../../ui/Mark';
 import { Ring } from '../../ui/Ring';
 
 /** Signs that hang in the world. The views in render/home move them along with it. */
@@ -86,7 +86,6 @@ export function Signs({ hidden }: { hidden: boolean }) {
       ))}
       {overview && <FarSigns />}
       <Mark name="hen-mark" lands />
-      <KnackStar />
       {['cast-ring', 'grab-ring'].map((name) => (
         <div key={name} ref={overlay.ref(name)} className="closing-ring">
           <svg viewBox="-160 -160 320 320" aria-hidden>

@@ -24,8 +24,8 @@ const scale = new Vector3();
 /** A tree further away than this never hides the hero. */
 const HIDES = 5.5;
 
-/** How far a tree leans over while it creaks. */
-const LEAN = 0.085;
+/** How a tree shakes that is nearly through: how far it leans over, how far and how fast it shakes, and for how long each time. */
+const SHAKE = { lean: 0.03, far: 0.07, speed: 36, every: 1.05, part: 0.72 } as const;
 
 /** Rocks are in `SitesView`. */
 type Growing = Exclude<Plant, Rock>;
@@ -44,8 +44,8 @@ export class PlantsView implements View {
   private readonly copies = new Map<Growing, Copy>();
   private readonly flocks = new Map<string, Flock>();
   private version = -1;
-  /** The tree that creaks, how far it leans (0 to 1), and to where. */
-  private creaking: { tree: Tree; away: Vec2; part: number } | null = null;
+  /** The tree that shakes, how much of it (0 to 1), to where it leans, and since when. */
+  private shaking: { tree: Tree; away: Vec2; part: number; age: number } | null = null;
   /** Trees that are see-through now. */
   private readonly inFront = new Set<Tree>();
 
@@ -71,7 +71,7 @@ export class PlantsView implements View {
     const { plants, hero } = this.stage.game.home;
     if (plants.version !== this.version) this.sync();
     for (const sapling of plants.saplings) this.grow(sapling);
-    this.creak();
+    this.rattle();
     const close = plants.near.around(hero.position, HIDES).filter((p): p is Tree => p.type === 'tree');
     for (const tree of new Set([...this.inFront, ...close])) this.uncover(tree, hero.position);
   }
@@ -195,40 +195,56 @@ export class PlantsView implements View {
       () => (copy.tween = null),
     );
   }
-  /** A tree that is nearly through leans away from the hero and sways, until it falls or the hero goes. */
-  private creak(): void {
+  /** A tree that is nearly through shakes and loses leaves, until it falls or the hero goes. */
+  private rattle(): void {
     const { stage } = this;
     const { hero, knack } = stage.game.home;
     const { tree } = knack;
-    if (tree && this.creaking?.tree !== tree) {
+    if (tree && this.shaking?.tree !== tree) {
       const d = Math.max(0.01, distance(tree, hero.position));
       const away = { x: (tree.x - hero.position.x) / d, z: (tree.z - hero.position.z) / d };
-      if (this.creaking) this.straighten(this.creaking.tree);
-      this.creaking = { tree, away, part: 0 };
+      if (this.shaking) this.straighten(this.shaking.tree);
+      this.shaking = { tree, away, part: 0, age: 0 };
     }
-    const { creaking } = this;
-    if (!creaking) return;
-    const copy = this.copies.get(creaking.tree);
-    if (!copy) return void (this.creaking = null);
-    const goal = tree === creaking.tree ? 1 : 0;
-    creaking.part += (goal - creaking.part) * smooth(5);
-    if (!goal && creaking.part < 0.02) {
-      this.creaking = null;
-      return this.straighten(creaking.tree);
+    const { shaking } = this;
+    if (!shaking) return;
+    const copy = this.copies.get(shaking.tree);
+    if (!copy) return void (this.shaking = null);
+    const goal = tree === shaking.tree ? 1 : 0;
+    shaking.part += (goal - shaking.part) * smooth(12);
+    shaking.age += frame.delta;
+    if (!goal && shaking.part < 0.02) {
+      this.shaking = null;
+      return this.straighten(shaking.tree);
     }
-    if (!copy.tween) this.tilt(creaking.tree, copy, creaking.away, this.leanOf(creaking.tree));
-    if (goal && now(7))
-      stage.chips.burst({ x: creaking.tree.x, y: 1, z: creaking.tree.z }, palette.chips, 1, {
-        speed: 2,
-        up: 2,
+    if (!copy.tween) this.tilt(shaking.tree, copy, shaking.away, this.leanOf(shaking.tree));
+    if (!goal || !this.burstOf(shaking.age)) return;
+    const { x, z } = shaking.tree;
+    if (now(40))
+      stage.chips.burst({ x, y: 3.3, z }, palette.leaves, 1, {
+        speed: 2.4,
+        up: 1,
+        size: 0.2,
+        gravity: 4,
+        spread: 1.3,
       });
+    if (now(7)) stage.chips.burst({ x, y: 1, z }, palette.chips, 1, { speed: 2, up: 2 });
+  }
+  /** It shakes, stops for a moment, and shakes again. So it stands out between trees that move in the wind. */
+  private burstOf(age: number): number {
+    const k = (age % SHAKE.every) / (SHAKE.every * SHAKE.part);
+    return k < 1 ? Math.sin(k * Math.PI) ** 0.6 : 0;
   }
   private leanOf(tree: Tree): number {
-    const { creaking } = this;
-    if (creaking?.tree !== tree) return 0;
-    return (
-      creaking.part * (LEAN + 0.022 * Math.sin(frame.time * 9) * (0.6 + 0.4 * Math.sin(frame.time * 2.3)))
-    );
+    const { shaking } = this;
+    if (shaking?.tree !== tree) return 0;
+    const { age, part } = shaking;
+    return part * (SHAKE.lean + SHAKE.far * this.burstOf(age) * Math.sin(age * SHAKE.speed));
+  }
+  /** How far the tree that shakes leans, and to where, for what hangs in it. */
+  get shake(): { tree: Tree; away: Vec2; angle: number } | null {
+    const { shaking } = this;
+    return shaking && { tree: shaking.tree, away: shaking.away, angle: this.leanOf(shaking.tree) };
   }
   private straighten(tree: Tree): void {
     const copy = this.copies.get(tree);
@@ -243,7 +259,7 @@ export class PlantsView implements View {
     stage.stop(copy.tween);
     const { seconds, end } = fallen(stage, tree, away);
     const start = this.leanOf(tree);
-    if (this.creaking?.tree === tree) this.creaking = null;
+    if (this.shaking?.tree === tree) this.shaking = null;
     if (clean) {
       const at = { x: tree.x - away.x * 0.5, y: 1, z: tree.z - away.z * 0.5 };
       stage.shake(0.12);
