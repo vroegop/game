@@ -1,5 +1,6 @@
 /* Short messages, big moments, and words that rise from the world. */
 .banner {
+  text-wrap: balance;
   position: absolute;
   /* Right of the column with the day and the map, and below the backpack, so it covers no button. */
   top: calc(var(--top) + 94px);
@@ -83,6 +84,7 @@
   -webkit-text-stroke: 9px var(--ink);
 }
 .cheer span {
+  text-wrap: balance;
   margin-top: 6px;
   padding: 6px 14px;
   border-radius: 14px;

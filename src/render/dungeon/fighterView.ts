@@ -37,7 +37,7 @@ export class FighterView implements View {
       bow: { right: arrowInHand(models), left: tool(models, 'bow', gear.bow) },
       staff: { right: tool(models, 'staff', gear.staff), left: new Object3D() },
     };
-    stage.root.add(this.figure.object);
+    stage.stand(this.figure.object);
 
     const gold = [palette.gold, palette.goldLight];
     const { position } = this.figure.object;

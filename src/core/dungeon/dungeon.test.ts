@@ -29,7 +29,7 @@ import {
 import { Emitter } from '../events';
 import { Game, newGame, type GameState } from '../game';
 import type { GameEvents } from '../gameEvents';
-import { distance, distanceToLine, headingTo, type Vec2 } from '../math';
+import { angleDelta, distance, distanceToLine, headingTo, type Vec2 } from '../math';
 import { Rng } from '../rng';
 import { togetherAt, type Newcomer } from '../rules/rooms';
 import { Foe, type Warning } from './foe';
@@ -129,6 +129,8 @@ function play(seed: number, plan: Plan = {}) {
     if (skilled && danger) {
       input.heading = wayOut(blows, hero.position, wild.open);
       input.amount = 1;
+    } else if (!foe && solve(wild)) {
+      // It pushes or rolls a cask.
     } else if (foe && !wild.target) {
       input.heading = headingTo(hero.position, foe.body.position);
       input.amount = 1;
@@ -137,10 +139,43 @@ function play(seed: number, plan: Plan = {}) {
       input.amount = 1;
     }
     const waits = skilled && (plan.skill === 'steps aside' || Math.floor(time) % 2 === 0);
-    if (waits ? wild.perfect : wild.target) wild.strike();
+    if (foe && (waits ? wild.perfect : wild.target)) wild.strike();
     game.step(DT);
   }
-  return { ...world, hurt };
+  return { ...world, hurt, time };
+}
+/** One step of somebody who knows how casks work. Returns false when there is nothing to solve here. */
+function solve(run: Inside): boolean {
+  const { casks, room, hero, input, plan, done } = run;
+  const plate = casks
+    .platesOf(room)
+    .filter((one) => !one.cask)
+    .sort((a, b) => Number(isAcross(a)) - Number(isAcross(b)))[0];
+  if (!plate || done.has(room)) return false;
+  function isAcross(at: Vec2) {
+    const { walk } = plan.rooms[room]!;
+    return !!walk && !standsOn(walk, at);
+  }
+  const across = isAcross(plate);
+  const [cask] = casks.loose(room).sort((a, b) => distance(a, plate) - distance(b, plate));
+  if (!cask || cask.speed || hero.busy) return true;
+  const ahead = headingTo(cask, plate);
+  const behind = { x: cask.x - Math.sin(ahead) * 1.3, z: cask.z - Math.cos(ahead) * 1.3 };
+  const off = distance(hero.position, behind);
+  const isBehind = Math.abs(angleDelta(headingTo(hero.position, cask), ahead)) < 0.12;
+  if (isBehind && distance(hero.position, cask) < 1.9) {
+    if (across) return (run.strike(), true);
+    input.heading = ahead;
+  } else {
+    // Around the cask, and not through it.
+    const to = headingTo(hero.position, behind);
+    const inTheWay = distanceToLine(cask, hero.position, behind) < 1.25 && off > 0.6;
+    const away = headingTo(cask, hero.position);
+    const turn = Math.sign(angleDelta(away, headingTo(cask, behind))) || 1;
+    input.heading = inTheWay ? away + (turn * Math.PI) / 2.2 : to;
+  }
+  input.amount = Math.min(1, Math.max(0.3, off));
+  return true;
 }
 /** Walks to whoever is closest, and strikes. */
 function fightOn(run: Inside): void {
@@ -154,10 +189,16 @@ const nearest = ({ foes, hero }: Pick<DungeonRun, 'foes' | 'hero'>): Foe | undef
     .filter((f) => f.ready && !f.dead)
     .sort((a, b) => distance(a.body.position, hero.position) - distance(b.body.position, hero.position))[0];
 
-/** In the first room of a dungeon that is as good as empty: whoever a test needs is put there. */
-function enter({ game, trip: run }: Pick<ReturnType<typeof trip>, 'game' | 'trip'>, room = 1): void {
-  run.cleared = room - 1;
-  const { side, in: door } = run.plan.passages[room - 1]!;
+const firstFight = ({ plan }: Inside) => plan.rooms.findIndex(({ kind }) => kind === 'room');
+const throneOf = ({ plan }: Inside) => plan.rooms.findIndex(({ kind }) => kind === 'throne');
+/** In the first room with skeletons: whoever a test needs is put there. */
+function enter(
+  { game, trip: run }: Pick<ReturnType<typeof trip>, 'game' | 'trip'>,
+  room = firstFight(run),
+): void {
+  const passage = run.plan.passages.find(({ to }) => to === room)!;
+  run.done.add(passage.from);
+  const { side, in: door } = passage;
   const { x, z } = SIDES[side];
   run.hero.place({ x: door.x + x * 2.8, z: door.z + z * 2.8 }, Math.atan2(x, z));
   game.step(DT);
@@ -173,7 +214,7 @@ function enterEmpty(world: Pick<ReturnType<typeof trip>, 'game' | 'trip'>): Vec2
   run.solid.length = 0;
   // Ground without walls, so that a test can use the distances that it needs.
   Object.assign(run, { open: [WIDE], everywhere: [WIDE] });
-  const { x, z } = middleOf(run.plan.rooms[1]!);
+  const { x, z } = middleOf(run.plan.rooms[run.room]!);
   run.hero.place({ x, z }, 0);
   return { x, z };
 }
@@ -205,7 +246,7 @@ describe('a dungeon', () => {
     const world = trip(2, { sword: 4 });
     const { game, trip: run } = world;
     enter(world);
-    const room = run.plan.rooms[1]!;
+    const room = run.plan.rooms[run.room]!;
     run.input.amount = 1;
     for (let i = 0; i < 16; i++) {
       run.input.heading = (i / 16) * Math.PI * 2;
@@ -224,10 +265,10 @@ describe('a dungeon', () => {
       game.step(DT);
     }
     run.takeBoost(run.choice![0]!);
-    expect([run.cleared, run.canLeave]).toEqual([1, true]);
+    expect([run.cleared, run.canLeave]).toEqual([2, true]);
     expect(run.wayOn).not.toBeNull();
     run.leave();
-    expect(run.result).toMatchObject({ safe: true, won: false, rooms: 1, of: 3 });
+    expect(run.result).toMatchObject({ safe: true, won: false, rooms: 2, of: 5 });
   });
   it('goes up at the stairs for who stands still there', () => {
     const { game, trip: run } = trip(1);
@@ -264,7 +305,7 @@ describe('a dungeon', () => {
 function meet(captain: CaptainId, rank: Rank, plan: Plan = {}) {
   const world = trip(1, { sword: 4, combat: 2000, id: dungeonOf(captain, rank), ...plan });
   const { trip: wild, game } = world;
-  enter(world, wild.rooms);
+  enter(world, throneOf(wild));
   const seen: Warning[] = [];
   world.events.on('foeStrikes', ({ blow }) => void seen.push(blow));
   const run = (seconds: number, each?: () => boolean) => {
@@ -499,7 +540,7 @@ describe('skeletons', () => {
     for (const id of ['amber', 'sand', 'storm'] as const) {
       const world = trip(3, { id });
       const { trip: wild, game } = world;
-      for (const room of [1, wild.rooms]) {
+      for (const room of [firstFight(wild), throneOf(wild)]) {
         enter(world, room);
         for (let t = 0; t < 25; t += DT) {
           wild.safe = 1;
@@ -507,7 +548,7 @@ describe('skeletons', () => {
           for (const kind of ['archer', 'mage'] as const) {
             const n = wild.foes.filter((f) => f.kind === kind).length;
             most = Math.max(most, n);
-            expect(n).toBeLessThanOrEqual(togetherAt(kind, wild.danger, room === wild.rooms));
+            expect(n).toBeLessThanOrEqual(togetherAt(kind, wild.danger, room === throneOf(wild)));
           }
         }
         wild.foes.length = wild.foesLeft = wild.queue.length = 0;

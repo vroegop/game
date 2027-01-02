@@ -337,6 +337,13 @@ img {
 .coach--dungeon {
   bottom: auto;
   top: calc(var(--top) + 150px);
+  width: max-content;
+  max-width: calc(100% - 40px);
+}
+.coach.coach--dungeon p {
+  white-space: normal;
+  text-align: center;
+  text-wrap: balance;
 }
 /* Above the boat, because the wheel and the map are below it. */
 .coach--sea {

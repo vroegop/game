@@ -72,6 +72,44 @@ const CUES = {
     s.tone(130 * j, 0.14, { gain: 0.6, to: 60 });
     s.noise(0.08, 500, { gain: 0.4 });
   },
+  /** A heavy cask that rolls away over stones. */
+  roll: (s, j) => {
+    s.tone(96 * j, 0.2, { gain: 0.6, to: 52 });
+    s.noise(1, 190 * j, { q: 0.8, gain: 0.6, type: 'lowpass' });
+    for (let i = 0; i < 7; i++)
+      s.noise(0.05, pick(420, 620), { q: 2, gain: 0.34 - i * 0.04, delay: 0.06 + i * (0.08 + i * 0.012) });
+  },
+  /** One turn of a cask that somebody pushes. */
+  trundle: (s, j) => {
+    s.noise(0.22, 210 * j, { q: 0.8, gain: 0.3, type: 'lowpass' });
+    s.noise(0.05, 480 * j, { q: 2, gain: 0.13, delay: 0.08 });
+  },
+  /** Wood against stone. */
+  knock: (s, j) => {
+    s.tone(165 * j, 0.13, { type: 'triangle', gain: 0.6, to: 82 });
+    s.noise(0.07, 760 * j, { q: 1.6, gain: 0.5 });
+  },
+  /** Staves, hoops and all. */
+  burst: (s, j) => {
+    s.tone(120 * j, 0.28, { type: 'triangle', gain: 0.7, to: 46 });
+    for (let i = 0; i < 6; i++)
+      s.noise(0.08, pick(600, 1900), { q: 1.3, gain: 0.5 - i * 0.05, delay: i * 0.045 });
+    s.tone(1420 * j, 0.3, { type: 'triangle', gain: 0.05, to: 1180, delay: 0.16 });
+  },
+  /** A stone plate goes down, and something locks under it. */
+  plate: (s) => {
+    s.noise(0.3, 260, { q: 0.8, gain: 0.7, type: 'lowpass' });
+    s.tone(74, 0.3, { gain: 0.6, to: 48 });
+    s.tone(1240, 0.24, { type: 'triangle', gain: 0.1, delay: 0.2 });
+    s.noise(0.05, 2400, { gain: 0.3, delay: 0.2 });
+  },
+  solved: (s) => {
+    [392, 523, 659, 784, 1047].forEach((f, i) => {
+      s.tone(f, 0.5, { type: 'triangle', gain: 0.16, delay: 0.25 + i * 0.09 });
+      s.tone(f * 2, 0.35, { gain: 0.05, delay: 0.25 + i * 0.09 });
+    });
+    s.noise(0.8, 240, { q: 0.6, gain: 0.4, type: 'lowpass', delay: 0.55 });
+  },
   forge: (s) => {
     s.tone(1900, 0.35, { type: 'triangle', gain: 0.16, to: 1700 });
     s.tone(2600, 0.5, { gain: 0.08 });

@@ -64,6 +64,8 @@ import { WorksView } from './home/worksView';
 import { palette } from './palette';
 import { WardrobeView } from './home/wardrobeView';
 import { WaystonesView } from './home/waystonesView';
+import { CasksView } from './dungeon/casksView';
+import { Depths } from './dungeon/depths';
 import { DropsView } from './dungeon/dropsView';
 import { FighterView } from './dungeon/fighterView';
 import { FoesView } from './dungeon/foesView';
@@ -176,13 +178,15 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
   dungeon(setting) {
     const { trip } = setting.game;
     if (!trip) throw new Error('There is no trip to show');
-    const stage = new Stage({ ...setting, fov: DUNGEON_FOV, shadow: 15, fog: DARK });
+    const relief = new Depths(trip.plan);
+    const stage = new Stage({ ...setting, fov: DUNGEON_FOV, shadow: 15, fog: DARK, relief });
     const halls = new HallsView(stage, trip);
     const fighter = new FighterView(stage, trip);
     const camera = new DungeonCamera(stage, trip, halls, fighter);
+    const casks = new CasksView(stage, trip);
     return {
       stage,
-      views: [halls, fighter, new FoesView(stage), new DropsView(stage), camera],
+      views: [halls, casks, fighter, new FoesView(stage), new DropsView(stage), camera],
       steer() {
         const { x, y, amount } = controls.stick;
         trip.input.heading = camera.yaw + Math.atan2(-x, -y);

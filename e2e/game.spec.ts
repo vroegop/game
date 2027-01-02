@@ -340,9 +340,14 @@ async function goDown(page: Page): Promise<void> {
 const enterRoom = (page: Page, room: number) =>
   page.evaluate((n) => {
     const trip = (window as unknown as DebugWindow).__game.trip!;
-    trip.cleared = n - 1;
+    // Counted in rooms with skeletons, because the first ones only have a puzzle.
+    const fights = trip.plan.rooms.flatMap(({ kind }, i) =>
+      kind === 'room' || kind === 'throne' ? [i] : [],
+    );
+    const at = fights[n - 1]!;
+    trip.done.add(trip.plan.passages.find(({ to }) => to === at)!.from);
     trip.safe = 1e6;
-    const { x0, x1, z0, z1 } = trip.plan.rooms[n]!;
+    const { x0, x1, z0, z1 } = trip.plan.rooms[at]!;
     trip.hero.place({ x: (x0 + x1) / 2, z: (z0 + z1) / 2 });
   }, room);
 

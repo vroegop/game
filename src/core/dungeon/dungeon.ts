@@ -7,7 +7,9 @@ import {
   CHILLED,
   BOOST_POWER,
   BOW,
+  CASK,
   DUNGEONS,
+  FOUND,
   FOES,
   HALLS,
   hoardOf,
@@ -20,6 +22,7 @@ import {
   SPELL_IDS,
   spellInfo,
   STAFF,
+  TUN,
   STRIKE_REACH,
   WEAK_POWER,
   WEAK_TO,
@@ -49,7 +52,6 @@ import {
   companyOf,
   dangerOf,
   healthAt,
-  isThrone,
   kept,
   mostAtOnce,
   offerBoosts,
@@ -60,6 +62,7 @@ import {
 } from '../rules/rooms';
 import { Body, MOVES, pushOut } from '../sim/body';
 import { Captain, type Field } from './captain';
+import { Casks, type Cask } from './casks';
 import { Foe, type Warning } from './foe';
 import {
   Ground,
@@ -69,8 +72,9 @@ import {
   SIDES,
   standsOn,
   type Fitting,
+  type Area,
+  type Passage,
   type Plan,
-  type Rect,
 } from './plan';
 import { fight } from './ranks';
 
@@ -171,8 +175,22 @@ export class DungeonRun {
   coins = 0;
   /** The room where the hero fights, or fought last. 0 is where the stairs are. */
   room = 0;
-  /** The furthest room that is clear. The door behind it is open. */
-  cleared = 0;
+  /** Rooms with nothing left to do. The doors out of them are open. */
+  readonly done = new Set<number>([0]);
+  /** Doors that stay shut, because the player took the other one. */
+  private readonly shut = new Set<number>();
+  /** Rooms where the hero was. */
+  private readonly seen = new Set<number>([0]);
+  /** Cracked walls that a cask broke. */
+  private readonly broken = new Set<number>();
+  /** Casks that the hero pushes and rolls, and their plates. */
+  readonly casks: Casks;
+  /** What to do in this room, when nobody found it for a while. */
+  hint: { from: Vec2; to: Vec2 } | null = null;
+  /** Rattle, who waves beside the cask then. */
+  readonly guide = new Body({ x: 0, z: 0 });
+  /** Seconds in a room with a puzzle since something last happened. */
+  private stuck = 0;
   /** How many there were in this room, and how many still stand or have to come. */
   company = 0;
   foesLeft = 0;
@@ -208,8 +226,8 @@ export class DungeonRun {
   /** Seconds until the hero goes up with the treasure. */
   private treasure = 0;
   /** Where the hero can walk right now. It changes with every door. */
-  private open: Rect[] = [];
-  private readonly everywhere: Rect[];
+  private open: Area[] = [];
+  private everywhere: Area[] = [];
   private readonly ground: Ground;
   /** What stands in the way in all rooms. */
   private readonly solid: Fitting[] = [];
@@ -232,13 +250,33 @@ export class DungeonRun {
     this.rng = world.rng;
     this.plan = planOf(id, world.rng);
     this.ground = new Ground(this.plan);
-    this.everywhere = this.ground.within(0, false, this.plan.rooms.length - 1);
     for (const { fittings } of this.plan.rooms) this.solid.push(...fittings.filter(({ r }) => r > 0));
     const { x, z } = this.stairs;
     this.hero = new Body({ x, z: z - 3.4 }, Math.PI);
     this.hearts = this.player.hearts;
+    this.casks = new Casks({
+      plan: this.plan,
+      rooms: this.ground.rooms,
+      marks: (room) => this.marksOf(room),
+      solid: () => this.solid,
+      meets: (cask) => this.runOver(cask),
+      bumps: (cask, at) => this.bump(cask, at),
+      pushed: ({ x, z }) => this.events.emit('caskPushed', { at: { x, z } }),
+      broke: ({ x, z }) => this.events.emit('caskBroken', { at: { x, z } }),
+      lost: ({ x, z }) => this.events.emit('caskLost', { at: { x, z } }),
+      taken: ({ x, z, room }) => {
+        this.stuck = 0;
+        this.hint = null;
+        this.events.emit('plateTaken', { at: { x, z } });
+        if (this.casks.platesOf(room).every((plate) => plate.cask)) this.solved(room);
+      },
+    });
+    // Whoever beat this dungeon knows how its doors work.
+    if (this.player.hunts.conquered.includes(id))
+      this.plan.rooms.forEach(({ kind }, n) => void (kind === 'puzzle' && this.done.add(n)));
     this.boosts.push(...world.player.hunts.unpack(world.player.stock));
     this.field = this.fieldFor();
+    this.guide.hidden = true;
     this.openDoors();
   }
   /** What captains see of the fight. */
@@ -274,10 +312,26 @@ export class DungeonRun {
   }
   /** How dangerous this room is. */
   get danger(): number {
-    return dangerOf(this.id, this.room);
+    return dangerOf(this.id, this.plan.rooms[this.room]!.level);
   }
+  /** Rooms on the way to the captain, and how many of them are behind the player. */
   get rooms(): number {
-    return this.plan.rooms.length - 1;
+    return DUNGEONS[this.id].rooms;
+  }
+  get cleared(): number {
+    let most = 0;
+    for (const n of this.done) {
+      const { kind, step } = this.plan.rooms[n]!;
+      if (kind !== 'puzzle' || this.seen.has(n)) most = Math.max(most, step);
+    }
+    return most;
+  }
+  /** Which room it is now, counted along the way to the captain. */
+  get onTheWay(): number {
+    return this.plan.rooms[this.room]!.step;
+  }
+  private get isThrone(): boolean {
+    return this.plan.rooms[this.room]!.kind === 'throne';
   }
   get fighting(): boolean {
     return this.foesLeft > 0;
@@ -286,7 +340,7 @@ export class DungeonRun {
     return this.plan.rooms[0]!.fittings.find(({ id }) => id === 'stairs')!;
   }
   get chest(): Fitting {
-    return this.plan.rooms.at(-1)!.fittings.find(({ id }) => id === 'chest')!;
+    return this.plan.rooms.find(({ kind }) => kind === 'throne')!.fittings.find(({ id }) => id === 'chest')!;
   }
   isBroken(fitting: Fitting): boolean {
     return !this.solid.includes(fitting);
@@ -296,18 +350,63 @@ export class DungeonRun {
     if (this.fighting || this.result || this.celebration > 0) return null;
     if (this.hoard) return this.chestIsOpen ? null : this.chest;
     const { position } = this.hero;
-    // Somebody who went back is led through every door again.
     const { rooms, passages } = this.plan;
-    const room = rooms.findIndex((rect) => standsOn([rect], position));
-    const hall = passages.findIndex((passage) => standsOn([passage.hall], position));
-    const n = Math.min(room < 0 ? Math.max(0, hall) : room, this.cleared);
-    const { side, out, in: door } = passages[n]!;
+    const hall = passages.find((passage) => standsOn([passage.hall], position));
+    const here = rooms.findIndex((room) => standsOn([room], position));
+    // Somebody who went back is led through every door again.
+    const next =
+      hall ??
+      (here >= 0 && !this.seen.has(here)
+        ? passages.find(({ to }) => to === here)
+        : this.nextFrom(here < 0 ? this.room : here));
+    if (!next) return this.toCask(here);
+    const { side, out, in: door } = next;
     const { x, z } = SIDES[side];
-    const inside = { x: door.x + x * (HALLS.begins + 1.5), z: door.z + z * (HALLS.begins + 1.5) };
     for (const at of [out, door])
       if ((at.x - position.x) * x + (at.z - position.z) * z > 0)
         return { x: at.x + x * 0.8, z: at.z + z * 0.8 };
-    return inside;
+    return { x: door.x + x * (HALLS.begins + 1.5), z: door.z + z * (HALLS.begins + 1.5) };
+  }
+  /** Whether somebody can go through. */
+  isOpen(n: number): boolean {
+    const { from, isCracked } = this.plan.passages[n]!;
+    if (this.fighting && (from === this.room || this.plan.passages[n]!.to === this.room)) return false;
+    if (isCracked && !this.broken.has(n)) return false;
+    return (isCracked || this.done.has(from)) && !this.shut.has(n);
+  }
+  /** The door to go on through, when it is open. Of two, the one closest to where the hero looks. */
+  private nextFrom(room: number): Passage | null {
+    const { passages, rooms } = this.plan;
+    const ways = passages.filter((one, n) => one.from === room && !one.isCracked && this.isOpen(n));
+    const { position } = this.hero;
+    if (!ways.length) {
+      // Out of a hidden room there is only the way back.
+      const back = passages.find(({ to }) => to === room && rooms[to]!.kind === 'hidden');
+      if (!back) return null;
+      const side = ({ up: 'down', down: 'up', left: 'right', right: 'left' } as const)[back.side];
+      return { ...back, side, out: back.in, in: back.out };
+    }
+    return ways.sort((a, b) => distance(a.out, position) - distance(b.out, position))[0]!;
+  }
+  /** In the first room with casks: the cask, and then the plate. Later the player finds that alone. */
+  /** What the light leads to in a room with casks, or null when it leads to a door. */
+  get task(): 'cask' | 'plate' | null {
+    if (this.fighting || this.result) return null;
+    const { position } = this.hero;
+    const { rooms, passages } = this.plan;
+    if (passages.some(({ hall }) => standsOn([hall], position))) return null;
+    const room = rooms.findIndex((one) => standsOn([one], position));
+    if (room < 0 || !this.seen.has(room) || this.done.has(room)) return null;
+    const at = this.toCask(room);
+    return at && (this.casks.platesOf(room).some((plate) => plate === at) ? 'plate' : 'cask');
+  }
+  private toCask(room: number): Vec2 | null {
+    if (this.hint) return this.hint.from;
+    if (this.plan.rooms[room]?.theme !== 'racks') return null;
+    const [cask] = this.casks.loose(room);
+    const plate = this.casks.platesOf(room).find((one) => !one.cask);
+    if (!cask || !plate) return null;
+    return distance(cask, this.hero.position) > 2.2 ? cask : plate;
   }
   get boss(): Foe | null {
     return this.foes.find((f) => f.isBoss && !f.dead) ?? null;
@@ -400,6 +499,7 @@ export class DungeonRun {
     for (const foe of this.foes) foe.body.begin();
     for (const arrow of this.arrows) Object.assign(arrow.previous, { x: arrow.x, z: arrow.z });
     for (const shot of this.shots) Object.assign(shot.previous, { x: shot.x, z: shot.z });
+    this.casks.begin();
     if (this.choice) return hero.step(dt);
     this.safe = Math.max(0, this.safe - dt);
 
@@ -410,6 +510,8 @@ export class DungeonRun {
     }
     if (!this.result) this.runRoom(dt);
     this.walk(dt);
+    this.casks.step(dt);
+    this.wave(dt);
     if (!this.result) {
       this.leaveByStairs(dt);
       this.openChest(dt);
@@ -436,6 +538,7 @@ export class DungeonRun {
         input.heading,
       );
     }
+    this.casks.pushedBy(position, HERO_RADIUS, amount, dt);
     pushOut(position, HERO_RADIUS, this.solid);
     keepOn(this.open, position, HERO_RADIUS);
     if (amount > 0.1) hero.move('run', 0.7 + input.amount * 0.5);
@@ -477,17 +580,31 @@ export class DungeonRun {
   // ---------- Rooms ----------
 
   private openDoors(): void {
-    this.open = this.ground.within(this.room, this.fighting, this.cleared);
+    const { plan, ground } = this;
+    if (this.fighting) this.open = ground.inRoom(this.room);
+    else {
+      const ways = plan.passages.map((_, n) => n).filter((n) => this.isOpen(n));
+      const reached = new Set([0]);
+      for (const n of ways) reached.add(plan.passages[n]!.from).add(plan.passages[n]!.to);
+      this.open = ground.within(reached, ways);
+    }
+    const all = plan.passages
+      .map((_, n) => n)
+      .filter((n) => !plan.passages[n]!.isCracked || this.broken.has(n));
+    // Shots fly over a channel too.
+    this.everywhere = [...ground.rooms, ...ground.within([], all)];
   }
   private runRoom(dt: number): void {
-    if (!this.fighting) return this.enterRoom();
+    if (!this.fighting) {
+      this.enterRoom();
+      return this.puzzle(dt);
+    }
     if (!this.queue.length || this.standing >= mostAtOnce(this.danger)) return;
     this.arrival -= dt;
     if (this.arrival > 0) return;
     // Whoever may not come yet lets the next one go first.
-    const throne = isThrone(this.id, this.room);
     const next = this.queue.findIndex(
-      ({ kind }) => this.standingOf(kind) < togetherAt(kind, this.danger, throne),
+      ({ kind }) => this.standingOf(kind) < togetherAt(kind, this.danger, this.isThrone),
     );
     if (next < 0) return;
     const [newcomer] = this.queue.splice(next, 1);
@@ -496,21 +613,146 @@ export class DungeonRun {
   }
   /** A few steps beyond the next door it falls shut, and the fight begins. */
   private enterRoom(): void {
-    const passage = this.plan.passages[this.cleared];
-    if (!passage || this.celebration > 0) return;
-    const { side, in: door } = passage;
-    const { x, z } = this.hero.position;
-    const deep = (x - door.x) * SIDES[side].x + (z - door.z) * SIDES[side].z;
-    if (deep < HALLS.begins || !standsOn([this.plan.rooms[this.cleared + 1]!], this.hero.position)) return;
-    this.room = this.cleared + 1;
-    this.queue = companyOf(this.id, this.room, this.rng);
+    if (this.celebration > 0) return;
+    const { passages, rooms } = this.plan;
+    const { position } = this.hero;
+    const n = passages.findIndex((passage, i) => {
+      if (this.seen.has(passage.to) || !this.isOpen(i)) return false;
+      const { side, in: door } = passage;
+      const deep = (position.x - door.x) * SIDES[side].x + (position.z - door.z) * SIDES[side].z;
+      return deep >= HALLS.begins && standsOn([rooms[passage.to]!], position);
+    });
+    if (n < 0) return;
+    const { to, from, isChoice } = passages[n]!;
+    const room = rooms[to]!;
+    this.seen.add(to);
+    this.room = to;
+    if (isChoice) passages.forEach((one, i) => void (one.from === from && i !== n && this.shut.add(i)));
+    if (room.kind === 'puzzle' || room.kind === 'hidden') {
+      this.stuck = 0;
+      this.hint = null;
+      if (room.kind === 'hidden') this.findHidden(to);
+      this.openDoors();
+      return this.events.emit('roomFound', { room: to });
+    }
+    this.queue = companyOf(this.id, room, this.rng);
     this.company = this.foesLeft = this.queue.length;
-    this.arrival = 0.35;
+    this.arrival = room.theme === 'vault' ? 1.9 : 0.35;
     this.hasCast = false;
     this.guarded = this.count('guard') > 0;
     this.openDoors();
-    this.events.emit('roomEntered', { room: this.room, isThrone: isThrone(this.id, this.room) });
+    this.events.emit('roomEntered', { room: to, isThrone: this.isThrone });
   }
+
+  // ---------- Casks ----------
+
+  /** Somebody who does not find it is shown what to do. */
+  private puzzle(dt: number): void {
+    const { kind, walk } = this.plan.rooms[this.room]!;
+    if (kind !== 'puzzle' || this.hint || this.result) return;
+    const plates = this.casks.platesOf(this.room).filter((plate) => !plate.cask);
+    if (!plates.length || (this.stuck += dt) < CASK.hint) return;
+    const plate = plates.find((one) => !walk || standsOn(walk, one)) ?? plates[0]!;
+    const far = (at: Vec2) => distance(at, plate);
+    const [cask] = this.casks.loose(this.room).sort((a, b) => far(a) - far(b));
+    if (!cask) return;
+    const angle = headingTo(plate, cask);
+    this.hint = {
+      from: { x: cask.x + Math.sin(angle) * 1.5, z: cask.z + Math.cos(angle) * 1.5 },
+      to: { x: plate.x, z: plate.z },
+    };
+    const { guide } = this;
+    guide.place({ x: cask.x + Math.sin(angle + 0.9) * 2, z: cask.z + Math.cos(angle + 0.9) * 2 });
+    guide.hidden = false;
+    guide.look(this.hero.position);
+    guide.perform('rise', { speed: 2 });
+    this.events.emit('puzzleHint', this.hint);
+  }
+  /** Rattle stays until the cask is where it belongs. */
+  private wave(dt: number): void {
+    const { guide, hero } = this;
+    if (guide.hidden) return;
+    if (!this.hint) {
+      guide.stop();
+      guide.hidden = true;
+      return;
+    }
+    guide.begin();
+    guide.look(hero.position);
+    guide.move('idle');
+    if (!guide.busy) guide.perform('wave', { speed: 1.3 });
+    guide.step(dt);
+  }
+  /** All plates are down. The door opens, or for who knew that already there is a little more. */
+  private solved(room: number): void {
+    const isNew = !this.done.has(room);
+    this.done.add(room);
+    const [plate] = this.casks.platesOf(room);
+    const { coins, gems } = FOUND.puzzle;
+    for (let i = 0; i < coins; i++) this.drop('coin', plate!, 2.5);
+    for (let i = 0; i < (isNew ? gems : 1); i++) this.drop('gem', plate!, 2);
+    this.openDoors();
+    this.events.emit('puzzleSolved', { room, isNew });
+  }
+  private findHidden(room: number): void {
+    const { x0, x1, z0, z1 } = this.plan.rooms[room]!;
+    const at = { x: (x0 + x1) / 2, z: (z0 + z1) / 2 };
+    const { coins, gems } = FOUND.hidden;
+    for (let i = 0; i < coins; i++) this.drop('coin', at, 3);
+    for (let i = 0; i < gems; i++) this.drop('gem', at, 2);
+  }
+  /** What a cask in this room may be meant for, besides plates. */
+  private marksOf(room: number): Vec2[] {
+    const cracks = this.plan.passages
+      .filter(({ from, isCracked }, n) => isCracked && from === room && !this.broken.has(n))
+      .map(({ out }) => out);
+    return [...cracks, ...this.foes.filter((foe) => foe.inReach).map((foe) => foe.body.position)];
+  }
+  /** A rolling cask throws everybody over. It only breaks on a captain. */
+  private runOver(cask: Cask): boolean {
+    for (const foe of [...this.foes]) {
+      if (!foe.inReach || cask.struck.includes(foe)) continue;
+      const { position } = foe.body;
+      if (distance(position, cask) > CASK.radius + 0.45 * foe.size) continue;
+      cask.struck.push(foe);
+      if (foe.captain) {
+        foe.captain.stun(foe, CASK.dizzy);
+        this.events.emit('foeDizzy', { foe });
+      }
+      this.hit(foe, this.power * CASK.power, true, 'sword', cask);
+      this.player.reach('bowled');
+      if (foe.isBoss) return true;
+    }
+    return false;
+  }
+  private bump({ room }: Cask, at: Vec2): boolean {
+    const n = this.plan.passages.findIndex(
+      ({ isCracked, from, out }, i) =>
+        isCracked && from === room && !this.broken.has(i) && distance(out, at) < 2.1,
+    );
+    if (n < 0) {
+      this.events.emit('caskBumps', { at });
+      return false;
+    }
+    this.broken.add(n);
+    this.openDoors();
+    const { x, z } = this.plan.passages[n]!.out;
+    this.events.emit('wallBroken', { at: { x, z } });
+    return true;
+  }
+  /** Rolls the cask in front of the hero. */
+  private rollCask(): boolean {
+    const { hero, casks } = this;
+    const cask = casks.before(hero.position, hero.heading, this.room);
+    if (!cask) return false;
+    casks.roll(cask, hero.position);
+    this.stuck = Math.max(0, this.stuck - 4);
+    this.events.emit('caskRolls', { at: { x: cask.x, z: cask.z } });
+    return true;
+  }
+
+  // ---------- Who waits there ----------
+
   /** A place in this room where someone can climb up, this far from the hero or from someone else. */
   private openSpot(least: number, most: number, from: Vec2 = this.hero.position): Vec2 {
     const { rng } = this;
@@ -520,7 +762,12 @@ export class DungeonRun {
       const d = rng.range(least, most);
       at.x = from.x + Math.cos(angle) * d;
       at.z = from.z + Math.sin(angle) * d;
-      if (standsOn(this.open, at, 1.2) && this.solid.every((o) => distance(o, at) >= o.r + 0.8)) return at;
+      if (
+        standsOn(this.open, at, 1.2) &&
+        this.solid.every((o) => distance(o, at) >= o.r + 0.8) &&
+        !this.caskAt(at)
+      )
+        return at;
     }
     keepOn(this.open, at, 1.2);
     return at;
@@ -529,9 +776,11 @@ export class DungeonRun {
     const { rng, hero, danger } = this;
     const captain = id ? new Captain(id, rankOf(this.id)) : null;
     const info = kind === 'boss' ? captain!.info : FOES[kind];
+    // In the lane they come from the other end, so there is time to roll something at them.
+    const isLane = this.plan.rooms[this.room]!.theme === 'lane';
     const at = caller
       ? this.openSpot(1.8, 3.2, caller.body.position)
-      : this.openSpot(captain ? 6 : 7, captain ? 8 : 12);
+      : this.openSpot(captain ? 6 : isLane ? 10 : 7, captain ? 8 : isLane ? 16 : 12);
     const stage = stageOf(danger);
     const foe = new Foe({
       kind,
@@ -570,9 +819,13 @@ export class DungeonRun {
   }
   private roomBeaten(): void {
     const { room } = this;
-    this.cleared = room;
+    this.done.add(room);
     this.celebration = 0.7;
-    if (!isThrone(this.id, room) && this.hearts < this.mostHearts) this.hearts += 1;
+    const { prize } = this.plan.rooms[room]!;
+    const { position } = this.hero;
+    if (prize === 'coins') for (let i = 0; i < FOUND.prize.coins; i++) this.drop('coin', position, 3);
+    if (prize === 'hearts') this.drop('heart', position, 2);
+    if (!this.isThrone && this.hearts < this.mostHearts) this.hearts += 1;
     for (const drop of this.drops) drop.called = true;
     this.findArrows();
     this.openDoors();
@@ -592,7 +845,7 @@ export class DungeonRun {
   private celebrate(): void {
     const { room } = this;
     this.events.emit('roomCleared', { room });
-    if (isThrone(this.id, room)) return;
+    if (this.isThrone) return;
     this.choice = offerBoosts(this.rng, this.boosts, levelOf(this.player.xp.combat).level, this.weapons);
     this.events.emit('boostsOffered', { room });
   }
@@ -649,15 +902,32 @@ export class DungeonRun {
   /** With nobody in reach the blow is for what stands in front of the hero, whatever is in hand. */
   private strikeAtBarrel(): boolean {
     const { hero } = this;
-    const far = (fitting: Fitting) => distance(fitting, hero.position);
+    const far = (at: Vec2) => distance(at, hero.position);
+    const cask = this.casks.list
+      .filter((one) => !one.gone && !one.plate && distance(one, hero.position) < CASK.reach)
+      .sort((a, b) => far(a) - far(b))[0];
+    if (cask) {
+      this.swingAt(cask);
+      return true;
+    }
     const [near] = this.solid
       .filter((fitting) => isBreakable(fitting) && far(fitting) < LOOT.reach)
       .sort((a, b) => far(a) - far(b));
     if (!near) return false;
-    hero.look(near);
-    this.events.emit('swung', { perfect: false });
-    hero.perform('slash', { speed: 2.1, onImpact: () => this.smash(hero.position, LOOT.reach) });
+    this.swingAt(near);
     return true;
+  }
+  private swingAt(at: Vec2): void {
+    const { hero } = this;
+    hero.look(at);
+    this.events.emit('swung', { perfect: false });
+    hero.perform('slash', {
+      speed: 2.1,
+      onImpact: () => {
+        this.rollCask();
+        this.smash(hero.position, LOOT.reach);
+      },
+    });
   }
   /** Breaks every barrel and crate around. */
   private smash(at: Vec2, reach: number): void {
@@ -793,7 +1063,14 @@ export class DungeonRun {
   }
   /** A wall, or something that stands there. */
   private isBlocked(at: Vec2): boolean {
-    return !standsOn(this.everywhere, at) || this.solid.some((o) => distance(o, at) < o.r);
+    return (
+      !standsOn(this.everywhere, at) ||
+      this.solid.some((o) => distance(o, at) < o.r) ||
+      this.caskAt(at) !== null
+    );
+  }
+  private caskAt(at: Vec2): Cask | null {
+    return this.casks.list.find((cask) => !cask.gone && distance(cask, at) < CASK.radius) ?? null;
   }
   /** What a spell does where it hits: it spreads, or jumps on. */
   private burst(first: Foe, { power, perfect }: Shot, spell: SpellId): void {
@@ -828,6 +1105,7 @@ export class DungeonRun {
     this.ringTime = 0;
     const { position } = this.hero;
     this.smash(position, LOOT.reach);
+    this.rollCask();
     if (!target?.inReach) return;
     const power = this.powerNow(perfect);
     // A perfect strike goes through everyone within reach.
@@ -842,16 +1120,17 @@ export class DungeonRun {
   private fears(foe: Foe, by: Fighting): boolean {
     return !!foe.style && WEAK_TO[foe.style] === by;
   }
-  private hit(foe: Foe, power: number, perfect: boolean, weapon: WeaponId): void {
+  private hit(foe: Foe, power: number, perfect: boolean, weapon: WeaponId, from?: Vec2): void {
     const { by } = WEAPONS[weapon];
     const weak = this.fears(foe, by);
     // Spells go right through a shield.
     const blocked = foe.guarded && !perfect && by !== 'magic';
-    const damage = power * (weak ? WEAK_POWER : 1) * (blocked ? SHIELDED : 1);
+    const damage =
+      power * (weak ? WEAK_POWER : 1) * (blocked ? SHIELDED : 1) * (foe.captain?.isOpen ? TUN.open : 1);
     foe.health -= damage;
     if (this.count('frost')) foe.cold = true;
     const push = foe.isBoss ? 1.5 : perfect ? 9 : blocked ? 2.5 : 5;
-    this.pushBack(foe, by === 'melee' ? push : push * 0.6);
+    this.pushBack(foe, by === 'melee' ? push : push * 0.6, from);
     this.events.emit('struck', { foe, damage, perfect, weak, blocked });
     if (perfect && weapon === 'sword') this.player.reach('perfectblow');
     if (foe.health <= 0) {
@@ -954,8 +1233,8 @@ export class DungeonRun {
       foe.interrupt();
     }
   }
-  private pushBack(foe: Foe, speed: number): void {
-    const angle = headingTo(this.hero.position, foe.body.position);
+  private pushBack(foe: Foe, speed: number, from: Vec2 = this.hero.position): void {
+    const angle = headingTo(from, foe.body.position);
     foe.push.x = Math.sin(angle) * speed;
     foe.push.z = Math.cos(angle) * speed;
   }
@@ -1018,13 +1297,32 @@ export class DungeonRun {
     const rest = foe.kind === 'boss' ? foe.captain!.info.rest : FOES[foe.kind].rest;
     foe.wait = rest * this.rng.range(0.8, 1.2);
     foe.captain?.landed(foe, warning, this.field);
-    if (foe.isBoss && !warning.inner) this.smash(warning, warning.radius);
+    if (foe.isBoss && !warning.inner) {
+      this.smash(warning, warning.radius);
+      for (const cask of this.casks.standing)
+        if (distance(cask, warning) < warning.radius + 0.3) this.casks.break(cask);
+      this.hitTun(foe, warning);
+    }
     this.events.emit('foeStrikes', { foe, blow: warning });
     if (warning.half) return this.shoot(warning);
     const hero = this.hero.position;
     const off = Math.abs(angleDelta(warning.heading, headingTo(warning, hero)));
     const d = distance(warning, hero);
     if (d < warning.radius + 0.15 && d >= warning.inner && off <= warning.spread) this.hurt();
+  }
+
+  /** The hammer goes through the wood of a great cask, and it takes a while to get it out again. */
+  private hitTun(foe: Foe, blow: Warning): void {
+    const tun = this.solid.find(
+      ({ id, r, ...at }) => id === 'tun' && distance(at, blow) < blow.radius + r * 0.6,
+    );
+    if (!tun || foe.captain?.id !== 'grumm') return;
+    this.solid.splice(this.solid.indexOf(tun), 1);
+    foe.captain.stun(foe, TUN.dizzy, true);
+    this.slowMotion = 0.12;
+    this.player.reach('tun');
+    this.events.emit('tunBroken', { at: { x: tun.x, z: tun.z } });
+    this.events.emit('foeDizzy', { foe });
   }
 
   private shoot({ x, z, heading, radius }: Warning): void {
@@ -1047,6 +1345,7 @@ export class DungeonRun {
   private keepApart(foe: Foe): void {
     const { position } = foe.body;
     pushOut(position, 0.4 * foe.size, this.solid);
+    for (const { x, z } of this.casks.standing) pushOut(position, 0.4 * foe.size, [{ x, z, r: CASK.radius }]);
     for (const other of this.foes) {
       if (other === foe || other.dead) continue;
       const { x, z } = other.body.position;

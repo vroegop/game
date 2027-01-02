@@ -35,6 +35,8 @@ export class Captain {
   readonly rank: Rank;
   /** Seconds that it still sees stars, and does nothing. */
   dizzy = 0;
+  /** Its weapon is stuck, so it cannot guard itself and every blow counts for more. */
+  isOpen = false;
   /** Blows of the same series that still have to come, and seconds until the next one. */
   private more = 0;
   private next = 0;
@@ -60,6 +62,7 @@ export class Captain {
   /** Every step from the moment it stands until it falls. */
   step(foe: Foe, field: Field, dt: number): void {
     this.dizzy = Math.max(0, this.dizzy - dt);
+    if (!this.dizzy) this.isOpen = false;
     this.untilCall -= dt;
     if (this.leap) this.fly(foe);
     if (this.more && (this.next -= dt) <= 0) this.goOn(foe, field);
@@ -72,6 +75,15 @@ export class Captain {
     if (this.id === 'grumm') this.hammer(foe, field, dt);
     else if (this.id === 'skitter') this.hunt(foe, field, dt);
     else this.haunt(foe, field, dt);
+  }
+
+  /** It sees stars, and forgets what it was about to do. */
+  stun(foe: Foe, seconds: number, isOpen = false): void {
+    if (this.leap) return;
+    foe.warnings.length = 0;
+    this.more = 0;
+    this.dizzy = Math.max(this.dizzy, seconds);
+    this.isOpen ||= isOpen;
   }
 
   /** One of its blows fell. */
