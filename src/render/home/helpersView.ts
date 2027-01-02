@@ -32,7 +32,7 @@ export const LOOKS_OF: Record<PersonId, CharacterId> = {
 
 export class HelpersView implements View {
   private readonly stage: Stage;
-  private readonly figures = new Map<Helper, { figure: Figure; hasHammer: boolean; basket: BasketHand }>();
+  private readonly figures = new Map<Helper, { figure: Figure; tool: Helper['tool']; basket: BasketHand }>();
 
   constructor(stage: Stage) {
     this.stage = stage;
@@ -65,14 +65,14 @@ export class HelpersView implements View {
       let shown = this.figures.get(helper);
       if (!shown) {
         const figure = new Figure(models, helper.body, LOOKS_OF[helper.id]);
-        shown = { figure, hasHammer: false, basket: new BasketHand(models, figure) };
+        shown = { figure, tool: null, basket: new BasketHand(models, figure) };
         this.figures.set(helper, shown);
         this.stage.stand(shown.figure.object);
       }
-      const { hasHammer } = helper;
-      if (hasHammer !== shown.hasHammer) {
-        shown.hasHammer = hasHammer;
-        shown.figure.hold('right', hasHammer ? models.make('hammer') : null);
+      const { tool } = helper;
+      if (tool !== shown.tool) {
+        shown.tool = tool;
+        shown.figure.hold('right', tool && models.make(tool));
       }
       if (helper.asleep) snore(this.stage, helper.body);
       shown.figure.update();

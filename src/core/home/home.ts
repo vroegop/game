@@ -1123,7 +1123,6 @@ export class HomeSim {
     this.fishing.stop();
     this.kitchen.stop();
     this.repairs.stop();
-    this.dungeons.stop();
     for (const fire of this.greatFires.list) fire.stop();
     this.mine.stop();
     this.surprises.stop();
@@ -2097,7 +2096,6 @@ export class HomeSim {
     }
     const way = this.dungeons.offer;
     if (way) return way;
-    if (this.dungeons.digging) return null;
     const { fields } = this;
     const stands = !this.asked && this.still >= MENU_AFTER;
     const opens = menus && stands && !this.menuShut;

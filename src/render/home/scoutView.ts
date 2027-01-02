@@ -14,6 +14,8 @@ const SIZE = 0.66;
 export class ScoutView implements View {
   private readonly stage: Stage;
   private figure: Figure | null = null;
+  /** The same one, with a pickaxe. */
+  private digger: Figure | null = null;
 
   constructor(stage: Stage) {
     this.stage = stage;
@@ -29,7 +31,23 @@ export class ScoutView implements View {
     stage.on('scoutSinks', earth);
   }
 
+  /** At the rubble that no helper has time for. */
+  private dig(): void {
+    const { stage } = this;
+    const { digger } = stage.game.home.dungeons;
+    if (this.digger) this.digger.object.visible = !digger.body.hidden;
+    if (digger.body.hidden) return;
+    if (!this.digger) {
+      this.digger = new Figure(stage.models, digger.body, 'skeletonMinion');
+      this.digger.object.scale.setScalar(SIZE);
+      this.digger.hold('right', stage.models.make('pickaxe'));
+      stage.stand(this.digger.object);
+    }
+    this.digger.update();
+  }
+
   update(): void {
+    this.dig();
     const { stage } = this;
     const { scout } = stage.game.home.dungeons;
     if (!scout.isHere) {

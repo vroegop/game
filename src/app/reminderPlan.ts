@@ -18,6 +18,7 @@ const WORDS: Record<ReadyId, string> = {
   cart: 'the mine cart is full',
   crops: 'your crops are ripe',
   repair: 'the repair is finished',
+  way: 'the way into a dungeon is clear',
   haul: 'your helper is back',
 };
 

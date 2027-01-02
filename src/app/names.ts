@@ -144,7 +144,8 @@ export const trophyName = (id: CaptainId, rank: Rank) => `${MEDALS[rank]} trophy
 
 /** In a few words: what somebody does for the player now. */
 export function workText(home: HomeSim, id: MinerId): string {
-  if (home.crew.list.some(({ by }) => by === id)) return 'Builds';
+  const build = home.crew.list.find(({ by }) => by === id);
+  if (build) return isDungeon(build.id) ? 'Clears rubble' : 'Builds';
   const work = home.workOf(id);
   if (work === 'mine') return 'Digs';
   const helper = home.helpers.find((one) => one.id === id);

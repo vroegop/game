@@ -1,4 +1,5 @@
 import {
+  isDungeon,
   BUILDER,
   entries,
   ERRAND,
@@ -200,7 +201,10 @@ export class Helper {
   /** Whether the player can give them something to fetch. */
   get isFree(): boolean {
     const { home, id } = this;
-    return !this.errand && !this.tired && !this.asleep && !home.crew.jobOf(this) && !home.workOf(id);
+    const job = home.crew.jobOf(this);
+    // Rattle goes on with the rubble when they leave it.
+    const isBound = job && !isDungeon(job.id);
+    return !this.errand && !this.tired && !this.asleep && !isBound && !home.workOf(id);
   }
   /** Whether an errand, or the rest after it, keeps them from other work. */
   get isTaken(): boolean {
@@ -214,6 +218,7 @@ export class Helper {
     this.errand = { ...copyOf(choice), left: ERRAND.seconds };
     this.tired = true;
     this.choices = [];
+    home.crew.share();
     body.stop();
     body.move('idle');
     body.perform('cheer', { speed: 1.5 });
@@ -293,15 +298,16 @@ export class Helper {
   private get atSite(): boolean {
     return !!this.site && distance(this.body.position, this.home.crew.placeOf(this.site)) < BUILDER.arrives;
   }
-  /** For the renderer: a hammer in the hand. */
-  get hasHammer(): boolean {
-    return this.task === 'toSite' || this.task === 'build';
+  /** For the renderer: what is in the hand. */
+  get tool(): 'hammer' | 'pickaxe' | null {
+    if (this.task !== 'toSite' && this.task !== 'build') return null;
+    return this.site && isDungeon(this.site) ? 'pickaxe' : 'hammer';
   }
   /** What is in their basket, for the renderer. */
   get basket(): GoodId | null {
     if (this.task === 'animals') return this.animals.carrying;
     const { haul } = this;
-    return haul && !this.asleep && !this.hasHammer ? (entries(haul)[0]?.[0] ?? null) : null;
+    return haul && !this.asleep && !this.tool ? (entries(haul)[0]?.[0] ?? null) : null;
   }
   private get isEmployed(): boolean {
     return this.task === 'mine' || this.task === 'animals';
@@ -451,7 +457,7 @@ export class Helper {
     const at = home.crew.edgeOf(site, body.position);
     body.look(at);
     body.move('idle');
-    body.perform('hammer', {
+    body.perform(isDungeon(site) ? 'mine' : 'hammer', {
       onImpact: () => home.events.emit('helperBlow', { helper: this, site, at }),
       onDone: () => {
         if (home.crew.jobOf(this)?.id !== site) return;

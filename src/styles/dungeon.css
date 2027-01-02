@@ -626,6 +626,36 @@
 .blocked .bar i {
   border-radius: 4px;
 }
+.blocked__gems {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 8px;
+  margin: 6px 0 2px 6px;
+}
+.blocked__gems .btn {
+  flex: 1;
+  gap: 8px;
+  min-height: 48px;
+  padding-inline: 8px;
+  font-size: 17px;
+}
+.blocked__gems .btn span {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 7px 0 4px;
+  border-radius: 9px;
+  background: rgb(0 0 0 / 0.22);
+}
+.blocked__gems .btn img {
+  width: 18px;
+  height: 18px;
+}
+.blocked__start {
+  grid-column: 1 / -1;
+  min-height: 52px;
+  margin: 6px 0 2px 6px;
+}
 .lord {
   grid-template-columns: 84px 1fr;
 }

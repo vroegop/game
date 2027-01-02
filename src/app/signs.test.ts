@@ -56,7 +56,7 @@ describe('a sign that the player taps', () => {
     const { dungeons } = game.home;
     const why = (id: DungeonId) => aboutSign(dungeonSign(id), game)!.why;
     for (const id of DUNGEON_IDS) expect(aboutSign(dungeonSign(id), game)!.name).toContain(DUNGEONS[id].name);
-    expect(why('cellar')).toContain('pickaxe');
+    expect(why('cellar')).toContain('a helper clears it');
     expect(why('iron')).toContain('Beat a dungeon of difficulty 3 first');
     dungeons.open.add('cellar');
     expect(why('cellar')).toContain('The way down is clear');
