@@ -388,7 +388,6 @@ export class DungeonRun {
     }
     return ways.sort((a, b) => distance(a.out, position) - distance(b.out, position))[0]!;
   }
-  /** In the first room with casks: the cask, and then the plate. Later the player finds that alone. */
   /** What the light leads to in a room with casks, or null when it leads to a door. */
   get task(): 'cask' | 'plate' | null {
     if (this.fighting || this.result) return null;
@@ -400,6 +399,7 @@ export class DungeonRun {
     const at = this.toCask(room);
     return at && (this.casks.platesOf(room).some((plate) => plate === at) ? 'plate' : 'cask');
   }
+  /** In the first room with casks: the cask, and then the plate. Later the player finds that alone. */
   private toCask(room: number): Vec2 | null {
     if (this.hint) return this.hint.from;
     if (this.plan.rooms[room]?.theme !== 'racks') return null;
@@ -903,9 +903,7 @@ export class DungeonRun {
   private strikeAtBarrel(): boolean {
     const { hero } = this;
     const far = (at: Vec2) => distance(at, hero.position);
-    const cask = this.casks.list
-      .filter((one) => !one.gone && !one.plate && distance(one, hero.position) < CASK.reach)
-      .sort((a, b) => far(a) - far(b))[0];
+    const cask = this.caskInReach;
     if (cask) {
       this.swingAt(cask);
       return true;
@@ -916,6 +914,33 @@ export class DungeonRun {
     if (!near) return false;
     this.swingAt(near);
     return true;
+  }
+  /** The closest cask that a blow would roll. */
+  private get caskInReach(): Cask | null {
+    const { position } = this.hero;
+    let best: Cask | null = null;
+    let least: number = CASK.reach;
+    for (const cask of this.casks.list) {
+      const far = distance(cask, position);
+      if (cask.gone || cask.plate || far >= least) continue;
+      least = far;
+      best = cask;
+    }
+    return best;
+  }
+  /** Between fights: where the cask beside the hero goes when they strike now, and what it would reach. */
+  get aim(): { cask: Cask; heading: number; mark: Vec2 | null } | null {
+    if (this.fighting || this.result) return null;
+    const cask = this.caskInReach;
+    return cask && !cask.speed ? { cask, ...this.casks.aim(cask, this.hero.position) } : null;
+  }
+  /** The hero stands in a puzzle that is not solved on this visit. */
+  get puzzling(): boolean {
+    return (
+      this.plan.rooms[this.room]!.kind === 'puzzle' &&
+      !this.result &&
+      this.casks.platesOf(this.room).some((plate) => !plate.cask)
+    );
   }
   private swingAt(at: Vec2): void {
     const { hero } = this;

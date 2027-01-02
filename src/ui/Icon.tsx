@@ -54,6 +54,15 @@ const icons = {
       fill="currentColor"
     />
   ),
+  puzzle: (
+    <path
+      d="M4.500 8.500h4.200a2.900 2.900 0 1 1 5.600 0h4.200v4.200a2.900 2.900 0 1 1 0 5.600v3.200h-14v-3.700a2.600 2.600 0 1 0 0-5z"
+      fill="currentColor"
+      stroke="currentColor"
+      strokeWidth="1.200"
+      strokeLinejoin="round"
+    />
+  ),
   back: line('M14.500 5 8 12l6.500 7'),
   forward: line('M9.500 5 16 12l-6.500 7'),
   star: (
