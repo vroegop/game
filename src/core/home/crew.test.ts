@@ -102,7 +102,7 @@ describe('Crew', () => {
     expect(blows).toBeGreaterThan(5);
     leave();
     run(60);
-    expect(fern!.hasHammer).toBe(false);
+    expect(fern!.tool).toBe(null);
     expect(fern!.activity).toEqual({ what: 'free' });
     expect(distance(fern!.body.position, before)).toBeLessThan(35);
   });

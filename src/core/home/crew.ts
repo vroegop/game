@@ -9,6 +9,7 @@ import {
   QUEST_IDS,
   questInfo,
   repairInfo,
+  RUBBLE,
   type DungeonId,
   type HelperId,
   type LandmarkId,
@@ -16,6 +17,7 @@ import {
   type SiteId,
 } from '../data';
 import { distance, type Vec2 } from '../math';
+import { gemsFor } from '../rules/workQueue';
 import { doorstepOf, rubbleAt } from './dungeons';
 import type { Helper } from './helpers';
 import type { HomeSim } from './home';
@@ -33,23 +35,26 @@ export interface BuildState {
   meanwhile: QuestId | null;
 }
 
-/** The quest of a ruin. Rubble has none of its own, because the player digs there too. */
+/** The quest of a ruin. Rubble has none of its own. */
 const questOf = (id: SiteId): QuestId | null =>
   isDungeon(id) ? null : QUEST_IDS.find((q) => questInfo(q).deed === `mend:${id}`)!;
 
 /**
  * Helpers rebuild what the player brought the material for. Every time takes longer than the one before, so there is
  * something to come back to. They go on while the game is closed, and what waits is taken up in turn. Whoever is free
- * also helps the player to clear the way into a dungeon, until a ruin needs them.
+ * also clears the way into a dungeon, until a ruin or the player needs them, and then Rattle goes on with it.
  */
 export class Crew {
   /** In the order in which the material was complete. */
   readonly list: BuildState[];
   private readonly home: HomeSim;
+  /** Where Rattle dug the last time that the player heard of it. */
+  private toldRattle: DungeonId | null;
 
   constructor(home: HomeSim, list: readonly BuildState[]) {
     this.home = home;
     this.list = list.map((build) => ({ ...build }));
+    this.toldRattle = this.rattleAt;
     const { quests } = home.player;
     for (const { id } of this.list) {
       const quest = questOf(id);
@@ -67,6 +72,15 @@ export class Crew {
   jobOf({ id }: { id: HelperId }): BuildState | null {
     return this.list.find((build) => build.by === id) ?? null;
   }
+  /** The rubble that Rattle digs away, because no helper has time for it. One at a time. */
+  get rattleAt(): DungeonId | null {
+    for (const { id, by } of this.list) if (!by && isDungeon(id)) return id;
+    return null;
+  }
+  /** Whether somebody works on it now. */
+  isGoing({ id, by }: BuildState): boolean {
+    return by !== null || id === this.rattleAt;
+  }
   /** How often helpers have built something. */
   get done(): number {
     const { repairs } = this.home;
@@ -81,14 +95,15 @@ export class Crew {
     return buildTime(this.done + this.list.filter(({ id }) => !isDungeon(id)).length);
   }
   /** Seconds until it stands, for as long as nothing changes how fast helpers work. */
-  timeLeft({ left }: BuildState): number {
-    return left / this.pace;
+  timeLeft(build: BuildState): number {
+    return build.left / this.paceOf(build);
   }
   partOf({ left, time }: BuildState): number {
     return 1 - left / time;
   }
-  private get pace(): number {
-    return this.home.player.perk('helpers');
+  /** What makes helpers faster does nothing for Rattle. */
+  private paceOf({ by }: BuildState): number {
+    return by ? this.home.player.perk('helpers') : 1;
   }
 
   // ---------- Building ----------
@@ -118,24 +133,32 @@ export class Crew {
     if (wasPinned) events.emit('questNext', undefined);
   }
   /** Gives everyone who is free the first thing that waits. Whoever is out for the player takes it when they are back. */
-  private share(): void {
+  share(): void {
+    const { helpers, events } = this.home;
+    const hasTime = (helper: Helper) => !helper.isTaken && !this.home.workOf(helper.id);
+    for (const build of this.list) {
+      // Rattle can dig too, so nobody has to stay there when the player has other work for them.
+      const helper = isDungeon(build.id) && helpers.find(({ id }) => id === build.by);
+      if (helper && !hasTime(helper)) build.by = null;
+    }
     for (const build of this.list) {
       if (build.by) continue;
-      const { helpers } = this.home;
-      const isIdle = (helper: Helper) => !this.jobOf(helper) && !helper.isOut && !this.home.workOf(helper.id);
-      let free = helpers.find(
-        isDungeon(build.id) ? isIdle : (helper) => !this.jobOf(helper) && !helper.isOut,
-      );
+      const canBuild = (helper: Helper) => !helper.isOut && (!isDungeon(build.id) || hasTime(helper));
+      let free = helpers.find((helper) => !this.jobOf(helper) && canBuild(helper));
       if (!free && !isDungeon(build.id)) {
-        // Only they can build, and the player can dig without them.
+        // Only they can build, and Rattle goes on with the rubble.
         const dug = this.list.find(({ id, by }) => by && isDungeon(id));
         free = dug && helpers.find(({ id }) => id === dug.by);
         if (dug) dug.by = null;
       }
       if (!free) continue;
       build.by = free.id;
-      this.home.events.emit('buildBegan', { id: build.id, helper: free, seconds: this.timeLeft(build) });
+      events.emit('buildBegan', { id: build.id, helper: free, seconds: this.timeLeft(build) });
     }
+    const { rattleAt } = this;
+    if (rattleAt === this.toldRattle) return;
+    this.toldRattle = rattleAt;
+    if (rattleAt) events.emit('rattleDigs', { id: rattleAt, seconds: this.timeLeft(this.of(rattleAt)!) });
   }
   /** Lets time pass, a step or a whole night. Returns how long each helper was busy, and what stands now. */
   pass(dt: number): { busy: Map<Helper, number>; built: SiteId[] } {
@@ -144,15 +167,14 @@ export class Crew {
     const built: SiteId[] = [];
     while (dt > 0 && this.list.length) {
       this.share();
-      const going = this.list.filter(({ by }) => by);
+      const going = this.list.filter((build) => this.isGoing(build));
       if (!going.length) break;
-      const { pace } = this;
-      const time = Math.min(dt, ...going.map((build) => build.left / pace));
+      const time = Math.min(dt, ...going.map((build) => this.timeLeft(build)));
       dt -= time;
       for (const build of going) {
-        const helper = helpers.find(({ id }) => id === build.by)!;
-        busy.set(helper, (busy.get(helper) ?? 0) + time);
-        build.left -= time * pace;
+        const helper = helpers.find(({ id }) => id === build.by) ?? null;
+        if (helper) busy.set(helper, (busy.get(helper) ?? 0) + time);
+        build.left -= time * this.paceOf(build);
         if (build.left > 1e-6) continue;
         this.finish(build, helper);
         built.push(build.id);
@@ -160,28 +182,42 @@ export class Crew {
     }
     return { busy, built };
   }
-  /** The player took the last stone away. */
-  finishByHand(id: DungeonId): void {
+  /** What it costs to take `seconds` off the rubble, or all that is left of it. */
+  gemsFor(id: DungeonId, seconds = Infinity): number {
     const build = this.of(id);
-    if (!build) return;
-    this.list.splice(this.list.indexOf(build), 1);
-    this.home.dungeons.clear(id);
-    this.share();
+    if (!build) return 0;
+    const left = this.timeLeft(build);
+    const price = gemsFor(left, RUBBLE.gems) - gemsFor(Math.max(0, left - seconds), RUBBLE.gems);
+    return Math.max(1, price);
   }
-  private finish(build: BuildState, helper: Helper): void {
+  /** Pays for it. Returns whether the player could. */
+  rush(id: DungeonId, seconds = Infinity): boolean {
+    const build = this.of(id);
+    const gems = this.gemsFor(id, seconds);
+    if (!build || !this.home.player.stock.payGems(gems)) return false;
+    build.left = Math.max(0, build.left - seconds * this.paceOf(build));
+    this.home.events.emit('gemsSpent', { at: this.placeOf(id), n: gems });
+    if (build.left <= 1e-6) {
+      this.finish(build, null);
+      this.share();
+    }
+    this.home.events.emit('changed', undefined);
+    return true;
+  }
+  private finish(build: BuildState, helper: Helper | null): void {
     const { player, events, repairs } = this.home;
     const { id, meanwhile } = build;
     this.list.splice(this.list.indexOf(build), 1);
     const quest = questOf(id);
     if (!quest || isDungeon(id)) {
       if (isDungeon(id)) this.home.dungeons.clear(id);
-      return events.emit('siteBuilt', { id, helper });
+      return;
     }
     player.quests.goOn(quest);
     // Whoever chose something else in the meantime is not called back.
     if (meanwhile === player.quests.pinned) player.pin(quest);
     repairs.built(id);
-    events.emit('siteBuilt', { id, helper });
+    if (helper) events.emit('siteBuilt', { id, helper });
   }
 
   // ---------- Where it is ----------

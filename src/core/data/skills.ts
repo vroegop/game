@@ -84,8 +84,6 @@ export const XP = {
   dock: 120,
   repairStep: 30,
   repair: 120,
-  /** For every blow in the rubble of an entrance. */
-  rubble: 2,
   kill: 10,
   boss: 60,
 };

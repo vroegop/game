@@ -1,17 +1,8 @@
-import {
-  DUNGEON_IDS,
-  dungeonAt,
-  dungeonInfo,
-  DUNGEONS,
-  ENTRANCE,
-  RUBBLE,
-  TOOL_POWER,
-  XP,
-  type DungeonId,
-} from '../data';
+import { DUNGEON_IDS, dungeonAt, dungeonInfo, DUNGEONS, ENTRANCE, RUBBLE, type DungeonId } from '../data';
 import { distance, type Vec2 } from '../math';
 import type { HomeSim, Offer } from './home';
 import { outerAt } from './sea';
+import { Digger } from './digger';
 import { Scout } from './scout';
 
 export interface DungeonsState {
@@ -36,19 +27,18 @@ export const entranceWalls = DUNGEON_IDS.map((id) => ({ ...dungeonAt(id), r: ENT
 
 /**
  * The ways down. Each one is full of rubble, and nobody clears it before they beat a captain that is nearly as strong.
- * The player digs with the pickaxe, and a helper who is free comes to help and goes on alone.
+ * A helper who is free digs it out, or Rattle does, while the player does something else.
  */
 export class Dungeons {
   readonly open: Set<DungeonId>;
   readonly found: Set<DungeonId>;
   readonly marked: Set<DungeonId>;
   readonly scout: Scout;
+  readonly digger: Digger;
   /** Goes up when a way down opens. */
   version = 0;
   /** Where the player went down last. */
   at: DungeonId | null = null;
-  /** The entrance that the hero digs out now. */
-  digging: DungeonId | null = null;
   private readonly home: HomeSim;
 
   constructor(home: HomeSim, state: DungeonsState) {
@@ -57,6 +47,7 @@ export class Dungeons {
     this.found = new Set(state.found);
     this.marked = new Set(state.marked);
     this.scout = new Scout(home, this);
+    this.digger = new Digger(home, this);
   }
   save(): DungeonsState {
     return { open: [...this.open], found: [...this.found], marked: [...this.marked] };
@@ -92,9 +83,10 @@ export class Dungeons {
   before(id: DungeonId): DungeonId {
     return DUNGEON_IDS[Math.max(0, DUNGEONS[id].difficulty - 2 - RUBBLE.skips)]!;
   }
-  /** Seconds that one helper takes for all of it. */
+  /** Seconds that all of it takes. */
   timeOf(id: DungeonId): number {
-    return RUBBLE.times[DUNGEONS[id].difficulty - 1]! * (this.skips(id) ? RUBBLE.skipping : 1);
+    const time = RUBBLE.times[DUNGEONS[id].difficulty - 1]!;
+    return Math.min(RUBBLE.most, time * (this.skips(id) ? RUBBLE.skipping : 1));
   }
   /** From 1, when nobody touched it, to 0. */
   rubbleOf(id: DungeonId): number {
@@ -139,51 +131,29 @@ export class Dungeons {
       player.reach('dungeonsfound', this.found.size);
     }
     this.scout.step(dt);
+    this.digger.step(dt);
   }
 
   get offer(): Offer | null {
     const id = this.near;
-    if (!id || this.digging) return null;
-    const { events, player, hero } = this.home;
-    if (this.open.has(id)) {
-      const run = () => events.emit('entranceOpened', { id });
-      return { id: 'enter', label: 'Go down', ready: true, run };
-    }
-    const no = (label: string): Offer => ({ id: 'rubble', label, ready: false, run: () => undefined });
-    if (!player.gear.pick) return no('You need a pickaxe');
-    if (!this.canClear(id)) return no(`Beat difficulty ${DUNGEONS[this.before(id)].difficulty} first`);
-    return { id: 'rubble', label: 'Clear the rubble', ready: !hero.busy, run: () => this.dig(id) };
+    if (!id) return null;
+    const { events, crew } = this.home;
+    const run = () => events.emit('entranceOpened', { id });
+    if (this.open.has(id)) return { id: 'enter', label: 'Go down', ready: true, run };
+    // Nobody has to wait for it here. Its page has the time, and what gems can do about it.
+    if (crew.of(id)) return { id: 'rubble', label: 'Hurry it up', ready: true, run };
+    const isReady = this.canClear(id);
+    const label = isReady
+      ? 'Clear the rubble'
+      : `Beat difficulty ${DUNGEONS[this.before(id)].difficulty} first`;
+    return { id: 'rubble', label, ready: isReady, run: () => this.begin(id) };
   }
-  /** Blow after blow, until the way is free or the player walks away. */
-  private dig(id: DungeonId): void {
-    const { hero, events, player, crew } = this.home;
-    if (this.open.has(id)) return this.stop();
-    this.digging = id;
-    if (!crew.of(id)) crew.begin(id);
-    const at = rubbleAt(id);
-    this.home.holdFor('mine');
-    hero.look(at);
-    hero.perform('mine', {
-      speed: player.speed('mining') * 1.7,
-      onImpact: () => {
-        const build = crew.of(id);
-        if (!build) return;
-        const before = Math.ceil((build.left / build.time) * 10);
-        build.left -= RUBBLE.blow + TOOL_POWER[player.gear.pick];
-        player.gain('mining', XP.rubble);
-        events.emit('rubbleBlow', { id, at, left: Math.max(0, build.left / build.time) });
-        // Good stone lies in between.
-        if (Math.ceil((build.left / build.time) * 10) < before) this.home.scatter('stone', 1, hero.position);
-        if (build.left <= 0) crew.finishByHand(id);
-      },
-      onDone: () => {
-        if (this.digging === id && !this.open.has(id)) return this.dig(id);
-        this.stop();
-      },
-    });
-  }
-  stop(): void {
-    this.digging = null;
+  /** Sends whoever has time to dig it out. The player only says so, here or on its page. */
+  begin(id: DungeonId): boolean {
+    const { crew } = this.home;
+    if (this.open.has(id) || !this.found.has(id) || !this.canClear(id) || crew.of(id)) return false;
+    crew.begin(id);
+    return true;
   }
   /** The last stone is gone. */
   clear(id: DungeonId): void {

@@ -181,6 +181,8 @@ function Words({ step }: { step: Step }) {
       return `Look for ${dungeonName(step.dungeon)}. Something small may show you the way`;
     case 'clear':
       return `Clear the rubble before ${dungeonName(step.dungeon)}`;
+    case 'digs':
+      return `${step.by} clears the way into ${dungeonName(step.dungeon)}. Do something else meanwhile`;
     case 'descend':
       return `Go down into ${dungeonName(step.dungeon)}`;
     case 'goHunt':

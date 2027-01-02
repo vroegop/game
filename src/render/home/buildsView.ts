@@ -22,7 +22,7 @@ export class BuildsView implements View {
     const { stage } = this;
     const { crew, hero } = stage.game.home;
     for (const build of crew.list) {
-      const { id, by } = build;
+      const { id } = build;
       const sign = buildSign(id);
       const at = crew.edgeOf(id);
       // From high up the place itself has a sign.
@@ -32,7 +32,7 @@ export class BuildsView implements View {
       if (!element) continue;
       element.style.setProperty('--part', crew.partOf(build).toFixed(3));
       const time = element.querySelector('b')!;
-      const text = by ? shortTime(crew.timeLeft(build)) : '';
+      const text = crew.isGoing(build) ? shortTime(crew.timeLeft(build)) : '';
       if (time.textContent !== text) time.textContent = text;
     }
   }

@@ -151,7 +151,6 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   storageGrown: ['level', 'success'],
   seedPlanted: ['build', 'light'],
   housePlanned: ['snap', 'light'],
-  rubbleBlow: ['rock', 'light'],
   dungeonCleared: ['crumble', 'success'],
   dungeonMarked: ['spirit', 'light'],
   waystoneFound: ['portal', 'success'],
@@ -286,6 +285,11 @@ const HINTS: Record<HintId, (about: GameEvents['hint']) => [string, string]> = {
 export function duration(seconds: number): string {
   const minutes = Math.floor(seconds / 60);
   const rest = Math.round(seconds % 60);
+  if (minutes >= 60) {
+    const hours = Math.floor(minutes / 60);
+    const text = `${hours} ${hours === 1 ? 'hour' : 'hours'}`;
+    return minutes % 60 ? `${text} ${minutes % 60} min` : text;
+  }
   if (rest) return minutes ? `${minutes} min ${rest} s` : `${rest} seconds`;
   return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
 }
@@ -773,9 +777,13 @@ function connectHome(events: Emitter<GameEvents>): void {
   });
   events.on('buildBegan', ({ id, helper, seconds }) => {
     audio.play('perfect');
+    if (isDungeon(id) && useGame.getState().sheet === 'dungeon') return;
+    const time = duration(Math.ceil(seconds / 60) * 60);
     say(
-      `${helper.name} builds`,
-      `${upperFirst(siteName(id))} takes ${duration(Math.ceil(seconds / 60) * 60)}`,
+      isDungeon(id) ? `${helper.name} clears the rubble` : `${helper.name} builds`,
+      isDungeon(id)
+        ? `It takes ${time}. You don't have to wait here`
+        : `${upperFirst(siteName(id))} takes ${time}`,
       {
         picture: helper.id,
       },
@@ -804,9 +812,24 @@ function connectHome(events: Emitter<GameEvents>): void {
       picture: sitePicture(id),
     });
   });
-  events.on('helperBlow', ({ helper }) => {
-    const { hero } = useGame.getState().game.home;
-    if (distance(hero.position, helper.body.position) < HEARS_HAMMER) audio.play('thud');
+  events.on('rattleDigs', ({ seconds }) => {
+    const { game, sheet } = useGame.getState();
+    // Its page says the same.
+    if (sheet === 'dungeon') return;
+    const { helpers } = game.home;
+    const time = duration(Math.ceil(seconds / 60) * 60);
+    say(
+      `${SCOUT.name} clears the rubble`,
+      `${helpers.length ? 'Your helpers have no time. ' : ''}It takes ${time}. You don't have to wait here`,
+      { picture: 'rattle' },
+    );
+  });
+  const isHeard = (at: Vec2) => distance(useGame.getState().game.home.hero.position, at) < HEARS_HAMMER;
+  events.on('helperBlow', ({ helper, site }) => {
+    if (isHeard(helper.body.position)) audio.play(site !== 'mine' && isDungeon(site) ? 'rock' : 'thud');
+  });
+  events.on('rubbleBlow', ({ at }) => {
+    if (isHeard(at)) audio.play('rock');
   });
   events.on('repaired', ({ id }) => {
     proud(landmarkPicture(id), REPAIRS[id].title, REPAIRS[id].gift);
@@ -1101,7 +1124,7 @@ function connectEntrances(events: Emitter<GameEvents>): void {
     const text = dungeons.open.has(id)
       ? 'The way down is open'
       : dungeons.canClear(id)
-        ? 'Clear the rubble and go down'
+        ? 'Somebody has to clear the rubble first'
         : `Beat difficulty ${dungeonInfo(dungeons.before(id)).difficulty} first, then you can clear it`;
     onceClosed(() => proud(dungeonPicture(id), name, `Difficulty ${difficulty}. ${text}`));
   });
