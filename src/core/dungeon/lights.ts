@@ -1,6 +1,7 @@
 import { LIGHT } from '../data';
 import { distance, type Vec2 } from '../math';
-import { middleOf, standsOn, type Area, type Gate, type Ground, type Plan } from './plan';
+import { Parts } from './parts';
+import type { Area, Gate, Ground, Plan } from './plan';
 
 export interface Bloom extends Vec2 {
   readonly r: number;
@@ -38,9 +39,6 @@ interface Found {
   bloom: Bloom | null;
 }
 
-/** How near its middle somebody has to be who walks through a gate. */
-const overlaps = (a: Area, b: Area) => a.x0 < b.x1 && b.x0 < a.x1 && a.z0 < b.z1 && b.z0 < a.z1;
-
 /** Lights that the hero carries from flower to flower, one at a time, and the roots that flee from them. */
 export class Lights {
   readonly list: Bloom[] = [];
@@ -50,9 +48,11 @@ export class Lights {
   /** The flower where a light jumped last. It does nothing until the hero went away from it. */
   private last: Bloom | null = null;
   private readonly world: LightWorld;
+  private readonly parts: Parts;
 
   constructor(world: LightWorld) {
     this.world = world;
+    this.parts = new Parts(world.ground);
     world.plan.rooms.forEach(({ blooms = [] }, room) =>
       blooms.forEach(({ x, z, lit = false, goal = false, bud = false }, n) =>
         this.list.push({ x, z, r: LIGHT.radius, room, n, isGoal: goal, isBud: bud, lit, left: 0 }),
@@ -131,39 +131,16 @@ export class Lights {
   // ---------- The way ----------
 
   partAt(room: number, at: Vec2): number {
-    const parts = this.world.ground.partsOf(room);
-    const on = parts.findIndex((part) => standsOn([part], at, 0.3));
-    if (on >= 0) return on;
-    const far = (part: Area) => {
-      const x = Math.max(part.x0 - at.x, 0, at.x - part.x1);
-      const z = Math.max(part.z0 - at.z, 0, at.z - part.z1);
-      return Math.hypot(x, z);
-    };
-    return parts.reduce((best, part, n) => (far(part) < far(parts[best]!) ? n : best), 0);
+    return this.parts.at(room, at);
   }
-  /** From which parts of a room one can go to which others, and through what. */
-  private nextTo(room: number, part: number, lit: string): { part: number; gate: Area | null }[] {
-    const { ground, plan } = this.world;
-    const parts = ground.partsOf(room);
-    const here = parts[part]!;
-    const list: { part: number; gate: Area | null }[] = [];
-    parts.forEach((other, n) => {
-      if (n !== part && overlaps(here, other)) list.push({ part: n, gate: null });
-    });
-    (plan.rooms[room]!.gates ?? []).forEach(({ kind, by }, i) => {
-      const gate = ground.gate(room, i);
-      if ((lit[by] === '1') !== (kind === 'thorns') || !overlaps(here, gate)) return;
-      parts.forEach((other, n) => {
-        if (n !== part && overlaps(gate, other)) list.push({ part: n, gate });
-      });
-    });
-    return list;
+  /** Which gates are open when these flowers hold a light. */
+  private openBy(room: number, lit: string) {
+    const { gates = [] } = this.world.plan.rooms[room]!;
+    return (n: number) => (lit[gates[n]!.by] === '1') === (gates[n]!.kind === 'thorns');
   }
   /** All parts that can be reached from this one. */
   reach(room: number, part: number, lit: string): Set<number> {
-    const seen = new Set([part]);
-    for (const one of seen) for (const next of this.nextTo(room, one, lit)) seen.add(next.part);
-    return seen;
+    return this.parts.reach(room, part, this.openBy(room, lit));
   }
   now(room: number, hero: Vec2): State {
     const lit = this.of(room)
@@ -201,45 +178,6 @@ export class Lights {
   }
   /** The next place to walk to on the way to another one, around what lies between the parts of a room. */
   towards(room: number, from: Vec2, to: Vec2): Vec2 {
-    const { gates = [], walk } = this.world.plan.rooms[room]!;
-    if (!gates.length || !walk) return to;
-    const { lit } = this.now(room, from);
-    // Who stands in a gate goes on to its end first.
-    const inGate = this.ways([room]).find((gate) => standsOn([gate], from, 0.3));
-    const goal = this.partAt(room, to);
-    // Parts overlap, and somebody who stands in two of them is in both.
-    const parts = this.world.ground.partsOf(room);
-    const starts = parts.flatMap((part, n) => (standsOn([part], from, 0.3) ? [n] : []));
-    if (!starts.length) starts.push(this.partAt(room, from));
-    if (starts.includes(goal)) return to;
-    const queue: { part: number; first: { part: number; gate: Area | null; here: number } | null }[] =
-      starts.map((part) => ({ part, first: null }));
-    const seen = new Set(starts);
-    for (const { part, first } of queue) {
-      if (part === goal) return first ? this.through(room, first, inGate) : to;
-      for (const next of this.nextTo(room, part, lit)) {
-        if (seen.has(next.part)) continue;
-        seen.add(next.part);
-        queue.push({ part: next.part, first: first ?? { ...next, here: part } });
-      }
-    }
-    return to;
-  }
-  private through(
-    room: number,
-    { part, gate, here: from }: { part: number; gate: Area | null; here: number },
-    inGate: Area | undefined,
-  ): Vec2 {
-    const here = this.world.ground.partsOf(room)[from]!;
-    const there = this.world.ground.partsOf(room)[part]!;
-    const both = (a: Area, b: Area) =>
-      middleOf({
-        x0: Math.max(a.x0, b.x0),
-        z0: Math.max(a.z0, b.z0),
-        x1: Math.min(a.x1, b.x1),
-        z1: Math.min(a.z1, b.z1),
-      });
-    if (!gate) return both(here, there);
-    return inGate === gate ? both(gate, there) : both(here, gate);
+    return this.parts.towards(room, from, to, this.openBy(room, this.now(room, from).lit));
   }
 }

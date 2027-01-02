@@ -9,6 +9,7 @@ import { warningPatch } from '../craft/marks';
 import { spellParts } from '../craft/spells';
 import { tool, type ToolId } from '../craft/tools';
 import { Figure } from '../engine/figure';
+import { drum, mallet } from '../craft/chapelwork';
 import type { Assortment, FreeCopies } from '../engine/assortment';
 import { frame, now, random } from '../engine/frame';
 import { bake, type Part } from '../engine/geometry';
@@ -17,8 +18,10 @@ import { palette } from '../palette';
 
 interface Look {
   character: CharacterId;
-  weapon: ToolId;
+  weapon: ToolId | 'mallet';
   other?: ToolId;
+  /** What hangs in front of it. */
+  wears?: 'drum';
   /** How tall the model is by itself, where a skeleton is 1. */
   scale?: number;
   /** Height of its chest and of its head, at the size it has in the first dungeon. */
@@ -30,11 +33,12 @@ const LOOKS: Record<RankId | CaptainId, Look> = {
   warrior: { character: 'skeletonWarrior', weapon: 'blade', other: 'boneShield', chest: 1.4, head: 2.2 },
   archer: { character: 'skeletonRogue', weapon: 'crossbow', chest: 1.4, head: 2.2 },
   mage: { character: 'skeletonMage', weapon: 'boneStaff', chest: 1.4, head: 2.6 },
+  drummer: { character: 'skeletonMinion', weapon: 'mallet', wears: 'drum', chest: 1.4, head: 2.2 },
   grumm: { character: 'skeletonGolem', weapon: 'maul', scale: 0.62, chest: 2.6, head: 4.4 },
   skitter: { character: 'skeletonRogue', weapon: 'dagger', other: 'dagger', chest: 2, head: 3.6 },
   whisper: { character: 'skeletonMage', weapon: 'boneStaff', chest: 2, head: 4 },
 };
-type Thing = ToolId | SpellId | 'arrow' | 'shot';
+type Thing = ToolId | SpellId | 'arrow' | 'shot' | 'drum' | 'mallet';
 const HELD = [
   ...new Set(Object.values(LOOKS).flatMap(({ weapon, other }) => (other ? [weapon, other] : [weapon]))),
 ];
@@ -100,7 +104,9 @@ export class FoesView implements View {
     // Their shadows would fall into the ones of the bodies.
     this.things = stage.assortment(
       new Map<Thing, readonly Part[]>([
-        ...HELD.map((id) => [id, bake(tool(models, id))] as const),
+        ...HELD.flatMap((id) => (id === 'mallet' ? [] : [[id, bake(tool(models, id))] as const])),
+        ['drum', drum()],
+        ['mallet', mallet()],
         ['arrow', bake(models.make('boneArrow', 1.5))],
         ['shot', bake(models.make('arrow', 0.95))],
         ...SPELL_IDS.map((id) => [id, spellParts(id)] as const),
@@ -322,17 +328,28 @@ export class FoesView implements View {
 
   private show(foe: Foe): Shown {
     const { models } = this.stage;
-    const { character, weapon, other, scale = 1 } = lookOf(foe);
+    const { character, weapon, other, wears, scale = 1 } = lookOf(foe);
     const figure = new Figure(models, foe.body, character);
     figure.object.scale.setScalar(foe.size * scale);
     const held = [this.give(figure, 'right', weapon)];
     if (other) held.push(this.give(figure, 'left', other));
+    if (wears) {
+      // It hangs in front of the ribs, from a strap around the neck.
+      const hand = new Object3D();
+      hand.position.set(0, 0.72, 0.5);
+      hand.rotation.x = 0.35;
+      figure.object.add(hand);
+      const copies = this.things.of(wears);
+      held.push({ copies, slot: copies.add(0, 0, 0), hand });
+    }
+    // A copy of somebody has no shadow, which is how to tell it from the real one.
+    if (foe.copyOf) figure.object.traverse((part) => void (part.castShadow = false));
     this.stage.stand(figure.object);
     const shown = { figure, held };
     this.shown.set(foe, shown);
     return shown;
   }
-  private give(figure: Figure, side: 'right' | 'left', thing: ToolId): Held {
+  private give(figure: Figure, side: 'right' | 'left', thing: ToolId | 'mallet'): Held {
     const copies = this.things.of(thing);
     const hand = new Object3D();
     figure.hold(side, hand);

@@ -16,6 +16,7 @@ import {
 } from '../../core/dungeon/plan';
 import { clamp, distance, type Vec2 } from '../../core/math';
 import { Rng } from '../../core/rng';
+import { songCells, tiling } from '../craft/chapelwork';
 import { paving, slabs, type FloorLook } from '../craft/cellar';
 import { HEART, soil } from '../craft/rootwork';
 import { BARS, hallParts, type HallThing } from '../craft/halls';
@@ -115,13 +116,13 @@ const EARTH: Record<HallId, number> = {
 /** What floats goes down in these, as snow or petals do, and up in the others. */
 const FALLS = new Set<HallId>(['petal', 'ice', 'sand']);
 /** Dungeons that are made by hand. */
-const isMade = (hall: HallId) => hall === 'cellar' || hall === 'roots';
+const isMade = (hall: HallId) => hall === 'cellar' || hall === 'roots' || hall === 'chapel';
 const how = new Matrix4();
 const turned = new Matrix4();
 const sized = new Vector3();
 const scaleOf = (x: number, y: number, z: number) => sized.set(x, y, z);
 
-const HIGH_UP: ReadonlySet<HallThing> = new Set(['aloft', 'lofty']);
+const HIGH_UP: ReadonlySet<HallThing> = new Set([...(['aloft', 'lofty', 'lancet', 'songFrame'] as const)]);
 
 /**
  * The halls of a dungeon, as a doll's house: walls between the camera and the fight sink into the floor. Rooms are made
@@ -225,7 +226,7 @@ export class HallsView implements View {
         if (isStairs) this.stairsUp(spot);
         else if (door?.passage?.isCracked) {
           // Thorns in front of a door belong to `LightsView`.
-          if (door.passage.litBy === undefined) this.pileUp(spot, door.way);
+          if (door.passage.litBy === undefined && !door.passage.isDrowned) this.pileUp(spot, door.way);
         } else if (door) this.hangDoor(spot, spot.turn, wall, door.way);
         if (door?.passage?.isChoice) this.hangSign(wall, plan.rooms[door.passage.to]!);
       } else this.dress(room, spot);
@@ -246,6 +247,7 @@ export class HallsView implements View {
     for (const fitting of room.fittings) this.furnish(fitting, n);
     if (room.kind !== 'entry') this.strew(room, spots);
     if (room.kind === 'throne') this.hoard();
+    if (this.hall === 'chapel') this.flood(room);
     if (room.kind === 'hidden') this.treasure(room);
   }
 
@@ -290,6 +292,10 @@ export class HallsView implements View {
   }
   /** How high the foot of every row of walls is. Deeper down the halls get higher. */
   private storeys({ theme, kind }: Room): readonly number[] {
+    if (this.hall === 'chapel') {
+      const count = theme === 'belfry' ? 5 : kind === 'entry' || kind === 'hidden' ? 3 : 4;
+      return Array.from({ length: count }, (_, i) => i * STOREY);
+    }
     if (theme === 'heart') return [0, STOREY, STOREY * 2, STOREY * 3];
     if (theme === 'vault' || theme === 'hollow' || theme === 'grove') return [0, STOREY, STOREY * 2];
     return theme || (kind === 'entry' && isMade(this.hall)) ? [0, STOREY] : [0];
@@ -301,6 +307,8 @@ export class HallsView implements View {
     const even = off % 2 === 0;
     const { theme, kind } = room;
     if (this.hall === 'roots') return this.grow(room, { x, z, turn, side, off });
+    if (this.hall === 'chapel' && theme !== 'guard' && theme !== 'range')
+      return this.carve(room, { x, z, turn, side, off });
     switch (theme) {
       case 'racks':
         return this.wall(even ? 'rack' : 'wall', at, turn, even ? {} : { lantern: true });
@@ -363,6 +371,70 @@ export class HallsView implements View {
         return this.wall(even ? (off % 4 ? 'arch' : 'niche') : plain, at, turn, { lantern: off % 3 === 1 });
     }
   }
+  /** Walls of carved stone. */
+  private carve(room: Room, { x, z, turn, side, off }: Spot): void {
+    const at = { x, z };
+    const even = off % 2 === 0;
+    switch (room.theme) {
+      case 'choir':
+        return this.wall(even ? 'niche' : 'arch', at, turn, { torch: !even && off % 4 === 1 });
+      case 'nave':
+        return this.wall('arch', at, turn, {
+          hangs: even ? [] : [['banner', 0.3, 0.1, 1.02]],
+          torch: even && off % 4 === 0,
+        });
+      case 'belfry':
+        if (side === this.headOf(room)) return this.wall(even ? 'niche' : 'arch', at, turn);
+        return this.wall(even ? 'niche' : 'wall', at, turn, { lantern: !even });
+      default:
+        return this.wall(even ? 'niche' : 'arch', at, turn, {
+          lantern: Math.abs(off) % 4 === 1 && side !== 'up',
+        });
+    }
+  }
+  /** Tall windows between rows of arches, and the ribs that once held a roof. */
+  private vault(room: Room, { x, z, turn, side, off }: Spot): void {
+    const levels = this.storeys(room).slice(1);
+    const song = side === 'up' && room.song ? songCells(room.song.length) : null;
+    const isTall = song ? song.includes(off) : room.kind !== 'entry' && off % 2 === 0;
+    for (const [i, y] of levels.entries()) {
+      if (isTall && i === 1) continue;
+      const isTop = i === levels.length - 1;
+      const thing = isTop ? 'lofty' : isTall && !i ? (song ? 'songFrame' : 'lancet') : 'aloft';
+      this.put(thing, x, z, turn, 0, 0, y);
+    }
+  }
+  /** Rows of benches, half under water, and what fell through the roof. */
+  private flood(room: Room): void {
+    const { things, rng } = this;
+    const { x0, x1, z0, z1, theme } = room;
+    const isLast = theme === 'belfry';
+    if (!isLast && theme !== 'nave') return;
+    for (const side of [-1, 1])
+      for (let z = z0 + (isLast ? 9 : 4); z < z1 - 2; z += 3.1) {
+        if (rng.chance(0.16)) continue;
+        const x = (side < 0 ? x0 : x1) - side * rng.range(2.4, 2.9);
+        // Some of them lost a leg, or float a little to the side.
+        how
+          .makeRotationY(rng.range(-0.16, 0.16))
+          .multiply(turned.makeRotationZ(rng.range(-0.13, 0.13)))
+          .multiply(turned.makeScale(1, 1, 1));
+        const copies = things.of('pew');
+        copies.pose(copies.add(x, 0, z), x, rng.range(-0.62, -0.4), z, how);
+      }
+    if (!isLast) return;
+    const at = { x: (x0 + x1) / 2, z: z0 + 2.7 };
+    things.of('giant').add(at.x, -0.9, at.z);
+    for (const [dx, dz, y, lean, turn] of [
+      [-8.5, 0.4, 0.5, 0.42, 0.7],
+      [8.8, -0.3, 0.3, -0.5, -0.4],
+      [11.4, 4.6, -0.2, 0.3, 1.9],
+    ] as const) {
+      how.makeRotationY(turn).multiply(turned.makeRotationX(lean));
+      const copies = things.of('roofBeam');
+      copies.pose(copies.add(at.x + dx, 0, at.z + dz), at.x + dx, y, at.z + dz, how);
+    }
+  }
   /** Its trunks go on into the dark, and lean over the room. */
   private growUp(room: Room, { x, z, turn, side, off }: Spot): void {
     const isHead = room.theme === 'heart' && side === this.headOf(room);
@@ -394,6 +466,7 @@ export class HallsView implements View {
   /** The walls above that, up into the dark. */
   private raise(room: Room, { x, z, turn, side, off }: Spot): void {
     if (this.hall === 'roots') return this.growUp(room, { x, z, turn, side, off });
+    if (this.hall === 'chapel') return this.vault(room, { x, z, turn, side, off });
     const even = off % 2 === 0;
     for (const y of this.storeys(room).slice(1)) {
       const isTop = y > STOREY;
@@ -431,18 +504,23 @@ export class HallsView implements View {
       ...{ guard: 'signGuard', range: 'signRange', library: 'signBook' },
     };
     const sign = theme && signs[theme];
-    if (sign) this.hang(wall, sign, this.hall === 'roots' ? 1.05 : 0.85, 3.55, 1.05);
+    if (!sign) return;
+    // Below the windows, which have signs of their own.
+    if (this.hall === 'chapel') return void this.hang(wall, sign, 0.86, 3, 0.72);
+    this.hang(wall, sign, this.hall === 'roots' ? 1.05 : 0.85, 3.55, 1.05);
   }
 
   private floor(room: Room): void {
     const { round, theme } = room;
     if (this.hall === 'roots') return this.grass(room);
+    if (this.hall === 'chapel' && !round) return this.tile(room);
     if (!round) return this.hall === 'cellar' ? this.lay(room) : this.pave(room);
     const shape = made(
       paving({
         r: round.r,
         ...(theme === 'channel' && { gap: [BANKS.near, BANKS.far] as const }),
-        star: theme === 'vault' ? 4.4 : theme ? 0 : 2.2,
+        star: theme === 'vault' ? 4.4 : theme === 'choir' ? 3.4 : theme ? 0 : 2.2,
+        ...(this.hall === 'chapel' && { hall: 'chapel' as const }),
       }),
       false,
     );
@@ -475,6 +553,24 @@ export class HallsView implements View {
         ...(round && { r: round.r + 0.2 }),
         ...(theme === 'hollow' && { gap: [EDGES.far, EDGES.near] as const }),
         path: theme === 'hollow' ? path.filter(([, z]) => z < EDGES.far - 1 || z > EDGES.near + 1) : path,
+      }),
+      false,
+    );
+    this.grounds.push({ ...at, r: Math.hypot(x1 - x0, z1 - z0) / 2, shape });
+    shape.position.set(at.x, 0, at.z);
+    shape.traverse((part) => (part.receiveShadow = true));
+    this.stage.stand(shape);
+  }
+  /** Large stones, with basins where there is water. */
+  private tile({ x0, x1, z0, z1, theme, kind, water }: Room): void {
+    const at = { x: (x0 + x1) / 2, z: (z0 + z1) / 2 };
+    const shape = made(
+      tiling({
+        ...{ wide: x1 - x0, deep: z1 - z0, seed: Math.round(z1 * -3) + 1 },
+        pools: (water?.areas ?? []).map((one) => ({
+          ...{ x0: one.x0 - at.x, x1: one.x1 - at.x, z0: one.z0 - at.z, z1: one.z1 - at.z },
+        })),
+        runner: kind === 'entry' || theme === 'chime' || theme === 'nave',
       }),
       false,
     );
@@ -614,7 +710,7 @@ export class HallsView implements View {
     }
     if (lantern) {
       const [x, y, z] = this.hang(wall, 'lantern', LANTERN.out, LANTERN.high, 1.25);
-      wall.light = { x, y: y + 0.4, z, size: 6.5 };
+      wall.light = { x, y: y + 0.4, z, size: this.hall === 'chapel' ? 4.2 : 6.5 };
     } else if (torch || hangs.length) return;
     else if (this.hall === 'iron' && thing === 'wall' && this.rng.chance(0.45))
       this.hang(wall, 'arms', 0.62, 2.1, 1);
@@ -642,7 +738,7 @@ export class HallsView implements View {
       const pillar = this.put('post', x, z, 0, CROWN, n ? 0 : 1);
       const { rooms } = this.trip.plan;
       // Trees of the grove and of the last hall go up as far as their walls.
-      if (this.hall === 'roots' && this.storeys(rooms[n]!).length > 2)
+      if (this.hall !== 'cellar' && isMade(this.hall) && this.storeys(rooms[n]!).length > 2)
         for (const y of this.storeys(rooms[n]!).slice(1)) this.put('post', x, z, 0, CROWN, 0, y);
       if (this.hall === 'chapel') pillar.light = { x, y: 0.5, z, size: 1.4 };
     } else if (isBreakable(fitting)) {

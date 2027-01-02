@@ -38,6 +38,9 @@ export function mirror({ rooms, passages }: Plan): Plan {
       ...(room.blooms && { blooms: room.blooms.map(mirrored) }),
       ...(room.gates && { gates: room.gates.map(flipped) }),
       ...(room.hedges && { hedges: room.hedges.map(flipped) }),
+      ...(room.bells && { bells: room.bells.map(mirrored) }),
+      ...(room.crossings && { crossings: room.crossings.map(flipped) }),
+      ...(room.water && { water: { ...room.water, areas: room.water.areas.map(flipped) } }),
     })),
     passages: passages.map((one) => ({
       ...one,

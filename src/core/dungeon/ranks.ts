@@ -1,4 +1,4 @@
-import { ARROW, foeInfo, RETREAT, type RankId } from '../data';
+import { ARROW, DRUM, foeInfo, RETREAT, type RankId } from '../data';
 import { distance } from '../math';
 import { windupAt } from '../rules/rooms';
 import type { Field } from './captain';
@@ -19,12 +19,18 @@ export function fight(foe: Foe, kind: RankId, field: Field, dt: number): void {
     return field.walk(foe, dt, -1);
   }
   foe.retreat = RETREAT;
-  const time = windupAt(windup, field.danger);
+  const time = windupAt(windup, field.danger) * (field.driven ? DRUM.windup : 1);
+  if (kind === 'drummer' && d > reach) {
+    foe.wait = DRUM.every;
+    return body.perform('hammer', { speed: 1.5, onImpact: () => field.drummed(foe) });
+  }
   const blow = { ...body.position, heading: body.heading, radius: reach, time };
   if (kind === 'archer') {
     // The line stays where it is, so whoever leaves it is safe.
     body.move('aim');
     foe.warn({ ...blow, spread: Math.PI, half: ARROW.half, swing: { move: 'shoot', speed: 1 } });
+  } else if (kind === 'drummer') {
+    foe.warn({ ...blow, spread: Math.PI, swing: { move: 'hammer', speed: 1.5 } });
   } else if (kind === 'mage') {
     body.perform('conjure', { speed: 1.3 });
     foe.warn({ ...blow, ...field.hero, spread: Math.PI });

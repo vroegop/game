@@ -297,6 +297,12 @@ function ramp(): readonly Part[] {
   return bake(g);
 }
 
+/** A target with an arrow in it, for a place where archers live. */
+export const targetSign = (red: string): readonly Part[] =>
+  sign((g) => {
+    rings(g, 0.72, 0.1, red);
+    dart(g, [0.1, 0.05, 0.25], 0.7);
+  });
 /** A board on two chains. `thing` is drawn on it. */
 export function sign(thing: (g: Group) => void): readonly Part[] {
   const g = new Group();
@@ -348,7 +354,7 @@ function dart(g: Group, [x, y, z]: Triple, long = 0.9): void {
     worn: 0,
   });
 }
-function target(red: string): readonly Part[] {
+export function target(red: string): readonly Part[] {
   const g = new Group();
   const wood = palette.crateWood[0];
   const butt = new Group();
@@ -462,13 +468,7 @@ export function cellarParts(): ReadonlyMap<CellarThing, readonly Part[]> {
     ['step', bake(step)],
     ['rib', rib(stone)],
     ['signGuard', sign((g) => roundShield(g, 0.72, 0.12, cloth))],
-    [
-      'signRange',
-      sign((g) => {
-        rings(g, 0.72, 0.1, cloth[0]);
-        dart(g, [0.1, 0.05, 0.25], 0.7);
-      }),
-    ],
+    ['signRange', targetSign(cloth[0])],
     [
       'shield',
       bake(
@@ -493,6 +493,7 @@ interface Paving {
   gap?: readonly [from: number, to: number];
   /** A star in the middle, as large as this. */
   star?: number;
+  hall?: 'cellar' | 'chapel';
 }
 const DEEP = 1.5;
 type Flat = readonly [x: number, z: number];
@@ -530,8 +531,8 @@ const layer =
     }
   };
 /** Stones in rings around the middle of a round room, and the channel through it. */
-export function paving({ r, gap, star = 0 }: Paving): readonly Part[] {
-  const { floor, stone } = palette.halls.cellar;
+export function paving({ r, gap, star = 0, hall = 'cellar' }: Paving): readonly Part[] {
+  const { floor, stone } = palette.halls[hall];
   const shape = new Shape();
   const rng = new Rng(Math.round(r * 10));
   const joint = shaded(floor, 0.45);

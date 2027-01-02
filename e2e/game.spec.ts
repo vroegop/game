@@ -1261,6 +1261,39 @@ test('beats the captain of a dungeon and brings its treasure home', async ({ pag
   expect(await ask(page, (g) => g.home.player.hunts.isWon('roots'))).toBe(true);
 });
 
+test('rings the bells of the chapel in the order of its windows', async ({ page }) => {
+  await start(page, ({ player, home }) => {
+    player.items.worn = { axe: { id: 'axe4' }, sword: { id: 'sword4' } };
+    player.hunts = { beaten: { grumm: { n: 1, rank: 1 } }, won: { cellar: 1 } };
+    home.dungeons = { ...home.dungeons, open: ['cellar', 'chapel'], found: ['cellar', 'chapel'] };
+  });
+  await standBefore(page, 'chapel');
+  await ask(page, (g) => g.events.emit('entranceOpened', { id: 'chapel' }));
+  await page
+    .getByRole('dialog', { name: 'The Sunken Chapel' })
+    .getByRole('button', { name: 'Go down' })
+    .tap();
+  await expect.poll(() => ask(page, (g) => !!g.trip), { timeout: 40_000 }).toBe(true);
+  await loaded(page);
+  await ask(page, (g) => {
+    const trip = g.trip!;
+    trip.done.add(0);
+    const { x0, x1, z1 } = trip.plan.rooms[1]!;
+    trip.hero.place({ x: (x0 + x1) / 2, z: z1 - 4 });
+  });
+  await expect(page.getByText('Strike the bells in the order')).toBeVisible({ timeout: 20_000 });
+  for (let n = 0; n < 3; n++) {
+    await ask(page, (g) => {
+      const { bells, hero } = g.trip!;
+      const { x, z } = bells.songOf(1)[bells.sungIn(1)]!;
+      hero.place({ x, z: z + 1.3 }, Math.PI);
+    });
+    await page.getByRole('button', { name: 'Ring the bell' }).tap();
+    await expect.poll(() => ask(page, (g) => g.trip!.bells.sungIn(1)), { timeout: 15_000 }).toBe(n + 1);
+  }
+  expect(await ask(page, (g) => g.trip!.done.has(1))).toBe(true);
+});
+
 test('wears a helmet from the gear bag, hides it, and puts a suit on a stand', async ({ page }) => {
   await start(page, ({ player }) => {
     player.items.worn = { axe: { id: 'axe4' }, pick: { id: 'pick4' } };

@@ -330,7 +330,8 @@ img {
 .coach--high {
   bottom: 66%;
 }
-:root:has(.cheer) .coach--high {
+:root:has(.cheer) .coach--high,
+:root:has(.banner) .coach--dungeon {
   opacity: 0;
 }
 /* Below the hearts, because the red on the ground has to stay in view. */

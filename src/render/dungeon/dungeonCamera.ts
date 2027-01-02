@@ -37,6 +37,12 @@ const WIDE: Partial<Record<Theme, { back: number; low: number; fog: readonly [nu
   grove: { back: 1.6, low: 0, fog: [13, 30] },
   thicket: { back: 3, low: -0.1, fog: [24, 52] },
   hollow: { back: 3.4, low: -0.04, fog: [25, 56] },
+  chime: { back: 2.2, low: 0.05, fog: [24, 54] },
+  choir: { back: 2.2, low: 0, fog: [24, 54] },
+  cistern: { back: 3.4, low: -0.02, fog: [27, 60] },
+  rose: { back: 3.8, low: -0.02, fog: [28, 64] },
+  nave: { back: 2.8, low: 0.06, fog: [28, 66] },
+  belfry: { back: 4, low: 0.05, fog: [32, 76] },
   heart: { back: 3.8, low: 0.05, fog: [30, 70] },
 };
 /** Who comes into the hall of a captain sees all of it first: steps back, how low, and for how long. */

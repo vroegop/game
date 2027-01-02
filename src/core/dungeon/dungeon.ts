@@ -6,8 +6,11 @@ import {
   ARROWS_BACK,
   CHILLED,
   BOOST_POWER,
+  BELL,
   BOW,
+  CAPTAIN_MOVES,
   CASK,
+  DRUM,
   DUNGEONS,
   FOUND,
   FOES,
@@ -64,6 +67,7 @@ import {
 import { Body, MOVES, pushOut } from '../sim/body';
 import { Captain, type Field } from './captain';
 import { Lights, type Bloom } from './lights';
+import { Bells, type Bell } from './bells';
 import { Casks, type Cask } from './casks';
 import { Foe, type Warning } from './foe';
 import {
@@ -191,6 +195,9 @@ export class DungeonRun {
   readonly casks: Casks;
   /** Lights that the hero carries from flower to flower, and the roots that flee from them. */
   readonly lights: Lights;
+  /** Bells, their songs, and the water that some of them command. */
+  readonly bells: Bells;
+  private isAtBell = false;
   /** What to do in this room, when nobody found it for a while. */
   hint: { from: Vec2; to: Vec2 } | null = null;
   /** Rattle, who waves beside the cask then. */
@@ -293,6 +300,7 @@ export class DungeonRun {
       },
       bud: (bloom) => this.budTurned(bloom),
     });
+    this.bells = new Bells(this.plan, this.ground);
     // Whoever beat this dungeon knows how its doors work.
     if (this.player.hunts.conquered.includes(id))
       this.plan.rooms.forEach(({ kind }, n) => void (kind === 'puzzle' && this.done.add(n)));
@@ -305,6 +313,7 @@ export class DungeonRun {
   private fieldFor(): Field {
     const { events, hero } = this;
     const danger = () => this.danger;
+    const driven = () => this.driven;
     return {
       hero: hero.position,
       get danger() {
@@ -322,7 +331,18 @@ export class DungeonRun {
         events.emit('foeDazzled', { foe });
         return LIGHT.blinds;
       },
-      warned: (foe) => events.emit('foeWarns', { foe }),
+      get driven() {
+        return driven();
+      },
+      drummed: (foe) => events.emit('drumBeat', { foe }),
+      mirrors: this.bells.list.some(({ does }) => does === 'alarm'),
+      copies: () => this.foes.filter((f) => f.copyOf && !f.dead).length,
+      split: (foe) => this.split(foe),
+      warned: (foe) => {
+        if (foe.captain?.id === 'whisper')
+          for (const copy of this.foes) if (copy.copyOf === foe) copy.body.perform('conjure', { speed: 1.3 });
+        events.emit('foeWarns', { foe });
+      },
       leapt: (foe) => events.emit('foeLeaps', { foe }),
       blinked: (foe, from) => events.emit('foeBlinks', { foe, from }),
     };
@@ -335,6 +355,10 @@ export class DungeonRun {
   }
   private standingOf(kind: Foe['kind']): number {
     return this.foes.filter((f) => !f.dead && f.kind === kind).length;
+  }
+  /** A drum drives everybody on, as long as nobody stopped it. */
+  get driven(): boolean {
+    return this.foes.some((f) => f.kind === 'drummer' && f.ready && !f.dead && f.wait < 1);
   }
   get mostHearts(): number {
     return this.player.hearts;
@@ -390,17 +414,24 @@ export class DungeonRun {
         : this.nextFrom(here < 0 ? this.room : here));
     if (!next) {
       const goal = this.toTask(here);
-      return goal && here >= 0 ? this.lights.towards(here, position, goal) : goal;
+      return goal && here >= 0 ? this.towards(here, position, goal) : goal;
     }
     const { side, out, in: door } = next;
     const { x, z } = SIDES[side];
     // Around what lies between the parts of a room.
-    const first = here >= 0 && !hall ? this.lights.towards(here, position, out) : out;
+    const first = here >= 0 && !hall ? this.towards(here, position, out) : out;
     if (first !== out) return first;
     for (const at of [out, door])
       if ((at.x - position.x) * x + (at.z - position.z) * z > 0)
         return { x: at.x + x * 0.8, z: at.z + z * 0.8 };
     return { x: door.x + x * (HALLS.begins + 1.5), z: door.z + z * (HALLS.begins + 1.5) };
+  }
+  /** Around water, thorns and whatever else lies between the parts of a room. */
+  towards(room: number, from: Vec2, to: Vec2): Vec2 {
+    const { crossings } = this.plan.rooms[room]!;
+    if (!crossings) return this.lights.towards(room, from, to);
+    // With the water as it is now there may be no way, and then a bell comes first.
+    return this.bells.towards(room, from, this.bells.next(room, from, to) ?? to);
   }
   /** Whether somebody can go through. */
   isOpen(n: number): boolean {
@@ -411,8 +442,9 @@ export class DungeonRun {
   }
   /** Nothing of the dungeon itself is in the way: no cracked wall, and no thorns. */
   private isFree(n: number): boolean {
-    const { from, isCracked, litBy } = this.plan.passages[n]!;
+    const { from, isCracked, litBy, isDrowned } = this.plan.passages[n]!;
     if (!isCracked) return true;
+    if (isDrowned) return !this.bells.isHigh(from);
     return litBy === undefined ? this.broken.has(n) : this.lights.isLit(from, litBy);
   }
   /** The door to go on through, when it is open. Of two, the one closest to where the hero looks. */
@@ -430,7 +462,7 @@ export class DungeonRun {
     return ways.sort((a, b) => distance(a.out, position) - distance(b.out, position))[0]!;
   }
   /** What the light leads to in a room with casks, or null when it leads to a door. */
-  get task(): 'cask' | 'plate' | 'light' | 'flower' | null {
+  get task(): 'cask' | 'plate' | 'light' | 'flower' | 'bell' | null {
     if (this.fighting || this.result) return null;
     const { position } = this.hero;
     const { rooms, passages } = this.plan;
@@ -438,12 +470,18 @@ export class DungeonRun {
     const room = rooms.findIndex((one) => standsOn([one], position));
     if (room < 0 || !this.seen.has(room) || this.done.has(room)) return null;
     const at = this.toTask(room);
+    if (at && this.plan.rooms[room]!.bells) return 'bell';
     if (at && this.plan.rooms[room]!.blooms) return this.lights.carries ? 'flower' : 'light';
     return at && (this.casks.platesOf(room).some((plate) => plate === at) ? 'plate' : 'cask');
   }
   /** In the first room with casks: the cask, and then the plate. Later the player finds that alone. */
   private toTask(room: number): Vec2 | null {
-    const { theme, blooms } = this.plan.rooms[room] ?? {};
+    const { theme, blooms, song } = this.plan.rooms[room] ?? {};
+    // The first bell is pointed out, and the windows say which ones follow.
+    if (song)
+      return (theme === 'chime' && !this.bells.sungIn(room)) || this.hint
+        ? this.bells.next(room, this.hero.position)
+        : null;
     if (blooms) return theme === 'glade' || this.hint ? this.nextLight(room) : null;
     if (this.hint) return this.hint.from;
     if (theme !== 'racks') return null;
@@ -453,7 +491,7 @@ export class DungeonRun {
     return distance(cask, this.hero.position) > 2.2 ? cask : plate;
   }
   get boss(): Foe | null {
-    return this.foes.find((f) => f.isBoss && !f.dead) ?? null;
+    return this.foes.find((f) => f.isBoss && !f.dead && !f.copyOf) ?? null;
   }
   /** What is the player's if they go up now. */
   get haul(): { gems: number; coins: number; parts: Parts } {
@@ -556,6 +594,9 @@ export class DungeonRun {
     this.walk(dt);
     this.casks.step(dt);
     this.stepLights(dt);
+    this.bells.step(dt);
+    const isNear = !!this.bellInReach;
+    if (isNear !== this.isAtBell) this.events.emit('bellNear', { isNear: (this.isAtBell = isNear) });
     this.wave(dt);
     if (!this.result) {
       this.leaveByStairs(dt);
@@ -586,6 +627,7 @@ export class DungeonRun {
     this.casks.pushedBy(position, HERO_RADIUS, amount, dt);
     pushOut(position, HERO_RADIUS, this.solid);
     pushOut(position, HERO_RADIUS, this.lights.list);
+    pushOut(position, HERO_RADIUS, this.bells.list);
     keepOn(this.open, position, HERO_RADIUS);
     if (amount > 0.1) hero.move('run', 0.7 + input.amount * 0.5);
     else hero.move('idle');
@@ -627,12 +669,21 @@ export class DungeonRun {
 
   private openDoors(): void {
     const { plan, ground } = this;
-    if (this.fighting) this.open = [...ground.inRoom(this.room), ...this.lights.ways([this.room])];
+    if (this.fighting)
+      this.open = [
+        ...ground.inRoom(this.room),
+        ...this.lights.ways([this.room]),
+        ...this.bells.ways([this.room]),
+      ];
     else {
       const ways = plan.passages.map((_, n) => n).filter((n) => this.isOpen(n));
       const reached = new Set([0]);
       for (const n of ways) reached.add(plan.passages[n]!.from).add(plan.passages[n]!.to);
-      this.open = [...ground.within(reached, ways), ...this.lights.ways(reached)];
+      this.open = [
+        ...ground.within(reached, ways),
+        ...this.lights.ways(reached),
+        ...this.bells.ways(reached),
+      ];
     }
     const all = plan.passages.map((_, n) => n).filter((n) => this.isFree(n));
     // Shots fly over a channel too.
@@ -692,8 +743,12 @@ export class DungeonRun {
 
   /** Somebody who does not find it is shown what to do. */
   private puzzle(dt: number): void {
-    const { kind, walk, blooms } = this.plan.rooms[this.room]!;
+    const { kind, walk, blooms, song } = this.plan.rooms[this.room]!;
     if (kind !== 'puzzle' || this.hint || this.result) return;
+    if (song) {
+      if (this.isLit.has(this.room) || (this.stuck += dt) < CASK.hint || !this.showBell()) return;
+      return this.events.emit('puzzleHint', this.hint!);
+    }
     if (blooms) {
       if (this.isLit.has(this.room) || (this.stuck += dt) < CASK.hint || !this.showLight()) return;
       return this.events.emit('puzzleHint', this.hint!);
@@ -749,6 +804,16 @@ export class DungeonRun {
     this.callGuide({ x: toX + Math.sin(away) * 1.3, z: toZ + Math.cos(away) * 1.3 });
     return true;
   }
+  /** Rattle stands beside the bell that comes next. */
+  private showBell(): boolean {
+    const bell = this.bells.next(this.room, this.hero.position);
+    if (!bell) return false;
+    const { x, z } = bell;
+    this.hint = { from: { ...this.hero.position }, to: { x, z } };
+    const away = headingTo(middleOf(this.plan.rooms[this.room]!), bell);
+    this.callGuide({ x: x + Math.sin(away) * 1.3, z: z + Math.cos(away) * 1.3 });
+    return true;
+  }
   /** Skeletons close to a bud that opens are blinded for a moment. */
   private budTurned({ x, z, lit }: Bloom): void {
     this.events.emit(lit ? 'budOpened' : 'budClosed', { at: { x, z } });
@@ -780,7 +845,10 @@ export class DungeonRun {
     this.done.add(room);
     this.isLit.add(room);
     this.hint = null;
-    const at = this.casks.platesOf(room)[0] ?? this.lights.of(room).find(({ isGoal }) => isGoal)!;
+    const at =
+      this.casks.platesOf(room)[0] ??
+      this.lights.of(room).find(({ isGoal }) => isGoal) ??
+      this.bells.songOf(room).at(-1)!;
     const { coins, gems } = FOUND.puzzle;
     for (let i = 0; i < coins; i++) this.drop('coin', at, 2.5);
     for (let i = 0; i < (isNew ? gems : 1); i++) this.drop('gem', at, 2);
@@ -798,8 +866,8 @@ export class DungeonRun {
   private marksOf(room: number): Vec2[] {
     const cracks = this.plan.passages
       .filter(
-        ({ from, isCracked, litBy }, n) =>
-          isCracked && litBy === undefined && from === room && !this.broken.has(n),
+        ({ from, isCracked, litBy, isDrowned }, n) =>
+          isCracked && !isDrowned && litBy === undefined && from === room && !this.broken.has(n),
       )
       .map(({ out }) => out);
     return [...cracks, ...this.foes.filter((foe) => foe.inReach).map((foe) => foe.body.position)];
@@ -861,6 +929,7 @@ export class DungeonRun {
       if (
         standsOn(this.open, at, 1.2) &&
         this.solid.every((o) => distance(o, at) >= o.r + 0.8) &&
+        this.bells.list.every((o) => distance(o, at) >= o.r + 0.8) &&
         !this.caskAt(at)
       )
         return at;
@@ -984,6 +1053,7 @@ export class DungeonRun {
   strike(): void {
     const { hero, target, perfect } = this;
     if (this.result || this.choice || this.chestIsOpen || (hero.busy && hero.action?.move !== 'hurt')) return;
+    if (this.strikeBell()) return;
     if (target) hero.look(target.body.position);
     else if (this.strikeAtBarrel()) return;
     if (this.weapon === 'bow') return this.draw(target, perfect);
@@ -994,6 +1064,82 @@ export class DungeonRun {
       speed: perfect ? 2 : 2.1,
       onImpact: () => this.land(target, perfect),
     });
+  }
+  /** The bell that a blow would ring now. It goes before everybody else, so looking at one is enough. */
+  get bellInReach(): Bell | null {
+    const { position, heading } = this.hero;
+    return this.result ? null : this.bells.before(position, heading, this.room);
+  }
+  private strikeBell(): boolean {
+    const bell = this.bellInReach;
+    if (!bell) return false;
+    const { hero } = this;
+    hero.look(bell);
+    this.events.emit('swung', { perfect: false });
+    hero.perform('slash', { speed: 2.1, onImpact: () => this.sound(bell) });
+    return true;
+  }
+  private sound(bell: Bell): void {
+    const { bells, events } = this;
+    const { room, x, z, sign } = bell;
+    const stroke = bells.ring(bell);
+    events.emit('bellRung', { at: { x, z }, room, stroke, sign, sung: bells.sungIn(room) });
+    if (stroke === 'alarm') return this.stopAll();
+    this.openDoors();
+    if (stroke !== 'wrong') this.stuck = Math.max(0, this.stuck - CASK.hint / 5);
+    if (stroke === 'done') this.solved(room);
+    else if (this.hint) this.showBell();
+  }
+  /** Nobody can do anything for a moment but the hero, and nothing is left of copies. */
+  private stopAll(): void {
+    for (const foe of [...this.foes]) {
+      if (!foe.ready || foe.dead) continue;
+      if (foe.copyOf) this.fade(foe);
+      else if (foe.captain) {
+        foe.captain.stun(foe, BELL.stuns, true);
+        foe.body.stop();
+        this.events.emit('copiesGone', { foe });
+      } else {
+        foe.interrupt();
+        foe.wait = Math.max(foe.wait, BELL.stops);
+      }
+    }
+  }
+  /** Whisper and its copies, all somewhere else than before. */
+  private split(foe: Foe): void {
+    const from = { ...foe.body.position };
+    const { blink, copies } = CAPTAIN_MOVES.whisper;
+    for (let i = 0; i < copies; i++) {
+      const at = this.openSpot(blink - 2, blink + 1);
+      const copy = new Foe({
+        ...{ kind: 'boss', captain: new Captain(foe.captain!.id, foe.captain!.rank), gem: false, at },
+        ...{ size: foe.size, speed: foe.speed, health: foe.fullHealth, copyOf: foe },
+      });
+      copy.health = foe.health;
+      copy.ready = true;
+      copy.body.place(at, headingTo(at, this.hero.position));
+      this.foes.push(copy);
+    }
+    foe.body.place(this.openSpot(blink - 2, blink + 1));
+    foe.body.look(this.hero.position);
+    this.events.emit('foeBlinks', { foe, from });
+    this.events.emit('copiesMade', { foe });
+  }
+  private fade(copy: Foe): void {
+    const { x, z } = copy.body.position;
+    this.foes.splice(this.foes.indexOf(copy), 1);
+    this.events.emit('copyFades', { at: { x, z } });
+  }
+  /** A copy walks as the real one does, and its spells are only for show. */
+  private mimic(foe: Foe, dt: number): void {
+    const { body } = foe;
+    if (body.busy) return;
+    body.look(this.hero.position);
+    const d = distance(body.position, this.hero.position);
+    const { keeps } = CAPTAIN_MOVES.whisper;
+    if (d > foe.captain!.info.from - 2) this.approach(foe, dt, 1);
+    else if (d < keeps - 1.5) this.approach(foe, dt, -0.7);
+    else body.move(foe.moves.idle);
   }
   /** With nobody in reach the blow is for what stands in front of the hero, whatever is in hand. */
   private strikeAtBarrel(): boolean {
@@ -1238,6 +1384,7 @@ export class DungeonRun {
     return !!foe.style && WEAK_TO[foe.style] === by;
   }
   private hit(foe: Foe, power: number, perfect: boolean, weapon: WeaponId, from?: Vec2): void {
+    if (foe.copyOf) return this.fade(foe);
     const { by } = WEAPONS[weapon];
     const weak = this.fears(foe, by);
     // Spells go right through a shield.
@@ -1313,8 +1460,12 @@ export class DungeonRun {
     for (let i = 0; i < partsOf(rank); i++) this.drop(info.drops, foe.body.position, 3.4);
     if (isNew) events.emit('trophyWon', { captain: id, rank });
     // Nobody fights on without it.
-    for (const other of this.foes) {
+    for (const other of [...this.foes]) {
       if (other.dead) continue;
+      if (other.copyOf) {
+        this.fade(other);
+        continue;
+      }
       other.dead = true;
       other.interrupt();
       other.body.perform(other.moves.fall, { speed: 1.4, hold: true });
@@ -1393,6 +1544,7 @@ export class DungeonRun {
       if (!body.busy) body.move(foe.moves.idle);
       return;
     }
+    if (foe.copyOf) return this.mimic(foe, dt);
     if (foe.captain) return foe.captain.step(foe, this.field, dt);
     if (foe.kind !== 'boss') fight(foe, foe.kind, this.field, dt);
   }
@@ -1401,7 +1553,12 @@ export class DungeonRun {
     const { body } = foe;
     const cold = Math.min(foe.cold ? BOOST_POWER.frost : 1, foe.chill ? CHILLED : 1);
     const speed = foe.speed * cold * pace;
-    body.advance(speed * dt * (distance(body.position, this.hero.position) > 7 ? 1.35 : 1));
+    body.advance(
+      speed *
+        (this.driven ? DRUM.pace : 1) *
+        dt *
+        (distance(body.position, this.hero.position) > 7 ? 1.35 : 1),
+    );
     body.move(foe.moves.walk, foe.moves.walk === 'golemWalk' ? 1 : 1.6 / Math.sqrt(foe.size));
   }
 
@@ -1467,6 +1624,7 @@ export class DungeonRun {
     const { position } = foe.body;
     pushOut(position, 0.4 * foe.size, this.solid);
     pushOut(position, 0.4 * foe.size, this.lights.list);
+    pushOut(position, 0.4 * foe.size, this.bells.list);
     for (const { x, z } of this.casks.standing) pushOut(position, 0.4 * foe.size, [{ x, z, r: CASK.radius }]);
     for (const other of this.foes) {
       if (other === foe || other.dead) continue;

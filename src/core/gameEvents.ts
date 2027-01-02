@@ -63,12 +63,13 @@ import type { Stranger } from './home/strangers';
 import type { Company } from './home/prey';
 import type { Noticed, SoundId, WhyNoHunt } from './home/stalk';
 import type { Station } from './home/works';
-import type { FittingId } from './dungeon/plan';
+import type { BellSign, FittingId } from './dungeon/plan';
 import type { Vec2 } from './math';
 import type { PrizeId } from './rules/book';
 import type { Room } from './rules/grid';
 import type { RoomState } from './rules/houses';
 import type { Quest } from './rules/quests';
+import type { Stroke } from './dungeon/bells';
 import type { Foe, Warning } from './dungeon/foe';
 
 export type HintId =
@@ -578,6 +579,16 @@ export interface GameEvents {
   budClosed: { at: Vec2 };
   /** A captain landed in the light of a bud, and sees nothing for a while. */
   foeDazzled: { foe: Foe };
+  /** Somebody struck a bell: one of a song, one that moves water, or one that stops everybody. */
+  bellRung: { at: Vec2; room: number; stroke: Stroke; sign: BellSign | null; sung: number };
+  /** A blow would ring a bell now, or not any more. */
+  bellNear: { isNear: boolean };
+  /** Skeletons go faster with every beat. */
+  drumBeat: { foe: Foe };
+  /** Whisper made copies of itself, one of them is gone, or a bell took them all. */
+  copiesMade: { foe: Foe };
+  copyFades: { at: Vec2 };
+  copiesGone: { foe: Foe };
   /** A captain sees stars. */
   foeDizzy: { foe: Foe };
   /** A barrel or a crate. */

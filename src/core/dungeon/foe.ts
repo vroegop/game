@@ -53,6 +53,8 @@ export class Foe {
   readonly gem: boolean;
   /** Called by a captain. It gives nothing, and falls together with who called it. */
   readonly called: boolean;
+  /** For a copy of Whisper: the real one. It falls apart with one blow. */
+  readonly copyOf: Foe | null;
   /** Body size: 1 is as tall as the hero. */
   readonly size: number;
   readonly speed: number;
@@ -81,6 +83,7 @@ export class Foe {
     captain?: Captain | null;
     gem: boolean;
     called?: boolean;
+    copyOf?: Foe | null;
     at: Vec2;
     size: number;
     speed: number;
@@ -90,6 +93,7 @@ export class Foe {
     this.captain = options.captain ?? null;
     this.gem = options.gem;
     this.called = options.called ?? false;
+    this.copyOf = options.copyOf ?? null;
     this.size = options.size;
     this.speed = options.speed;
     this.health = this.fullHealth = options.health;
