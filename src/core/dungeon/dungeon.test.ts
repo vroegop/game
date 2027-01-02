@@ -129,7 +129,7 @@ function play(seed: number, plan: Plan = {}) {
     if (skilled && danger) {
       input.heading = wayOut(blows, hero.position, wild.open);
       input.amount = 1;
-    } else if (!foe && solve(wild)) {
+    } else if (!foe && (song(wild) || solve(wild))) {
       // It pushes or rolls a cask.
     } else if (foe && !wild.target) {
       input.heading = headingTo(hero.position, foe.body.position);
@@ -143,6 +143,16 @@ function play(seed: number, plan: Plan = {}) {
     game.step(DT);
   }
   return { ...world, hurt, time };
+}
+/** One step of somebody who reads the windows, and knows what the water does. */
+function song(run: Inside): boolean {
+  const { bells, room, hero, input, done } = run;
+  const bell = done.has(room) || run.hint ? null : bells.next(room, hero.position);
+  if (!bell) return false;
+  input.heading = headingTo(hero.position, bells.towards(room, hero.position, bell));
+  if (run.bellInReach === bell) run.strike();
+  else input.amount = 1;
+  return true;
 }
 /** One step of somebody who knows how casks work. Returns false when there is nothing to solve here. */
 function solve(run: Inside): boolean {

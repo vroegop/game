@@ -151,6 +151,18 @@ export const FOES = {
     rest: 2.3,
     size: 1.02,
   },
+  /** It only hits who comes close, and its drum drives on everybody else. */
+  drummer: {
+    style: 'magic',
+    hp: 4,
+    speed: 2.1,
+    from: 9.5,
+    keeps: 5,
+    reach: 2.5,
+    windup: 1.1,
+    rest: 0.5,
+    size: 1.04,
+  },
 } as const satisfies Record<string, FoeInfo>;
 export type RankId = keyof typeof FOES;
 /** Captains have their own numbers in captains.ts. */
@@ -165,7 +177,10 @@ export const MIX = {
   warrior: { from: 3, share: 0.1, more: 0.1, most: 0.5 },
   archer: { from: 3, share: 0.2, together: 1, twoFrom: 6 },
   mage: { from: 4, share: 0.16, together: 1, twoFrom: 11 },
+  drummer: { together: 1, twoFrom: 14 },
 } as const;
+/** While a drum sounds: how much of a windup is left, and how much faster everybody walks. Seconds between two beats. */
+export const DRUM = { windup: 0.74, pace: 1.32, every: 0.22 } as const;
 /** Seconds that archers and mages walk back before they strike anyway. */
 export const RETREAT = 1.1;
 /** An arrow flies in a straight line, so one step aside is enough. `half` is half the width of its red line. */
@@ -178,6 +193,7 @@ export const FOE_TIPS: Partial<Record<RankId, string>> = {
   warrior: 'Spells go past shields and hit twice as hard',
   archer: 'Step off the red line. Your sword hits archers hard',
   mage: 'Leave the circle. Arrows hit mages hard',
+  drummer: 'Its drum drives the others on. Arrows hit it hard',
 };
 export const TIPS_UNTIL = 2;
 /** Per step of danger: more health and quicker blows, down to `fastest` of the normal windup. */

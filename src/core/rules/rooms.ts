@@ -46,7 +46,7 @@ function rankIn(n: number, roll: number): RankId {
 }
 /** How many of a kind may stand in a room together. Beside a captain there is one at most. */
 export function togetherAt(kind: FoeKind, danger: number, besideCaptain: boolean): number {
-  if (kind !== 'archer' && kind !== 'mage') return Infinity;
+  if (kind !== 'archer' && kind !== 'mage' && kind !== 'drummer') return Infinity;
   const { together, twoFrom } = MIX[kind];
   return danger >= twoFrom && !besideCaptain ? together + 1 : together;
 }

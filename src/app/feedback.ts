@@ -1788,6 +1788,32 @@ function connectDungeon(events: Emitter<GameEvents>): void {
         picture: foe.captain.id,
       });
   });
+  const BELL_CUES = { sun: 'bellSun', moon: 'bellMoon', star: 'bellStar', drop: 'bellDrop' } as const;
+  events.on('bellRung', ({ stroke, sign, sung }) => {
+    if (stroke === 'alarm' || stroke === 'tide') {
+      audio.play(stroke === 'alarm' ? 'bellAlarm' : 'bellTide');
+      return haptic(stroke === 'alarm' ? 'heavy' : 'medium');
+    }
+    if (sign) audio.play(BELL_CUES[sign]);
+    haptic(stroke === 'wrong' ? 'medium' : 'light');
+    if (stroke !== 'wrong') return;
+    audio.play('bellWrong');
+    // The first bell of a song that rings too late still counts.
+    say(
+      'Not that one yet',
+      sung
+        ? 'The song begins again, and this was its first bell'
+        : 'The windows show the order, from left to right',
+    );
+  });
+  events.on('drumBeat', () => audio.play('drum'));
+  events.on('copiesMade', () => audio.play('ghosts'));
+  events.on('copyFades', () => audio.play('ghosts'));
+  events.on('copiesGone', ({ foe }) =>
+    say(`${captainInfo(foe.captain!.id).name} is alone`, 'Strike now, it hurts much more', {
+      picture: foe.captain!.id,
+    }),
+  );
   events.on('tunBroken', () =>
     say('The hammer is stuck', 'Strike now, it hurts much more', { picture: 'grumm' }),
   );

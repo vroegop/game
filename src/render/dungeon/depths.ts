@@ -1,4 +1,4 @@
-import { SIDES, type Area, type Passage, type Plan, type Rect } from '../../core/dungeon/plan';
+import { SIDES, type Area, type Passage, type Plan, type Rect, type Room } from '../../core/dungeon/plan';
 import { clamp } from '../../core/math';
 import type { Heights } from '../engine/heights';
 
@@ -10,6 +10,9 @@ const outsideRoom = (room: Area, x: number, z: number) =>
   room.round
     ? Math.max(0, Math.hypot(x - room.round.x, z - room.round.z) - room.round.r)
     : outside(room, x, z);
+
+/** How far the stones of a ford lie below the floor, so that water can cover them. */
+export const FORD = 0.36;
 
 /** The floors of a dungeon. Every room is level, and the stairs between two of them go down. */
 export class Depths implements Heights {
@@ -28,7 +31,7 @@ export class Depths implements Heights {
     let least = Infinity;
     for (let n = 0; n < rooms.length; n++) {
       const d = outsideRoom(rooms[n]!, x, z);
-      if (d <= EDGE) return this.floorOf(n);
+      if (d <= EDGE) return this.floorOf(n) - this.ford(rooms[n]!, x, z);
       if (d < least) [least, best] = [d, this.floorOf(n)];
     }
     for (const passage of passages) {
@@ -37,6 +40,19 @@ export class Depths implements Heights {
       if (d < least) [least, best] = [d, this.along(passage, x, z)];
     }
     return best;
+  }
+  /** A step down where stones lie in the water. */
+  private ford({ crossings, water }: Room, x: number, z: number): number {
+    if (!crossings || !water) return 0;
+    for (const { kind, x0, x1, z0, z1 } of crossings) {
+      if (kind !== 'ford' || x < x0 || x > x1 || z < z0 || z > z1) continue;
+      for (const area of water.areas) {
+        if (outside(area, x, z)) continue;
+        const k = clamp(Math.min(z - area.z0, area.z1 - z) / 0.5, 0, 1);
+        return FORD * k * k * (3 - 2 * k);
+      }
+    }
+    return 0;
   }
   /** Between two doors. */
   along({ side, out, in: into, from, to }: Passage, x: number, z: number): number {

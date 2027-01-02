@@ -114,8 +114,16 @@
   width: 80px;
   height: 80px;
 }
+.strike .icon {
+  width: 56px;
+  height: 56px;
+}
 .strike.calm .btn {
   opacity: 0.72;
+}
+.strike[data-bell] .btn {
+  --face: var(--card-chosen);
+  opacity: 1;
 }
 .strike.ready .btn {
   --face: var(--card-chosen);
