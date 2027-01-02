@@ -11,9 +11,8 @@ const LOW_HEARTS = 2;
 
 /** Hearts, the room, and what was found on this trip. */
 export function Status({ trip }: { trip: DungeonRun }) {
-  const { hearts, mostHearts, room, rooms, fighting, companyLeft, boss, gemCount, coins, parts } = useLive(
-    () => trip,
-  );
+  const { hearts, mostHearts, onTheWay, rooms, fighting, companyLeft, boss, gemCount, coins, parts } =
+    useLive(() => trip);
   const found = PART_IDS.filter((part) => parts[part]);
   const captain = boss?.captain;
   const spoils = useRef<HTMLDivElement>(null);
@@ -34,7 +33,7 @@ export function Status({ trip }: { trip: DungeonRun }) {
           <b>{captainName(captain.id)}</b>
         ) : fighting ? (
           <b>
-            Room {room} of {rooms}
+            Room {onTheWay} of {rooms}
           </b>
         ) : (
           <Doors trip={trip} />

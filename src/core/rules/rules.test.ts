@@ -25,7 +25,7 @@ import {
 } from './workQueue';
 import { levelOf, maxHearts, weaponSkill, workSpeed, workYield, xpAfter } from './skills';
 import { Stock } from './stock';
-import { companyOf, dangerOf, isThrone, kept, offerBoosts, windupAt } from './rooms';
+import { companyOf, dangerOf, kept, offerBoosts, windupAt } from './rooms';
 
 describe('Stock', () => {
   it('has one limit for everything in the backpack, and small things weigh nothing', () => {
@@ -266,9 +266,10 @@ describe('rooms', () => {
     const rng = new Rng(1);
     for (const id of DUNGEON_IDS)
       for (let room = 1; room <= DUNGEONS[id].rooms; room++) {
-        const company = companyOf(id, room, rng);
+        const isLast = room === DUNGEONS[id].rooms;
+        const company = companyOf(id, { kind: isLast ? 'throne' : 'room', level: room }, rng);
         expect(company.some((f) => f.gem)).toBe(true);
-        expect(company[0]!.kind === 'boss').toBe(isThrone(id, room));
+        expect(company[0]!.kind === 'boss').toBe(isLast);
         expect(windupAt(FOES.minion.windup, dangerOf(id, room))).toBeGreaterThan(0.4);
       }
   });

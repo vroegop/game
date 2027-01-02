@@ -41,6 +41,7 @@ import { fieldShape, type Earth, type Patch } from '../../src/render/craft/field
 import { worn } from '../../src/render/craft/gear';
 import { farmLooks, SINKS } from '../../src/render/craft/farm';
 import { BOWLS, entrance, fireBowl, rubbleStone, rubbleStones } from '../../src/render/craft/entrance';
+import { paving } from '../../src/render/craft/cellar';
 import { hallParts } from '../../src/render/craft/halls';
 import { greatFire } from '../../src/render/craft/greatFire';
 import { mineCart } from '../../src/render/craft/mineCart';
@@ -277,6 +278,8 @@ function subjects(models: Models): Record<string, () => Object3D> {
         ]),
       ),
     ),
+    'hall cellar floor': of(paving({ r: 15.2, star: 4 })),
+    'hall cellar channel': of(paving({ r: 10, gap: [1.9, 4.6] })),
     ...Object.fromEntries(
       (Object.keys(palette.halls) as HallId[]).flatMap((hall) =>
         [...hallParts(models, hall)].map(([id, parts]) => [`hall ${hall} ${id}`, of(parts)]),

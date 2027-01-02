@@ -15,7 +15,8 @@ import {
 } from 'three';
 import type { Game } from '../../core/game';
 import type { GameEvents } from '../../core/gameEvents';
-import type { Area, Relief } from '../../core/home/relief';
+import type { Area } from '../../core/home/relief';
+import type { Heights } from './heights';
 import { clamp, lerp, type Vec2 } from '../../core/math';
 import { HOURS, looks, palette, type Look, type LookId } from '../palette';
 import { calm, ease, frame, random } from './frame';
@@ -50,7 +51,7 @@ interface Options {
   shadow: number;
   fog?: readonly [near: number, far: number];
   /** Hills. Without them all ground is flat. */
-  relief?: Relief;
+  relief?: Heights;
 }
 
 const mixed = new Color();
@@ -87,7 +88,7 @@ export class Stage {
   readonly models: Models;
   readonly game: Game;
   readonly camera: PerspectiveCamera;
-  readonly relief: Relief | null;
+  readonly relief: Heights | null;
   readonly chips = new Chips((x, z) => this.heightAt(x, z));
   readonly sparks = new Sparks((x, z) => this.heightAt(x, z));
   /** The one real lamp. It moves to the lamp or fire that is nearest to the hero. */

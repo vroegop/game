@@ -31,6 +31,9 @@ export type DeedId =
   | 'dungeon'
   | 'dungeons'
   | 'delves'
+  /** Skeletons that a cask ran over, and great casks that Grumm broke. */
+  | 'bowled'
+  | 'tun'
   /** Entrances that were seen. */
   | 'dungeonsfound'
   | 'bar'
