@@ -1,4 +1,4 @@
-import { Color, Matrix4 } from 'three';
+import { Color, Matrix4, Mesh, MeshBasicMaterial } from 'three';
 import type { Cask, Plate } from '../../core/dungeon/casks';
 import { BANKS } from '../../core/dungeon/cellar';
 import type { DungeonRun } from '../../core/dungeon/dungeon';
@@ -33,6 +33,8 @@ interface ShownPlate {
 /** How high a cask flies over the channel, and how fast a new one falls. */
 const HOP = 0.75;
 const FALLS = 0.55;
+/** How far the arrows go that show where a cask rolls. */
+const AIM = 4.5;
 /** A little skeleton. */
 const RATTLE = 0.66;
 const how = new Matrix4();
@@ -47,6 +49,13 @@ export class CasksView implements View {
   private readonly plates: ShownPlate[] = [];
   private readonly channel: { x: number; z: number; r: number } | null = null;
   private readonly arrows = trailArrows();
+  /** Where the cask beside the hero goes after a blow. Gold when that is the right way. */
+  private readonly aim = trailArrows();
+  /** A cask made of light on every empty plate, so that it shows what belongs there. */
+  private readonly ghosts: { plate: Plate; mesh: Mesh }[] = [];
+  private readonly asks = ghostly();
+  /** The same on the plate that a blow would reach now. */
+  private readonly answers = ghostly();
   private rattle: Figure | null = null;
 
   constructor(stage: Stage, trip: DungeonRun) {
@@ -85,6 +94,19 @@ export class CasksView implements View {
     const { uniforms } = this.arrows.material;
     uniforms.calm!.value = new Color(palette.wayOn);
     stage.lay(this.arrows);
+    const { calm, hurried } = this.aim.material.uniforms;
+    calm!.value = new Color(palette.ring);
+    hurried!.value = new Color(palette.gold);
+    stage.lay(this.aim);
+    const [geometry] = cellarParts().get('cask')![0]!;
+    for (const plate of casks.plates) {
+      const mesh = new Mesh(geometry, this.asks);
+      mesh.position.set(plate.x, CASK.radius + 0.12, plate.z);
+      mesh.rotation.z = Math.PI / 2;
+      mesh.visible = false;
+      stage.stand(mesh);
+      this.ghosts.push({ plate, mesh });
+    }
     this.listen();
   }
   private readonly tuns: (Vec2 & { slot: number; copies: FreeCopies })[] = [];
@@ -152,7 +174,34 @@ export class CasksView implements View {
     for (const shown of this.casks) this.drawCask(shown);
     for (const shown of this.plates) this.drawPlate(shown);
     this.drawHint();
+    this.drawAim();
     this.glint();
+  }
+  private drawAim(): void {
+    const { aim, trip } = this;
+    const { uniforms } = aim.material;
+    const now = trip.hint ? null : trip.aim;
+    uniforms.show!.value += ((now ? 1 : 0) - uniforms.show!.value) * smooth(10);
+    aim.visible = uniforms.show!.value > 0.02;
+    uniforms.time!.value = frame.time * 1.4;
+    if (now) {
+      const { cask, heading, mark } = now;
+      const long = mark ? clamp(distance(cask, mark) - 0.6, 1.5, AIM) : AIM;
+      const mid = CASK.radius * 0.8 + long / 2;
+      aim.position.set(cask.x + Math.sin(heading) * mid, 0.07, cask.z + Math.cos(heading) * mid);
+      aim.rotation.z = heading;
+      aim.scale.set(1.9, long, 1);
+      uniforms.scare!.value += ((mark ? 1 : 0) - uniforms.scare!.value) * smooth(14);
+    }
+    const beat = Math.sin(frame.time * 2.6) * 0.09;
+    this.asks.opacity = 0.2 + beat;
+    this.answers.opacity = 0.62 + beat;
+    for (const { plate, mesh } of this.ghosts) {
+      mesh.visible = !plate.cask && plate.room === trip.room;
+      const isNext = now?.mark === plate;
+      mesh.material = isNext ? this.answers : this.asks;
+      mesh.scale.setScalar(mesh.scale.x + ((isNext ? 1.08 : 1) - mesh.scale.x) * smooth(14));
+    }
   }
   /** Light of the torches on the water. */
   private glint(): void {
@@ -166,6 +215,10 @@ export class CasksView implements View {
   dispose(): void {
     this.arrows.geometry.dispose();
     this.arrows.material.dispose();
+    this.aim.geometry.dispose();
+    this.aim.material.dispose();
+    this.asks.dispose();
+    this.answers.dispose();
   }
   private drawCask(shown: Shown): void {
     const { cask } = shown;
@@ -265,6 +318,8 @@ export class CasksView implements View {
     this.rattle.update();
   }
 }
+const ghostly = () =>
+  new MeshBasicMaterial({ color: palette.wayOn, transparent: true, opacity: 0, depthWrite: false });
 /** What this view draws. The walls are somebody else's. */
 const MINE: readonly CellarThing[] = ['cask', 'tun', 'tunFoot', 'plate', 'plateRing', 'ramp'];
 const onlyHere = (parts: ReturnType<typeof cellarParts>) =>
