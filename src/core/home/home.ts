@@ -15,6 +15,10 @@ import {
   FLINT_POWER,
   fishInfo,
   FISH_POT,
+  isPot,
+  KNACK,
+  POTS,
+  type PotId,
   type WareId,
   type Make,
   type SlotId,
@@ -92,6 +96,11 @@ import { Drops } from './drops';
 import { Smithy } from './smithy';
 import { Collector } from './collector';
 import { Crew, type BuildState } from './crew';
+import { Elders, type EldersState } from './elders';
+import { Bones, type BonesState } from './bones';
+import { Finds } from './finds';
+import { Knack } from './knack';
+import { Powder } from './powder';
 import type { KeeperReport } from './keepers';
 import { DeepMine, newMine, type MineReport, type MineState } from './deepMine';
 import { Fields, newFields, type FieldsState } from './fields';
@@ -145,6 +154,8 @@ import {
   Plants,
   yieldOf,
   type Plant,
+  type Rock,
+  type Tree,
   type PlantsState,
   type Sapling,
   type Target,
@@ -191,6 +202,11 @@ export interface HomeState extends PlantsState {
   /** Storms, the trader and buried treasure. */
   surprises: SurprisesState;
   village: VillageState;
+  /** The oldest trees, and bones in the ground. Only those that the player knows. */
+  elders: EldersState;
+  bones: BonesState;
+  /** Kegs of powder that were used today. */
+  kegs: number;
   /** Ways down that the player found and cleared. */
   dungeons: DungeonsState;
   /** Whether the hero starts on trees and rocks by themselves. */
@@ -233,6 +249,9 @@ export const newHome = (): HomeState => ({
   folk: newFolk(),
   surprises: newSurprises(),
   village: newVillage(),
+  elders: {},
+  bones: {},
+  kegs: 0,
   autoWork: true,
   knownPieces: [],
 });
@@ -321,6 +340,9 @@ export interface Offer {
     | 'trade'
     | 'salvage'
     | 'dig'
+    | 'heartwood'
+    | 'bones'
+    | 'powder'
     | 'field';
   label: string;
   cost?: Goods;
@@ -354,6 +376,8 @@ const WAITS_AT: readonly Offer['id'][] = [
   'trade',
   'salvage',
   'dig',
+  'heartwood',
+  'bones',
 ];
 
 export interface AwayReport {
@@ -405,6 +429,7 @@ const STATIONS_HERE = [
   'chest',
   'gearchest',
   'fishpot',
+  'saptree',
   'loom',
   'dummy',
   ...BARN_IDS,
@@ -412,7 +437,7 @@ const STATIONS_HERE = [
 /** A menu that was put away opens by itself again once the hero was this far from it. */
 const LEAVES = 3.5;
 /** These come and go with every stroke of the hero, so they do not show beside the field and the dishes. */
-const BETWEEN_STROKES: readonly Offer['id'][] = ['greet', 'fell', 'work', 'clear'];
+const BETWEEN_STROKES: readonly Offer['id'][] = ['greet', 'fell', 'work', 'clear', 'powder'];
 /** From this close the player sees someone leave their camp. */
 const SEES_LEAVE = 12;
 const WALK_SPEED = 6;
@@ -467,6 +492,13 @@ export class HomeSim {
   readonly dungeons: Dungeons;
   readonly greatFires: GreatFires;
   readonly folk: Folk;
+  readonly elders: Elders;
+  readonly bones: Bones;
+  /** What trees and deposits hide. */
+  readonly finds: Finds;
+  /** A tree that creaks, or a piece that glints. */
+  readonly knack: Knack;
+  readonly powder: Powder;
   /** The house that the player is building. */
   readonly plan: HousePlan;
 
@@ -547,6 +579,11 @@ export class HomeSim {
     this.plan = new HousePlan(this, state.plan);
     this.dock = site(onDock(1), DOCK_COST, state.dock);
     this.greatFires = new GreatFires(this, state.greatFires);
+    this.elders = new Elders(this, state.elders);
+    this.bones = new Bones(this, state.bones);
+    this.finds = new Finds(this);
+    this.knack = new Knack(this);
+    this.powder = new Powder(this, state.kegs);
     for (const l of state.loose) this.lay(l.what, l);
     this.fixed = new Near<Circle>([
       ...CAMP_OBSTACLES,
@@ -556,6 +593,7 @@ export class HomeSim {
       ...HOME_RIVER.deep,
       ...this.plants.scenery.flatMap(footprint),
       ...this.plants.props.filter(({ r }) => r > 0),
+      ...this.elders.list,
       ...villageObstacles(0),
     ]);
     this.strangers = new Strangers(
@@ -647,6 +685,9 @@ export class HomeSim {
       folk: this.folk.save(),
       surprises: this.surprises.save(),
       village: this.village.save(),
+      elders: this.elders.save(),
+      bones: this.bones.save(),
+      kegs: this.powder.used,
       autoWork: this.autoWork,
       knownPieces: this.builder.menu.save(),
     };
@@ -759,7 +800,10 @@ export class HomeSim {
     if (this.controllable) {
       this.repairs.step(dt);
       this.greatFireHere.update(dt);
+      this.elders.update();
+      this.bones.update();
     }
+    this.powder.step(dt);
     this.pens.step();
     this.stepOthers(dt);
     this.updateOffer();
@@ -902,29 +946,33 @@ export class HomeSim {
   }
 
   private fillPots(seconds: number): void {
-    for (const { pot } of this.pieces.pots) {
+    for (const { id, pot } of this.pieces.pots) {
+      const { holds, every } = POTS[id as PotId];
       pot.left -= seconds;
-      while (pot.left <= 0 && pot.fish < FISH_POT.holds) {
-        pot.fish += 1;
-        pot.left += FISH_POT.every;
+      while (pot.left <= 0 && pot.n < holds) {
+        pot.n += 1;
+        pot.left += every;
         this.events.emit('changed', undefined);
       }
-      // A full pot waits for the player.
-      if (pot.fish >= FISH_POT.holds) pot.left = FISH_POT.every;
+      // What is full waits for the player.
+      if (pot.n >= holds) pot.left = every;
     }
   }
-  /** What there is room for goes along, and the rest swims on in the pot. */
+  /** What there is room for goes along, and the rest stays where it is. */
   private emptyPot(piece: Piece): void {
     const { pot } = piece;
+    const id = piece.id as PotId;
+    const { good, skill, xp } = POTS[id];
     let n = 0;
-    while (pot?.fish && this.player.stock.pick('fish')) {
-      pot.fish -= 1;
+    while (pot?.n && this.player.stock.pick(good)) {
+      pot.n -= 1;
       n += 1;
     }
     if (!n) return;
-    this.events.emit('potEmptied', { at: piece, n });
-    this.events.emit('gained', { what: 'fish', n });
-    this.player.gain('fishing', FISH_POT.xp * n);
+    this.events.emit('potEmptied', { at: piece, pot: id, n });
+    this.events.emit('gained', { what: good, n });
+    this.player.gain(skill, xp * n);
+    if (good === 'syrup') this.player.reach('syrup', n);
   }
 
   /** Back from a dungeon, in front of its entrance. */
@@ -1014,7 +1062,7 @@ export class HomeSim {
   private survey(): GroundCache {
     const { plants, pieces } = this;
     const { moving } = this.builder;
-    const key = `${plants.version},${pieces.version},${this.repairs.version},${this.dungeons.version},${this.strangers.version},${this.folk.version},${this.greatFires.version},${this.surprises.version},${this.village.version},${this.pens.version},${moving?.key ?? ''}`;
+    const key = `${plants.version},${pieces.version},${this.repairs.version},${this.dungeons.version},${this.strangers.version},${this.folk.version},${this.greatFires.version},${this.surprises.version},${this.village.version},${this.pens.version},${this.bones.version},${moving?.key ?? ''}`;
     if (this.groundCache?.key === key) return this.groundCache;
     const built = new Near<Circle>();
     for (const circle of this.dungeons.obstacles) built.add(circle);
@@ -1028,6 +1076,7 @@ export class HomeSim {
     for (const fire of this.greatFires.list) for (const circle of fire.obstacles) built.add(circle);
     for (const circle of this.surprises.obstacles) built.add(circle);
     for (const circle of this.village.obstacles) built.add(circle);
+    for (const circle of this.bones.obstacles) built.add(circle);
     this.built = built;
     const inside = (x: number, z: number) => settledInland(x, z) > 1.9;
     const walls = [...pieces.walls, ...this.pens.walls];
@@ -1126,6 +1175,9 @@ export class HomeSim {
     for (const fire of this.greatFires.list) fire.stop();
     this.mine.stop();
     this.surprises.stop();
+    this.elders.stop();
+    this.bones.stop();
+    this.knack.leave();
     this.fields.stop();
     this.herds.stop();
     this.livestock.stop();
@@ -1295,38 +1347,64 @@ export class HomeSim {
     });
   }
   private hit(target: Target, power: number): void {
-    const { events, hero, player, plants } = this;
+    const { events } = this;
     target.hits -= power;
     if (target.type === 'rock') {
       if (target.hits > 0) return events.emit('rockHit', { rock: target });
-      const isEmpty = plants.mine(target);
-      events.emit(isEmpty ? 'rockBreaks' : 'loadBreaks', { rock: target });
-      this.scatter(target.kind, this.amountFrom(target), target.whole > 1 ? this.besideHole(target) : target);
-      player.labour('mining', ROCKS[target.kind].xp);
-      player.reach('load');
-      if (target.kind !== 'ore') player.reach(target.kind);
-      // Who tapped a vein with a full backpack gets one load, and not all of it on the ground.
-      if (target === this.asked && player.stock.isFull(target.kind)) this.asked = null;
-      return;
+      return this.breakLoads(target);
     }
-    const angle = headingTo(hero.position, target);
-    const away = { x: Math.sin(angle), z: Math.cos(angle) };
-    events.emit('treeHit', { tree: target, away });
-    if (target.hits > 0) return;
-    plants.remove(target);
-    events.emit('treeFalls', { tree: target, away });
+    if (target.hits <= 0) return this.fell(target);
+    events.emit('treeHit', { tree: target, away: this.awayFrom(target) });
+    this.knack.treeHit(target, power);
+  }
+  /** The direction from the hero to something. */
+  private awayFrom(target: Target): Vec2 {
+    const angle = headingTo(this.hero.position, target);
+    return { x: Math.sin(angle), z: Math.cos(angle) };
+  }
+  /** As many pieces come out of a rock, or what is left of it. */
+  breakLoads(rock: Rock, most = 1): void {
+    const { events, player, plants } = this;
+    const at = rock.whole > 1 ? this.besideHole(rock) : rock;
+    let n = 0;
+    let gives = 0;
+    let isEmpty = false;
+    while (n < most && !isEmpty) {
+      isEmpty = plants.mine(rock);
+      gives += this.amountFrom(rock);
+      n += 1;
+    }
+    events.emit(isEmpty ? 'rockBreaks' : 'loadBreaks', { rock, n });
+    this.scatter(rock.kind, gives, at);
+    for (let i = 0; i < n; i++) this.finds.loadBroke(rock, at);
+    player.labour('mining', ROCKS[rock.kind].xp * n);
+    player.reach('load', n);
+    if (rock.kind !== 'ore') player.reach(rock.kind, n);
+    // Who tapped a vein with a full backpack gets one load, and not all of it on the ground.
+    if (rock === this.asked && player.stock.isFull(rock.kind)) this.asked = null;
+    this.knack.loadBroke(rock);
+  }
+  /** The last blow. A clean one gives a log more. */
+  fell(tree: Tree, clean = false): void {
+    const { events, player, plants } = this;
+    const away = this.awayFrom(tree);
+    events.emit('treeHit', { tree, away });
+    plants.remove(tree);
+    events.emit('treeFalls', { tree, away, clean });
+    this.knack.leave();
     this.timers.after(TREE_FALL_SECONDS, () => {
-      events.emit('treeDown', { tree: target, away });
-      const { gives, xp } = timberOf(target.kind);
-      this.scatter(gives, this.amountFrom(target), target, away);
+      events.emit('treeDown', { tree, away });
+      const { gives, xp } = timberOf(tree.kind);
+      this.scatter(gives, this.amountFrom(tree) + (clean ? KNACK.logs : 0), tree, away);
       player.labour('woodcutting', xp);
       player.reach('tree');
       if (gives !== 'wood') player.reach(gives);
       if (!player.gear.axe) this.makeAxe();
-      this.fishing.turnUp(target);
+      this.fishing.turnUp(tree);
+      this.finds.treeDown(tree, away);
       const lastOne = !plants.trees.some((t) => !t.outer) && !plants.saplings.length;
       const stranded = lastOne && !player.stock.seeds && !this.lying('seed');
-      if (this.rng.chance(TREE.seedChance) || stranded) this.lay('seed', target, 1);
+      if (this.rng.chance(TREE.seedChance) || stranded) this.lay('seed', tree, 1);
     });
   }
 
@@ -1597,6 +1675,11 @@ export class HomeSim {
     this.input.amount = 0;
     this.target = null;
   }
+  /** The hero stops, and waits for so many seconds before they work again. */
+  restFor(seconds: number): void {
+    this.stopWork();
+    this.still = -seconds;
+  }
   /** The hero waits a moment, so that closing the menu does not start a chop. */
   builderClosed(): void {
     this.still = -0.4;
@@ -1609,7 +1692,7 @@ export class HomeSim {
   /** What a piece still waits for, or an empty string. */
   lockOn(id: PieceId): string {
     if (id === 'furnace' && this.works.lock) return this.works.lock;
-    const { needs, plan, caught, giftOf, fourFires, masterOf, fromBook } = pieceInfo(id);
+    const { needs, plan, caught, giftOf, fourFires, fromBones, masterOf, fromBook } = pieceInfo(id);
     const { book, mastery } = this.player;
     if (caught && !this.player.fish[caught]) return `Catch ${fishInfo(caught).name} first`;
     if (id === 'field' && !this.player.gear.hoe) return 'Forge a hoe at the anvil first';
@@ -1617,6 +1700,7 @@ export class HomeSim {
     if (giftOf && (this.folk.neighbor(giftOf)?.hearts ?? 0) < FAVORS.gift)
       return `${folkInfo(giftOf).name} shows you at ${FAVORS.gift} hearts`;
     if (fourFires && !this.greatFires.allLit) return 'Light all four Great Fires first';
+    if (fromBones && !this.bones.isWhole) return 'Put the whole mammoth together first';
     if (masterOf && !mastery.isMaster(masterOf)) return `Master ${SKILLS[masterOf].name.toLowerCase()} first`;
     if (fromBook === 'page' && !book.fullPages.length) return 'Fill a page of your book first';
     if (fromBook === 'quarter' && !book.stage) return 'Fill a quarter of your book first';
@@ -1699,6 +1783,8 @@ export class HomeSim {
       return 'Someone camps here';
     const burning = this.greatFires.nearest(at);
     if (burning.covers(at)) return `Keep room around ${burning.info.name.replace('The', 'the')}`;
+    if (this.elders.covers(at)) return 'The roots of an old tree need this ground';
+    if (this.bones.covers(at)) return 'Old bones lie here';
     const size = sizeOf(kind);
     const plant = this.plants.near.around(at, 3).find((p) => isInWay(p, kind, at));
     if (plant?.type === 'rock') return 'Mine this rock first';
@@ -1743,7 +1829,7 @@ export class HomeSim {
     if (piece.furnace && id === 'greatfurnace') makeTwin(piece.furnace);
     if (id === 'loom') piece.loom = newQueue();
     if (id === 'field') piece.soil = newSoil();
-    if (id === 'fishpot') piece.pot = { fish: 0, left: FISH_POT.every };
+    if (isPot(id)) piece.pot = { n: 0, left: POTS[id].every };
     if (id === 'armorstand')
       piece.suit = (this.builder.suit && player.items.takeSuit(this.builder.suit)) ?? [];
     const camp = this.camps.at(at);
@@ -1835,7 +1921,7 @@ export class HomeSim {
       if (last && this.player.items.chest.length) return 'Your gear has to stay somewhere';
       if (last && list.some((p) => p.suit)) return 'The suits on your stands belong in it';
     }
-    if (piece.pot?.fish) return 'There are fish in it';
+    if (piece.pot?.n) return POTS[piece.id as PotId].full;
     if (piece.barn?.animals.length) return 'Animals live here';
     const tooMuch = stock.tooMuch(cost);
     if (tooMuch) return `No room for the ${GOODS[tooMuch].name.toLowerCase()}`;
@@ -2167,6 +2253,8 @@ export class HomeSim {
     if (mill && !this.isPutAway(mill.menu!)) return mill;
     const repair = this.repairs.offer ?? this.greatFireHere.offer ?? this.mine.offer;
     if (repair) return repair;
+    const old = this.elders.offer ?? this.bones.offer ?? this.powder.offer;
+    if (old) return old;
     const greatFire = this.greatFireHere;
     if (greatFire.hasBoard && distance(greatFire.board, hero.position) < BOARD_REACH) {
       const run = () => this.events.emit('boardOpened', undefined);
@@ -2322,6 +2410,7 @@ export class HomeSim {
     if (!this.controllable || this.boat.aboard || this.boat.hopping || this.fishing.phase || this.still < 0)
       return;
     if (this.catching.busy || this.catching.ring) return;
+    if (this.knack.tap(foot, top)) return;
     const plant = this.plantUnder(foot, top);
     if (!plant) {
       const bed = this.fields.at(foot);
@@ -2377,9 +2466,9 @@ export class HomeSim {
       return { id: 'practise', label, ready: true, run: () => this.smithy.practise(piece) };
     }
     if (piece.pot) {
-      const { fish } = piece.pot;
-      if (!fish || this.player.stock.isFull('fish')) return null;
-      return { id: 'empty', label: 'Empty the fish pot', ready: true, run: () => this.emptyPot(piece) };
+      const { good, label } = POTS[piece.id as PotId];
+      if (!piece.pot.n || this.player.stock.isFull(good)) return null;
+      return { id: 'empty', label, ready: true, run: () => this.emptyPot(piece) };
     }
     if (!opens || this.putAway.some(({ menu }) => menu.piece === piece)) return null;
     if (isBarn(piece)) return this.livestock.menuOf(piece);

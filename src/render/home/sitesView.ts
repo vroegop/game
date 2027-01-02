@@ -16,6 +16,7 @@ import { LAMP, propParts } from '../craft/mining';
 import { glowingPaint } from '../craft/village';
 import type { Assortment, FreeCopies } from '../engine/assortment';
 import type { Copies } from '../engine/flock';
+import { frame } from '../engine/frame';
 import type { Part } from '../engine/geometry';
 import { PALE } from './groundView';
 import type { Stage, View } from '../engine/stage';
@@ -86,6 +87,8 @@ export class SitesView implements View {
   private version = -1;
   /** The ground that the rocks were put on. */
   private ground = -1;
+  /** The piece that glints. */
+  private bright: Chunk | null = null;
   private ready = { left: 0, right: 0, top: 0, bottom: 0 };
 
   constructor(stage: Stage) {
@@ -129,6 +132,7 @@ export class SitesView implements View {
     const { stage, ready } = this;
     const { left, right, top, bottom } = stage.ground;
     const { plants } = stage.game.home;
+    this.glint();
     this.things.lookFrom(stage.overview > SIGNS_FROM);
     const lit = Math.max(0, (stage.glow - 0.4) / 0.6);
     this.light.value.set(palette.window.lit).multiplyScalar(Math.min(1, lit * 1.7));
@@ -146,6 +150,24 @@ export class SitesView implements View {
         bottom: bottom + AHEAD,
       };
     this.sync();
+  }
+  /** Where the piece is that breaks next, above the ground, or null when nothing of it shows. */
+  looseAt(rock: Rock): Vector3 | null {
+    const shown = this.open(rock);
+    const chunk = shown && this.pick(rock, shown);
+    if (!chunk) return null;
+    const at = place(chunk.piece.at, rock);
+    at.y += this.footOf(rock);
+    return at;
+  }
+  /** Light goes over the piece that breaks next. */
+  private glint(): void {
+    const { rock } = this.stage.game.home.knack;
+    const chunk =
+      rock && this.looseAt(rock) && this.rocks.get(rock)?.chunks.get(this.rocks.get(rock)!.loose!);
+    if (this.bright && this.bright !== chunk) paintAll(this.bright, tint.setScalar(1));
+    this.bright = chunk || null;
+    if (chunk) paintAll(chunk, tint.setScalar(1.3 + 0.55 * Math.sin(frame.time * 7)));
   }
   dispose(): void {
     this.material.dispose();
@@ -317,6 +339,10 @@ export class SitesView implements View {
     const chunk = this.pick(rock, shown);
     if (!chunk) return shown.chunks.clear();
     const i = shown.loose!;
+    if (this.bright === chunk) {
+      paintAll(chunk, tint.setScalar(1));
+      this.bright = null;
+    }
     shown.chunks.delete(i);
     shown.loose = null;
     const gone = this.gone.get(rock) ?? new Set();
@@ -399,6 +425,9 @@ function place(at: Vector3, rock: Rock): Vector3 {
   spot.x += rock.x;
   spot.z += rock.z;
   return spot;
+}
+function paintAll({ parts }: Chunk, color: Color): void {
+  for (const { copies, slot } of parts) copies.tint(slot, color);
 }
 const outward = ({ x, z }: Vector3) => new Vector3(x, 0, z).normalize();
 function remove(parts: Chunk['parts']): void {

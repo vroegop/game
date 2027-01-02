@@ -51,6 +51,13 @@ const ALSO: Partial<Record<GoodId, number>> = {
   sapphire: 19,
   amethyst: 25,
   diamond: 40,
+  heartwood: 14,
+  honey: 6,
+  mushroom: 2.5,
+  syrup: 7,
+  geode: 12,
+  farstone: 30,
+  starstone: 80,
 };
 /** Nobody can sell these by mistake: they are won or given, and some of them only once. */
 export const KEPT = ['ember', 'cog', 'glass', 'string', 'silverantler'] as const satisfies readonly GoodId[];

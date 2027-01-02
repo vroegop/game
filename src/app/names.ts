@@ -71,6 +71,7 @@ export const QUEST_GROUP_PICTURES = {
   hunt: 'board',
   wild: 'dungeon',
   river: 'fish',
+  finds: 'heartwood',
   glory: 'statue4',
 } as const satisfies Record<QuestGroup, PictureId>;
 

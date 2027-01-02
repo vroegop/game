@@ -28,3 +28,19 @@ export function Gleam() {
     </div>
   );
 }
+
+/** A star on a tree that creaks or a piece that glints: tap it now. A hand shows how, for the first few times. */
+export function KnackStar() {
+  return (
+    <div ref={overlay.ref('knack')} className="knack">
+      <i />
+      <svg className="knack__star" viewBox="-30 -30 60 60" aria-hidden>
+        <path d="M0 -28Q3 -3 28 0Q3 3 0 28Q-3 3 -28 0Q-3 -3 0 -28Z" />
+      </svg>
+      <svg className="knack__hand" viewBox="0 0 48 56" aria-hidden>
+        <path d="M17 29V9a5 5 0 0 1 10 0v13l11 3a7 7 0 0 1 5 8l-2 11a10 10 0 0 1-10 8h-7a10 10 0 0 1-8-4L6 35a4.6 4.6 0 0 1 7-6z" />
+      </svg>
+      <b>Tap!</b>
+    </div>
+  );
+}

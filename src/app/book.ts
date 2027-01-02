@@ -1,6 +1,18 @@
 import type { PictureId } from '../assets/pictures';
 import type { CAPTAIN_IDS } from '../core/data';
 import {
+  BONES,
+  CURIOS,
+  ELDER,
+  ELDERS,
+  FIND_LEVELS,
+  MINERALS,
+  TREE_FIND,
+  type BoneId,
+  type CurioId,
+  type GeodeId,
+  type MineralId,
+  type TreeFindId,
   COAT_NAMES,
   COVE,
   CROPS,
@@ -65,6 +77,8 @@ import {
   type WoodId,
 } from '../core/data';
 import type { Game } from '../core/game';
+import type { HomeSim } from '../core/home/home';
+import type { Player } from '../core/player';
 import { landAt } from '../core/home/sea';
 import {
   animalPicture,
@@ -102,6 +116,8 @@ export const PAGE_PICTURES: Record<BookPageId, PictureId> = {
   places: 'map',
   friends: 'heart',
   fires: 'greatfire',
+  woods: 'nest',
+  deep: 'mammoth',
 };
 /** What a full page puts on the cabinet, as `EXHIBITS` in `render/craft/glory.ts` has it. */
 export const EXHIBIT_NAMES: Record<BookPageId, string> = {
@@ -117,6 +133,8 @@ export const EXHIBIT_NAMES: Record<BookPageId, string> = {
   places: 'a globe',
   friends: 'a red heart',
   fires: 'a lantern that never goes out',
+  woods: 'a golden nest',
+  deep: 'the head of a mammoth',
 };
 /** How a page begins, for who has nothing on it yet. */
 export const PAGE_BEGINS: Record<BookPageId, string> = {
@@ -132,6 +150,8 @@ export const PAGE_BEGINS: Record<BookPageId, string> = {
   places: 'Walk to parts of the map that you do not know',
   friends: 'Follow the smoke and give somebody a home',
   fires: 'Light the Great Fire in the middle of the isle',
+  woods: 'Look for nests and hollow trunks when you fell trees',
+  deep: 'Mine large deposits until a round stone falls out',
 };
 
 /** Where each wood grows and each rock lies. The level is added to it. */
@@ -204,8 +224,9 @@ const numbered = (id: string): [string, number] => {
 
 /** What a piece still waits for, or that it can be built. */
 export function pieceHow(id: PieceId): string {
-  const { needs, giftOf, plan, fourFires, masterOf, fromBook } = pieceInfo(id);
+  const { needs, giftOf, plan, fourFires, fromBones, masterOf, fromBook } = pieceInfo(id);
   if (fourFires) return 'Light all four Great Fires';
+  if (fromBones) return 'Put the whole mammoth together';
   if (giftOf) return `${folkInfo(giftOf).name} shows you at ${FAVORS.gift} hearts`;
   if (plan) return `${TRADER.name} swaps the plan for it in ${VILLAGE.name}`;
   if (masterOf) return `Master ${SKILLS[masterOf].name.toLowerCase()}`;
@@ -311,6 +332,71 @@ function friend(id: string): EntryWords {
   };
 }
 
+const HIDDEN: Record<TreeFindId, readonly [picture: PictureId, how: string]> = {
+  bees: ['honey', 'A golden nest under the leaves, with bees around it. Fell the tree for honey'],
+  nest: ['nest', 'It lies on top of round trees. Fell the tree for feathers'],
+  hollow: ['hollowtrunk', 'Something shines at the foot of a tree. There are coins in it'],
+};
+function inWoods(id: string, home: HomeSim): EntryWords {
+  if (id.startsWith('elder-')) {
+    const wood = id.slice(6) as WoodId;
+    const { name, where, needs } = ELDERS[wood];
+    const elder = home.elders.list.find((one) => one.id === wood)!;
+    return {
+      name,
+      picture: `elder-${wood}`,
+      how: `${where}. Heartwood from ${level(needs)} on`,
+      record: elder.found ? `${elder.left} of ${ELDER.holds} pieces of heartwood in it` : undefined,
+    };
+  }
+  if (id in TREE_FIND) {
+    const find = id as TreeFindId;
+    const [picture, how] = HIDDEN[find];
+    return {
+      name: TREE_FIND[find].name,
+      picture,
+      how: `${how}. From ${level(FIND_LEVELS[TREE_FIND[find].opens])} on`,
+    };
+  }
+  const { name, tells } = CURIOS[id as CurioId];
+  const isFound = home.player.finds.curios.includes(id as CurioId);
+  return {
+    name,
+    picture: id as CurioId,
+    how: isFound ? tells : 'Somebody hid it in a hollow trunk, long ago',
+    secret: true,
+  };
+}
+const IN_STONE: Record<GeodeId, string> = {
+  geode: 'Grows in geodes, from large deposits',
+  farstone: 'Grows in far geodes, from large deposits on the far isles',
+  starstone: 'Grows in star geodes, from fallen stars',
+};
+function inDeep(id: string, { finds }: Player, home: HomeSim): EntryWords {
+  if (id.startsWith('bone-')) {
+    const bone = id.slice(5) as BoneId;
+    const { name, where } = BONES[bone];
+    const isOut = home.bones.out.some((one) => one.id === bone);
+    return {
+      name: `Mammoth: ${lower(name)}`,
+      picture: `bone-${bone}`,
+      how: isOut
+        ? `It lay ${lower(where)}. Now it stands in ${VILLAGE.name}`
+        : `${where}. ${level(FIND_LEVELS.bones)}`,
+    };
+  }
+  const mineral = id as MineralId;
+  const { name, in: geode } = MINERALS[mineral];
+  const n = finds.minerals[mineral];
+  return {
+    name,
+    picture: mineral,
+    how: IN_STONE[geode],
+    record: n ? `${n} found` : undefined,
+    ...(geode === 'starstone' && { rarity: 'legend' as const }),
+  };
+}
+
 /** How one thing stands in the book: its name, its picture, how to get it, and what the player did with it. */
 export function entryWords(entry: EntryId, { player, home }: Game): EntryWords {
   const [page, id] = entry.split(':') as [BookPageId, string];
@@ -400,6 +486,10 @@ export function entryWords(entry: EntryId, { player, home }: Game): EntryWords {
         how: `Beat ${captainName(captain)} in ${dungeonInfo(dungeonOf(captain, rank)).name.replace('The', 'the')}`,
       };
     }
+    case 'woods':
+      return inWoods(id, home);
+    case 'deep':
+      return inDeep(id, player, home);
     case 'places':
       return place(id);
     case 'friends':

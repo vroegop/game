@@ -444,6 +444,85 @@ img {
   transition: scale 0.12s var(--bounce);
 }
 
+/* Tap now: on a tree that creaks, or on a piece that glints. */
+.knack > * {
+  position: absolute;
+}
+.knack i,
+.knack__star {
+  left: -34px;
+  top: -34px;
+  width: 68px;
+  height: 68px;
+}
+.knack i {
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(255 236 170 / 0.9), rgb(255 206 90 / 0.35) 45%, transparent);
+  animation: knack-glow 0.9s ease-in-out infinite alternate;
+}
+.knack__star {
+  fill: var(--white);
+  overflow: visible;
+  filter: drop-shadow(0 0 5px var(--gold)) drop-shadow(0 2px 1px rgb(29 18 56 / 0.5));
+  animation: knack-star 0.9s ease-in-out infinite alternate;
+}
+.knack__hand,
+.knack b {
+  display: none;
+}
+.knack--teaches .knack__hand {
+  display: block;
+  left: -2px;
+  top: 2px;
+  width: 42px;
+  height: 49px;
+  fill: var(--cream);
+  stroke: var(--ink-deep);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  overflow: visible;
+  transform-origin: 40% 100%;
+  animation: knack-tap 0.9s var(--bounce) infinite;
+}
+.knack--teaches b {
+  display: block;
+  left: -40px;
+  top: -66px;
+  width: 80px;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 22px;
+  color: var(--white);
+  -webkit-text-stroke: 5px var(--ink-deep);
+  paint-order: stroke fill;
+}
+@keyframes knack-glow {
+  from {
+    scale: 0.8;
+    opacity: 0.65;
+  }
+}
+@keyframes knack-star {
+  from {
+    scale: 0.55;
+    rotate: -14deg;
+  }
+  to {
+    rotate: 14deg;
+  }
+}
+@keyframes knack-tap {
+  0%,
+  60%,
+  100% {
+    transform: translate(10px, 10px) rotate(8deg);
+  }
+  25% {
+    transform: none;
+    scale: 0.92;
+  }
+}
+
 .debug {
   position: fixed;
   left: 8px;

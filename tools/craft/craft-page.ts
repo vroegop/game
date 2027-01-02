@@ -21,7 +21,12 @@ import {
   WebGLRenderer,
 } from 'three';
 import {
+  BONE_IDS,
   BOOK_PAGE_IDS,
+  CURIO_IDS,
+  GEODE_IDS,
+  MINERAL_IDS,
+  WOOD_IDS,
   CROP_IDS,
   DUNGEON_IDS,
   PROP_IDS,
@@ -65,6 +70,12 @@ import { stall } from '../../src/render/craft/stall';
 import { styled } from '../../src/render/craft/styles';
 import { timber } from '../../src/render/craft/timber';
 import { treeParts } from '../../src/render/craft/trees';
+import { bee, beesNest, birdsNest, hollowTrunk } from '../../src/render/craft/finds';
+import { geode, openGeode } from '../../src/render/craft/geodes';
+import { boneStand, diggings, lyingBones, mammoth, mammothPart } from '../../src/render/craft/oldBones';
+import { curio } from '../../src/render/craft/curios';
+import { inCase } from '../../src/render/craft/woodland';
+import { elderHeart, elderTree } from '../../src/render/craft/elderTree';
 import { VILLAGE_THINGS } from '../../src/core/home/villageLayout';
 import { hen } from '../../src/render/craft/village';
 import { partsOf as villageParts } from '../../src/render/home/villageView';
@@ -173,6 +184,52 @@ function subjects(models: Models): Record<string, () => Object3D> {
       CROP_IDS.flatMap((id) => [
         [`${id} young`, inBed(['wet', `${id}Young`])],
         [`${id} ripe`, inBed(['tilled', `${id}Ripe`])],
+      ]),
+    ),
+    'find bees': toCamera(of(beesNest())),
+    'find bee': of(bee()),
+    'find nest': of(birdsNest()),
+    'find hollow': toCamera(of(hollowTrunk(models))),
+    ...Object.fromEntries(GEODE_IDS.map((id) => [`geode ${id}`, of(geode(id))])),
+    ...Object.fromEntries(MINERAL_IDS.map((id) => [`mineral ${id}`, toCamera(of(openGeode(id)))])),
+    ...Object.fromEntries(CURIO_IDS.map((id) => [`curio ${id}`, () => curio(id)])),
+    ...Object.fromEntries(
+      (
+        [
+          'geode',
+          'farstone',
+          'starstone',
+          'heartwood',
+          'honey',
+          'mushroom',
+          'syrup',
+          'mushroomsoup',
+          'honeycake',
+          'waffles',
+        ] as const
+      ).map((id) => [`got ${id}`, () => goods(models, id)]),
+    ),
+    ...Object.fromEntries(
+      (['saptree', 'elderclock', 'mushroomlamp', 'crystalcase', 'tuskarch'] as const).map((id) => [
+        `made ${id}`,
+        of(pieceLook(models, id).parts),
+      ]),
+    ),
+    'made full case': () =>
+      new Group().add(
+        build(pieceLook(models, 'crystalcase').parts),
+        ...MINERAL_IDS.map((id) => build(inCase(id))),
+      ),
+    'bones mammoth': of(mammoth()),
+    'bones stand': () =>
+      new Group().add(build(boneStand()), ...BONE_IDS.slice(0, 4).map((id) => build(mammothPart(id)))),
+    ...Object.fromEntries(
+      BONE_IDS.map((id) => [`lying ${id}`, () => new Group().add(build(diggings()), build(lyingBones(id)))]),
+    ),
+    ...Object.fromEntries(
+      WOOD_IDS.map((id) => [
+        `elder ${id}`,
+        toCamera(() => new Group().add(build(elderTree(models, id)), build(elderHeart(id, 0.5)))),
       ]),
     ),
     ...Object.fromEntries(
@@ -392,6 +449,13 @@ function subjects(models: Models): Record<string, () => Object3D> {
     ...Object.fromEntries(STYLES.map((style) => [`house ${style}`, () => house(style)])),
   };
 }
+
+/** Turns the front (+z) to the camera. */
+const toCamera = (make: () => Object3D) => () => {
+  const object = make();
+  object.rotation.y = Math.PI / 4;
+  return new Group().add(object);
+};
 
 export interface CraftOptions {
   filter: string;

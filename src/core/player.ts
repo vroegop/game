@@ -27,6 +27,7 @@ import type { GameEvents } from './gameEvents';
 import { Energy, newEnergy, type EnergyState } from './rules/energy';
 import type { CropBook } from './home/fields';
 import { Book, newBook, type BookState, type PrizeId } from './rules/book';
+import { newFinds, type FindsState } from './rules/finds';
 import type { FishBook } from './rules/fishing';
 import { Hunts, newHunts, type HuntState } from './rules/hunts';
 import { Items, newItems, type Gear, type ItemsState } from './rules/items';
@@ -59,6 +60,8 @@ export interface PlayerState {
   energy: EnergyState;
   quests: QuestState;
   hunts: HuntState;
+  /** What they found in trees and stones. */
+  finds: FindsState;
   /** The collection book, and prizes that were picked up. */
   book: BookState;
 }
@@ -81,6 +84,7 @@ export const newPlayer = (): PlayerState => ({
   energy: newEnergy(),
   quests: newQuests(),
   hunts: newHunts(),
+  finds: newFinds(),
   book: newBook(),
 });
 
@@ -96,6 +100,7 @@ export class Player {
   readonly hunts: Hunts;
   readonly mastery: Mastery;
   readonly book: Book;
+  readonly finds: FindsState;
   private readonly events: Emitter<GameEvents>;
   private readonly timers: Timers;
   private readonly closing = new Set<QuestId>();
@@ -111,6 +116,7 @@ export class Player {
     this.quests = new Quests(state.quests);
     this.energy = new Energy(state.energy);
     this.hunts = new Hunts(state.hunts);
+    this.finds = { curios: [...state.finds.curios], minerals: { ...state.finds.minerals } };
     this.mastery = new Mastery(this.xp, this.quests);
     this.book = new Book(state.book, this.mastery);
     this.fitBackpack();
@@ -134,6 +140,7 @@ export class Player {
       energy: this.energy.save(),
       quests: this.quests.save(),
       hunts: this.hunts.save(),
+      finds: { curios: [...this.finds.curios], minerals: { ...this.finds.minerals } },
       book: this.book.save(),
     };
   }

@@ -56,6 +56,13 @@ const FROM: Record<Other, string> = {
   venison: 'From deer and stags. It takes a bow',
   antler: 'From stags. It takes a bow',
   silverantler: 'A gift of the white stag',
+  heartwood: 'From the heart of an elder tree. It grows back at night',
+  geode: 'Falls out of large deposits. Open it at an anvil',
+  farstone: 'From large deposits on the far isles. Open it at an anvil',
+  starstone: 'From fallen stars. Open it at an anvil',
+  honey: 'From trees with a nest of bees',
+  mushroom: 'In hollow trunks, and under elder trees',
+  syrup: 'Your syrup tree fills its bucket with it',
   fish: 'Every fish you catch counts for its size',
 };
 
@@ -90,6 +97,7 @@ const JOBS_FOR_IT: Record<JobForIt, { picture: PictureId; name: string }> = {
   jewel: { picture: 'plainring', name: 'Set it in a ring or a necklace' },
   mine: { picture: 'minecart', name: 'Better tools for the Deep Mine' },
   needle: { picture: 'needle', name: 'A needle' },
+  open: { picture: 'rosequartz', name: 'Break it open for a crystal' },
   better: { picture: 'anvil', name: 'A better anvil, furnace, mill or loom' },
 };
 /** Something that a material goes into, with its picture. */

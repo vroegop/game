@@ -1,6 +1,16 @@
 import * as z from 'zod/mini';
 import {
   BEST_RANK,
+  BONE_IDS,
+  BOOK_PAGE_IDS,
+  BOOK_STAGES,
+  CURIO_IDS,
+  MINERAL_IDS,
+  WOOD_IDS,
+  type BoneId,
+  type BookPageId,
+  type CurioId,
+  type MineralId,
   CAPTAIN_IDS,
   ENTRY_IDS,
   DUNGEON_IDS,
@@ -70,7 +80,7 @@ import type { Migrations } from './store';
  * To change the save format: raise SAVE_VERSION, change the schema, and add a migration keyed by
  * the old version. Never edit a migration that has shipped.
  */
-export const SAVE_VERSION = 61;
+export const SAVE_VERSION = 62;
 
 const count = z.int().check(z.nonnegative());
 const amount = z.number().check(z.nonnegative());
@@ -166,6 +176,12 @@ const player = z.object({
   book: z.object({
     found: z.array(z.enum(ENTRY_IDS as [EntryId, ...EntryId[]])),
     taken: z.array(z.enum(PRIZE_IDS as [PrizeId, ...PrizeId[]])),
+    full: z.array(z.enum(BOOK_PAGE_IDS as [BookPageId, ...BookPageId[]])),
+    stage: z.int().check(z.gte(0), z.lte(BOOK_STAGES.length)),
+  }),
+  finds: z.object({
+    curios: z.array(z.enum(CURIO_IDS as [CurioId, ...CurioId[]])),
+    minerals: z.partialRecord(z.enum(MINERAL_IDS as [MineralId, ...MineralId[]]), count),
   }),
 });
 
@@ -259,7 +275,7 @@ const home = z.object({
           perfect: z.boolean(),
         }),
       ),
-      pot: z.optional(z.object({ fish: count, left: amount })),
+      pot: z.optional(z.object({ n: count, left: amount })),
       furnace: z.optional(workQueue),
       loom: z.optional(workQueue),
       barn: z.optional(
@@ -348,6 +364,15 @@ const home = z.object({
     z.enum(FIRE_IDS as [FireId, ...FireId[]]),
     z.object({ x: place, z: place, step: count, left: goods, blows: count }),
   ),
+  elders: z.partialRecord(
+    z.enum(WOOD_IDS),
+    z.object({ spot: z.int().check(z.gte(0), z.lte(1)), left: count, found: z.boolean() }),
+  ),
+  bones: z.partialRecord(
+    z.enum(BONE_IDS as [BoneId, ...BoneId[]]),
+    z.object({ spot: z.int().check(z.gte(0), z.lte(1)), blows: count, found: z.boolean() }),
+  ),
+  kegs: count,
   mine: z.object({
     depth: amount,
     open: z.int().check(z.gte(1), z.lte(LAYERS.length)),
@@ -724,6 +749,11 @@ export const migrations: Migrations = {
     });
     return data;
   },
+  // Until version 62 trees and rocks gave only wood and ore, and the book had 244 places.
+  61: forGames((save) => {
+    richerWoods(save as unknown as SaveV61);
+    return save;
+  }),
 };
 
 interface SaveV58 {
@@ -744,6 +774,55 @@ function errandsInstead({ player: { stock }, home }: SaveV58): void {
   delete home.brought;
 }
 
+interface SaveV61 {
+  player: {
+    book: { found: string[]; taken: string[]; full?: string[]; stage?: number };
+    finds?: object;
+    quests: { counts: Record<string, number> };
+  };
+  home: {
+    elders?: object;
+    bones?: object;
+    kegs?: number;
+    pieces: { pot?: { fish?: number; n?: number; left: number } }[];
+  };
+}
+/** Places on each page of the book, before there was more to find. */
+const PAGES_V61: Record<string, number> = {
+  fish: 26,
+  crops: 7,
+  meals: 22,
+  animals: 15,
+  materials: 22,
+  stones: 7,
+  gear: 26,
+  home: 54,
+  trophies: 9,
+  places: 41,
+  friends: 11,
+  fires: 4,
+};
+/** What was full stays full, although there is more to find now. */
+function richerWoods({ player, home }: SaveV61): void {
+  const { found, taken } = player.book;
+  const on = (page: string) => found.filter((id) => id.startsWith(`${page}:`)).length;
+  player.book.full = Object.entries(PAGES_V61)
+    .filter(([page, n]) => taken.includes(`page:${page}`) || on(page) >= n)
+    .map(([page]) => page);
+  const all = Object.values(PAGES_V61).reduce((sum, n) => sum + n, 0);
+  player.book.stage = [0.25, 0.5, 0.75, 1].filter(
+    (part, i) => found.length >= Math.ceil(part * all) || taken.includes(`book:${i}`),
+  ).length;
+  player.finds = { curios: [], minerals: {} };
+  home.elders = {};
+  home.bones = {};
+  home.kegs = 0;
+  for (const { pot } of home.pieces) {
+    if (!pot) continue;
+    pot.n = pot.fish ?? 0;
+    delete pot.fish;
+  }
+}
 interface SaveV59 {
   player: {
     quests: { counts: Record<string, number>; done: string[]; pinned: string };

@@ -24,7 +24,7 @@ import { FireBook } from './FireBook';
 import { beside, Leafing } from './Leafing';
 import { Prize } from './Prize';
 
-/** Everything that there is to find, on twelve pages, with a prize for each and for the whole. */
+/** Everything that there is to find, on fourteen pages, with a prize for each and for the whole. */
 export function Book() {
   const page = useGame((s) => s.menu.page);
   const entry = useGame((s) => s.menu.entry);

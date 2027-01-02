@@ -18,6 +18,7 @@ import {
   type LivestockId,
   type QuestId,
   type SkillId,
+  type TreeFindId,
 } from '../../core/data';
 import type { FireSite, Landmark, Step } from '../../core/home/guide';
 import type { LandId } from '../../core/rules/stock';
@@ -51,6 +52,11 @@ const TRAINING: Partial<Record<SkillId, string>> = {
   smithing: 'Forge nails',
   crafting: 'Make arrows',
   carrying: 'Fell, mine and haul',
+};
+const HIDING: Record<TreeFindId, string> = {
+  bees: 'Fell the tree with the bees',
+  nest: 'Fell the tree with a nest in it',
+  hollow: 'Fell the tree with a hollow trunk',
 };
 function Words({ step }: { step: Step }) {
   switch (step.do) {
@@ -153,6 +159,22 @@ function Words({ step }: { step: Step }) {
       return 'Break the wall at the mine';
     case 'emptycart':
       return 'Empty the cart at the mine';
+    case 'creak':
+      return 'Fell a tree, and tap it when it leans';
+    case 'glint':
+      return 'Mine a deposit, and tap the piece that glints';
+    case 'hiding':
+      return HIDING[step.find];
+    case 'heartwood':
+      return 'Tap Cut heartwood';
+    case 'dig':
+      return 'Tap Dig';
+    case 'geode':
+      return 'Mine large deposits until a round stone falls out';
+    case 'opengeode':
+      return 'Open your geode at the anvil';
+    case 'syrup':
+      return step.ready ? 'Empty the bucket of your syrup tree' : 'The bucket fills up. Come back later';
     case 'setstone':
       return 'Set the stone at the anvil';
     case 'arrows':
@@ -252,6 +274,10 @@ function wayTo(landmark: Landmark, found: readonly LandmarkId[]): string | null 
       return FIND[landmark.who];
     case 'pen':
       return 'Go to the pen';
+    case 'elder':
+      return 'Follow the arrow to an elder tree';
+    case 'bones':
+      return 'Follow the arrow to old bones';
     case 'hunt':
       return 'Walk far from home, along the river';
     case 'wreck':

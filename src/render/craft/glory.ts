@@ -6,10 +6,12 @@ import { palette } from '../palette';
 import { eggs } from './barns';
 import { block, shapes, smooth } from './block';
 import { harvestGood, harvestMeal } from './farm';
+import { beesNest } from './finds';
 import { fishOf } from './fish';
 import { itemModel } from './gear';
 import { goods } from './goods';
 import { heart } from './greatFire';
+import { mammothHead } from './oldBones';
 import { garment } from './outfit';
 import { looseStone } from './stones';
 
@@ -27,8 +29,8 @@ const STEPS = [
   { y: 1.6, z: -0.36 },
 ] as const;
 const DEEP = 0.4;
-const WIDE = 1.72;
-const PLACES = 4;
+const WIDE = 1.86;
+const PLACES = 5;
 
 export function cabinet(): readonly Part[] {
   const g = new Group();
@@ -64,10 +66,10 @@ export function cabinet(): readonly Part[] {
   // Small plates of brass for the names.
   for (const { y, z } of STEPS)
     for (let i = 0; i < PLACES; i++)
-      box(gold, [spotOn(i), y - 0.02, z + DEEP / 2 + 0.02], [0.17, 0.07, 0.03], 0);
+      box(gold, [spotOn(i), y - 0.02, z + DEEP / 2 + 0.02], [0.15, 0.07, 0.03], 0);
   return bake(g);
 }
-const spotOn = (i: number) => (i - (PLACES - 1) / 2) * 0.4;
+const spotOn = (i: number) => (i - (PLACES - 1) / 2) * 0.352;
 
 /** What a full page puts on its place. */
 const EXHIBITS: Record<BookPageId, (models: Models) => Object3D> = {
@@ -124,6 +126,8 @@ const EXHIBITS: Record<BookPageId, (models: Models) => Object3D> = {
     block(g, hoop, { color: gold, at: [0, 0.78, 0], size: [0.56, 0.56, 0.56], turn: [0, 0.6, 0] });
     return g;
   },
+  woods: () => build(beesNest()),
+  deep: () => mammothHead(),
   friends: () => build(heart()),
   fires: () => {
     const g = new Group();
@@ -153,7 +157,7 @@ export function exhibit(models: Models, page: BookPageId): readonly Part[] {
   const object = new Group().add(EXHIBITS[page](models));
   const box = new Box3().setFromObject(object, true);
   const size = box.getSize(new Vector3());
-  const scale = Math.min((ROOM[page] ?? TALL) / size.y, 0.36 / Math.max(size.x, size.z));
+  const scale = Math.min((ROOM[page] ?? TALL) / size.y, 0.34 / Math.max(size.x, size.z));
   const middle = box.getCenter(new Vector3());
   const holder = new Group().add(object);
   object.position.set(-middle.x, -box.min.y, -middle.z);

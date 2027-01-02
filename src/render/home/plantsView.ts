@@ -1,8 +1,10 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { saplingSize, type Plant, type Rock, type Tree } from '../../core/home/plants';
 import { TREE_FALL_SECONDS } from '../../core/home/home';
-import type { Vec2 } from '../../core/math';
+import { pops } from '../../app/pops';
+import { distance, type Vec2 } from '../../core/math';
 import type { Flock } from '../engine/flock';
+import { frame, now, smooth } from '../engine/frame';
 import type { TreeKind } from '../../core/data';
 import { withLeaves } from '../craft/foliage';
 import { LEAVES_OF, treeParts } from '../craft/trees';
@@ -22,6 +24,9 @@ const scale = new Vector3();
 /** A tree further away than this never hides the hero. */
 const HIDES = 5.5;
 
+/** How far a tree leans over while it creaks. */
+const LEAN = 0.085;
+
 /** Rocks are in `SitesView`. */
 type Growing = Exclude<Plant, Rock>;
 interface Copy {
@@ -39,13 +44,15 @@ export class PlantsView implements View {
   private readonly copies = new Map<Growing, Copy>();
   private readonly flocks = new Map<string, Flock>();
   private version = -1;
+  /** The tree that creaks, how far it leans (0 to 1), and to where. */
+  private creaking: { tree: Tree; away: Vec2; part: number } | null = null;
   /** Trees that are see-through now. */
   private readonly inFront = new Set<Tree>();
 
   constructor(stage: Stage) {
     this.stage = stage;
     stage.on('treeHit', ({ tree, away }) => this.treeHit(tree, away));
-    stage.on('treeFalls', ({ tree, away }) => this.treeFalls(tree, away));
+    stage.on('treeFalls', ({ tree, away, clean }) => this.treeFalls(tree, away, clean));
     stage.on('treeDown', ({ tree, away }) => this.treeDown(tree, away));
     stage.on('treeGrown', ({ tree, from }) => {
       this.sync();
@@ -64,6 +71,7 @@ export class PlantsView implements View {
     const { plants, hero } = this.stage.game.home;
     if (plants.version !== this.version) this.sync();
     for (const sapling of plants.saplings) this.grow(sapling);
+    this.creak();
     const close = plants.near.around(hero.position, HIDES).filter((p): p is Tree => p.type === 'tree');
     for (const tree of new Set([...this.inFront, ...close])) this.uncover(tree, hero.position);
   }
@@ -181,21 +189,72 @@ export class PlantsView implements View {
     const copy = this.copies.get(tree);
     if (!copy || tree.hits <= 0) return;
     stage.stop(copy.tween);
-    copy.tween = stage.tween(0.45, (k) => this.tilt(tree, copy, away, 0.075 * Math.sin(k * 14) * (1 - k)));
+    copy.tween = stage.tween(
+      0.45,
+      (k) => this.tilt(tree, copy, away, 0.075 * Math.sin(k * 14) * (1 - k) + this.leanOf(tree)),
+      () => (copy.tween = null),
+    );
   }
-  private treeFalls(tree: Tree, away: Vec2): void {
+  /** A tree that is nearly through leans away from the hero and sways, until it falls or the hero goes. */
+  private creak(): void {
+    const { stage } = this;
+    const { hero, knack } = stage.game.home;
+    const { tree } = knack;
+    if (tree && this.creaking?.tree !== tree) {
+      const d = Math.max(0.01, distance(tree, hero.position));
+      const away = { x: (tree.x - hero.position.x) / d, z: (tree.z - hero.position.z) / d };
+      if (this.creaking) this.straighten(this.creaking.tree);
+      this.creaking = { tree, away, part: 0 };
+    }
+    const { creaking } = this;
+    if (!creaking) return;
+    const copy = this.copies.get(creaking.tree);
+    if (!copy) return void (this.creaking = null);
+    const goal = tree === creaking.tree ? 1 : 0;
+    creaking.part += (goal - creaking.part) * smooth(5);
+    if (!goal && creaking.part < 0.02) {
+      this.creaking = null;
+      return this.straighten(creaking.tree);
+    }
+    if (!copy.tween) this.tilt(creaking.tree, copy, creaking.away, this.leanOf(creaking.tree));
+    if (goal && now(7))
+      stage.chips.burst({ x: creaking.tree.x, y: 1, z: creaking.tree.z }, palette.chips, 1, {
+        speed: 2,
+        up: 2,
+      });
+  }
+  private leanOf(tree: Tree): number {
+    const { creaking } = this;
+    if (creaking?.tree !== tree) return 0;
+    return (
+      creaking.part * (LEAN + 0.022 * Math.sin(frame.time * 9) * (0.6 + 0.4 * Math.sin(frame.time * 2.3)))
+    );
+  }
+  private straighten(tree: Tree): void {
+    const copy = this.copies.get(tree);
+    if (copy && !copy.tween) this.tilt(tree, copy, { x: 1, z: 0 }, 0);
+  }
+  private treeFalls(tree: Tree, away: Vec2, clean: boolean): void {
     const { stage } = this;
     const copy = this.copies.get(tree);
     if (!copy) return;
     // It has left the simulation, so from here this tween owns the copy.
     this.copies.delete(tree);
     stage.stop(copy.tween);
-    // It comes to rest on the slope.
-    const rise = stage.heightAt(tree.x + away.x * 4, tree.z + away.z * 4) - stage.heightAt(tree.x, tree.z);
-    const end = Math.PI * 0.485 - Math.atan(rise / 4);
+    const { seconds, end } = fallen(stage, tree, away);
+    const start = this.leanOf(tree);
+    if (this.creaking?.tree === tree) this.creaking = null;
+    if (clean) {
+      const at = { x: tree.x - away.x * 0.5, y: 1, z: tree.z - away.z * 0.5 };
+      stage.shake(0.12);
+      stage.chips.burst(at, palette.chips, 18, { speed: 5, up: 4 });
+      stage.sparks.burst(at, [palette.gold, palette.goldLight], 16, { speed: 5, up: 4 });
+      const on = stage.toScreen(tree.x, 2.6, tree.z);
+      if (on) pops.emit('float', { ...on, text: 'Clean fall! +1 log', tone: 'gold' });
+    }
     stage.tween(
-      TREE_FALL_SECONDS,
-      (k) => this.tilt(tree, copy, away, end * k ** 3),
+      seconds,
+      (k) => this.tilt(tree, copy, away, start + (end - start) * k ** 3),
       () =>
         stage.tween(
           0.3,
@@ -225,6 +284,12 @@ export class PlantsView implements View {
       spread: 1,
     });
   }
+}
+
+/** How far a tree that falls turns, and in how many seconds. It comes to rest on the slope. */
+export function fallen(stage: Stage, { x, z }: Vec2, away: Vec2): { seconds: number; end: number } {
+  const rise = stage.heightAt(x + away.x * 4, z + away.z * 4) - stage.heightAt(x, z);
+  return { seconds: TREE_FALL_SECONDS, end: Math.PI * 0.485 - Math.atan(rise / 4) };
 }
 
 /** Height of a full-grown tree, for the arrow above it. */

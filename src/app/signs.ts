@@ -1,6 +1,9 @@
 import type { PictureId } from '../assets/pictures';
 import {
   dungeonInfo,
+  ELDER,
+  ELDERS,
+  FIND_LEVELS,
   entries,
   GOODS,
   GREAT_FIRES,
@@ -18,6 +21,7 @@ import {
   VILLAGE,
   WAYS,
   type DeedId,
+  type WoodId,
   type DungeonId,
   type FireId,
   type Goods,
@@ -81,6 +85,8 @@ function aboutPlace(name: string, game: Game): SignWords | null {
   if (name in LANDMARKS) return aboutLandmark(name as LandmarkId, game);
   if (name.startsWith('fire-') && name.slice(5) in GREAT_FIRES)
     return aboutFire(name.slice(5) as FireId, game);
+  if (name.startsWith('elder-')) return aboutElder(name.slice(6) as WoodId, game);
+  if (name.startsWith('bone-')) return aboutBones(game);
   const dungeon = name.replace('dungeon-', '');
   if (isDungeon(dungeon)) return aboutDungeon(dungeon, game);
   switch (name) {
@@ -197,6 +203,30 @@ function aboutLandmark(id: LandmarkId, game: Game): SignWords {
   const step = steps[repairs.stepOf(id)];
   const now = step && 'label' in step ? ` Next: ${lowerFirst(step.label)}.` : ' Bring this:';
   return { ...about, why: `A ruin. Repair it for ${lowerFirst(gives)}.${now}`, goods: left, quest };
+}
+
+function aboutElder(id: WoodId, game: Game): SignWords | null {
+  const elder = game.home.elders.list.find((one) => one.id === id);
+  if (!elder) return null;
+  const { name, needs } = ELDERS[id];
+  const wood = GOODS[id].name.toLowerCase();
+  const why = !game.player.meets(needs)
+    ? `The oldest tree of its kind. You can cut heartwood here from woodcutting ${needs.level}.`
+    : elder.left
+      ? `Has ${elder.left} of ${ELDER.holds} pieces of heartwood, and gives ${wood} too. One grows back every night.`
+      : 'Its heart is empty. One piece of heartwood grows back every night.';
+  return { picture: `elder-${id}`, name, why, quest: questFor(game, 'elders', 'heartwood') };
+}
+function aboutBones(game: Game): SignWords {
+  const open = game.player.meets(FIND_LEVELS.bones);
+  return {
+    picture: 'bones',
+    name: 'Old bones',
+    why: open
+      ? 'Something huge lies in the ground here. Dig it out, and it goes to the village.'
+      : `Something huge lies in the ground here. Dig it out from mining ${FIND_LEVELS.bones.level}.`,
+    quest: questFor(game, 'bones'),
+  };
 }
 
 function aboutDungeon(id: DungeonId, game: Game): SignWords {

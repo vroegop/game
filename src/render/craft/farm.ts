@@ -766,6 +766,98 @@ const MEALS = {
     block(g, round, { color: cream, at: [0, 0.51, 0], size: [0.12, 0.07, 0.12] });
     block(g, round, { color: cake, at: [0, 0.6, 0], size: [0.09, 0.085, 0.09] });
   },
+  mushroomsoup: (g: Group, models: Models) => {
+    bowl(g, models, palette.meals.creamsoup);
+    for (const [x, z, size, lean] of [
+      [-0.14, 0.05, 0.95, 0.5],
+      [0.14, 0.12, 0.75, -0.6],
+      [0.05, -0.17, 0.8, 0.9],
+    ] as const)
+      add(g, models.make('mushroom', size), [x, 0.22, z], [0.3, x * 9, lean]);
+    herb(g, 0.02, 0.0, 0.17);
+    herb(g, -0.2, -0.13, 0.14);
+  },
+  honeycake: (g: Group, models: Models) => {
+    const { crust, crustLight } = palette.meals;
+    const { honey, light } = palette.honeyPot;
+    g.add(models.make('plate', 1.2));
+    block(g, shapes.cylinder, {
+      color: crust,
+      ends: crustLight,
+      at: [0, 0.25, 0],
+      size: [0.4, 0.28, 0.4],
+      worn: 0.06,
+    });
+    block(g, disc, { color: honey, at: [0, 0.4, 0], size: [0.34, 0.045, 0.34] });
+    for (const [a, long] of [
+      [0.3, 0.14],
+      [1.2, 0.08],
+      [-0.6, 0.1],
+      [2.9, 0.12],
+    ] as const)
+      block(g, round, {
+        color: light,
+        at: [Math.sin(a) * 0.385, 0.38 - long * 0.6, Math.cos(a) * 0.385],
+        size: [0.06, long, 0.05],
+      });
+    // A piece of comb on top, and a bee of almonds.
+    for (const [x, z] of [
+      [0, 0],
+      [0.14, 0.08],
+      [-0.14, 0.08],
+      [0, 0.16],
+      [0, -0.16],
+      [0.14, -0.08],
+      [-0.14, -0.08],
+    ] as const)
+      block(g, new CylinderGeometry(1, 1, 1, 6), {
+        color: x === 0 && z === 0 ? light : honey,
+        at: [x, 0.455, z],
+        size: [0.074, 0.07, 0.074],
+      });
+  },
+  waffles: (g: Group, models: Models) => {
+    const [top, side] = palette.meals.pancake;
+    const { butter } = palette.meals;
+    const { syrup } = palette;
+    g.add(models.make('plate', 1.2));
+    for (const [y, x, turn] of [
+      [0.13, -0.05, 0.25],
+      [0.25, 0.05, -0.15],
+    ] as const) {
+      const one = new Group();
+      block(one, shapes.box, { color: side, at: [0, 0, 0], size: [0.66, 0.07, 0.56], worn: 0.03 });
+      for (let i = 0; i < 4; i++) {
+        block(one, shapes.box, {
+          color: top,
+          at: [-0.255 + i * 0.17, 0.045, 0],
+          size: [0.055, 0.06, 0.56],
+          worn: 0.015,
+        });
+        if (i < 4)
+          block(one, shapes.box, {
+            color: top,
+            at: [0, 0.046, -0.21 + i * 0.14],
+            size: [0.66, 0.06, 0.05],
+            worn: 0.015,
+          });
+      }
+      add(g, one, [x, y, 0], [0, turn, 0]);
+    }
+    block(g, round, { color: syrup.light, at: [0.06, 0.325, 0.02], size: [0.21, 0.025, 0.17] });
+    for (const [x, z, long] of [
+      [0.14, 0.27, 0.1],
+      [-0.07, 0.26, 0.06],
+    ] as const)
+      block(g, round, { color: syrup.light, at: [x, 0.31 - long * 0.6, z], size: [0.05, long, 0.045] });
+    block(g, shapes.box, {
+      color: butter,
+      at: [0.05, 0.375, 0],
+      size: [0.15, 0.08, 0.15],
+      turn: [0, 0.6, 0.06],
+      worn: 0.025,
+    });
+  },
 } satisfies Record<string, (this: void, g: Group, models: Models) => void>;
 export type HarvestMeal = keyof typeof MEALS;
 export const harvestMeal = (models: Models, id: HarvestMeal): Group => made((g) => MEALS[id](g, models));

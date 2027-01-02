@@ -61,6 +61,8 @@ interface Piece {
   grows?: TreeKind;
   /** Comes with a skill that the player mastered. */
   masterOf?: SkillId;
+  /** Opens when every old bone stands in the village. */
+  fromBones?: true;
   /** Comes with the first full page of the collection book, or with the first quarter of it. */
   fromBook?: 'page' | 'quarter';
   /** The legend that hangs here. It was caught, and costs nothing. */
@@ -174,6 +176,14 @@ export const PIECES = {
     cost: { willow: 6, ironbar: 1 },
     needs: { skill: 'fishing', level: 25 },
     note: 'Place it by the water. It catches fish while you are away',
+  },
+  saptree: {
+    name: 'Syrup tree',
+    kind: 'thing',
+    cost: { amberwood: 4, heartwood: 1, ironbar: 1 },
+    outdoors: true,
+    needs: { skill: 'woodcutting', level: 35 },
+    note: 'A tree with a tap. Its bucket fills with syrup while you are away',
   },
   anvil: { name: 'Anvil', kind: 'thing', cost: { stone: 4, wood: 2 }, note: 'Forges tools' },
   wall: {
@@ -635,6 +645,38 @@ export const PIECES = {
     fourFires: true,
     note: 'A little of every Great Fire, for beside your bed',
   },
+  elderclock: {
+    name: 'Heartwood clock',
+    kind: 'thing',
+    cost: { heartwood: 5, oak: 4, bronzebar: 1 },
+    comfort: 2,
+    needs: { skill: 'woodcutting', level: 25 },
+    note: 'It ticks as slowly as the tree grew',
+  },
+  mushroomlamp: {
+    name: 'Mushroom lamp',
+    kind: 'thing',
+    cost: { mushroom: 6, heartwood: 1 },
+    comfort: 1,
+    needs: { skill: 'woodcutting', level: 25 },
+    note: 'Three caps that glow in the dark',
+  },
+  crystalcase: {
+    name: 'Crystal case',
+    kind: 'thing',
+    cost: { heartwood: 2, oak: 6, nails: 6 },
+    comfort: 2,
+    needs: { skill: 'mining', level: 25 },
+    note: 'Every kind of crystal that you find gets a place in it',
+  },
+  tuskarch: {
+    name: 'Mammoth gate',
+    kind: 'thing',
+    cost: { stone: 20, oak: 8 },
+    outdoors: true,
+    fromBones: true,
+    note: 'Two great tusks with a lantern between them. Walk right through',
+  },
   /** They tell what the player did, and give nothing else. So they have no comfort, and are no furniture for the book. */
   showcase: {
     name: 'Collector’s cabinet',
@@ -1043,11 +1085,17 @@ const SLIM: readonly PieceId[] = [
   'spiritlamp',
   'scarecrow',
   'armorstand',
+  'mushroomlamp',
   ...MASTER_BANNERS,
 ];
 /** Slim things leave more room to walk past, and nobody walks around a rug or a field. */
 export const pieceRadius = (id: PieceId) =>
-  id === 'rug' || id === 'cowrug' || id === 'woolrug' || id === 'roundrug' || id === 'field'
+  id === 'rug' ||
+  id === 'cowrug' ||
+  id === 'woolrug' ||
+  id === 'roundrug' ||
+  id === 'field' ||
+  id === 'tuskarch'
     ? 0
     : SLIM.includes(id)
       ? 0.35

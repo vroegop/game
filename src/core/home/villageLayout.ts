@@ -72,6 +72,7 @@ export type VillageThing =
   | 'anvil'
   | 'waystone'
   | 'boatOnLand'
+  | 'plinth'
   | 'jetty';
 
 export interface Standing extends Vec2 {
@@ -121,6 +122,7 @@ const SOLID: Partial<Record<VillageThing, readonly [wide: number, deep: number]>
   anvil: [0.45, 0.35],
   waystone: [0.75, 0.75],
   boatOnLand: [0.9, 1.7],
+  plinth: [3.4, 1.5],
   treeRound: [0.4, 0.4],
   treeRoundAutumn: [0.4, 0.4],
   treeBlock: [0.4, 0.4],
@@ -148,6 +150,8 @@ const TOWN: readonly Put[] = [
   ['cottageGold', -8.4, 14.8, 1, HOUSE],
   ['stables', -10.6, 25, 1.15, HOUSE * 0.85],
 ];
+/** Where the mammoth stands that the player digs up, part by part. */
+const BONE_YARD: Place = [9, 32];
 const DETAILS: readonly Put[] = [
   // The road in from the south.
   ['arch', 0.5, 23.4, 0],
@@ -226,6 +230,8 @@ const DETAILS: readonly Put[] = [
   ['hay', -4.9, 27, 1.7, 5.4],
   ['trough', -5.4, 30, 1.1, GOODS * 1.2],
   ['horseBrown', -2.9, 30.6, -1.4, 4],
+  // Room for something large, across the road from the stables.
+  ['plinth', ...BONE_YARD],
   // The bay.
   ['jetty', -23, 0.4, -Math.PI / 2],
   ['boatOnLand', -20, 6, 0.7],
@@ -330,6 +336,9 @@ const LATER: readonly (readonly Put[])[] = [
   ],
   [['statue', 0, 0, 0, 0.92]],
 ];
+
+/** On its plinth, with its long side to the camera. It looks to the right. */
+export const MAMMOTH = { ...inVillage(BONE_YARD), turn: turned(0), top: 0.18, size: 1 } as const;
 
 const stand =
   (step: number) =>

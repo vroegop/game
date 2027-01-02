@@ -7,6 +7,7 @@ export const GOODS = {
   blossom: { name: 'Blossom wood' },
   frostpine: { name: 'Frostpine' },
   starwood: { name: 'Starwood' },
+  heartwood: { name: 'Heartwood' },
   stone: { name: 'Stone' },
   ore: { name: 'Copper ore' },
   bar: { name: 'Copper bar' },
@@ -29,6 +30,9 @@ export const GOODS = {
   sapphire: { name: 'Sapphire' },
   amethyst: { name: 'Amethyst' },
   diamond: { name: 'Diamond' },
+  geode: { name: 'Geode' },
+  farstone: { name: 'Far geode' },
+  starstone: { name: 'Star geode' },
   nails: { name: 'Nails' },
   arrow: { name: 'Arrows' },
   featherarrow: { name: 'Feathered arrows' },
@@ -45,6 +49,9 @@ export const GOODS = {
   tomato: { name: 'Tomatoes' },
   wheat: { name: 'Wheat' },
   pumpkin: { name: 'Pumpkins' },
+  honey: { name: 'Honey' },
+  mushroom: { name: 'Mushrooms' },
+  syrup: { name: 'Syrup' },
   flour: { name: 'Flour' },
   cloth: { name: 'Cloth' },
   carrotseed: { name: 'Carrot seeds' },
@@ -90,6 +97,9 @@ export const GOODS = {
   cake: { name: 'Cream cake' },
   venisonroast: { name: 'Roast venison' },
   gamepie: { name: 'Hunter’s pie' },
+  mushroomsoup: { name: 'Mushroom soup' },
+  honeycake: { name: 'Honey cakes' },
+  waffles: { name: 'Syrup waffles' },
 } as const;
 
 export type GoodId = keyof typeof GOODS;

@@ -24,6 +24,12 @@ import {
   pieceInfo,
   STYLED,
   type CapeId,
+  CURIOS,
+  MINERALS,
+  type BoneId,
+  type CurioId,
+  type MineralId,
+  type WoodId,
   type FishId,
   type GoodId,
   type PieceId,
@@ -36,6 +42,12 @@ import { seaStone } from '../../src/render/craft/pebbles';
 import { block, shapes } from '../../src/render/craft/block';
 import { BOWL_FIRE, BOWLS, entrance, fireBowl } from '../../src/render/craft/entrance';
 import { capeParts } from '../../src/render/craft/capes';
+import { curio } from '../../src/render/craft/curios';
+import { elderHeart, elderTree } from '../../src/render/craft/elderTree';
+import { birdsNest, hollowTrunk } from '../../src/render/craft/finds';
+import { openGeode } from '../../src/render/craft/geodes';
+import { powderKeg } from '../../src/render/craft/mining';
+import { diggings, lyingBones, mammothHead, mammothPart } from '../../src/render/craft/oldBones';
 import { chart } from '../../src/render/craft/chart';
 import { dock } from '../../src/render/craft/dock';
 import { book } from '../../src/render/craft/glory';
@@ -249,7 +261,28 @@ function subject(models: Models, id: PictureId): readonly [Object3D, Direction] 
   if (/^statue[2-4]$/.test(id)) return [build(pieceLook(models, id as LookId).parts), [0.55, 0.4, 1.5]];
   if (id === 'statue' || id === 'showcase' || id.startsWith('banner'))
     return [build(pieceLook(models, id as LookId).parts), [0.55, 0.4, 1.5]];
+  if (id.startsWith('elder-')) {
+    const wood = id.slice(6) as WoodId;
+    return [build([...elderTree(models, wood), ...elderHeart(wood, 0)]), [0.12, 0.3, 1.5]];
+  }
+  if (id.startsWith('bone-')) {
+    const bone = id.slice(5) as BoneId;
+    const isSmall = bone === 'neck' || bone === 'tail';
+    return [build(isSmall ? lyingBones(bone) : mammothPart(bone)), [-0.35, isSmall ? 0.9 : 0.25, 1.5]];
+  }
+  if (id in MINERALS) return [build(openGeode(id as MineralId)), [0.15, 0.75, 1.5]];
+  if (id in CURIOS) return [curio(id as CurioId), [0.35, 0.5, 1.5]];
   switch (id) {
+    case 'nest':
+      return [build(birdsNest()), [0.3, 1, 1.5]];
+    case 'hollowtrunk':
+      return [build(hollowTrunk(models)), [0.25, 0.3, 1.5]];
+    case 'powderkeg':
+      return [powderKeg(), [0.3, 0.4, 1.5]];
+    case 'bones':
+      return [build([...lyingBones('ribs'), ...diggings()]), [0.3, 0.7, 1.5]];
+    case 'mammoth':
+      return [mammothHead(), [0.5, 0.25, 1.5]];
     case 'book':
       return [book(), [0.5, 0.9, 1.5]];
     case 'fern':

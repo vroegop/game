@@ -1,14 +1,18 @@
 import type { PictureId } from '../assets/pictures';
 import {
+  BAITS,
   BOOSTS,
   GOODS,
   itemInfo,
   itemOf,
   pieceInfo,
   SMELT,
+  SPELLS,
   STYLES,
   TIERS,
   type BoostId,
+  type FindLevelId,
+  type SpellId,
   type Unlock,
 } from '../core/data';
 import { itemPicture } from './names';
@@ -40,6 +44,26 @@ const CATCHES = {
   master: ['The King of the Deep', 'deepking'],
 } as const;
 
+const FINDS: Record<FindLevelId, readonly [name: string, picture: PictureId]> = {
+  creak: ['Tap a tree that creaks for one more log', 'tree'],
+  nest: ['Nests of bees and birds in trees', 'nest'],
+  hollow: ['Hollow trunks with something in them', 'hollowtrunk'],
+  elder: ['Heartwood from elder trees', 'heartwood'],
+  two: ['Two finds in one tree', 'honey'],
+  elderstar: ['Heartwood from the Elder Star', 'starwood'],
+  glint: ['Tap a glinting piece and two break', 'pick2'],
+  geode: ['Geodes in large deposits', 'geode'],
+  bones: ['Dig up old bones', 'bones'],
+  farstone: ['Rare geodes on the far isles', 'farstone'],
+  powder: ['A powder keg breaks five pieces', 'powderkeg'],
+  starstone: ['Star geodes in fallen stars', 'starstone'],
+};
+const SPELL_PICTURES: Record<SpellId, PictureId> = {
+  fire: 'spellFire',
+  ice: 'spellIce',
+  lightning: 'spellLightning',
+};
+
 /** What a skill level opens, in words. */
 export function unlockName(unlock: Unlock): string {
   switch (unlock.type) {
@@ -61,6 +85,12 @@ export function unlockName(unlock: Unlock): string {
       return GOODS[unlock.id].name;
     case 'boost':
       return `${BOOSTS[unlock.id].name} in a dungeon`;
+    case 'find':
+      return FINDS[unlock.id][0];
+    case 'spell':
+      return `${SPELLS[unlock.id].name}, a spell for your staff`;
+    case 'bait':
+      return `${BAITS[unlock.id].name} as bait`;
     case 'hunt':
       return 'The white stag shows itself';
     case 'catch':
@@ -79,6 +109,12 @@ export function unlockPicture(unlock: Unlock): PictureId {
       return BOOST_PICTURES[unlock.id];
     case 'catch':
       return CATCHES[unlock.id][1];
+    case 'find':
+      return FINDS[unlock.id][1];
+    case 'spell':
+      return SPELL_PICTURES[unlock.id];
+    case 'bait':
+      return BAITS[unlock.id].good;
     default:
       return unlock.id;
   }

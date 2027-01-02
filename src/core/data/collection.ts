@@ -2,6 +2,7 @@ import { FURNITURE, STYLES, pieceInfo, type StyleId } from './building';
 import { BEST_RANK, CAPTAIN_IDS } from './captains';
 import { BAR_IDS } from './crafting';
 import { CROP_IDS } from './farming';
+import { BONE_IDS, CURIO_IDS, MINERAL_IDS, TREE_FINDS } from './finds';
 import { FISH_IDS } from './fishing';
 import { FOLK_IDS } from './folk';
 import { MEAL_IDS } from './food';
@@ -30,7 +31,7 @@ const styles = Object.keys(STYLES) as StyleId[];
 const each = (n: number) => Array.from({ length: n }, (_, i) => i);
 
 /**
- * The collection book: everything that there is to find, catch, grow, make and meet, on twelve pages. A page that is full
+ * The collection book: everything that there is to find, catch, grow, make and meet, on fourteen pages. A page that is full
  * gives gems once, and puts something on the shelves of the collector's cabinet. Something new that the player can have
  * only has to come in the list that it belongs to, and it stands in the book by itself.
  */
@@ -77,6 +78,18 @@ export const BOOK = {
   },
   friends: { name: 'Friends', gems: 30, ids: [...HELPER_IDS, ...FOLK_IDS] },
   fires: { name: 'Great Fires', gems: 40, ids: FIRE_IDS },
+  /** Elder trees are `elder-` and their wood, then what a tree can hide. */
+  woods: {
+    name: 'Secrets of the woods',
+    gems: 40,
+    ids: [...WOOD_IDS.map((id) => `elder-${id}`), ...TREE_FINDS, ...CURIO_IDS],
+  },
+  /** Old bones are `bone-` and their name. */
+  deep: {
+    name: 'Crystals and bones',
+    gems: 50,
+    ids: [...MINERAL_IDS, ...BONE_IDS.map((id) => `bone-${id}`)],
+  },
 } as const satisfies Record<string, { name: string; gems: number; ids: readonly string[] }>;
 export type BookPageId = keyof typeof BOOK;
 export const BOOK_PAGE_IDS = Object.keys(BOOK) as BookPageId[];
