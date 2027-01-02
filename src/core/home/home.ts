@@ -1,4 +1,5 @@
 import {
+  SWING,
   BAR_IDS,
   CELL,
   DOCK_COST,
@@ -1285,8 +1286,9 @@ export class HomeSim {
     this.takeTool(tool);
     const bareFlint = isTree && !player.gear.axe;
     hero.look(target);
-    hero.perform(isTree ? 'chop' : 'mine', {
-      speed: player.speed(isTree ? 'woodcutting' : 'mining') * 1.7,
+    const move = isTree ? 'chop' : 'mine';
+    hero.perform(move, {
+      speed: player.speed(isTree ? 'woodcutting' : 'mining') * SWING[move],
       onImpact: () => {
         if (this.plants.has(target))
           this.hit(target, bareFlint ? FLINT_POWER : TOOL_POWER[player.gear[tool]]);

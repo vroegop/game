@@ -1,4 +1,5 @@
 import {
+  SWING,
   DEEP_MINE,
   entries,
   HELPER_IDS,
@@ -387,7 +388,7 @@ export class DeepMine {
     this.home.holdFor('mine');
     hero.look(at);
     hero.perform('mine', {
-      speed: player.speed('mining') * 1.7,
+      speed: player.speed('mining') * SWING.mine,
       onImpact: () => {
         if (state.wall === null) return;
         state.wall -= 1;
