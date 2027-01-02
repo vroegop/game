@@ -182,7 +182,7 @@ new things that repeat the flag that fits. An `assortment` with `farCells` shows
 - **A helper to find:** `core/data/helpers.ts` with a camp and what they say, a quest, and how they look in
   `render/home/helpersView.ts`.
 - **What a helper can fetch:** `FINDS` in `core/data/errands.ts`, with the deed that shows that the player knows it. How much a haul is worth, how long it takes and what
-  is on each card are `ERRAND` there and `core/rules/errands.ts`, which counts with `worthOf`. The day of a helper is `core/home/helpers.ts`, and their menu is `HelperMenu` in `StationMenu.tsx`.
+  is on each card are `ERRAND` there and `core/rules/errands.ts`, which counts with `effortOf`: the price, or more for what is `HARD_WON`. The day of a helper is `core/home/helpers.ts`, and their menu is `HelperMenu` in `StationMenu.tsx`.
 - **A neighbour:** `core/data/folk.ts` with a camp, wishes, a gift, requests and thanks, at the end of `FOLK_IDS` because the
   order numbers their beds. Then `met:` and `home:` quests, a look in `LOOKS_OF`, a move in `core/home/folk.ts`, what they
   give in `craft`, a portrait and where they camp in `app/feedback.ts`. A request alone is one line in their `favors`.
@@ -264,6 +264,7 @@ overshoots a little and settles fast.
 | They show three hauls, and never a list of everything               | As with the boosts of a trip: three cards are a choice in two seconds, and other ones come in the morning.                                                                                               |
 | A haul grows with every level of the player                         | Randy's rule. All skills count, so whatever somebody does makes helpers better, and building adds a bit. Randy's examples are the size at the start.                                                     |
 | Helpers bring only what the player has found before                 | Finding something stays with the player. The newest wood and ore come most, and what there is little of.                                                                                                 |
+| What is hard to get comes a few at a time                           | Randy's rule, for fish and milk. A haul counts what it takes to get something and not its price, so hard-won goods stay special and wood and ore are the bulk.                                           |
 | They hold a haul for as long as it takes                            | Nobody should feel late. What the chest has no room for lies on the ground beside them, so a tap never loses anything.                                                                                   |
 | Somebody who was out at night is rested in the morning              | Sleeping early would otherwise cost a whole day.                                                                                                                                                         |
 | Work in the mine, with animals or on an errand excludes the others  | It is a choice what somebody is good for. A building site goes first, because quests wait for it, and the errand is not lost.                                                                            |

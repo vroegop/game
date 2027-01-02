@@ -1,4 +1,5 @@
 import type { GoodId } from './goods';
+import { worthOf } from './market';
 import type { DeedId } from './quests';
 
 /** Where a helper goes for the player, which says what most of the haul is. In the order of the cards. */
@@ -14,7 +15,7 @@ export const ERRAND = {
   /** Seconds that a helper is away. */
   seconds: 150,
   /**
-   * What a haul is worth (`worthOf`): at first, more for every level that the player gained in any skill, and never
+   * What a haul is worth (`effortOf`): at first, more for every level that the player gained in any skill, and never
    * more than `most`. It is about half of what the player gathers on a day of that time.
    */
   worth: { first: 24, perLevel: 0.9, most: 340 },
@@ -29,6 +30,36 @@ export const ERRAND = {
   /** How likely the newest wood or ore is on a card, then the one before it, and so on. */
   newest: [1, 0.75, 0.45, 0.2, 0.1],
 } as const;
+
+/**
+ * What takes the player more than its price says counts for this much in a haul. Wood and ore follow their price, which
+ * comes to about three blows a point. The rest asks for a catch, a hunt, a day in the field, a wait or a voyage.
+ */
+const HARD_WON: Partial<Record<GoodId, number>> = {
+  gold: 10,
+  crystal: 13,
+  star: 22,
+  carrot: 6,
+  potato: 7,
+  onion: 8,
+  cotton: 9,
+  tomato: 10,
+  wheat: 12,
+  pumpkin: 45,
+  fish: 16,
+  egg: 16,
+  wool: 24,
+  milk: 30,
+  feather: 8,
+  chicken: 24,
+  mutton: 28,
+  hide: 30,
+  beef: 30,
+  venison: 45,
+};
+export const isHardWon = (good: GoodId): boolean => good in HARD_WON;
+/** What one piece counts for in a haul, next to the one point of plain wood. */
+export const effortOf = (good: GoodId): number => HARD_WON[good] ?? worthOf(good);
 
 interface Find {
   good: GoodId;
