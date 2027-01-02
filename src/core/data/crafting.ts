@@ -224,7 +224,7 @@ const ROD: GearInfo = {
   skill: 'fishing',
   tiers: {
     2: { cost: { bar: 5, wood: 3 }, level: 5, gives: 'More time for a perfect pull' },
-    3: { cost: { bronzebar: 6, willow: 3 }, level: 15, gives: 'Big fish may slip once more' },
+    3: { cost: { bronzebar: 6, willow: 3 }, level: 15, gives: 'A big fish may slip once' },
     4: { cost: { ironbar: 8, amberwood: 4 }, level: 35, gives: 'Big fish give up a pull sooner' },
   },
 };
@@ -266,7 +266,7 @@ export const WARE_IDS: readonly WareId[] = [...GEAR_IDS, 'bow', 'staff', 'rod'];
 const WARES: Record<WareId, GearInfo> = { ...FORGE, bow: BOW, staff: STAFF, rod: ROD };
 export const wareInfo = (id: WareId): GearInfo => WARES[id];
 /** From which tier a rod does something. A better one does all that the older ones do. */
-export const RODS = { window: { from: 2, adds: 0.08 }, slack: { from: 3 }, strong: { from: 4 } } as const;
+export const RODS = { window: { from: 2, adds: 0.16 }, slack: { from: 3 }, strong: { from: 4 } } as const;
 /** Hammer blows it takes to forge something. */
 export const FORGE_BLOWS = 3;
 export const toolGives = (id: WareId, tier: Tier): string =>

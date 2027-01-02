@@ -21,13 +21,17 @@ import { ease, frame, now, random, shaderTime, smooth } from '../engine/frame';
 import { tint } from '../engine/models';
 import type { Stage, View } from '../engine/stage';
 import { palette } from '../palette';
-import { drawClosing } from './closingRing';
 import type { HeroView } from './heroView';
 
 const WATER = -0.22;
 const SEA = -0.52;
 /** Points along the line, which hangs a little. */
 const KNOTS = 9;
+/** As deep as a fish pulls the float, and where the water hides it. */
+const DEEP = 0.7;
+const GONE = 0.4;
+/** It has to be read from a phone at arm's length. */
+const FLOAT = 1.05;
 const SPLASH = [palette.river.foam, palette.river.shallow];
 
 /** A streak shows from the second catch in a row. */
@@ -42,7 +46,7 @@ export class FishingView implements View {
   private readonly line: Line<BufferGeometry, LineBasicMaterial>;
   /** Every kind that was caught, and the gem. They are made when they are needed. */
   private readonly catches = new Map<FishId | 'gem', Group>();
-  /** The height of the float, which goes under at a bite. */
+  /** How deep the float is, which goes under when a fish pulls. */
   private sunk = 0;
   /** Height of the water that the hero fishes in. */
   private water = WATER;
@@ -58,7 +62,7 @@ export class FishingView implements View {
       return { spot, mesh };
     });
     this.reeds(spots);
-    this.float = stage.models.make('float', 0.62, false);
+    this.float = stage.models.make('float', FLOAT, false);
     const geometry = new BufferGeometry();
     geometry.setAttribute('position', new Float32BufferAttribute(new Float32Array(KNOTS * 3), 3));
     this.line = new Line(
@@ -70,7 +74,8 @@ export class FishingView implements View {
     stage.root.add(...this.pools.map((p) => p.mesh), this.float, this.line);
 
     stage.on('floatLands', ({ at }) => this.splash(at, 8));
-    stage.on('fishBites', ({ at }) => this.splash(at, 14));
+    stage.on('fishBites', ({ at }) => this.splash(at, 6));
+    stage.on('floatSinks', ({ at }) => this.splash(at, 30));
     stage.on('fishGone', ({ at, early, fight }) => {
       this.splash(at, 5);
       const miss = early ? 'Too early' : 'Too late';
@@ -106,7 +111,6 @@ export class FishingView implements View {
         this.splash({ x: spot.x + random(-0.5, 0.5), z: spot.z + random(-0.5, 0.5) }, 4);
     }
     this.fish(fishing);
-    this.drawRing(fishing);
   }
   dispose(): void {
     for (const { mesh } of this.pools) {
@@ -117,39 +121,42 @@ export class FishingView implements View {
     this.line.material.dispose();
   }
 
-  private drawRing({ phase, float, left, ring, window: open, warning, perfect }: Fishing): void {
-    const isOn = phase === 'ring';
-    drawClosing(
-      'cast-ring',
-      isOn ? this.stage.toScreen(float.x, this.water + 0.1, float.z) : null,
-      isOn ? { left, ring, window: open, soon: warning, now: perfect } : null,
-    );
-  }
   private say(at: Vec2, text: string, tone: 'plain' | 'gold'): void {
     const screen = this.stage.toScreen(at.x, 1, at.z);
     if (screen) pops.emit('float', { ...screen, text, tone });
   }
 
-  private fish({ phase, float: at, atSea, warning }: Fishing): void {
-    const inWater = phase === 'ring' || phase === 'lost' || phase === 'tug';
+  /** The float tells everything: it lies still, it jiggles when a fish comes, and it is gone when one pulls. */
+  private fish({ phase, float: at, atSea, warning, perfect: under }: Fishing): void {
+    const inWater = phase === 'wait' || phase === 'lost' || phase === 'tug';
     this.float.visible = this.line.visible = inWater;
-    if (!inWater) return;
+    if (!inWater) {
+      this.sunk = 0;
+      return;
+    }
     this.water = atSea ? SEA : WATER;
     const { time } = frame;
-    const biting = warning || phase === 'tug';
-    this.sunk += ((biting ? 0.17 : 0) - this.sunk) * smooth(biting ? 22 : 8);
-    const wobble = biting ? 0.1 : 0.03;
+    const jiggles = warning && !under;
+    // Between two pulls a big fish drags it from side to side.
+    const dragged = phase === 'tug' ? Math.sin(time * 9) * 0.3 : 0;
+    this.sunk += ((under ? DEEP : 0) - this.sunk) * smooth(under ? 24 : 9);
+    const dips = jiggles ? Math.abs(Math.sin(time * 15)) * 0.16 : 0;
     this.float.position.set(
-      at.x + Math.sin(time * 19) * (biting ? 0.06 : 0),
-      this.water + 0.07 - this.sunk + Math.sin(time * (biting ? 17 : 2.6)) * wobble * 0.6,
-      at.z,
+      at.x + dragged + (jiggles ? Math.sin(time * 23) * 0.07 : 0),
+      this.water + 0.1 - this.sunk - dips + Math.sin(time * 2.6) * 0.02,
+      at.z - dragged,
     );
-    this.float.rotation.z = Math.sin(time * (biting ? 21 : 2)) * wobble * 2;
-    if (biting && now(14)) this.splash(at, 2);
+    this.float.rotation.z = jiggles ? Math.sin(time * 19) * 0.45 : Math.sin(time * 2) * 0.06 + dragged;
+    this.float.visible = this.sunk < GONE;
+    if (jiggles && now(9)) this.splash(at, 2);
+    if (under && now(16)) this.splash(at, 2);
+    const tight = jiggles || under || phase === 'tug';
     const tip = this.hero.rodTip();
     const place = this.line.geometry.getAttribute('position');
-    const { x, y, z } = this.float.position;
-    const sag = biting ? 0.05 : 0.5;
+    const { x, z } = this.float.position;
+    // The line goes into the water where the float was.
+    const y = Math.max(this.float.position.y, this.water - 0.1);
+    const sag = tight ? 0.05 : 0.5;
     for (let i = 0; i < KNOTS; i++) {
       const k = i / (KNOTS - 1);
       place.setXYZ(

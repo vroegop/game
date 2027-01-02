@@ -112,25 +112,25 @@ export function pullsOf(fish: FishId, rod: Tier): number {
 export const slackOf = (rod: Tier) => FIGHT.slack + (rod >= RODS.slack.from ? 1 : 0);
 
 /**
- * Seconds that the ring takes to close, and seconds at its end in which a pull is perfect. `pulled` is how
- * often the player pulled this fish already: the ring is quicker then.
+ * Seconds that a fish takes, and seconds at their end in which the float is under water and a pull is perfect.
+ * `pulled` is how often the player pulled this fish already: it is quicker then.
  */
 export function challengeOf(
   fish: FishId,
   { rich, level }: Pick<Waters, 'rich' | 'level'>,
   rod: Tier = 1,
   pulled = 0,
-): { ring: number; window: number } {
+): { wait: number; window: number } {
   const { rarity, water } = fishInfo(fish);
   const { harder, slower } = RARITIES[rarity];
   const deep = water === 'deep' ? DEEP.harder : 0;
   const behind = harder + deep + rich * WATERS.harder - (level - 1);
   const quicker = FIGHT.faster ** pulled;
   const better = rod >= RODS.window.from ? RODS.window.adds : 0;
-  const window = clamp(FISHING.window - behind * FISHING.perLevel, FISHING.least, FISHING.most) + better;
+  const window = Math.min(FISHING.window - behind * FISHING.perLevel, FISHING.most);
   return {
-    ring: FISHING.ring * (1 + slower + rich * WATERS.slower) * (pulled ? FIGHT.ring * quicker : 1),
-    window: window * quicker,
+    wait: FISHING.wait * (1 + slower + rich * WATERS.slower) * (pulled ? FIGHT.wait * quicker : 1),
+    window: Math.max(FISHING.least, window * quicker) + better,
   };
 }
 

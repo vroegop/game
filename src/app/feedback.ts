@@ -159,7 +159,8 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   crateBroken: ['crash', 'light'],
   coinPicked: ['coin', 'light'],
   floatLands: ['plop'],
-  fishBites: ['splash', 'heavy'],
+  fishBites: ['plop', 'light'],
+  floatSinks: ['splash', 'heavy'],
   fishGone: ['no'],
   fishFights: ['splash', 'heavy'],
   potEmptied: ['splash', 'success'],
@@ -476,8 +477,10 @@ function connectHome(events: Emitter<GameEvents>): void {
   });
   events.on('gearChestOpened', () => useGame.getState().openSheet('gearchest'));
   events.on('rodMade', () =>
-    proud('rod', 'Fishing rod', 'Cast where the river ripples, and pull when the ring closes'),
+    proud('rod', 'Fishing rod', 'Cast where the river ripples, and pull when the float goes under'),
   );
+  // From high above nobody can see the float.
+  events.on('floatLands', () => useGame.setState({ overview: false }));
   events.on('kitchenOpened', () => useGame.getState().openSheet('kitchen'));
   events.on('fishCaught', ({ fish, size, news, left }) => {
     const { name, rarity } = fishInfo(fish);

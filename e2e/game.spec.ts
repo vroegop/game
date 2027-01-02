@@ -941,6 +941,9 @@ test('shows what may bite here, catches one with a perfect pull, and writes it i
   await expect(cast).toHaveCount(0);
   await page.getByRole('button', { name: /^Cast.*Trout/ }).tap({ force: true });
   await expect(page.getByText('Worm: 2 left')).toBeVisible();
+  // The float is explained until the first catch.
+  await expect(page.getByText('Watch the float')).toBeVisible();
+  await expect(page.getByText('Get ready…')).toBeVisible({ timeout: 40_000 });
   await page.waitForFunction(
     () => {
       const { fishing } = (window as unknown as DebugWindow).__game.home;

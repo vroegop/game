@@ -83,14 +83,12 @@ export function Signs({ hidden }: { hidden: boolean }) {
         <AnimalSign key={barnSign(barn)} barn={barn} />
       ))}
       {overview && <FarSigns />}
-      {['cast-ring', 'grab-ring'].map((name) => (
-        <div key={name} ref={overlay.ref(name)} className={`cast-ring ${name}`}>
-          <svg viewBox="-160 -160 320 320" aria-hidden>
-            <circle className="cast-ring__closing" />
-            <circle className="cast-ring__band" />
-          </svg>
-        </div>
-      ))}
+      <div ref={overlay.ref('grab-ring')} className="grab-ring">
+        <svg viewBox="-160 -160 320 320" aria-hidden>
+          <circle className="grab-ring__closing" />
+          <circle className="grab-ring__band" />
+        </svg>
+      </div>
       {['news-edge', 'scout-edge', 'edge'].map((name) => (
         <div key={name} ref={overlay.ref(name)} className={`edge ${name}`}>
           <span className="round">

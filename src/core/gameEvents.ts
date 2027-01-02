@@ -290,8 +290,10 @@ export interface GameEvents {
   // River and kitchen
   rodMade: undefined;
   floatLands: { at: Vec2 };
-  /** A warning: in a moment a pull is perfect. */
+  /** The float jiggles: in a moment it goes under. */
   fishBites: { at: Vec2 };
+  /** The float is pulled under water. Now a pull is perfect. */
+  floatSinks: { at: Vec2 };
   /** The player pulled too early, or not in time. */
   fishGone: { at: Vec2; early: boolean; fight: 'slips' | 'lost' | null };
   /** A fish took the bait, on the hook or in a miss. `left` is how many the player still has. */

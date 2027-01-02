@@ -69,7 +69,7 @@ describe('a sign that the player taps', () => {
     const game = start();
     const { home } = game;
     for (const camp of home.camps.used) expect(aboutSign(campSign(camp), game)).not.toBeNull();
-    for (const name of ['cast-ring', 'bag', 'minimap-goal', 'news-edge', 'far-boat', buildSign('mill')])
+    for (const name of ['grab-ring', 'bag', 'minimap-goal', 'news-edge', 'far-boat', buildSign('mill')])
       expect(aboutSign(name, game), name).toBeNull();
   });
 

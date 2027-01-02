@@ -351,6 +351,9 @@ describe('fishing at sea', () => {
     steer(middle('copper'), () => distance(home.boat.body.position, MOORING) > 12);
     run(3);
     accept('cast');
+    // To the side of the camera, where no hull hides the float.
+    const { float } = home.fishing;
+    expect(float.x + float.z).toBeGreaterThan(home.hero.position.x + home.hero.position.z + 1);
     run(60, () => (home.fishing.perfect || home.offer?.id === 'cast') && home.accept());
     expect(player.stock.count('fish')).toBeGreaterThanOrEqual(3);
     expect(player.quests.isDone('seafish')).toBe(true);

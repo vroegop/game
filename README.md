@@ -20,7 +20,7 @@ npm run dev        # prints a URL for your phone too, on the same Wi-Fi
 ```
 
 Walk with a thumb anywhere on the screen, or with WASD or the arrow keys. Stand still near something to work
-on it. While fishing, press the button when the ring is on the gold. In a dungeon the left half walks, and a tap on the right half or the space bar strikes. Q takes the other weapon.
+on it. While fishing, press the button when the float goes under water. In a dungeon the left half walks, and a tap on the right half or the space bar strikes. Q takes the other weapon.
 
 Add `?debug` to the URL for frame rate, draw calls and render resolution. This also works in a
 production build on a real phone. It also puts the running game on `window.__game`.

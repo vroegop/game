@@ -1074,8 +1074,105 @@
   font-style: normal;
 }
 
-/* The ring closes on the gold band. */
-.cast-ring svg {
+/* How the float works, until the first catch. Below the float, and above the buttons. */
+.float-lesson {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--bottom) + 152px);
+  translate: -50% 0;
+  display: grid;
+  gap: 8px;
+  width: 292px;
+  padding: 10px;
+  border-radius: 20px;
+  background: var(--glass);
+  text-align: center;
+  pointer-events: none;
+  animation: action-in 0.32s var(--bounce);
+  transition: opacity 0.4s;
+}
+/* On a boat the map and the wind are there, so it goes above the float. */
+.float-lesson--sea {
+  bottom: auto;
+  top: calc(var(--top) + 122px);
+}
+.float-lesson.leaving {
+  opacity: 0;
+}
+.float-lesson p {
+  font: 400 19px/1.1 var(--font-display);
+}
+.float-lesson ol {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.float-lesson li {
+  display: grid;
+  gap: 3px;
+  padding: 5px 4px 7px;
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.1;
+  transition: scale 0.16s var(--bounce);
+}
+.float-lesson li b {
+  font: 400 16px/1 var(--font-display);
+}
+.float-lesson .float-lesson__now {
+  scale: 1.07;
+  background: var(--gold);
+}
+.float-picture {
+  width: 100%;
+  height: 48px;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.float-picture__stick,
+.float-picture__drops {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 3px;
+  stroke-linecap: round;
+}
+.float-picture__low {
+  fill: var(--white);
+  stroke: var(--ink);
+  stroke-width: 2px;
+}
+.float-picture__top {
+  fill: var(--coral);
+}
+.float-picture__water {
+  fill: var(--water);
+}
+.float-picture__drops {
+  stroke: var(--water);
+}
+.float-picture--jiggles g {
+  transform-origin: 32px 28px;
+  animation: float-jiggle 0.28s ease-in-out infinite alternate;
+}
+.float-picture--under g {
+  transform: translateY(24px);
+}
+@keyframes float-jiggle {
+  from {
+    transform: rotate(-16deg) translateY(-1px);
+  }
+  to {
+    transform: rotate(16deg) translateY(4px);
+  }
+}
+
+/* The ring around a hen closes on the gold band. The hen runs inside it, so it has to stay in sight. */
+.grab-ring svg {
   position: absolute;
   left: -160px;
   top: -160px;
@@ -1084,30 +1181,21 @@
   fill: none;
   overflow: visible;
 }
-.cast-ring__closing {
+.grab-ring__closing {
   stroke: var(--cream);
   stroke-width: 4px;
   filter: drop-shadow(0 0 2px var(--ink-deep));
 }
-.cast-ring__band {
+.grab-ring__band {
   stroke: var(--gold);
-  opacity: 0.75;
-}
-/* A hen runs inside this one, so it has to stay in sight. */
-.grab-ring .cast-ring__band {
   opacity: 0.5;
 }
-.cast-ring--soon .cast-ring__closing {
+.grab-ring--soon .grab-ring__closing {
   stroke: var(--warn);
 }
-.cast-ring--now .cast-ring__closing {
+.grab-ring--now .grab-ring__closing {
   stroke: var(--white);
 }
-.cast-ring--now .cast-ring__band {
-  opacity: 1;
-  fill: rgb(255 200 61 / 0.35);
-}
-.grab-ring.cast-ring--now .cast-ring__band {
+.grab-ring--now .grab-ring__band {
   opacity: 0.8;
-  fill: none;
 }
