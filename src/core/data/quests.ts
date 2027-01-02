@@ -453,7 +453,7 @@ export const QUESTS = {
     after: 'sleep',
     icon: 'dungeon',
     text: 'Clear the way down to the cellar',
-    hint: 'A small skeleton shows up at your camp now and then. Follow it, and dig with your pickaxe',
+    hint: 'A small skeleton shows up at your camp now and then. Follow it. Somebody clears the rubble for you',
     deed: 'cleared',
     gives: 'The Rattling Cellar',
   },

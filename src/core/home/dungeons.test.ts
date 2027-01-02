@@ -88,42 +88,52 @@ describe('the ways down', () => {
     ]);
     const { dungeons } = start((s) => void (s.player.hunts.won = beaten('cellar'))).home;
     expect(dungeons.timeOf('roots')).toBe(RUBBLE.times[1]);
-    expect(dungeons.timeOf('chapel')).toBe(RUBBLE.times[2]! * RUBBLE.skipping);
+    expect(dungeons.timeOf('chapel')).toBe(RUBBLE.times[2] * RUBBLE.skipping);
     expect([dungeons.before('amber'), dungeons.before('roots')]).toEqual(['roots', 'cellar']);
   });
-  it('need nothing but a pickaxe and some patience, and lead down', () => {
-    const { home, visit, run, player, events, game } = start();
-    const entered: DungeonId[] = [];
-    events.on('entranceOpened', ({ id }) => void entered.push(id));
+  it('take a minute for the first, and never more than a day', () => {
+    const { dungeons } = start((s) => void (s.player.hunts.won = beaten('petal'))).home;
+    expect(dungeons.timeOf('cellar')).toBe(60);
+    expect(dungeons.timeOf('ice')).toBeLessThan(24 * 3600);
+    expect(dungeons.skips('storm')).toBe(true);
+    expect(dungeons.timeOf('storm')).toBe(24 * 3600);
+  });
+  it('only ask for a tap, and Rattle digs when there is no helper', () => {
+    const { home, visit, run, player, events, game } = start(
+      (s) => void (s.player.items = wearing({ axe: 1 })),
+    );
+    const opened: DungeonId[] = [];
+    let blows = 0;
+    events.on('entranceOpened', ({ id }) => void opened.push(id));
+    events.on('rubbleBlow', () => (blows += 1));
     visit('roots');
     expect(home.offer).toMatchObject({ id: 'rubble', ready: false });
     visit('cellar');
-    expect(home.offer).toMatchObject({ id: 'rubble', ready: true });
+    expect(home.offer).toMatchObject({ id: 'rubble', label: 'Clear the rubble', ready: true });
     home.accept();
-    run(3);
-    expect(home.dungeons.rubbleOf('cellar')).toBeLessThan(0.9);
-    expect(home.dungeons.rubbleOf('cellar')).toBeGreaterThan(0);
-    // Walking away stops it, and what was done stays done.
-    home.input.amount = 1;
-    run(0.5);
-    home.input.amount = 0;
-    const left = home.dungeons.rubbleOf('cellar');
-    run(3);
-    expect(home.dungeons.rubbleOf('cellar')).toBe(left);
-    visit('cellar');
+    run(5);
+    expect(home.hero.busy).toBe(false);
+    expect([home.crew.rattleAt, home.dungeons.digger.body.hidden]).toEqual(['cellar', false]);
+    expect(blows).toBeGreaterThan(1);
+    // The button shows its page now, where gems can help.
+    expect(home.offer).toMatchObject({ id: 'rubble', label: 'Hurry it up' });
     home.accept();
+    home.hero.place(home.freeSpot(CAMP));
+    const seen = blows;
+    run(20);
+    expect([blows, home.dungeons.digger.body.hidden]).toEqual([seen, true]);
     expect(run(40, () => home.dungeons.open.has('cellar'))).toBe(true);
     expect(player.quests.times('cleared')).toBe(1);
-    run(3);
+    visit('cellar');
     expect(home.offer?.id).toBe('enter');
     home.accept();
-    expect(entered).toEqual(['cellar']);
+    expect(opened).toEqual(['cellar', 'cellar']);
     game.startTrip('cellar');
     game.trip!.leave();
     game.endTrip();
     expect(distance(home.hero.position, doorstepOf('cellar'))).toBeLessThan(0.5);
   });
-  it('are cleared by a helper too, who goes on while the game is closed', () => {
+  it('are cleared by a helper who has time, who goes on while the game is closed', () => {
     const { home, visit, run, game } = start((s) => {
       s.home.helpers = [newHelper('fern')];
       s.player.hunts.won = beaten('cellar');
@@ -133,31 +143,67 @@ describe('the ways down', () => {
     run(2);
     const [fern] = home.helpers;
     expect(fern!.activity).toEqual({ what: 'build', at: 'roots' });
-    home.input.amount = 1;
-    run(0.5);
-    home.input.amount = 0;
+    expect([fern!.tool, home.crew.rattleAt]).toEqual(['pickaxe', null]);
+    home.hero.place(home.freeSpot(CAMP));
     const left = home.dungeons.rubbleOf('roots');
     run(5);
     expect(home.dungeons.rubbleOf('roots')).toBeLessThan(left);
     const saved = parseSave(JSON.parse(JSON.stringify({ ...defaultSave(), ...game.save() })));
     const later = start(undefined, saved);
     expect(later.home.dungeons.rubbleOf('roots')).toBeCloseTo(home.dungeons.rubbleOf('roots'));
-    expect(later.game.away(RUBBLE.times[1]!).built).toEqual(['roots']);
+    expect(later.game.away(RUBBLE.times[1]).built).toEqual(['roots']);
     expect(later.home.dungeons.open.has('roots')).toBe(true);
   });
-  it('wait while a ruin needs the only helper', () => {
-    const { home, visit, run } = start((s) => {
+  it('keep nobody from an errand or from a ruin, because Rattle goes on', () => {
+    const { home, visit, run, player } = start((s) => {
       s.home.helpers = [newHelper('fern')];
-      s.player.hunts.won = beaten('cellar');
+      s.player.hunts.won = beaten('cellar', 'roots');
+      s.player.quests.counts = { tree: 50, stone: 50 };
     });
-    visit('roots');
+    visit('chapel');
     home.accept();
+    run(2);
+    const [fern] = home.helpers;
+    const who = () => home.crew.list.map(({ id, by }) => [id, by]);
+    expect(who()).toEqual([['chapel', 'fern']]);
+    expect(fern!.isFree).toBe(true);
+    expect(fern!.send(fern!.choices[0]!.way)).toBe(true);
+    run(6);
+    expect([fern!.isOut, home.crew.rattleAt]).toEqual([true, 'chapel']);
+    fern!.dawn();
+    fern!.give();
     run(1);
+    expect(who()).toEqual([['chapel', 'fern']]);
     home.crew.begin('lighthouse' satisfies LandmarkId);
-    expect(home.crew.list.map(({ id, by }) => [id, by])).toEqual([
-      ['roots', null],
+    expect(who()).toEqual([
+      ['chapel', null],
       ['lighthouse', 'fern'],
     ]);
+    const left = home.dungeons.rubbleOf('chapel');
+    run(2);
+    expect(home.dungeons.rubbleOf('chapel')).toBeLessThan(left);
+    expect(player.quests.times('errand')).toBe(1);
+  });
+  it('open sooner for gems, all at once or an hour at a time', () => {
+    const { home, visit, player } = start(
+      (s) => void (s.player.hunts.won = beaten('cellar', 'roots', 'chapel', 'amber')),
+    );
+    const { crew, dungeons } = home;
+    visit('iron');
+    expect(dungeons.begin('sand')).toBe(false);
+    expect(dungeons.begin('iron')).toBe(true);
+    const all = crew.gemsFor('iron');
+    const hour = crew.gemsFor('iron', RUBBLE.part);
+    expect([all, hour]).toEqual([46, 6]);
+    player.stock.gems = 5;
+    expect(crew.rush('iron', RUBBLE.part)).toBe(false);
+    player.stock.gems = 50;
+    expect(crew.rush('iron', RUBBLE.part)).toBe(true);
+    expect(crew.timeLeft(crew.of('iron')!)).toBe(3600);
+    // Two steps cost as much as one.
+    expect(crew.gemsFor('iron')).toBe(all - hour);
+    expect(crew.rush('iron')).toBe(true);
+    expect([player.stock.gems, dungeons.open.has('iron'), crew.list.length]).toEqual([4, true, 0]);
   });
   it('keep their ground free of new buildings', () => {
     const { home } = start();

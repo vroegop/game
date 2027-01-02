@@ -459,8 +459,10 @@ export interface GameEvents {
   dungeonFound: { id: DungeonId };
   /** It is on the map now, without having been there. */
   dungeonMarked: { id: DungeonId };
-  /** A blow in the rubble, and the part that is left of it. */
-  rubbleBlow: { id: DungeonId; at: Vec2; left: number };
+  /** Nobody else has time for the rubble, so Rattle starts on it. */
+  rattleDigs: { id: DungeonId; seconds: number };
+  /** A blow of Rattle in the rubble. */
+  rubbleBlow: { id: DungeonId; at: Vec2 };
   /** The way is free. */
   dungeonCleared: { id: DungeonId };
   /** What waits below, before the player goes down. */

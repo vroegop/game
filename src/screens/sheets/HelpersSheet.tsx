@@ -1,3 +1,4 @@
+import { isDungeon } from '../../core/data';
 import { useLive } from '../../app/live';
 import { inWords, lowerFirst } from '../../app/feedback';
 import { nameOf, STUCK } from '../../app/names';
@@ -19,7 +20,7 @@ export function HelpersSheet({ leaving, onClose }: SheetProps) {
   const helpers = useLive((g) => g.home.helpers);
   const hasMine = useLive((g) => g.home.mine.isOpen);
   const hasAnimals = useLive((g) => g.home.livestock.barns.length > 0);
-  const waiting = useLive((g) => g.home.crew.list.filter(({ by }) => !by));
+  const waiting = useLive((g) => g.home.crew.list.filter(({ id, by }) => !by && !isDungeon(id)));
   return (
     <Sheet title="Helpers" leaving={leaving} onClose={onClose}>
       {hasMine && <MineRow />}

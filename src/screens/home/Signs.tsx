@@ -8,6 +8,7 @@ import {
   livestockInfo,
   REPAIRS,
   total,
+  SCOUT,
   TRADER,
   VILLAGE,
   isDungeon,
@@ -323,11 +324,11 @@ function StationSign({ station: { key, work } }: { station: Station }) {
 function BuildSign({ build: { id, by } }: { build: BuildState }) {
   const { helpers } = useLive((g) => g.home);
   const name = helpers.find((helper) => helper.id === by)?.name;
-  // Everything else waits for somebody, but the hero can clear rubble too.
+  const isNext = useLive((g) => g.home.crew.rattleAt === id);
   const doing = isDungeon(id)
-    ? name
-      ? `${name} clears`
-      : 'Clear the rubble'
+    ? name || isNext
+      ? `${name ?? SCOUT.name} clears`
+      : `${SCOUT.name} is busy`
     : name
       ? `${name} builds`
       : helpers.length

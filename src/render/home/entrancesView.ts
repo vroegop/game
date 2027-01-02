@@ -76,7 +76,6 @@ export class EntrancesView implements View {
         up: 3.4,
         size: 0.16,
       });
-      stage.shake(0.05);
     });
     stage.on('dungeonCleared', ({ id }) => this.opens(this.entrances.find((one) => one.id === id)!));
   }

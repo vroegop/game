@@ -103,10 +103,13 @@ export function runsOf(jobs: readonly JobId[]): { job: JobId; n: number }[] {
 }
 
 /** Price in gems to finish something right away. */
-export function gemsFor(seconds: number): number {
+export function gemsFor(
+  seconds: number,
+  skips: readonly { upTo: number; each: number }[] = GEM_SKIPS,
+): number {
   let gems = 0;
   let from = 0;
-  for (const { upTo, each } of GEM_SKIPS) {
+  for (const { upTo, each } of skips) {
     gems += Math.max(0, Math.min(seconds, upTo) - from) / each;
     from = upTo;
   }

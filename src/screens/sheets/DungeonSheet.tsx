@@ -13,6 +13,8 @@ import {
   PART_IDS,
   PARTS,
   rankOf,
+  RUBBLE,
+  SCOUT,
   TIERS,
   weaponAgainst,
   weaponInfo,
@@ -29,8 +31,8 @@ import { useClock } from '../../ui/hooks';
 import { Icon } from '../../ui/Icon';
 import { Picture } from '../../ui/Picture';
 import type { PictureId } from '../../assets/pictures';
+import { PriceButton } from '../../ui/PriceButton';
 import { Sheet } from '../../ui/Sheet';
-import { shortTime } from '../../ui/time';
 import type { SheetProps } from './SheetLayer';
 
 /** All about one dungeon: who waits there, what it gives, and what it takes. At its open entrance also the way down. */
@@ -104,45 +106,90 @@ function Readiness({ id }: { id: DungeonId }) {
   );
 }
 
-/** What it takes to get in. */
+/** What it takes to get in. Nobody has to stand there: it starts with a tap, and gems make it faster. */
 function Rubble({ id }: { id: DungeonId }) {
-  const { dungeons, crew } = useGame((s) => s.game.home);
-  const { found } = dungeons;
+  const { dungeons, crew, helpers } = useGame((s) => s.game.home);
+  const isFound = useLive(() => dungeons.found.has(id));
   const build = useLive(() => crew.of(id));
   useClock();
-  const before = dungeons.before(id);
-  const [title, text] = !dungeons.canClear(id)
+  const canClear = dungeons.canClear(id);
+  const before = dungeonInfo(dungeons.before(id));
+  const name = build && (helpers.find((helper) => helper.id === build.by)?.name ?? SCOUT.name);
+  const [picture, title, text]: [PictureId, string, string] = !canClear
     ? [
+        'stone',
         'Nobody clears this yet',
-        `Beat a dungeon of difficulty ${dungeonInfo(before).difficulty} first, such as ${dungeonInfo(before).name.replace('The', 'the')}`,
+        `Beat a dungeon of difficulty ${before.difficulty} first, such as ${before.name.replace('The', 'the')}`,
       ]
     : build
-      ? [
-          `${Math.round((1 - build.left / build.time) * 100)}% of the rubble is gone`,
-          build.by
-            ? `${shortTime(crew.timeLeft(build))} to go. It is faster with you`
-            : 'Go on with your pickaxe, or wait for a helper',
-        ]
+      ? crew.isGoing(build)
+        ? [
+            build.by ?? 'rattle',
+            `${name} clears the rubble`,
+            `${duration(Math.ceil(crew.timeLeft(build) / 60) * 60)} to go, also while you are away`,
+          ]
+        : [
+            'rattle',
+            `${SCOUT.name} is still busy`,
+            'This comes after the other way down, or when a helper has time',
+          ]
       : [
-          found.has(id) ? 'Rubble blocks the way in' : 'Somewhere on this map',
-          `It takes a helper ${duration(dungeons.timeOf(id))}, and your pickaxe makes it faster`,
+          'stone',
+          isFound ? 'Rubble blocks the way in' : 'Somewhere on this map',
+          `It takes ${duration(dungeons.timeOf(id))}. A helper clears it, or ${SCOUT.name} when nobody has time`,
         ];
   return (
     <div className="blocked">
-      <Picture id={dungeons.canClear(id) ? 'pick2' : 'stone'} />
+      <Picture id={picture} />
       <p>
         <b>{title}</b>
         <small>{text}</small>
-        {dungeons.canClear(id) && dungeons.skips(id) && (
-          <small>Beat difficulty {dungeonInfo(id).difficulty - 1} first, and it goes much faster</small>
+        {!build && canClear && dungeons.skips(id) && (
+          <small>Beat difficulty {dungeonInfo(id).difficulty - 1} first, and it goes faster</small>
         )}
       </p>
-      {build && (
-        <span className="bar">
-          <i style={{ width: `${(1 - build.left / build.time) * 100}%` }} />
-        </span>
+      {build ? (
+        <>
+          <span className="bar">
+            <i style={{ width: `${crew.partOf(build) * 100}%` }} />
+          </span>
+          <div className="blocked__gems">
+            {crew.timeLeft(build) > RUBBLE.part && (
+              <Hurry id={id} seconds={RUBBLE.part} text="1 hour faster" />
+            )}
+            <Hurry id={id} text="Finish now" />
+          </div>
+        </>
+      ) : (
+        canClear &&
+        isFound && (
+          <Button className="blocked__start" onClick={() => dungeons.begin(id)}>
+            Clear the rubble
+          </Button>
+        )
       )}
     </div>
+  );
+}
+
+/** Gems for less waiting. */
+function Hurry({ id, seconds, text }: { id: DungeonId; seconds?: number; text: string }) {
+  const { crew } = useGame((s) => s.game.home);
+  const gems = crew.gemsFor(id, seconds);
+  return (
+    <PriceButton
+      look="gem"
+      cue={null}
+      price={{ gems }}
+      aria-label={`${text} for ${gems} ${gems === 1 ? 'gem' : 'gems'}`}
+      onClick={() => crew.rush(id, seconds)}
+    >
+      {text}
+      <span>
+        <Picture id="gem" />
+        {gems}
+      </span>
+    </PriceButton>
   );
 }
 

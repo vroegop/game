@@ -1,4 +1,5 @@
 import {
+  SCOUT,
   CELL,
   entries,
   FOLK_IDS,
@@ -222,7 +223,9 @@ export type Step =
   /** Far from home, or already there: the button for a hunt. */
   | { do: 'goHunt' | 'hunt' }
   /** A way down: somewhere out there, full of rubble, or open. */
-  | { do: 'seek' | 'clear' | 'descend'; dungeon: DungeonId };
+  | { do: 'seek' | 'clear' | 'descend'; dungeon: DungeonId }
+  /** Somebody digs it out, and the player does not have to stay. */
+  | { do: 'digs'; dungeon: DungeonId; by: string };
 
 /** A Great Fire as a place to go to. */
 export type FireSite = `fire:${FireId}`;
@@ -1257,6 +1260,12 @@ export class Guide {
     const goal = dungeons.open.has(id) || dungeons.canClear(id) ? id : dungeons.goal;
     const way = this.toIsle(dungeonInfo(goal).isle ?? 'home');
     if (way) return way;
+    const build = this.home.crew.of(goal);
+    if (build) {
+      const helper = this.home.helpers.find(({ id: who }) => who === build.by);
+      this.step = { do: 'digs', dungeon: goal, by: helper?.name ?? SCOUT.name };
+      return { type: 'dungeon', id: goal, at: rubbleAt(goal) };
+    }
     const step = dungeons.open.has(goal) ? 'descend' : dungeons.found.has(goal) ? 'clear' : 'seek';
     this.step = { do: step, dungeon: goal };
     return { type: 'dungeon', id: goal, at: rubbleAt(goal) };

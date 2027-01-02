@@ -206,7 +206,7 @@ describe('a queue', () => {
     expect(furnace).toEqual({ queue: [], left: 0, out: ['ironbar', 'bar'] });
   });
   it('skips more with every gem the longer it takes', () => {
-    expect([0, 1, 60, 61, 240, 600, 720, 3600].map(gemsFor)).toEqual([0, 1, 6, 7, 9, 15, 16, 40]);
+    expect([0, 1, 60, 61, 240, 600, 720, 3600].map((s) => gemsFor(s))).toEqual([0, 1, 6, 7, 9, 15, 16, 40]);
   });
   it('makes nothing that is worth less than what goes into it', () => {
     for (const { gives, needs } of Object.values(JOBS)) {

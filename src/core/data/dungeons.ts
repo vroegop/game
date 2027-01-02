@@ -137,16 +137,27 @@ export const dungeonOf = (captain: CaptainId, rank: Rank): DungeonId =>
   DUNGEON_IDS[(rank - 1) * CAPTAIN_IDS.length + CAPTAIN_IDS.indexOf(captain)]!;
 
 const MINUTE = 60;
-/** Clearing the rubble out of an entrance. */
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+/** Clearing the rubble out of an entrance. A helper does it, or Rattle when nobody has time, and never the player. */
 export const RUBBLE = {
-  /** Seconds that a helper takes, by difficulty. */
-  times: [1, 3, 6, 12, 20, 30, 45, 60, 90].map((m) => m * MINUTE),
+  /** Seconds that it takes, by difficulty: from a moment to a whole day. */
+  times: [MINUTE, 5 * MINUTE, 15 * MINUTE, 45 * MINUTE, 2 * HOUR, 4 * HOUR, 8 * HOUR, 14 * HOUR, DAY],
   /** Who only beat the one two levels lower gets through too, but it takes this much longer. */
   skipping: 2.5,
   /** How many levels may be skipped like that. */
   skips: 1,
-  /** Every blow of the hero saves so many seconds, and the power of the pickaxe on top of that. */
-  blow: 4,
+  /** Nothing takes longer than this. */
+  most: DAY,
+  /** What one gem takes off, as `GEM_SKIPS` does for a furnace. These waits are far longer, so a gem does more. */
+  gems: [
+    { upTo: MINUTE, each: 10 },
+    { upTo: 10 * MINUTE, each: MINUTE },
+    { upTo: HOUR, each: 2 * MINUTE },
+    { upTo: Infinity, each: 10 * MINUTE },
+  ],
+  /** Gems can also take off only so much. */
+  part: HOUR,
 } as const;
 
 /** The entrance: a small crypt whose door looks at the camera. */

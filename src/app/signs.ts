@@ -212,15 +212,18 @@ function aboutDungeon(id: DungeonId, game: Game): SignWords {
       why: `The way down is clear. Behind ${rooms - 1} rooms of skeletons its captain sits on a treasure.`,
       quest: questFor(game, 'dungeon'),
     };
-  const helper = crew.of(id)?.by;
-  if (helper)
+  const build = crew.of(id);
+  const digs = build && crew.isGoing(build);
+  if (build)
     return {
       ...about,
-      why: `${helperInfo(helper).name} clears the rubble, also while you are away. Dig along, and it goes faster.`,
+      why: digs
+        ? `${build.by ? helperInfo(build.by).name : SCOUT.name} clears the rubble, also while you are away. Gems make it faster.`
+        : `${SCOUT.name} clears the rubble here after the other way down. Gems make it faster.`,
       quest: questFor(game, 'cleared'),
     };
   const why = dungeons.canClear(id)
-    ? 'Rubble blocks the way down. Dig it out with your pickaxe, or let a helper go on with it.'
+    ? 'Rubble blocks the way down. Tap its button, and a helper clears it. Without one, Rattle does.'
     : `Rubble blocks the way down. Beat a dungeon of difficulty ${dungeonInfo(dungeons.before(id)).difficulty} first.`;
   return { ...about, why, quest: questFor(game, 'cleared') };
 }
@@ -289,7 +292,9 @@ export function helperDoes({ name, activity }: Helper): string {
     case 'haul':
       return `Is back. Walk up to ${name} and take it`;
     case 'build':
-      return `Builds at ${siteName(activity.at)}`;
+      return isDungeon(activity.at)
+        ? `Clears the way into ${siteName(activity.at)}`
+        : `Builds at ${siteName(activity.at)}`;
     case 'mine':
       return activity.waits ? 'Waits at the mine: the cart is full' : 'Digs in the Deep Mine';
     case 'care': {
