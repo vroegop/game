@@ -7,7 +7,7 @@ import type { IsleId } from './sailing';
 
 /** What woodcutting and mining open next to better trees and rocks. */
 export const FIND_LEVELS = {
-  /** A tree that is nearly through creaks, and a tap then fells it cleanly. */
+  /** A tree that is nearly through shakes, and a tap then fells it cleanly. */
   creak: { skill: 'woodcutting', level: 3 },
   /** Nests of bees and birds. */
   nest: { skill: 'woodcutting', level: 5 },
@@ -29,12 +29,14 @@ export const FIND_LEVEL_IDS = Object.keys(FIND_LEVELS) as FindLevelId[];
 
 /** A tap at the right moment gives more, and whoever does not tap loses nothing. */
 export const KNACK = {
-  /** So many blows before the last one a tree starts to creak. */
+  /** So many blows before the last one a tree starts to shake. */
   blows: 2,
+  /** The same for who has to learn it. */
+  firstBlows: 4,
   /** Logs more for a clean fall. */
   logs: 1,
-  /** How likely the next piece of a deposit glints after one broke. */
-  glints: 0.3,
+  /** How likely the next piece of a deposit gets a crack after one broke. */
+  cracks: 0.3,
   /** Pieces that break together. */
   breaks: 2,
   /** How far beside the tree or the deposit a finger may land. Nobody aims well with a thumb. */

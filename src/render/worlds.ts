@@ -107,6 +107,7 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
     const ghost = new GhostView(stage);
     const hero = new HeroView(stage);
     const sites = new SitesView(stage);
+    const plants = new PlantsView(stage);
     const camera = new HomeCamera(stage, ghost, pieces);
     controls.ground = camera;
     return {
@@ -118,9 +119,9 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
         new GrassView(stage),
         new FiresView(stage),
         new RiverView(stage, HOME_ISLAND, HOME_RIVER),
-        new PlantsView(stage),
+        plants,
         sites,
-        new HidingView(stage),
+        new HidingView(stage, plants),
         new EldersView(stage),
         new BonesView(stage),
         new SceneryView(stage),

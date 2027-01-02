@@ -44,6 +44,12 @@ const CUES = {
     s.tone(96 * j, 0.6, { type: 'sawtooth', gain: 0.06, to: 132, delay: 0.34, attack: 0.05 });
     for (let i = 0; i < 4; i++) s.noise(0.05, 900 + i * 160, { q: 5, gain: 0.3, delay: 0.1 + i * 0.16 });
   },
+  /** A crack runs through a stone. */
+  split: (s, j) => {
+    for (let i = 0; i < 5; i++)
+      s.noise(0.045, (2600 - i * 330) * j, { q: 3, gain: 0.5 - i * 0.05, delay: i * 0.055 + i * i * 0.006 });
+    s.tone(310 * j, 0.16, { type: 'triangle', gain: 0.3, to: 120, delay: 0.26 });
+  },
   /** Light on a crystal. */
   glint: (s, j) => {
     s.tone(1976 * j, 0.5, { gain: 0.1 });

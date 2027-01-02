@@ -212,6 +212,8 @@ export const palette = {
    * Formations to mine: the rock, what grows in it, some of it in another color, and with `inside` how it looks where
    * a piece broke off.
    */
+  /** The dark inside of a crack in a rock. */
+  crack: '#2a1b33',
   veins: {
     stone: { rock: '#bfc1cb', metal: '#dadce4' },
     ore: { rock: '#94868a', metal: '#df7f50', rare: '#4fb79c' },

@@ -45,13 +45,13 @@ const CATCHES = {
 } as const;
 
 const FINDS: Record<FindLevelId, readonly [name: string, picture: PictureId]> = {
-  creak: ['Tap a tree that creaks for one more log', 'tree'],
+  creak: ['Tap a tree that shakes for one more log', 'tree'],
   nest: ['Nests of bees and birds in trees', 'nest'],
   hollow: ['Hollow trunks with something in them', 'hollowtrunk'],
   elder: ['Heartwood from elder trees', 'heartwood'],
   two: ['Two finds in one tree', 'honey'],
   elderstar: ['Heartwood from the Elder Star', 'starwood'],
-  glint: ['Tap a glinting piece and two break', 'pick2'],
+  glint: ['Tap a cracked piece and two break', 'pick2'],
   geode: ['Geodes in large deposits', 'geode'],
   bones: ['Dig up old bones', 'bones'],
   farstone: ['Rare geodes on the far isles', 'farstone'],

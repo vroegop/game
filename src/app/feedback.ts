@@ -133,8 +133,8 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   rockHit: ['rock', 'light'],
   loadBreaks: ['crack', 'medium'],
   rockBreaks: ['crumble', 'heavy'],
-  treeCreaks: ['groan', 'light'],
-  pieceGlints: ['glint', 'light'],
+  treeShakes: ['groan', 'light'],
+  pieceCracks: ['split', 'medium'],
   knackTapped: ['perfect', 'medium'],
   kegLit: ['fuse', 'light'],
   kegBursts: ['boom', 'heavy'],
@@ -1503,12 +1503,27 @@ function connectSurprises(events: Emitter<GameEvents>): void {
 const TOLD: readonly BookPageId[] = ['fish', 'places', 'friends', 'fires', 'trophies'];
 /** Stars, capes and the collection book. What was done is enough to get them, and the gems wait in the menu. */
 /** What trees and deposits hide, elder trees and old bones. */
+/** How often words explain the right moment while the game is open. */
+const LESSONS = 4;
 function connectFinds(events: Emitter<GameEvents>): void {
   const FIRST_IN_TREE: Record<TreeFindId, readonly [PictureId, string, string]> = {
     bees: ['honey', 'Honey!', 'Look for hives in other trees. You see them from afar'],
     nest: ['nest', 'A bird’s nest', 'The feathers in it make arrows fly further. Look up, there are more'],
     hollow: ['hollowtrunk', 'This trunk was hollow', 'Somebody hid something here, long ago'],
   };
+  // Nothing but the tree and the rock say when, so words explain it until somebody did it, and not over and over.
+  let lessons = LESSONS;
+  const teach = (...words: Parameters<typeof say>) => {
+    if (!useGame.getState().game.home.knack.teaches || !lessons) return;
+    lessons--;
+    say(...words);
+  };
+  events.on('treeShakes', () =>
+    teach('The tree shakes!', 'Tap it now for one more log', { picture: 'tree' }),
+  );
+  events.on('pieceCracks', () =>
+    teach('The rock cracks!', 'Tap the crack now, and two pieces break', { picture: 'pick2' }),
+  );
   events.on('treeGave', ({ find, first, curio, coins }) => {
     if (find === 'bees') audio.play('buzz');
     if (find === 'nest') audio.play('flap');

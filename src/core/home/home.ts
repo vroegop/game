@@ -496,7 +496,7 @@ export class HomeSim {
   readonly bones: Bones;
   /** What trees and deposits hide. */
   readonly finds: Finds;
-  /** A tree that creaks, or a piece that glints. */
+  /** A tree that shakes, or a piece with a crack. */
   readonly knack: Knack;
   readonly powder: Powder;
   /** The house that the player is building. */

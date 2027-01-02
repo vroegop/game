@@ -7,13 +7,13 @@ import type { Rock, Target, Tree } from './plants';
 const CLOSE = 1.6;
 
 /**
- * The right moment: a tree that is nearly through creaks and leans, and a piece of a deposit glints. One tap gives more.
+ * The right moment: a tree that is nearly through shakes, and a piece of a deposit gets a crack. One tap gives more.
  * It waits for nobody, and who does not tap gets what they always got.
  */
 export class Knack {
-  /** The tree that creaks. */
+  /** The tree that shakes. */
   tree: Tree | null = null;
-  /** The deposit with a piece that glints. */
+  /** The deposit with a piece that has a crack. */
   rock: Rock | null = null;
   /** The hero swings for the tap. */
   private striking = false;
@@ -28,8 +28,10 @@ export class Knack {
   }
   /** Whether somebody still has to learn that one can tap it. */
   get teaches(): boolean {
-    const { quests } = this.home.player;
-    return quests.times(this.tree ? 'cleanfall' : 'glintbreak') < KNACK.lessons;
+    return this.isNewTo(this.tree ? 'cleanfall' : 'glintbreak');
+  }
+  private isNewTo(deed: 'cleanfall' | 'glintbreak'): boolean {
+    return this.home.player.quests.times(deed) < KNACK.lessons;
   }
   /** The hero walked on, or works on something else. */
   leave(): void {
@@ -40,19 +42,21 @@ export class Knack {
   /** A blow landed, and the tree still stands. */
   treeHit(tree: Tree, power: number): void {
     const { player, events } = this.home;
-    if (this.tree === tree || this.striking || tree.hits > power * KNACK.blows) return;
+    // Who does not know it yet gets time to read about it.
+    const blows = this.isNewTo('cleanfall') ? KNACK.firstBlows : KNACK.blows;
+    if (this.tree === tree || this.striking || tree.hits > power * blows) return;
     if (!player.meets(FIND_LEVELS.creak)) return;
     this.tree = tree;
-    events.emit('treeCreaks', { tree });
+    events.emit('treeShakes', { tree });
   }
   /** Something came out of a deposit, and there is more in it. */
   loadBroke(rock: Rock): void {
     const { player, rng, events } = this.home;
     this.rock = null;
     // The last piece has no neighbour.
-    if (rock.loads < KNACK.breaks || !player.meets(FIND_LEVELS.glint) || !rng.chance(KNACK.glints)) return;
+    if (rock.loads < KNACK.breaks || !player.meets(FIND_LEVELS.glint) || !rng.chance(KNACK.cracks)) return;
     this.rock = rock;
-    events.emit('pieceGlints', { rock });
+    events.emit('pieceCracks', { rock });
   }
 
   /** `foot` and `top` as in `HomeSim.tapAt`. Returns whether the tap was for this. */
