@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CIRCLES } from '../../app/circles';
 import { startOver } from '../../app/bootstrap';
 import { say } from '../../app/messages';
 import { useGame } from '../../app/store';
@@ -8,6 +9,7 @@ import { Button } from '../../ui/Button';
 import { Slider } from '../../ui/Slider';
 import { Sheet } from '../../ui/Sheet';
 import { Backup } from './Backup';
+import { CircleExample } from './CircleExample';
 import type { SheetProps } from './SheetLayer';
 
 /** Google Play wants this inside the app too. Always the published page, so that every version shows the latest text. */
@@ -64,6 +66,7 @@ export function Settings() {
       {TOGGLES.map(({ key, label }) => (
         <Switch key={key} label={label} on={settings[key]} onFlip={(on) => change({ [key]: on })} />
       ))}
+      <Circles />
       {canNotify && (
         <>
           <Switch
@@ -116,6 +119,37 @@ export function Settings() {
         kaylousberg.com.
       </p>
     </>
+  );
+}
+
+/** One switch for every activity, beside a small picture of its circle. */
+function Circles() {
+  const circles = useGame((s) => s.settings.circles);
+  const change = useGame((s) => s.changeSettings);
+  return (
+    <section className="circles" aria-labelledby="circles-label">
+      <h3 id="circles-label">Show a circle for</h3>
+      <p className="note">It shows the right moment, or how much work is left.</p>
+      {CIRCLES.map(({ id, label, instead }) => (
+        <Button
+          key={id}
+          look="plain"
+          cue="toggle"
+          className="row circles__row"
+          role="switch"
+          aria-checked={circles[id]}
+          aria-label={label}
+          onClick={() => change({ circles: { ...circles, [id]: !circles[id] } })}
+        >
+          <CircleExample id={id} />
+          <span>
+            {label}
+            <small>{instead}</small>
+          </span>
+          <span className="switch" />
+        </Button>
+      ))}
+    </section>
   );
 }
 

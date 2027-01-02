@@ -288,6 +288,8 @@ export interface GameEvents {
   henStumbles: { at: Vec2 };
   /** Close enough to grab: the ring begins. */
   henClose: { at: Vec2 };
+  /** Right now it can be caught. */
+  henHops: { at: Vec2 };
   henSlips: { at: Vec2 };
   henCaught: { at: Vec2; why: WhyStays | null; first: boolean };
   henDown: { at: Vec2 };
@@ -415,6 +417,8 @@ export interface GameEvents {
   /** Everybody who grazes together runs. */
   preyFlees: { at: Vec2; who: Company['who'] };
   huntDraws: undefined;
+  /** The string is pulled and the bow holds still: an arrow would hit now. */
+  bowSteady: undefined;
   bowLowered: undefined;
   arrowLoosed: { from: Vec2; to: Vec2; seconds: number; isHit: boolean; quarry: QuarryId };
   arrowMissed: { at: Vec2; from: Vec2 };

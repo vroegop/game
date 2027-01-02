@@ -1,4 +1,4 @@
-import { Color, Group, type Mesh } from 'three';
+import { Box3, Color, Group, type Mesh } from 'three';
 import { BONE_IDS, type BoneId } from '../../core/data';
 import { bake, type Part } from '../engine/geometry';
 import { palette } from '../palette';
@@ -191,12 +191,16 @@ const PARTS: Record<BoneId, (g: Group) => void> = {
     }
   },
   tail: (g) =>
-    [0, 1, 2, 3, 4].forEach((i) =>
-      knob(g, [-2.55 - i * 0.16, 2.12 - i * 0.27, 0], [0.11 - i * 0.015, 0.15, 0.1 - i * 0.012]),
+    [0, 1, 2, 3, 4, 5, 6].forEach((i) =>
+      knob(g, [-2.5 - i * 0.12, 2.16 - i * 0.215, 0], [0.13 - i * 0.012, 0.15, 0.12 - i * 0.01]),
     ),
   neck: (g) => {
-    knob(g, [1.32, 3.5, 0], [0.2, 0.2, 0.22]);
-    knob(g, [1.55, 3.44, 0], [0.2, 0.2, 0.22]);
+    for (const [x, y] of [
+      [1.26, 3.5],
+      [1.46, 3.47],
+      [1.64, 3.42],
+    ] as const)
+      vertebra(g, x, y, 0.19, 0.26);
   },
   skull: (g) => inHead(g, skullBone),
   tusks: (g) => inHead(g, tusks),
@@ -263,16 +267,18 @@ export function boneStand(): readonly Part[] {
 // ---------- In the ground ----------
 
 /** How each part lies when it was just found: turned, and moved so that its middle is at the origin. */
-const LYING: Record<BoneId, { at: Triple; turn: Triple; lies: number }> = {
-  forelegs: { at: [-0.8, -1.7, 0], turn: [0.12, 0.3, 1.42], lies: 0.5 },
-  hindlegs: { at: [1.9, -1.5, 0], turn: [-0.1, -0.35, -1.4], lies: 0.5 },
-  ribs: { at: [0.3, -2.6, 0], turn: [0.25, 0.3, -0.12], lies: 0.95 },
-  spine: { at: [0.6, -3.3, 0], turn: [0.5, 0.4, 0.1], lies: 0.35 },
-  tail: { at: [2.8, -1.6, 0], turn: [0.3, 0.8, 0.95], lies: 0.25 },
-  neck: { at: [-1.45, -3.45, 0], turn: [0.3, 0.5, 0.2], lies: 0.3 },
-  skull: { at: [-2.1, -3.1, 0], turn: [0.35, -0.5, 0.55], lies: 0.5 },
-  tusks: { at: [-3.5, -2.2, 0], turn: [1.25, 0.35, 0.2], lies: 0.35 },
+const LYING: Record<BoneId, { at: Triple; turn: Triple }> = {
+  forelegs: { at: [-0.8, -1.7, 0], turn: [0.12, 0.3, 1.42] },
+  hindlegs: { at: [1.9, -1.5, 0], turn: [-0.1, -0.35, -1.4] },
+  ribs: { at: [0.3, -2.6, 0], turn: [0.25, 0.3, -0.12] },
+  spine: { at: [0.6, -3.3, 0], turn: [0.45, 0.3, 0.12] },
+  tail: { at: [2.8, -1.6, 0], turn: [0, 0.5, -0.95] },
+  neck: { at: [-1.45, -3.45, 0], turn: [0.3, 0.5, 0.2] },
+  skull: { at: [-2.1, -3.1, 0], turn: [0.35, -0.5, 0.55] },
+  tusks: { at: [-3.5, -2.2, 0], turn: [0.12, 0.35, 0.2] },
 };
+/** How high the earth is under it, less what sinks in. */
+const SITS = 0.1;
 /** So deep it lies at first. */
 export const BURIED = 0.75;
 /** One part as it comes out of the ground. Tail and neck are small, so a few bones lie beside them. */
@@ -280,17 +286,19 @@ export function lyingBones(id: BoneId): readonly Part[] {
   const g = new Group();
   const part = new Group();
   PARTS[id](part);
-  const { at, turn, lies } = LYING[id];
+  const { at, turn } = LYING[id];
   part.position.set(...at);
   const holder = new Group().add(part);
   holder.rotation.set(...turn);
-  holder.position.y = lies;
   g.add(holder);
   if (id === 'tail' || id === 'neck') {
     holder.scale.setScalar(1.7);
     long(g, [-0.9, 0.16, 0.65], [0.5, 0.24, 0.95], 0.13);
     long(g, [0.3, 0.14, -0.9], [1.25, 0.3, -0.3], 0.12);
   }
+  // In the middle of the earth, with its lowest side in it.
+  const { min, max } = new Box3().setFromObject(holder, true);
+  holder.position.set(-(min.x + max.x) / 2, SITS - min.y, -(min.z + max.z) / 2);
   return bake(g);
 }
 /** The earth over it, with a ring of stones and two flags that say: somebody has to dig here. */

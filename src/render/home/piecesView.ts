@@ -5,6 +5,8 @@ import {
   BOOK_PAGE_IDS,
   BOOK_STAGES,
   CELL,
+  MINERAL_IDS,
+  SAP_TREE,
   SUIT_IDS,
   PIECE_IDS,
   pieceInfo,
@@ -22,12 +24,14 @@ import { styleOf } from '../../core/rules/houses';
 import { farmLooks, type FarmLook } from '../craft/farm';
 import { penLooks, type PenLook } from '../craft/fences';
 import {
+  crystalLook,
   exhibitLook,
   gradeLook,
   lookOf,
   pieceLook,
   standLook,
   statueLook,
+  syrupLook,
   type LookId,
 } from '../craft/pieces';
 import { SPIRIT_LIGHT } from '../craft/rare';
@@ -52,7 +56,7 @@ interface Copy {
   squash: number;
   /** It stands under a closed roof, where nobody sees it. */
   covered: boolean;
-  /** What stands on it: the full pages of the book on a cabinet. */
+  /** What stands on it, such as the full pages of the book on a cabinet. */
   onIt: readonly { look: LookId; slot: number }[];
   /** Takes away the light that belongs to it. */
   dark: (() => void) | null;
@@ -74,6 +78,8 @@ const LIGHTS: Partial<Record<PieceId, { y: number; side: number; size: number; c
   candles: { y: 1.1, side: 0, size: 2.4 },
   antlerlamp: { y: 1.72, side: 0, size: 2.8 },
   silverstag: { y: 1.1, side: 0, size: 2.2, color: palette.captains.whisper.glow },
+  mushroomlamp: { y: 0.85, side: 0, size: 3.2 },
+  tuskarch: { y: 2.5, side: 0, size: 3 },
   spiritlamp: { y: SPIRIT_LIGHT, side: 0, size: 6.5, color: palette.captains.whisper.glow },
 };
 /** From this far the real light goes to a lamp. A spirit lantern reaches further. */
@@ -99,6 +105,9 @@ const looksOf = (id: PieceId): readonly LookId[] => {
   if (id === 'armorstand') return STANDS;
   if (id === 'statue') return STATUES;
   if (id === 'showcase') return [id, ...BOOK_PAGE_IDS.map(exhibitLook)];
+  if (id === 'crystalcase') return [id, ...MINERAL_IDS.map(crystalLook)];
+  if (id === 'saptree')
+    return [id, ...Array.from({ length: SAP_TREE.holds }, (_, i) => syrupLook(i + 1))];
   return TROPHIES.includes(id) ? RANKS.map((rank) => lookOf(id, rank)) : [id];
 };
 
@@ -180,6 +189,7 @@ export class PiecesView implements View {
         continue;
       }
       if (piece.furnace) this.runFurnace(piece, copy);
+      if (piece.id === 'saptree' || piece.id === 'crystalcase') this.refill(piece, copy);
       this.lowerWall(piece, copy);
       this.cover(piece, copy);
       if (piece.id === 'spiritlamp') this.shine(piece);
@@ -217,6 +227,21 @@ export class PiecesView implements View {
     const { wonFrom } = pieceInfo(id);
     return lookOf(id, wonFrom ? this.stage.game.player.hunts.rankOf(wonFrom) : 0);
   }
+  /** What stands on it or in it now. */
+  private onIt({ id, pot }: Piece): LookId[] {
+    const { book, finds } = this.stage.game.player;
+    if (id === 'showcase') return book.fullPages.map(exhibitLook);
+    if (id === 'crystalcase') return MINERAL_IDS.filter((stone) => finds.minerals[stone]).map(crystalLook);
+    return id === 'saptree' && pot?.n ? [syrupLook(pot.n)] : [];
+  }
+  /** Shows what came to lie in it or was taken out. */
+  private refill(piece: Piece, copy: Copy): void {
+    const looks = this.onIt(piece);
+    if (looks.length === copy.onIt.length && looks.every((look, i) => look === copy.onIt[i]!.look)) return;
+    for (const { look, slot } of copy.onIt) this.flock(look).remove(slot);
+    copy.onIt = looks.map((look) => ({ look, slot: this.flock(look).add(0, 0, 0) }));
+    copy.key = '';
+  }
   private flock(id: LookId): Copies {
     let flock = this.flocks.get(id);
     if (!flock) {
@@ -244,7 +269,6 @@ export class PiecesView implements View {
     for (const piece of pieces.list) {
       if (this.copies.has(piece)) continue;
       const look = this.lookOf(piece);
-      const pages = piece.id === 'showcase' ? this.stage.game.player.book.fullPages : [];
       const slot = this.flock(look).add(0, 0, 0);
       this.copies.set(piece, {
         slot,
@@ -254,7 +278,7 @@ export class PiecesView implements View {
         drop: 0,
         squash: 1,
         covered: false,
-        onIt: pages.map(exhibitLook).map((on) => ({ look: on, slot: this.flock(on).add(0, 0, 0) })),
+        onIt: this.onIt(piece).map((on) => ({ look: on, slot: this.flock(on).add(0, 0, 0) })),
         dark: null,
       });
     }

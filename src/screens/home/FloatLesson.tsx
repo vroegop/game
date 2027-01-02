@@ -57,7 +57,7 @@ export function FloatLesson() {
 }
 
 /** A float in the water, drawn as the one in the world behaves. */
-function Float({ look }: { look: Look }) {
+export function Float({ look }: { look: Look }) {
   return (
     <svg viewBox="0 0 64 48" className={`float-picture float-picture--${look}`} aria-hidden>
       <g>

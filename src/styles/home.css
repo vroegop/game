@@ -1171,8 +1171,8 @@
   }
 }
 
-/* The ring around a hen closes on the gold band. The hen runs inside it, so it has to stay in sight. */
-.grab-ring svg {
+/* The ring around a hen or a float closes on the gold band. What is inside it has to stay in sight. */
+.closing-ring svg {
   position: absolute;
   left: -160px;
   top: -160px;
@@ -1181,21 +1181,21 @@
   fill: none;
   overflow: visible;
 }
-.grab-ring__closing {
+.closing-ring__closing {
   stroke: var(--cream);
   stroke-width: 4px;
   filter: drop-shadow(0 0 2px var(--ink-deep));
 }
-.grab-ring__band {
+.closing-ring__band {
   stroke: var(--gold);
   opacity: 0.5;
 }
-.grab-ring--soon .grab-ring__closing {
+.closing-ring--soon .closing-ring__closing {
   stroke: var(--warn);
 }
-.grab-ring--now .grab-ring__closing {
+.closing-ring--now .closing-ring__closing {
   stroke: var(--white);
 }
-.grab-ring--now .grab-ring__band {
+.closing-ring--now .closing-ring__band {
   opacity: 0.8;
 }

@@ -15,6 +15,8 @@ import {
   NEEDLE,
   SUIT_IDS,
   suitInfo,
+  GEODE_IDS,
+  MINERAL_IDS,
   type QuestId,
   BAR_IDS,
   GOODS,
@@ -100,6 +102,7 @@ export function AnvilSheet({ leaving, onClose }: SheetProps) {
         </div>
       )}
       {isUpgrading && page === 'tools' && <AnvilUpgrade />}
+      {page === 'tools' && <Geodes />}
       {page === 'archery' && <Arrows />}
       {page === 'magic' && <Runes />}
       {isCraft(page) && <Needle />}
@@ -249,6 +252,39 @@ function craftTitle(page: CraftPage, tier: Tier): string {
   return `${TIERS[tier]} ${tier === TIER.bronze ? 'bow' : 'studs'}`;
 }
 const takes = ({ skill, level }: Needs) => `takes ${SKILLS[skill].name.toLowerCase()} level ${level}`;
+
+/** Round stones from deposits. The hero opens them one after the other, and nobody knows what is in them. */
+function Geodes() {
+  const { home, player } = useGame((s) => s.game);
+  const mine = useLive(() => GEODE_IDS.filter((id) => player.stock.count(id)));
+  const known = useLive(() => MINERAL_IDS.filter((id) => player.finds.minerals[id]).length);
+  return (
+    <>
+      {mine.map((id) => (
+        <div key={id} className="nails nails--geode">
+          <Picture id={id} />
+          <p>
+            <b>{GOODS[id].name}</b>
+            <small>You have {player.stock.count(id)}</small>
+            <small>
+              {known} of {MINERAL_IDS.length} crystals found
+            </small>
+          </p>
+          <Button
+            look="gold"
+            aria-label={`Open ${GOODS[id].name.toLowerCase()}`}
+            onClick={() => {
+              useGame.getState().openSheet(null);
+              home.smithy.openGeode(id);
+            }}
+          >
+            Open
+          </Button>
+        </div>
+      ))}
+    </>
+  );
+}
 
 /** One tap, and the hero makes nails until the bars run out or the player walks on. */
 function Nails() {

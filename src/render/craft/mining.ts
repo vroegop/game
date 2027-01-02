@@ -128,3 +128,31 @@ export function propParts(models: Models, id: PropId, kind: RockKind): readonly 
   }
   return bake(new Group().add(g));
 }
+
+// ---------- Powder ----------
+
+/** Where the fuse ends, above the ground. */
+export const FUSE_TOP = 1.02;
+/** A small keg with red bands and a fuse that is already too short. */
+export function powderKeg(): Group {
+  const g = new Group();
+  const { staves, band, cloth, fuse } = palette.powder;
+  for (const [y, r] of [
+    [0.13, 0.3],
+    [0.38, 0.35],
+    [0.63, 0.3],
+  ] as const)
+    block(g, shapes.cylinder, { color: staves[0]!, ends: staves[1]!, at: [0, y, 0], size: [r, 0.27, r] });
+  for (const y of [0.1, 0.66])
+    block(g, shapes.cylinder, { color: band, at: [0, y, 0], size: [0.325, 0.07, 0.325] });
+  block(g, shapes.cylinder, { color: cloth, at: [0, 0.38, 0], size: [0.365, 0.15, 0.365] });
+  // A flame on the front says what is in it.
+  block(g, shapes.ball, { color: palette.fire, at: [0, 0.37, 0.35], size: [0.075, 0.09, 0.04], fade: 0 });
+  block(g, shapes.ball, { color: palette.goldLight, at: [0, 0.35, 0.38], size: [0.035, 0.05, 0.03], fade: 0 });
+  for (const [x, y, lean] of [
+    [0.02, 0.82, -0.1],
+    [0.07, 0.92, -0.6],
+  ] as const)
+    block(g, shapes.cylinder, { color: fuse, at: [x, y, 0], size: [0.035, 0.16, 0.035], turn: [0, 0, lean] });
+  return g;
+}

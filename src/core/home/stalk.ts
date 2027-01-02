@@ -427,11 +427,13 @@ export class Stalk {
       this.isClear = !!this.target && !this.isBehindTree(this.target.body.position);
       return;
     }
+    const wasSteady = this.isSteady;
     this.drawn += dt;
     if (this.drawn > SHOT.holds) return this.lower();
     // A finger may bring the bow to another one.
     this.target = this.findTarget(1.5);
     this.isClear = !!this.target && !this.isBehindTree(this.target.body.position);
+    if (this.isSteady && !wasSteady) home.events.emit('bowSteady', undefined);
     this.steered = Math.max(0, this.steered - dt);
     if (!this.target || this.steered) return;
     const way = angleDelta(this.look, headingTo(hero.position, this.target.body.position));
@@ -469,6 +471,10 @@ export class Stalk {
       walks: target.pose === 'walk',
       size: QUARRIES[target.quarry].gold,
     });
+  }
+  /** The bow holds still: whoever lets go now hits. */
+  get isSteady(): boolean {
+    return this.drawn !== null && this.isClear && hitsAt(this.drawn, this.gold);
   }
   /** How wide the ring is, from 1 to 0. Null without one. */
   get ring(): number | null {

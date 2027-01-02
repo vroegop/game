@@ -6,6 +6,7 @@ import { useGame } from '../../app/store';
 import {
   dungeonAt,
   dungeonInfo,
+  ELDERS,
   isIslet,
   isleInfo,
   isletInfo,
@@ -135,13 +136,18 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
   const { surprises, greatFires, folk, village, dungeons } = home;
   const known = useLive(() => dungeons.known);
   const lookInto = useGame((s) => s.lookInto);
+  const elders = useLive(() => home.elders.found);
+  const bones = useLive(() => home.bones.list.filter(({ found, isOut }) => found && !isOut));
   const { at: treasure } = surprises.treasure;
   const beds = pieces.ownBeds;
   const outdoors = helpers.filter(({ body }) => !body.hidden);
   const { pinned } = player.quests;
   const target = guide.landmark();
   // The next landmark, the village and a dungeon already have a sign of their own.
-  const isShown = target?.type === 'dungeon' && known.includes(target.id);
+  const isShown =
+    (target?.type === 'dungeon' && known.includes(target.id)) ||
+    (target?.type === 'elder' && elders.some(({ id }) => id === target.id)) ||
+    (target?.type === 'bones' && bones.some(({ id }) => id === target.id));
   const goal =
     target && target.type !== 'place' && target.type !== 'trader' && !isShown ? placeOf(target) : null;
   return (
@@ -231,6 +237,26 @@ export function MapSheet({ leaving, onClose }: SheetProps) {
             <Picture id="bed" label="Your camp" />
           </MapPlace>
         )}
+        {elders.map(({ id, x, z }) => (
+          <MapPlace
+            {...placeAt(`elder-${id}`, `elder-${id}`)}
+            key={`elder-${id}`}
+            className={`map__sign--herd ${target?.type === 'elder' && target.id === id ? 'map__sign--goal map__at--edge' : ''}`}
+            style={towards({ x, z })}
+          >
+            <Picture id={`elder-${id}`} label={ELDERS[id].name} />
+          </MapPlace>
+        ))}
+        {bones.map(({ id, x, z }) => (
+          <MapPlace
+            {...placeAt(`bone-${id}`, `bone-${id}`)}
+            key={`bone-${id}`}
+            className={`map__sign--herd ${target?.type === 'bones' && target.id === id ? 'map__sign--goal map__at--edge' : ''}`}
+            style={towards({ x, z })}
+          >
+            <Picture id="bones" label="Old bones" />
+          </MapPlace>
+        ))}
         {explorer.stones.map((id) => (
           <MapPlace
             {...placeAt(id, 'stone')}

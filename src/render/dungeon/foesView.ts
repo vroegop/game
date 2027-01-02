@@ -42,6 +42,9 @@ const lookOf = (foe: Foe): Look => LOOKS[foe.captain?.id ?? (foe.kind as RankId)
 /** Where a strike hits it, for the rings and the numbers. */
 export const chestOf = (foe: Foe): number => lookOf(foe).chest + foe.body.lift;
 
+/** Right above its head, for the arrow that says who it is about. */
+export const headOf = (foe: Foe): number => lookOf(foe).head + foe.body.lift;
+
 const ARROW_HEIGHT = 1.25;
 const flight = new Matrix4();
 /** The model points down. */

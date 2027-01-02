@@ -38,6 +38,42 @@ const CUES = {
     s.tone(150, 0.6, { type: 'sawtooth', gain: 0.05, to: 72 });
     s.noise(0.45, 600, { q: 4, gain: 0.15 });
   },
+  /** Wood that is about to give way. */
+  groan: (s, j) => {
+    s.tone(118 * j, 0.5, { type: 'sawtooth', gain: 0.06, to: 84, attack: 0.05 });
+    s.tone(96 * j, 0.6, { type: 'sawtooth', gain: 0.06, to: 132, delay: 0.34, attack: 0.05 });
+    for (let i = 0; i < 4; i++) s.noise(0.05, 900 + i * 160, { q: 5, gain: 0.3, delay: 0.1 + i * 0.16 });
+  },
+  /** Light on a crystal. */
+  glint: (s, j) => {
+    s.tone(1976 * j, 0.5, { gain: 0.1 });
+    s.tone(2637 * j, 0.7, { gain: 0.09, delay: 0.09 });
+    s.tone(3520 * j, 0.5, { gain: 0.04, delay: 0.17 });
+  },
+  fuse: (s) => {
+    for (let i = 0; i < 17; i++) s.noise(0.13, pick(4200, 6500), { q: 0.9, gain: 0.14 + i * 0.012, delay: i * 0.1 });
+  },
+  boom: (s) => {
+    s.noise(1.1, 260, { q: 0.5, gain: 1, type: 'lowpass' });
+    s.tone(74, 0.8, { gain: 0.95, to: 30 });
+    for (let i = 0; i < 6; i++) s.noise(0.12, pick(500, 1500), { gain: 0.4, delay: 0.12 + i * 0.07 });
+  },
+  buzz: (s, j) => {
+    for (let i = 0; i < 4; i++)
+      s.tone(205 * j + i * 9, 0.34, {
+        type: 'sawtooth',
+        gain: 0.05,
+        to: 240 - i * 14,
+        delay: i * 0.22,
+        attack: 0.06,
+      });
+  },
+  /** Blows on very old, hard wood. */
+  hew: (s, j) => {
+    s.noise(0.1, 620 * j, { q: 1.4, gain: 0.8 });
+    s.tone(118 * j, 0.24, { type: 'triangle', gain: 0.7, to: 58 });
+    s.tone(354 * j, 0.14, { gain: 0.12 });
+  },
   crash: (s) => {
     s.noise(0.7, 380, { q: 0.6, gain: 1, type: 'lowpass' });
     s.tone(90, 0.45, { gain: 0.8, to: 38 });

@@ -125,6 +125,14 @@ const settings = z.object({
   largeText: z.boolean(),
   /** One message on the phone when something is ready. */
   reminders: z.boolean(),
+  /** Which activities show a circle around what the player does. Each has another sign too. */
+  circles: z.object({
+    work: z.boolean(),
+    fishing: z.boolean(),
+    hens: z.boolean(),
+    hunting: z.boolean(),
+    fights: z.boolean(),
+  }),
 });
 
 const player = z.object({
@@ -399,6 +407,7 @@ const saveSchema = z.object({ settings, player, home });
 
 export type Settings = z.infer<typeof settings>;
 export type Quality = Settings['quality'];
+export type CircleId = keyof Settings['circles'];
 export interface SaveData extends GameState {
   settings: Settings;
 }
@@ -417,6 +426,7 @@ export const defaultSave = (): SaveData => ({
     leftHand: false,
     largeText: false,
     reminders: false,
+    circles: { work: false, fishing: false, hens: false, hunting: false, fights: false },
   },
   ...newGame(),
 });
@@ -732,6 +742,13 @@ export const migrations: Migrations = {
     intoDungeons(save as unknown as SaveV59);
     return save;
   }),
+  // Until version 61 every activity but fishing had its circle, and nobody could choose.
+  60: (data) => {
+    Object.assign((data as { settings: object }).settings, {
+      circles: { work: false, fishing: false, hens: false, hunting: false, fights: false },
+    });
+    return data;
+  },
   // Until version 62 trees and rocks gave only wood and ore, and the book had 244 places.
   61: forGames((save) => {
     richerWoods(save as unknown as SaveV61);

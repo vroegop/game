@@ -158,9 +158,9 @@ export class Smithy {
       player.reach('runes', gives);
     });
   }
-  /** One for every tap, because what comes out is the best part of it. */
+  /** One after the other, until there are none left or the player walks on. */
   openGeode(id: GeodeId): boolean {
-    return this.hammerOut({ [id]: 1 }, false, (anvil) => void this.home.finds.crack(id, anvil));
+    return this.hammerOut({ [id]: 1 }, true, (anvil) => void this.home.finds.crack(id, anvil));
   }
   get hasNeedle(): boolean {
     return this.home.player.quests.did('needle');

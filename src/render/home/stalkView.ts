@@ -1,5 +1,6 @@
 import type { Vector2 } from 'three';
 import { Group, Matrix4, Mesh, Object3D, Quaternion, type Vector4, Vector3 } from 'three';
+import { showsCircle } from '../../app/circles';
 import { live } from '../../app/live';
 import { HEARS, overlay, WATCHERS } from '../../app/overlay';
 import { ui } from '../../app/scale';
@@ -16,11 +17,15 @@ import { thicket, twigs } from '../craft/cover';
 import { EYES, senses } from '../craft/marks';
 import { arrowInHand } from '../craft/tools';
 import { ease, frame, smooth } from '../engine/frame';
+import { drawMark } from '../engine/mark';
 import type { Flock } from '../engine/flock';
 import type { Stage, View } from '../engine/stage';
 import { palette } from '../palette';
 import { offScreen } from './edgeSign';
 import { TALL } from './herdShape';
+
+/** The arrow above an animal stays below the words at the top, in pixels of the interface. */
+const MARK_TOP = 212;
 
 /** Paces around the hero in which bushes stand and twigs lie, and how far the hero goes before it looks again. */
 const BUSHES = 46;
@@ -309,11 +314,23 @@ export class StalkView implements View {
     const { target, drawn } = stalk;
     const sign = overlay.get('shot-ring');
     if (!sign) return;
-    if (!stalk.active || !target) return overlay.place('shot-ring', null);
+    const isOn = showsCircle('hunting');
+    if (!stalk.active || !target) {
+      overlay.place('shot-mark', null);
+      return overlay.place('shot-ring', null);
+    }
     const { position, previous } = target.body;
     const x = lerp(previous.x, position.x, frame.alpha);
     const z = lerp(previous.z, position.z, frame.alpha);
-    overlay.place('shot-ring', stage.toScreen(x, TALL[target.quarry].chest, z));
+    const { chest, above } = TALL[target.quarry];
+    overlay.place('shot-ring', isOn ? stage.toScreen(x, chest, z) : null);
+    // Without the circle a small arrow says who it is about.
+    const mark = { drop: 0, isRight: stalk.isSteady, isBlocked: !stalk.isClear };
+    const over = isOn ? null : stage.toScreen(x, above, z);
+    // From close by its head is higher than the words at the top.
+    if (over) over.y = Math.max(over.y, MARK_TOP * ui.scale);
+    drawMark('shot-mark', over, mark);
+    if (!isOn) return;
     const { gold, ring } = stalk;
     const size = (part: number) => (RING.to + part * (RING.from - RING.to)).toFixed(1);
     const [band, closing] = sign.querySelectorAll('circle');

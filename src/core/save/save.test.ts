@@ -829,10 +829,17 @@ describe('game save', () => {
     const book = { found: [...meals, 'fish:carp'], taken: ['book:0'] };
     const pieces = [{ id: 'fishpot', key: 'f4:4', x: 8, z: 8, turn: 0, pot: { fish: 3, left: 20 } }];
     const old = { ...player, book, finds: undefined } as never;
-    const save = fromVersion(60, { settings, player: old, home: { ...home, pieces } });
+    const save = fromVersion(61, { settings, player: old, home: { ...home, pieces } });
     expect(save.player.book).toMatchObject({ full: ['meals'], stage: 1 });
     expect(save.player.finds).toEqual({ curios: [], minerals: {} });
     expect(save.home).toMatchObject({ elders: {}, bones: {}, kegs: 0, pieces: [{ pot: { n: 3, left: 20 } }] });
+  });
+  it('hides every circle in version 60, and keeps the other settings', () => {
+    const { settings, ...game } = defaultSave();
+    const { circles, ...before } = { ...settings, largeText: true, music: 3 };
+    const now = fromVersion(60, { settings: before, ...game });
+    expect(now.settings).toEqual({ ...before, circles });
+    expect(Object.values(now.settings.circles)).not.toContain(true);
   });
   it('keeps the book, its prizes and the cape', () => {
     const save = defaultSave();

@@ -37,6 +37,7 @@ function start(change: (s: GameState) => void = () => undefined) {
     'preyFell',
     'arrowMissed',
     'whiteStagBows',
+    'bowSteady',
   ] as const)
     events.on(type, (event) => heard.push({ type, event } as Seen));
   const game = new Game(state, new Rng(5), events);
@@ -268,6 +269,18 @@ describe('a shot', () => {
     const has = (good: 'venison' | 'hide' | 'antler') =>
       player.stock.count(good) + home.loose.filter((l) => l.what === good).length;
     expect([has('venison'), has('hide'), has('antler')]).toEqual([3, 1, 1]);
+  });
+  it('holds the bow still exactly while an arrow would hit, and says when that begins', () => {
+    const { stalk, run, of } = aimed();
+    stalk.draw();
+    run(SHOT.draw + 0.05);
+    expect(stalk.isSteady).toBe(false);
+    expect(of('bowSteady')).toHaveLength(0);
+    run(SHOT.swing / 2 - 0.05);
+    expect(stalk.isSteady).toBe(true);
+    expect(of('bowSteady')).toHaveLength(1);
+    run(SHOT.swing / 2);
+    expect(stalk.isSteady).toBe(false);
   });
   it('goes to the deer in the middle of the view', () => {
     const { stalk, run, deer, home } = aimed();

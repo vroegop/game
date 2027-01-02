@@ -29,6 +29,7 @@ import { Cost } from '../../ui/Cost';
 import { Difficulty } from '../../ui/Difficulty';
 import { Icon } from '../../ui/Icon';
 import { Picture } from '../../ui/Picture';
+import { KnackStar, Mark } from '../../ui/Mark';
 import { Ring } from '../../ui/Ring';
 
 /** Signs that hang in the world. The views in render/home move them along with it. */
@@ -84,12 +85,16 @@ export function Signs({ hidden }: { hidden: boolean }) {
         <AnimalSign key={barnSign(barn)} barn={barn} />
       ))}
       {overview && <FarSigns />}
-      <div ref={overlay.ref('grab-ring')} className="grab-ring">
-        <svg viewBox="-160 -160 320 320" aria-hidden>
-          <circle className="grab-ring__closing" />
-          <circle className="grab-ring__band" />
-        </svg>
-      </div>
+      <Mark name="hen-mark" lands />
+      <KnackStar />
+      {['cast-ring', 'grab-ring'].map((name) => (
+        <div key={name} ref={overlay.ref(name)} className="closing-ring">
+          <svg viewBox="-160 -160 320 320" aria-hidden>
+            <circle className="closing-ring__closing" />
+            <circle className="closing-ring__band" />
+          </svg>
+        </div>
+      ))}
       {['news-edge', 'scout-edge', 'edge'].map((name) => (
         <div key={name} ref={overlay.ref(name)} className={`edge ${name}`}>
           <span className="round">

@@ -62,6 +62,15 @@ import {
   layerInfo,
   TRADER,
   type BoatId,
+  BONE_IDS,
+  BONES,
+  CURIOS,
+  ELDERS,
+  FIND_LEVELS,
+  MINERAL_IDS,
+  MINERALS,
+  WOOD_IDS,
+  type TreeFindId,
   type WareId,
   type Goods,
   type LooseId,
@@ -103,6 +112,7 @@ import {
 } from './names';
 import { entryWords, EXHIBIT_NAMES, PAGE_PICTURES } from './book';
 import { cheer, clearBanner, got, note, say } from './messages';
+import { BOW_SAYS } from './circles';
 import { useGame } from './store';
 import { unlockName, unlockPicture } from './unlocks';
 
@@ -121,6 +131,18 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   rockHit: ['rock', 'light'],
   loadBreaks: ['crack', 'medium'],
   rockBreaks: ['crumble', 'heavy'],
+  treeCreaks: ['groan', 'light'],
+  pieceGlints: ['glint', 'light'],
+  knackTapped: ['perfect', 'medium'],
+  kegLit: ['fuse', 'light'],
+  kegBursts: ['boom', 'heavy'],
+  geodeFell: ['glint', 'success'],
+  elderFound: ['spirit', 'success'],
+  elderHit: ['hew', 'light'],
+  heartwoodCut: ['level', 'heavy'],
+  bonesSeen: ['horn', 'success'],
+  boneDug: ['dig', 'light'],
+  boneFound: ['crumble', 'success'],
   hint: ['no'],
   refused: ['no', 'medium'],
   forgeBlow: ['forge', 'medium'],
@@ -162,7 +184,7 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   floatSinks: ['splash', 'heavy'],
   fishGone: ['no'],
   fishFights: ['splash', 'heavy'],
-  potEmptied: ['splash', 'success'],
+  potEmptied: ['plop', 'success'],
   fishCaught: ['splash', 'success'],
   gemsFished: ['gem', 'success'],
   cookingStarted: ['fire'],
@@ -192,6 +214,7 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   henFlees: ['flap', 'light'],
   henStumbles: ['cluck'],
   henClose: ['notice', 'light'],
+  henHops: ['flap', 'medium'],
   henSlips: ['flap', 'heavy'],
   henCaught: ['perfect', 'success'],
   henDown: ['cluck', 'light'],
@@ -207,6 +230,7 @@ const CUES: Partial<Record<keyof GameEvents, readonly [SoundCue, HapticCue?]>> =
   huntRefused: ['no', 'light'],
   huntEnds: ['back'],
   huntDraws: ['pull', 'light'],
+  bowSteady: ['snap', 'light'],
   bowLowered: ['back'],
   arrowLoosed: ['loose', 'medium'],
   twigSnaps: ['twig', 'heavy'],
@@ -380,6 +404,7 @@ export function connectFeedback(events: Emitter<GameEvents>): void {
   connectDungeon(events);
   connectSurprises(events);
   connectGlory(events);
+  connectFinds(events);
 }
 
 function connectHome(events: Emitter<GameEvents>): void {
@@ -1221,7 +1246,7 @@ function connectHunt(events: Emitter<GameEvents>): void {
   );
   events.on('arrowMissed', ({ at }) => {
     playAt('twig', at);
-    say('Missed', 'The arrow broke. Let go when the ring is gold', { bad: true, picture: 'arrow' });
+    say('Missed', `The arrow broke. Let go when ${BOW_SAYS()}`, { bad: true, picture: 'arrow' });
   });
   events.on('preyFell', ({ quarry, first }) => {
     if (first) proud(quarry, `Your first ${quarry}`, FIRST_PREY[quarry]);
@@ -1475,6 +1500,85 @@ function connectSurprises(events: Emitter<GameEvents>): void {
 /** Things that say by themselves that they are new: a level, a big message, or the legend itself. */
 const TOLD: readonly BookPageId[] = ['fish', 'places', 'friends', 'fires', 'trophies'];
 /** Stars, capes and the collection book. What was done is enough to get them, and the gems wait in the menu. */
+/** What trees and deposits hide, elder trees and old bones. */
+function connectFinds(events: Emitter<GameEvents>): void {
+  const FIRST_IN_TREE: Record<TreeFindId, readonly [PictureId, string, string]> = {
+    bees: ['honey', 'Honey!', 'Look for hives in other trees. You see them from afar'],
+    nest: ['nest', 'A bird’s nest', 'The feathers in it make arrows fly further. Look up, there are more'],
+    hollow: ['hollowtrunk', 'This trunk was hollow', 'Somebody hid something here, long ago'],
+  };
+  events.on('treeGave', ({ find, first, curio, coins }) => {
+    if (find === 'bees') audio.play('buzz');
+    if (find === 'nest') audio.play('flap');
+    if (coins) audio.play('coin');
+    haptic('success');
+    if (curio) {
+      const { name, tells } = CURIOS[curio];
+      return void window.setTimeout(() => proud(curio, name, tells), 1500);
+    }
+    if (first) say(FIRST_IN_TREE[find][1], FIRST_IN_TREE[find][2], { picture: FIRST_IN_TREE[find][0] });
+    else if (coins) note('hollowtrunk', `${coins} coins in a hollow trunk`);
+  });
+  events.on('geodeFell', ({ geode, first }) => {
+    const { name } = GOODS[geode];
+    if (first) say('A round stone', 'Open it at an anvil to see what glitters inside', { picture: geode });
+    else note(geode, `${name}! Open it at an anvil`);
+  });
+  events.on('geodeOpened', ({ mineral, isNew, coins }) => {
+    audio.play('crack');
+    audio.play(isNew ? 'level' : 'gem');
+    haptic(isNew ? 'success' : 'medium');
+    const { name } = MINERALS[mineral];
+    const { finds } = useGame.getState().game.player;
+    const known = MINERAL_IDS.filter((id) => finds.minerals[id]).length;
+    if (isNew) cheer(mineral, name, `${known} of ${MINERAL_IDS.length} crystals, and ${coins} coins`);
+    else note(mineral, `${name}, ${coins} coins`);
+  });
+  events.on('elderFound', ({ elder, found }) =>
+    proud(
+      `elder-${elder}`,
+      ELDERS[elder].name,
+      found > 1
+        ? `${found} of ${WOOD_IDS.length} elder trees. It stays on your map`
+        : 'The oldest tree of its kind. Cut heartwood from it, and it grows back',
+    ),
+  );
+  events.on('heartwoodCut', ({ elder, left, first }) => {
+    if (first)
+      say('Heartwood!', 'It glows by itself. Build lamps and a clock of it', { picture: 'heartwood' });
+    else if (!left) note(`elder-${elder}`, 'Its heart is empty. One piece grows back every night');
+  });
+  events.on('bonesSeen', ({ bone, first }) => {
+    const open = useGame.getState().game.player.meets(FIND_LEVELS.bones);
+    if (!first) return say('More old bones', 'They belong to the same animal', { picture: `bone-${bone}` });
+    proud(
+      'bones',
+      'Bones of something huge',
+      open ? 'Dig them out, and find out what it was' : `Dig them out from mining ${FIND_LEVELS.bones.level}`,
+    );
+  });
+  events.on('boneFound', ({ bone, count, gems }) => {
+    got('gem', 'Gems', gems);
+    const all = BONE_IDS.length;
+    window.setTimeout(
+      () =>
+        count === all
+          ? proud('mammoth', 'The mammoth is whole again!', `It stands in ${VILLAGE.name}, for everybody to see`)
+          : proud(
+              `bone-${bone}`,
+              BONES[bone].name,
+              count > 1
+                ? `${count} of ${all}. The mammoth in ${VILLAGE.name} grows`
+                : `${all - 1} parts are left. They come together in ${VILLAGE.name}`,
+            ),
+      1500,
+    );
+  });
+  events.on('potEmptied', ({ pot, n }) => {
+    if (pot === 'saptree') got('syrup', GOODS.syrup.name, n);
+  });
+}
+
 function connectGlory(events: Emitter<GameEvents>): void {
   events.on('starWon', ({ skill, stars, before }) => {
     const { player } = useGame.getState().game;

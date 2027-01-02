@@ -152,7 +152,7 @@ function roots(g: Group, bark: readonly string[]): void {
 function heart(g: Group, bark: readonly string[], cut: number, isPine: boolean): void {
   const [dark, warm, light, white] = elders.heart.map((c) => new Color(c)) as [Color, Color, Color, Color];
   const middle = 1.75;
-  const half = { x: 0.16 + cut * 0.36, y: 0.62 + cut * 0.42 };
+  const half = { x: 0.25 + cut * 0.27, y: 0.74 + cut * 0.3 };
   const around = 14;
   const edge = (k: number, grow: number, out: number): Point => {
     const t = (k / around) * Math.PI * 2;

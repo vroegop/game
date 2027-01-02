@@ -22,6 +22,7 @@ import { useGestures } from '../../platform/useGestures';
 import { Button } from '../../ui/Button';
 import { useGameEvent, useLinger } from '../../ui/hooks';
 import { Icon } from '../../ui/Icon';
+import { Gleam, Mark } from '../../ui/Mark';
 import { Picture } from '../../ui/Picture';
 import { StickZone } from '../../ui/StickZone';
 import { BoostChoice } from './BoostChoice';
@@ -56,6 +57,8 @@ function Trip({ trip }: { trip: DungeonRun }) {
           <i className="aim__inner" />
           <i className="aim__outer" />
         </div>
+        <Mark name="strike-mark" lands />
+        <Gleam />
       </div>
       {Array.from({ length: THREATS }, (_, i) => (
         <i key={i} ref={overlay.ref(`threat-${i}`)} className="threat" hidden />
@@ -236,11 +239,19 @@ function Hurt() {
   return times > 0 && <div key={times} className="hurt" />;
 }
 
+/** Who already fights learns the small arrow once every time the game is opened, until a strike is perfect. */
+let knowsArrow = false;
+const HOW_TO_STRIKE = { circle: 'Strike when the rings meet', arrow: 'Strike when the arrow lands' };
+
 /** On the first trip ever how to strike, until one was perfect. After that what to do about every new kind of foe. */
 function Coach({ trip }: { trip: DungeonRun }) {
   const { quests } = useGame((s) => s.game.player);
-  const [waiting, setWaiting] = useState(() => !quests.times('slay:minion'));
-  useGameEvent('perfectStrike', () => setWaiting(false));
+  const circle = useGame((s) => s.settings.circles.fights);
+  const [waiting, setWaiting] = useState(() => !quests.times('slay:minion') || (!circle && !knowsArrow));
+  useGameEvent('perfectStrike', () => {
+    knowsArrow = true;
+    setWaiting(false);
+  });
   const tip = useLive(() => {
     for (const { kind, ready, dead } of trip.foes)
       if (kind !== 'boss' && ready && !dead && quests.times(`slay:${kind}`) < TIPS_UNTIL && FOE_TIPS[kind])
@@ -249,7 +260,7 @@ function Coach({ trip }: { trip: DungeonRun }) {
   });
   const hasTarget = useLive(() => trip.target !== null);
   const { shown, leaving } = useLinger(
-    waiting ? (hasTarget ? 'Strike when the rings meet' : null) : tip,
+    waiting ? (hasTarget ? HOW_TO_STRIKE[circle ? 'circle' : 'arrow'] : null) : tip,
     400,
   );
   if (!shown) return null;

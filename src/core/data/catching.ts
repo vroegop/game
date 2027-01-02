@@ -37,9 +37,13 @@ export const HEN = {
   /** The ring shows from this close, and stays until the hen is a little further away. */
   reach: 2.3,
   slips: 3.5,
-  /** Seconds for the ring, the part at its end that is right, and how much later still counts. */
+  /**
+   * Seconds from the first flutter until it is too late, the part at the end in which it hops and a tap is right, and
+   * how much later still counts. Before the hop it beats its wings for a moment, which says to get ready.
+   */
   ring: 1.25,
-  window: 0.2,
+  window: 0.36,
+  flutters: 0.5,
   late: 0.06,
   /** Farming makes the right part longer, by so much at level 60. */
   calmer: 0.1,

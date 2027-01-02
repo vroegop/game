@@ -52,6 +52,7 @@ import {
   statue,
   table,
 } from '../craft/village';
+import { plinth } from '../craft/oldBones';
 import { waystone } from '../craft/waystone';
 import type { Assortment } from '../engine/assortment';
 import { Figure } from '../engine/figure';
@@ -103,6 +104,7 @@ const LOOKS: Partial<Record<VillageThing, (models: Models) => readonly Part[]>> 
   wildflowers,
   scarecrow: (models) => farmPiece(models, 'scarecrow'),
   waystone: () => waystone(true),
+  plinth: () => plinth(6.8, 3),
   boatOnLand: (models) => bake(models.make('boat', 5)),
 };
 export const partsOf = (models: Models, id: VillageThing) => (LOOKS[id] ?? simple(id as ModelId))(models);
@@ -147,6 +149,7 @@ const LOW = new Set<string>([
     'wheelbarrow',
     'anvil',
     'laundry',
+    'plinth',
   ],
   ...['hen0', 'hen1', 'hen2', 'hen3', 'signpost', 'hay', 'scarecrow'],
 ]);

@@ -40,6 +40,10 @@ import { PlantsView } from './home/plantsView';
 import { SitesView } from './home/sitesView';
 import { RiverView } from './home/riverView';
 import { SceneryView } from './home/sceneryView';
+import { BonesView } from './home/bonesView';
+import { EldersView } from './home/eldersView';
+import { HidingView } from './home/hidingView';
+import { KnackView } from './home/knackView';
 import { ScoutView } from './home/scoutView';
 import { meadow } from './home/meadow';
 import { SeaView } from './home/seaView';
@@ -100,6 +104,7 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
     const pieces = new PiecesView(stage);
     const ghost = new GhostView(stage);
     const hero = new HeroView(stage);
+    const sites = new SitesView(stage);
     const camera = new HomeCamera(stage, ghost, pieces);
     controls.ground = camera;
     return {
@@ -112,7 +117,10 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
         new FiresView(stage),
         new RiverView(stage, HOME_ISLAND, HOME_RIVER),
         new PlantsView(stage),
-        new SitesView(stage),
+        sites,
+        new HidingView(stage),
+        new EldersView(stage),
+        new BonesView(stage),
         new SceneryView(stage),
         new MineView(stage),
         new SeaView(stage),
@@ -151,6 +159,7 @@ export const worlds: Record<WorldId, (setting: Setting) => World> = {
         new SkyView(stage),
         new CloudsView(stage),
         new GuideView(stage),
+        new KnackView(stage, sites),
         // After the camera, because its signs hang in the world.
         new StalkView(stage),
         new NewsView(stage),

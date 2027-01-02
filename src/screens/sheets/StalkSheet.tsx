@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useGame } from '../../app/store';
 import { Button } from '../../ui/Button';
 import { Icon, type IconName } from '../../ui/Icon';
 import { Sheet } from '../../ui/Sheet';
@@ -6,6 +7,7 @@ import type { SheetProps } from './SheetLayer';
 
 /** What the signs of a hunt mean. It comes by itself once, and after that with the question mark. */
 export function StalkSheet({ leaving, onClose }: SheetProps) {
+  const circle = useGame((s) => s.settings.circles.hunting);
   return (
     <Sheet title="How to hunt" leaving={leaving} onClose={onClose}>
       <ol className="lessons">
@@ -65,13 +67,20 @@ export function StalkSheet({ leaving, onClose }: SheetProps) {
           </svg>
         </Lesson>
         <Lesson
-          title="Let go on gold"
-          text="Hold the bow button. Let go when the white ring is on the gold. An arrow that misses breaks."
+          title={circle ? 'Let go on gold' : 'Let go when it shines'}
+          text={`Hold the bow button. ${circle ? 'Let go when the white ring is on the gold' : 'The bow sways, and then holds still. Let go while the arrowhead shines'}. An arrow that misses breaks.`}
         >
-          <svg viewBox="0 0 84 64">
-            <circle className="lesson__gold" cx="42" cy="32" r="13" />
-            <circle className="lesson__ring" cx="42" cy="32" r="25" />
-          </svg>
+          {circle ? (
+            <svg viewBox="0 0 84 64">
+              <circle className="lesson__gold" cx="42" cy="32" r="13" />
+              <circle className="lesson__ring" cx="42" cy="32" r="25" />
+            </svg>
+          ) : (
+            <svg viewBox="0 0 84 64">
+              <path className="lesson__shaft" d="M42 64V30" />
+              <path className="lesson__gold" d="M42 4Q44 20 60 22Q44 24 42 40Q40 24 24 22Q40 20 42 4Z" />
+            </svg>
+          )}
         </Lesson>
       </ol>
       <p className="note">

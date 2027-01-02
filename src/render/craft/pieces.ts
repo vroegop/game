@@ -1,5 +1,6 @@
 import {
   pieceInfo,
+  SAP_TREE,
   STYLED,
   TROPHIES,
   type BookPageId,
@@ -34,7 +35,7 @@ import { armourStand, gearChest } from './gear';
 import { hearth } from './nature';
 import { betterAnvil, clockworkChest, spiritLantern, twinFurnace, wallTrophy, largerFurnace } from './rare';
 import { styled, type MadeStyle } from './styles';
-import { crystalCase, elderClock, inCase, mushroomLamp, syrupTree, tuskArch } from './woodland';
+import { crystalCase, elderClock, inCase, mushroomLamp, syrupIn, syrupTree, tuskArch } from './woodland';
 import { timber, type TimberId } from './timber';
 
 /** `back` moves something against the wall behind it, in paces. */
@@ -61,6 +62,7 @@ export type LookId =
   | `statue${2 | 3 | 4}`
   | `exhibit-${BookPageId}`
   | `crystal-${MineralId}`
+  | `syrup-${number}`
   | StandLook;
 /** A furnace or an anvil after so many upgrades. */
 export const gradeLook = (id: 'furnace' | 'anvil', level: number): LookId =>
@@ -72,6 +74,8 @@ export const statueLook = (stage: number): LookId =>
 export const exhibitLook = (page: BookPageId): LookId => `exhibit-${page}`;
 /** A crystal that the player found, in its case. */
 export const crystalLook = (id: MineralId): LookId => `crystal-${id}`;
+/** So many bottles of syrup in the bucket on a tree. */
+export const syrupLook = (n: number): LookId => `syrup-${n}`;
 export const lookOf = (id: PieceId, rank: Rank | 0): LookId =>
   isTrophy(id) && rank > 1 ? `${id}${rank as 2 | 3}` : id;
 const isTrophy = (id: PieceId): id is WallTrophy => TROPHIES.includes(id);
@@ -214,6 +218,7 @@ function make(models: Models, id: LookId): readonly Part[] | null {
   if (id === 'mushroomlamp') return mushroomLamp(models);
   if (id === 'crystalcase') return crystalCase();
   if (id === 'tuskarch') return tuskArch();
+  if (id.startsWith('syrup-')) return syrupIn(Number(id.slice(6)) / SAP_TREE.holds);
   if (id.startsWith('crystal-')) return inCase(id.slice(8) as MineralId);
   if (id.startsWith('exhibit-')) return exhibit(models, id.slice(8) as BookPageId);
   if (id.startsWith('statue')) return heroStatue(models, Number(id.slice(6) || 1));

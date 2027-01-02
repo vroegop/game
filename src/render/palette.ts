@@ -927,6 +927,7 @@ export const palette = {
   halls,
   /** What is the same in all of them. */
   hallBars: ['#4a4d5e', '#646a80'],
+  powder: { staves: ['#b0703f', '#8a5230'], band: '#5d5a6b', cloth: '#d6402f', fuse: '#e3c58c' },
   barrelWood: ['#b0603c', '#8f4a30', '#8d93a0'],
   crateWood: ['#a85a3a', '#c07a4c', '#9aa0ac'],
   hallBones: ['#efe6d2', '#d8ccb4'],
