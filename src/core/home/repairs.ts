@@ -1,4 +1,5 @@
 import {
+  SWING,
   entries,
   GIFTS,
   LANDMARK_IDS,
@@ -183,7 +184,7 @@ export class Repairs {
     hero.look(at);
     const skill = step.move === 'mine' ? 'mining' : step.move === 'chop' ? 'woodcutting' : 'building';
     hero.perform(step.move, {
-      speed: player.speed(skill) * (step.move === 'use' ? 1 : 1.7),
+      speed: player.speed(skill) * (step.move === 'use' ? 1 : SWING[step.move]),
       onImpact: () => {
         repair.blows -= 1;
         events.emit('repairBlow', { id, at, move: step.move });
